@@ -3,7 +3,11 @@ use crate::{
     error::{ApiError, ApiResult},
     security,
 };
-use axum::http::StatusCode;
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+};
 use serde::Deserialize;
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -63,4 +67,29 @@ pub(crate) async fn insert(
         .execute(connection)
         .await?;
     Ok(account)
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PasswordInput {
+    password: String,
+}
+
+#[utoipa::path(put, path = "/api/v1/accounts/{id}/password", operation_id = "auth_reset_account_password", tag = "auth", params(("id" = Uuid, Path)), request_body = PasswordInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn reset_account_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<PasswordInput>,
+) -> ApiResult<StatusCode> {
+    super::authenticate(&state, &headers)
+        .await?
+        .require_admin()?;
+    let username: String = sqlx::query_scalar("SELECT username FROM accounts WHERE id=$1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "account_not_found"))?;
+    super::recovery::reset_password(&state, &username, input.password).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

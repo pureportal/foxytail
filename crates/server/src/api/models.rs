@@ -261,6 +261,12 @@ pub struct Integration {
     pub can_import: bool,
     #[serde(default)]
     pub download_path: Option<DownloadFolders>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub contact: Option<String>,
+    #[serde(default)]
+    pub cache_ttl_seconds: Option<u32>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct DownloadFolders {
@@ -273,6 +279,14 @@ pub struct Account {
     pub username: String,
     pub admin: bool,
     pub adult: bool,
+    pub profiles: Vec<AccountProfile>,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct AccountProfile {
+    pub id: Uuid,
+    pub name: String,
+    pub adult: bool,
+    pub libraries: Vec<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Profile {

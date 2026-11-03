@@ -276,6 +276,15 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
     if !claim(state, pending, &integration, owner).await? {
         return Ok(());
     }
+    let category = match pending.category.as_str() {
+        "" => integration
+            .options
+            .get("category")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        chosen => chosen.to_owned(),
+    };
     let part = reqwest::multipart::Part::text(nzb)
         .file_name(format!("foxytail-{}.nzb", pending.acquisition_id));
     let form = reqwest::multipart::Form::new()
@@ -283,7 +292,7 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
         .text("output", "json")
         .text("nzbname", format!("foxytail-{}", pending.acquisition_id))
         .text("apikey", key)
-        .text("cat", pending.category.clone())
+        .text("cat", category)
         .part("nzbfile", part);
     let result = match client.post(url).multipart(form).send().await {
         Ok(response) if response.status().is_success() => {

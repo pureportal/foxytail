@@ -21,7 +21,7 @@ pub async fn list(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind='sabnzbd' AND options ? 'download_path','download_path',options->'download_path') FROM integrations ORDER BY name").fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind='sabnzbd' AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'sabnzbd' THEN 0 WHEN 'newznab' THEN 1 ELSE 2 END,name").fetch_all(&state.db).await?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -178,6 +178,16 @@ async fn validate(
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_cache_duration"));
     }
+    if let Some(category) = options.get("category") {
+        let category = category
+            .as_str()
+            .filter(|_| kind == "sabnzbd")
+            .ok_or(ApiError(
+                StatusCode::BAD_REQUEST,
+                "invalid_download_category",
+            ))?;
+        super::submissions::validate_category(category)?;
+    }
     client(base_url, matches!(kind, "sabnzbd" | "newznab"))
         .await
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_integration_url"))?;
@@ -264,6 +274,46 @@ pub async fn set_enabled(
     if kind == "sabnzbd" {
         reconcile(&mut tx, id).await?;
     }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(delete, path = "/api/v1/integrations/{id}", operation_id = "integrations_delete", tag = "integrations", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn delete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_admin()?;
+    let in_use = |error: sqlx::Error| match &error {
+        sqlx::Error::Database(database) if database.is_foreign_key_violation() => {
+            ApiError(StatusCode::CONFLICT, "integration_in_use")
+        }
+        _ => ApiError::from(error),
+    };
+    let mut tx = state.db.begin().await?;
+    let removable: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM integrations WHERE id=$1 AND kind<>'tmdb' FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    removable.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
+    sqlx::query("DELETE FROM provider_operations WHERE integration_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM release_searches WHERE indexer_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(in_use)?;
+    sqlx::query("DELETE FROM integrations WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(in_use)?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

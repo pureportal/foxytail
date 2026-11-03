@@ -48,6 +48,11 @@ const errorText: Record<string, string> = {
   music_metadata_changed: "This entry changed. Reload it before saving.",
   invalid_music_metadata: "Check the music fields and enter a year from 1 to 9999.",
   provider_configuration_changed: "The integration changed. Try again.",
+  invalid_integration: "Check the name and API key.",
+  invalid_integration_url: "Enter a reachable address, for example http://192.168.1.10:8080.",
+  invalid_download_category: "Choose a category from SABnzbd.",
+  integration_in_use: "Requests or downloads still use this service. Disable it instead.",
+  account_not_found: "This account no longer exists.",
   provider_operation_failed: "The provider operation failed. Try again.",
   provider_artwork_unavailable:
     "This provider has no artwork for that title. Choose another source.",

@@ -125,6 +125,56 @@
         ]
       }
     },
+    "/api/v1/accounts/{id}/password": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_reset_account_password",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/acquisitions/{id}/submission": {
       "get": {
         "tags": [
@@ -2279,6 +2329,44 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "integrations_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -10120,7 +10208,8 @@
           "id",
           "username",
           "admin",
-          "adult"
+          "adult",
+          "profiles"
         ],
         "properties": {
           "admin": {
@@ -10132,6 +10221,12 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountProfile"
+            }
           },
           "username": {
             "type": "string"
@@ -10156,6 +10251,34 @@
             "type": "string"
           },
           "username": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountProfile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "adult",
+          "libraries"
+        ],
+        "properties": {
+          "adult": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "name": {
             "type": "string"
           }
         }
@@ -13052,8 +13175,28 @@
           "base_url": {
             "type": "string"
           },
+          "cache_ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "can_import": {
             "type": "boolean"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "download_path": {
             "oneOf": [
@@ -15771,6 +15914,18 @@
             "type": "string"
           }
         }
+      },
+      "PasswordInput": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "Patch": {
         "type": "object",

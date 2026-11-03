@@ -170,6 +170,21 @@ export function auth_profiles(
   );
 }
 
+export function auth_reset_account_password(
+  api: Api,
+  parameters: operations["auth_reset_account_password"]["parameters"]["path"],
+  body: NonNullable<
+    operations["auth_reset_account_password"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}/password".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function auth_set_pin(
   api: Api,
   body: NonNullable<operations["auth_set_pin"]["requestBody"]>["content"]["application/json"],
@@ -746,6 +761,18 @@ export function integrations_create(
   return api.request<
     operations["integrations_create"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
+}
+
+export function integrations_delete(
+  api: Api,
+  parameters: operations["integrations_delete"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/integrations/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function integrations_list(

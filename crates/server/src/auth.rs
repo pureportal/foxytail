@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
-mod accounts;
+pub mod accounts;
 pub mod recovery;
 mod session_scope;
 pub mod setup;
@@ -324,7 +324,7 @@ pub async fn accounts(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Account>>> {
     authenticate(&state, &headers).await?.require_admin()?;
-    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'username',username,'adult',adult,'admin',admin) FROM accounts ORDER BY username").fetch_all(&state.db).await?;
+    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'adult',a.adult,'admin',a.admin,'profiles',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'adult',p.adult,'libraries',COALESCE((SELECT jsonb_agg(g.library_id ORDER BY g.library_id) FROM library_grants g WHERE g.profile_id=p.id),'[]'::jsonb)) ORDER BY p.name) FROM profiles p WHERE p.account_id=a.id),'[]'::jsonb)) FROM accounts a ORDER BY a.username").fetch_all(&state.db).await?;
     crate::api::response(json!(accounts))
 }
 #[utoipa::path(get, path = "/api/v1/profiles", operation_id = "auth_profiles", tag = "auth", responses((status = 200, body = Vec<crate::api::models::Profile>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]

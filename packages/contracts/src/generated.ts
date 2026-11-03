@@ -31,6 +31,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/accounts/{id}/password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["auth_reset_account_password"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/acquisitions/{id}/submission": {
     parameters: {
       query?: never;
@@ -585,7 +601,7 @@ export interface paths {
     get?: never;
     put: operations["integrations_update"];
     post?: never;
-    delete?: never;
+    delete: operations["integrations_delete"];
     options?: never;
     head?: never;
     patch: operations["integrations_set_enabled"];
@@ -2471,6 +2487,7 @@ export interface components {
       admin: boolean;
       adult: boolean;
       id: string;
+      profiles: components["schemas"]["AccountProfile"][];
       username: string;
     };
     AccountInput: {
@@ -2478,6 +2495,12 @@ export interface components {
       adult: boolean;
       password: string;
       username: string;
+    };
+    AccountProfile: {
+      adult: boolean;
+      id: string;
+      libraries: string[];
+      name: string;
     };
     Action: {
       action: string;
@@ -3075,7 +3098,10 @@ export interface components {
     };
     Integration: {
       base_url: string;
+      cache_ttl_seconds?: number | null;
       can_import: boolean;
+      category?: string | null;
+      contact?: string | null;
       download_path?: components["schemas"]["DownloadFolders"] | null;
       enabled: boolean;
       id: string;
@@ -3649,6 +3675,9 @@ export interface components {
       device_name: string;
       expires_at: string;
       user_code: string;
+    };
+    PasswordInput: {
+      password: string;
     };
     Patch: {
       aliases?: string[];
@@ -4525,6 +4554,37 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Id"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_reset_account_password: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasswordInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {
@@ -5859,6 +5919,33 @@ export interface operations {
         "application/json": components["schemas"]["IntegrationUpdate"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  integrations_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {
