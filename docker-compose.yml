@@ -14,7 +14,7 @@
 name: foxytail
 
 x-foxytail: &foxytail
-  image: ghcr.io/t4ggno/foxytail:${FOXYTAIL_VERSION:-latest}
+  image: ghcr.io/pureportal/foxytail:${FOXYTAIL_VERSION:-latest}
   init: true
   restart: unless-stopped
   volumes:
@@ -73,7 +73,7 @@ services:
       init: {condition: service_completed_successfully}
 
   init:
-    image: ghcr.io/t4ggno/foxytail:${FOXYTAIL_VERSION:-latest}
+    image: ghcr.io/pureportal/foxytail:${FOXYTAIL_VERSION:-latest}
     command: [init]
     restart: "no"
     volumes:

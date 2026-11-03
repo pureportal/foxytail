@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/t4ggno/foxytail/releases/latest">Download</a> ·
+  <a href="https://github.com/pureportal/foxytail/releases/latest">Download</a> ·
   <a href="#-get-started-in-5-minutes">Get started</a> ·
   <a href="#-apps">Apps</a> ·
   <a href="#-questions">Questions</a>
@@ -40,7 +40,7 @@ You need a computer that stays on (a home server, NAS or mini PC) with [Docker](
 
 ```sh
 mkdir foxytail && cd foxytail
-curl -LO https://github.com/t4ggno/foxytail/releases/latest/download/docker-compose.yml
+curl -LO https://github.com/pureportal/foxytail/releases/latest/download/docker-compose.yml
 ```
 
 **2. Tell Foxytail where your media is**
@@ -74,7 +74,7 @@ Create your administrator account, add your first library and you're ready to wa
 
 ## 📱 Apps
 
-Download the apps from the [latest release](https://github.com/t4ggno/foxytail/releases/latest):
+Download the apps from the [latest release](https://github.com/pureportal/foxytail/releases/latest):
 
 | Device | File |
 | --- | --- |
