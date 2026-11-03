@@ -106,8 +106,9 @@ Foxytail automatically uses the address you open it with. If your proxy rewrites
 ## ⬇️ Downloads with SABnzbd
 
 1. Mount SABnzbd's completed-downloads folder into Foxytail by changing the `downloads` line in `docker-compose.yml`, for example `- /srv/sabnzbd/complete:/data/downloads`.
-2. In Foxytail, open **Settings → Server → Integrations** and add SABnzbd with its address and API key. Under *Different folders on this server*, enter SABnzbd's completed folder and `/data/downloads`.
-3. Request something — Foxytail takes it from there.
+2. In Foxytail, open **Settings → SABnzbd**, enter its address and API key and choose a default category. Foxytail finds the completed folder by itself; if it can't, it asks for SABnzbd's completed folder and the same folder on this server (`/data/downloads`).
+3. Add your indexers under **Settings → Indexers**.
+4. Request something — Foxytail takes it from there.
 
 ## 🎞️ Faster conversion with your graphics chip (optional)
 
