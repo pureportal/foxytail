@@ -50,9 +50,10 @@ import { ServerChooser } from "./ServerChooser";
 import { SignIn } from "./SignIn";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
+import { CommandPalette } from "./CommandPalette";
 import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
 import { readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
-import { Reveal } from "./Reveal";
+import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
 import { Icon } from "./Icon";
 import { CatalogCard } from "./CatalogCard";
@@ -144,6 +145,7 @@ export function App() {
   const [unlockBusy, setUnlockBusy] = useState(false);
   const pinInput = useRef<HTMLInputElement>(null);
   const [serverChooser, setServerChooser] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
@@ -210,6 +212,17 @@ export function App() {
     }
   }, []);
   const playbackError = useCallback((error: unknown) => setError(message(error)), []);
+  useEffect(() => {
+    if (!identity || activation || serverChooser || playing) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey)
+        return;
+      event.preventDefault();
+      setSearching((open) => !open);
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [identity, activation, serverChooser, playing]);
   const musicQueue = useMemo(() => new MusicQueue(api), [api, identity?.profile_id]);
   const lyrics = useMemo(
     () => new LyricsView(api),
@@ -743,28 +756,30 @@ export function App() {
       </main>
     );
   const browsing = Boolean(identity && !activation && !serverChooser);
+  const leaveTo = (name: Screen, detail: string | null = null) => {
+    if (name === screen && !route.detail && !detail) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    void (async () => {
+      if (!(await mayLeave())) return;
+      setReleaseTarget(null);
+      navigate({
+        screen: name,
+        detail,
+        search: detail ? "" : name === screen ? route.search : (remembered.current[name] ?? ""),
+      });
+      window.scrollTo(0, 0);
+    })();
+  };
   return (
     <div className={browsing ? "app app-connected" : "app"}>
       <AppChrome
         screen={screen}
         connected={browsing}
         admin={Boolean(identity?.admin)}
-        navigate={(name) => {
-          if (name === screen && !route.detail) {
-            window.scrollTo({ top: 0 });
-            return;
-          }
-          void (async () => {
-            if (!(await mayLeave())) return;
-            setReleaseTarget(null);
-            navigate({
-              screen: name,
-              detail: null,
-              search: name === screen ? route.search : (remembered.current[name] ?? ""),
-            });
-            window.scrollTo(0, 0);
-          })();
-        }}
+        navigate={(name) => leaveTo(name)}
+        onSearch={() => setSearching(true)}
       >
         {browsing && identity?.adult && (
           <button
@@ -810,6 +825,43 @@ export function App() {
           </button>
         )}
       </AppChrome>
+      {browsing && identity && (
+        <CommandPalette
+          api={api}
+          open={searching}
+          admin={identity.admin}
+          onOpenChange={setSearching}
+          onNavigate={leaveTo}
+          actions={[
+            ...(identity.adult
+              ? [
+                  identity.unlocked
+                    ? {
+                        label: "Hide protected libraries",
+                        icon: "lock" as const,
+                        run: () => void run(hide),
+                      }
+                    : {
+                        label: "Unlock protected libraries",
+                        icon: "unlock" as const,
+                        run: () => {
+                          setError("");
+                          setUnlocking(true);
+                        },
+                      },
+                ]
+              : []),
+            {
+              label: "Sign out",
+              icon: "signOut" as const,
+              run: () =>
+                void run(async () => {
+                  if (await mayLeave()) await signOut();
+                }),
+            },
+          ]}
+        />
+      )}
       {browsing && unlocking && (
         <Modal
           title="Unlock protected libraries"
@@ -861,7 +913,7 @@ export function App() {
           !serverChooser &&
           !playing &&
           !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
-        <Reveal
+        <PageTransition
           key={serverChooser ? "servers" : identity ? screen : challenge ? "pair" : "sign-in"}
         >
           {serverChooser ? (
@@ -1190,7 +1242,7 @@ export function App() {
               </ScreenLoader>
             </main>
           )}
-        </Reveal>
+        </PageTransition>
       </div>
       {editing && identity?.admin && (
         <MetadataEditor

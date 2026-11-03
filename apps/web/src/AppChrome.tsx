@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Brand } from "./Brand";
 import { Icon, type IconName } from "./Icon";
 import "./app-chrome.css";
@@ -7,7 +8,7 @@ import { Appearance } from "./theme/Appearance";
 import type { Screen } from "./routes";
 
 const primary = [
-  ["Library", "library"],
+  ["Library", "home"],
   ["Movies", "movies"],
   ["Series", "series"],
   ["Discover", "discover"],
@@ -21,17 +22,22 @@ const secondary = [
   ["Settings", "settings"],
 ] as const satisfies ReadonlyArray<readonly [Screen, IconName]>;
 
+export const shortcutLabel =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
 export function AppChrome({
   screen,
   navigate,
   connected,
   admin,
+  onSearch,
   children,
 }: {
   screen: Screen;
   navigate: (screen: Screen) => void;
   connected: boolean;
   admin: boolean;
+  onSearch: () => void;
   children: ReactNode;
 }) {
   const navigation = useRef<HTMLElement>(null);
@@ -79,6 +85,13 @@ export function AppChrome({
         navigate(name);
       }}
     >
+      {screen === name && (
+        <motion.span
+          layoutId="navigation-active"
+          className="navigation-active"
+          transition={{ type: "spring", stiffness: 520, damping: 42 }}
+        />
+      )}
       <Icon name={icon} />
       <span>{name}</span>
     </button>
@@ -110,6 +123,19 @@ export function AppChrome({
         >
           <Brand />
         </a>
+        {connected && (
+          <button
+            type="button"
+            className="command-trigger"
+            aria-label="Search titles and pages"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={onSearch}
+          >
+            <Icon name="search" />
+            <span className="command-trigger-label">Search titles and pages</span>
+            <kbd>{shortcutLabel}</kbd>
+          </button>
+        )}
         <div className="app-actions">
           <button
             type="button"
@@ -139,6 +165,7 @@ export function AppChrome({
             data-active={secondaryActive || undefined}
             onClick={() => setExpanded((value) => !value)}
           >
+            {secondaryActive && <span className="navigation-active" />}
             <Icon name="more" />
             <span>More</span>
           </button>
