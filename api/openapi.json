@@ -2253,6 +2253,54 @@
       }
     },
     "/api/v1/integrations/{id}": {
+      "put": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "integrations_update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "integrations"
@@ -12154,6 +12202,21 @@
           }
         }
       },
+      "DownloadFolders": {
+        "type": "object",
+        "required": [
+          "remote_root",
+          "local_root"
+        ],
+        "properties": {
+          "local_root": {
+            "type": "string"
+          },
+          "remote_root": {
+            "type": "string"
+          }
+        }
+      },
       "Downloads": {
         "type": "object",
         "required": [
@@ -12992,6 +13055,16 @@
           "can_import": {
             "type": "boolean"
           },
+          "download_path": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DownloadFolders"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -13039,6 +13112,29 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "IntegrationUpdate": {
+        "type": "object",
+        "required": [
+          "name",
+          "base_url"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {},
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "additionalProperties": false

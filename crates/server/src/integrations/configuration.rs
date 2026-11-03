@@ -21,7 +21,7 @@ pub async fn list(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind='sabnzbd' AND options ? 'download_path') FROM integrations ORDER BY name").fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind='sabnzbd' AND options ? 'download_path','download_path',options->'download_path') FROM integrations ORDER BY name").fetch_all(&state.db).await?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -43,85 +43,199 @@ pub async fn create(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    if input.name.trim().is_empty()
-        || input.name.len() > 80
-        || input.secret.len() > 4096
-        || input.base_url.len() > 2048
-        || !matches!(
-            input.kind.as_str(),
-            "sabnzbd" | "tmdb" | "musicbrainz" | "anilist" | "newznab"
-        )
-    {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
-    }
-    if input.kind == "musicbrainz"
-        && crate::metadata::providers::user_agent(&input.options).is_err()
-    {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "provider_contact_required",
-        ));
-    }
-    if input
-        .options
-        .get("cache_ttl_seconds")
-        .is_some_and(|v| !v.as_u64().is_some_and(|n| n <= 86400))
-    {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_cache_duration"));
-    }
-    client(
+    validate(
+        &input.kind,
+        &input.name,
         &input.base_url,
-        matches!(input.kind.as_str(), "sabnzbd" | "newznab"),
+        &input.secret,
+        &input.options,
     )
-    .await
-    .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_integration_url"))?;
-    let secret = security::encrypt(&input.secret, &state.config.master_key)
-        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))?;
+    .await?;
+    let secret = encrypt(&state, &input.secret)?;
     let id = Uuid::new_v4();
-    if input.kind == "sabnzbd" && input.options.get("download_path").is_none() {
-        let candidate = super::Integration {
-            id,
-            kind: input.kind.clone(),
-            base_url: input.base_url.clone(),
-            encrypted_secret: secret.clone(),
-            options: input.options.clone(),
-        };
-        if let Ok(detected) = super::download_paths::DownloadPath::detect(&state, &candidate).await
-        {
-            let mut options = input.options.clone();
-            options["download_path"] = json!(detected);
-            if super::download_paths::DownloadPath::normalize(&state, &mut options)
-                .await
-                .is_ok()
-            {
-                input.options = options;
-            }
-        }
-    }
-    let download_root = if input.kind == "sabnzbd" {
-        super::download_paths::DownloadPath::normalize(&state, &mut input.options)
-            .await
-            .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_download_path"))?
-    } else {
-        None
-    };
+    let download_root = download_options(
+        &state,
+        id,
+        &input.kind,
+        &input.base_url,
+        &secret,
+        &mut input.options,
+    )
+    .await?;
     let mut tx = state.db.begin().await?;
     if let Some(root) = download_root {
         crate::catalog::roots::lock(&state, &mut tx).await?;
         crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
     }
-    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,$3,$4,$5,$6)").bind(id).bind(&input.kind).bind(input.name).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,$3,$4,$5,$6)").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
     if input.kind == "sabnzbd" {
-        jobs::enqueue_in(
-            &mut tx,
-            "reconcile",
-            json!({"integration_id":id}),
-            format!("reconcile:{id}"),
-        )
-        .await?;
+        reconcile(&mut tx, id).await?;
     }
     tx.commit().await?;
     crate::api::response(json!({"id":id}))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IntegrationUpdate {
+    name: String,
+    base_url: String,
+    #[serde(default)]
+    secret: Option<String>,
+    #[serde(default)]
+    options: Value,
+}
+
+#[utoipa::path(put, path = "/api/v1/integrations/{id}", operation_id = "integrations_update", tag = "integrations", params(("id" = Uuid, Path)), request_body = IntegrationUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn update(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<IntegrationUpdate>,
+) -> ApiResult<StatusCode> {
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_admin()?;
+    let (kind, stored_secret, mut options): (String, String, Value) =
+        sqlx::query_as("SELECT kind,encrypted_secret,options FROM integrations WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
+    if let (Some(current), Some(changes)) = (options.as_object_mut(), input.options.as_object()) {
+        for (key, value) in changes {
+            if value.is_null() {
+                current.remove(key);
+            } else {
+                current.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    let secret = input.secret.as_deref().filter(|secret| !secret.is_empty());
+    validate(
+        &kind,
+        &input.name,
+        &input.base_url,
+        secret.unwrap_or_default(),
+        &options,
+    )
+    .await?;
+    let secret = match secret {
+        Some(secret) => encrypt(&state, secret)?,
+        None => stored_secret,
+    };
+    let download_root =
+        download_options(&state, id, &kind, &input.base_url, &secret, &mut options).await?;
+    let mut tx = state.db.begin().await?;
+    if let Some(root) = download_root {
+        crate::catalog::roots::lock(&state, &mut tx).await?;
+        crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
+    }
+    sqlx::query(
+        "UPDATE integrations SET name=$2,base_url=$3,encrypted_secret=$4,options=$5 WHERE id=$1",
+    )
+    .bind(id)
+    .bind(input.name.trim())
+    .bind(&input.base_url)
+    .bind(secret)
+    .bind(options)
+    .execute(&mut *tx)
+    .await?;
+    if kind == "sabnzbd" {
+        reconcile(&mut tx, id).await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn validate(
+    kind: &str,
+    name: &str,
+    base_url: &str,
+    secret: &str,
+    options: &Value,
+) -> ApiResult<()> {
+    if name.trim().is_empty()
+        || name.len() > 80
+        || secret.len() > 4096
+        || base_url.len() > 2048
+        || !matches!(
+            kind,
+            "sabnzbd" | "tmdb" | "musicbrainz" | "anilist" | "newznab"
+        )
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
+    }
+    if kind == "musicbrainz" && crate::metadata::providers::user_agent(options).is_err() {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "provider_contact_required",
+        ));
+    }
+    if options
+        .get("cache_ttl_seconds")
+        .is_some_and(|v| !v.as_u64().is_some_and(|n| n <= 86400))
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_cache_duration"));
+    }
+    client(base_url, matches!(kind, "sabnzbd" | "newznab"))
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_integration_url"))?;
+    Ok(())
+}
+
+fn encrypt(state: &AppState, secret: &str) -> ApiResult<String> {
+    security::encrypt(secret, &state.config.master_key)
+        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))
+}
+
+async fn download_options(
+    state: &AppState,
+    id: Uuid,
+    kind: &str,
+    base_url: &str,
+    encrypted_secret: &str,
+    options: &mut Value,
+) -> ApiResult<Option<std::path::PathBuf>> {
+    if kind != "sabnzbd" {
+        return Ok(None);
+    }
+    if options.get("download_path").is_none() {
+        let candidate = super::Integration {
+            id,
+            kind: kind.to_owned(),
+            base_url: base_url.to_owned(),
+            encrypted_secret: encrypted_secret.to_owned(),
+            options: options.clone(),
+        };
+        if let Ok(detected) = super::download_paths::DownloadPath::detect(state, &candidate).await {
+            let mut detected_options = options.clone();
+            detected_options["download_path"] = json!(detected);
+            if super::download_paths::DownloadPath::normalize(state, &mut detected_options)
+                .await
+                .is_ok()
+            {
+                *options = detected_options;
+            }
+        }
+    }
+    super::download_paths::DownloadPath::normalize(state, options)
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_download_path"))
+}
+
+async fn reconcile(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    integration: Uuid,
+) -> ApiResult<()> {
+    jobs::enqueue_in(
+        tx,
+        "reconcile",
+        json!({"integration_id":integration}),
+        format!("reconcile:{integration}"),
+    )
+    .await?;
+    Ok(())
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -148,13 +262,7 @@ pub async fn set_enabled(
             .fetch_one(&mut *tx)
             .await?;
     if kind == "sabnzbd" {
-        jobs::enqueue_in(
-            &mut tx,
-            "reconcile",
-            json!({"integration_id":id}),
-            format!("reconcile:{id}"),
-        )
-        .await?;
+        reconcile(&mut tx, id).await?;
     }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

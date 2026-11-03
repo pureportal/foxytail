@@ -62,6 +62,29 @@ fn same_segment(left: &str, right: &str) -> bool {
     }
 }
 
+async fn is_directory(path: &Path) -> bool {
+    tokio::fs::metadata(path)
+        .await
+        .is_ok_and(|metadata| metadata.is_dir())
+}
+
+async fn local_folder(folder: &str, remote: &[String], bases: &[PathBuf]) -> String {
+    if is_directory(Path::new(folder)).await {
+        return folder.to_owned();
+    }
+    for kept in (0..=remote.len()).rev() {
+        for base in bases {
+            let candidate = remote[remote.len() - kept..]
+                .iter()
+                .fold(base.clone(), |path, segment| path.join(segment));
+            if is_directory(&candidate).await {
+                return candidate.to_string_lossy().into_owned();
+            }
+        }
+    }
+    folder.to_owned()
+}
+
 impl DownloadPath {
     pub async fn detect(state: &AppState, integration: &Integration) -> Result<Self> {
         let response = super::sab(
@@ -77,10 +100,12 @@ impl DownloadPath {
         let folder = response["config"]["misc"]["complete_dir"]
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("SABnzbd completed folder unavailable"))?;
-        segments(folder)?;
+        let remote = segments(folder)?;
+        let mut bases = state.config.download_roots.clone();
+        bases.push(state.config.data_root.join("downloads"));
         Ok(Self {
             remote_root: portable(folder),
-            local_root: folder.to_owned(),
+            local_root: local_folder(folder, &remote, &bases).await,
         })
     }
 
@@ -138,6 +163,35 @@ impl DownloadPath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn finds_the_completed_folder_of_sabnzbd_running_in_another_container() {
+        let root = tempfile::tempdir().unwrap();
+        let downloads = root.path().join("downloads");
+        let remote = segments("/mnt/SABnzbd/Completed").unwrap();
+        let bases = [downloads.clone()];
+        std::fs::create_dir_all(&downloads).unwrap();
+        assert_eq!(
+            local_folder("/mnt/SABnzbd/Completed", &remote, &bases).await,
+            downloads.to_string_lossy()
+        );
+        std::fs::create_dir_all(downloads.join("Completed")).unwrap();
+        assert_eq!(
+            local_folder("/mnt/SABnzbd/Completed", &remote, &bases).await,
+            downloads.join("Completed").to_string_lossy()
+        );
+        let missing = [root.path().join("absent")];
+        assert_eq!(
+            local_folder("/mnt/SABnzbd/Completed", &remote, &missing).await,
+            "/mnt/SABnzbd/Completed"
+        );
+        let shared = root.path().to_string_lossy().into_owned();
+        assert_eq!(
+            local_folder(&shared, &segments(&shared).unwrap(), &missing).await,
+            shared
+        );
+    }
+
     #[test]
     fn maps_windows_download_folders_reported_by_sabnzbd() {
         let id = Uuid::new_v4();

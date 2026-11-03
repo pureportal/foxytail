@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
-import { IntegrationCheck, type IntegrationDiagnostic } from "@foxytail/features";
+import { IntegrationCheck, integrationUrl, type IntegrationDiagnostic } from "@foxytail/features";
 import { useConfirm } from "./Confirmation";
+import { ActionDialog } from "./ActionDialog";
+import { ActionForm } from "./ActionForm";
+import { IntegrationFields, downloadFolders } from "./IntegrationFields";
 
 export function IntegrationRow({
   api,
@@ -31,6 +34,30 @@ export function IntegrationRow({
       {integration.kind === "sabnzbd" && !integration.can_import && (
         <span className="warning-text">Completed folder not reachable from this server</span>
       )}
+      <ActionDialog label="Edit" icon="edit" title={`Edit ${integration.name}`}>
+        {(close) => (
+          <ActionForm
+            label="Save integration"
+            success="Integration saved."
+            onSaved={close}
+            action={async (data) => {
+              const secret = String(data.get("secret") ?? "");
+              await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
+                name: data.get("name"),
+                base_url: integrationUrl(String(data.get("url") ?? ""), integration.kind),
+                ...(secret ? { secret } : {}),
+                options:
+                  integration.kind === "sabnzbd" ? { download_path: downloadFolders(data) } : {},
+              });
+              check.clear();
+              setResult(null);
+              await refresh();
+            }}
+          >
+            <IntegrationFields kind={integration.kind} integration={integration} />
+          </ActionForm>
+        )}
+      </ActionDialog>
       <button
         disabled={!integration.enabled || state.running}
         onClick={() =>

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import { IntegrationRow } from "./IntegrationRow";
 import type { Integration } from "@foxytail/contracts";
+import { integrationUrl } from "@foxytail/features";
 import { ActionForm } from "./ActionForm";
-import { Disclosure } from "./Disclosure";
+import { IntegrationFields, downloadFolders } from "./IntegrationFields";
 import { ActionDialog } from "./ActionDialog";
 
 export function IntegrationSettings({
@@ -39,91 +40,23 @@ export function IntegrationSettings({
               success="Integration added."
               reset
               action={async (data) => {
+                const folders = downloadFolders(data);
                 await api.request("/api/v1/integrations", "POST", {
-                  kind: data.get("kind"),
+                  kind,
                   name: data.get("name"),
-                  base_url: data.get("url"),
+                  base_url: integrationUrl(String(data.get("url") ?? ""), kind),
                   secret: String(data.get("secret") ?? ""),
                   options: {
                     ...(kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
                     cache_ttl_seconds: Number(data.get("cache_ttl_seconds") ?? 0),
-                    ...(kind === "sabnzbd" && String(data.get("local_root") ?? "").trim()
-                      ? {
-                          download_path: {
-                            remote_root: String(data.get("remote_root")),
-                            local_root: String(data.get("local_root")),
-                          },
-                        }
-                      : {}),
+                    ...(kind === "sabnzbd" && folders ? { download_path: folders } : {}),
                   },
                 });
                 setKind("sabnzbd");
                 await refresh();
               }}
             >
-              <label>
-                Name
-                <input name="name" required maxLength={80} />
-              </label>
-              <label>
-                Provider
-                <select name="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
-                  <option value="sabnzbd">SABnzbd</option>
-                  <option value="musicbrainz">MusicBrainz</option>
-                  <option value="anilist">AniList</option>
-                  <option value="newznab">Indexer (Newznab)</option>
-                </select>
-              </label>
-              {kind === "musicbrainz" && (
-                <label>
-                  Contact email
-                  <input name="contact" type="email" required maxLength={254} />
-                </label>
-              )}
-              {["musicbrainz", "anilist"].includes(kind) && (
-                <Disclosure>
-                  <label>
-                    Cache duration (seconds)
-                    <input
-                      name="cache_ttl_seconds"
-                      type="number"
-                      min={0}
-                      max={86400}
-                      defaultValue={0}
-                    />
-                  </label>
-                </Disclosure>
-              )}
-              <label>
-                URL
-                <input type="url" name="url" required maxLength={2048} />
-              </label>
-              {!["musicbrainz", "anilist"].includes(kind) && (
-                <label>
-                  API key
-                  <input
-                    name="secret"
-                    type="password"
-                    maxLength={4096}
-                    autoComplete="new-password"
-                  />
-                </label>
-              )}
-              {kind === "sabnzbd" && (
-                <Disclosure
-                  label="Different folders on this server"
-                  expandedLabel="Different folders on this server"
-                >
-                  <label>
-                    SABnzbd completed folder
-                    <input name="remote_root" maxLength={4096} spellCheck={false} />
-                  </label>
-                  <label>
-                    Same folder on this server
-                    <input name="local_root" maxLength={4096} spellCheck={false} />
-                  </label>
-                </Disclosure>
-              )}
+              <IntegrationFields kind={kind} onKind={setKind} />
             </ActionForm>
           )}
         </ActionDialog>

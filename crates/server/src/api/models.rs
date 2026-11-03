@@ -259,6 +259,13 @@ pub struct Integration {
     pub base_url: String,
     pub enabled: bool,
     pub can_import: bool,
+    #[serde(default)]
+    pub download_path: Option<DownloadFolders>,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct DownloadFolders {
+    pub remote_root: String,
+    pub local_root: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Account {

@@ -1,3 +1,4 @@
+import { integrationUrl } from "../packages/features/src/integration-address.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
@@ -77,4 +78,11 @@ test("a failed check releases its controls and can be retried", async () => {
   assert.equal(check.getSnapshot().running, false);
   failed = false;
   assert.deepEqual(await check.test(), ready.result.diagnostic);
+});
+
+test("integration addresses accept host and port without a scheme", () => {
+  assert.equal(integrationUrl(" 10.10.0.1:9421 ", "sabnzbd"), "http://10.10.0.1:9421");
+  assert.equal(integrationUrl("indexer.example", "newznab"), "https://indexer.example");
+  assert.equal(integrationUrl("https://sab.example/sab", "sabnzbd"), "https://sab.example/sab");
+  assert.equal(integrationUrl("HTTP://10.0.0.2:8080", "sabnzbd"), "HTTP://10.0.0.2:8080");
 });

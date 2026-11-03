@@ -801,6 +801,21 @@ export function integrations_test(
   >(route, "POST", undefined, options);
 }
 
+export function integrations_update(
+  api: Api,
+  parameters: operations["integrations_update"]["parameters"]["path"],
+  body: NonNullable<
+    operations["integrations_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/integrations/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function item_tracks(
   api: Api,
   parameters: operations["item_tracks"]["parameters"]["path"],

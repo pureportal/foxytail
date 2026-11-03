@@ -583,7 +583,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put?: never;
+    put: operations["integrations_update"];
     post?: never;
     delete?: never;
     options?: never;
@@ -2901,6 +2901,10 @@ export interface components {
       status: string;
       title: string;
     };
+    DownloadFolders: {
+      local_root: string;
+      remote_root: string;
+    };
     Downloads: {
       history: components["schemas"]["Download"][];
       queue: components["schemas"]["Download"][];
@@ -3072,6 +3076,7 @@ export interface components {
     Integration: {
       base_url: string;
       can_import: boolean;
+      download_path?: components["schemas"]["DownloadFolders"] | null;
       enabled: boolean;
       id: string;
       kind: string;
@@ -3086,6 +3091,12 @@ export interface components {
     };
     IntegrationState: {
       enabled: boolean;
+    };
+    IntegrationUpdate: {
+      base_url: string;
+      name: string;
+      options?: unknown;
+      secret?: string | null;
     };
     Invitation: {
       expires_at: string;
@@ -5823,6 +5834,37 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Id"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  integrations_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["IntegrationUpdate"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {

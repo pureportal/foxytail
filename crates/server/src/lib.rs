@@ -259,7 +259,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/profiles/{id}/request-policy",get(requests::policy::api::inspect_policy).put(requests::policy::api::update_policy))
         .route("/api/v1/requests/{id}",get(requests::detail).patch(requests::transition))
         .route("/api/v1/integrations",get(integrations::configuration::list).post(integrations::configuration::create))
-        .route("/api/v1/integrations/{id}",patch(integrations::configuration::set_enabled))
+        .route("/api/v1/integrations/{id}",patch(integrations::configuration::set_enabled).put(integrations::configuration::update))
         .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
         .route("/api/v1/integrations/{id}/downloads/{nzo_id}/import-review",get(acquisition_import::review::inspect))
         .route("/api/v1/integrations/{id}/queue",get(integrations::downloads::queue))
