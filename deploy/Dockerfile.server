@@ -7,6 +7,16 @@ COPY crates ./crates
 COPY vendor ./vendor
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/media-server
 
+FROM node:24.14.1-bookworm-slim AS web
+RUN npm install -g pnpm@11.25.0
+WORKDIR /build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY packages ./packages
+COPY patches ./patches
+COPY apps/web ./apps/web
+COPY apps/android/package.json ./apps/android/package.json
+RUN pnpm install --frozen-lockfile --filter @foxytail/web... && pnpm build
+
 FROM debian:bookworm-slim AS ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
@@ -15,14 +25,28 @@ WORKDIR /build/ffmpeg-9.0.2
 RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl && make -j2 && make install
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
 COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffprobe /usr/local/bin/
 COPY --from=ffmpeg /build/ffmpeg-9.0.2/COPYING.LGPLv2.1 /build/ffmpeg-9.0.2/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/
 COPY --from=build /out/media-server /usr/local/bin/media-server
+COPY --from=web /build/apps/web/dist /app/web
 COPY LICENSE /usr/share/licenses/foxytail/LICENSE
 COPY docs/licenses/notify-CC0.txt docs/licenses/notify-types-MIT.txt docs/licenses/notify-types-APACHE.txt /usr/share/licenses/notify/
 COPY docs/licenses/sqlx-MIT.txt docs/licenses/sqlx-APACHE.txt /usr/share/licenses/sqlx/
 COPY licenses/discovery/ /usr/share/licenses/foxytail/discovery/
+ENV DB_HOST=db \
+    DB_NAME=foxytail \
+    DB_USERNAME=foxytail \
+    DB_PASSWORD_FILE=/secrets/db_password \
+    REDIS_HOST=redis \
+    REDIS_PASSWORD_FILE=/secrets/redis_password \
+    MEDIA_MASTER_KEY_FILE=/secrets/master_key \
+    MEDIA_SECRETS_DIR=/secrets \
+    MEDIA_LISTEN=0.0.0.0:43990 \
+    MEDIA_DATA_ROOT=/data \
+    MEDIA_WEB_ROOT=/app/web \
+    MEDIA_ALLOW_CPU_TRANSCODE=true
+EXPOSE 43990
 USER 1000:1000
 WORKDIR /app
 ENTRYPOINT ["media-server"]
