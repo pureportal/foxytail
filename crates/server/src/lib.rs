@@ -130,7 +130,11 @@ async fn connections(
         .require_admin()?;
     Ok(Json(api::models::ConnectionOptions {
         server_id: state.server_id,
-        public_url: state.config.public_url.to_string(),
+        public_url: state
+            .config
+            .public_origin(&headers)
+            .ok_or(error::ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?
+            .to_string(),
         local_http: state.config.local_http,
     }))
 }
@@ -151,10 +155,10 @@ pub fn router(state: AppState) -> Router {
     let assets = ServeDir::new(&state.config.web_root)
         .not_found_service(ServeFile::new(state.config.web_root.join("index.html")));
     let cors_config = state.config.clone();
-    let origins = AllowOrigin::predicate(move |origin, _| {
+    let origins = AllowOrigin::predicate(move |origin, request| {
         origin
             .to_str()
-            .is_ok_and(|origin| cors_config.allows_client_origin(origin))
+            .is_ok_and(|origin| cors_config.allows_client_origin(origin, &request.headers))
     });
     Router::new()
         .route("/api/v1/setup",get(auth::setup::status).post(auth::setup::create))

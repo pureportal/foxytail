@@ -223,6 +223,7 @@ async fn verify_episode_imports(
 
     let login = auth::login(
         axum::extract::State(state.clone()),
+        axum::http::HeaderMap::new(),
         axum::Json(
             serde_json::from_value(
                 json!({ "username":"admin","password":"Coverage test password"} ),

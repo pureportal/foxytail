@@ -158,7 +158,10 @@ pub async fn create(
     .bind(current.permissions_version)
     .fetch_one(&mut *tx)
     .await?;
-    let mut uri = state.config.public_url.clone();
+    let mut uri = state
+        .config
+        .public_origin(&headers)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
     uri.set_path("/pair");
     uri.set_query(None);
     uri.set_fragment(Some(&format!(
@@ -176,6 +179,7 @@ pub async fn create(
 #[utoipa::path(post, path = "/api/v1/auth/device/invitations/claim", operation_id = "pairing_invitation_claim", tag = "pairing", request_body = Claim, responses((status = 200, body = crate::api::models::PairingChallenge), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn claim(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(input): Json<Claim>,
 ) -> ApiResult<Json<crate::api::models::PairingChallenge>> {
     if super::validate_device_code(&input.invitation_code).is_err() {
@@ -185,6 +189,10 @@ pub async fn claim(
         return Err(ApiError(StatusCode::BAD_REQUEST, "server_mismatch"));
     }
     super::validate_device_name(&input.device_name)?;
+    let origin = state
+        .config
+        .public_origin(&headers)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
     auth::throttle(&state, "pairing_invitation_claim", 30).await?;
     let mut tx = state.db.begin().await?;
     let policy = policy::lock(&mut tx).await?;
@@ -231,7 +239,7 @@ pub async fn claim(
     crate::api::response(serde_json::json!({
         "device_code": secret,
         "user_code": code,
-        "verification_uri": state.config.public_url.join("activate").unwrap(),
+        "verification_uri": origin.join("activate").unwrap(),
         "expires_at": expires_at,
         "interval": 5,
         "server_id": state.server_id,

@@ -69,6 +69,7 @@ async fn first_account(
 #[utoipa::path(post, path = "/api/v1/setup", operation_id = "setup_create", tag = "auth", request_body = SetupAccount, responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn create(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Json(input): Json<SetupAccount>,
 ) -> ApiResult<Response> {
     throttle(&state, "setup_global", 10).await?;
@@ -82,5 +83,5 @@ pub async fn create(
         insert_session(&mut transaction, account, profile, "Browser", false).await?;
     let identity = session_identity(&mut transaction, session, profile).await?;
     transaction.commit().await?;
-    Ok(login_response(&state, token, identity))
+    Ok(login_response(&state, &headers, token, identity))
 }

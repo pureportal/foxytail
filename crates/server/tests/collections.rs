@@ -68,7 +68,7 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     let password = Uuid::new_v4().simple().to_string();
     for (username, admin, adult) in [("collector", true, true), ("viewer", false, false)] {

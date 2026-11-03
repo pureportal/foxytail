@@ -138,7 +138,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     auth::insert_account(
         &state,

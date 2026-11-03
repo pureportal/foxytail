@@ -180,6 +180,10 @@ pub async fn create(
     Json(input): Json<PlanInput>,
 ) -> ApiResult<Json<crate::api::models::PlaybackSession>> {
     let identity = auth::authenticate(&state, &headers).await?;
+    let origin = state
+        .config
+        .public_origin(&headers)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
     let (source, mut decision, subtitle_hash) = source(&state, &identity, &input).await?;
     decision.start_position = seek::start_position(
         &state,
@@ -273,9 +277,7 @@ pub async fn create(
     } else {
         "hls/index.m3u8"
     };
-    let media_url = state
-        .config
-        .public_url
+    let media_url = origin
         .join(&format!(
             "api/v1/playback/sessions/{id}/{resource}?ticket={ticket}"
         ))
@@ -283,18 +285,14 @@ pub async fn create(
     let subtitle_url = (!decision.subtitle_burn_in
         && (decision.subtitle_track.is_some() || decision.subtitle_file_id.is_some()))
     .then(|| {
-        state
-            .config
-            .public_url
+        origin
             .join(&format!(
                 "api/v1/playback/sessions/{id}/subtitles.vtt?ticket={ticket}"
             ))
             .unwrap()
     });
     let preview_url = decision.video_track.map(|_| {
-        state
-            .config
-            .public_url
+        origin
             .join(&format!(
                 "api/v1/playback/sessions/{id}/preview.jpg?ticket={ticket}"
             ))

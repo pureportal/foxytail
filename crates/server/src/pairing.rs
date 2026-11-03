@@ -65,10 +65,15 @@ pub struct Start {
 #[utoipa::path(post, path = "/api/v1/auth/device/start", operation_id = "pairing_start", tag = "pairing", request_body = Start, responses((status = 200, body = crate::api::models::PairingChallenge), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn start(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(input): Json<Start>,
 ) -> ApiResult<Json<crate::api::models::PairingChallenge>> {
     auth::throttle(&state, "pairing_start", 30).await?;
     validate_device_name(&input.device_name)?;
+    let origin = state
+        .config
+        .public_origin(&headers)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
     let secret = security::token();
     let code = security::token()[..8].to_uppercase();
     let id = Uuid::new_v4();
@@ -78,7 +83,7 @@ pub async fn start(
     let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO pairing(id,secret_hash,user_code,device_name,expires_at) VALUES($1,$2,$3,$4,clock_timestamp()+interval '5 minutes') RETURNING expires_at").bind(id).bind(security::digest(&secret)).bind(&code).bind(input.device_name.trim()).fetch_one(&mut *tx).await?;
     tx.commit().await?;
     crate::api::response(
-        json!({"device_code":secret,"user_code":code,"verification_uri":state.config.public_url.join("activate").unwrap(),"expires_at":expiry,"interval":5,"server_id":state.server_id}),
+        json!({"device_code":secret,"user_code":code,"verification_uri":origin.join("activate").unwrap(),"expires_at":expiry,"interval":5,"server_id":state.server_id}),
     )
 }
 #[derive(Deserialize, utoipa::ToSchema)]

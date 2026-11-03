@@ -78,7 +78,7 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     let mut sessions = Vec::new();
     for (name, admin) in [("movies", true), ("viewer", false)] {

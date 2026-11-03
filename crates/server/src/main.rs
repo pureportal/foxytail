@@ -18,6 +18,10 @@ enum Command {
         #[arg(long)]
         ca: Option<std::path::PathBuf>,
     },
+    Init {
+        #[arg(long, env = "MEDIA_SECRETS_DIR", default_value = "/secrets")]
+        directory: std::path::PathBuf,
+    },
     Serve,
     Worker,
     Migrate,
@@ -52,6 +56,11 @@ async fn main() -> anyhow::Result<()> {
     } = &cli.command
     {
         return media_server::discovery::announce(origin, *address, ca.as_deref()).await;
+    }
+    if let Command::Init { directory } = &cli.command {
+        let created = media_server::config::initialize_secrets(directory)?;
+        tracing::info!(created = ?created, "Secrets ready");
+        return Ok(());
     }
     if matches!(cli.command, Command::Openapi) {
         println!(
@@ -119,7 +128,10 @@ async fn main() -> anyhow::Result<()> {
                 .map_err(|error| anyhow::anyhow!("{}", error.1))?;
             tracing::info!(account_id=%id,"Password reset; account sessions revoked");
         }
-        Command::Healthcheck | Command::Openapi | Command::Announce { .. } => unreachable!(),
+        Command::Healthcheck
+        | Command::Openapi
+        | Command::Announce { .. }
+        | Command::Init { .. } => unreachable!(),
     }
     Ok(())
 }

@@ -122,7 +122,7 @@ pub async fn csrf(State(state): State<AppState>, request: Request, next: Next) -
     ) {
         let headers = request.headers();
         if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
-            && !state.config.allows_client_origin(origin)
+            && !state.config.allows_client_origin(origin, headers)
         {
             return ApiError(StatusCode::FORBIDDEN, "origin_rejected").into_response();
         }
@@ -209,7 +209,11 @@ pub struct Login {
     password: String,
 }
 #[utoipa::path(post, path = "/api/v1/auth/login", operation_id = "auth_login", tag = "auth", request_body = Login, responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(()))]
-pub async fn login(State(state): State<AppState>, Json(input): Json<Login>) -> ApiResult<Response> {
+pub async fn login(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Login>,
+) -> ApiResult<Response> {
     if input.username.is_empty()
         || input.username.len() > 64
         || input.password.is_empty()
@@ -259,14 +263,19 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Login>) -> A
     let (token, session) = insert_session(&mut tx, account, profile, "Browser", false).await?;
     let identity = session_identity(&mut tx, session, profile).await?;
     tx.commit().await?;
-    Ok(login_response(&state, token, identity))
+    Ok(login_response(&state, &headers, token, identity))
 }
 
-pub(crate) fn login_response(state: &AppState, token: String, identity: Identity) -> Response {
-    let secure = if state.config.local_http {
-        ""
-    } else {
+pub(crate) fn login_response(
+    state: &AppState,
+    headers: &HeaderMap,
+    token: String,
+    identity: Identity,
+) -> Response {
+    let secure = if state.config.secure_cookies(headers) {
         "; Secure"
+    } else {
+        ""
     };
     (
         [(

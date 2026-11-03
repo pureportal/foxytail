@@ -12,7 +12,7 @@ pub(crate) async fn serve(mut state: AppState) -> (AppState, String, ApiTask) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
     let mut config = (*state.config).clone();
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     state.config = Arc::new(config);
     let service = media_server::router(state.clone());
     let task = tokio::spawn(async move {

@@ -67,7 +67,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     let server =
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
@@ -199,7 +199,7 @@ async fn hundred_thousand_item_catalog_query_probe() {
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     let server =
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());

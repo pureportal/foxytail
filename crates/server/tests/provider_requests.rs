@@ -24,7 +24,7 @@ async fn typed_search_resolution_scope_deduplication_and_session_guards() {
     config.data_root = directory.path().into();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
-    config.public_url = origin.parse().unwrap();
+    config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     for (username, admin) in [("admin", true), ("viewer", false)] {
         auth::insert_account(
