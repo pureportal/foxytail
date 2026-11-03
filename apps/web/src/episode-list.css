@@ -11,16 +11,19 @@
   align-items: center;
   column-gap: 0.75rem;
   padding-right: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   transition:
-    border-color 140ms,
-    background-color 140ms;
+    border-color var(--duration-fast),
+    background-color var(--duration-fast),
+    transform var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out);
 }
 .episode-row:is(:hover, :focus-within) {
-  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--border));
-  background: var(--surface-raised);
+  border-color: color-mix(in oklab, var(--color-accent) 35%, var(--hairline));
+  background: color-mix(in oklab, var(--surface-raised) 75%, var(--surface));
+  box-shadow: var(--shadow-2);
 }
 .episode-open {
   display: grid;
@@ -36,6 +39,10 @@
 }
 .episode-open:hover:enabled {
   background: transparent;
+  border-color: transparent;
+}
+.episode-open:active:enabled {
+  transform: none;
 }
 .episode-open:disabled {
   opacity: 0.65;
@@ -44,7 +51,8 @@
   display: grid;
   place-items: center;
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 650;
+  letter-spacing: -0.03em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -75,8 +83,18 @@
   border-radius: 50%;
   color: var(--color-accent);
   background: var(--accent-soft);
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast),
+    transform var(--duration) var(--ease-spring);
+}
+.episode-row:is(:hover, :focus-within) .episode-play {
+  color: var(--on-accent);
+  background: var(--color-accent);
+  transform: scale(1.06);
 }
 .episode-row .episode-watched {
+  border-radius: var(--pill);
   color: var(--muted);
   border-color: transparent;
   background: transparent;

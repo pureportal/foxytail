@@ -3,11 +3,13 @@ import type { Api } from "@foxytail/sdk";
 import type { DiscoverGenre, DiscoverItem, DiscoverPage, Identity } from "@foxytail/contracts";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { DiscoverDetails } from "./DiscoverDetails";
+import { DiscoverSpotlight } from "./DiscoverSpotlight";
 import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
 import { Icon } from "./Icon";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchString } from "./routes";
 import "./discover.css";
+import { TabIndicator } from "./TabIndicator";
 
 const kinds = [
   ["movie", "Movies"],
@@ -145,6 +147,7 @@ function DiscoverRow({
   open,
   seeAll,
   version,
+  spotlight = false,
 }: {
   api: Api;
   filters: Filters;
@@ -154,6 +157,7 @@ function DiscoverRow({
   open: (item: DiscoverItem) => void;
   seeAll: () => void;
   version: number;
+  spotlight?: boolean;
 }) {
   const [items, setItems] = useState<DiscoverItem[] | null>(null);
   const url = pageUrl(filters, 1, list);
@@ -171,27 +175,30 @@ function DiscoverRow({
   const visible = items?.filter((item) => !filters.hideOwned || !item.in_library);
   if (visible && !visible.length) return null;
   return (
-    <section className="discover-row" aria-label={label}>
-      <header>
-        <h2>{label}</h2>
-        <button type="button" className="discover-see-all" onClick={seeAll}>
-          See all
-        </button>
-      </header>
-      {visible ? (
-        <ul className="discover-strip">
-          {visible.map((item) => (
-            <DiscoverCard key={item.id} api={api} item={item} open={open} />
-          ))}
-        </ul>
-      ) : (
-        <div className="discover-strip-skeleton" aria-hidden="true">
-          {Array.from({ length: 8 }, (_, index) => (
-            <span key={index} />
-          ))}
-        </div>
-      )}
-    </section>
+    <>
+      {spotlight && visible && <DiscoverSpotlight api={api} items={visible} open={open} />}
+      <section className="discover-row" aria-label={label}>
+        <header>
+          <h2>{label}</h2>
+          <button type="button" className="discover-see-all" onClick={seeAll}>
+            See all
+          </button>
+        </header>
+        {visible ? (
+          <ul className="discover-strip">
+            {visible.map((item) => (
+              <DiscoverCard key={item.id} api={api} item={item} open={open} />
+            ))}
+          </ul>
+        ) : (
+          <div className="discover-strip-skeleton" aria-hidden="true">
+            {Array.from({ length: 8 }, (_, index) => (
+              <span key={index} />
+            ))}
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -350,6 +357,7 @@ export function Discover({
       <div className="discover-heading">
         <h1>Discover</h1>
         <nav className="discover-kinds" aria-label="Media type">
+          <TabIndicator />
           {kinds.map(([value, label]) => (
             <button
               key={value}
@@ -434,6 +442,7 @@ export function Discover({
             open={setSelected}
             seeAll={() => update({ list })}
             version={version}
+            spotlight={list === "trending"}
           />
         ))
       ) : (

@@ -6,6 +6,7 @@ import { MusicPlaylists } from "./MusicPlaylists";
 import { MusicQueueView } from "./MusicQueueView";
 import { MusicTracks } from "./MusicTracks";
 import "./music.css";
+import { TabIndicator } from "./TabIndicator";
 
 const views = ["Albums", "Playlists", "Tracks", "Queue"] as const;
 type MusicView = (typeof views)[number];
@@ -44,6 +45,7 @@ export function Music({
     <div className="music-workspace">
       <h1>Music</h1>
       <nav className="music-navigation" aria-label="Music views">
+        <TabIndicator />
         {views.map((name) => (
           <button
             key={name}

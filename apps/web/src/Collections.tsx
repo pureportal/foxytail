@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { CollectionChoice } from "@foxytail/contracts";
 import { Collections as Model } from "@foxytail/features";
@@ -8,6 +8,14 @@ import { CollectionForm, CollectionPicker } from "./CollectionForms";
 import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
 import "./collections.css";
+import { TabIndicator } from "./TabIndicator";
+
+function coverHue(name: string) {
+  return Array.from(name).reduce(
+    (hash, character) => (hash * 31 + character.charCodeAt(0)) % 360,
+    7,
+  );
+}
 
 export function Collections({
   api,
@@ -77,6 +85,7 @@ export function Collections({
       {!selected && (
         <div className="collection-toolbar">
           <nav className="view-tabs" aria-label="Saved views">
+            <TabIndicator />
             <button
               aria-current={mode === "collections" ? "page" : undefined}
               onClick={() => setMode("collections")}
@@ -152,7 +161,10 @@ export function Collections({
                   disabled={disabled}
                   onClick={() => void run(() => model.select(collection.id))}
                 >
-                  <span className="collection-cover">
+                  <span
+                    className="collection-cover"
+                    style={{ "--cover-hue": coverHue(collection.name) } as CSSProperties}
+                  >
                     <Icon name="collections" />
                   </span>
                   <strong>{collection.name}</strong>

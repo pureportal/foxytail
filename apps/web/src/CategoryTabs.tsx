@@ -4,6 +4,7 @@ import type { Library } from "@foxytail/contracts";
 import { holdsAnyKind } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { useContextMenu, type MenuAction } from "./ContextMenu";
+import { TabIndicator } from "./TabIndicator";
 
 export type LibraryManagement = {
   admin: boolean;
@@ -97,6 +98,7 @@ export function CategoryTabs({
   if (libraries.length < 2 && !value) return null;
   return (
     <nav className="view-tabs category-tabs" aria-label={label}>
+      <TabIndicator />
       <button aria-current={value ? undefined : "page"} onClick={() => onChange("")}>
         All
       </button>

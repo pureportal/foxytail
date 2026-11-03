@@ -26,17 +26,10 @@
   border-color: transparent;
   background: transparent;
 }
-.media-back {
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  padding-inline: 0.5rem 0.75rem;
-  margin-inline-start: -0.5rem;
-}
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--poster-width)), 1fr));
-  gap: 1.75rem var(--layout-gap);
+  gap: 2rem var(--layout-gap);
   list-style: none;
   padding: 0;
   margin: 1.5rem 0 2rem;
@@ -49,8 +42,9 @@
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
+  z-index: 2;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--duration-fast) ease;
 }
 .media-poster:hover > .more-button,
 .media-poster:focus-within > .more-button,
@@ -72,15 +66,22 @@
   align-items: stretch;
   gap: 0.75rem;
   width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: transparent;
   text-align: left;
 }
 .media-poster-button:hover:enabled {
   background: transparent;
-  color: var(--color-accent);
+  border-color: transparent;
+}
+.media-poster-button:active:enabled {
+  transform: none;
+}
+.media-poster-button:focus-visible {
+  outline: none;
 }
 .media-poster-art {
   position: relative;
@@ -89,45 +90,88 @@
   width: 100%;
   overflow: hidden;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 5px 18px #0002;
-  transition: box-shadow 160ms ease;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  box-shadow:
+    var(--shadow-2),
+    inset 0 0 0 1px var(--hairline);
+  transition:
+    transform var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out),
+    opacity var(--duration),
+    filter var(--duration);
+}
+.media-poster-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, rgb(4 4 6 / 0.55), transparent 40%);
+  opacity: 0;
+  transition: opacity var(--duration) var(--ease-out);
 }
 .media-poster-button:is(:hover, :focus-visible) .media-poster-art {
+  transform: translateY(-6px);
   box-shadow:
-    0 0 0 2px var(--color-accent),
-    0 8px 24px #0003;
+    var(--shadow-3),
+    0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent),
+    0 18px 40px -18px var(--accent-glow);
+}
+.media-poster-button:focus-visible .media-poster-art {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.media-poster-button:is(:hover, :focus-visible) .media-poster-art::after {
+  opacity: 1;
 }
 .media-poster-art .artwork {
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
+.media-poster-art .artwork img {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+.media-poster-button:is(:hover, :focus-visible) .media-poster-art .artwork img {
+  transform: scale(1.06);
+}
 .media-poster-missing {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--muted);
+  color: color-mix(in oklab, var(--muted) 70%, transparent);
 }
 .media-poster-missing svg {
   width: 2.5rem;
   height: 2.5rem;
 }
 .media-poster-title {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-inline: 0.125rem;
+  color: var(--text);
   font-size: 0.9375rem;
-  font-weight: 550;
-  line-height: 1.4;
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  transition: color var(--duration-fast);
+}
+.media-poster-button:hover .media-poster-title {
+  color: color-mix(in oklab, var(--color-accent) 70%, var(--text));
 }
 .media-poster-meta {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  padding-inline: 0.125rem;
   color: var(--muted);
   font-size: 0.8125rem;
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
 }
 .media-catalog > .entity-hero {
   padding-block: 1rem;
@@ -136,19 +180,11 @@
 .entity-copy h1 {
   margin-bottom: 0.75rem;
 }
-.media-facts {
-  display: flex;
-  gap: 0.5rem 1rem;
-  flex-wrap: wrap;
-  color: var(--muted);
-  margin-block: 0.75rem;
-  font-size: 0.875rem;
-}
 .media-overview {
-  max-width: 60ch;
-  line-height: 1.75;
+  max-width: 62ch;
+  line-height: 1.7;
   margin-block: 1rem 1.5rem;
-  color: var(--muted);
+  color: color-mix(in oklab, var(--text) 78%, var(--muted));
 }
 .media-playback {
   display: flex;
@@ -163,9 +199,9 @@
   min-width: 9rem;
 }
 .media-secondary {
-  padding-top: 1.25rem;
-  margin-top: 1.5rem;
-  border-top: 1px solid var(--border);
+  padding-top: 1.5rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--hairline);
 }
 .media-catalog > .artwork-editor:not([open]) {
   padding: 0;
@@ -201,48 +237,44 @@
     width: 100%;
   }
 }
-.media-poster-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
 .media-poster-watched {
   position: absolute;
   top: 0.5rem;
-  inset-inline-end: 0.5rem;
+  inset-inline-start: 0.5rem;
   z-index: 1;
   display: grid;
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: var(--color-accent);
   color: var(--on-accent);
-  box-shadow: 0 2px 8px #0005;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
 }
 .media-poster-watched .app-icon {
   width: 1rem;
   height: 1rem;
-  stroke-width: 2.4;
+  stroke-width: 2.6;
 }
 .media-poster-progress {
   position: absolute;
-  inset-inline: 0;
-  bottom: 0;
+  inset-inline: 0.55rem;
+  bottom: 0.55rem;
   z-index: 1;
   height: 0.25rem;
-  background: #0008;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: rgb(255 255 255 / 0.25);
 }
 .media-poster-progress > span {
   display: block;
   height: 100%;
+  border-radius: inherit;
   background: var(--color-accent);
 }
 .media-poster[data-unavailable] .media-poster-art {
-  opacity: 0.55;
-  filter: saturate(0.4);
+  opacity: 0.5;
+  filter: saturate(0.3);
 }
 .media-poster[data-unavailable] .media-poster-button:is(:hover, :focus-visible) .media-poster-art {
   opacity: 0.85;
@@ -251,27 +283,29 @@
   display: flex;
   margin-inline: auto;
   min-width: 12rem;
+  border-radius: var(--pill);
 }
 .media-skeleton {
   pointer-events: none;
 }
-.media-skeleton .media-poster-art {
+.media-skeleton .media-poster-art,
+.media-skeleton-line {
   background: linear-gradient(
     100deg,
     var(--surface) 30%,
-    color-mix(in srgb, var(--surface-raised) 85%, var(--text)) 50%,
+    color-mix(in oklab, var(--surface-raised) 80%, var(--text) 6%) 50%,
     var(--surface) 70%
   );
   background-size: 300% 100%;
   animation: media-skeleton 1.4s ease-in-out infinite;
+  box-shadow: none;
 }
 .media-skeleton-line {
   display: block;
   width: 70%;
   height: 0.8rem;
   margin-top: 0.85rem;
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: var(--pill);
 }
 .media-skeleton-line + .media-skeleton-line {
   width: 40%;
