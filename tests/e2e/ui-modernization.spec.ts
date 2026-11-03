@@ -5,6 +5,8 @@ import {
   type BrowserContext,
   createCollection,
   openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
 } from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
 import AxeBuilder from "@axe-core/playwright";
@@ -118,13 +120,24 @@ test.describe.serial("Modernized interface", () => {
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
           .toBeTruthy();
         if (screen === "Settings") {
+          await openSettingsPage(page, "Profiles");
           await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
           if ([1440, 390].includes(width))
             await expect(page).toHaveScreenshot(`settings-${width}.png`, {
               animations: "disabled",
             });
-          for (const name of ["Libraries", "Devices", "Requests", "Server", "About"]) {
-            await page.getByRole("tab", { name, exact: true }).click();
+          for (const name of [
+            "Libraries",
+            "Metadata",
+            "SABnzbd",
+            "Indexers",
+            "Requests",
+            "Users",
+            "Devices",
+            "Server",
+            "About",
+          ]) {
+            await openSettingsPage(page, name);
             await expect
               .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
               .toBeTruthy();
@@ -162,8 +175,20 @@ test.describe.serial("Modernized interface", () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await navigate(page, "Settings");
     await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
-    for (const name of ["Profiles", "Libraries", "Devices", "Requests", "Server", "About"]) {
-      await page.getByRole("tab", { name, exact: true }).click();
+    for (const name of [
+      "Profiles",
+      "Libraries",
+      "Storage",
+      "Metadata",
+      "SABnzbd",
+      "Indexers",
+      "Requests",
+      "Users",
+      "Devices",
+      "Server",
+      "About",
+    ]) {
+      await openSettingsPage(page, name);
       await accessible(page);
     }
   });
@@ -175,8 +200,8 @@ test.describe.serial("Modernized interface", () => {
     await navigate(page, "Settings");
     const tab = page.getByRole("tab", { name: "Profiles", exact: true });
     await tab.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Libraries", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tab).toBeFocused();
     const disclosure = page.getByRole("button", { name: "Create profile", exact: true });
@@ -194,19 +219,14 @@ test.describe.serial("Modernized interface", () => {
     expect(
       profiles.some((profile: { name: string }) => profile.name === "UI profile"),
     ).toBeTruthy();
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
-    await page.getByRole("button", { name: "Library access", exact: true }).click();
-    const access = page.getByRole("form", { name: "Grant access", exact: true });
-    await access
-      .getByRole("combobox", { name: "Library", exact: true })
-      .selectOption({ label: "Movies" });
-    await access
-      .getByRole("combobox", { name: "Profile", exact: true })
-      .selectOption(
-        profiles.findLast((profile: { name: string }) => profile.name === "UI profile").id,
-      );
-    await access.getByRole("button", { name: "Grant access", exact: true }).click();
-    await expect(access.getByRole("status")).toHaveText("Access granted.");
+    await openSettingsPage(page, "Users");
+    const movies = page
+      .getByRole("group", { name: "UI profile", exact: true })
+      .last()
+      .getByRole("checkbox", { name: "Movies", exact: true });
+    await movies.check();
+    await expect(movies).toBeEnabled();
+    await expect(movies).toBeChecked();
     await tab.click();
     await disclosure.click();
     await form.getByLabel("Profile name").fill("Unfinished profile");
@@ -224,7 +244,8 @@ test.describe.serial("Modernized interface", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await navigate(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await showAdvancedSettings(page);
+    await openSettingsPage(page, "Libraries");
     const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
     const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
     const movies = libraries.find((library) => library.name === "Movies")!;
@@ -239,7 +260,7 @@ test.describe.serial("Modernized interface", () => {
     }
     const trigger = page
       .getByRole("listitem")
-      .filter({ has: page.getByText("Movies", { exact: true }) })
+      .filter({ has: page.getByRole("heading", { name: "Movies", exact: true }) })
       .getByRole("button", { name: "Scan schedule", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Scan schedule", exact: true });
@@ -280,7 +301,8 @@ test.describe.serial("Modernized interface", () => {
     await signIn(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await navigate(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await showAdvancedSettings(page);
+    await openSettingsPage(page, "Libraries");
     const trigger = page.getByRole("button", { name: "Scan schedule", exact: true }).first();
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Scan schedule", exact: true });

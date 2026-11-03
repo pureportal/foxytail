@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { uiFlowFixture } from "./support/ui-flow-fixture";
 
@@ -122,13 +122,13 @@ for (const width of [1440, 390, 320]) {
     await navigate(page, "Settings");
     for (const [tab, action] of [
       ["Profiles", "Create profile"],
-      ["Profiles", "Create account"],
       ["Profiles", "Change PIN"],
+      ["Users", "Create account"],
       ["Libraries", "Add library"],
+      ["Indexers", "Add indexer"],
       ["Devices", "Pair device"],
-      ["Server", "Add integration"],
     ]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
+      await openSettingsPage(page, tab!);
       const trigger = page.getByRole("button", { name: action, exact: true });
       await trigger.click();
       const dialog = page.getByRole("dialog", { name: action, exact: true });
@@ -145,16 +145,16 @@ for (const width of [1440, 390, 320]) {
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
-    for (const tab of ["Requests", "Appearance", "About"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
+    for (const tab of ["SABnzbd", "Metadata", "Requests", "Appearance", "About"]) {
+      await openSettingsPage(page, tab);
       await fits(page);
     }
-    await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+    await openSettingsPage(page, "Profiles");
     await page.getByRole("button", { name: "Change server", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Connect to server" })).toBeVisible();
     await fits(page);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.getByRole("tabpanel")).toBeVisible();
     expect(unhandled).toEqual([]);
   });
 }

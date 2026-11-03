@@ -1,4 +1,11 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
+} from "./fixtures";
 import type { Download, Integration, Library, MediaRequest } from "@foxytail/contracts";
 import AxeBuilder from "@axe-core/playwright";
 import { uiFlowFixture } from "./support/ui-flow-fixture";
@@ -201,7 +208,8 @@ test("library metadata and scan settings preserve changes until saved or discard
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
   await navigate(page, "Settings");
-  await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Libraries");
   await page.getByRole("button", { name: "Metadata sources", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(

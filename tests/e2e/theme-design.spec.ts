@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import {
@@ -79,7 +79,7 @@ test("appearance persists, exports and imports across clients without losing key
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await navigate(page, "Settings");
-  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await openSettingsPage(page, "Appearance");
   await expect(
     page.getByRole("tabpanel").getByRole("button", { name: "Ember", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");

@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen, openRequestForm } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage, openRequestForm } from "./fixtures";
 import type { Identity, RequestPolicy, RequestQuotaUsage } from "@foxytail/contracts";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
@@ -36,7 +36,7 @@ test("an unlocked administrator sets another profile's protected limit without v
     page.getByRole("button", { name: "Hide protected libraries", exact: true }),
   ).toBeVisible();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   const picker = panel.getByRole("combobox", { name: "Request profile", exact: true });
   await picker.selectOption(target);
@@ -73,7 +73,7 @@ test("an unlocked administrator sets another profile's protected limit without v
   await panel.screenshot({ path: "test-results/protected-request-quotas-mobile.png" });
   await page.getByRole("button", { name: "Hide protected libraries", exact: true }).click();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   await expect(
     panel.getByRole("checkbox", { name: "Protected requests", exact: true }),
   ).toHaveCount(0);
@@ -108,7 +108,7 @@ test("a child profile enforces its saved request limit and cannot create a bypas
   expect(created.status()).toBe(200);
   const child: { id: string } = await created.json();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   await panel
     .getByRole("combobox", { name: "Request profile", exact: true })
@@ -123,7 +123,7 @@ test("a child profile enforces its saved request limit and cannot create a bypas
   );
   await panel.getByRole("button", { name: "Save policy", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Profiles");
   const profiles = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) });
@@ -188,7 +188,7 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
   await page.setViewportSize({ width: 390, height: 844 });
   const identity = await signIn(page);
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   const unlimited = panel.getByRole("checkbox", { name: "Unlimited", exact: true });
   await expect(unlimited).toBeChecked();
@@ -264,7 +264,7 @@ test("quota profile pages find another account and keep the selected limit outsi
       [account.id, "Literal %_\\ α"],
     );
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Requests", exact: true }).click();
+    await openSettingsPage(page, "Requests");
     const panel = page.getByRole("region", { name: "Request policy", exact: true });
     const search = panel.getByRole("searchbox", { name: "Profile search", exact: true });
     const chooser = panel.getByRole("combobox", { name: "Request profile", exact: true });

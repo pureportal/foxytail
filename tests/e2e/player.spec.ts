@@ -9,6 +9,7 @@ import {
   expect,
   openPlayerTracks,
   openScreen,
+  openSettingsPage,
   subtitleChoices,
   test,
   type Page,
@@ -534,7 +535,7 @@ test.describe("Player", () => {
     page,
   }, testInfo) => {
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Playback", exact: true }).click();
+    await openSettingsPage(page, "Playback");
     const settings = page.getByRole("tabpanel", { name: "Playback", exact: true });
     await settings
       .getByRole("combobox", { name: "Audio language", exact: true })

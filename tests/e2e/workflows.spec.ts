@@ -3,6 +3,7 @@ import {
   changeServer,
   respondToConfirmation,
   openScreen,
+  openSettingsPage,
   signOut,
   openRequestForm,
   nowPlaying,
@@ -57,7 +58,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await openSettingsPage(page, "Libraries");
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
       ["Music", "music", "music"],
@@ -82,7 +83,7 @@ test.describe.serial("Real server workflows", () => {
       await expect(page.getByRole("alert")).toHaveCount(0);
       if (kind !== "adult")
         await expect(
-          section.locator("li").filter({ has: page.getByText(name, { exact: true }) }),
+          section.locator("li").filter({ has: page.getByRole("heading", { name, exact: true }) }),
         ).toBeVisible();
     }
     await page.getByRole("button", { name: "Library", exact: true }).click();
@@ -372,7 +373,7 @@ test.describe.serial("Real server workflows", () => {
   test("protected lock clears playback and removes search results", async ({ page }) => {
     await signIn(page);
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+    await openSettingsPage(page, "Profiles");
     await page.getByRole("button", { name: "Change PIN", exact: true }).click();
     await page.getByLabel("New PIN", { exact: true }).fill("87654321");
     await page
@@ -750,12 +751,14 @@ test.describe.serial("Real server workflows", () => {
   test("request approval and child-account isolation", async ({ page }) => {
     await signIn(page);
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Profiles", exact: true }).click();
-    const section = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Accounts", exact: true }) });
-    await section.getByRole("button", { name: "Create account", exact: true }).click();
+    await openSettingsPage(page, "Users");
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
     const accountForm = page.getByRole("form", { name: "Create account", exact: true });
+    for (const library of await accountForm
+      .getByRole("group", { name: "Libraries", exact: true })
+      .getByRole("checkbox")
+      .all())
+      await library.uncheck();
     await accountForm.getByLabel("Username", { exact: true }).fill("e2e-viewer");
     await accountForm
       .getByLabel("Password", { exact: true })
@@ -800,7 +803,7 @@ test.describe.serial("Real server workflows", () => {
       await request.post("/api/v1/auth/device/start", { data: { device_name: "Playwright TV" } })
     ).json();
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Devices", exact: true }).click();
+    await openSettingsPage(page, "Devices");
     await page.getByRole("button", { name: "Pair device", exact: true }).click();
     const pairing = page.getByRole("dialog", { name: "Pair device", exact: true });
     await page.getByLabel("Device code", { exact: true }).fill(challenge.user_code);
@@ -856,7 +859,7 @@ test.describe.serial("Real server workflows", () => {
   test("server QR and offline server chooser", async ({ page }) => {
     await signIn(page);
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
+    await openSettingsPage(page, "Server");
     await page.getByRole("button", { name: "Show QR", exact: true }).click();
     await expect(page.getByAltText("Server address QR code")).toBeVisible();
     await page.getByRole("button", { name: "Test connection", exact: true }).click();
@@ -921,7 +924,7 @@ test.describe.serial("Real server workflows", () => {
         const playback = await session.json();
         expect((await page.request.get(playback.media_url)).ok()).toBe(true);
         await openScreen(page, "Settings");
-        await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+        await openSettingsPage(page, "Profiles");
         await page.getByRole("combobox", { name: "Profile", exact: true }).first().selectOption(id);
         await expect(
           page.getByRole("combobox", { name: "Profile", exact: true }).first(),

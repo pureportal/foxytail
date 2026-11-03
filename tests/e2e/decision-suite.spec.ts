@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 async function signIn(page: Page) {
@@ -20,7 +20,8 @@ test("decision profiles can be tuned, tested live, saved and assigned to a libra
 }, testInfo) => {
   await signIn(page);
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Decisions", exact: true }).click();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Decisions");
   const panel = page.getByRole("region", { name: "Decision profiles", exact: true });
   await expect(panel.getByRole("button", { name: /^Balanced/ })).toHaveAttribute(
     "aria-current",
@@ -84,14 +85,14 @@ test("decision profiles can be tuned, tested live, saved and assigned to a libra
   await page.screenshot({ path: testInfo.outputPath("decisions-mobile.png"), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+  await openSettingsPage(page, "Libraries");
   await expect(
     page.getByRole("tabpanel", { name: "Libraries", exact: true }).getByRole("heading", {
       name: "Libraries",
     }),
   ).toBeVisible();
 
-  await page.getByRole("tab", { name: "Decisions", exact: true }).click();
+  await openSettingsPage(page, "Decisions");
   await created.click();
   await panel.getByRole("button", { name: "Delete profile", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete profile" }).click();
@@ -103,7 +104,8 @@ test("naming templates preview live, explain mistakes and fall back to the defau
 }, testInfo) => {
   await signIn(page);
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Naming", exact: true }).click();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Naming");
   const panel = page.getByRole("region", { name: "Folder and file names", exact: true });
   const preview = panel.getByRole("list", { name: "Preview", exact: true });
   await expect(preview).toContainText(

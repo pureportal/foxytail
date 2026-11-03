@@ -1,4 +1,4 @@
-import { openScreen } from "./fixtures";
+import { openScreen, openSettingsPage } from "./fixtures";
 import { test, expect, type Page } from "@playwright/test";
 
 async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.resolve()) {
@@ -128,7 +128,7 @@ test("show and hide complete, survive interruption, and honor reduced motion", a
   await expect(toggle).toHaveAttribute("aria-haspopup", "dialog");
   await page.keyboard.press("Escape");
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Server", exact: true }).click();
+  await openSettingsPage(page, "Server");
   await page.getByRole("button", { name: "Show QR", exact: true }).click();
   const qr = page.locator('img[alt="Server address QR code"]');
   await expect(qr).toBeVisible();

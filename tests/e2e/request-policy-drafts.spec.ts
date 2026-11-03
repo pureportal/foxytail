@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -17,7 +17,7 @@ async function openPolicy(page: Page) {
   expect(created.ok()).toBe(true);
   const profile: { id: string } = await created.json();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   const picker = panel.getByRole("combobox", { name: "Request profile", exact: true });
   await picker.selectOption(profile.id);
@@ -50,8 +50,8 @@ test("invalid request policy drafts survive canceled navigation, reloads and pol
   await page.screenshot({ path: "artifacts/ux/after/request-policy-draft-confirmation-390.png" });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(limit).toHaveValue("");
-  await page.getByRole("tab", { name: "About", exact: true }).click();
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "About");
+  await openSettingsPage(page, "Requests");
   await expect(limit).toHaveValue("");
   await Promise.all([
     page.waitForEvent("dialog", { timeout: 5000 }).then(async (prompt) => {
@@ -105,7 +105,7 @@ test("request policy profile and protected scope changes require discarding the 
   await expect(
     page.getByRole("button", { name: "Hide protected libraries", exact: true }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const protectedScope = panel.getByLabel("Protected requests", { exact: true });
   await expect(automatic).toBeEnabled();
   await automatic.check();
@@ -200,7 +200,7 @@ test("switching the signed-in profile protects drafts across settings sections",
   const { identity, profile, panel } = await openPolicy(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await panel.getByLabel("Unlimited", { exact: true }).uncheck();
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Profiles");
   const picker = page.getByRole("tabpanel").getByRole("combobox", { name: "Profile", exact: true });
   await picker.selectOption(profile.id);
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
@@ -208,15 +208,15 @@ test("switching the signed-in profile protects drafts across settings sections",
   await expect(picker).toHaveValue(identity.profile_id);
   const retained: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   expect(retained.profile_id).toBe(identity.profile_id);
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   await expect(panel.getByLabel("Unlimited", { exact: true })).not.toBeChecked();
   await expect(panel.getByLabel("Requests per 24 hours", { exact: true })).toHaveValue("");
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Profiles");
   await picker.selectOption(profile.id);
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(picker).toHaveValue(profile.id);
   const switched: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   expect(switched.profile_id).toBe(profile.id);
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   await expect(panel.getByLabel("Unlimited", { exact: true })).toBeChecked();
 });

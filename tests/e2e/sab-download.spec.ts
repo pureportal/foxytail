@@ -1,4 +1,11 @@
-import { openDownloads, respondToConfirmation, openScreen, openRequestForm } from "./fixtures";
+import {
+  openDownloads,
+  respondToConfirmation,
+  openScreen,
+  openSettingsPage,
+  openSabnzbdForm,
+  openRequestForm,
+} from "./fixtures";
 import { submittedDownload, queuedRelease } from "../fixtures/submissions";
 import { providerCacheSignature } from "../fixtures/provider-cache";
 import { test, expect } from "./fixtures";
@@ -91,7 +98,7 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
     expect(signedIn.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await openSettingsPage(page, "Libraries");
     const destination = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "managed-downloads");
     await mkdir(destination, { recursive: true });
     const libraries = page
@@ -107,27 +114,19 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
     await libraryForm.getByLabel("Download target", { exact: true }).check();
     await libraryForm.getByRole("button", { name: "Add library", exact: true }).click();
     await expect(libraries.locator("li").filter({ hasText: "Downloaded music" })).toBeVisible();
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
-    const integrations = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Integrations", exact: true }) });
-    await integrations.getByRole("button", { name: "Add integration", exact: true }).click();
-    const integrationForm = page.getByRole("form", { name: "Add integration", exact: true });
+    const integrationForm = await openSabnzbdForm(page);
     await integrationForm.getByLabel("Name", { exact: true }).fill("NNTP download verification");
-    await integrationForm.getByLabel("URL", { exact: true }).fill(proxy.url);
+    await integrationForm.getByLabel("Address", { exact: true }).fill(proxy.url);
     await integrationForm
       .getByLabel("API key", { exact: true })
       .fill(process.env.SAB_DOWNLOAD_TEST_API_KEY!);
     await integrationForm
-      .getByRole("button", { name: "Different folders on this server", exact: true })
-      .click();
-    await integrationForm
       .getByLabel("SABnzbd completed folder", { exact: true })
       .fill("/downloads");
     await integrationForm.getByLabel("Same folder on this server", { exact: true }).fill(incoming);
-    await integrationForm.getByRole("button", { name: "Add integration", exact: true }).click();
+    await integrationForm.getByRole("button", { name: "Connect SABnzbd", exact: true }).click();
     await expect(
-      integrations.locator("li").filter({ hasText: "NNTP download verification" }),
+      page.locator("li").filter({ hasText: "NNTP download verification" }),
     ).toBeVisible();
     const services = await (await page.request.get("/api/v1/integrations")).json();
     const integration = services.find(
@@ -463,18 +462,17 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
       await page.getByRole("button", { name: "Close player", exact: true }).click();
     }
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
+    await openSettingsPage(page, "SABnzbd");
     const integrationRow = page.locator("li").filter({ hasText: "NNTP download verification" });
-    await integrationRow.getByRole("button", { name: "Disable integration", exact: true }).click();
+    const enabled = integrationRow.getByRole("switch", { name: "Enabled", exact: true });
+    await enabled.click();
     await respondToConfirmation(page, true);
-    await expect(
-      integrationRow.getByRole("button", { name: "Enable integration", exact: true }),
-    ).toBeVisible();
+    await expect(enabled).not.toBeChecked();
+    await expect(enabled).toBeEnabled();
     expect((await page.request.get(`${route}/queue`)).status()).toBe(404);
-    await integrationRow.getByRole("button", { name: "Enable integration", exact: true }).click();
-    await expect(
-      integrationRow.getByRole("button", { name: "Disable integration", exact: true }),
-    ).toBeVisible();
+    await enabled.click();
+    await expect(enabled).toBeChecked();
+    await expect(enabled).toBeEnabled();
   } finally {
     try {
       if (integrationId) {

@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { newznabFixture } from "../fixtures/newznab";
@@ -44,10 +44,10 @@ test("integration checks queue, cancel, recover and keep each row's result separ
       integrations.push((await created.json()).id);
     }
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
+    await openSettingsPage(page, "Indexers");
     const settings = page
       .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Integrations", exact: true }) });
+      .filter({ has: page.getByRole("heading", { name: "Indexers", exact: true }) });
     const first = settings
       .locator("li")
       .filter({ has: page.getByText(`${name}-first`, { exact: true }) });
@@ -61,27 +61,25 @@ test("integration checks queue, cancel, recover and keep each row's result separ
         response.url().endsWith(`/integrations/${integrations[0]}/test`) &&
         response.request().method() === "POST",
     );
-    await first.getByRole("button", { name: "Test integration", exact: true }).click();
+    await first.getByRole("button", { name: "Test connection", exact: true }).click();
     const started = await accepted;
     expect(started.status()).toBe(202);
     const { id } = await started.json();
     await expect(first.getByRole("button", { name: "Testing…", exact: true })).toBeDisabled();
     await expect(
-      second.getByRole("button", { name: "Test integration", exact: true }),
+      second.getByRole("button", { name: "Test connection", exact: true }),
     ).toBeEnabled();
     expect((await (await page.request.get(`/api/v1/provider-operations/${id}`)).json()).state).toBe(
       "queued",
     );
     await first.getByRole("button", { name: "Cancel test", exact: true }).click();
-    await expect(
-      first.getByRole("button", { name: "Test integration", exact: true }),
-    ).toBeEnabled();
+    await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();
     expect((await (await page.request.get(`/api/v1/provider-operations/${id}`)).json()).state).toBe(
       "cancelled",
     );
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
     locked = false;
-    await first.getByRole("button", { name: "Test integration", exact: true }).click();
+    await first.getByRole("button", { name: "Test connection", exact: true }).click();
     await expect(first.getByRole("status")).toHaveText("Connected", { timeout: 30000 });
     await expect(second.getByRole("status")).toHaveCount(0);
     expect(fixture.capabilityChecks()).toBe(1);
@@ -94,16 +92,14 @@ test("integration checks queue, cancel, recover and keep each row's result separ
       await (await page.request.get(`/api/v1/provider-operations/${capabilities}`)).json();
     await expect.poll(async () => (await result()).state, { timeout: 30000 }).toBe("ready");
     expect((await result()).result.capabilities.max_limit).toBe(100);
-    await first.getByRole("button", { name: "Disable integration", exact: true }).click();
+    await first.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
     await expect(
-      first.getByRole("button", { name: "Test integration", exact: true }),
+      first.getByRole("button", { name: "Test connection", exact: true }),
     ).toBeDisabled();
     await expect(first.getByRole("status")).toHaveCount(0);
-    await first.getByRole("button", { name: "Enable integration", exact: true }).click();
-    await expect(
-      first.getByRole("button", { name: "Test integration", exact: true }),
-    ).toBeEnabled();
-    await first.getByRole("button", { name: "Test integration", exact: true }).click();
+    await first.getByRole("switch", { name: "Enabled", exact: true }).check();
+    await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();
+    await first.getByRole("button", { name: "Test connection", exact: true }).click();
     await expect(first.getByRole("status")).toHaveText("Connected", { timeout: 30000 });
     expect(fixture.capabilityChecks()).toBe(2);
     expect(fixture.stats()).toEqual({ searches: 0, grabs: 0, errors: [] });

@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import path from "node:path";
 import pg from "pg";
-import { test, expect, openScreen, signOut } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, signOut } from "./fixtures";
 
 for (const passwordMinLength of [undefined, 14]) {
   test(`a fresh installation creates its first account with a ${passwordMinLength ?? 6}-character password and then shows sign-in`, async ({
@@ -135,10 +135,8 @@ for (const passwordMinLength of [undefined, 14]) {
       await page.reload();
       await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
       await openScreen(page, "Settings");
-      const accounts = page.locator("section").filter({
-        has: page.getByRole("heading", { name: "Accounts", exact: true }),
-      });
-      await accounts.getByRole("button", { name: "Create account", exact: true }).click();
+      await openSettingsPage(page, "Users");
+      await page.getByRole("button", { name: "Create account", exact: true }).click();
       const accountForm = page.getByRole("form", { name: "Create account", exact: true });
       await expect(accountForm.getByLabel("Password", { exact: true })).toHaveAttribute(
         "minlength",

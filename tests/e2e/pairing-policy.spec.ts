@@ -1,4 +1,9 @@
-import { respondToConfirmation, openScreen } from "./fixtures";
+import {
+  respondToConfirmation,
+  openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
+} from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 import type { Identity, PairingChallenge, components } from "@foxytail/contracts";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
@@ -8,8 +13,8 @@ let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 
 async function openPairingPermissions(page: Page) {
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Devices", exact: true }).click();
-  await page.getByRole("button", { name: "Pairing permissions", exact: true }).click();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Devices");
 }
 
 async function settings(page: Page) {
@@ -170,7 +175,7 @@ test("a profile change clears pairing history and administration controls", asyn
   try {
     await page.getByRole("button", { name: "Pairing history", exact: true }).click();
     await pending;
-    await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+    await openSettingsPage(page, "Profiles");
     await chooser.selectOption(profile.id);
     await expect(chooser).toHaveValue(profile.id);
     await expect(page.getByRole("heading", { name: "Device pairing", exact: true })).toHaveCount(0);

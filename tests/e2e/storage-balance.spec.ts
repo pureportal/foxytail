@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -35,7 +35,8 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   expect(created.status()).toBe(200);
 
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Storage", exact: true }).click();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Storage");
   const panel = page.getByRole("tabpanel", { name: "Storage", exact: true });
   const disk = panel
     .locator(".storage-disk")
@@ -79,7 +80,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   });
 
   await page.reload();
-  await page.getByRole("tab", { name: "Storage", exact: true }).click();
+  await openSettingsPage(page, "Storage");
   await expect(form.getByLabel("Start")).toHaveValue("03:30");
   await expect(form.getByRole("radio", { name: "Same free space" })).toBeChecked();
   await expect(panel.getByText("Nothing to move.", { exact: true })).toBeVisible();
@@ -99,7 +100,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   await form.getByRole("button", { name: "Discard changes", exact: true }).click();
 
   await page.reload();
-  await page.getByRole("tab", { name: "Storage", exact: true }).click();
+  await openSettingsPage(page, "Storage");
   await expect(form.getByLabel("Duration (hours)")).toHaveValue("3");
   await form.getByLabel("Automatic balancing").uncheck();
   saved = saving();

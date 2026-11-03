@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { request } from "@playwright/test";
 import { execFile } from "node:child_process";
@@ -72,21 +72,13 @@ test.describe.serial("Live TMDB catalog", () => {
     );
     expect(tmdb).toMatchObject({ provider: "tmdb", name: "TMDB", kinds: ["movie", "series"] });
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
-    const integrationSettings = page.locator("section").filter({
-      has: page.getByRole("heading", { name: "Integrations", exact: true }),
-    });
-    const integrationForm = integrationSettings.getByRole("form", {
-      name: "Add integration",
-      exact: true,
-    });
-    await expect(
-      integrationForm.getByRole("combobox", { name: "Provider", exact: true }).locator("option"),
-    ).toHaveText(["SABnzbd", "MusicBrainz", "AniList", "Newznab"]);
-    await expect(integrationSettings.getByText("TMDB", { exact: true })).toHaveCount(0);
-    await expect(
-      integrationForm.getByLabel("API key or read access token", { exact: true }),
-    ).toHaveCount(0);
+    await openSettingsPage(page, "Metadata");
+    const tmdbCard = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: "TMDB", exact: true }) });
+    await expect(tmdbCard.getByRole("switch", { name: "Enabled", exact: true })).toBeChecked();
+    await expect(tmdbCard.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(tmdbCard.getByRole("button", { name: "Remove TMDB", exact: true })).toHaveCount(0);
     await page
       .getByRole("navigation", { name: "Main", exact: true })
       .getByRole("button", { name: "Movies", exact: true })

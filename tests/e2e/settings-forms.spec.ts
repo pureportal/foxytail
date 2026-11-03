@@ -1,4 +1,12 @@
-import { test, expect, type Page, type BrowserContext, openScreen } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  type BrowserContext,
+  openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
+} from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, Profile } from "@foxytail/contracts";
 import { randomUUID } from "node:crypto";
@@ -18,6 +26,7 @@ async function openSettings(page: Page) {
     cookies = await page.context().cookies();
   }
   await openScreen(page, "Settings");
+  await openSettingsPage(page, "Profiles");
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
 }
 
@@ -33,23 +42,18 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   await profile.getByLabel("Adult profile", { exact: true }).uncheck();
   await page.keyboard.press("Escape");
   await expect(profile).toHaveCount(0);
-  await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+  await openSettingsPage(page, "Libraries");
   await page.getByRole("button", { name: "Add library", exact: true }).click();
   const library = page.getByRole("form", { name: "Add library", exact: true });
   await library.getByRole("combobox", { name: "Folder type", exact: true }).selectOption("music");
   await library.getByRole("combobox", { name: "Folder type", exact: true }).selectOption("movie");
   await page.keyboard.press("Escape");
   await expect(library).toHaveCount(0);
-  await page.getByRole("tab", { name: "Server", exact: true }).click();
-  await page.getByRole("button", { name: "Add integration", exact: true }).click();
-  const integration = page.getByRole("form", { name: "Add integration", exact: true });
-  await integration
-    .getByRole("combobox", { name: "Provider", exact: true })
-    .selectOption("musicbrainz");
-  await integration.getByLabel("Contact email", { exact: true }).fill("draft@example.test");
-  await integration
-    .getByRole("combobox", { name: "Provider", exact: true })
-    .selectOption("sabnzbd");
+  await openSettingsPage(page, "Indexers");
+  await page.getByRole("button", { name: "Add indexer", exact: true }).click();
+  const integration = page.getByRole("form", { name: "Add indexer", exact: true });
+  await integration.getByLabel("Name", { exact: true }).fill("Draft indexer");
+  await integration.getByLabel("Name", { exact: true }).fill("");
   await page.keyboard.press("Escape");
   await expect(integration).toHaveCount(0);
   await page
@@ -62,35 +66,31 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("submitting hidden invalid advanced input reveals the field and restores keyboard focus", async ({
+test("metadata provider settings reject an invalid cache duration without saving", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await openSettings(page);
-  await page.getByRole("tab", { name: "Server", exact: true }).click();
-  await page.getByRole("button", { name: "Add integration", exact: true }).click();
-  const form = page.getByRole("form", { name: "Add integration", exact: true });
-  await form.getByLabel("Name", { exact: true }).fill("Validation test");
-  await form.getByRole("combobox", { name: "Provider", exact: true }).selectOption("anilist");
-  await form.getByLabel("URL", { exact: true }).fill("https://example.test/metadata");
-  await form.getByRole("button", { name: "Advanced options", exact: true }).click();
-  const duration = form.getByLabel("Cache duration (seconds)", { exact: true });
-  await duration.fill("86401");
-  await form.getByRole("button", { name: "Hide advanced options", exact: true }).click();
-  await expect(duration).toBeHidden();
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "Metadata");
+  const tmdb = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "TMDB", exact: true }) });
+  await tmdb.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("form", { name: "Save provider", exact: true });
+  const duration = form.getByLabel("Cache duration (hours)", { exact: true });
+  await duration.fill("25");
   let writes = 0;
   page.on("request", (request) => {
-    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/integrations")
+    if (
+      request.method() === "PUT" &&
+      new URL(request.url()).pathname.startsWith("/api/v1/integrations/")
+    )
       writes++;
   });
-  await form.getByRole("button", { name: "Add integration", exact: true }).click();
-  await expect(duration).toBeVisible({ timeout: 5000 });
+  await form.getByRole("button", { name: "Save provider", exact: true }).click();
   await expect(duration).toBeFocused();
-  await expect(duration).toHaveValue("86401");
-  await expect(
-    form.getByRole("button", { name: "Hide advanced options", exact: true }),
-  ).toHaveAttribute("aria-expanded", "true");
   expect(writes).toBe(0);
   expect(await duration.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(
     true,
@@ -104,7 +104,7 @@ test("submitting hidden invalid advanced input reveals the field and restores ke
         .analyze()
     ).violations,
   ).toEqual([]);
-  await duration.fill("60");
+  await duration.fill("12");
   expect(await duration.evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -195,10 +195,11 @@ test("saved access selections become the new baseline and other form drafts stay
   });
   expect(profileResponse.ok()).toBe(true);
   const profile: { id: string } = await profileResponse.json();
+  const libraryName = `Access form ${randomUUID().slice(0, 8)}`;
   const libraryResponse = await page.request.post("/api/v1/libraries", {
     headers,
     data: {
-      name: `Access form ${randomUUID().slice(0, 8)}`,
+      name: libraryName,
       folders: [
         { kind: "movie", path: path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "incoming") },
       ],
@@ -206,22 +207,26 @@ test("saved access selections become the new baseline and other form drafts stay
   });
   expect(libraryResponse.ok()).toBe(true);
   const createdLibrary: { id: string } = await libraryResponse.json();
-  await page.getByRole("tab", { name: "Devices", exact: true }).click();
+  await openSettingsPage(page, "Devices");
   await page.getByRole("button", { name: "Refresh devices", exact: true }).click();
-  await page.getByRole("tab", { name: "Libraries", exact: true }).click();
-  await page.getByRole("button", { name: "Library access", exact: true }).click();
-  const form = page.getByRole("form", { name: "Grant access", exact: true });
-  const picker = form.getByRole("combobox", { name: "Profile", exact: true });
-  await expect(picker.getByRole("option", { name: profileName, exact: true })).toHaveCount(1);
-  await form
-    .getByRole("combobox", { name: "Library", exact: true })
-    .selectOption(createdLibrary.id);
-  await picker.selectOption(profile.id);
-  await form.getByRole("button", { name: "Grant access", exact: true }).click();
-  await expect(form.getByRole("status")).toHaveText("Access granted.");
-  await picker.selectOption(identity.profile_id);
-  await picker.selectOption(profile.id);
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Users");
+  const access = page.getByRole("group", { name: profileName, exact: true });
+  const option = access.getByRole("checkbox", { name: libraryName, exact: true });
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await expect(option).toBeEnabled();
+  await expect
+    .poll(async () => {
+      const accounts: { profiles: { id: string; libraries: string[] }[] }[] = await (
+        await page.request.get("/api/v1/accounts")
+      ).json();
+      return accounts
+        .flatMap((account) => account.profiles)
+        .find((entry) => entry.id === profile.id)
+        ?.libraries.includes(createdLibrary.id);
+    })
+    .toBe(true);
+  await openSettingsPage(page, "Profiles");
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
   const pin = page.getByLabel("New PIN", { exact: true });
   await pin.fill("123456");

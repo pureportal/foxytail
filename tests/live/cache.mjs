@@ -32,6 +32,7 @@ await withLiveSession(async ({ db, api, request, token, origin, session }) => {
     await page.goto(process.env.LIVE_WEB_ORIGIN ?? "http://127.0.0.1:43991/");
     await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("switch", { name: "Advanced settings", exact: true }).check();
     await page.getByRole("tab", { name: "Server", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Playback cache", exact: true })).toBeVisible();
     const nextHours = original.policy.retention_seconds === 172800 ? 24 : 48;

@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, showAdvancedSettings } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { layoutFixture } from "./support/layout-fixture";
 import { designFixture } from "./support/design-fixture";
@@ -206,12 +206,16 @@ test("settings tabs and add-title dialog support keyboard navigation on small sc
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main", exact: true });
   await openScreen(page, "Settings");
-  const tabs = page.getByRole("tablist", { name: "Settings", exact: true });
-  await tabs.getByRole("tab", { name: "Profiles", exact: true }).focus();
-  await page.keyboard.press("ArrowRight");
-  const libraries = tabs.getByRole("tab", { name: "Libraries", exact: true });
+  await showAdvancedSettings(page);
+  await page.getByRole("tab", { name: "Profiles", exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  const libraries = page.getByRole("tab", { name: "Libraries", exact: true });
   await expect(libraries).toBeFocused();
-  await expect(libraries).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Libraries", level: 1 })).toBeVisible();
   await fitsViewport(page);
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])

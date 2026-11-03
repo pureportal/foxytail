@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import type { Identity, PairingChallenge } from "@foxytail/contracts";
 
 async function settings(page: Page) {
@@ -8,7 +8,7 @@ async function settings(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Devices", exact: true }).click();
+  await openSettingsPage(page, "Devices");
   await expect(page.getByRole("heading", { name: "Devices", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Pair device", exact: true }).click();
   await page

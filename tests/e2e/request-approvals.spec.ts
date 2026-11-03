@@ -1,4 +1,4 @@
-import { test, expect, openScreen, openRequestForm } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, openRequestForm } from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 
 test("a profile's saved auto-approval policy advances its requests to monitoring", async ({
@@ -23,7 +23,7 @@ test("a profile's saved auto-approval policy advances its requests to monitoring
   expect(created.status()).toBe(200);
   const profile: { id: string } = await created.json();
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Requests", exact: true }).click();
+  await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   await panel
     .getByRole("combobox", { name: "Request profile", exact: true })
@@ -52,7 +52,7 @@ test("a profile's saved auto-approval policy advances its requests to monitoring
     ).auto_approve,
   ).toBe(false);
   await panel.screenshot({ path: "test-results/request-approval-policy-mobile.png" });
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Profiles");
   const profiles = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) });

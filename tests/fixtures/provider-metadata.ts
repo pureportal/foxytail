@@ -118,6 +118,7 @@ export async function providerMetadataWorkflow(page: Page) {
       "<movie><title>Sidecar title</title><plot>Sidecar overview</plot></movie>",
     );
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("switch", { name: "Advanced settings", exact: true }).check();
     await page.getByRole("tab", { name: "Libraries", exact: true }).click();
     const libraries = page
       .locator("section")
@@ -144,7 +145,7 @@ export async function providerMetadataWorkflow(page: Page) {
       .selectOption("nfo");
     await policy.getByRole("button", { name: "Save metadata sources", exact: true }).click();
     await expect(policy).not.toBeVisible();
-    await movieLibrary.getByRole("button", { name: "Scan library", exact: true }).click();
+    await movieLibrary.getByRole("button", { name: "Scan", exact: true }).click();
     await expect(async () => {
       const response = await page.request.get(`/api/v1/items/${item}/metadata`);
       expect(response.status()).toBe(200);

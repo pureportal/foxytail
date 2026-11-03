@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -40,7 +40,8 @@ test("scan schedules persist, discover actual files, reject stale edits and disa
         .length;
     await expect.poll(count, { timeout: 30000 }).toBe(1);
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await showAdvancedSettings(page);
+    await openSettingsPage(page, "Libraries");
     const row = page
       .getByRole("listitem")
       .filter({ has: page.getByText("Scheduled scan library", { exact: true }) });
@@ -120,7 +121,7 @@ test("scan schedules persist, discover actual files, reject stale edits and disa
     await dialog.getByRole("button", { name: "Close scan schedule" }).click();
     await page.reload();
     await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+    await openSettingsPage(page, "Libraries");
     await row.getByRole("button", { name: "Scan schedule", exact: true }).click();
     await expect(dialog.getByLabel("Automatic scans")).not.toBeChecked();
     await copyFile(

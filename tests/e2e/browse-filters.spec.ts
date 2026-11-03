@@ -1,4 +1,4 @@
-import { test, expect, openScreen, type Page } from "./fixtures";
+import { test, expect, openScreen, openSettingsPage, type Page } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -163,7 +163,7 @@ test.describe.serial("Title filters and navigation", () => {
       "aria-selected",
       "true",
     );
-    await page.getByRole("tab", { name: "Devices", exact: true }).click();
+    await openSettingsPage(page, "Devices");
     await expect(page).toHaveURL(/\/settings\/devices$/);
     await page.goto("/unknown-place");
     await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();

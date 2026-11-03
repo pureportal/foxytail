@@ -15,9 +15,36 @@ export async function openScreen(page: Page, name: string) {
   await destination.click();
 }
 
+export async function openSettingsPage(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name, exact: true });
+  const index = page.getByRole("button", { name: "All settings", exact: true });
+  await expect(tab.or(index)).toBeVisible();
+  if (!(await tab.isVisible())) await index.click();
+  await tab.click();
+}
+
+export async function showAdvancedSettings(page: Page) {
+  const toggle = page.getByRole("switch", { name: "Advanced settings", exact: true });
+  const index = page.getByRole("button", { name: "All settings", exact: true });
+  await expect(toggle.or(index)).toBeVisible();
+  if (!(await toggle.isVisible())) await index.click();
+  await toggle.check();
+}
+
+export async function openSabnzbdForm(page: Page) {
+  await openScreen(page, "Settings");
+  await showAdvancedSettings(page);
+  await openSettingsPage(page, "SABnzbd");
+  const add = page.getByRole("button", { name: "Add SABnzbd", exact: true });
+  const form = page.getByRole("form", { name: "Connect SABnzbd", exact: true });
+  await expect(add.or(form)).toBeVisible();
+  if (await add.isVisible()) await add.click();
+  return form;
+}
+
 async function openAccountSettings(page: Page) {
   await openScreen(page, "Settings");
-  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+  await openSettingsPage(page, "Profiles");
 }
 
 export async function signOut(page: Page) {

@@ -1,4 +1,10 @@
-import { openDownloads, respondToConfirmation, openScreen, openRequestForm } from "./fixtures";
+import {
+  openDownloads,
+  respondToConfirmation,
+  openScreen,
+  openSabnzbdForm,
+  openRequestForm,
+} from "./fixtures";
 import { submittedDownload } from "../fixtures/submissions";
 import { test, expect } from "./fixtures";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -51,20 +57,14 @@ test("real SABnzbd submission, controls, and protected download isolation", asyn
     await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf as string };
-    await openScreen(page, "Settings");
-    await page.getByRole("tab", { name: "Server", exact: true }).click();
-    const integrations = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Integrations", exact: true }) });
-    await integrations.getByRole("button", { name: "Add integration", exact: true }).click();
-    const integrationForm = page.getByRole("form", { name: "Add integration", exact: true });
+    const integrationForm = await openSabnzbdForm(page);
     await integrationForm.getByLabel("Name", { exact: true }).fill("Verification SABnzbd");
-    await integrationForm.getByLabel("URL", { exact: true }).fill(process.env.SAB_TEST_URL!);
+    await integrationForm.getByLabel("Address", { exact: true }).fill(process.env.SAB_TEST_URL!);
     await integrationForm
       .getByLabel("API key", { exact: true })
       .fill(process.env.SAB_TEST_API_KEY!);
-    await integrationForm.getByRole("button", { name: "Add integration", exact: true }).click();
-    const integrationRow = integrations.locator("li").filter({ hasText: "Verification SABnzbd" });
+    await integrationForm.getByRole("button", { name: "Connect SABnzbd", exact: true }).click();
+    const integrationRow = page.locator("li").filter({ hasText: "Verification SABnzbd" });
     await expect(integrationRow).toBeVisible();
     const configured = await (await page.request.get("/api/v1/integrations")).json();
     const integration = configured.find(
@@ -78,7 +78,7 @@ test("real SABnzbd submission, controls, and protected download isolation", asyn
         response.url().endsWith(`${route}/test`) && response.request().method() === "POST",
       { timeout: 45000 },
     );
-    await integrationRow.getByRole("button", { name: "Test integration", exact: true }).click();
+    await integrationRow.getByRole("button", { name: "Test connection", exact: true }).click();
     const result = await tested;
     expect(result.status()).toBe(202);
     const { id: checkId } = await result.json();
@@ -86,7 +86,7 @@ test("real SABnzbd submission, controls, and protected download isolation", asyn
       await (await page.request.get(`/api/v1/provider-operations/${checkId}`)).json();
     await expect.poll(async () => (await operation()).state, { timeout: 45000 }).toBe("ready");
     expect((await operation()).result.diagnostic.version).toBe("5.1.3");
-    await expect(integrationRow.getByRole("status")).toHaveText("Connected \u00b7 SABnzbd 5.1.3");
+    await expect(integrationRow.getByRole("status")).toHaveText("Connected \u00b7 5.1.3");
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
