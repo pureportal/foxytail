@@ -1,6 +1,6 @@
 # Performance-first client architecture — decision and qualification (2026-10-11)
 
-[README](../README.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Benchmarks](BENCHMARKING.md) · [Research](TECHNICAL_RESEARCH_2026.md) · [Security model](SECURITY_MODEL.md)
+[Product specification](PRODUCT_SPECIFICATION.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Benchmarks](BENCHMARKING.md) · [Research](TECHNICAL_RESEARCH_2026.md) · [Security model](SECURITY_MODEL.md)
 
 > **Decision status:** accepted **for implementation planning**, not measured or shipped. All latency, memory, energy, decoder and codec assertions about *Media Platform* are hypotheses until tested on physical hardware. Upstream/vendor figures are explicitly labeled. No one decoder/runtime provides identical codec, Dolby, HDR, passthrough, subtitle or driver support across operating systems.
 

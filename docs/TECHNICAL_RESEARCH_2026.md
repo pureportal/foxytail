@@ -2,7 +2,7 @@
 
 **Project:** Media Platform · **Research cutoff:** 2026-10-11 · **Status:** design investigation, not implementation results.
 
-[Back to README](../README.md) · [Benchmark protocol](BENCHMARKING.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Performance-first client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Security model](SECURITY_MODEL.md)
+[Product specification](PRODUCT_SPECIFICATION.md) · [Benchmark protocol](BENCHMARKING.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Performance-first client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Security model](SECURITY_MODEL.md)
 
 ## Executive conclusion
 

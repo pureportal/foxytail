@@ -1,6 +1,6 @@
 # Running Foxytail
 
-Foxytail is under implementation. Read [implementation status](IMPLEMENTATION_STATUS.md) before deploying it. The original design and its release gates remain in `README.md` and the other documents in this directory.
+Foxytail is under implementation. Read [implementation status](IMPLEMENTATION_STATUS.md) before deploying it. The original design and its release gates remain in the [product specification](PRODUCT_SPECIFICATION.md) and the other documents in this directory.
 
 ## Local builds
 

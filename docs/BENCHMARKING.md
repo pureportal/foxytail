@@ -2,7 +2,7 @@
 
 **Project:** Media Platform · **Baseline:** October 11, 2026 · **Status:** reproducible benchmark plan. **No project performance claims are established.** Functional qualification is tracked in [implementation status](IMPLEMENTATION_STATUS.md).
 
-[Back to README](../README.md) · [Research dossier](TECHNICAL_RESEARCH_2026.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Native client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md)
+[Product specification](PRODUCT_SPECIFICATION.md) · [Research dossier](TECHNICAL_RESEARCH_2026.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Native client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md)
 
 ## Goals and non-goals
 

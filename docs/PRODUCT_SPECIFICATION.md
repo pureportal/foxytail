@@ -1,4 +1,4 @@
-# Foxytail
+# Foxytail product specification
 
 ### One self-hosted home for your media, requests, downloads, and playback.
 
@@ -6,9 +6,9 @@ Media Platform is a proposed, fully **self-hosted** media system for movies, tel
 
 **The goal:** install your own server, connect a client by URL, local discovery, or QR/device code, then browse, request, download, and play media with **hardware-optimized client playback and the least unnecessary server conversion**. There is no required hosted account, central directory, or vendor-operated relay.
 
-**License:** [Apache License, Version 2.0](LICENSE) (`Apache-2.0`) for the project’s original source code. Third-party codecs, tools, libraries, and provider content retain their own licenses.
+**License:** [Apache License, Version 2.0](../LICENSE) (`Apache-2.0`) for the project’s original source code. Third-party codecs, tools, libraries, and provider content retain their own licenses.
 
-> **Project status: implementation in progress.** The repository includes a Rust server, web application, and native client builds. [Setup](docs/SETUP.md) describes running them; [implementation status](docs/IMPLEMENTATION_STATUS.md) records verified behavior and remaining work. The design below defines the complete target. Performance figures remain acceptance targets until the documented measurements pass. Technology releases and research were rechecked on **October 11, 2026**.
+> **Project status: implementation in progress.** The repository includes a Rust server, web application, and native client builds. [Setup](SETUP.md) describes running them; [implementation status](IMPLEMENTATION_STATUS.md) records verified behavior and remaining work. The design below defines the complete target. Performance figures remain acceptance targets until the documented measurements pass. Technology releases and research were rechecked on **October 11, 2026**.
 
 Use the system with media and download sources you are authorized to access. No media catalog, Usenet subscription, indexer account, provider credentials, or DRM-circumvention functionality is bundled.
 
@@ -69,7 +69,7 @@ Scanning must support both **read-only existing libraries** and **managed librar
 
 ## 2026 research update and design decisions
 
-This stack deliberately uses **recent stable releases** where they solve a real problem. An experimental technology is a prototype behind a feature flag, not a production requirement. For evidence, limitations, standards and benchmark comparisons, see the **[performance-first client decision](docs/CLIENT_PERFORMANCE_ARCHITECTURE.md)**, [technical research dossier](docs/TECHNICAL_RESEARCH_2026.md), [reproducible benchmark protocol](docs/BENCHMARKING.md), [architecture decisions](docs/ARCHITECTURE_DECISIONS.md), and [security threat model](docs/SECURITY_MODEL.md).
+This stack deliberately uses **recent stable releases** where they solve a real problem. An experimental technology is a prototype behind a feature flag, not a production requirement. For evidence, limitations, standards and benchmark comparisons, see the **[performance-first client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md)**, [technical research dossier](TECHNICAL_RESEARCH_2026.md), [reproducible benchmark protocol](BENCHMARKING.md), [architecture decisions](ARCHITECTURE_DECISIONS.md), and [security threat model](SECURITY_MODEL.md).
 
 | Component (checked 2026-10-11) | Recommended baseline | Maturity and decision |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ Android's own [Media3 guidance](https://developer.android.com/media/media3/exopl
 
 **Windows:** Tauri is still useful for the unified DOM UI, but its WebView2 video is **not** the production compatibility assumption. Prototype native libmpv + D3D11VA rendering or another native engine with a GPU-backed video surface; qualify 4K/10-bit/HDR, subtitle fidelity, audio routes, fullscreen/overlay DPI, GPU transfers, and binary licensing. An early-stage [Tauri native video plugin](https://github.com/get-air/tauri-video-plugin) claims Media3 for Android and GStreamer/D3D11 textures for Windows; test as an alternative, **not as independent evidence of shipping performance**. If native composition fails, use an explicitly supported alternate native window/renderer or documented server fallback.[^mpv][^mpv-license][^tauri-native-video]
 
-**Server hardware scheduling is equally important:** rank compatible original → range direct play → remux/stream copy → audio-only conversion → qualified GPU video transcode → bounded CPU fallback. Hardware encoder selection depends on real codecs, quality requirements, zero-copy availability, watt-hours, transcoding speed, thermal limits and concurrent sessions. Restrict background artwork/scans while active streams are near capacity; never let a single client force the server to burn-in subtitles if a native renderer can handle them. See the full [client performance architecture](docs/CLIENT_PERFORMANCE_ARCHITECTURE.md) and [benchmark matrix](docs/BENCHMARKING.md).
+**Server hardware scheduling is equally important:** rank compatible original → range direct play → remux/stream copy → audio-only conversion → qualified GPU video transcode → bounded CPU fallback. Hardware encoder selection depends on real codecs, quality requirements, zero-copy availability, watt-hours, transcoding speed, thermal limits and concurrent sessions. Restrict background artwork/scans while active streams are near capacity; never let a single client force the server to burn-in subtitles if a native renderer can handle them. See the full [client performance architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md) and [benchmark matrix](BENCHMARKING.md).
 
 ## System architecture
 
@@ -329,7 +329,7 @@ Acceptance requires pairing without a central service; successful connection by 
 
 The contract covers load/play/pause/seek, selected tracks/subtitles, output audio route, runtime buffering/failure events, media session lifecycle, codec and display capabilities, and privacy-safe diagnostics. The server still owns authenticated `PlaybackPlan` authorization and delivery selection. **Never** move decoded frames through React state, Tauri IPC, JNI byte arrays, canvas or WebSockets.
 
-A native renderer is **not** a universal-compatibility promise: report whether a given codec/profile/bit-depth and current display/receiver route really support hardware decode, tone mapping, lossless audio, subtitle rendering and current bitrate. The server must preserve direct play when possible and produce the least expensive documented fallback otherwise. See [detailed performance research and POC gates](docs/CLIENT_PERFORMANCE_ARCHITECTURE.md).
+A native renderer is **not** a universal-compatibility promise: report whether a given codec/profile/bit-depth and current display/receiver route really support hardware decode, tone mapping, lossless audio, subtitle rendering and current bitrate. The server must preserve direct play when possible and produce the least expensive documented fallback otherwise. See [detailed performance research and POC gates](CLIENT_PERFORMANCE_ARCHITECTURE.md).
 
 ### Playback decision order
 
@@ -605,7 +605,7 @@ Where a player cannot send the usual authorization headers, issue narrowly scope
 
 The shipped app shell is a *privileged local frontend* while the user-supplied media server and third-party metadata sites are *remote/untrusted data sources*. Do not elevate a server merely because it was paired. Tauri 2.11.1 addressed both remote-origin IPC access-control problems and spoofed local-origin detection; release from a security-fixed **2.12.x** line, and do not grant `remote` Tauri capabilities to the media-server origin.[^tauri-211]
 
-A redirect from a trusted server to `localhost`, another user's LAN host, or a cloud metadata endpoint must never become an unrestricted privileged HTTP fetch. Disable plugin-http until needed; when used enable `scopeRedirects: true` and a destination allowlist. Keep CSP restrictive, disallow remote page navigation in the privileged webview, and avoid universal `shell`, filesystem or arbitrary HTTP commands. See the [full threat model](docs/SECURITY_MODEL.md).[^tauri-http-redirect][^tauri-csp]
+A redirect from a trusted server to `localhost`, another user's LAN host, or a cloud metadata endpoint must never become an unrestricted privileged HTTP fetch. Disable plugin-http until needed; when used enable `scopeRedirects: true` and a destination allowlist. Keep CSP restrictive, disallow remote page navigation in the privileged webview, and avoid universal `shell`, filesystem or arbitrary HTTP commands. See the [full threat model](SECURITY_MODEL.md).[^tauri-http-redirect][^tauri-csp]
 
 ### Service and processing boundaries
 
@@ -994,11 +994,11 @@ Accessibility gates include keyboard-only use, screen-reader semantics, contrast
 
 ## Research and benchmark documentation
 
-- **[Technical research — October 2026](docs/TECHNICAL_RESEARCH_2026.md):** dated primary sources, peer-reviewed papers, upstream benchmarks, technology maturity decisions, rejected alternatives and revisit triggers.
-- **[Benchmark and qualification protocol](docs/BENCHMARKING.md):** reproducible client/server hardware matrix, streaming tests, encoder comparisons, quality methodology, network fault injection, artifact schema, security regression gates and target-to-result reporting rules. **No product benchmark results have been collected yet.**
-- **[Architecture decision records](docs/ARCHITECTURE_DECISIONS.md):** core design choices, alternatives and explicit triggers to revisit them. These are proposed ADRs, not claims that code already exists.
-- **[Performance-first native client decision](docs/CLIENT_PERFORMANCE_ARCHITECTURE.md):** primary Android `SurfaceView` energy evidence, Windows native playback candidates, exact RN/TV version alignment, shared packages, per-platform engine architecture and hardware-in-the-loop acceptance matrix.
-- **[Security and threat model](docs/SECURITY_MODEL.md):** self-hosted pairing/TLS, restricted library leaks, SSRF, privilege boundaries, API keys, secure build distribution, and adversarial release tests.
+- **[Technical research — October 2026](TECHNICAL_RESEARCH_2026.md):** dated primary sources, peer-reviewed papers, upstream benchmarks, technology maturity decisions, rejected alternatives and revisit triggers.
+- **[Benchmark and qualification protocol](BENCHMARKING.md):** reproducible client/server hardware matrix, streaming tests, encoder comparisons, quality methodology, network fault injection, artifact schema, security regression gates and target-to-result reporting rules. **No product benchmark results have been collected yet.**
+- **[Architecture decision records](ARCHITECTURE_DECISIONS.md):** core design choices, alternatives and explicit triggers to revisit them. These are proposed ADRs, not claims that code already exists.
+- **[Performance-first native client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md):** primary Android `SurfaceView` energy evidence, Windows native playback candidates, exact RN/TV version alignment, shared packages, per-platform engine architecture and hardware-in-the-loop acceptance matrix.
+- **[Security and threat model](SECURITY_MODEL.md):** self-hosted pairing/TLS, restricted library leaks, SSRF, privilege boundaries, API keys, secure build distribution, and adversarial release tests.
 
 ## Roadmap and additional capabilities
 
@@ -1037,7 +1037,7 @@ Do not require Kubernetes, Redis, a message broker, Elasticsearch, a public plug
 
 ### Apache-2.0 project license
 
-**Media Platform's original source code is licensed under the [Apache License, Version 2.0](LICENSE) (`SPDX-License-Identifier: Apache-2.0`).** Include the full root `LICENSE` text in source and release bundles. Preserve required copyright headers, third-party notices, and any `NOTICE` material if contributions or included components call for it. Contributions should be submitted under this licensing arrangement.
+**Media Platform's original source code is licensed under the [Apache License, Version 2.0](../LICENSE) (`SPDX-License-Identifier: Apache-2.0`).** Include the full root `LICENSE` text in source and release bundles. Preserve required copyright headers, third-party notices, and any `NOTICE` material if contributions or included components call for it. Contributions should be submitted under this licensing arrangement.
 
 The Apache-2.0 declaration covers **the project's authored source**, not all independently licensed dependencies, downloaded media, metadata, fonts, artwork, or proprietary service terms. Apache-2.0 can coexist with separately licensed programs and libraries, but **distributing a composite binary or container still requires license-specific compliance**. Avoid claiming the entire binary is Apache-licensed solely because its own Rust/React code is.
 

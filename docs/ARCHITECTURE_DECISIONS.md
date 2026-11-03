@@ -2,7 +2,7 @@
 
 **Project:** Media Platform · **Status:** proposed, not implemented · **Review cutoff:** 2026-10-11
 
-[README](../README.md) · [Performance-first client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Technical research](TECHNICAL_RESEARCH_2026.md) · [Benchmark protocol](BENCHMARKING.md)
+[Product specification](PRODUCT_SPECIFICATION.md) · [Performance-first client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Technical research](TECHNICAL_RESEARCH_2026.md) · [Benchmark protocol](BENCHMARKING.md)
 
 These decisions prioritize an **Apache-2.0, fully self-hosted system**, a **shared React/TypeScript product with platform-optimized renderers and native media pipelines**, and media quality on modest server hardware. “Accepted for planning” means the implementation direction is selected; it does **not** assert that software, CI, APKs, Windows installers, or benchmarks exist today.
 

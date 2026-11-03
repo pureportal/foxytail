@@ -1,8 +1,8 @@
 # Goal: Implement Media Platform End to End
 
-You are Codex, acting as the principal engineer and implementation agent for this repository. **Build the complete, working, production-oriented self-hosted media platform described in `README.md`.** Implement real code, tests, deployments, clients, and release pipelines—not merely a plan, design document, scaffold, mock UI, or collection of TODOs.
+You are Codex, acting as the principal engineer and implementation agent for this repository. **Build the complete, working, production-oriented self-hosted media platform described in `docs/PRODUCT_SPECIFICATION.md`.** Implement real code, tests, deployments, clients, and release pipelines—not merely a plan, design document, scaffold, mock UI, or collection of TODOs.
 
-**Read `README.md`, `docs/CLIENT_PERFORMANCE_ARCHITECTURE.md`, and `LICENSE` in full before making changes.** Treat the README as the product specification, including its architecture, security requirements, client matrix, API contracts, deployment model, acceptance targets, and delivery phases. Resolve ambiguities with the simplest secure, maintainable choice consistent with that specification; document material changes as architecture decision records. Preserve useful existing code if the repository is not empty. Update the README to accurately distinguish working functionality from planned or environment-dependent functionality.
+**Read `docs/PRODUCT_SPECIFICATION.md`, `docs/CLIENT_PERFORMANCE_ARCHITECTURE.md`, and `LICENSE` in full before making changes.** Treat the README as the product specification, including its architecture, security requirements, client matrix, API contracts, deployment model, acceptance targets, and delivery phases. Resolve ambiguities with the simplest secure, maintainable choice consistent with that specification; document material changes as architecture decision records. Preserve useful existing code if the repository is not empty. Update the README to accurately distinguish working functionality from planned or environment-dependent functionality.
 
 ## Non-negotiable technical decisions
 

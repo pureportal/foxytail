@@ -239,7 +239,7 @@ Container qualification encountered shared WSL network namespaces, duplicate Doc
 The full specification remains unfinished. Provider/domain coverage, manual/unresolved catalog coverage, future episode monitoring, upgrade policies, offline support, native parity, physical GPU/HDR/audio/TV testing, signing, remote releases and performance/recovery acceptance still require work.
 
 
-Foxytail is under active implementation and is not ready for a production release. This file tracks the full target in [README](../README.md), [architecture decisions](ARCHITECTURE_DECISIONS.md), [client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md), [security model](SECURITY_MODEL.md), [research](TECHNICAL_RESEARCH_2026.md), and [benchmark protocol](BENCHMARKING.md). Existing code does not establish that a release gate has passed.
+Foxytail is under active implementation and is not ready for a production release. This file tracks the full target in [Product specification](PRODUCT_SPECIFICATION.md), [architecture decisions](ARCHITECTURE_DECISIONS.md), [client architecture](CLIENT_PERFORMANCE_ARCHITECTURE.md), [security model](SECURITY_MODEL.md), [research](TECHNICAL_RESEARCH_2026.md), and [benchmark protocol](BENCHMARKING.md). Existing code does not establish that a release gate has passed.
 
 ## Automatic acquisition on October 18, 2026
 

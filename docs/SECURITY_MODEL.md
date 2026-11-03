@@ -1,7 +1,7 @@
 # Security and threat model — Media Platform
 
 **Cutoff:** 2026-10-11 · **State:** planned requirements and acceptance tests, **not** audited implementation.  
-[README](../README.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Native client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Benchmark/qualification plan](BENCHMARKING.md) · [Technical research](TECHNICAL_RESEARCH_2026.md)
+[Product specification](PRODUCT_SPECIFICATION.md) · [Architecture decisions](ARCHITECTURE_DECISIONS.md) · [Native client decision](CLIENT_PERFORMANCE_ARCHITECTURE.md) · [Benchmark/qualification plan](BENCHMARKING.md) · [Technical research](TECHNICAL_RESEARCH_2026.md)
 
 ## 1. Scope, assets and principles
 
