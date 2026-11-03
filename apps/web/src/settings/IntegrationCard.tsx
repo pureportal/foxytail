@@ -94,7 +94,6 @@ export function IntegrationCard({
         <div className="integration-card-title">
           <h3>{integration.name}</h3>
           <p>{detail}</p>
-          {status === "off" && <span className="integration-state">Disabled</span>}
           {status === "checking" && <span className="integration-state">Checking…</span>}
           {status === "failed" && <span className="integration-state">Not connected</span>}
           {current?.diagnostic && status === "connected" && (

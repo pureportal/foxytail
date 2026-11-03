@@ -4,7 +4,7 @@ import type { Integration } from "@foxytail/contracts";
 import { integrationUrl } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
-import { Icon } from "../Icon";
+import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
 
@@ -103,7 +103,7 @@ function ProviderForm({
   );
 }
 
-function AddProvider({
+function DisabledProvider({
   api,
   provider,
   run,
@@ -114,6 +114,8 @@ function AddProvider({
   run: (work: () => Promise<void>) => Promise<void>;
   refresh: () => Promise<void>;
 }) {
+  const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const create = async (options: Record<string, unknown>) => {
     await api.request("/api/v1/integrations", "POST", {
       kind: provider.kind,
@@ -124,33 +126,50 @@ function AddProvider({
     });
     await refresh();
   };
+  const enable = () => {
+    if (provider.kind === "musicbrainz") {
+      setAsking(true);
+      return;
+    }
+    setSaving(true);
+    void run(async () => {
+      try {
+        await create({});
+      } finally {
+        setSaving(false);
+      }
+    });
+  };
   return (
-    <li className="integration-card" data-status="missing">
+    <li className="integration-card">
       <div className="integration-card-header">
         <div className="integration-card-title">
           <h3>{provider.name}</h3>
           <p>{provider.detail}</p>
         </div>
-        {provider.kind === "musicbrainz" ? (
-          <ActionDialog label={`Add ${provider.name}`} icon="plus">
-            {(close) => (
-              <ActionForm
-                label={`Add ${provider.name}`}
-                success="Added."
-                onSaved={close}
-                action={(data) => create({ contact: data.get("contact") })}
-              >
-                <ContactField />
-              </ActionForm>
-            )}
-          </ActionDialog>
-        ) : (
-          <button className="button-with-icon" onClick={() => void run(() => create({}))}>
-            <Icon name="plus" />
-            {`Add ${provider.name}`}
-          </button>
-        )}
+        <label className="switch-field">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={saving || asking}
+            disabled={saving}
+            onChange={enable}
+          />
+          Enabled
+        </label>
       </div>
+      {asking && (
+        <Modal title={`Enable ${provider.name}`} onClose={() => setAsking(false)}>
+          <ActionForm
+            label={`Enable ${provider.name}`}
+            success="Enabled."
+            onSaved={() => setAsking(false)}
+            action={(data) => create({ contact: data.get("contact") })}
+          >
+            <ContactField />
+          </ActionForm>
+        </Modal>
+      )}
     </li>
   );
 }
@@ -177,7 +196,7 @@ export function MetadataSettings({
   }, [run, refresh]);
   return (
     <section className="settings-list" aria-busy={!integrations}>
-      <h2>Metadata providers</h2>
+      <h2 className="settings-page-title">Metadata providers</h2>
       {integrations && (
         <ul className="integration-list">
           {providers.map((provider) => {
@@ -193,7 +212,7 @@ export function MetadataSettings({
                   run={run}
                   refresh={refresh}
                   detail={provider.detail}
-                  removable={advanced && provider.kind !== "tmdb"}
+                  removable={false}
                   actions={
                     advanced && (
                       <ActionDialog label="Edit" icon="edit" title={`Edit ${integration.name}`}>
@@ -211,7 +230,7 @@ export function MetadataSettings({
                 />
               ))
             ) : (
-              <AddProvider
+              <DisabledProvider
                 key={provider.kind}
                 api={api}
                 provider={provider}

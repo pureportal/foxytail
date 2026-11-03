@@ -7,6 +7,7 @@ import {
   respondToConfirmation,
 } from "./fixtures";
 import type { Page } from "@playwright/test";
+import type { Integration } from "@foxytail/contracts";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
@@ -212,4 +213,51 @@ test("advanced settings reveal expert pages and stay hidden by default", async (
     "aria-selected",
     "true",
   );
+});
+
+test("metadata providers turn on with their switch", async ({ page }) => {
+  const headers = await signIn(page);
+  const providers = async () =>
+    ((await (await page.request.get("/api/v1/integrations")).json()) as Integration[]).filter(
+      (integration) => ["anilist", "musicbrainz"].includes(integration.kind),
+    );
+  for (const integration of await providers())
+    await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
+  try {
+    await openScreen(page, "Settings");
+    await openSettingsPage(page, "Metadata");
+    const card = (name: string) =>
+      page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const anilist = card("AniList").getByRole("switch", { name: "Enabled", exact: true });
+    await expect(anilist).not.toBeChecked();
+    await anilist.check();
+    await expect(card("AniList").getByRole("button", { name: "Test connection" })).toBeVisible();
+    await expect(anilist).toBeChecked();
+    const musicbrainz = card("MusicBrainz").getByRole("switch", { name: "Enabled", exact: true });
+    await musicbrainz.click();
+    const dialog = page.getByRole("dialog", { name: "Enable MusicBrainz", exact: true });
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(musicbrainz).not.toBeChecked();
+    await musicbrainz.click();
+    await dialog.getByLabel("Contact email", { exact: true }).fill("media@example.com");
+    await dialog.getByRole("button", { name: "Enable MusicBrainz", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      card("MusicBrainz").getByRole("button", { name: "Test connection" }),
+    ).toBeVisible();
+    expect(
+      (await providers()).map(({ kind, enabled, contact }) => ({ kind, enabled, contact })),
+    ).toEqual([
+      { kind: "anilist", enabled: true, contact: null },
+      { kind: "musicbrainz", enabled: true, contact: "media@example.com" },
+    ]);
+    await anilist.uncheck();
+    await expect(anilist).not.toBeChecked();
+    await expect(anilist).toBeEnabled();
+    expect((await providers()).find((entry) => entry.kind === "anilist")?.enabled).toBe(false);
+  } finally {
+    for (const integration of await providers())
+      await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
+  }
 });
