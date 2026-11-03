@@ -7,6 +7,9 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
+def appVersion = new groovy.json.JsonSlurper().parse(file("../../package.json")).version as String
+def appVersionParts = appVersion.tokenize(".").collect { it as int }
+
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
@@ -37,8 +40,8 @@ android {
         applicationId "net.foxytail.media"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode appVersionParts[0] * 1000000 + appVersionParts[1] * 1000 + appVersionParts[2]
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments class: "net.foxytail.media.ClientStartupTest,net.foxytail.media.CredentialStoreTest"
     }
