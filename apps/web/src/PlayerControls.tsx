@@ -612,7 +612,7 @@ export function PlayerControls({
               icon={state.paused ? "play" : "pause"}
               label={state.paused ? "Play" : "Pause"}
               className="player-toggle"
-              filled={state.paused}
+              filled
               disabled={!ready}
               onClick={() => void toggle().catch(onError)}
             />

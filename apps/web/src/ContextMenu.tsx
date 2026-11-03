@@ -202,7 +202,7 @@ export function MoreButton({
         onOpen(event.currentTarget);
       }}
     >
-      <Icon name="more" />
+      <Icon name="ellipsis" />
     </button>
   );
 }

@@ -32,7 +32,7 @@
 .storage-bar {
   position: relative;
   height: 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: color-mix(in srgb, var(--muted) 22%, transparent);
 }
 .storage-bar span {
@@ -159,7 +159,7 @@
   display: block;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--pill);
   font-size: 0.875rem;
   white-space: nowrap;
 }

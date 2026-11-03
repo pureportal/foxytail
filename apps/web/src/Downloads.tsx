@@ -25,6 +25,7 @@ import type {
   MediaRequest,
   Library,
 } from "@foxytail/contracts";
+import { TabIndicator } from "./TabIndicator";
 
 export function Downloads({
   api,
@@ -411,6 +412,7 @@ export function Downloads({
               </label>
             )}
             <nav className="view-tabs" aria-label="Downloads">
+              <TabIndicator />
               <button
                 aria-current={!history ? "page" : undefined}
                 onClick={() => setHistory(false)}

@@ -187,7 +187,10 @@ export function ReleaseReview({
           change={(policy) => schedule.edit({ policy, profile: "" })}
           disabled={working || !scheduleState.loaded}
         />
-        <button disabled={working || !scheduleState.loaded || !scheduleState.draft.indexer}>
+        <button
+          className="primary"
+          disabled={working || !scheduleState.loaded || !scheduleState.draft.indexer}
+        >
           {searchState.running ? "Searching…" : "Search releases"}
         </button>
         <ReleaseSchedule

@@ -110,7 +110,7 @@
   display: block;
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--pill);
   font-size: 0.8125rem;
   white-space: nowrap;
 }

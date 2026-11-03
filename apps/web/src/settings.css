@@ -3,13 +3,13 @@
 }
 .settings-body {
   display: grid;
-  grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   align-items: start;
-  gap: 2rem;
+  gap: 2.5rem;
 }
 .settings-sidebar {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--header-height, 4rem) + 1rem);
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -36,11 +36,13 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 2.375rem;
+  min-height: 2.5rem;
   padding: 0.4rem 0.75rem;
   border: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
+  font-weight: 560;
   text-align: start;
   white-space: nowrap;
 }
@@ -57,13 +59,23 @@
   display: none;
 }
 .settings-nav [role="tab"]:hover:enabled {
-  background: var(--surface-hover);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
   color: var(--text);
 }
-.settings-nav [role="tab"][aria-selected="true"] {
-  background: var(--accent-soft);
+.settings-nav [role="tab"][aria-selected="true"],
+.settings-nav [role="tab"][aria-selected="true"]:hover:enabled {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-accent) 16%, transparent),
+      transparent 85%
+    ),
+    color-mix(in oklab, var(--text) 6%, transparent);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 20%, transparent);
+}
+.settings-nav [role="tab"][aria-selected="true"] svg {
   color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .settings-nav [role="tab"]:focus-visible {
   outline-offset: -3px;
@@ -75,7 +87,7 @@
   gap: 1rem;
   min-height: 2.75rem;
   padding: 0.75rem 0.75rem 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   color: var(--muted);
 }
 .settings-page-heading {
@@ -90,42 +102,6 @@
   border: 0;
   color: var(--color-accent);
 }
-input[role="switch"] {
-  position: relative;
-  width: 2.5rem;
-  height: 1.5rem;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  flex: none;
-  appearance: none;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  cursor: pointer;
-  transition:
-    background-color 140ms,
-    border-color 140ms;
-}
-input[role="switch"]::before {
-  content: "";
-  position: absolute;
-  top: 0.1875rem;
-  left: 0.1875rem;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background: var(--muted);
-  transition: transform 140ms;
-}
-input[role="switch"]:checked {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-input[role="switch"]:checked::before {
-  background: var(--on-accent);
-  transform: translateX(1rem);
-}
 .settings-panel {
   min-width: 0;
   outline-offset: 6px;
@@ -134,13 +110,21 @@ input[role="switch"]:checked::before {
 .settings-section {
   margin-bottom: 1.5rem;
   padding: var(--panel-padding);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--panel-radius);
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in oklab, var(--surface-raised) 40%, transparent),
+      transparent 50%
+    ),
+    var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
 }
 .settings-panel h2 {
   margin: 0 0 1.5rem;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .settings-panel form {
   margin-block: 1rem 0;
@@ -169,8 +153,15 @@ input[role="switch"]:checked::before {
   padding-top: 0.25rem;
 }
 .connection-address {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--field);
   overflow-wrap: anywhere;
-  color: var(--muted);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
 }
 .settings-panel .qr {
   margin-top: 1.5rem;
@@ -193,7 +184,7 @@ input[role="switch"]:checked::before {
   .settings-group [role="tablist"] {
     gap: 0;
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--hairline);
     border-radius: var(--panel-radius);
     background: var(--surface);
   }
@@ -216,7 +207,7 @@ input[role="switch"]:checked::before {
   .settings-advanced {
     min-height: 3.25rem;
     padding: 0.75rem 1rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--hairline);
     border-radius: var(--panel-radius);
     background: var(--surface);
     color: var(--text);
@@ -357,9 +348,20 @@ input[role="switch"]:checked::before {
   display: grid;
   gap: 1rem;
   padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--background);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--background) 55%, var(--surface));
+  transition: border-color var(--duration);
+}
+.library-card:hover {
+  border-color: var(--hairline-strong);
+}
+.library-card-actions button,
+.library-card-footer > button {
+  min-height: 2.375rem;
+  padding-inline: 0.875rem;
+  border-radius: var(--pill);
+  font-size: 0.8125rem;
 }
 .library-card[data-unavailable] {
   border-color: var(--warning);
@@ -415,8 +417,9 @@ input[role="switch"]:checked::before {
   align-items: center;
   gap: 0.75rem;
   min-height: 2.75rem;
-  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-  border-radius: calc(var(--radius) - 2px);
+  padding: 0.3rem 0.3rem 0.3rem 0.875rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .library-folders li[data-offline] {
@@ -430,7 +433,9 @@ input[role="switch"]:checked::before {
   letter-spacing: 0.04em;
 }
 .library-folder-path {
-  font-size: 0.875rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 450;
   overflow-wrap: anywhere;
 }
 .library-folder-capacity {
@@ -492,7 +497,7 @@ input[role="switch"]:checked::before {
   gap: 1rem;
   min-width: 0;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius);
   background: var(--background);
 }
@@ -530,7 +535,7 @@ input[role="switch"]:checked::before {
   align-items: center;
   gap: 0.45rem;
   padding: 0.2rem 0.65rem;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: var(--surface-raised);
   color: var(--muted);
   font-size: 0.8125rem;
@@ -606,7 +611,7 @@ input[role="switch"]:checked::before {
   gap: 0.875rem;
   min-height: 3.5rem;
   padding: 0.625rem 0.75rem 0.625rem 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius);
   background: var(--background);
 }
@@ -641,8 +646,8 @@ input[role="switch"]:checked::before {
 .access-options label {
   min-height: 2.25rem;
   padding: 0.25rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
   background: var(--surface);
 }
 .access-options label:has(input:checked) {

@@ -19,6 +19,7 @@ export function ErrorNotice({ message, dismiss }: { message: string; dismiss: ()
   }, []);
   const notice = (
     <div role="alert" className="error">
+      <Icon name="warning" />
       <span>{message}</span>
       <button className="icon-button" aria-label="Dismiss error" onClick={dismiss}>
         <Icon name="close" />
