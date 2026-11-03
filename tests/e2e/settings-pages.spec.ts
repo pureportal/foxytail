@@ -256,6 +256,26 @@ test("metadata providers turn on with their switch", async ({ page }) => {
     await expect(anilist).not.toBeChecked();
     await expect(anilist).toBeEnabled();
     expect((await providers()).find((entry) => entry.kind === "anilist")?.enabled).toBe(false);
+    for (const integration of await providers())
+      await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
+    await page.reload();
+    await showAdvancedSettings(page);
+    for (const name of ["TMDB", "AniList", "MusicBrainz"])
+      await expect(card(name).getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await card("MusicBrainz").getByRole("button", { name: "Edit", exact: true }).click();
+    const edit = page.getByRole("form", { name: "Save provider", exact: true });
+    await edit.getByLabel("Contact email", { exact: true }).fill("music@example.com");
+    await edit.getByRole("button", { name: "Save provider", exact: true }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(musicbrainz).not.toBeChecked();
+    expect(
+      (await providers()).map(({ kind, enabled, contact }) => ({ kind, enabled, contact })),
+    ).toEqual([{ kind: "musicbrainz", enabled: false, contact: "music@example.com" }]);
+    await musicbrainz.check();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      card("MusicBrainz").getByRole("button", { name: "Test connection" }),
+    ).toBeVisible();
   } finally {
     for (const integration of await providers())
       await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });

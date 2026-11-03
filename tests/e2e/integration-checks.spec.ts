@@ -93,9 +93,9 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     await expect.poll(async () => (await result()).state, { timeout: 30000 }).toBe("ready");
     expect((await result()).result.capabilities.max_limit).toBe(100);
     await first.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
-    await expect(
-      first.getByRole("button", { name: "Test connection", exact: true }),
-    ).toBeDisabled();
+    await expect(first.getByRole("button", { name: "Test connection", exact: true })).toHaveCount(
+      0,
+    );
     await expect(first.getByRole("status")).toHaveCount(0);
     await first.getByRole("switch", { name: "Enabled", exact: true }).check();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();

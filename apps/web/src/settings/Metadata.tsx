@@ -9,8 +9,9 @@ import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
 
 type ProviderKind = "tmdb" | "anilist" | "musicbrainz";
+type Provider = { kind: ProviderKind; name: string; detail: string; url: string };
 
-const providers: { kind: ProviderKind; name: string; detail: string; url: string }[] = [
+const providers: Provider[] = [
   { kind: "tmdb", name: "TMDB", detail: "Movies and series", url: "https://api.themoviedb.org" },
   { kind: "anilist", name: "AniList", detail: "Anime", url: "https://graphql.anilist.co" },
   { kind: "musicbrainz", name: "MusicBrainz", detail: "Music", url: "https://musicbrainz.org" },
@@ -32,98 +33,114 @@ function ContactField({ defaultValue }: { defaultValue?: string | null }) {
   );
 }
 
-function ProviderForm({
+function createProvider(api: Api, provider: Provider, base_url: string, options: object) {
+  return api.request<{ id: string }>("/api/v1/integrations", "POST", {
+    kind: provider.kind,
+    name: provider.name,
+    base_url,
+    secret: "",
+    options: { cache_ttl_seconds: defaultCacheSeconds, ...options },
+  });
+}
+
+function ProviderEdit({
   api,
+  provider,
   integration,
   refresh,
-  onSaved,
 }: {
   api: Api;
-  integration: Integration;
+  provider: Provider;
+  integration?: Integration;
   refresh: () => Promise<void>;
-  onSaved: () => void;
 }) {
   return (
-    <ActionForm
-      label="Save provider"
-      success="Saved."
-      onSaved={onSaved}
-      action={async (data) => {
-        const secret = String(data.get("secret") ?? "");
-        await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
-          name: integration.name,
-          base_url: integrationUrl(String(data.get("url") ?? ""), integration.kind),
-          ...(secret ? { secret } : {}),
-          options: {
-            cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600),
-            ...(integration.kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
-          },
-        });
-        await refresh();
-      }}
-    >
-      <label className="full-width">
-        URL
-        <input
-          name="url"
-          required
-          maxLength={2048}
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          defaultValue={integration.base_url}
-        />
-      </label>
-      {integration.kind === "tmdb" && (
-        <label className="full-width">
-          API key
-          <input
-            name="secret"
-            type="password"
-            maxLength={4096}
-            autoComplete="new-password"
-            placeholder="Unchanged"
-          />
-        </label>
+    <ActionDialog label="Edit" icon="edit" title={`Edit ${provider.name}`}>
+      {(close) => (
+        <ActionForm
+          label="Save provider"
+          success="Saved."
+          onSaved={close}
+          action={async (data) => {
+            const secret = String(data.get("secret") ?? "");
+            const base_url = integrationUrl(String(data.get("url") ?? ""), provider.kind);
+            const options = {
+              cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600),
+              ...(provider.kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
+            };
+            if (integration)
+              await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
+                name: integration.name,
+                base_url,
+                ...(secret ? { secret } : {}),
+                options,
+              });
+            else {
+              const { id } = await createProvider(api, provider, base_url, options);
+              await api.request(`/api/v1/integrations/${id}`, "PATCH", { enabled: false });
+            }
+            await refresh();
+          }}
+        >
+          <label className="full-width">
+            URL
+            <input
+              name="url"
+              required
+              maxLength={2048}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              defaultValue={integration?.base_url ?? provider.url}
+            />
+          </label>
+          {provider.kind === "tmdb" && (
+            <label className="full-width">
+              API key
+              <input
+                name="secret"
+                type="password"
+                maxLength={4096}
+                autoComplete="new-password"
+                placeholder="Unchanged"
+              />
+            </label>
+          )}
+          {provider.kind === "musicbrainz" && <ContactField defaultValue={integration?.contact} />}
+          <label className="full-width">
+            Cache duration (hours)
+            <input
+              name="cache_hours"
+              type="number"
+              min={0}
+              max={24}
+              step="any"
+              required
+              defaultValue={(integration?.cache_ttl_seconds ?? defaultCacheSeconds) / 3600}
+            />
+          </label>
+        </ActionForm>
       )}
-      {integration.kind === "musicbrainz" && <ContactField defaultValue={integration.contact} />}
-      <label className="full-width">
-        Cache duration (hours)
-        <input
-          name="cache_hours"
-          type="number"
-          min={0}
-          max={24}
-          step="any"
-          required
-          defaultValue={(integration.cache_ttl_seconds ?? 0) / 3600}
-        />
-      </label>
-    </ActionForm>
+    </ActionDialog>
   );
 }
 
-function DisabledProvider({
+function UnconfiguredProvider({
   api,
   provider,
   run,
   refresh,
 }: {
   api: Api;
-  provider: (typeof providers)[number];
+  provider: Provider;
   run: (work: () => Promise<void>) => Promise<void>;
   refresh: () => Promise<void>;
 }) {
+  const advanced = useAdvanced();
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const create = async (options: Record<string, unknown>) => {
-    await api.request("/api/v1/integrations", "POST", {
-      kind: provider.kind,
-      name: provider.name,
-      base_url: provider.url,
-      secret: "",
-      options: { cache_ttl_seconds: defaultCacheSeconds, ...options },
-    });
+  const create = async (options: object) => {
+    await createProvider(api, provider, provider.url, options);
     await refresh();
   };
   const enable = () => {
@@ -158,6 +175,11 @@ function DisabledProvider({
           Enabled
         </label>
       </div>
+      {advanced && (
+        <div className="integration-card-actions">
+          <ProviderEdit api={api} provider={provider} refresh={refresh} />
+        </div>
+      )}
       {asking && (
         <Modal title={`Enable ${provider.name}`} onClose={() => setAsking(false)}>
           <ActionForm
@@ -215,22 +237,18 @@ export function MetadataSettings({
                   removable={false}
                   actions={
                     advanced && (
-                      <ActionDialog label="Edit" icon="edit" title={`Edit ${integration.name}`}>
-                        {(close) => (
-                          <ProviderForm
-                            api={api}
-                            integration={integration}
-                            refresh={refresh}
-                            onSaved={close}
-                          />
-                        )}
-                      </ActionDialog>
+                      <ProviderEdit
+                        api={api}
+                        provider={provider}
+                        integration={integration}
+                        refresh={refresh}
+                      />
                     )
                   }
                 />
               ))
             ) : (
-              <DisabledProvider
+              <UnconfiguredProvider
                 key={provider.kind}
                 api={api}
                 provider={provider}

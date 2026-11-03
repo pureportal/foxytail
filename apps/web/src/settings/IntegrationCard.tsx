@@ -119,34 +119,38 @@ export function IntegrationCard({
         </p>
       )}
       {children?.(current?.diagnostic ?? null)}
-      <div className="integration-card-actions">
-        {actions}
-        <button disabled={!integration.enabled || state.running} onClick={test}>
-          {state.running ? "Testing…" : "Test connection"}
-        </button>
-        {state.running && (
-          <button
-            disabled={state.cancelling}
-            onClick={() =>
-              void run(async () => {
-                const diagnostic = await check.cancel();
-                if (diagnostic) setOutcome({ check, diagnostic, failure: "" });
-              })
-            }
-          >
-            {state.cancelling ? "Cancelling…" : "Cancel test"}
-          </button>
-        )}
-        {removable && (
-          <button
-            className="icon-button integration-remove"
-            aria-label={`Remove ${integration.name}`}
-            onClick={() => void remove()}
-          >
-            <Icon name="trash" />
-          </button>
-        )}
-      </div>
+      {(actions || integration.enabled || removable) && (
+        <div className="integration-card-actions">
+          {actions}
+          {integration.enabled && (
+            <button disabled={state.running} onClick={test}>
+              {state.running ? "Testing…" : "Test connection"}
+            </button>
+          )}
+          {state.running && (
+            <button
+              disabled={state.cancelling}
+              onClick={() =>
+                void run(async () => {
+                  const diagnostic = await check.cancel();
+                  if (diagnostic) setOutcome({ check, diagnostic, failure: "" });
+                })
+              }
+            >
+              {state.cancelling ? "Cancelling…" : "Cancel test"}
+            </button>
+          )}
+          {removable && (
+            <button
+              className="icon-button integration-remove"
+              aria-label={`Remove ${integration.name}`}
+              onClick={() => void remove()}
+            >
+              <Icon name="trash" />
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
