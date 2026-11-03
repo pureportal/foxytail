@@ -1,13 +1,16 @@
 import type { Api } from "@foxytail/sdk";
 import type { Device, Identity } from "@foxytail/contracts";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DeviceApproval } from "../DeviceApproval";
 import { DeviceInvitation } from "../DeviceInvitation";
 import { PairingAdministrationPanel } from "../PairingAdministration";
 import { useConfirm } from "../Confirmation";
 import { ActionDialog } from "../ActionDialog";
-import { Disclosure } from "../Disclosure";
 import { Icon } from "../Icon";
+import { Advanced } from "./advanced";
+
+const lastSeen = (value: string) =>
+  new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function DeviceSettings({
   api,
@@ -15,22 +18,23 @@ export function DeviceSettings({
   devices,
   refresh,
   run,
-  approving,
-  setApproving,
-  setInvitationBusy,
-  setPairingBusy,
+  onBusy,
 }: {
   api: Api;
   identity: Identity;
   devices: Device[];
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
-  approving: boolean;
-  setApproving: (busy: boolean) => void;
-  setInvitationBusy: (busy: boolean) => void;
-  setPairingBusy: (busy: boolean) => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const confirm = useConfirm();
+  const [approving, setApproving] = useState(false);
+  const [invitationBusy, setInvitationBusy] = useState(false);
+  const [pairingBusy, setPairingBusy] = useState(false);
+  useEffect(() => {
+    onBusy(approving || invitationBusy || pairingBusy);
+    return () => onBusy(false);
+  }, [onBusy, approving, invitationBusy, pairingBusy]);
   const [code, setCode] = useState<string>();
   const [revoking, setRevoking] = useState(false);
   const [pairingMethod, setPairingMethod] = useState<"code" | "invitation">("code");
@@ -40,9 +44,9 @@ export function DeviceSettings({
   }, []);
   return (
     <>
-      <section className="settings-section">
+      <section className="settings-list">
         <div className="section-heading">
-          <h2>Devices</h2>
+          <h2 className="settings-page-title">Devices</h2>
           <ActionDialog label="Pair device" icon="plus">
             {() => (
               <div aria-busy={approving}>
@@ -94,15 +98,17 @@ export function DeviceSettings({
             <Icon name="refresh" />
           </button>
         </div>
-        <ul className="rows">
+        <ul className="device-list">
           {devices
             .filter((device) => !device.revoked)
             .map((device) => (
               <li key={device.id}>
-                <strong>{device.name}</strong>
-                {device.current ? (
-                  <span className="muted">Current session</span>
-                ) : (
+                <Icon name="devices" />
+                <div className="device-name">
+                  <strong>{device.name}</strong>
+                  <span>{device.current ? "This device" : lastSeen(device.last_seen)}</span>
+                </div>
+                {!device.current && (
                   <button
                     className="danger"
                     disabled={revoking}
@@ -135,9 +141,9 @@ export function DeviceSettings({
         </ul>
       </section>
       {identity.admin && (
-        <Disclosure label="Pairing permissions" expandedLabel="Pairing permissions">
+        <Advanced>
           <PairingAdministrationPanel api={api} run={run} onBusyChange={setPairingBusy} />
-        </Disclosure>
+        </Advanced>
       )}
     </>
   );

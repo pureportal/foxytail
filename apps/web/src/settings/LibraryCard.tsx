@@ -13,6 +13,7 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { FolderKindSelect } from "./LibraryForm";
+import { Advanced, useAdvanced } from "./advanced";
 
 export function LibraryCard({
   api,
@@ -37,6 +38,7 @@ export function LibraryCard({
   openMetadata: () => void;
   openSchedule: () => void;
 }) {
+  const advanced = useAdvanced();
   const update = (body: Record<string, unknown>) =>
     void run(async () => {
       await api.request(`/api/v1/libraries/${library.id}`, "PATCH", body);
@@ -173,7 +175,8 @@ export function LibraryCard({
             Protected by PIN
           </label>
         )}
-        {library.managed &&
+        {advanced &&
+          library.managed &&
           !library.protected &&
           holdsAnyKind(library, ["movie", "series", "anime"]) && (
             <label className="library-decision-profile">
@@ -199,14 +202,16 @@ export function LibraryCard({
               </select>
             </label>
           )}
-        <span className="library-card-links">
-          <button className="link-button" onClick={openMetadata}>
-            Metadata sources
-          </button>
-          <button className="link-button" onClick={openSchedule}>
-            Scan schedule
-          </button>
-        </span>
+        <Advanced>
+          <span className="library-card-links">
+            <button className="link-button" onClick={openMetadata}>
+              Metadata sources
+            </button>
+            <button className="link-button" onClick={openSchedule}>
+              Scan schedule
+            </button>
+          </span>
+        </Advanced>
       </footer>
     </li>
   );

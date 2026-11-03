@@ -24,6 +24,12 @@ function PolicyEditor({
 }) {
   const [saved, setSaved] = useState(false);
   const busy = state.loading || state.saving;
+  const reload = () =>
+    void run(async () => {
+      if (!(await discardDraft())) return;
+      setSaved(false);
+      await model.refresh();
+    });
   useEffect(() => {
     void run(() => model.refresh());
     return () => model.clear();
@@ -76,25 +82,23 @@ function PolicyEditor({
               </label>
             )}
           </fieldset>
-          <button disabled={!state.canSave}>
-            {state.saving && <Spinner />}
-            Save policy
-          </button>
-          {saved && <p role="status">Policy saved.</p>}
+          <div className="form-actions">
+            <button className="primary" disabled={!state.canSave}>
+              {state.saving && <Spinner />}
+              Save policy
+            </button>
+            <button type="button" disabled={busy} onClick={reload}>
+              Reload policy
+            </button>
+            {saved && <span role="status">Policy saved.</span>}
+          </div>
         </form>
       )}
-      <button
-        disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            if (!(await discardDraft())) return;
-            setSaved(false);
-            await model.refresh();
-          })
-        }
-      >
-        Reload policy
-      </button>
+      {!state.policy && !state.loading && (
+        <button disabled={busy} onClick={reload}>
+          Reload policy
+        </button>
+      )}
     </>
   );
 }

@@ -363,7 +363,14 @@ export function Downloads({
                 </label>
                 <label>
                   Category
-                  <input name="category" maxLength={100} disabled={busy} />
+                  <input
+                    name="category"
+                    maxLength={100}
+                    disabled={busy}
+                    placeholder={
+                      integrations.find((service) => service.id === selected)?.category ?? undefined
+                    }
+                  />
                 </label>
                 <button disabled={busy}>Submit NZB</button>
               </form>
@@ -381,7 +388,7 @@ export function Downloads({
           <h2>No download service</h2>
           <button className="primary button-with-icon" onClick={configure}>
             <Icon name="plus" />
-            Add integration
+            Connect SABnzbd
           </button>
         </div>
       ) : (

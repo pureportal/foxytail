@@ -386,11 +386,9 @@ function ProfileEditor({ draft, change }: { draft: Draft; change: (draft: Draft)
 export function DecisionSettings({
   api,
   run,
-  onChanged,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
-  onChanged: () => void;
 }) {
   const confirm = useConfirm();
   const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
@@ -443,7 +441,6 @@ export function DecisionSettings({
         );
         await load(result.id);
         setSaved(true);
-        onChanged();
       } finally {
         setBusy(false);
       }
@@ -463,7 +460,6 @@ export function DecisionSettings({
       await api.request(`/api/v1/decision-profiles/${id}`, "DELETE");
       setDraft(null);
       await load();
-      onChanged();
     });
   }
   return (

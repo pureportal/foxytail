@@ -1,0 +1,76 @@
+import type { IconName } from "../Icon";
+
+export type SettingsPageName =
+  | "Profiles"
+  | "Appearance"
+  | "Playback"
+  | "Libraries"
+  | "Storage"
+  | "Metadata"
+  | "SABnzbd"
+  | "Indexers"
+  | "Requests"
+  | "Decisions"
+  | "Naming"
+  | "Users"
+  | "Devices"
+  | "Server"
+  | "About";
+
+type Audience = "everyone" | "admin" | "advanced";
+
+type SettingsPage = { name: SettingsPageName; icon: IconName; audience: Audience };
+
+const groups: { name: string; pages: SettingsPage[] }[] = [
+  {
+    name: "Personal",
+    pages: [
+      { name: "Profiles", icon: "user", audience: "everyone" },
+      { name: "Appearance", icon: "palette", audience: "everyone" },
+      { name: "Playback", icon: "play", audience: "everyone" },
+    ],
+  },
+  {
+    name: "Library",
+    pages: [
+      { name: "Libraries", icon: "library", audience: "admin" },
+      { name: "Storage", icon: "disk", audience: "admin" },
+      { name: "Metadata", icon: "tag", audience: "admin" },
+    ],
+  },
+  {
+    name: "Downloads",
+    pages: [
+      { name: "SABnzbd", icon: "download", audience: "admin" },
+      { name: "Indexers", icon: "search", audience: "admin" },
+      { name: "Requests", icon: "requests", audience: "admin" },
+      { name: "Decisions", icon: "filter", audience: "advanced" },
+      { name: "Naming", icon: "text", audience: "advanced" },
+    ],
+  },
+  {
+    name: "System",
+    pages: [
+      { name: "Users", icon: "users", audience: "admin" },
+      { name: "Devices", icon: "devices", audience: "everyone" },
+      { name: "Server", icon: "server", audience: "admin" },
+      { name: "About", icon: "info", audience: "everyone" },
+    ],
+  },
+];
+
+export function settingsGroups(admin: boolean, advanced: boolean) {
+  return groups
+    .map((group) => ({
+      name: group.name,
+      pages: group.pages.filter(
+        (page) =>
+          page.audience === "everyone" || (admin && (page.audience === "admin" || advanced)),
+      ),
+    }))
+    .filter((group) => group.pages.length);
+}
+
+export function settingsSlug(name: SettingsPageName) {
+  return name.toLowerCase();
+}

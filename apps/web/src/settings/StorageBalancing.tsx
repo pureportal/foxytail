@@ -7,6 +7,7 @@ import {
   weekdays,
   type BalanceDraft,
 } from "@foxytail/features";
+import { Advanced } from "./advanced";
 
 const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -63,50 +64,52 @@ export function StorageBalancing({
           </label>
         ))}
       </fieldset>
-      <div className="row">
-        {percentage ? (
+      <Advanced>
+        <div className="row">
+          {percentage ? (
+            <label>
+              Allowed difference (%)
+              <input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                required
+                value={draft.tolerancePercent}
+                disabled={busy}
+                onChange={(event) => change({ tolerancePercent: event.target.value })}
+              />
+            </label>
+          ) : (
+            <label>
+              Allowed difference (GiB)
+              <input
+                type="number"
+                min={1}
+                max={100000}
+                step={1}
+                required
+                value={draft.toleranceGib}
+                disabled={busy}
+                onChange={(event) => change({ toleranceGib: event.target.value })}
+              />
+            </label>
+          )}
           <label>
-            Allowed difference (%)
+            Limit per run (GiB)
             <input
               type="number"
               min={1}
-              max={50}
+              max={1000000}
               step={1}
-              required
-              value={draft.tolerancePercent}
+              placeholder="No limit"
+              value={draft.limitGib}
               disabled={busy}
-              onChange={(event) => change({ tolerancePercent: event.target.value })}
+              onChange={(event) => change({ limitGib: event.target.value })}
             />
           </label>
-        ) : (
-          <label>
-            Allowed difference (GiB)
-            <input
-              type="number"
-              min={1}
-              max={100000}
-              step={1}
-              required
-              value={draft.toleranceGib}
-              disabled={busy}
-              onChange={(event) => change({ toleranceGib: event.target.value })}
-            />
-          </label>
-        )}
-        <label>
-          Limit per run (GiB)
-          <input
-            type="number"
-            min={1}
-            max={1000000}
-            step={1}
-            placeholder="No limit"
-            value={draft.limitGib}
-            disabled={busy}
-            onChange={(event) => change({ limitGib: event.target.value })}
-          />
-        </label>
-      </div>
+        </div>
+      </Advanced>
       {draft.enabled && (
         <>
           <fieldset className="storage-days">

@@ -750,7 +750,7 @@ export function App() {
         connected={browsing}
         admin={Boolean(identity?.admin)}
         navigate={(name) => {
-          if (name === screen && (!route.detail || name === "Settings")) {
+          if (name === screen && !route.detail) {
             window.scrollTo({ top: 0 });
             return;
           }
@@ -1142,7 +1142,7 @@ export function App() {
                     key={`${identity.profile_id}:${identity.unlocked}`}
                     api={api}
                     run={run}
-                    configure={() => show("Settings", "server")}
+                    configure={() => show("Settings", "sabnzbd")}
                     onError={playbackError}
                   />
                 )}
