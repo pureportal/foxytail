@@ -1,0 +1,530 @@
+.requests-page {
+  margin: 0;
+  min-width: 0;
+}
+.requests-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.requests-heading h1 {
+  margin: 0;
+}
+.request-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.request-panel h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.request-panel form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 0;
+}
+.request-panel form label {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+.request-panel .manual-request-fields {
+  align-items: start;
+}
+.request-panel :is(input, select, button) {
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.request-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.manual-request-fields
+  > :is(
+    .request-title-field,
+    .request-kind-field,
+    .request-numbering-field,
+    .request-extent-field,
+    button,
+    [role="alert"]
+  ),
+.provider-request-fields > :is(label:first-child, p) {
+  grid-column: 1 / -1;
+}
+.request-panel [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+}
+.request-episodes {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.request-season {
+  width: 100%;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.request-season summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(3rem, 8rem);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.request-season meter {
+  appearance: none;
+  width: 100%;
+  height: 0.3125rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.request-season meter::-webkit-meter-bar {
+  height: 0.3125rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.request-season meter::-webkit-meter-optimum-value,
+.request-season meter::-webkit-meter-suboptimum-value,
+.request-season meter::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+.request-season meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+.request-season-count {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.request-episode-number {
+  min-width: 2rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.request-episode-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.request-episode-state {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.request-episodes li[data-available] .request-episode-state {
+  color: var(--color-accent);
+}
+.request-episode-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.request-skipped {
+  font-size: 0.8125rem;
+}
+.request-skipped summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.request-skipped ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.request-skipped li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+.request-skipped li span:last-child {
+  color: var(--muted);
+}
+.release-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 1rem;
+}
+.release-summary button {
+  min-height: 0;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.release-summary button[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--color-accent);
+}
+.release-candidate-pack {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.request-episode-list-field {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.request-episode-list-field > span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.request-episodes ul {
+  padding: 0;
+  list-style: none;
+}
+.request-episodes li,
+.request-episodes nav {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+}
+.request-panel > :is(.rows, label) {
+  margin-top: 1.25rem;
+}
+.request-list {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.request-list > li {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.request-card-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.request-card-heading h2 {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.request-status,
+.request-list > li > span {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.request-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding-top: 0.25rem;
+}
+.request-card-actions:empty {
+  display: none;
+}
+.request-card-actions > :is(section, form, ul, div) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.release-review {
+  width: 100%;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.release-review h3 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+}
+.release-review nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.release-candidates {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+.release-candidates > li {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.release-candidates > li[data-rejected] {
+  opacity: 0.6;
+}
+.release-candidates > li[data-best] {
+  border-color: var(--accent-border);
+}
+.release-candidate-score {
+  min-width: 3rem;
+  font-variant-numeric: tabular-nums;
+}
+.release-candidate-rejected,
+.release-candidate-review {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.release-candidate-rejected {
+  color: var(--muted);
+}
+.release-score {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 24rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.release-score li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.release-score li span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.request-card {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.request-card[data-closed] {
+  opacity: 0.55;
+}
+.request-card-poster {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.request-card-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.request-card-body {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.request-progress {
+  display: grid;
+  gap: 0.35rem;
+}
+.request-progress-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.request-progress[data-attention] .request-progress-label {
+  color: var(--danger);
+}
+.request-progress-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.request-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.request-progress-steps li {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.request-progress-steps li::before {
+  content: "";
+  display: block;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.request-progress-steps li[data-state="done"]::before {
+  background: var(--color-accent);
+}
+.request-progress-steps li[data-state="active"] {
+  color: var(--text);
+}
+.request-progress-steps li[data-state="active"]::before {
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--step-progress, 35%),
+    var(--surface-raised) var(--step-progress, 35%)
+  );
+}
+.request-release {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.requests-empty-action {
+  margin-top: 0.75rem;
+}
+.release-candidate-heading {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.release-candidate-heading h4 {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.release-candidate-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.release-review .release-candidates details {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.release-candidates summary {
+  min-height: 2.75rem;
+  padding-top: 0.65rem;
+}
+.release-review form[tabindex] h4 {
+  overflow-wrap: anywhere;
+}
+.release-review button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.release-review form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 0;
+}
+.release-review form label {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+.release-review form > :is(details, h4, p) {
+  grid-column: 1 / -1;
+}
+.release-review form > button {
+  justify-self: start;
+}
+.release-review details {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.release-review summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.release-review details[open] > summary {
+  margin-bottom: 1rem;
+}
+.release-review details > label + label {
+  margin-top: 1rem;
+}
+.release-review details > :is(button, div, p) {
+  margin-top: 1rem;
+}
+.release-review details > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.release-review label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: start;
+  gap: 0.65rem;
+  line-height: 1.5;
+}
+.release-review input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+}
+@media (max-width: 600px) {
+  .release-review form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .request-panel {
+    padding: 1.125rem;
+  }
+  .request-list > li {
+    padding: 1.125rem;
+  }
+  .request-card-heading h2 {
+    flex-basis: 100%;
+  }
+}

@@ -1,0 +1,321 @@
+{
+  "recordedAt": "2026-10-20T10:58:58.677Z",
+  "wholeSpecificationComplete": false,
+  "scope": "Native per-ticket music renewal, queue concurrency and runtime cleanup",
+  "implemented": {
+    "perTicketRenewalFailures": true,
+    "currentTicketFailureStopsPlayback": true,
+    "expiredUpcomingTicketPreservesCurrent": true,
+    "expiredPastTicketDoesNotStopCurrent": true,
+    "explicitNextRecoversFutureTicket": true,
+    "rapidBoundarySkipsUseReturnedQueuePosition": true,
+    "syncWaitsForMainThreadApplication": true,
+    "ownedMediaDispatcher": true,
+    "defaultControlRequestsTracked": true,
+    "preparationCompletionJoined": true,
+    "alreadyIssuedCreationResponseDrainedBeforeCompensatingCancellation": true,
+    "creationRequestTimeoutSeconds": 20,
+    "runtimeCleanupDeadlineSeconds": 10,
+    "cleanupFailureIsReported": true
+  },
+  "sources": {
+    "native": {
+      "apps/android/android/app/src/main/java/net/foxytail/media/MusicController.kt": "989253c78236631e1588f3841f218d038e7f93ec3348362631c9e653faf4a167",
+      "apps/android/android/app/src/main/java/net/foxytail/media/MusicControls.kt": "07b0813141d14954492faa7cd9a61bc658699327bd350b44ab8a70f1d1655b7a",
+      "apps/android/android/app/src/main/java/net/foxytail/media/MusicPreparation.kt": "adf1bb4ed80840873455e46e9d48ee2bccf01f33ddf24617402045dcc619e791",
+      "apps/android/android/app/src/main/java/net/foxytail/media/MusicSessions.kt": "264c46041fa0b8bf11f428ad0ad2dd54148136b0b8a952f23ad2d1b63516a1d4",
+      "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackApi.kt": "38ffcc2d7cb0958e4b1eac5ef1c097384125d6e1b25ecc73a78278c7d92168c1",
+      "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackReadiness.kt": "7d013fdae9acbb8b556cb7dbff021b436c0eecd38ffa7eb072fb302b5090de74",
+      "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackRequestScope.kt": "b284ec6af98a8802aa37b75cc7f6b2accb6600c30cc6029b62c3986035474043",
+      "apps/android/android/app/src/main/java/net/foxytail/media/PlayerStore.kt": "aac03d75b9752900ad4c0ec09b594a817be8beed0dfbe066dc36085829498575",
+      "apps/android/android/app/src/main/java/net/foxytail/media/MediaModule.kt": "5a348bfdc1d4293a6805b3f8adb30bd47ae553fce532386bfc6f96e5dd872a81"
+    },
+    "unitTests": {
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicControllerTest.kt": "6e79b83299d02fa386e5c3a8c20be7ff85efb85584fc3101b65c8e5c53632799",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicControllerFixture.kt": "920b658ed150b5723a04180970b4c3b4a5b007f9b333a32372f15d09831a3b9c",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicSessionOwnershipTest.kt": "9c15ca4ecfc7a74e024c43fbde2d53c5c78c360877481ab3e7ecf44a7cf8eab5",
+      "apps/android/android/app/src/test/java/net/foxytail/media/PlaybackRequestScopeTest.kt": "a73f3f4e5d11069d750b14e6b67fbbbcbadcb540739b2e4757d11729c5f396b2",
+      "apps/android/android/app/src/test/java/net/foxytail/media/PlayerStoreMusicTest.kt": "1598c5b9d0a737abeaed29bccf9b6f347e7e54826ad9818bd32b9a06381ab710",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicRenewalRecoveryTest.kt": "040593eb8bddb747df3544797455a81e244ac3278577e6b1ade58b9a4613976e",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicShutdownBudgetTest.kt": "d98c42f68ecb0f556e365af0007fad6e0c2ef53bd7cb6413f188069b236fef92",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicQueueConcurrencyTest.kt": "7fde3e6dc99f3d07bd242bc93e328aa0871280024c1e582edb064e7009aa179f",
+      "apps/android/android/app/src/test/java/net/foxytail/media/MusicSessionLifecycleTest.kt": "07806e0709ec604b0ca9878851d956790436f52485a757aab261c0cc678a1a06"
+    },
+    "diagnostics": {
+      "tests/native/run.mjs": "c59705ef8fe0e0818eb8687c73dcd51c7594300019af3f6bbd11090e250522b0",
+      "apps/android/android/app/src/androidTest/java/net/foxytail/media/MusicRenewalTest.kt": "3ef1e03852e9b327ff6d52fc61599f2e4df894ab70e190360d7c8cb4055337c6",
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "3ef3be07cb29f86de4da5af1c4fd68cd2fddeaefc6bcf83f57d4f2bb582dc0ff",
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "dc00fd2491d987ad477dc3223b1d63bfde9e7cbb8ce835864a790c4d4e9ddffe"
+    }
+  },
+  "unit": {
+    "commandExitCode": 0,
+    "suites": [
+      {
+        "name": "net.foxytail.media.MusicControllerTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.MusicQueueConcurrencyTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.MusicRenewalRecoveryTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.MusicSessionLifecycleTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.MusicSessionOwnershipTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.MusicShutdownBudgetTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.PlaybackRequestScopeTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "net.foxytail.media.PlayerStoreMusicTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "tests": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "controlledTransportAndRealPlayer": true,
+    "allCasesExercisePostgresql": false
+  },
+  "builds": {
+    "applicationVariants": 4,
+    "instrumentationVariants": 2,
+    "applicationBuild": "BUILD SUCCESSFUL in 10m 53s",
+    "diagnosticInstrumentationBuild": "BUILD SUCCESSFUL in 2m 36s",
+    "inspection": {
+      "recordedAt": "2026-10-20T10:30:58.430Z",
+      "records": [
+        {
+          "variant": "phoneDebug",
+          "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+          "apkSha256": "718159d2df2ec969d94df6018e2d3bd901421530b01425b3927f2fe857fc4524",
+          "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+          "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+          "freshBundlePackaged": true,
+          "currentSdkSource": true,
+          "bothAbis": true,
+          "noticesPresent": true,
+          "debugOnlyTestTrust": true,
+          "signedForRelease": false
+        },
+        {
+          "variant": "phoneRelease",
+          "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+          "apkSha256": "d3da9d411f24d20dada852e12ab9ddb32167deb754d37cc3e3a722b4504873a6",
+          "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+          "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+          "freshBundlePackaged": true,
+          "currentSdkSource": true,
+          "bothAbis": true,
+          "noticesPresent": true,
+          "debugOnlyTestTrust": true,
+          "signedForRelease": false
+        },
+        {
+          "variant": "tvDebug",
+          "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+          "apkSha256": "036e948fcf8a9f1d5d96dee1f4701a7da5474195c63fcdc7c8cb6054708dc9bf",
+          "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+          "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+          "freshBundlePackaged": true,
+          "currentSdkSource": true,
+          "bothAbis": true,
+          "noticesPresent": true,
+          "debugOnlyTestTrust": true,
+          "signedForRelease": false
+        },
+        {
+          "variant": "tvRelease",
+          "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+          "apkSha256": "427a66ddcdd1c782197e02c31b678e9104687a366fc7f102716e97b467ce46c0",
+          "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+          "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+          "freshBundlePackaged": true,
+          "currentSdkSource": true,
+          "bothAbis": true,
+          "noticesPresent": true,
+          "debugOnlyTestTrust": true,
+          "signedForRelease": false
+        }
+      ]
+    }
+  },
+  "installed": [
+    {
+      "flavor": "phone",
+      "evidence": {
+        "recordedAt": "2026-10-20T10:49:18.245Z",
+        "scope": "selected-playback",
+        "schema": "e2e_3b355cfd19040c48",
+        "selectedBrowsingCase": null,
+        "selectedPlaybackCase": "MusicRenewalTest",
+        "trustedTls": true,
+        "device": {
+          "serial": "emulator-5580",
+          "api": "35"
+        },
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "718159d2df2ec969d94df6018e2d3bd901421530b01425b3927f2fe857fc4524",
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "3ef3be07cb29f86de4da5af1c4fd68cd2fddeaefc6bcf83f57d4f2bb582dc0ff"
+        },
+        "results": [
+          {
+            "flavor": "phone",
+            "test": "MusicRenewalTest",
+            "elapsedMillis": 254062,
+            "liveMusicSessionsAfterCleanup": 0,
+            "phases": [
+              "Waiting for actual periodic renewal"
+            ]
+          }
+        ],
+        "qualifiesPhysicalPlayback": false,
+        "qualifiesTvRemoteInput": false
+      },
+      "owner": {
+        "recordedAt": "2026-10-20T10:49:24.107Z",
+        "passed": true,
+        "errors": []
+      },
+      "teardown": {
+        "missingFiles": [],
+        "missingTables": [],
+        "failures": []
+      },
+      "log": {
+        "path": ".tools/music-receipt-drain-phone-diagnostic-installed.log",
+        "sha256": "61dd408c95e9c541994684df0a4099335b90f22e9e910d8ca5893dc845a39766"
+      }
+    },
+    {
+      "flavor": "tv",
+      "evidence": {
+        "recordedAt": "2026-10-20T10:57:01.430Z",
+        "scope": "selected-playback",
+        "schema": "e2e_6caf2596517e0979",
+        "selectedBrowsingCase": null,
+        "selectedPlaybackCase": "MusicRenewalTest",
+        "trustedTls": true,
+        "device": {
+          "serial": "emulator-5578",
+          "api": "36"
+        },
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "036e948fcf8a9f1d5d96dee1f4701a7da5474195c63fcdc7c8cb6054708dc9bf",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "dc00fd2491d987ad477dc3223b1d63bfde9e7cbb8ce835864a790c4d4e9ddffe"
+        },
+        "results": [
+          {
+            "flavor": "tv",
+            "test": "MusicRenewalTest",
+            "elapsedMillis": 229821,
+            "liveMusicSessionsAfterCleanup": 0,
+            "phases": [
+              "Waiting for actual periodic renewal"
+            ]
+          }
+        ],
+        "qualifiesPhysicalPlayback": false,
+        "qualifiesTvRemoteInput": false
+      },
+      "owner": {
+        "recordedAt": "2026-10-20T10:57:37.587Z",
+        "passed": true,
+        "errors": []
+      },
+      "teardown": {
+        "missingFiles": [],
+        "missingTables": [],
+        "failures": []
+      },
+      "log": {
+        "path": ".tools/music-receipt-drain-tv-installed.log",
+        "sha256": "cfae69650726be3133df44deddbf02238fd25a22e6817864d3746fe159a24d47"
+      }
+    }
+  ],
+  "schemasRemoved": true,
+  "ownedEmulatorsStopped": true,
+  "backend": {
+    "sha256": "167ea25b4e73f05d43270d4c4e36457dd2cb872335bc17e0fdba27264a0d7288",
+    "modifiedAt": "2026-10-20T10:24:50.988Z",
+    "containsMigration": 61,
+    "fixtureCopiesExecutableBeforeLaunch": true,
+    "identityBasis": "The shared executable was unchanged since 10:24:50 UTC before all installed runs. The TV fixture copy retained that timestamp. Earlier unit source snapshot predates that automatic integration-test binary build.",
+    "qualifiesLatestRecoveryQueryRefactor": false
+  },
+  "attempts": [
+    {
+      "path": ".tools/music-create-receipt-reproduction.log",
+      "sha256": "0ffe8850a25c67ca87e7247cfdcbabe489211bc774babcabf51d91b8dab1a921",
+      "outcome": "The new deterministic creation-receipt regression failed before the production fix."
+    },
+    {
+      "path": ".tools/music-session-recovery-phone-leak-result.json",
+      "sha256": "aab6aa80c8a5784024f32c180cc200d3626f36cb98ffc96c10925e8a6a762e1d",
+      "outcome": "Earlier application passed renewal assertions but the host rejected a live PostgreSQL session."
+    },
+    {
+      "path": ".tools/music-receipt-drain-phone-installed.log",
+      "sha256": "3933781ebb0627f0b07970f449b1e957a0410d456e0d1d67125219f7ebde75b8",
+      "outcome": "First receipt-drain phone run failed after an emulator Wi-Fi disconnect; cleanup obscured the initial assertion."
+    },
+    {
+      "path": ".tools/music-renewal-clock-failure.log",
+      "sha256": "efc24d2302ef30fc7225c2a282b14bd094d006d57e9c38ffa3eb2e3069564312",
+      "outcome": "An earlier renewal test advanced the whole player clock; it was replaced with an explicit domain renewal call."
+    },
+    {
+      "path": ".tools/music-session-recovery-before-assertion-order.log",
+      "sha256": "270d95efabee0dc130b783a10759a8dadef460b549f71eea523585af4ed24114",
+      "outcome": "Earlier shutdown assertion inspected cancellation before its task completed; the assertion now joins that task."
+    }
+  ],
+  "limitations": [
+    "Initial startup cancellation and failed startup ownership still need implementation and qualification.",
+    "Retirement shares the preparation executor; delayed DELETE operations can delay future preparation.",
+    "A cleanup deadline can expire before an in-flight creation response drains; unsuccessful cleanup is reported, not durably retried.",
+    "A network failure that loses a creation response can leave an unknown server session until expiry.",
+    "The cause of the emulator Wi-Fi disconnect remains unisolated; the failing attempt remains recorded.",
+    "This selection does not rerun the complete native unit/live-protocol suite or previous installed music cases on these applications.",
+    "No audible gapless timing, decoder offload, physical audio routes, process death, signing or complete product qualification."
+  ]
+}

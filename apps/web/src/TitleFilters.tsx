@@ -1,0 +1,159 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
+import { SearchField } from "./SearchField";
+import "./title-filters.css";
+
+export function TitleFilters({
+  label,
+  searchLabel,
+  placeholder,
+  query,
+  onQuery,
+  onSearch,
+  sort,
+  active,
+  onClear,
+  actions,
+  children,
+}: {
+  label: string;
+  searchLabel: string;
+  placeholder?: string;
+  query: string;
+  onQuery: (query: string) => void;
+  onSearch: () => void;
+  sort?: { value: string; options: Record<string, string>; onChange: (sort: string) => void };
+  active: number;
+  onClear: () => void;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const panel = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(active > 0);
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.target as Element | null)?.closest("input, textarea, select, [contenteditable]"))
+        return;
+      const input = form.current?.querySelector("input");
+      if (!input?.checkVisibility() || document.querySelector("dialog[open]")) return;
+      const center = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      if (center && !form.current?.closest(".app-content")?.contains(center)) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    };
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
+  return (
+    <div className="title-filters">
+      <div className="title-filters-row">
+        <div className="title-filters-bar">
+          <form
+            ref={form}
+            role="search"
+            aria-label={label}
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSearch();
+            }}
+          >
+            <SearchField
+              label={searchLabel}
+              placeholder={placeholder}
+              value={query}
+              onChange={onQuery}
+              shortcut="/"
+            />
+          </form>
+          <button
+            type="button"
+            className="title-filters-toggle"
+            aria-expanded={open}
+            aria-controls={panel}
+            data-active={active > 0 || undefined}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <Icon name="filter" />
+            <span className="title-filters-toggle-label">Filters</span>
+            {active > 0 && <span className="title-filters-count">{active}</span>}
+          </button>
+          {actions}
+        </div>
+        <div id={panel} className="title-filters-panel" data-open={open || undefined}>
+          {children}
+          {sort && (
+            <label className="title-filter title-sort">
+              <Icon name="sort" />
+              <select
+                aria-label="Sort"
+                value={sort.value}
+                onChange={(event) => sort.onChange(event.target.value)}
+              >
+                {Object.entries(sort.options).map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {active > 0 && (
+            <button type="button" className="title-filters-clear" onClick={onClear}>
+              <Icon name="close" />
+              Clear filters
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: ReadonlyArray<readonly [string, string]>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="title-filter" data-active={value !== (options[0]?.[0] ?? "") || undefined}>
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map(([option, text]) => (
+          <option key={option} value={option}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function FilterToggle({
+  label,
+  pressed,
+  onChange,
+}: {
+  label: string;
+  pressed: boolean;
+  onChange: (pressed: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="title-filter-toggle"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+    >
+      <Icon name="check" />
+      {label}
+    </button>
+  );
+}

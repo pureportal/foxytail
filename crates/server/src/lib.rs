@@ -1,0 +1,325 @@
+pub mod acquisition_import;
+pub mod api;
+pub mod artwork;
+pub mod auth;
+pub mod balance;
+pub mod catalog;
+pub mod collections;
+pub mod config;
+mod database;
+pub mod decisions;
+pub mod discovery;
+pub mod error;
+pub mod hardware;
+pub mod imports;
+pub mod integrations;
+pub mod jobs;
+pub mod logging;
+mod media;
+pub mod metadata;
+pub mod movies;
+pub mod music;
+pub mod naming;
+pub mod pairing;
+pub mod playback;
+pub mod provider_operations;
+pub mod requests;
+pub mod security;
+pub mod television;
+
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderValue, StatusCode},
+    middleware,
+    routing::{any, delete, get, patch, post, put},
+};
+use config::Config;
+use redis::aio::ConnectionManager;
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use std::sync::Arc;
+use tower_http::{
+    cors::{AllowOrigin, CorsLayer},
+    services::{ServeDir, ServeFile},
+    set_header::SetResponseHeaderLayer,
+};
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: Arc<Config>,
+    pub db: PgPool,
+    pub redis: ConnectionManager,
+    pub server_id: Uuid,
+    pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
+}
+pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
+    let schema = config.schema.clone();
+    let db = PgPoolOptions::new()
+        .max_connections(16)
+        .after_connect(move |connection, _| {
+            let search_path = format!("{schema}, public");
+            Box::pin(async move {
+                sqlx::query("SELECT set_config('search_path',$1,false)")
+                    .bind(search_path)
+                    .execute(connection)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect_with(config.database.clone())
+        .await?;
+    if migrate {
+        database::migrate(&db, &config.schema).await?;
+    }
+    integrations::bundled::register(&db, &config.master_key).await?;
+    let server_id = sqlx::query_scalar("SELECT server_id FROM installation WHERE id")
+        .fetch_one(&db)
+        .await?;
+    let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
+    Ok(AppState {
+        config: Arc::new(config),
+        db,
+        redis,
+        server_id,
+        encoder_identity: Arc::new(tokio::sync::OnceCell::new()),
+    })
+}
+#[utoipa::path(get, path = "/.well-known/media-platform", operation_id = "discovery", responses((status = 200, body = api::models::Discovery), (status = "default", body = api::models::Error)), security(()))]
+async fn discovery(
+    State(state): State<AppState>,
+) -> error::ApiResult<Json<api::models::Discovery>> {
+    let enabled = sqlx::query_scalar("SELECT enabled FROM pairing_policy WHERE id")
+        .fetch_one(&state.db)
+        .await?;
+    Ok(Json(api::models::Discovery {
+        server_id: state.server_id,
+        display_name: "Foxytail".into(),
+        api_version: "1".into(),
+        pairing_supported: enabled,
+    }))
+}
+#[utoipa::path(get, path = "/health/live", operation_id = "liveness", responses((status = 200)), security(()))]
+async fn live() -> StatusCode {
+    StatusCode::OK
+}
+#[utoipa::path(get, path = "/health/ready", operation_id = "readiness", responses((status = 200), (status = 503)), security(()))]
+async fn ready(State(state): State<AppState>) -> StatusCode {
+    let available = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        let mut redis = state.redis.clone();
+        sqlx::query("SELECT 1").execute(&state.db).await.is_ok()
+            && redis::cmd("PING")
+                .query_async::<String>(&mut redis)
+                .await
+                .is_ok()
+    })
+    .await;
+    if matches!(available, Ok(true)) {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    }
+}
+#[utoipa::path(get, path = "/api/v1/server/connection-options", operation_id = "connectionOptions", responses((status = 200, body = api::models::ConnectionOptions), (status = 401, body = api::models::Error), (status = 403, body = api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+async fn connections(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> error::ApiResult<Json<api::models::ConnectionOptions>> {
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_admin()?;
+    Ok(Json(api::models::ConnectionOptions {
+        server_id: state.server_id,
+        public_url: state.config.public_url.to_string(),
+        local_http: state.config.local_http,
+    }))
+}
+#[utoipa::path(get, path = "/api/v1/server/capabilities", operation_id = "serverCapabilities", responses((status = 200, body = api::models::ServerCapabilities), (status = 401, body = api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+async fn capabilities(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> error::ApiResult<Json<api::models::ServerCapabilities>> {
+    auth::authenticate(&state, &headers).await?;
+    Ok(Json(api::models::ServerCapabilities {
+        server_id: state.server_id,
+        api_version: "1".into(),
+        delivery: vec!["original".into(), "hls-fmp4".into()],
+        video_transcoding: state.config.encoder.is_some() || state.config.cpu_transcode,
+    }))
+}
+pub fn router(state: AppState) -> Router {
+    let assets = ServeDir::new(&state.config.web_root)
+        .not_found_service(ServeFile::new(state.config.web_root.join("index.html")));
+    let cors_config = state.config.clone();
+    let origins = AllowOrigin::predicate(move |origin, _| {
+        origin
+            .to_str()
+            .is_ok_and(|origin| cors_config.allows_client_origin(origin))
+    });
+    Router::new()
+        .route("/api/v1/setup",get(auth::setup::status).post(auth::setup::create))
+        .route("/health/live",get(live))
+        .route("/api/v1/collections",get(collections::api::list).post(collections::api::create))
+        .route("/api/v1/collections/choices",get(collections::api::choices))
+        .route("/api/v1/collections/{id}",put(collections::api::rename).delete(collections::api::delete))
+        .route("/api/v1/collections/{id}/entries",get(collections::entries::get).post(collections::entries::edit))
+        .route("/api/v1/watchlist",get(collections::watchlist::list).put(collections::watchlist::save))
+        .route("/health/ready",get(ready))
+        .route("/api/v1/openapi.json",get(api::schema))
+        .route("/.well-known/media-platform",get(discovery))
+        .route("/api/v1/server/connection-options",get(connections))
+        .route("/api/v1/server/capabilities",get(capabilities))
+        .route("/api/v1/auth/login",post(auth::login))
+        .route("/api/v1/auth/logout",post(auth::logout))
+        .route("/api/v1/auth/me",get(auth::me))
+        .route("/api/v1/accounts",get(auth::accounts).post(auth::create_account))
+        .route("/api/v1/profiles",get(auth::profiles).post(auth::create_profile))
+        .route("/api/v1/profiles/{id}/activate",post(auth::activate_profile))
+        .route("/api/v1/protected/pin",put(auth::set_pin))
+        .route("/api/v1/protected/unlock",post(auth::unlock))
+        .route("/api/v1/protected/lock",post(auth::lock))
+        .route("/api/v1/auth/device/invitations",post(pairing::invitations::create))
+        .route("/api/v1/auth/device/invitations/claim",post(pairing::invitations::claim))
+        .route("/api/v1/auth/device/invitations/{id}",get(pairing::invitations::inspect).delete(pairing::invitations::cancel))
+        .route("/api/v1/auth/device/start",post(pairing::start))
+        .route("/api/v1/auth/device/poll",post(pairing::poll))
+        .route("/api/v1/auth/device/refresh",post(pairing::credentials::refresh))
+        .route("/api/v1/auth/device/cancel",post(pairing::cancel))
+        .route("/api/v1/auth/device/challenge",get(pairing::challenge))
+        .route("/api/v1/auth/device/approve",post(pairing::approve))
+        .route("/api/v1/server/pairing-policy",get(pairing::policy::inspect).put(pairing::policy::update))
+        .route("/api/v1/server/pairing-history",get(pairing::history::list))
+        .route("/api/v1/devices",get(pairing::devices))
+        .route("/api/v1/devices/{id}",delete(pairing::revoke))
+        .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
+        .route("/api/v1/libraries/{id}",patch(catalog::libraries::update))
+        .route("/api/v1/libraries/{id}/folders",post(catalog::libraries::add_folder))
+        .route("/api/v1/libraries/{id}/folders/{folder_id}",delete(catalog::libraries::remove_folder))
+        .route("/api/v1/discover",get(metadata::discover::browse))
+        .route("/api/v1/discover/details",get(metadata::discover::details))
+        .route("/api/v1/discover/genres",get(metadata::discover::genres))
+        .route("/api/v1/discover/images/{size}/{file}",get(metadata::discover::image))
+        .route("/api/v1/television/series",get(television::catalog::series))
+        .route("/api/v1/television/series/facets",get(television::catalog::facets))
+        .route("/api/v1/television/queue",get(television::queue::api::get).put(television::queue::api::set))
+        .route("/api/v1/television/queue/claim",post(television::queue::api::claim))
+        .route("/api/v1/television/queue/attach",post(television::queue::api::attach))
+        .route("/api/v1/television/queue/navigate",post(television::queue::api::navigate))
+        .route("/api/v1/television/series/{id}/expected",get(television::expected::inspect).put(television::expected::update))
+        .route("/api/v1/television/orders/{id}/history",get(television::history::orders))
+        .route("/api/v1/television/orders/{id}/history/{history_id}/restore",post(television::history::restore_order))
+        .route("/api/v1/television/series/{id}/expected/history",get(television::history::expected))
+        .route("/api/v1/television/series/{id}/expected/history/{history_id}/restore",post(television::history::restore_expected))
+        .route("/api/v1/television/series/{id}/orders",get(television::orders::api::list).post(television::orders::api::create))
+        .route("/api/v1/television/series/{id}/order",put(television::orders::api::select))
+        .route("/api/v1/television/series/{id}/order-members",get(television::orders::api::members))
+        .route("/api/v1/television/orders/{id}",get(television::orders::api::inspect).put(television::orders::api::update).delete(television::orders::api::delete))
+        .route("/api/v1/television/reviews",get(television::matching::reviews))
+        .route("/api/v1/television/items/{id}/match",put(television::matching::assign))
+        .route("/api/v1/television/series/{id}",get(television::catalog::detail))
+        .route("/api/v1/television/series/{id}/episodes",get(television::catalog::episodes))
+        .route("/api/v1/television/series/{id}/next",get(television::catalog::next))
+        .route("/api/v1/television/episodes/{id}/watched",put(television::catalog::watched))
+        .route("/api/v1/libraries/{id}/scan",post(catalog::scan))
+        .route("/api/v1/storage-balance",get(balance::api::inspect).put(balance::api::update))
+        .route("/api/v1/storage-balance/plan",get(balance::api::preview))
+        .route("/api/v1/storage-balance/run",post(balance::api::start))
+        .route("/api/v1/storage-balance/stop",post(balance::api::stop))
+        .route("/api/v1/libraries/{id}/scan-schedule",get(catalog::schedule::inspect).put(catalog::schedule::update))
+        .route("/api/v1/movies",get(movies::catalog::list))
+        .route("/api/v1/movies/facets",get(movies::catalog::facets))
+        .route("/api/v1/movies/reviews",get(movies::matching::reviews))
+        .route("/api/v1/movies/items/{id}/match",put(movies::matching::assign))
+        .route("/api/v1/movies/{id}",get(movies::catalog::detail))
+        .route("/api/v1/movies/{id}/versions",get(movies::catalog::versions))
+        .route("/api/v1/movies/{id}/edition",put(movies::catalog::select_edition))
+        .route("/api/v1/movies/{id}/playback",post(movies::playback::resolve))
+        .route("/api/v1/libraries/{id}/grants",put(catalog::grant))
+        .route("/api/v1/items",get(catalog::browse::items))
+        .route("/api/v1/continue-watching",get(catalog::continue_watching::list))
+        .route("/api/v1/continue-watching/{id}",delete(catalog::continue_watching::dismiss))
+        .route("/api/v1/playback/sessions/{id}/lyrics",get(playback::lyrics::get))
+        .route("/api/v1/items/{id}",get(catalog::item).patch(catalog::edit_item))
+        .route("/api/v1/artwork/{kind}/{id}",get(artwork::get))
+        .route("/api/v1/artwork/{kind}/{id}/selection",get(artwork::selection::inspect).put(artwork::selection::select))
+        .route("/api/v1/items/{id}/tracks",get(playback::tracks::list))
+        .route("/api/v1/items/{id}/metadata",get(metadata::inspect))
+        .route("/api/v1/libraries/{id}/catalog",post(catalog::import::import))
+        .route("/api/v1/items/{id}/metadata/history",get(metadata::history))
+        .route("/api/v1/items/{id}/metadata/history/{history_id}/restore",post(metadata::restore))
+        .route("/api/v1/items/{id}/favorite",put(catalog::favorite).delete(catalog::unfavorite))
+        .route("/api/v1/items/{id}/watched",put(catalog::watched))
+        .route("/api/v1/requests",get(requests::list).post(requests::create))
+        .route("/api/v1/requests/quota",get(requests::policy::api::inspect_usage))
+        .route("/api/v1/request-policy-profiles",get(requests::policy::profiles::list))
+        .route("/api/v1/profiles/{id}/request-policy",get(requests::policy::api::inspect_policy).put(requests::policy::api::update_policy))
+        .route("/api/v1/requests/{id}",get(requests::detail).patch(requests::transition))
+        .route("/api/v1/integrations",get(integrations::configuration::list).post(integrations::configuration::create))
+        .route("/api/v1/integrations/{id}",patch(integrations::configuration::set_enabled))
+        .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
+        .route("/api/v1/integrations/{id}/downloads/{nzo_id}/import-review",get(acquisition_import::review::inspect))
+        .route("/api/v1/integrations/{id}/queue",get(integrations::downloads::queue))
+        .route("/api/v1/integrations/{id}/action",post(integrations::downloads::action))
+        .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
+        .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
+        .route("/api/v1/decision-profiles",get(decisions::list).post(decisions::create))
+        .route("/api/v1/decision-profiles/test",post(decisions::test))
+        .route("/api/v1/decision-profiles/{id}",put(decisions::update).delete(decisions::delete))
+        .route("/api/v1/libraries/{id}/decision-profile",put(decisions::assign_library))
+        .route("/api/v1/naming",get(naming::inspect))
+        .route("/api/v1/naming/{kind}",put(naming::update))
+        .route("/api/v1/naming/{kind}/preview",post(naming::preview))
+        .route("/api/v1/requests/{id}/search-monitor",get(integrations::indexer::monitor::inspect).put(integrations::indexer::monitor::update))
+        .route("/api/v1/requests/{id}/automatic-acquisition",axum::routing::delete(integrations::indexer::automatic::disable))
+        .route("/api/v1/requests/{id}/release-search",post(integrations::indexer::search))
+        .route("/api/v1/requests/{id}/release-search/{search_id}/next",post(integrations::indexer::search::pages::next))
+        .route("/api/v1/requests/{id}/releases",get(integrations::indexer::browse::list))
+        .route("/api/v1/requests/{id}/releases/{release_id}/submit",post(integrations::indexer::submit))
+         .route("/api/v1/metadata/search",post(metadata::search::start))
+        .route("/api/v1/metadata/search/providers",get(metadata::search::providers))
+        .route("/api/v1/provider-operations/{id}",get(provider_operations::inspect).delete(provider_operations::cancel))
+        .route("/api/v1/requests/from-provider",post(metadata::search::request))
+        .route("/api/v1/metadata/providers",get(metadata::provider::manifests))
+        .route("/api/v1/metadata/credits",get(metadata::provider::credits))
+        .route("/api/v1/libraries/{id}/metadata-policy",get(metadata::policy::inspect).put(metadata::policy::update))
+        .route("/api/v1/integrations/{id}/metadata",post(metadata::provider::fetch))
+        .route("/api/v1/items/{id}/metadata/refresh",post(metadata::provider::refresh))
+        .route("/api/v1/items/{id}/metadata/fields/{field}/override",delete(metadata::reset_override))
+        .route("/api/v1/server/playback-cache",get(playback::cache::settings::inspect).put(playback::cache::settings::update))
+        .route("/api/v1/playback/plans",post(playback::plan))
+        .route("/api/v1/playback/sessions",post(playback::create))
+        .route("/api/v1/playback/sessions/{id}",delete(playback::cancel))
+        .route("/api/v1/playback/sessions/{id}/progress",post(playback::progress))
+        .route("/api/v1/playback/sessions/{id}/renew",post(playback::renew))
+        .route("/api/v1/playback/sessions/{id}/original",get(playback::original).head(playback::original))
+        .route("/api/v1/playback/sessions/{id}/subtitles.vtt",get(playback::subtitles::serve).head(playback::subtitles::serve))
+        .route("/api/v1/playback/sessions/{id}/preview.jpg",get(playback::preview::serve))
+        .route("/api/v1/playback/sessions/{id}/hls/{asset}",get(playback::hls).head(playback::hls))
+        .route("/api/v1/music/playlists",get(music::playlists::list).post(music::playlists::create))
+        .route("/api/v1/music/artists",get(music::catalog::artists))
+        .route("/api/v1/music/metadata/{kind}/{id}",get(music::entities::inspect).put(music::entities::edit))
+        .route("/api/v1/music/metadata/{kind}/{id}/history",get(music::entities::history::list))
+        .route("/api/v1/music/metadata/{kind}/{id}/history/{history_id}/restore",post(music::entities::history::restore))
+        .route("/api/v1/music/artists/{id}",get(music::catalog::artist))
+        .route("/api/v1/music/releases",get(music::catalog::releases))
+        .route("/api/v1/music/releases/{id}",get(music::catalog::release))
+        .route("/api/v1/music/releases/{id}/tracks",get(music::catalog::tracks))
+        .route("/api/v1/music/playlists/{id}",get(music::playlists::get).put(music::playlists::update).delete(music::playlists::delete))
+        .route("/api/v1/music/queue",get(music::queue::get).put(music::queue::set))
+        .route("/api/v1/music/queue/navigate",post(music::queue::navigate))
+        .route("/api/v1/events",get(requests::events))
+        .route("/api/v1/jobs",get(jobs::list))
+        .route("/api/v1/imports",get(imports::list).post(imports::create))
+        .route("/api/v1/imports/{id}/retry",post(imports::retry))
+        .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))
+        .fallback_service(assets)
+        .layer(axum::extract::DefaultBodyLimit::max(1024*1024))
+        .layer(middleware::from_fn(error::normalize))
+        .layer(middleware::from_fn_with_state(state.clone(),auth::csrf))
+        .layer(CorsLayer::new().allow_origin(origins).allow_credentials(true).allow_methods([axum::http::Method::GET,axum::http::Method::HEAD,axum::http::Method::POST,axum::http::Method::PUT,axum::http::Method::PATCH,axum::http::Method::DELETE]).allow_headers([axum::http::header::CONTENT_TYPE,axum::http::header::AUTHORIZATION,axum::http::header::RANGE,axum::http::HeaderName::from_static("x-csrf-token"),axum::http::HeaderName::from_static("x-foxytail-profile"),axum::http::HeaderName::from_static("x-foxytail-permissions")]))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CACHE_CONTROL,HeaderValue::from_static("private, no-store")))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
+        .with_state(state)
+}

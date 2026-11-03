@@ -1,0 +1,264 @@
+{
+  "recordedAt": "2026-10-18T09:30:17.518Z",
+  "scope": "Bounded series/anime filename numbering, immutable-manifest import suggestions and responsive web/Windows review",
+  "fullGoalComplete": false,
+  "localArchive": "test-results/qualification/episode-filenames-20261018",
+  "server": {
+    "inputFiles": 338,
+    "changesFromBaseline": [
+      "api/openapi.json",
+      "crates/server/src/acquisition_import/review.rs",
+      "crates/server/src/jobs/scan.rs",
+      "crates/server/src/television/mod.rs",
+      "crates/server/src/television/numbering.rs"
+    ],
+    "added": [
+      "crates/server/src/television/filename.rs"
+    ],
+    "manifestClaimsAndIdentityEngineUnchanged": true,
+    "migrationFilesUnchanged": 51,
+    "pinnedRuntime": ".tools/episode-filenames-runtime/debug/media-server.exe",
+    "sha256": "def69d0580c56d263877029b68027258543c906e848622ed25f7b5ddf1d53bf1"
+  },
+  "checks": {
+    "rust": {
+      "passed": 74,
+      "ignored": 0,
+      "unitCases": 70,
+      "integrationTargets": 4,
+      "configuredPostgresRedis": true,
+      "actualFfmpegAndOriginalPlayback": true
+    },
+    "sharedImportAndReleasePolicy": {
+      "passed": 6
+    },
+    "browser": {
+      "passed": 3,
+      "failed": 0,
+      "run": "test-results/episode-filenames-layout-playwright",
+      "series": "desktop",
+      "anime": "390px viewport",
+      "captionImport": true,
+      "originalBytesAndPlayback": true,
+      "confirmationAndOverflow": true,
+      "screenshotsInspected": true,
+      "earlierAttempts": "Two search-by-series-title failures, then two stale-library-select timeouts. Test setup now uses Refresh and the destination library; timeout cleanup uses its scoped database connection. Traces retained. No timeout increases or automatic retries.",
+      "fullSuiteRepeated": false
+    },
+    "clientAndTestTypes": true,
+    "targetedLint": true,
+    "rustClippyDenyWarnings": true,
+    "formatting": true,
+    "generatedApiConsistency": true,
+    "webBuild": true,
+    "workflowActionlint": true,
+    "productionServer": {
+      "image": "sha256:ebcb8b282e810b501d5f2892f90c79ad975f80ffa2efd0d8b3dfdaa97688605e",
+      "outcomes": [
+        {
+          "kind": "series",
+          "episodes": 3,
+          "fileProvenance": true,
+          "directPlaybackMatchesOriginal": true
+        },
+        {
+          "kind": "anime",
+          "episodes": 2,
+          "fileProvenance": true,
+          "directPlaybackMatchesOriginal": true
+        }
+      ],
+      "explicitNfoWins": true,
+      "partialNfoAndResolutionsNeedReview": true,
+      "nonRootReadOnlyRuntime": true,
+      "originalPreserved": true
+    },
+    "productionWeb": {
+      "imageId": "sha256:2cebc7a5dc71558cd4b8395dfde5474fef42ae6eb001e0b7d812c461d02776b0",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "910ae82e42cf0459e3e7b44d634de605ef0a68e7b9872ea62c07e4604e3fe505",
+      "assets": {
+        "/assets/acquisition-status-BC4ACRNm.js": "8b36a356251ef54c0b6f3bcf10c456253fc47559004210efc158207b4d52f7b9",
+        "/assets/ArtworkImage-Bv6YOME2.js": "00222f2d6ca8332bda5787750378d3a940021d9874432ffe2641b2c49ea3d6bd",
+        "/assets/ArtworkImage-OUHXPxlL.css": "1cc0091bfa736181abfd9eb3e47f7ed5c4db2e66166322e8f88bf1ccf13aaaf9",
+        "/assets/Collections-0h6ypCaD.js": "0c5d796b797eaa3be8d2440e5b317d71c6340e724071b6bd774489034263d5c4",
+        "/assets/core-CwxXejkd.js": "92c8acdce6d488183a6fcca1a258e875672f16d492c338673dd4467e44bee8d0",
+        "/assets/DeviceApproval-CPNb5Ifl.js": "458df939bf4f74173e692e10dbd6650a07e98b9c3384b5309ac919c0d25599f3",
+        "/assets/Downloads-DLzbK7a3.js": "6e56c85f24337e32dcc3ae55db0c984a235b34df97564e46bf8c1a6cf7f4b4da",
+        "/assets/Downloads-DZ3_znsd.css": "b073bf04ec77b72772654aded7efb93feba0cbcb80cddb55898d936d26eb0e71",
+        "/assets/index-CglJWi__.js": "50e4d9fe9775108d9327f17d4ebe2f11b5d12881957b6994d1d0c1a3bca302f7",
+        "/assets/index-DWD_rYG7.css": "b01b5125f49f5ebd82f750d52f215f1eb4852753dfa6b7e275e604bfd461a791",
+        "/assets/jsx-runtime-CwCPrGkw.js": "6028319d9fe72c8b5181f0bf44ba9ce3cfd644151caadc23047cb3dbedcf5312",
+        "/assets/Movies-f3Zaw7_f.js": "a960cdb7fe9b9eb2dea48f17ce5d0110eb8c644e8b907bb0fbe2a6914529e23e",
+        "/assets/Music-Cx6OVKEA.js": "df960914998fcb2b04f8196c08a8bae8719a9b65447432bf85c3357df7f929a2",
+        "/assets/Music-DAWNU1Y4.css": "fa64eaf929db24d993c6dfaca266f3630418be9700b09285a25fa0584a11eeed",
+        "/assets/Player-JM-vjD7w.js": "8f7bfecac0c04cffac7cb0086583a76d42078a907c293ae7c620347e0bd6662b",
+        "/assets/Requests-BUAR_o4f.js": "38a9692c897c8c99c48b942a9b78f8e3f6cb8f78e7b8445fdc1e5aae6020338b",
+        "/assets/Requests-CBeOiBXv.css": "7157c49186ef99912a8fc2007f0ffcdebe143f34da03933504d3f7e112769c14",
+        "/assets/Reveal-CD2nNxYK.js": "6c9c9f48a0f0d587d05810e051afde5369f1d9203058439b43966df8f9e2643c",
+        "/assets/rolldown-runtime-Bh1tDfsg.js": "1b13387cb23dc39bf70e31677c21f6db5cad3377b96f286b6ee444496e5bfea7",
+        "/assets/Settings-BXnvforF.js": "8aa9b5e1a40b9a1f78ea7c4bc896e212c25647b7bcbb09ebd4748e58c41a5989",
+        "/assets/Settings-nWbmcwor.css": "9b223b732e9b14dfdb946481d8fec8ec67b0c20386b813eb4415edc3d46d4b19",
+        "/assets/shaka-player.compiled-BEhLUy1d.js": "9a55e72d8c34b8d88699fab5680fa40d09c29c4d32e3679b0ba188dc16cbd677",
+        "/assets/Spinner-LNRhCLBm.js": "8e3f141f22c709ea4caf300dcd1c21867462461d3b182659f51aa78a184a1689",
+        "/assets/Television-DwLpDTU1.js": "c6a57b1eff07f8489678b76ba024f932995dc5eff6b8242984d7c2a8d0b1d285"
+      },
+      "securityHeaders": true
+    },
+    "androidReleaseBuilds": {
+      "variants": [
+        "phone",
+        "tv"
+      ],
+      "installedChecksRepeated": false,
+      "unsigned": true,
+      "sourceBundles": [
+        {
+          "variant": "phoneRelease",
+          "controllerMatchesSource": true,
+          "bundle": "apps/android/android/app/build/generated/assets/react/phoneRelease/index.android.bundle",
+          "sha256": "157ee66be8acac98ec9c236b4079e4c2b1cc698ad27dcb53459c87232fdc1423"
+        },
+        {
+          "variant": "tvRelease",
+          "controllerMatchesSource": true,
+          "bundle": "apps/android/android/app/build/generated/assets/react/tvRelease/index.android.bundle",
+          "sha256": "157ee66be8acac98ec9c236b4079e4c2b1cc698ad27dcb53459c87232fdc1423"
+        }
+      ],
+      "packages": [
+        {
+          "Variant": "phone",
+          "Apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+          "ApkSha256": "3da62e844a7d21955681d63826a0896d4065e5859c6ac3a9ec3936600349cbbb",
+          "BundleSha256": "157ee66be8acac98ec9c236b4079e4c2b1cc698ad27dcb53459c87232fdc1423",
+          "BundleMatches": true,
+          "NativeLibraries": [
+            "lib/arm64-v8a/libappmodules.so",
+            "lib/x86_64/libappmodules.so"
+          ]
+        },
+        {
+          "Variant": "tv",
+          "Apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+          "ApkSha256": "1c809f4f66d9f3b49b818f5e8d1022d5b86966c141ebe14813a99c5922ae5dca",
+          "BundleSha256": "157ee66be8acac98ec9c236b4079e4c2b1cc698ad27dcb53459c87232fdc1423",
+          "BundleMatches": true,
+          "NativeLibraries": [
+            "lib/arm64-v8a/libappmodules.so",
+            "lib/x86_64/libappmodules.so"
+          ]
+        }
+      ]
+    },
+    "windows": {
+      "executableAndBothInstallers": true,
+      "unsigned": true,
+      "installedChecksRepeated": false,
+      "currentReviewLayout": true
+    }
+  },
+  "artifacts": {
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": {
+      "Sha256": "3618fb09da8e0ce35382ff6342631c26b11f6ae0c933e710762af0cb23073a25",
+      "Bytes": 14063616
+    },
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+      "Sha256": "537802f21e38b3cc04ef90cd6961b155ebabc4c7654a761df303cab79e0bf6c4",
+      "Bytes": 4305796
+    },
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+      "Sha256": "eeb43802388d1538da7d5c36908851a974538940d5185df7407f89013427d094",
+      "Bytes": 5701632
+    },
+    "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk": {
+      "Sha256": "3da62e844a7d21955681d63826a0896d4065e5859c6ac3a9ec3936600349cbbb",
+      "Bytes": 31138577
+    },
+    "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk": {
+      "Sha256": "1c809f4f66d9f3b49b818f5e8d1022d5b86966c141ebe14813a99c5922ae5dca",
+      "Bytes": 30600473
+    }
+  },
+  "sources": {
+    "crates/server/src/television/filename.rs": "82c523a4aa97a25fadb3c4da4938ad8fd672bf257758465cad84d8cad90d3a41",
+    "crates/server/src/television/mod.rs": "75efd0d144f9aa5366ad8dea093d7a9eb23f56d6dd9fa25c42335e5d5c428ac2",
+    "crates/server/src/television/numbering.rs": "4bf75872f9c737a6c3d55d650dc7b9ea46e8606e31cecd57604fdc0f88b51b64",
+    "crates/server/src/jobs/scan.rs": "ec56c6a1f3deaa109757fc5c7e5078c2f3a4064c9d6bf954cc16423c0662f6b1",
+    "crates/server/src/acquisition_import/review.rs": "89ddb93a073831832491ed36bce463aaa47b3df40f3627b892843ed1c27cbdd3",
+    "crates/server/src/acquisition_import/claims.rs": "78ddb9b301f02e6879c3926ea09fb384a93768f8f4cbe1ce6d8b93b7c64f6f70",
+    "crates/server/src/acquisition_import/identity.rs": "77421a44e373ea524693a6c86788c41944ca1c36c6788fdf211e23ec65703a23",
+    "crates/server/src/acquisition_import.rs": "22ed3cf53eabea319be8e18e4269b3ba05df29de86c1ba7c33188ab11dd41685",
+    "crates/server/tests/episode_filenames.rs": "c776f36536db386bf587b6c0880300dcab6725b35aea51bbf4d9c68d0c0ef256",
+    "crates/server/tests/television_catalog.rs": "cd5c92018c48028d55b0fe32205877ab4afe2aa049909704094dd8fca908a758",
+    "packages/features/src/acquisition-import.ts": "0b7ca43dfb852a458df996ed13edc6adbfe92c0c0d6c9ae85041c89ba939d3b2",
+    "packages/contracts/src/generated.ts": "d469323df00055b75396ceb57ed793d271cc58b8c1890b97949e4de396d36847",
+    "api/openapi.json": "77dd6a416f66eccc7275895f5e1d4c6212111735c30031608f69a69255d66a02",
+    "apps/web/src/ImportReview.tsx": "82be1ce13f03b74261ab3029791cd3023f58825a785d1356e53bd2010314ea2e",
+    "apps/web/src/import-review.css": "66c4cb7776ab8d3294ff1fb80c31e00ce0675df3fefa7071ba75be8b6a28a642",
+    "tests/acquisition-import.test.ts": "1a380046d2c75d96b545a55d8c847094040d3b372f858e9dc8bb4f0ea1a4c750",
+    "tests/e2e/episode-filenames.spec.ts": "6749855c3ecc329c93e045edeb3bec3fd824fa2fc164a01a06808470ae081aed",
+    "tests/containers/episode-filenames.mjs": "b30458af7b39559845d580e232ac4553ff9cccbee7ca654a8de5dcd5fcd11223",
+    "tests/containers/README.md": "0a01aba2c040e08cac6024895331f7520849fd34be6afd756032a0a5f6e37113",
+    ".github/workflows/checks.yml": "171a92018140237477e609b24a9cc0f09b7963a56504c21d4d5e3173bd3996a2",
+    "docs/SETUP.md": "590a57ffbeecd4f5f11182f8a4792c8568c329bd237c0d12552bff2ba2f8a51c",
+    "docs/IMPLEMENTATION_STATUS.md": "71c412d2f0ef348d472240315bc2b06c0d6c3bdf0cefc337ed94003209ea16a2",
+    ".tools/run-episode-filenames-web.mjs": "fd13c93459fc769fd5abcaaadddfe6bcfe8e84490685ea03b936815bc31daae1",
+    ".tools/finalize-episode-filenames.mjs": "0f9efbc4fc4613d9c2b9047ba5b9847ebf459092d314dc2cd899aa5a372e1d9c",
+    "crates/server/tests/manual_request_scopes.rs": "1b0a663c024f6305668f4c4f792e4efbc789e4816d7d7d382c9361b05559cf9b",
+    "crates/server/tests/request_coverage.rs": "49e5593155aef16f807e3f55e1e56f1c27d5a9664d2cd35650aaf1968a8a170f",
+    "crates/server/tests/support/server.rs": "5990aa1df4a004d5550d52da75e5926050a1b2355e34746ddbf958c624f49192",
+    "tests/e2e/subtitle-import.spec.ts": "5a1fdec12ce6744c651aa5d28b131716e86deef9064395c78e95a41f0f6c128d",
+    "tests/e2e/fixtures.ts": "c519edd725b14706ad06558c4db0649cc3c8ba4146e23aa2264588cb4da39ed6",
+    "tests/fixtures/completed-download.ts": "eca8586185a9c8ca14260f3c2832d477391165bc9ddd87c89dd79f92e5418373",
+    "tests/start.mjs": "5424b752f9d7edfd0a1272b661ef7faf64efc09905581fda55d51cb86aea1265",
+    "tests/teardown.mjs": "d5c8ed3d6f0d11cd6a0238fbc548442bc511b886184cb891c452009301920569",
+    "playwright.config.ts": "8f7bf48b731756b53bec33c683dc7f687e99f0dae54b9da61a5fdfe27fd3eef5",
+    "tests/containers/cache-fixture.mjs": "8eee0ea97901612d400dd0a8354712b6ed2231c8fa44763a11efde886669314c"
+  },
+  "logs": {
+    ".tools/episode-filenames-actionlint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".tools/episode-filenames-android.log": "febcdebb298beb9734678d10be77f3b2a1a3949996426324cbedbd13a2bfaf10",
+    ".tools/episode-filenames-api-check.log": "4d11d35ad05524e88d2ac44d26c4c49dd4d506f1b5c1b01b45c6a793a091a5e1",
+    ".tools/episode-filenames-api.log": "6a3e5b0a3215620ed96b14938cb0d572e52868278dc4cc09a65e9156e28662f9",
+    ".tools/episode-filenames-apk-inspection.json": "23543a30fcdb6ae79f364df21e67ffdaf2d581c6e90210d9597fc492440818cf",
+    ".tools/episode-filenames-browser.log": "70d2578f59837bbe3bf665330b675ed7817bf6db1cf426d65ff3154565d25ff2",
+    ".tools/episode-filenames-clippy.log": "e5d9c932c2d9013f43fc847d46e8c864cb4f048040bd3984b8daae5a119f6824",
+    ".tools/episode-filenames-container-format.log": "125c0e21e6df45c1dc9c39bc3a8b517942d6b19960bf49ae3322598f8208c5b1",
+    ".tools/episode-filenames-container-lint.log": "4b0c1f182912b8421e6c5b2473fdea0433e584e7e75d43d9c7b8123cf8030af7",
+    ".tools/episode-filenames-core.log": "189ed40d43872dbaae6dbd89d5a05459b2cf503b038e2334effa1f2ddeb1a624",
+    ".tools/episode-filenames-final-browser.log": "6f4e0bf05b1eb75f317859e313adfa23b44433d848bbf717d5fc18473b0fc4f3",
+    ".tools/episode-filenames-final-core.log": "d0af87c7ea0f84b61d907b983c7f810bceae70dd7f906343eebc120c5e11606a",
+    ".tools/episode-filenames-final-test-format.log": "f91b459ba0433babca41a62201f58d273243ad8ac6bdebd30930f039f1e22af8",
+    ".tools/episode-filenames-final-test-lint.log": "cfe810e9553fdd6e3f58db3eabda177c3c130c886f7075c1917ac45003afd3f4",
+    ".tools/episode-filenames-final-test-types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".tools/episode-filenames-format.log": "0063af97f69cf737483e5669cd1bf54e4e5c99da95261652f90ad481e12f51c6",
+    ".tools/episode-filenames-layout-browser.log": "89ec90c7197f2009d09b7cf64eca105f6ac694665b907c0072e40de47a0d7f79",
+    ".tools/episode-filenames-layout-format.log": "386a66f8eb7e6dba370fc5eba9ce489127525fdc187ec895fc05ef90794ee465",
+    ".tools/episode-filenames-layout-lint.log": "2032012d663a38b563d66f573f1408c432a9a5e61d36006dae81cd0d8edde946",
+    ".tools/episode-filenames-layout-types.log": "6a07ae4d00b6c7825d3e6f644619bd65fa103b92b62186932418b83f765128a1",
+    ".tools/episode-filenames-layout-web-build.log": "0bb11457536aa9e49e676efdd0604dac20f4b216fd5e1e27c84216d8d4738395",
+    ".tools/episode-filenames-layout-windows.log": "cd78fc448ecf67ef8f37e68c8287ebfe678f57530ed6008f79dbda883dbf9f71",
+    ".tools/episode-filenames-lint.log": "bb6795ea0e378d833cee275cc6984c82ebe3ce67bb96c961700e0c4cb05041a8",
+    ".tools/episode-filenames-native-bundles.json": "4e7d34cc5a904f63bb49283ce3e130fddb1b0b2432bd931685cb96d00ae4a8e9",
+    ".tools/episode-filenames-production-server.log": "92af28a918fd51bbaaf4b4ffaa12ed25eb8bb919a772d84bc1455ef98092f621",
+    ".tools/episode-filenames-production-web.log": "7dcac09534d7269b568621ddcfc99310342a72be8a0f0c67a0a02aacb4ec03e9",
+    ".tools/episode-filenames-record.log": "56efcb1b40a2b812a0b7f311e56ad3cadc16c86dda02175973f9ef7d42feb6ba",
+    ".tools/episode-filenames-server-build.log": "70456244ca839d6d3a5db16b4a8dfebb003e732f42dc04c7c7d3350efba4a03e",
+    ".tools/episode-filenames-server-image.log": "d75f59febbf4bd4b41d9fa82536dd5c05428c13976f07f14a05f3ff6c74db56e",
+    ".tools/episode-filenames-server-inputs.json": "2ac3abf28decb96eed44a47e3df074bcac7e4d307db51ca9b38a5775c1ab0fad",
+    ".tools/episode-filenames-shared.log": "21a69ddc2f68fe4a84d5508439cec13896aeacd1f2775b16bc66da35a39d9e60",
+    ".tools/episode-filenames-types.log": "38317c777189fad92a26698b441bda8f4a3758a6fbbb5774172597e9c972e391",
+    ".tools/episode-filenames-web-build.log": "69c73daae5d359d3ea220908520e4f01e184882d9c064f7bf449bac859ec1660",
+    ".tools/episode-filenames-web-image.log": "348586ffec30a4d59f9af041e542ce67c3151a23ebbe1de8985d7a31b8a390cc",
+    ".tools/episode-filenames-windows.log": "30705a84830781cc901c64547b121b99794b96c105c4fc44aff72f71cf768918"
+  },
+  "remainingQualification": [
+    "Full current browser/backend suites and installed native workflows were not repeated for this increment",
+    "Remote GitHub Actions and releases remain unexecuted",
+    "Physical GPU/HDR/audio/TV-remote qualification and audited Windows player execution remain open",
+    "Signing, performance/recovery gates and the remaining full specification are unfinished"
+  ]
+}

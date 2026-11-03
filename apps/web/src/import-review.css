@@ -1,0 +1,131 @@
+.import-review {
+  display: grid;
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: 1.25rem;
+  margin: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.import-review label {
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.import-review-destination {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.import-review ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-review .import-review-episodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.import-review .import-review-episodes > li,
+.import-review .import-review-subtitles > li {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.import-review-files {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.import-review .import-review-files > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1rem;
+  background: var(--surface);
+}
+
+.import-review-file-info {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.import-review .import-review-checkbox {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.65rem;
+  line-height: 1.5;
+}
+
+.import-review-checkbox input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+}
+
+.import-review-duration,
+.import-review-subtitles {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.import-review-numbering {
+  display: flex;
+  min-width: 0;
+  gap: 1rem;
+  align-items: end;
+}
+
+.import-review-numbering .import-review-season {
+  flex: 0 0 6rem;
+}
+
+.import-review > p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.import-review-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 720px) {
+  .import-review .import-review-files > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .import-review-confirmation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+.modal .import-review {
+  margin-top: 1rem;
+  padding-top: 0;
+  border-top: 0;
+}

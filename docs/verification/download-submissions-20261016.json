@@ -1,0 +1,143 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T08:57:22.523Z",
+  "status": "verified_increment",
+  "scope": "Durable background release preparation and encrypted NZB queueing, guarded single-attempt dispatch, cancellation, restart reconciliation, offline queue reads and request-state migration",
+  "sourceTreeSha256": "9265c415e757bf4ce891de83c0bc0f125f2ad222793abd34a762404629a65168",
+  "sourceFiles": 525,
+  "dependencyInputs": {
+    "Cargo.lock": "a6c999b28052984266c2c97d0cf36a180724d056c1a8a9378e70a61b04f723d8",
+    "pnpm-lock.yaml": "33b0ff8884ad9e82032689a69835ce92e930bc169405b68a8aa16d66183ed932",
+    "rust-toolchain.toml": "065388cb682c606d7f02487e70f150afccd2326949c4c6247a9fc59f2334fe05",
+    "apps/windows/src-tauri/Cargo.lock": "39044963704e92cb360e73ad32fc8e0543a14a8c1f404d4ba5a35abf3caf17da"
+  },
+  "verified": {
+    "suppliedDevelopmentServices": true,
+    "appliedMigrationsWithMatchingChecksums": 36,
+    "backendTests": 117,
+    "backendSkipped": 0,
+    "javascriptBehaviorTests": 85,
+    "dependencyRegressions": 1,
+    "playwrightWorkflows": 42,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0,
+    "types": true,
+    "warningFreeJavascriptLint": true,
+    "formatting": true,
+    "generatedApi": true,
+    "backendClippy": true,
+    "windowsRustTests": 7,
+    "windowsClippy": true,
+    "windowsUnsignedInstallers": [
+      "NSIS",
+      "MSI"
+    ],
+    "androidTests": {
+      "phone": {
+        "tests": 45,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 45,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "androidReleaseLint": [
+      "phone",
+      "tv"
+    ],
+    "androidUnsignedReleaseBuilds": [
+      "phone",
+      "tv"
+    ],
+    "linux": {
+      "imageId": "sha256:692c41f8518cff5927b36658a42d323b31b8254900c66b08ce6f3c4bd0d3e536",
+      "buildUnitTests": 60,
+      "integrationPlanningTests": 31,
+      "integrationSkipped": 0,
+      "integrationUid": 1000,
+      "integrationGid": 1000,
+      "integrationReadOnlyRoot": true
+    },
+    "productionContainer": {
+      "imageId": "sha256:535aa4ac2543c2ae95193f4ab033fe6022ecfb73d0077821ce0d42c04a7d88cb",
+      "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+      "trustedTls": true,
+      "apiCacheReadOnly": true,
+      "mediaReadOnly": true,
+      "sharedAudio": true,
+      "videoRemux": true,
+      "headAndRange": true,
+      "currentPipelineAndEncoder": true,
+      "indirectInputsRejected": true,
+      "changedCacheRepair": true,
+      "encoderPolicyMismatchRejected": true,
+      "activeEvictionProtection": true,
+      "inactiveOutputRemoved": true,
+      "originalsPreserved": true,
+      "privateDiagnostics": true,
+      "backgroundMetadataPreview": true,
+      "backgroundMetadataRefresh": true,
+      "metadataCancellation": true,
+      "liveAnilistMetadata": {
+        "reference": {
+          "entity": "media",
+          "id": "1",
+          "locale": "en"
+        },
+        "title": "Cowboy Bebop",
+        "fetchedAt": "2026-10-16T08:48:28.441633503Z"
+      },
+      "liveAnilistDiagnostic": true,
+      "liveProviderResponseConfigurationRaceRejected": true,
+      "encryptedDownloadQueue": true,
+      "offlineDownloadQueue": true,
+      "queuedDownloadCancellation": true,
+      "queuedDownloadExpiry": true
+    },
+    "webImage": {
+      "imageId": "sha256:20ec3651ed6a855c118a59590fff0dc1c5fae22f3b4ef307f87a3ef50b4ff683",
+      "built": true,
+      "qualification": {
+        "imageId": "sha256:20ec3651ed6a855c118a59590fff0dc1c5fae22f3b4ef307f87a3ef50b4ff683",
+        "trustedTls": true,
+        "uid": 101,
+        "readOnlyRoot": true,
+        "indexSha256": "21834a6d5789e187f05ea4de04e4e78dc86cec707513f6d115dde8113769132a",
+        "assets": {
+          "/assets/index-Cst5xUyW.js": "035c4d995caf25eca5909ab7530fcc8f0f41e20351e2e0c3fc49b152e3215ecb",
+          "/assets/index-B1oPNcj-.css": "b7a685d987d54f4206ad7ba4c3da41e043a96c9ab90c1e4331e6ad73c55e16a5"
+        },
+        "securityHeaders": true
+      }
+    },
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk": {
+        "sha256": "a3cb3c81408eb1b46d60b233c8ebf5375e4c9fb6d01cde0b108407c074aab9db",
+        "bytes": 30304748
+      },
+      "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk": {
+        "sha256": "b7138ac7919b8395444ffeaa26df6cc22a4ffaa7777c4f48b2cc569e7343a210",
+        "bytes": 30305584
+      },
+      "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+        "sha256": "6c7dc430faacfd97a2116fb9d3c85e7c362b04b532e53ed5858e1f5d2471b8fa",
+        "bytes": 4007184
+      },
+      "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+        "sha256": "7c4e4612b833096a538b3252e2947e885d79eb271258f37dff548a5fb1f25a7a",
+        "bytes": 5328896
+      }
+    }
+  },
+  "recoveryNotes": [
+    "The initial full Rust and Linux compilation caught a fixture-relative path after moving the upgrade test into a child module. It was corrected before successful qualification.",
+    "The initial browser run passed the actual NNTP/import workflow and new submission workflow, but expected a cancelled download to disappear entirely. The corrected test checks removal from the active queue and retention as Deleted in history."
+  ],
+  "productionReleaseQualified": false,
+  "remaining": "Native release/import review, synchronous downloader controls, remaining domain/provider features, commercial/live provider qualification, physical playback, signing, recovery/release gates and declared performance measurements remain unfinished."
+}

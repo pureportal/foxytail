@@ -1,0 +1,38 @@
+{
+  "recordedAt": "2026-10-17T13:12:36.770Z",
+  "scope": "Eight installed phone checks after connection QR integration: seven destinations, four protected-artwork exits, and three video-import kinds",
+  "cases": 8,
+  "records": [
+    {
+      "suite": "navigation",
+      "archive": "test-results/qualification/native-qr-phone-navigation-20261017",
+      "exitCode": 0,
+      "schema": "e2e_44c32c783c6657ce",
+      "sourceAndArtifactsUnchanged": true,
+      "sourceTreeSha256": "24aa290534aeb982067c5e38bdac7df0ad6e542127a90996b3d4aab4bbc91d05"
+    },
+    {
+      "suite": "privacy",
+      "archive": "test-results/qualification/native-qr-phone-privacy-20261017",
+      "exitCode": 0,
+      "schema": "e2e_7e5e5dad173d3636",
+      "sourceAndArtifactsUnchanged": true,
+      "sourceTreeSha256": "24aa290534aeb982067c5e38bdac7df0ad6e542127a90996b3d4aab4bbc91d05"
+    },
+    {
+      "suite": "imports",
+      "archive": "test-results/qualification/native-qr-phone-imports-20261017",
+      "exitCode": 0,
+      "schema": "e2e_0f2f8d33c7823700",
+      "sourceAndArtifactsUnchanged": true,
+      "sourceTreeSha256": "24aa290534aeb982067c5e38bdac7df0ad6e542127a90996b3d4aab4bbc91d05"
+    }
+  ],
+  "artifacts": {
+    "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "ec9185b73cd452be4fd921b1ae6fefd0ab4f7e5013ab25a84e1006d789781c6c",
+    "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "5fddc8004bbe5b86e80a721268043649c69db1da5fc66663b0b8949cbbcd2cd8"
+  },
+  "qrRecord": "docs/verification/connection-qr-20261017.json",
+  "importsUseControlledCompletedDownload": true,
+  "physicalOrSignedReleaseQualified": false
+}

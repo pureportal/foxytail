@@ -1,0 +1,16 @@
+services:
+  discovery:
+    build: {context: ., dockerfile: deploy/Dockerfile.server}
+    image: foxytail-server:local
+    command: [announce, --origin, "${MEDIA_PUBLIC_BASE_URL:?Set an HTTPS server origin}", --address, "${FOXYTAIL_DISCOVERY_ADDRESS:?Set the announcer host interface address}"]
+    network_mode: host
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=8m,nosuid,noexec"]
+    mem_limit: 128m
+    cpus: 0.25
+    restart: unless-stopped
+    depends_on: {web: {condition: service_healthy}}

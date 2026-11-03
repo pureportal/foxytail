@@ -1,0 +1,108 @@
+{
+  "date": "2026-10-15",
+  "status": "verified_increment",
+  "verified": {
+    "appliedMigrationsWithMatchingChecksums": 31,
+    "javascriptTests": 78,
+    "windowsRustTests": 7,
+    "types": true,
+    "warningFreeLint": true,
+    "generatedApiConsistency": true,
+    "windowsClippy": true,
+    "focusedBrowserChecks": [
+      "fresh integration checks, cancellation and separate row results",
+      "sleep timer transitions and cancellation",
+      "real SABnzbd submission and controls",
+      "delayed retired-session renewal errors leave replacement playback running",
+      "current-session renewal failure closes playback and retains its error"
+    ],
+    "playwrightWorkflows": 39,
+    "productionContainer": {
+      "imageId": "sha256:546fd2c54de8de3ce951148ccfa571f2d766b52f27f5d6b6fbeaba8dc8b6399d",
+      "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+      "trustedTls": true,
+      "apiCacheReadOnly": true,
+      "mediaReadOnly": true,
+      "sharedAudio": true,
+      "videoRemux": true,
+      "headAndRange": true,
+      "currentPipelineAndEncoder": true,
+      "indirectInputsRejected": true,
+      "changedCacheRepair": true,
+      "encoderPolicyMismatchRejected": true,
+      "activeEvictionProtection": true,
+      "inactiveOutputRemoved": true,
+      "originalsPreserved": true,
+      "privateDiagnostics": true,
+      "backgroundMetadataPreview": true,
+      "backgroundMetadataRefresh": true,
+      "metadataCancellation": true,
+      "liveAnilistMetadata": {
+        "reference": {
+          "entity": "media",
+          "id": "1",
+          "locale": "en"
+        },
+        "title": "Cowboy Bebop",
+        "fetchedAt": "2026-10-15T02:00:46.135093896Z"
+      },
+      "liveAnilistDiagnostic": true
+    },
+    "backendTests": 107,
+    "backendClippy": true,
+    "linuxUnitTests": 61,
+    "linuxIntegrationAndPlanningTests": 21,
+    "androidPhoneLocalAndProtocolTests": 45,
+    "androidTvLocalAndProtocolTests": 45,
+    "skipped": 0,
+    "windowsInstallersBuilt": true,
+    "androidDebugInstrumentationAndUnsignedReleasePackagesBuilt": true,
+    "formatting": true,
+    "linuxRegressionImage": {
+      "imageId": "sha256:c2856df8ee823a963ae132292e5cf74bb7208991c07941f2cec6c7e96739c5c6",
+      "bytes": 210006292,
+      "debugSymbolsRemoved": true,
+      "previousUnstrippedImageBytes": 780659693
+    }
+  },
+  "pending": [],
+  "initialAndroidProtocolAttempt": {
+    "phoneTests": 45,
+    "phoneFailures": 3,
+    "failureType": "network read timeout during concurrent builds",
+    "tvTestsRun": false
+  },
+  "productionReleaseQualified": false,
+  "artifacts": [
+    {
+      "platform": "windows-nsis",
+      "file": "Foxytail_0.1.0_x64-setup.exe",
+      "bytes": 4003220,
+      "sha256": "3f2b6bbe78d6a6eef8c0a18082b478aac6b54a9ae27fba3d54da1ac7c18aaba5",
+      "signature": "NotSigned"
+    },
+    {
+      "platform": "windows-msi",
+      "file": "Foxytail_0.1.0_x64_en-US.msi",
+      "bytes": 5324800,
+      "sha256": "ba7e562aaac00779fc17ad4c79d1e16024abb58be74d892faafed54a47ca3c63",
+      "signature": "NotSigned"
+    },
+    {
+      "platform": "android-phone",
+      "file": "app-phone-release-unsigned.apk",
+      "bytes": 30298736,
+      "sha256": "646e1e390ef8427df354a3ada6169cdecf58abb92b963607f779a4d755ae0501",
+      "signature": "Unsigned"
+    },
+    {
+      "platform": "android-tv",
+      "file": "app-tv-release-unsigned.apk",
+      "bytes": 30298836,
+      "sha256": "e32f84422bf46c68fe1ead0f8e765ad92f44a472f20483f50f40ad0addd1ce87",
+      "signature": "Unsigned"
+    }
+  ],
+  "scope": "integration diagnostics, capability operations and scoped playback renewal",
+  "remainingQualification": "See docs/IMPLEMENTATION_STATUS.md for the full unfinished specification, native parity, provider/entity workflows, recovery, signing, physical-device and release gates."
+}

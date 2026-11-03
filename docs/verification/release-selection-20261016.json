@@ -1,0 +1,128 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T07:38:37.066Z",
+  "status": "verified_increment",
+  "scope": "Queued manual Newznab searches, request/configuration-bound release selection, database-clock scheduling and explicit worker capacity release",
+  "sourceTreeSha256": "24fb462bfd3730d913fe46409edc1592d658b4b98ec9beb6bbcadc95d998a52c",
+  "sourceFiles": 509,
+  "dependencyInputs": {
+    "Cargo.lock": "a6c999b28052984266c2c97d0cf36a180724d056c1a8a9378e70a61b04f723d8",
+    "pnpm-lock.yaml": "33b0ff8884ad9e82032689a69835ce92e930bc169405b68a8aa16d66183ed932",
+    "rust-toolchain.toml": "065388cb682c606d7f02487e70f150afccd2326949c4c6247a9fc59f2334fe05",
+    "apps/windows/src-tauri/Cargo.lock": "39044963704e92cb360e73ad32fc8e0543a14a8c1f404d4ba5a35abf3caf17da"
+  },
+  "verified": {
+    "suppliedDevelopmentServices": true,
+    "appliedMigrationsWithMatchingChecksums": 34,
+    "backendTests": 111,
+    "backendSkipped": 0,
+    "javascriptBehaviorTests": 80,
+    "dependencyRegressions": 1,
+    "playwrightWorkflows": 41,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0,
+    "types": true,
+    "warningFreeJavascriptLint": true,
+    "formatting": true,
+    "generatedApi": true,
+    "backendClippy": true,
+    "windowsRustTests": 7,
+    "windowsClippy": true,
+    "windowsUnsignedInstallers": [
+      "NSIS",
+      "MSI"
+    ],
+    "androidTests": {
+      "phone": {
+        "tests": 45,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 45,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "androidReleaseLint": [
+      "phone",
+      "tv"
+    ],
+    "androidUnsignedReleaseBuilds": [
+      "phone",
+      "tv"
+    ],
+    "linux": {
+      "imageId": "sha256:a1c866fae5580e615b61b8708dca0329095e444d75f9d8d45ad91397e8b19276",
+      "buildUnitTests": 61,
+      "integrationPlanningTests": 24,
+      "integrationSkipped": 0,
+      "integrationUid": 1000,
+      "integrationGid": 1000,
+      "integrationReadOnlyRoot": true
+    },
+    "productionContainer": {
+      "imageId": "sha256:36503488b8167c07c3225a989bd5cbe5801982ace40027247d565b30688d8899",
+      "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+      "trustedTls": true,
+      "apiCacheReadOnly": true,
+      "mediaReadOnly": true,
+      "sharedAudio": true,
+      "videoRemux": true,
+      "headAndRange": true,
+      "currentPipelineAndEncoder": true,
+      "indirectInputsRejected": true,
+      "changedCacheRepair": true,
+      "encoderPolicyMismatchRejected": true,
+      "activeEvictionProtection": true,
+      "inactiveOutputRemoved": true,
+      "originalsPreserved": true,
+      "privateDiagnostics": true,
+      "backgroundMetadataPreview": true,
+      "backgroundMetadataRefresh": true,
+      "metadataCancellation": true,
+      "liveAnilistMetadata": {
+        "reference": {
+          "entity": "media",
+          "id": "1",
+          "locale": "en"
+        },
+        "title": "Cowboy Bebop",
+        "fetchedAt": "2026-10-16T07:24:12.188448337Z"
+      },
+      "liveAnilistDiagnostic": true,
+      "liveProviderResponseConfigurationRaceRejected": true
+    },
+    "webImage": {
+      "imageId": "sha256:240a0189bb0f8a1e4b7b5fb6cb45e8c54cc897efd3520d1407661d0440be9a37",
+      "built": true
+    },
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk": {
+        "sha256": "6a318790f9e8371fe2edc2f3a7baaa4020fa99e0ab560146d53c35a336dfc9e6",
+        "bytes": 30302300
+      },
+      "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk": {
+        "sha256": "e8233653cb815c297f1298f1c10529fbde24f7a29beae0714df89b3e0aea490c",
+        "bytes": 30303136
+      },
+      "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+        "sha256": "18453fe9493288befd238fe1a634c8b5dee89507488b1f34a846cac9d79d1134",
+        "bytes": 4003282
+      },
+      "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+        "sha256": "10945f7c17b3e33ee9bfa6c2dce53bd72d1f135231de740f5ffc12eded12fb76",
+        "bytes": 5328896
+      }
+    }
+  },
+  "recoveryNotes": [
+    "The first browser harness attempt stopped before tests because its isolated SABnzbd service was stopped; it was started before subsequent runs.",
+    "The first complete browser run passed 40 workflows and failed the new assertion because the alert also contains its dismiss button. The corrected assertion passed alone and in the complete 41-workflow run.",
+    "The scheduled-search regression exposed the development host clock running about 218 ms ahead of PostgreSQL. Immediate scheduling now uses the database clock."
+  ],
+  "productionReleaseQualified": false,
+  "remaining": "Release submission still performs provider network calls in the API; native release/import review, other coverage-table features, provider qualification, physical playback, signing, full recovery/release gates and declared performance measurements remain unfinished."
+}

@@ -1,0 +1,215 @@
+{
+  "recordedAt": "2026-10-17T20:08:04.761Z",
+  "scope": "Enrollment administration, native account Settings, profile/PIN authorization races and native queue interaction corrections. This is an incremental record, not full Foxytail release qualification.",
+  "migration": {
+    "version": 45,
+    "sha384": "96786a81e285c173655494cacb5a93de8d2b2d0549bfcabfad4c719716d3daaf31c50d386070d3201313a594e1955069",
+    "appliedAutomatically": true
+  },
+  "serverSha256": "f4fe26b770d883fddc8f62efc30072abc1daabaa5db11cabfb40027609279ee7",
+  "backend": {
+    "archive": "test-results/qualification/pin-authority-production-20261017",
+    "focusedRustTests": 4,
+    "pinRaces": [
+      "profile demotion while waiting for account lock",
+      "password replacement while waiting for account lock"
+    ],
+    "clippyPassed": true
+  },
+  "shared": {
+    "administrationRegressionBatch": 73,
+    "administrationCasesIncluded": 8,
+    "queueSessionPlaybackBatch": 41,
+    "finalQueueTests": 5,
+    "foregroundQueueBehaviorPreserved": true,
+    "logs": {
+      ".tools/goal-pairing-policy-shared-regressions.log": "e4f759b48f3c29f8ee1890293b41e336846cd1bb5d38fe126cc5caa430f1a416",
+      ".tools/goal-music-background-refresh-green.log": "b057702379426189dd6deca9cff61b9430e83c0c872e12b7200f5334a0f0c105",
+      ".tools/goal-music-background-refresh-red.log": "2bf057d3932e87975762df7f769774a81022c215404fdbae3ec8413372324219",
+      ".tools/goal-music-background-refresh-test-recovery.log": "1058931400b4d87a7b8b739bb6c8ad17d82cf4bbe6473f633525f6950d7c6862",
+      ".tools/goal-music-background-refresh-test-types-recovery.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".tools/goal-music-background-refresh-types.log": "1626770b83f040446d3a1ac2702037841aa1adf78d817e953942d1bc71e4adc7",
+      ".tools/goal-music-background-refresh-lint.log": "e8599da39c50e04e5338fe25c43c318d1b14f8419079585b47624ffeec215e7e",
+      ".tools/goal-native-queue-background-build.log": "0e4ffb4dd0fd1e527a53497675330dc8a71cfe7c987632ffb66ef32cd590a2d2",
+      ".tools/goal-pairing-policy-browser.log": "6de4d9996892417fe1c683ee1ec955ea100c3f6798f959198113b3debfe6a76f",
+      ".tools/goal-pairing-policy-profile-browser-scoped.log": "86a69ae9a0c0c0ea6851b7f533d8cd4318d0028d66c8a07243bdac72447f3c98",
+      ".tools/goal-profile-transition-browser.log": "9b106f3213a910dbf74a8a48a02f68822fdfef70e454469ab39612aa82823fff",
+      ".tools/goal-pin-transition-browser.log": "b8823ba378366e784dbbffb9705545f18bc8d2022d216770b99e9a24c92897ac"
+    }
+  },
+  "browser": {
+    "commands": [
+      {
+        "file": ".tools/goal-pairing-policy-browser.log",
+        "passed": 3,
+        "scope": "Enrollment consent, account policy, mobile layout"
+      },
+      {
+        "file": ".tools/goal-pairing-policy-profile-browser-scoped.log",
+        "passed": 1,
+        "scope": "Late history after switching to a child profile"
+      },
+      {
+        "file": ".tools/goal-profile-transition-browser.log",
+        "passed": 1,
+        "scope": "Profile switch invalidates queue requests and playback tickets"
+      },
+      {
+        "file": ".tools/goal-pin-transition-browser.log",
+        "passed": 2,
+        "scope": "Setup and actual PIN replacement/protected media clearing"
+      }
+    ],
+    "scope": "Focused Chromium commands with separate source/runtime histories; not a new complete browser-suite run."
+  },
+  "native": {
+    "runs": [
+      {
+        "archive": "test-results/qualification/native-settings-phone-authority-20261017",
+        "preparedSha256": "5a833ee40b00a9814328cdb6fc8e100baf6e7884864e24314fffe2cbcc8111d1",
+        "exitCode": 0,
+        "schema": "e2e_7546575d1c15b133",
+        "sourceAndArtifactsUnchanged": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+            "sha256": "e272bdc3175a1ec5414f3549571c199e561757f4b48cf3524bf27d4365713ff1"
+          },
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+            "sha256": "14bad7916d8dc6acbdd1dd1bc384c29589a2fce1433372d5c83fcbe53243ed1b"
+          }
+        },
+        "results": [
+          "enrollmentChangesRequireConsentAndKeepHistory",
+          "deviceConsentAndRevocationUseTheNativeControls",
+          "changingThePinLocksBeforeRestoringProtectedAccess",
+          "profileCreationAndSwitchingApplyChildRestrictions"
+        ],
+        "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys"
+      },
+      {
+        "archive": "test-results/qualification/native-settings-phone-navigation-20261017",
+        "preparedSha256": "b87b4d25333f425f6713cc3a814b566217b29642413b4514bc667108701dba94",
+        "exitCode": 0,
+        "schema": "e2e_9f338ae44bc08574",
+        "sourceAndArtifactsUnchanged": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+            "sha256": "e272bdc3175a1ec5414f3549571c199e561757f4b48cf3524bf27d4365713ff1"
+          },
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+            "sha256": "14bad7916d8dc6acbdd1dd1bc384c29589a2fce1433372d5c83fcbe53243ed1b"
+          }
+        },
+        "results": [
+          "navigationFitsAndOpensEveryDestination"
+        ],
+        "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys"
+      },
+      {
+        "archive": "test-results/qualification/native-settings-tv-background-refresh-20261017",
+        "preparedSha256": "69c54ce864405f1672bc31c34a03cc9a0c3276f9d7a968d107534397a5b3eceb",
+        "exitCode": 0,
+        "schema": "e2e_af1fdbc19fbea4fa",
+        "sourceAndArtifactsUnchanged": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+            "sha256": "ae0a19e6d72eb3bb42e4c9188b6351416b0a0bdba349b2951ee5cc2098330660"
+          },
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+            "sha256": "1ee0c268b05c3e568640b121d742b038975a84094bbcb6c3b1a997db47659d0e"
+          }
+        },
+        "results": [
+          "profileCreationAndSwitchingApplyChildRestrictions"
+        ],
+        "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys"
+      },
+      {
+        "archive": "test-results/qualification/native-settings-tv-navigation-20261017",
+        "preparedSha256": "40bca4765e02056f441af974c0843f7464eadc14be1128de0c867bbba34463ac",
+        "exitCode": 0,
+        "schema": "e2e_f5cf2f3a988464e5",
+        "sourceAndArtifactsUnchanged": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+            "sha256": "ae0a19e6d72eb3bb42e4c9188b6351416b0a0bdba349b2951ee5cc2098330660"
+          },
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+            "sha256": "1ee0c268b05c3e568640b121d742b038975a84094bbcb6c3b1a997db47659d0e"
+          }
+        },
+        "results": [
+          "navigationFitsAndOpensEveryDestination",
+          "televisionRemoteTraversesTabsAndReachesContent"
+        ],
+        "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys"
+      },
+      {
+        "archive": "test-results/qualification/native-settings-phone-background-system-ready-20261017",
+        "preparedSha256": "400fb5743cc59e4f8a412ccd587e78f5a326fa7bf71f3dc8c9a6f32692128e6a",
+        "exitCode": 0,
+        "schema": "e2e_3dfaef0dcc341823",
+        "sourceAndArtifactsUnchanged": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+            "sha256": "31f7bd35b659a31bdc99b9b7c2b2e824f4355cf72feaf91d116655bae4bc44b9"
+          },
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+            "sha256": "14bad7916d8dc6acbdd1dd1bc384c29589a2fce1433372d5c83fcbe53243ed1b"
+          }
+        },
+        "results": [
+          "profileCreationAndSwitchingApplyChildRestrictions"
+        ],
+        "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys"
+      },
+      {
+        "archive": "test-results/qualification/native-settings-tv-authority-20261017",
+        "overallExitCode": 1,
+        "passedCases": [
+          "enrollmentChangesRequireConsentAndKeepHistory",
+          "deviceConsentAndRevocationUseTheNativeControls",
+          "changingThePinLocksBeforeRestoringProtectedAccess"
+        ],
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "f271254b6ea185b0de6ccc3904a74db063d88dd98a1c40a4119ece77c05c62de",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "1ee0c268b05c3e568640b121d742b038975a84094bbcb6c3b1a997db47659d0e"
+        },
+        "scope": "Three Settings cases passed before the profile case failed on a stale queue revision. Their APK predates the two queue fixes."
+      }
+    ],
+    "packageInspection": "test-results/qualification/native-settings-packages-background-20261017/inspection.json",
+    "packageInspectionSha256": "d1fb8be9713c94fe0b5cb6c75019e7761c1ad41815ab06f96a06a0cba706b264",
+    "scope": "Phone and actual Android TV API 36 emulators, supplied PostgreSQL/Redis and trusted HTTPS. Earlier Settings/navigation cases are retained on their exact preceding APKs; profile/music regression passes separately on the final APKs."
+  },
+  "production": {
+    "image": "sha256:a0537ee0fb517abbd71eee0ae8f24397b28751ec3dd5b9d53eb93dd90c183282",
+    "serverArchive": "test-results/qualification/pin-authority-production-20261017",
+    "webArchive": "test-results/qualification/pairing-policy-production-20261017",
+    "scope": "Real-service production Linux pairing/HLS/policy/history and PIN checks. The unchanged foreground web enrollment UI was qualified on its earlier web image."
+  },
+  "windows": {
+    "record": "test-results/qualification/pairing-policy-windows-20261017/verification.json",
+    "sha256": "bb1988f563de7b6f8fd475dbb6e70f08fae29fc7cc7cadf1e4a3d2f7516ee9fb",
+    "scope": "Unsigned executable/MSI/NSIS builds for enrollment administration; this predates the native-only use of background queue refresh. Positive authenticated packaged GUI, installer execution and signing remain unqualified."
+  },
+  "retainedFailures": [
+    "test-results/qualification/pin-authority-race-red-20261017",
+    "test-results/qualification/music-background-refresh-red-20261017",
+    "test-results/qualification/native-settings-phone-shell-20261017",
+    "test-results/qualification/native-settings-phone-background-refresh-20261017",
+    "test-results/qualification/native-settings-tv-authority-20261017",
+    "test-results/qualification/native-settings-tv-queue-refresh-20261017",
+    "test-results/qualification/pin-authority-production-20261017/pin-daemon-failure.log",
+    "test-results/qualification/pairing-policy-browser-selector-failure-20261017",
+    "test-results/qualification/pairing-policy-browser-ambiguous-selector-20261017"
+  ],
+  "limitations": [
+    "No physical phone/TV playback or remote qualification",
+    "No signed/installed release qualification",
+    "No positive authenticated packaged Windows GUI qualification",
+    "The owned phone had a cold-boot System UI ANR; the final functional rerun followed a verified component restart and does not qualify cold-boot stability",
+    "No GPU/HDR/gapless/performance or energy qualification added by these checks",
+    "Remaining product requirements are tracked in docs/IMPLEMENTATION_STATUS.md"
+  ]
+}

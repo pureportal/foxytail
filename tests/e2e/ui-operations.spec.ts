@@ -1,0 +1,282 @@
+import { test, expect, type Page, openScreen } from "./fixtures";
+import type { Download, Integration, Library, MediaRequest } from "@foxytail/contracts";
+import AxeBuilder from "@axe-core/playwright";
+import { uiFlowFixture } from "./support/ui-flow-fixture";
+
+async function navigate(page: Page, name: string) {
+  await openScreen(page, name);
+}
+
+test("watchlist additions, removal and collection deletion keep their scope", async ({ page }) => {
+  const { unhandled } = await uiFlowFixture(page);
+  await page.goto("/");
+  await navigate(page, "Collections");
+  await page
+    .getByRole("navigation", { name: "Saved views" })
+    .getByRole("button", { name: "Watchlist" })
+    .click();
+  await page.getByRole("button", { name: "Add items", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Add Nightfall", exact: true }).click();
+  await expect(dialog.locator('[aria-busy="true"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const watchlist = page.getByRole("list", { name: "Watchlist entries" });
+  await expect(watchlist.getByRole("listitem")).toHaveCount(1);
+  await watchlist.getByRole("button", { name: "Remove Nightfall" }).click();
+  await expect(watchlist.getByRole("listitem")).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Saved views" })
+    .getByRole("button", { name: "Collections" })
+    .click();
+  await page.getByRole("button", { name: "Weekend films 2 items" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Delete collection", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Weekend films" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete collection", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete collection", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "No collections yet" })).toBeVisible();
+  expect(unhandled).toEqual([]);
+});
+
+for (const width of [1440, 390]) {
+  test(`download queue, history and import dialogs fit at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    const { unhandled } = await uiFlowFixture(page);
+    const service: Integration = {
+      id: "downloads",
+      kind: "sabnzbd",
+      name: "Downloads",
+      enabled: true,
+      can_import: true,
+      base_url: "http://localhost:8080",
+    };
+    const library: Library = {
+      id: "films",
+      name: "Films",
+      kinds: ["movie"],
+      folders: [{ id: "films-folder", kind: "movie", path: "/media/films", available: true }],
+      managed: true,
+      count: 4,
+      available: true,
+      protected: false,
+      balanced: true,
+    };
+    const request: MediaRequest = {
+      id: "requested-film",
+      kind: "movie",
+      title: "Nightfall",
+      status: "monitoring",
+      scope: { type: "title" },
+      protected: false,
+      automatic_acquisition: false,
+      submission_pending: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const download: Download = {
+      nzo_id: "active",
+      title: "Nightfall",
+      status: "Downloading",
+      percentage: 42,
+      request_id: request.id,
+      acquisition_id: "acquisition",
+      stale: false,
+    };
+    const importActions: unknown[] = [];
+    await page.route("**/api/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+      if (path === "/integrations") await route.fulfill({ json: [service] });
+      else if (path === "/libraries") await route.fulfill({ json: [library] });
+      else if (path === "/requests") await route.fulfill({ json: [request] });
+      else if (path === "/integrations/downloads/queue")
+        await route.fulfill({
+          json: {
+            queue: [download],
+            history: [
+              {
+                ...download,
+                nzo_id: "completed",
+                status: "Completed",
+                percentage: 100,
+                import_state: "needs_attention",
+              },
+              {
+                ...download,
+                title: "The Last Horizon",
+                nzo_id: "ready",
+                status: "Completed",
+                percentage: 100,
+                import_state: null,
+              },
+            ],
+            submissions: [],
+          },
+        });
+      else if (path === "/integrations/downloads/action") {
+        importActions.push(route.request().postDataJSON());
+        await route.fulfill({ json: { ok: true } });
+      } else if (path === "/integrations/downloads/downloads/completed/import-review")
+        await route.fulfill({
+          json: {
+            acquisition_id: "acquisition",
+            request_id: request.id,
+            title: request.title,
+            library_id: library.id,
+            manifest_hash: "a".repeat(64),
+            can_reinspect: true,
+            scope: { type: "title" },
+            episodes: [],
+            files: [
+              {
+                file_index: 0,
+                path: "Nightfall.mkv",
+                fingerprint: "b".repeat(64),
+                claims: { title: "Nightfall", duration: 7200, episodes: [], absolute_episodes: [] },
+                subtitles: [],
+              },
+            ],
+          },
+        });
+      else await route.fallback();
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await navigate(page, "Downloads");
+    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "42");
+    await expect(page.getByRole("button", { name: "Pause download" })).toBeVisible();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.locator(".app-content > .reveal")).toHaveCSS("overflow", "visible");
+    await expect(page.getByRole("button", { name: "Pause download" })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`downloads-${width}.png`), fullPage: true });
+    await page.getByRole("button", { name: "Upload NZB" }).click();
+    let dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("NZB file")).toBeVisible();
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath(`upload-${width}.png`) });
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("navigation", { name: "Downloads" })
+      .getByRole("button", { name: "History" })
+      .click();
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    await page.getByRole("button", { name: "Import download", exact: true }).click();
+    dialog = page.getByRole("dialog", { name: "Import download", exact: true });
+    await expect(dialog.getByRole("combobox", { name: "Library", exact: true })).toHaveValue(
+      "films",
+    );
+    await dialog.getByRole("button", { name: "Import download", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(importActions).toEqual([
+      { action: "import", nzo_id: "ready", library_id: "films", folder_id: null },
+    ]);
+    await page.getByRole("button", { name: "Review import", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Nightfall.mkv", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Review import", exact: true })).toHaveCount(0);
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    const axe = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`import-${width}.png`) });
+    expect(unhandled).toEqual([]);
+  });
+}
+
+test("library metadata and scan settings preserve changes until saved or discarded", async ({
+  page,
+}) => {
+  const { unhandled } = await uiFlowFixture(page);
+  await page.route("**/api/v1/libraries/films/metadata-policy", (route) =>
+    route.fulfill({ json: { order: ["file", "tags", "nfo", "provider"], fields: {} } }),
+  );
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/");
+  await navigate(page, "Settings");
+  await page.getByRole("tab", { name: "Libraries", exact: true }).click();
+  await page.getByRole("button", { name: "Metadata sources", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("combobox", { name: "First choice", exact: true }).first(),
+  ).toBeVisible();
+  await dialog
+    .getByRole("combobox", { name: "First choice", exact: true })
+    .first()
+    .selectOption("tags");
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(
+    dialog.getByRole("combobox", { name: "First choice", exact: true }).first(),
+  ).toHaveValue("tags");
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Scan schedule", exact: true }).first().click();
+  await dialog.getByLabel("Automatic scans").check();
+  await expect(dialog.getByLabel("Interval (minutes)")).toBeVisible();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Discard changes" }).click();
+  expect(unhandled).toEqual([]);
+});
+
+test("request search selects an available provider without requiring metadata setup", async ({
+  page,
+}) => {
+  const { unhandled } = await uiFlowFixture(page);
+  await page.route("**/api/v1/metadata/search/providers", (route) =>
+    route.fulfill({
+      json: [{ id: "musicbrainz", name: "MusicBrainz", provider: "musicbrainz", kinds: ["music"] }],
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await navigate(page, "Requests");
+  await page.getByRole("button", { name: "Request a title", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: "Media type", exact: true })).toHaveValue(
+    "music",
+  );
+  await expect(dialog.getByRole("combobox", { name: "Search provider", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(dialog.getByRole("button", { name: "Search titles" })).toBeEnabled();
+  await expect(dialog.getByLabel("Language")).toBeHidden();
+  await dialog.getByRole("button", { name: "Search options" }).click();
+  await expect(dialog.getByLabel("Language")).toBeVisible();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog
+    .getByRole("navigation", { name: "Request method" })
+    .getByRole("button", { name: "Enter a title" })
+    .click();
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeVisible();
+  expect(unhandled).toEqual([]);
+});
+
+test("request options can recover from a failed load inside the dialog", async ({ page }) => {
+  const { unhandled } = await uiFlowFixture(page);
+  let attempts = 0;
+  await page.route("**/api/v1/metadata/search/providers", async (route) => {
+    if (++attempts === 1)
+      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+    else await route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  await navigate(page, "Requests");
+  await page.getByRole("button", { name: "Request a title", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Retry request options", exact: true }).click();
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(unhandled).toEqual([]);
+});

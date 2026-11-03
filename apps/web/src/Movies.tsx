@@ -1,0 +1,584 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Api } from "@foxytail/sdk";
+import type {
+  Movie,
+  MoviePlayback,
+  MovieVersion,
+  MovieReview,
+  ExtraType,
+} from "@foxytail/contracts";
+import {
+  Movies as Model,
+  movieEditionLabel,
+  extraTypes,
+  activeFilterCount,
+  decades,
+  defaultMovieFilters,
+  movieSortLabels,
+  watchStatusLabels,
+  type MovieFilters,
+} from "@foxytail/features";
+import { capabilities } from "./playbackCapabilities";
+import { MediaHero } from "./MediaHero";
+import { ArtworkEditor } from "./ArtworkEditor";
+import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
+import { ArtworkDialog } from "./ArtworkDialog";
+import { movieActions, type ArtworkTarget } from "./catalogActions";
+import { MediaPoster } from "./MediaPoster";
+import { MovieVersions } from "./MovieVersions";
+import { Disclosure } from "./Disclosure";
+import { useCatalogFocus } from "./useCatalogFocus";
+import { Spinner } from "./Spinner";
+import { AddCatalogTitle } from "./AddCatalogTitle";
+import { Icon } from "./Icon";
+import { ActionDialog } from "./ActionDialog";
+import { Modal } from "./Modal";
+import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { movieFilters, movieSearch, searchQuery } from "./routes";
+
+type MovieRoute = { detail: string | null; search: string };
+
+const movieKinds = ["movie"] as const;
+
+export function Movies({
+  api,
+  admin,
+  run,
+  play,
+  route,
+  onRoute,
+  onBack,
+  playbackOpen,
+  manage,
+}: {
+  api: Api;
+  admin: boolean;
+  run: (work: () => Promise<void>) => Promise<void>;
+  play: (resolve: () => Promise<MoviePlayback | null>) => Promise<void>;
+  route: MovieRoute;
+  onRoute: (route: MovieRoute, replace?: boolean) => void;
+  onBack: () => void;
+  playbackOpen: boolean;
+  manage: (page: string) => void;
+}) {
+  const model = useMemo(() => new Model(api), [api]);
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const focus = useCatalogFocus(state.selected?.movie.id);
+  const routeQuery = searchQuery(route.search);
+  const filters = useMemo(() => movieFilters(route.search), [route.search]);
+  const listKey = movieSearch(routeQuery, filters);
+  const [query, setQuery] = useState(routeQuery);
+  const loaded = useRef<string | null>(null);
+  const opening = useRef<string | null>(null);
+  const [review, setReview] = useState<MovieReview | null>(null);
+  const [artworkTarget, setArtworkTarget] = useState<ArtworkTarget | null>(null);
+  const [choices, setChoices] = useState<Movie[]>([]);
+  const [movie, setMovie] = useState("");
+  const [edition, setEdition] = useState("");
+  const [extra, setExtra] = useState<ExtraType | "">("");
+  const playbackTrigger = useRef<HTMLElement | null>(null);
+  const wasPlaying = useRef(false);
+  const disabled = state.loading || state.busy;
+  useEffect(() => {
+    void run(() => model.loadFacets());
+    return () => {
+      loaded.current = null;
+      model.clear();
+    };
+  }, [model, run]);
+  useEffect(() => {
+    let disposed = false;
+    const detail = route.detail;
+    const selected = model.getSnapshot().selected?.movie.id;
+    const reload = loaded.current !== listKey;
+    if (!reload && !detail) {
+      if (selected || opening.current) {
+        opening.current = null;
+        model.close();
+      }
+      return;
+    }
+    if (!reload && selected === detail) return;
+    void run(async () => {
+      if (reload) {
+        await model.refresh(routeQuery, filters);
+        if (disposed) return;
+        loaded.current = listKey;
+      }
+      if (!detail || model.getSnapshot().selected?.movie.id === detail) return;
+      opening.current = detail;
+      try {
+        await model.select(detail);
+      } catch (error) {
+        if (!disposed) onRoute({ detail: null, search: route.search }, true);
+        throw error;
+      }
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [model, run, listKey, route.detail]);
+  useEffect(() => {
+    setQuery((current) => (current.trim() === routeQuery ? current : routeQuery));
+  }, [routeQuery]);
+  useEffect(() => {
+    if (query.trim() === routeQuery) return;
+    const timer = setTimeout(
+      () => onRoute({ detail: null, search: movieSearch(query, filters) }, true),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [query, listKey]);
+  const applyFilters = (change: Partial<MovieFilters>) =>
+    onRoute({ detail: null, search: movieSearch(query, { ...filters, ...change }) }, true);
+  const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
+  const selectedTitle = state.selected?.movie.title;
+  useEffect(() => {
+    if (!selectedTitle) return;
+    document.title = `${selectedTitle} · Foxytail`;
+    return () => {
+      document.title = "Movies · Foxytail";
+    };
+  }, [selectedTitle]);
+  useEffect(() => {
+    if (!playbackOpen && model.getSnapshot().selected)
+      void run(() => model.select(model.getSnapshot().selected!.movie.id));
+  }, [playbackOpen, model, run]);
+  useEffect(() => {
+    if (playbackOpen) wasPlaying.current = true;
+    else if (wasPlaying.current && !model.getSnapshot().loading) {
+      wasPlaying.current = false;
+      if (playbackTrigger.current?.isConnected) playbackTrigger.current.focus();
+    }
+  }, [playbackOpen, state.loading, model]);
+  const start = (version?: MovieVersion, resume = true, position?: number) => {
+    playbackTrigger.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return play(() =>
+      model.playback(async () => ({
+        capabilities: (await capabilities(document.createElement("video"))).supported,
+        edition_id: version?.extra_type ? null : state.edition,
+        file_id: version?.file_id ?? null,
+        expected_fingerprint: version?.fingerprint ?? null,
+        resume,
+        start_at: position ?? null,
+      })),
+    );
+  };
+  const selectedEdition = state.selected?.editions.find((item) => item.id === state.edition);
+  const metadata = state.selected?.metadata;
+  const overview = typeof metadata?.overview === "string" ? metadata.overview : "";
+  const genres = Array.isArray(metadata?.genres)
+    ? metadata.genres.filter((genre): genre is string => typeof genre === "string")
+    : [];
+  const versions = (rows: MovieVersion[]) => (
+    <MovieVersions
+      rows={rows}
+      disabled={disabled}
+      resume={(id) =>
+        Boolean(state.selected?.editions.find((item) => item.id === id)?.resume?.position)
+      }
+      play={(version, resume, position) => void run(() => start(version, resume, position))}
+    />
+  );
+  return (
+    <section className="media-catalog" aria-label="Movie library" aria-busy={state.loading}>
+      {state.selected ? (
+        <>
+          <div className="detail-navigation">
+            <button className="media-back button-with-icon" onClick={onBack}>
+              <Icon name="back" />
+              Back to movies
+            </button>
+            {admin && (
+              <ActionDialog label="Edit" title={`Edit ${state.selected.movie.title}`} icon="edit">
+                {() => (
+                  <ArtworkEditor
+                    api={api}
+                    kind="movie"
+                    id={state.selected!.movie.id}
+                    title={state.selected!.movie.title}
+                    run={run}
+                    expanded
+                    onChange={async (artwork) =>
+                      model.updateArtwork(state.selected!.movie.id, artwork)
+                    }
+                  />
+                )}
+              </ActionDialog>
+            )}
+          </div>
+          <MediaHero api={api} artwork={state.selected.movie.artwork}>
+            <h1 ref={focus.heading} tabIndex={-1}>
+              {state.selected.movie.title}
+            </h1>
+            <div className="media-facts">
+              {state.selected.movie.year && <span>{state.selected.movie.year}</span>}
+              {genres.length > 0 && <span>{genres.join(" · ")}</span>}
+              {state.selected.movie.watched && <span>Watched</span>}
+            </div>
+            {overview && <p className="media-overview">{overview}</p>}
+            {state.selected.movie.available_count === 0 && (
+              <p className="media-availability">Not on disk</p>
+            )}
+            {state.selected.editions.length > 0 && (
+              <div className="media-playback">
+                {state.selected.editions.length > 1 && (
+                  <label>
+                    Edition
+                    <select
+                      value={state.edition ?? ""}
+                      disabled={disabled}
+                      onChange={(event) => void run(() => model.edition(event.target.value))}
+                    >
+                      {state.selected.editions.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {movieEditionLabel(item.name)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button
+                  className="primary button-with-icon"
+                  disabled={disabled || !selectedEdition?.available_count}
+                  onClick={() => void run(() => start())}
+                >
+                  {state.busy ? <Spinner /> : <Icon name="play" filled />}
+                  {selectedEdition?.resume?.position ? "Resume movie" : "Play movie"}
+                </button>
+              </div>
+            )}
+          </MediaHero>
+          {state.versions.length > 0 && (
+            <Disclosure
+              label="Versions and chapters"
+              expandedLabel="Hide versions and chapters"
+              rememberKey="movie-versions"
+            >
+              <h2>Versions</h2>
+              {versions(state.versions)}
+              {state.versionCursor && (
+                <button disabled={disabled} onClick={() => void run(() => model.more("versions"))}>
+                  More versions
+                </button>
+              )}
+            </Disclosure>
+          )}
+          {state.selected.extra_count > 0 && (
+            <>
+              <h2>Extras</h2>
+              {versions(state.extras)}
+              {state.extraCursor && (
+                <button disabled={disabled} onClick={() => void run(() => model.more("extras"))}>
+                  More extras
+                </button>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="page-heading">
+            <h1>Movies</h1>
+            {admin && (
+              <div className="actions">
+                <ManageLibrariesButton
+                  api={api}
+                  kinds={movieKinds}
+                  library={filters.library}
+                  management={{ admin, run, manage }}
+                />
+                <AddCatalogTitle
+                  api={api}
+                  kind="movie"
+                  onAdded={async () => {
+                    await model.refresh();
+                    await model.loadFacets();
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <CategoryTabs
+            api={api}
+            kinds={movieKinds}
+            label="Movie categories"
+            management={{ admin, run, manage }}
+            value={filters.library}
+            onChange={(library) => applyFilters({ library })}
+          />
+          <TitleFilters
+            label="Movies"
+            searchLabel="Search movies"
+            query={query}
+            onQuery={setQuery}
+            onSearch={() => onRoute({ detail: null, search: movieSearch(query, filters) }, true)}
+            sort={{
+              value: filters.sort,
+              options: movieSortLabels,
+              onChange: (sort) => applyFilters({ sort: sort as MovieFilters["sort"] }),
+            }}
+            active={activeFilterCount(filters)}
+            onClear={() => applyFilters({ ...defaultMovieFilters, library: filters.library })}
+          >
+            {state.facets.genres.length > 0 && (
+              <FilterSelect
+                label="Genre"
+                value={filters.genre}
+                options={[
+                  ["", "All genres"],
+                  ...(filters.genre && !state.facets.genres.includes(filters.genre)
+                    ? [filters.genre]
+                    : []
+                  ).map((genre) => [genre, genre] as const),
+                  ...state.facets.genres.map((genre) => [genre, genre] as const),
+                ]}
+                onChange={(genre) => applyFilters({ genre })}
+              />
+            )}
+            {state.facets.years.length > 0 && (
+              <FilterSelect
+                label="Decade"
+                value={filters.decade === null ? "" : String(filters.decade)}
+                options={[
+                  ["", "All years"],
+                  ...decades(
+                    filters.decade === null
+                      ? state.facets.years
+                      : [...state.facets.years, filters.decade],
+                  ).map((decade) => [String(decade), `${decade}s`] as const),
+                ]}
+                onChange={(decade) => applyFilters({ decade: decade ? Number(decade) : null })}
+              />
+            )}
+            <FilterSelect
+              label="Status"
+              value={filters.status}
+              options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
+              onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
+            />
+            {(state.facets.unavailable || filters.available) && (
+              <FilterToggle
+                label="On disk"
+                pressed={filters.available}
+                onChange={(available) => applyFilters({ available })}
+              />
+            )}
+          </TitleFilters>
+          {state.loading && (
+            <p role="status" className="sr-only">
+              Loading movies
+            </p>
+          )}
+          {state.loading && state.movies.length === 0 ? (
+            <MediaGridSkeleton />
+          ) : (
+            <ul ref={focus.list} className="media-grid" aria-label="Movies">
+              {state.movies.map((movie) => (
+                <MediaPoster
+                  key={movie.id}
+                  api={api}
+                  id={movie.id}
+                  title={movie.title}
+                  label={`${movie.title}${movie.year ? ` (${movie.year})` : ""}`}
+                  artwork={movie.artwork}
+                  disabled={disabled}
+                  watched={movie.watched}
+                  unavailable={movie.available_count === 0}
+                  onOpen={() => onRoute({ detail: movie.id, search: route.search })}
+                  actions={() =>
+                    movieActions({
+                      api,
+                      admin,
+                      run,
+                      manage,
+                      id: movie.id,
+                      libraryId: movie.library_id,
+                      available: movie.available_count > 0,
+                      open: () => onRoute({ detail: movie.id, search: route.search }),
+                      play: () =>
+                        void run(() =>
+                          play(async () =>
+                            api.request<MoviePlayback>(
+                              `/api/v1/movies/${movie.id}/playback`,
+                              "POST",
+                              {
+                                capabilities: (await capabilities(document.createElement("video")))
+                                  .supported,
+                                edition_id: null,
+                                file_id: null,
+                                expected_fingerprint: null,
+                                resume: true,
+                                start_at: null,
+                              },
+                            ),
+                          ),
+                        ),
+                      editArtwork: () =>
+                        setArtworkTarget({ kind: "movie", id: movie.id, title: movie.title }),
+                    })
+                  }
+                >
+                  {(movie.year || movie.genres[0]) && (
+                    <span>{[movie.year, movie.genres[0]].filter(Boolean).join(" · ")}</span>
+                  )}
+                  {movie.available_count === 0 && <span>Not on disk</span>}
+                  {movie.watched && <span className="sr-only">Watched</span>}
+                </MediaPoster>
+              ))}
+            </ul>
+          )}
+          {!state.loading && state.movies.length === 0 && (
+            <div className="empty-state">
+              <h2>{filtered ? "No matching movies" : "No movies yet"}</h2>
+              {filtered ? (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    onRoute({ detail: null, search: "" }, true);
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : (
+                <p>Add movies to a library in Settings.</p>
+              )}
+            </div>
+          )}
+          {artworkTarget && (
+            <ArtworkDialog
+              api={api}
+              target={artworkTarget}
+              run={run}
+              onClose={() => setArtworkTarget(null)}
+              onChange={async () => {
+                await model.refresh();
+              }}
+            />
+          )}
+          {state.movieCursor && (
+            <button
+              className="media-more button-with-icon"
+              disabled={disabled}
+              onClick={() => void run(() => model.more("movies"))}
+            >
+              {state.loading && <Spinner />}
+              More movies
+            </button>
+          )}
+          {admin && (
+            <div className="media-secondary">
+              <Disclosure label="Manage files" expandedLabel="Manage files">
+                <button disabled={disabled} onClick={() => void run(() => model.reviews())}>
+                  Review movie matches
+                </button>
+                {state.reviews.length > 0 && (
+                  <ul className="rows" aria-label="Movie match reviews">
+                    {state.reviews.map((item) => (
+                      <li key={item.item.id}>
+                        <span>{item.item.title}</span>
+                        <button
+                          disabled={disabled}
+                          onClick={() => {
+                            setReview(item);
+                            setMovie("");
+                            setEdition("");
+                            setExtra("");
+                            setChoices([]);
+                            void run(async () =>
+                              setChoices(await model.movieChoices(item.item.library_id)),
+                            );
+                          }}
+                        >
+                          Match movie
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {state.reviewCursor && (
+                  <button disabled={disabled} onClick={() => void run(() => model.more("reviews"))}>
+                    More reviews
+                  </button>
+                )}
+              </Disclosure>
+            </div>
+          )}
+          {review && (
+            <Modal
+              title={`Match ${review.item.title}`}
+              busy={disabled}
+              dirty={Boolean(movie || edition || extra)}
+              onClose={() => setReview(null)}
+            >
+              <form
+                aria-label="Match movie"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(async () => {
+                    await model.match(review.item.id, {
+                      movie_id: movie,
+                      edition: extra ? null : edition.trim() || null,
+                      extra_type: extra || null,
+                    });
+                    setReview(null);
+                  });
+                }}
+              >
+                <label>
+                  Movie
+                  <select
+                    required
+                    value={movie}
+                    disabled={disabled}
+                    onChange={(event) => setMovie(event.target.value)}
+                  >
+                    <option value="">Choose movie</option>
+                    {choices.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                        {item.year ? ` (${item.year})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Type
+                  <select
+                    value={extra}
+                    disabled={disabled}
+                    onChange={(event) => setExtra(event.target.value as ExtraType | "")}
+                  >
+                    <option value="">Feature</option>
+                    {Object.entries(extraTypes).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!extra && (
+                  <label>
+                    Edition
+                    <input
+                      maxLength={120}
+                      value={edition}
+                      disabled={disabled}
+                      onChange={(event) => setEdition(event.target.value)}
+                    />
+                  </label>
+                )}
+                <button disabled={disabled || !movie}>Save movie match</button>
+                <button type="button" onClick={() => setReview(null)}>
+                  Cancel match
+                </button>
+              </form>
+            </Modal>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

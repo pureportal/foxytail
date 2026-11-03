@@ -1,0 +1,391 @@
+.discover-page {
+  --discover-card: clamp(8.5rem, 11vw, 10.5rem);
+  display: grid;
+  gap: 1.75rem;
+  min-width: 0;
+}
+.discover-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.discover-heading h1 {
+  margin: 0;
+}
+.discover-kinds {
+  flex: none;
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.discover-kinds button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.discover-kinds button:hover:enabled {
+  background: transparent;
+  color: var(--text);
+}
+.discover-kinds button[aria-current="page"],
+.discover-kinds button[aria-current="page"]:hover:enabled {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.discover-row {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.discover-row header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 1rem;
+  padding: 0;
+  border: 0;
+}
+.discover-row h2,
+.discover-grid-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.discover-see-all {
+  margin-inline-end: -0.5rem;
+}
+.discover-see-all,
+.discover-back {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.discover-see-all:hover:enabled,
+.discover-back:hover:enabled {
+  background: transparent;
+  color: var(--text);
+}
+.discover-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: -0.5rem;
+}
+.discover-grid-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.discover-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--discover-card);
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.discover-strip-skeleton {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--discover-card);
+  gap: 1rem;
+  overflow: hidden;
+}
+.discover-strip-skeleton span {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.discover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--discover-card), 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.discover-card {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.discover-card > button {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  font-weight: 500;
+}
+.discover-card > button:hover:enabled {
+  background: transparent;
+}
+.discover-card > button:hover .discover-card-art img {
+  transform: scale(1.03);
+}
+.discover-card-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 0.45rem;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.discover-card-art > span:not(.discover-card-state):not(.discover-card-missing) {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.discover-card-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 180ms ease;
+}
+.discover-card-missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.discover-card-state {
+  position: absolute;
+  inset-inline-start: 0.4rem;
+  inset-block-end: 0.4rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 78%);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.discover-card-state .app-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.discover-card-state[data-state="attention"] {
+  background: var(--danger);
+}
+.discover-card-title {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discover-card-meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.discover-more {
+  justify-self: center;
+}
+.discover-modal {
+  width: min(100%, 46rem);
+}
+.discover-details {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.discover-details-backdrop {
+  display: block;
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.discover-details-backdrop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-details-body {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.discover-details-poster {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.discover-details-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-details-text p {
+  margin: 0 0 0.5rem;
+}
+.discover-details-meta,
+.discover-details-genres {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.discover-details-overview {
+  line-height: 1.55;
+}
+.discover-details-owned,
+.discover-details-sent p {
+  margin: 0;
+  font-weight: 600;
+}
+.discover-details-sent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.discover-seasons {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.discover-seasons legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.discover-seasons > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.discover-request .discover-season {
+  position: relative;
+  display: block;
+  flex: none;
+  min-height: 0;
+}
+.discover-season input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.discover-season span {
+  display: block;
+  min-width: 2.25rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.discover-season input:hover + span {
+  border-color: var(--muted);
+}
+.discover-season input:checked + span {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--color-accent);
+}
+.discover-season input:focus-visible + span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.discover-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.discover-request label {
+  display: grid;
+  gap: 0.375rem;
+  flex: 1 1 11rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.discover-request > button.primary {
+  flex: none;
+  min-width: 7rem;
+  min-height: 2.75rem;
+}
+.discover-request > :is(.disclosure, p) {
+  flex-basis: 100%;
+}
+.discover-request .disclosure-content:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.discover-request [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+}
+.discover-request-missing {
+  margin: 0;
+  color: var(--muted);
+}
+.discover-request-missing .link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .discover-page {
+    --discover-card: 7.5rem;
+    gap: 1.25rem;
+  }
+  .discover-details-backdrop {
+    display: none;
+  }
+  .discover-details-overview {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+  }
+  .discover-request > button.primary {
+    flex: 1 1 100%;
+  }
+  .discover-details-body {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+}

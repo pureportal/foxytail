@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@foxytail/contracts": ["../packages/contracts/src/index.ts"],
+      "@foxytail/sdk": ["../packages/sdk/src/index.ts"]
+    }
+  },
+  "include": ["**/*.ts", "../apps/web/src/vite-env.d.ts"]
+}

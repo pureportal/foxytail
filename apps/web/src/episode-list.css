@@ -1,0 +1,131 @@
+.episode-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.episode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-right: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition:
+    border-color 140ms,
+    background-color 140ms;
+}
+.episode-row:is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--border));
+  background: var(--surface-raised);
+}
+.episode-open {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 6rem;
+  padding: 1.125rem;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  width: 100%;
+}
+.episode-open:hover:enabled {
+  background: transparent;
+}
+.episode-open:disabled {
+  opacity: 0.65;
+}
+.episode-number {
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.episode-copy {
+  min-width: 0;
+}
+.episode-title {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.episode-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.episode-play {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--color-accent);
+  background: var(--accent-soft);
+}
+.episode-row .episode-watched {
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+.episode-row .episode-watched[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: var(--accent-soft);
+}
+.episode-progress {
+  display: block;
+  width: min(100%, 14rem);
+  height: 3px;
+  margin-top: 0.75rem;
+  accent-color: var(--color-accent);
+}
+.episode-versions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem 6rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.episode-versions select {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .episode-row {
+    column-gap: 0.25rem;
+    padding-right: 0.5rem;
+  }
+  .episode-open {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    padding: 1rem 0.625rem;
+  }
+  .episode-number {
+    font-size: 1.125rem;
+  }
+  .episode-play {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .episode-meta {
+    gap: 0.25rem 0.75rem;
+  }
+  .episode-versions {
+    margin-left: 0.625rem;
+  }
+}

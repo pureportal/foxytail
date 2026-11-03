@@ -1,0 +1,394 @@
+{
+  "recordedAt": "2026-10-19T10:17:56.588Z",
+  "scope": "Finite manual seasons, preserved import catalogs, receipt-based availability and cross-client episode review",
+  "overallGoalComplete": false,
+  "implementation": {
+    "manualSeasonMaximumEpisodes": 10000,
+    "seasonRange": [
+      0,
+      1000
+    ],
+    "episodeRange": [
+      1,
+      10000
+    ],
+    "webReviewPageSize": 50,
+    "nativeReviewVirtualized": true,
+    "tvRequestViewsAttachedForRemoteFocus": true,
+    "conflictingSharedSeasonLists": "Rejected with HTTP 409 without changing the stored list or consuming interest quota",
+    "receiptBinding": [
+      "request acquisition",
+      "published media destination",
+      "original fingerprint",
+      "available ordinary library",
+      "current episode numbering"
+    ],
+    "futureEpisodeInventoriesImplemented": false,
+    "unknownWholeSeriesImplemented": false
+  },
+  "verification": {
+    "migrations": {
+      "count": 56,
+      "sourceChecksumsMatch": true,
+      "newMigrationRequired": false
+    },
+    "rust": {
+      "scopeUnits": {
+        "passed": 2,
+        "ignored": 0
+      },
+      "liveIntegrations": [
+        {
+          "target": "manual_request_scopes",
+          "passed": 1,
+          "ignored": 0,
+          "seconds": 66.86,
+          "coverage": [
+            "invalid and conflicting lists",
+            "canonical deduplication",
+            "partial imports",
+            "out-of-scope episode rejection",
+            "preserved full expected catalog",
+            "original bytes",
+            "missing file",
+            "valid different-fingerprint replacement",
+            "rescanned restoration"
+          ]
+        },
+        {
+          "target": "request_coverage",
+          "passed": 1,
+          "ignored": 0,
+          "seconds": 181.32,
+          "coverage": [
+            "provider identities",
+            "catalog import and review",
+            "adjacent coverage behavior"
+          ]
+        }
+      ],
+      "clippyWarningsDenied": true,
+      "formatting": true,
+      "fullSuiteRerun": false
+    },
+    "sharedDraft": {
+      "passed": 8,
+      "failed": 0
+    },
+    "generatedApiMatches": true,
+    "workspaceAndTestTypes": true,
+    "finalAndroidTypes": true,
+    "focusedLintAndFormatting": true,
+    "browser": {
+      "distinctPassed": 8,
+      "signInAndPairingOrigins": 5,
+      "existingEpisodeWorkflow": 1,
+      "newSeasonWorkflows": 2,
+      "newSeasonSeconds": [
+        23.7,
+        6.3
+      ],
+      "retries": 0,
+      "finalStoredRun": {
+        "status": "passed",
+        "failedTests": []
+      },
+      "finalCommandOutputRecordedInConversation": true,
+      "fullSuiteRerun": false,
+      "initialFailures": [
+        "Incorrect select locator and episode input accessible label",
+        "Existing 20-second import wait expired; import completed later and delay cause was not isolated"
+      ],
+      "archivedFailureLog": ".tools/manual-seasons-browser-final.log",
+      "note": "The log named browser-final contains the earlier failed import-wait attempt, not the subsequent passing command."
+    },
+    "native": {
+      "installedRuns": [],
+      "installedPhoneSeasonScenarioPassed": false,
+      "installedTvSeasonScenarioPassed": false,
+      "priorFailures": [
+        {
+          "schema": "e2e_d726376d1d5df20e",
+          "phase": "Initial request text",
+          "reason": "Swipe-based text helper did not expose the TV row"
+        },
+        {
+          "schema": "e2e_84745054993c13f6",
+          "phase": "Initial request text",
+          "reason": "Android clipping detached the first request card beyond the long form; fixed by retaining native request views on TV"
+        },
+        {
+          "schema": "e2e_003e2673d38554a8",
+          "phase": "Corrected season input submission",
+          "reason": "Corrected native text was present but Request remained disabled; follow-up observes JS validation and button state explicitly"
+        }
+      ],
+      "trust": "Current host-address leaf under a debug-only fixture CA; HTTPS verification retained",
+      "physicalDeviceQualification": false
+    },
+    "windows": {
+      "unsignedBuildPassed": true,
+      "installerExecutionVerified": false,
+      "authenticatedPackagedHttpsVerified": false
+    },
+    "android": {
+      "allFourBuildsPassedBeforeTvFocusRefinement": true,
+      "inspectionBeforeTvFocusRefinement": {
+        "recordedAt": "2026-10-19T09:31:56.478Z",
+        "records": [
+          {
+            "variant": "phoneDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+            "apkSha256": "e4de5722319fa3396f157bff2c41b680198eabff758fceb75bef11465807f3ca",
+            "bundleSha256": "2a9bcd68cbe7bab363d7fa363e945d9237230f46de949c8d825dd231e7006c0b",
+            "sdkSha256": "2c1b748a06f44cea26a6d6e199cbccf5b131510d8d3818f77941888401eccd97",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "phoneRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+            "apkSha256": "eb8359ad13d2544f1bc862d255294c8b2b4d00be6a02b2435372c76ece43658c",
+            "bundleSha256": "228b55a7fdddb7e516af5847005564e790775fa4d4d46731d51b23034fd7c778",
+            "sdkSha256": "2c1b748a06f44cea26a6d6e199cbccf5b131510d8d3818f77941888401eccd97",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "848a357758e078fd97eefad7f4a75ac96eaa3c3c14b861eb6d1eac652af55939",
+            "bundleSha256": "228b55a7fdddb7e516af5847005564e790775fa4d4d46731d51b23034fd7c778",
+            "sdkSha256": "2c1b748a06f44cea26a6d6e199cbccf5b131510d8d3818f77941888401eccd97",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+            "apkSha256": "f9f97475d20f05a246c5d06f16e476145c14b67b446356da7fcc0bb487401c91",
+            "bundleSha256": "228b55a7fdddb7e516af5847005564e790775fa4d4d46731d51b23034fd7c778",
+            "sdkSha256": "2c1b748a06f44cea26a6d6e199cbccf5b131510d8d3818f77941888401eccd97",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "latestTvDebugInspection": {
+        "recordedAt": "2026-10-19T10:10:39.996Z",
+        "records": [
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "38b12904a3e251f61bfc213281bd24f7fb71e9b7f088f96ca18aef910490ae2b",
+            "bundleSha256": "729dae540101e27ef5997174065e984e85f07fa21daeedf9a86be55b51782ade",
+            "sdkSha256": "2c1b748a06f44cea26a6d6e199cbccf5b131510d8d3818f77941888401eccd97",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "finalAllFourInspectionCurrent": false
+    },
+    "managedBackend": {
+      "recordedAt": "2026-10-19T09:56:26.1632426+00:00",
+      "serverSha256": "7CB61935E2F24EC4B8076C29C437CC3F6BBD57EAF14468D008E5BD62BF1784F9",
+      "processes": [
+        {
+          "role": "worker",
+          "matchesCurrentBinary": true
+        },
+        {
+          "role": "serve",
+          "matchesCurrentBinary": true
+        }
+      ]
+    },
+    "newLinuxImagesQualified": false
+  },
+  "remaining": [
+    "Unspecified and future episode inventories",
+    "Quality upgrade policies and configurable release retention",
+    "Remaining metadata providers and music domain features",
+    "Offline support and complete native client parity",
+    "Installed phone acceptance and remaining TV workflows",
+    "Authenticated packaged Windows HTTPS and installer execution",
+    "Current Linux images and Compose qualification",
+    "Physical GPU, HDR, audio-route and TV playback matrix",
+    "Reference performance, recovery qualification, signing and remote CI/release execution"
+  ],
+  "sources": [
+    {
+      "file": "crates/server/src/requests.rs",
+      "sha256": "783ff95e3b172ee25bb9226f3c5f216ef4de6132d01abb314af4506343ba46be"
+    },
+    {
+      "file": "crates/server/src/requests/scope.rs",
+      "sha256": "29abdabcbcd53c2678f136e343d9763fe36d9575941e1e1913e73ee0f3412a44"
+    },
+    {
+      "file": "crates/server/src/requests/creation.rs",
+      "sha256": "197fa9e929ef616a3684ce9d00d591721c8f891ee523ad871e98215efd60fac9"
+    },
+    {
+      "file": "crates/server/src/requests/coverage.rs",
+      "sha256": "b2f08ccacd6b8972d898d1ddf1839340f19910a18fd49d6945cdd3331a4eaaed"
+    },
+    {
+      "file": "crates/server/src/requests/coverage/manual.rs",
+      "sha256": "59273021b937c3549291554af2bbd6599bb75d637a30b57e96831fe2f168da0b"
+    },
+    {
+      "file": "crates/server/src/acquisition_import/manual_metadata.rs",
+      "sha256": "f7c83fec52912a991f338da5cb9c31e05d19fa1fa617d79b8998d94892a6b844"
+    },
+    {
+      "file": "packages/features/src/manual-request.ts",
+      "sha256": "a16d521ffe01b0803d37366d908513f4c7e2b436b69e6bd28511d3a7a3bb3eec"
+    },
+    {
+      "file": "packages/features/src/api-errors.ts",
+      "sha256": "d6bec17511105a0413b3a5da99ec094c9b20ec63e9eab239b38f45d4791b13c8"
+    },
+    {
+      "file": "apps/web/src/ManualRequestForm.tsx",
+      "sha256": "18102e244ef25512a91099b56204787edc24ec17578b0a758f36049ef2ae0250"
+    },
+    {
+      "file": "apps/web/src/RequestEpisodes.tsx",
+      "sha256": "af1726ff45c9995de66717254c8bb7cfa9c9972abf26f56501a16349c4e95cf6"
+    },
+    {
+      "file": "apps/web/src/Requests.tsx",
+      "sha256": "5555b0624e5628b961db393ebe7865323cdbbe471915d45029a4d3587611fc43"
+    },
+    {
+      "file": "apps/web/src/requests.css",
+      "sha256": "ddf616a8ae27fe904d69c8cc4870675a67dc403a0c63bacde038844b960ab62d"
+    },
+    {
+      "file": "apps/android/src/ManualRequestForm.tsx",
+      "sha256": "c9b4d044ed0a325581318a18d1374087885ddc6f3b40c2704f879c2c4b770f39"
+    },
+    {
+      "file": "apps/android/src/RequestEpisodes.tsx",
+      "sha256": "9343b80e5075649451fcd4a39c3853a9a902154e50597754094b35f14d9b5c49"
+    },
+    {
+      "file": "apps/android/src/Requests.tsx",
+      "sha256": "cfe872a5899332e63685d537fa4e8e8aebf239f250a00d53c8d223d162b30ad4"
+    },
+    {
+      "file": "api/openapi.json",
+      "sha256": "a091e2ecd1d3039be5c969d0bc37f9d1c09edc2f3c18abc6c11dfa9401eb5af7"
+    },
+    {
+      "file": "packages/contracts/src/generated.ts",
+      "sha256": "2b7dad7f8e2e08d74dec24f169be1d19ed0633ab592ccb5877604b38743f6736"
+    },
+    {
+      "file": "packages/sdk/src/generated-api.ts",
+      "sha256": "adb55c719f55ab1e433ac3b8637e911ec76498d385a5b611dbbd14e7a2543024"
+    },
+    {
+      "file": "crates/server/tests/manual_request_scopes.rs",
+      "sha256": "453b642be1645f32be44d5b2c984879ed7a691514f1ead1c07d2d4ee49c3bece"
+    },
+    {
+      "file": "crates/server/tests/support/manual_seasons.rs",
+      "sha256": "86abfc0e6184eeadeefc014e663d20a2c673be0b970f892a2efddb9712f8a775"
+    },
+    {
+      "file": "tests/manual-request.test.ts",
+      "sha256": "9f6b8e8a5c9efd123b07498b69619d664d99f68db8fa6945c25f5b9408c0bac5"
+    },
+    {
+      "file": "tests/e2e/manual-seasons.spec.ts",
+      "sha256": "c7a0b05bde08db145c7c359b3cb66215dfffcb6fefd3c7ea0840647a304fabb5"
+    },
+    {
+      "file": "tests/native/request-scopes.mjs",
+      "sha256": "32f42c5c0266190028a9905f108a2d60420f95a7c3c49acffdbe81da27168c3d"
+    },
+    {
+      "file": "apps/android/android/app/src/androidTest/java/net/foxytail/media/RequestScopesTest.kt",
+      "sha256": "0a695bd565380820beb018bb3d0ba4a24223778f8564966c2a0514df05246b3d"
+    },
+    {
+      "file": "apps/android/android/app/src/androidTest/java/net/foxytail/media/AcquisitionTestUi.kt",
+      "sha256": "6c14866326ece78d9058fd7bc88756fbeef605017eebb528b3c014a6b716ad24"
+    }
+  ],
+  "artifacts": [
+    {
+      "file": "apps/windows/src-tauri/target/release/foxytail-windows.exe",
+      "sha256": "d2ddb4d8649965048832b33cb22aa2d9ce89c16906b9d08361920728dfc3496c"
+    },
+    {
+      "file": "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi",
+      "sha256": "4906c63afae3254c3edf317a4dc0c7fc40ca268b4a76d923b203239cb9634c02"
+    },
+    {
+      "file": "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe",
+      "sha256": "69d8220e50ecfccc42d00ef7742ec1365a588020174bf9d2f3ad5bcede00e1b9"
+    }
+  ],
+  "evidence": [
+    {
+      "file": ".tools/manual-seasons-browser-final.log",
+      "sha256": "930dbda3b11c584960627d5d872e8c5f18a8fe63d7ccb1b38b9156172313aa47"
+    },
+    {
+      "file": "test-results/playwright/.last-run.json",
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903"
+    },
+    {
+      "file": ".tools/manual-seasons-windows-build.log",
+      "sha256": "178ef5012be7100bc01afd7597115885b0f6a344d00b663a176d2d233ff34026"
+    },
+    {
+      "file": ".tools/manual-seasons-android-build.log",
+      "sha256": "61cc7e8aa9d8a94f8684adfbed11fa33f433dfacca0e1fe14e666349820722d4"
+    },
+    {
+      "file": ".tools/manual-seasons-tv-refresh-build.log",
+      "sha256": "6cf300deb8e1e1c20e6d5f0d5124b7a2672faaaf5ba0e9f9cce854a2223305a8"
+    },
+    {
+      "file": ".tools/manual-seasons-native-scroll-test-build.log",
+      "sha256": "aef998237fee55769b30205be9153c599c8275015a9e9fea6c3f7105ad6298c8"
+    },
+    {
+      "file": ".tools/manual-seasons-tv-focus-build.log",
+      "sha256": "ff95193a8704cf713d274544e94f6e688cc23e0fa7d38bba5d895f540bd2303f"
+    },
+    {
+      "file": ".tools/manual-seasons-tv-focus-inspection.json",
+      "sha256": "4a977904e962ccdaa69b0d9462252fdd47940494430f00339e9803916be6443f"
+    },
+    {
+      "file": ".tools/manual-seasons-apk-inspection.json",
+      "sha256": "d6afb7258e1a9f629b9312d8d5d5c2cfae4fbe6e5c69db41153913f33815df88"
+    }
+  ]
+}

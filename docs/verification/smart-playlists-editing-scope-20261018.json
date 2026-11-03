@@ -1,0 +1,66 @@
+{
+  "recordedAt": "2026-10-17T23:27:22.807Z",
+  "scope": "Native smart-playlist edit-state regression on installed phone and Android TV debug applications. Incremental qualification only.",
+  "method": "deletingAnEditedPlaylistDoesNotOpenTheNextPlaylistEditor",
+  "problem": "Deleting a playlist with an unsaved rule/name edit left editing active when a different smart playlist was created.",
+  "change": "Editor state is bound to the selected playlist ID and cleared on explicit exit or save.",
+  "runs": [
+    {
+      "flavor": "phone",
+      "archive": "test-results/qualification/smart-playlists-native-phone-editing-red-20261018",
+      "passed": false,
+      "schema": "e2e_c7aee7e875346394",
+      "seconds": 97.628,
+      "applicationSha256": "f6ce2e0e5e74fd3e4ebd8242071f72ee78cf79cb99fc9eb392fa069431e0b3a9",
+      "instrumentationSha256": "bbaad4d7e4ff6d0fa22e11a55404b7400c61e09b76a1783572ca03039e15f501",
+      "preparedSha256": "e479407906bf9cc782cbb4f5add2beae6e27bbf99e532ebffaf46c59469e7a39",
+      "outcomeSha256": "baa32a4eb769de0f491e408135515618c1f48c122cbca400f67b450a87a363e5",
+      "sourceAndArtifactsUnchanged": true
+    },
+    {
+      "flavor": "phone",
+      "archive": "test-results/qualification/smart-playlists-native-phone-editing-green-20261018",
+      "passed": true,
+      "schema": "e2e_998a63adc3248b2d",
+      "seconds": 75.168,
+      "applicationSha256": "e378986161f1cbe48abdd38148f2e0244e232bbc1f8159322cceecb0eb77a829",
+      "instrumentationSha256": "bbaad4d7e4ff6d0fa22e11a55404b7400c61e09b76a1783572ca03039e15f501",
+      "preparedSha256": "3e5f779039d04ee763ddb0995f636e4e1f22cd2d06de31caa3322959caf9fd1f",
+      "outcomeSha256": "558eb5485ea6c83a66ecec8206a5b2ac1e5f5e2a5b24f9a6bd0ee61c3b03d012",
+      "sourceAndArtifactsUnchanged": true
+    },
+    {
+      "flavor": "tv",
+      "archive": "test-results/qualification/smart-playlists-native-tv-editing-green-20261018",
+      "passed": true,
+      "schema": "e2e_7a8e48f212437bc9",
+      "seconds": 94.472,
+      "applicationSha256": "12530261b5aef793b92eb6a91a7a7f5faddba04900702bb00686fdf9ed9b8d3e",
+      "instrumentationSha256": "dcb7c45259e6326e530cc63a1fd2d0a21b8e827d4c6e7ed7e21225ae153d81dc",
+      "preparedSha256": "eb4ee0de7db4df23641e7938229b02c4085f81d765498072f03f9a29d6ef20c0",
+      "outcomeSha256": "213e48a47cc9b3d5fbf3afd1a453360dfacf3015283e45eb3c49596570bd57aa",
+      "sourceAndArtifactsUnchanged": true
+    }
+  ],
+  "packageInspection": "test-results/qualification/smart-playlists-packages-editing-all-20261018",
+  "evidence": {
+    ".tools/goal-smart-playlists-editing-instrumentation-build.log": "225aad7aba1197e799492ed253eac7ccbc83dbfe059a62ff9969f0a3645e478b",
+    ".tools/goal-smart-playlists-editing-phone-build.log": "94b91d5abbc5e958f6c3610b47310c4458990f362c1c1f43470cbe3056e1fab1",
+    ".tools/goal-smart-playlists-editing-all-build.log": "7f39fcff0ee22f16b10ba8b525d354a38238e0063b0579a898b09e7c91d215e6",
+    ".tools/goal-smart-playlists-editing-types.log": "6a07ae4d00b6c7825d3e6f644619bd65fa103b92b62186932418b83f765128a1",
+    ".tools/goal-smart-playlists-editing-lint.log": "f8ab09e1423f25693d124ffeaba1da725ca47b13df2e07f512a8b3e678cb3811",
+    ".tools/goal-smart-playlists-editing-format.log": "073fe35bbb09bf99f7a062b81cbe786f66a24f13943d1df270c344dbe62f29fd",
+    ".tools/smart-playlists-editing-all-build.json": "41ca85b25bf2dd09283b0dc671f4c000c5d1528dd2981347e044bab57afbedd6",
+    "test-results/qualification/smart-playlists-packages-editing-all-20261018/inspection.json": "cc65ad7e8a5fb927810b829c38588b8c87ee991eb9b66d0da3035b3e04d6272b",
+    "docs/verification/smart-playlists-native-20261017.json": "b20b0c42ace1d49a4ee78df80145fa458d2ac814ce31e95dfb476220301f9bee",
+    "docs/verification/smart-playlists-core-20261017.json": "538865f44c97ca7bbbba93a37285b8fc7d74b4ccfdc76913b402623ad2e56075"
+  },
+  "previousCore": "docs/verification/smart-playlists-core-20261017.json",
+  "previousNative": "docs/verification/smart-playlists-native-20261017.json",
+  "limitations": [
+    "Earlier five native workflows ran on the application hashes in their separate record; only the editor-state regression ran on these new APKs",
+    "Emulated functional checks do not qualify physical devices, cold startup, performance or complete remote-only text input",
+    "Unsigned release packages were built and inspected, not installed or signed",
+    "The full Foxytail specification remains unfinished"
+  ]
+}

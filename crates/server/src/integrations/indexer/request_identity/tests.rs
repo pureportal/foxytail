@@ -1,0 +1,141 @@
+use super::*;
+use crate::integrations::indexer::{models::ReleasePolicy, policy};
+use serde_json::json;
+
+#[test]
+fn only_matching_provider_ids_clear_identity_review() {
+    let source:Patch=serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"12345","locale":"en-US"},"fields":{},"external_ids":{"imdb:movie":{"id":"tt0012345"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    for (id, eligible, review) in [
+        (Some("tt0012345"), true, false),
+        (Some("tt9999999"), false, true),
+        (None, true, true),
+    ] {
+        let release:IndexedRelease=serde_json::from_value(json!({"title":"Movie.1080p","size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"imdb_id":id})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Title,
+        );
+        assert_eq!(assessment.eligible, eligible);
+        assert_eq!(assessment.review_required, review);
+        if !review {
+            assert!(
+                !assessment
+                    .reasons
+                    .iter()
+                    .any(|reason| reason == "identity_requires_review")
+            );
+        }
+    }
+}
+
+#[test]
+fn explicit_television_scopes_and_absolute_numbering_require_sufficient_evidence() {
+    let source:Patch=serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"tv","id":"12345","locale":"en-US"},"fields":{},"external_ids":{"imdb:tv":{"id":"tt0012345"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    for (season, episode, scope, eligible, review) in [
+        (
+            Some(1),
+            Some(2),
+            RequestScope::Episode {
+                season: 1,
+                episode: 2,
+            },
+            true,
+            false,
+        ),
+        (
+            Some(1),
+            None,
+            RequestScope::Episode {
+                season: 1,
+                episode: 2,
+            },
+            true,
+            true,
+        ),
+        (
+            None,
+            Some(2),
+            RequestScope::Episode {
+                season: 1,
+                episode: 2,
+            },
+            true,
+            true,
+        ),
+        (
+            Some(2),
+            Some(2),
+            RequestScope::Episode {
+                season: 1,
+                episode: 2,
+            },
+            false,
+            false,
+        ),
+        (
+            Some(1),
+            Some(3),
+            RequestScope::Episode {
+                season: 1,
+                episode: 2,
+            },
+            false,
+            false,
+        ),
+        (
+            Some(1),
+            None,
+            RequestScope::Season { season: 1 },
+            true,
+            false,
+        ),
+        (None, None, RequestScope::Title, true, true),
+        (
+            Some(1),
+            Some(2),
+            RequestScope::AbsoluteEpisode { episode: 2 },
+            true,
+            true,
+        ),
+    ] {
+        let release:IndexedRelease=serde_json::from_value(json!({"title":"Show.1080p","size":1024,"categories":[5000],"passworded":false,"inner_archive":false,"imdb_id":"tt0012345","season":season,"episode":episode})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[5000], None);
+        assess(&mut assessment, &release, Some(&source), &scope);
+        assert_eq!(assessment.eligible, eligible, "{scope:?}");
+        assert_eq!(assessment.review_required, review, "{scope:?}");
+    }
+}
+
+#[test]
+fn translated_titles_and_country_suffixes_identify_a_release() {
+    let check = |entity: &str, title: &str| {
+        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":entity,"id":"12345","locale":"en-US"},"fields":{"title":"The Office","year":1968},"aliases":["Die Nacht der lebenden Toten"],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"season":1})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Title,
+        );
+        assessment.eligible
+    };
+    assert!(check(
+        "movie",
+        "Die.Nacht.der.lebenden.Toten.1968.German.DL.1080p.BluRay.x264-GRP"
+    ));
+    assert!(!check(
+        "movie",
+        "Die.Nacht.der.lebenden.Toten.1990.German.DL.1080p.BluRay.x264-GRP"
+    ));
+    assert!(!check(
+        "movie",
+        "Die.Nacht.1968.German.DL.1080p.BluRay.x264-GRP"
+    ));
+    assert!(check("tv", "The.Office.US.S01E01.1080p.WEB-DL.H.264-GRP"));
+    assert!(check("tv", "Office.S01E01.1080p.WEB-DL.H.264-GRP"));
+    assert!(!check("movie", "The.Office.US.1968.1080p.WEB-DL.H.264-GRP"));
+}

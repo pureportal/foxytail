@@ -1,0 +1,149 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+react {
+    autolinkLibrariesWithApp()
+    debuggableVariants = []
+    def compilerManifest = ["node", "--print", "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir)
+    def compilerPath = compilerManifest.text.trim()
+    if (compilerManifest.waitFor() != 0 || compilerPath.isEmpty()) throw new GradleException("Hermes compiler could not be resolved")
+    def compilerName = System.getProperty("os.name").toLowerCase().contains("windows") ? "hermesc.exe" : "hermesc"
+    hermesCommand = new File(new File(compilerPath).parentFile, "hermesc/%OS-BIN%/${compilerName}").absolutePath
+}
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    inputs.files(fileTree("../../../../packages") {
+        include "*/src/**", "*/package.json"
+        exclude "**/node_modules/**"
+    }).withPropertyName("sharedTypeScript").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(file("../../../../pnpm-lock.yaml"), file("../../../../pnpm-workspace.yaml"))
+        .withPropertyName("workspaceDependencies").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+    namespace "net.foxytail.media"
+    sourceSets.main.assets.srcDir("../../../../docs/licenses")
+    defaultConfig {
+        applicationId "net.foxytail.media"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments class: "net.foxytail.media.ClientStartupTest,net.foxytail.media.CredentialStoreTest"
+    }
+    flavorDimensions "device"
+    productFlavors {
+        phone { dimension "device" }
+        tv { dimension "device"; applicationIdSuffix ".tv" }
+    }
+    signingConfigs {
+        if (System.getenv("ANDROID_KEYSTORE")) {
+            ["ANDROID_STORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"].each { setting ->
+                if (!System.getenv(setting)) throw new GradleException("Missing signing setting: ${setting}")
+            }
+            release {
+                storeFile file(System.getenv("ANDROID_KEYSTORE"))
+                storePassword System.getenv("ANDROID_STORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE")) signingConfig signingConfigs.release
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                maxHeapSize = "1g"
+                if (System.getenv("FOXYTAIL_NATIVE_TEST_TRUSTSTORE")) {
+                    systemProperty "javax.net.ssl.trustStore", System.getenv("FOXYTAIL_NATIVE_TEST_TRUSTSTORE")
+                    systemProperty "javax.net.ssl.trustStorePassword", System.getenv("FOXYTAIL_NATIVE_TEST_TRUST_PASSWORD")
+                    outputs.upToDateWhen { false }
+                }
+                jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED", "--add-opens=java.base/java.security=ALL-UNNAMED", "--add-opens=java.base/java.text=ALL-UNNAMED", "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED", "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"
+            }
+        }
+    }
+}
+abstract class GenerateQualificationTrust extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getCertificateFile()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def certificate = certificateFile.get().asFile.withInputStream {
+            java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it)
+        } as java.security.cert.X509Certificate
+        if (certificate.basicConstraints < 0) throw new GradleException("FOXYTAIL_NATIVE_TEST_CA must contain a CA certificate")
+        def resources = outputDirectory.get().asFile
+        new File(resources, "raw").mkdirs()
+        new File(resources, "xml").mkdirs()
+        new File(resources, "raw/qualification_ca.cer").bytes = certificate.encoded
+        new File(resources, "xml/network_security_config.xml").text = '''<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors><certificates src="system"/></trust-anchors>
+  </base-config>
+  <debug-overrides>
+    <trust-anchors>
+      <certificates src="user"/>
+      <certificates src="@raw/qualification_ca"/>
+    </trust-anchors>
+  </debug-overrides>
+</network-security-config>
+'''
+    }
+}
+
+def qualificationCaPath = providers.environmentVariable("FOXYTAIL_NATIVE_TEST_CA")
+if (qualificationCaPath.isPresent()) {
+    def qualificationCertificate = file(qualificationCaPath.get())
+    if (!qualificationCertificate.isFile()) throw new GradleException("FOXYTAIL_NATIVE_TEST_CA must name a CA certificate")
+    androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+        def generateTrust = tasks.register("generate${variant.name.capitalize()}QualificationTrust", GenerateQualificationTrust) {
+            certificateFile.set(qualificationCertificate)
+            outputDirectory.set(layout.buildDirectory.dir("generated/qualification-trust/${variant.name}"))
+        }
+        variant.sources.res.addGeneratedSourceDirectory(generateTrust) { task -> task.outputDirectory }
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.4")
+    phoneImplementation("androidx.camera:camera-camera2:1.6.2")
+    phoneImplementation("androidx.camera:camera-lifecycle:1.6.2")
+    phoneImplementation("androidx.camera:camera-view:1.6.2")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.0")
+}

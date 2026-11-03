@@ -1,0 +1,1044 @@
+import { AppearanceDialog } from "./AppearanceDialog";
+import { useWindowDimensions } from "react-native";
+import { themeMetrics } from "@foxytail/design";
+import { Text } from "./ThemedText";
+import { useTheme } from "./ThemeProvider";
+import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
+import { Alert, AppState, Image, Platform, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  Api,
+  ApiError,
+  checkServer,
+  savedServers,
+  renameSavedServer,
+  serverConnection,
+  serverConnectionFromQr,
+  pairingChallenge,
+  parseDeviceCredential,
+  type SavedServer,
+  type ServerConnection,
+} from "@foxytail/sdk";
+import type {
+  Identity,
+  Item,
+  PairingChallenge,
+  CollectionChoice,
+  MoviePlaybackInput,
+} from "@foxytail/contracts";
+import Media from "./specs/NativeMedia";
+import { nativeTransport } from "./transport";
+import { Button, Input } from "./controls";
+import { Requests } from "./Requests";
+import { Downloads } from "./Downloads";
+import type { NzbFile } from "./NzbUpload";
+import { Music } from "./Music";
+import { Television } from "./Television";
+import { Collections } from "./Collections";
+import { Movies } from "./Movies";
+import { Library } from "./Library";
+import { MusicQueue, VideoQueue, DevicePairing, message } from "@foxytail/features";
+import { useVideoPlayback } from "./useVideoPlayback";
+import { Connection } from "./Connection";
+import { Credits } from "./Credits";
+import { Navigation, type NativeTab } from "./Navigation";
+import { Settings } from "./Settings";
+
+export function App() {
+  const [appearance, setAppearance] = useState(false);
+  const { width } = useWindowDimensions();
+  const styles = useAppStyles();
+  const { theme } = useTheme();
+  const sidebar = width >= 1000 && theme.layout.navigation === "sidebar";
+  const scope = useRef(0);
+  const [origin, setOrigin] = useState("");
+  const [invitation, setInvitation] = useState<ServerConnection["invitation"]>(undefined);
+  const [serverId, setServerId] = useState("");
+  const [servers, setServers] = useState<SavedServer[]>([]);
+  const [serversLoaded, setServersLoaded] = useState(false);
+  const [serverStoreFailed, setServerStoreFailed] = useState(false);
+  const serverRead = useRef(0);
+  const connectionBusy = useRef(false);
+  const [connecting, setConnecting] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [canScan, setCanScan] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [updatingSession, setUpdatingSession] = useState(false);
+  const [api, setApi] = useState<Api | null>(null);
+  const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
+  const devicePairing = useMemo(() => new DevicePairing(), []);
+  const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [privateLease, setPrivateLease] = useState("");
+  const privacySequence = useRef(0);
+  const privateLeaseRef = useRef("");
+  const privateUnlocked = useRef(false);
+  const activeProfile = useRef<string | null>(null);
+  const [pickedNzb, setPickedNzb] = useState<{
+    file: NzbFile;
+    profile: string;
+    server: string;
+    origin: string;
+    requiresUnlock: boolean;
+  } | null>(null);
+  const [error, setError] = useState("");
+  const [hiding, setHiding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [pin, setPin] = useState("");
+  const playIntent = useRef(0);
+  const [tab, setTab] = useState<NativeTab>("library");
+  const [seriesTarget, setSeriesTarget] = useState<string | null>(null);
+  const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
+  const [movieTarget, setMovieTarget] = useState<string | null>(null);
+  const clearBrowsing = useCallback(() => {
+    setPickedNzb(null);
+    setQuery("");
+    setPin("");
+    setTab("library");
+    setSeriesTarget(null);
+    setReleaseTarget(null);
+    setMovieTarget(null);
+  }, []);
+  const musicClient = useMemo(
+    () => (api && identity ? api.sessionClient() : null),
+    [api, identity?.session_id, identity?.profile_id, identity?.permissions_version],
+  );
+  const musicQueue = useMemo(
+    () => (musicClient ? new MusicQueue(musicClient) : null),
+    [musicClient],
+  );
+  useEffect(() => () => musicClient?.forgetSession(), [musicClient]);
+  const videoQueue = useMemo(
+    () => (api && identity ? new VideoQueue(api) : null),
+    [api, identity?.profile_id, identity?.unlocked],
+  );
+  const run = useCallback(async (work: () => Promise<void>) => {
+    const generation = scope.current;
+    setError("");
+    try {
+      await work();
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        (error.code === "session_changed" ||
+          (error.code === "sign_in_required" && generation !== scope.current))
+      )
+        return;
+      setError(message(error));
+    }
+  }, []);
+  const playbackError = useCallback(
+    (error: unknown) =>
+      setError(error instanceof Error ? error.message : "Playback progress failed"),
+    [],
+  );
+  useEffect(() => {
+    let active = true;
+    void Media.canScanServerCode().then(
+      (available) => {
+        if (active) setCanScan(available);
+      },
+      (error: unknown) => {
+        if (active) setError(message(error));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  const reloadServers = useCallback(async () => {
+    const generation = ++serverRead.current;
+    setServersLoaded(false);
+    try {
+      const saved = savedServers(JSON.parse(await Media.listServers()));
+      if (generation !== serverRead.current) return;
+      setServers(saved);
+      setServerStoreFailed(false);
+      setServersLoaded(true);
+    } catch (error) {
+      if (generation !== serverRead.current) return;
+      setServerStoreFailed(true);
+      setServersLoaded(true);
+      throw error;
+    }
+  }, []);
+  useEffect(() => {
+    void run(reloadServers);
+    return () => {
+      serverRead.current++;
+    };
+  }, [reloadServers, run]);
+  const video = useVideoPlayback(api, identity, playbackError);
+  useEffect(() => {
+    if (!api) return;
+    return api.subscribeSessionInvalidation((reason) => {
+      if (activeProfile.current === null) return;
+      const generation = ++scope.current;
+      playIntent.current++;
+      privateUnlocked.current = false;
+      activeProfile.current = null;
+      clearBrowsing();
+      setIdentity(null);
+      setApi(null);
+      setChallenge(null);
+      setHiding(false);
+      setError(
+        reason === "expired"
+          ? "Session expired. Connect again."
+          : "Session changed. Connect again.",
+      );
+      const clearing = Media.setProtectedScope(false, 0, privateLeaseRef.current);
+      privateLeaseRef.current = "";
+      setPrivateLease("");
+      void Promise.all([clearing, Media.stop(), Media.forgetCredential(serverId)]).catch(
+        (error) => {
+          if (generation === scope.current) setError(message(error));
+        },
+      );
+    });
+  }, [api, serverId, clearBrowsing]);
+  useEffect(() => {
+    if (!api || !identity) return;
+    let disposed = false;
+    let checking = false;
+    const check = () => {
+      if (disposed || checking || AppState.currentState !== "active") return;
+      checking = true;
+      void api
+        .verifySession()
+        .catch((error) => {
+          if (
+            !disposed &&
+            !(
+              error instanceof ApiError &&
+              (error.code === "session_changed" || error.code === "sign_in_required")
+            )
+          )
+            setError(message(error));
+        })
+        .finally(() => {
+          checking = false;
+        });
+    };
+    check();
+    const timer = setInterval(check, 15000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") check();
+    });
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [api, identity?.session_id]);
+  useEffect(() => {
+    setPickedNzb(null);
+  }, [api, identity?.profile_id]);
+  useEffect(() => {
+    setSeriesTarget(null);
+    setReleaseTarget(null);
+    setMovieTarget(null);
+  }, [api, identity?.profile_id, identity?.unlocked]);
+  useEffect(() => {
+    return () => videoQueue?.clear();
+  }, [videoQueue]);
+  useEffect(() => {
+    if (videoQueue) void run(() => videoQueue.restore());
+  }, [videoQueue, video?.playback.session_id, run]);
+  const acceptIdentity = useCallback(
+    async (restored: Identity, generation: number, client: Api) => {
+      if (generation !== scope.current) return false;
+      if (restored.unlocked) {
+        const lease = `${restored.session_id}:${++privacySequence.current}`;
+        privateLeaseRef.current = lease;
+        await Media.setProtectedScope(true, client.unlockRemainingMillis(), lease);
+        if (generation !== scope.current) return false;
+        setPrivateLease(lease);
+      }
+      privateUnlocked.current = restored.unlocked;
+      activeProfile.current = restored.profile_id;
+      setIdentity(restored);
+      return true;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!identity?.unlocked)
+      void Media.setProtectedScope(false, 0, privateLease).catch(playbackError);
+  }, [identity?.unlocked, privateLease, playbackError]);
+  useEffect(() => {
+    if (!api || !challenge) return;
+    const generation = scope.current;
+    devicePairing.start(
+      api,
+      challenge,
+      async (authorization, beginSave) => {
+        const prepared = await Media.prepareCredential(
+          authorization.serverId,
+          api.origin,
+          authorization.token,
+        );
+        const credential = parseDeviceCredential(prepared, authorization.serverId);
+        const restored = await api.useDeviceSession(credential.access_token);
+        if (generation !== scope.current || !beginSave()) return;
+        connectionBusy.current = true;
+        setConnecting(true);
+        try {
+          await Media.saveCredential(authorization.serverId, api.origin, authorization.token);
+          if (!(await acceptIdentity(restored, generation, api))) return;
+          setChallenge(null);
+        } finally {
+          connectionBusy.current = false;
+          setConnecting(false);
+        }
+      },
+      () => generation === scope.current,
+    );
+    return () => devicePairing.clear();
+  }, [api, challenge, devicePairing, acceptIdentity]);
+  useEffect(() => {
+    if (
+      !challenge ||
+      !["denied", "expired", "failed", "cancelled"].includes(pairingState.phase) ||
+      pairingState.error === null
+    )
+      return;
+    setError(message(pairingState.error));
+    setChallenge(null);
+  }, [challenge, pairingState]);
+  const hide = useCallback(async () => {
+    const generation = ++scope.current;
+    privateUnlocked.current = false;
+    setPickedNzb(null);
+    setHiding(true);
+    playIntent.current++;
+    const stopping = Media.setProtectedScope(false, 0, privateLease);
+    setPin("");
+    setQuery("");
+    setIdentity((value) => value && { ...value, unlocked: false, unlocked_until: null });
+    if (!api) {
+      await stopping;
+      setHiding(false);
+      return;
+    }
+    try {
+      await api.lockProtected();
+    } finally {
+      await stopping;
+    }
+    const restored = await api.restore();
+    if (generation === scope.current) {
+      activeProfile.current = restored.profile_id;
+      setIdentity(restored);
+      setHiding(false);
+    }
+  }, [api, privateLease]);
+  async function updateSession(work: (client: Api) => Promise<Identity>) {
+    if (!api || !identity || connectionBusy.current) return;
+    const expected = identity;
+    connectionBusy.current = true;
+    setUpdatingSession(true);
+    try {
+      await hide();
+      if (
+        api.identity?.session_id !== expected.session_id ||
+        activeProfile.current !== expected.profile_id
+      )
+        return;
+      const generation = ++scope.current;
+      playIntent.current++;
+      clearBrowsing();
+      await Media.stop();
+      if (generation !== scope.current) return;
+      const restored = await work(api);
+      await acceptIdentity(restored, generation, api);
+    } finally {
+      connectionBusy.current = false;
+      setUpdatingSession(false);
+    }
+  }
+  useEffect(() => {
+    if (!identity?.unlocked || !api) return;
+    const timer = setTimeout(() => void run(hide), api.unlockRemainingMillis());
+    return () => clearTimeout(timer);
+  }, [identity, api, hide, run]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", () => {
+      if (privateUnlocked.current && api)
+        void run(async () => {
+          if (await Media.playbackForeground()) return;
+          await hide();
+        });
+    });
+    return () => subscription.remove();
+  }, [api, identity, hide, run]);
+  async function chooseNzb() {
+    if (!api || !identity) return;
+    const profile = identity.profile_id;
+    const requiresUnlock = identity.unlocked;
+    if (requiresUnlock) await hide();
+    if (activeProfile.current !== profile) return;
+    const generation = scope.current;
+    const result = await Media.selectNzb();
+    if (!result || generation !== scope.current || activeProfile.current !== profile) return;
+    const file: unknown = JSON.parse(result);
+    if (
+      typeof file !== "object" ||
+      file === null ||
+      !("name" in file) ||
+      !("nzb" in file) ||
+      typeof file.name !== "string" ||
+      typeof file.nzb !== "string"
+    )
+      throw new ApiError("invalid_nzb_document", 400);
+    setPickedNzb({
+      file: { name: file.name, nzb: file.nzb },
+      profile,
+      server: serverId,
+      origin,
+      requiresUnlock,
+    });
+  }
+  function changeOrigin(value: string) {
+    if (connectionBusy.current || challenge) return;
+    scope.current++;
+    clearBrowsing();
+    api?.forgetSession();
+    setApi(null);
+    setChallenge(null);
+    setInvitation(undefined);
+    setOrigin(value);
+  }
+  async function scanServerCode() {
+    if (connectionBusy.current || !serversLoaded || serverStoreFailed) return;
+    const generation = scope.current;
+    connectionBusy.current = true;
+    setScanning(true);
+    let candidate: ServerConnection | null = null;
+    try {
+      const value = await Media.scanServerCode();
+      if (value !== null && generation === scope.current) candidate = serverConnectionFromQr(value);
+    } catch (error) {
+      if (generation === scope.current) throw error;
+    } finally {
+      connectionBusy.current = false;
+      setScanning(false);
+    }
+    if (candidate !== null && generation === scope.current) {
+      changeOrigin(candidate.origin);
+      setInvitation(candidate.invitation);
+    }
+  }
+  async function connect(target: string, expected?: string) {
+    if (connectionBusy.current || signingOut) return;
+    if (!serversLoaded || serverStoreFailed)
+      throw new Error("Read or reset saved servers before connecting.");
+    connectionBusy.current = true;
+    setConnecting(true);
+    try {
+      if (challenge) await retirePendingPairing();
+    } catch (error) {
+      connectionBusy.current = false;
+      setConnecting(false);
+      throw error;
+    }
+    const generation = ++scope.current;
+    privateUnlocked.current = false;
+    activeProfile.current = null;
+    clearBrowsing();
+    setChallenge(null);
+    api?.forgetSession();
+    try {
+      await Media.disconnect();
+      const candidate = serverConnection(target);
+      const proposed =
+        candidate.invitation ?? (candidate.origin === origin ? invitation : undefined);
+      const url = candidate.origin;
+      const known = servers.find((server) => server.origin === url);
+      const server = await checkServer(url, nativeTransport);
+      if (generation !== scope.current) return;
+      if (
+        (known && known.server_id !== server.server_id) ||
+        (proposed && proposed.serverId !== server.server_id)
+      )
+        throw new Error(
+          "Server identity changed. Forget the saved server before connecting again.",
+        );
+      if (expected && expected !== server.server_id)
+        throw new Error(
+          "Server identity does not match the discovered server. Search again or enter its URL.",
+        );
+      if (!known && servers.length >= 64)
+        throw new Error("Forget a saved server before adding another address.");
+      await Media.rememberServer(server.server_id, url, server.name);
+      await reloadServers();
+      if (generation !== scope.current) return;
+      setServerId(server.server_id);
+      setOrigin(url);
+      playIntent.current++;
+      await Media.stop();
+      setIdentity(null);
+      const storedCredential = await Media.readCredential(server.server_id, url);
+      const saved = proposed ? null : storedCredential;
+      if (generation !== scope.current) return;
+      let connected = new Api(url, null, nativeTransport);
+      setApi(connected);
+      if (saved) {
+        try {
+          const restored = await connected.useDeviceSession(
+            parseDeviceCredential(saved, server.server_id).access_token,
+          );
+          await acceptIdentity(restored, generation, connected);
+          return;
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          connected.forgetSession();
+          await Media.forgetCredential(server.server_id);
+          await Media.readCredential(server.server_id, url);
+          connected = new Api(url, null, nativeTransport);
+          setApi(connected);
+        }
+      }
+      const nextChallenge = await connected.request<PairingChallenge>(
+        proposed ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
+        "POST",
+        {
+          device_name: Platform.isTV ? "Android TV" : "Android",
+          ...(proposed ? { invitation_code: proposed.code, server_id: proposed.serverId } : {}),
+        },
+      );
+      const validated = pairingChallenge(nextChallenge, server.server_id);
+      if (generation === scope.current) {
+        setInvitation(undefined);
+        setChallenge(validated);
+      }
+    } finally {
+      connectionBusy.current = false;
+      setConnecting(false);
+    }
+  }
+  async function renameServer(server: SavedServer, name: string) {
+    if (connectionBusy.current || signingOut) return;
+    const updated = renameSavedServer(servers, server, name);
+    const renamed = updated.find((entry) => entry.origin === server.origin)!;
+    connectionBusy.current = true;
+    setConnecting(true);
+    try {
+      await Media.renameServer(renamed.server_id, renamed.origin, renamed.name);
+      await reloadServers();
+    } finally {
+      connectionBusy.current = false;
+      setConnecting(false);
+    }
+  }
+  async function retirePendingPairing() {
+    const generation = ++scope.current;
+    api?.forgetSession();
+    await devicePairing.cancel();
+    if (generation !== scope.current) return;
+    await Media.disconnect();
+    if (generation !== scope.current) return;
+    setChallenge(null);
+  }
+  async function cancelPairing() {
+    if (connectionBusy.current) return;
+    connectionBusy.current = true;
+    setConnecting(true);
+    try {
+      await retirePendingPairing();
+    } finally {
+      connectionBusy.current = false;
+      setConnecting(false);
+    }
+  }
+  function forgetServer(server: SavedServer) {
+    Alert.alert(
+      "Forget server?",
+      `Remove saved addresses and credentials for ${server.name} from this device?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Forget server",
+          style: "destructive",
+          onPress: () =>
+            void run(async () => {
+              if (connectionBusy.current) return;
+              connectionBusy.current = true;
+              setConnecting(true);
+              try {
+                if (server.server_id === serverId) {
+                  if (challenge) await retirePendingPairing();
+                  scope.current++;
+                  clearBrowsing();
+                  setChallenge(null);
+                  api?.forgetSession();
+                  setApi(null);
+                }
+                await Media.forgetServer(server.server_id);
+                await reloadServers();
+              } finally {
+                connectionBusy.current = false;
+                setConnecting(false);
+              }
+            }),
+        },
+      ],
+    );
+  }
+  function resetServers() {
+    Alert.alert(
+      "Reset saved servers?",
+      "Remove saved addresses and credentials from this device?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Reset saved servers",
+          style: "destructive",
+          onPress: () =>
+            void run(async () => {
+              if (connectionBusy.current) return;
+              connectionBusy.current = true;
+              setConnecting(true);
+              try {
+                if (challenge) await retirePendingPairing();
+                scope.current++;
+                clearBrowsing();
+                setChallenge(null);
+                api?.forgetSession();
+                setApi(null);
+                await Media.resetServers();
+                await reloadServers();
+              } finally {
+                connectionBusy.current = false;
+                setConnecting(false);
+              }
+            }),
+        },
+      ],
+    );
+  }
+  async function startMusic(items?: string[], position = 0) {
+    if (!api || !identity || !musicQueue) return;
+    const generation = scope.current;
+    const intent = ++playIntent.current;
+    await Media.stop();
+    if (generation !== scope.current || intent !== playIntent.current) return;
+    await musicQueue.restore();
+    if (items) await musicQueue.replace(items, position);
+    if (generation !== scope.current || intent !== playIntent.current) return;
+    await Media.startMusicQueue(
+      origin,
+      identity.profile_id,
+      identity.session_id,
+      identity.permissions_version,
+      items === undefined,
+    );
+  }
+  async function play(item: Item) {
+    if (item.kind === "music") {
+      await startMusic([item.id]);
+      return;
+    }
+    if (!identity) return;
+    const generation = scope.current;
+    const intent = ++playIntent.current;
+    await Media.stop();
+    if (generation !== scope.current || intent !== playIntent.current) return;
+    await Media.startVideo(
+      origin,
+      identity.profile_id,
+      identity.session_id,
+      identity.permissions_version,
+      item.id,
+    );
+  }
+  async function playSeries(series?: string) {
+    if (!identity || !videoQueue) return;
+    const generation = scope.current;
+    const intent = ++playIntent.current;
+    await Media.stop();
+    if (generation !== scope.current || intent !== playIntent.current) return;
+    try {
+      await Media.startVideoQueue(
+        origin,
+        identity.profile_id,
+        identity.session_id,
+        identity.permissions_version,
+        series ?? null,
+      );
+    } finally {
+      if (generation === scope.current && intent === playIntent.current) await videoQueue.restore();
+    }
+  }
+  async function playMovie(movie: string, input: Omit<MoviePlaybackInput, "capabilities">) {
+    if (!identity) return;
+    const generation = scope.current;
+    const intent = ++playIntent.current;
+    await Media.stop();
+    if (generation !== scope.current || intent !== playIntent.current) return;
+    await Media.startMovie(
+      origin,
+      identity.profile_id,
+      identity.session_id,
+      identity.permissions_version,
+      movie,
+      input.edition_id ?? null,
+      input.file_id ?? null,
+      input.expected_fingerprint ?? null,
+      input.resume ?? true,
+      input.start_at ?? null,
+    );
+  }
+  async function openSaved(choice: CollectionChoice) {
+    if (!api) return;
+    const generation = scope.current;
+    if (choice.target.type === "item") {
+      const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(choice.target.id)}`);
+      if (generation === scope.current) await play(item);
+    } else if (choice.target.type === "series") {
+      setSeriesTarget(choice.target.id);
+      setTab("series");
+    } else if (choice.target.type === "movie") {
+      setMovieTarget(choice.target.id);
+      setTab("movies");
+    } else {
+      setReleaseTarget(choice.target.id);
+      setTab("music");
+    }
+  }
+  async function switchServer() {
+    const generation = ++scope.current;
+    const previous = api;
+    const unlocked = identity?.unlocked;
+    privateUnlocked.current = false;
+    activeProfile.current = null;
+    clearBrowsing();
+    playIntent.current++;
+    const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
+    setIdentity(null);
+    setApi(null);
+    setChallenge(null);
+    try {
+      if (previous && unlocked) await previous.lockProtected();
+    } catch (error) {
+      if (generation === scope.current) throw error;
+    } finally {
+      previous?.forgetSession();
+      await stopping;
+      if (generation === scope.current) await Media.disconnect();
+      if (generation === scope.current) setHiding(false);
+    }
+  }
+  async function signOut() {
+    const generation = ++scope.current;
+    setSigningOut(true);
+    privateUnlocked.current = false;
+    activeProfile.current = null;
+    clearBrowsing();
+    playIntent.current++;
+    const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
+    setIdentity(null);
+    setChallenge(null);
+    try {
+      await api?.signOut();
+    } finally {
+      try {
+        if (generation === scope.current) await Media.forgetCredential(serverId);
+      } finally {
+        try {
+          await stopping;
+        } finally {
+          setHiding(false);
+          setSigningOut(false);
+        }
+      }
+    }
+  }
+  const scopedNzb =
+    pickedNzb?.profile === identity?.profile_id &&
+    pickedNzb?.server === serverId &&
+    pickedNzb?.origin === origin
+      ? pickedNzb
+      : null;
+  const pendingNzbUnlock = !!(scopedNzb?.requiresUnlock && !identity?.unlocked);
+  if (updatingSession)
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text accessibilityRole="progressbar" style={styles.title}>
+          Updating session…
+        </Text>
+      </SafeAreaView>
+    );
+  if (signingOut)
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.title}>Signing out…</Text>
+      </SafeAreaView>
+    );
+  if (hiding)
+    return (
+      <SafeAreaView style={styles.container}>
+        {error !== "" && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        )}
+        <Button title="Retry hide" action={() => void run(hide)} />
+        <Button title="Sign out" action={() => void run(signOut)} />
+      </SafeAreaView>
+    );
+  return (
+    <SafeAreaView style={styles.container}>
+      {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
+      {!identity && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 8,
+            marginBottom: 16,
+          }}
+        >
+          <Image
+            source={require("./assets/foxytail.png")}
+            accessibilityLabel="Foxytail"
+            accessible={!Platform.isTV}
+            style={{
+              width: 160,
+              height: 40,
+              tintColor: theme.mode === "light" ? theme.colors.text : undefined,
+            }}
+            resizeMode="contain"
+          />
+          <Button title="Appearance" action={() => setAppearance(true)} />
+        </View>
+      )}
+      {error !== "" && (!challenge || pairingState.error === null) && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
+      {!identity ? (
+        <Connection
+          origin={origin}
+          changeOrigin={changeOrigin}
+          challenge={challenge}
+          pairing={pairingState}
+          retryPairing={() => void devicePairing.retry()}
+          cancelPairing={() => void run(cancelPairing)}
+          servers={servers}
+          loaded={serversLoaded}
+          failed={serverStoreFailed}
+          busy={connecting || scanning || ["saving", "cancelling"].includes(pairingState.phase)}
+          canScan={canScan}
+          scan={() => void run(scanServerCode)}
+          run={run}
+          connect={(url, expected) => void run(() => connect(url, expected))}
+          forget={forgetServer}
+          rename={renameServer}
+          reset={resetServers}
+          reload={() => void run(reloadServers)}
+        />
+      ) : (
+        <View
+          style={{
+            flex: 1,
+            minHeight: 0,
+            flexDirection: sidebar ? "row" : "column",
+            gap: themeMetrics(theme).gap,
+          }}
+        >
+          <Navigation
+            sidebar={sidebar}
+            tab={tab}
+            admin={identity.admin}
+            switchServer={() => void run(switchServer)}
+            signOut={() => void run(signOut)}
+            select={(value) => {
+              setSeriesTarget(null);
+              setReleaseTarget(null);
+              setMovieTarget(null);
+              setTab(value);
+            }}
+          />
+          <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+            {tab === "library" && (
+              <Input
+                style={styles.input}
+                value={query}
+                onChangeText={setQuery}
+                accessibilityLabel="Search"
+                placeholder="Search"
+                placeholderTextColor={theme.colors.muted}
+              />
+            )}
+            <View style={styles.row}>
+              {identity.adult &&
+                (identity.unlocked ? (
+                  <Button title="Hide protected libraries" action={() => void run(hide)} />
+                ) : (
+                  <>
+                    <Input
+                      style={[styles.input, { flex: 1, minWidth: 100, maxWidth: 200 }]}
+                      value={pin}
+                      onChangeText={setPin}
+                      secureTextEntry
+                      maxLength={128}
+                      accessibilityLabel="PIN"
+                      placeholder="PIN"
+                      placeholderTextColor={theme.colors.muted}
+                    />
+                    <Button
+                      title="Unlock"
+                      action={() =>
+                        void run(async () => {
+                          const generation = scope.current;
+                          await api!.request("/api/v1/protected/unlock", "POST", { pin });
+                          const restored = await api!.restore();
+                          setPin("");
+                          await acceptIdentity(restored, generation, api!);
+                        })
+                      }
+                    />
+                  </>
+                ))}
+              <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+            </View>
+            {tab === "library" && (
+              <Library
+                admin={identity.admin}
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                query={query}
+                run={run}
+                play={play}
+              />
+            )}
+            {tab === "requests" && (
+              <Requests
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                identity={identity}
+                run={run}
+                play={play}
+              />
+            )}
+            {tab === "downloads" && identity.admin && (
+              <Downloads
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                run={run}
+                selection={{
+                  file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
+                  pendingUnlock: pendingNzbUnlock,
+                  choose: chooseNzb,
+                  unlocked: identity.unlocked,
+                  clear: (file) =>
+                    setPickedNzb((current) => (current?.file === file ? null : current)),
+                }}
+              />
+            )}
+            {tab === "movies" && (
+              <Movies
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                admin={identity.admin}
+                run={run}
+                play={playMovie}
+                initialMovie={movieTarget}
+              />
+            )}
+            {tab === "series" && (
+              <Television
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                admin={identity.admin}
+                run={run}
+                play={play}
+                queue={videoQueue!}
+                playNext={playSeries}
+                initialSeries={seriesTarget}
+              />
+            )}
+            {tab === "music" && (
+              <Music
+                admin={identity.admin}
+                key={identity.profile_id}
+                api={api!}
+                run={run}
+                play={startMusic}
+                queue={musicQueue!}
+                initialRelease={releaseTarget}
+              />
+            )}
+            {tab === "collections" && (
+              <Collections
+                key={`${identity.profile_id}:${identity.unlocked}`}
+                api={api!}
+                run={run}
+                open={openSaved}
+              />
+            )}
+            {tab === "settings" && (
+              <Settings
+                key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}`}
+                api={api!}
+                identity={identity}
+                run={run}
+                activateProfile={(id) => updateSession((client) => client.activateProfile(id))}
+                savePin={(pin, password) =>
+                  updateSession(async (client) => {
+                    await client.request("/api/v1/protected/pin", "PUT", { pin, password });
+                    return client.restore();
+                  })
+                }
+              />
+            )}
+            {video && (
+              <View style={styles.row}>
+                <Button
+                  title="Open player"
+                  action={() => void run(() => Media.showVideo(video.id))}
+                />
+                <Button
+                  title="Stop video"
+                  action={() => void run(() => Media.stopPlayback(video.id))}
+                />
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+function useAppStyles() {
+  const { theme } = useTheme();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        container: {
+          flex: 1,
+          backgroundColor: theme.colors.background,
+          padding: themeMetrics(theme).padding,
+        },
+        heading: { color: theme.colors.accent, fontSize: 30, marginBottom: 20 },
+        form: { gap: 16 },
+        input: {
+          color: theme.colors.text,
+          backgroundColor: theme.colors.raised,
+          padding: 12,
+          borderRadius: themeMetrics(theme).radius,
+          minWidth: 200,
+          marginVertical: 8,
+        },
+        code: { color: theme.colors.text, fontSize: 42, letterSpacing: 8 },
+        row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+        title: { color: theme.colors.text, fontSize: 22 },
+        error: { color: theme.colors.danger, padding: 10 },
+      }),
+    [theme],
+  );
+}

@@ -1,0 +1,21 @@
+{
+  "recordedAt": "2026-10-17T00:00:00.562Z",
+  "scope": "One passed installed phone season import in a failed six-case command",
+  "schema": "e2e_330c8271cb1750f6",
+  "artifacts": {
+    "phone.apk": "b0dd77b89b18de6787c51c8b41e7b7199cef55d205b84b03477fa6c29339af4d",
+    "phone-test.apk": "4d3f6d896de4d4461d3c2baee26f3457872820bdbf3ee23e819462668a05e8dc"
+  },
+  "checks": [
+    "Explicit season and combined episodes",
+    "Android Back and confirmation reset",
+    "Exact accepted import manifest",
+    "Preserved source and imported SHA-256",
+    "Preserved caption bytes and destination containment"
+  ],
+  "wholeCommandPassed": false,
+  "qualifiesSavedServerReconnection": false,
+  "qualifiesPhysicalPlayback": false,
+  "artifactDirectory": "test-results/qualification/native-import-series-20261017",
+  "productionReleaseQualified": false
+}

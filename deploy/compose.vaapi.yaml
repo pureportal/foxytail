@@ -1,0 +1,5 @@
+services:
+  worker:
+    devices: [/dev/dri/renderD128:/dev/dri/renderD128]
+    group_add: ["${MEDIA_RENDER_GID:?Set the render device group ID}"]
+    environment: {MEDIA_HW_ENCODER: h264_vaapi}

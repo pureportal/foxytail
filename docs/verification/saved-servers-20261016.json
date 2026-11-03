@@ -1,0 +1,278 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T16:55:47.289Z",
+  "status": "verified_increment",
+  "scope": "Native saved server/address persistence and identity-bound separate credentials; certificate/identity rejection, offline restoration, forgetting/resetting; SDK role/protected-relock invalidation and actual server PIN-reset cleanup; native schedule editor with visible controls, Back navigation and saved preferences",
+  "sourceTreeSha256": "f3fb38db431991106cc99b6351d1643dc07410fdde9ef84e857d2e27d81952e8",
+  "sourceFiles": 562,
+  "archivedSource": "test-results/qualification/saved-servers-20261016/source",
+  "verified": {
+    "suppliedDevelopmentServices": true,
+    "appliedMigrationsWithMatchingChecksums": 36,
+    "javascriptBehaviorTests": 115,
+    "dependencyRegressions": 1,
+    "types": true,
+    "warningFreeJavascriptLint": true,
+    "formatting": true,
+    "generatedApi": true,
+    "playwrightWorkflows": 46,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0,
+    "androidTests": {
+      "phone": {
+        "tests": 54,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 54,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "androidReleaseLint": [
+      "phone",
+      "tv"
+    ],
+    "androidBuilds": [
+      "debug",
+      "instrumentation",
+      "unsigned release"
+    ],
+    "nativeScheduleEditor": true,
+    "installedServerConnections": {
+      "recordedAt": "2026-10-16T16:50:50.259Z",
+      "schema": "e2e_75c0ca711e088095",
+      "secondarySchema": "e2e_b0ab5cb396286581",
+      "primaryId": "8cc1baeb-eefc-49a2-9b20-480ba12b0c38",
+      "secondaryId": "5dc6ceee-4a7d-4abb-ad25-6fa53e3aae60",
+      "trustedTls": true,
+      "originIsolatedCredentials": true,
+      "actualCertificateHostnameRejection": true,
+      "administrationConsent": false,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "95aeb252bd5963309a0a37d7f7b6a32d430050c18e35e9af886f859c983b5fb6",
+        "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "64fca5f0ccfa8625fca44e5e167c52a0ea00146c1246b60f2e11ed9ecaee889a",
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "7ef91feabf832c896b5f2bf24f6d431355bacc4f638ecbcc7dfc216f0f380162",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "20bd1ec32c2e10ba1aa92a244a61aba7669eee53d28cfe3d94fb1dfdd3b28eba"
+      },
+      "results": [
+        {
+          "flavor": "phone",
+          "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+          "elapsedMillis": 47712
+        },
+        {
+          "flavor": "phone",
+          "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+          "elapsedMillis": 14914
+        },
+        {
+          "flavor": "phone",
+          "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+          "elapsedMillis": 24300
+        },
+        {
+          "flavor": "phone",
+          "method": "corruptSavedAddressesRequireAnExplicitReset",
+          "elapsedMillis": 12643
+        },
+        {
+          "flavor": "tv",
+          "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+          "elapsedMillis": 48523
+        },
+        {
+          "flavor": "tv",
+          "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+          "elapsedMillis": 15111
+        },
+        {
+          "flavor": "tv",
+          "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+          "elapsedMillis": 32075
+        },
+        {
+          "flavor": "tv",
+          "method": "corruptSavedAddressesRequireAnExplicitReset",
+          "elapsedMillis": 11483
+        }
+      ],
+      "qualifiesTvRemoteInput": false,
+      "qualifiesPhysicalNetworkMatrix": false
+    },
+    "installedSessionChanges": {
+      "recordedAt": "2026-10-16T16:55:40.246Z",
+      "schema": "e2e_2e4f94f7b17efd34",
+      "serial": "emulator-5584",
+      "trustedTls": true,
+      "administrationConsent": false,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "95aeb252bd5963309a0a37d7f7b6a32d430050c18e35e9af886f859c983b5fb6",
+        "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "64fca5f0ccfa8625fca44e5e167c52a0ea00146c1246b60f2e11ed9ecaee889a",
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "7ef91feabf832c896b5f2bf24f6d431355bacc4f638ecbcc7dfc216f0f380162",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "20bd1ec32c2e10ba1aa92a244a61aba7669eee53d28cfe3d94fb1dfdd3b28eba"
+      },
+      "results": [
+        {
+          "flavor": "phone",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 47897
+        },
+        {
+          "flavor": "phone",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 31336
+        },
+        {
+          "flavor": "phone",
+          "method": "pinResetClearsAnIdleProtectedViewWithoutServerRevocation",
+          "actualServerRevocation": false,
+          "actualPinReset": true,
+          "elapsedMillis": 47225
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 32911
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 46532
+        },
+        {
+          "flavor": "tv",
+          "method": "pinResetClearsAnIdleProtectedViewWithoutServerRevocation",
+          "actualServerRevocation": false,
+          "actualPinReset": true,
+          "elapsedMillis": 46226
+        }
+      ],
+      "qualifiesPhysicalPlayback": false,
+      "qualifiesTvRemoteInput": false
+    },
+    "installedAcquisition": {
+      "tests": 16,
+      "schema": "e2e_935bb1e83a49a9a6",
+      "scope": "full",
+      "trustedTls": true,
+      "administrationConsent": true,
+      "results": [
+        {
+          "flavor": "phone",
+          "releaseReview": true,
+          "schedulePreferences": true,
+          "actualNntp": true,
+          "importedSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+          "confirmedImport": true,
+          "importedNativePlayback": true,
+          "documentPickerCancellation": true,
+          "documentUpload": true,
+          "realDownloaderControls": true,
+          "privatePickerRelock": true,
+          "explicitPrivateUpload": true,
+          "hiddenPrivateDownload": true
+        },
+        {
+          "flavor": "tv",
+          "releaseReview": true,
+          "schedulePreferences": true,
+          "actualNntp": true,
+          "importedSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+          "confirmedImport": true,
+          "importedNativePlayback": true,
+          "documentPickerCancellation": true,
+          "documentUpload": true,
+          "realDownloaderControls": true,
+          "privatePickerRelock": true,
+          "explicitPrivateUpload": true,
+          "hiddenPrivateDownload": true
+        }
+      ]
+    },
+    "installedEnvironment": {
+      "deviceClass": "phone emulator",
+      "api": 36,
+      "architecture": "x86_64",
+      "memoryMiB": 4096,
+      "gpu": "host",
+      "separateUserdataClone": true
+    },
+    "windowsUnsignedInstallers": [
+      "NSIS",
+      "MSI"
+    ],
+    "webContainer": {
+      "imageId": "sha256:6bb92eb3f667a371a3f40b12a659cf7b3ca52e1c09f3b75d9972119447c0d0a5",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "67baec57b30caf18b0c6c8e8a68c110846d3d3d05f40a3bc72dcf293405d223e",
+      "assets": {
+        "/assets/index-Bf4ZXKV1.js": "f1d6e00c6c4d74fc5435e96a9652057783e081f972c2d59d2d349faaee2890fd",
+        "/assets/index-B1oPNcj-.css": "b7a685d987d54f4206ad7ba4c3da41e043a96c9ab90c1e4331e6ad73c55e16a5"
+      },
+      "securityHeaders": true
+    },
+    "artifacts": {
+      "test-results/qualification/saved-servers-20261016/app-phone-debug.apk": {
+        "sha256": "95aeb252bd5963309a0a37d7f7b6a32d430050c18e35e9af886f859c983b5fb6",
+        "bytes": 78036644
+      },
+      "test-results/qualification/saved-servers-20261016/app-phone-debug-androidTest.apk": {
+        "sha256": "64fca5f0ccfa8625fca44e5e167c52a0ea00146c1246b60f2e11ed9ecaee889a",
+        "bytes": 594619
+      },
+      "test-results/qualification/saved-servers-20261016/app-tv-debug.apk": {
+        "sha256": "7ef91feabf832c896b5f2bf24f6d431355bacc4f638ecbcc7dfc216f0f380162",
+        "bytes": 76635563
+      },
+      "test-results/qualification/saved-servers-20261016/app-tv-debug-androidTest.apk": {
+        "sha256": "20bd1ec32c2e10ba1aa92a244a61aba7669eee53d28cfe3d94fb1dfdd3b28eba",
+        "bytes": 594612
+      },
+      "test-results/qualification/saved-servers-20261016/app-phone-release-unsigned.apk": {
+        "sha256": "b761cea1350e9e314423dd7be85d87051255ea13611d2f73ab2c40ef96da0f7e",
+        "bytes": 30378816
+      },
+      "test-results/qualification/saved-servers-20261016/app-tv-release-unsigned.apk": {
+        "sha256": "1f6b3615432601daffdd755ca8716ed7322ad7acf833552ee6f3ae2398b8f04d",
+        "bytes": 30379652
+      },
+      "test-results/qualification/saved-servers-20261016/Foxytail_0.1.0_x64-setup.exe": {
+        "sha256": "5a57c693813019d3f8551ea0c2b9dfa805b4b9f83b50614e63774ae3331c104f",
+        "bytes": 4012005
+      },
+      "test-results/qualification/saved-servers-20261016/Foxytail_0.1.0_x64_en-US.msi": {
+        "sha256": "e3382585ecf5fdc775a66c4010817532ddff01b010024a0eb5d82f0cbb6f6e97",
+        "bytes": 5332992
+      }
+    }
+  },
+  "earlierQualification": {
+    "nativeMusic": "native-music-windowing-20261016.json",
+    "sameMainApksAsCurrent": false,
+    "backendSourceChanged": false,
+    "backendEvidence": "download-submissions-20261016.json",
+    "windowsRustSourceChanged": false,
+    "windowsBoundaryEvidence": "native-acquisition-20261016.json"
+  },
+  "limitations": [
+    "Grant removal does not yet invalidate idle client views",
+    "No TV remote or physical network/device qualification",
+    "No actual installed Windows player, signing, license audit, full recovery or performance qualification",
+    "Remaining documented domain, provider, native, security and offline requirements"
+  ],
+  "productionReleaseQualified": false
+}

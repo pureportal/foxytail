@@ -1,0 +1,15 @@
+diff --git a/lib/parse.js b/lib/parse.js
+index 09c4098..7b3adba 100644
+--- a/lib/parse.js
++++ b/lib/parse.js
+@@ -66,6 +66,10 @@ const parse = (input, options = {}) => {
+       return;
+     }
+ 
++    if (stack.length > 128) {
++      throw new SyntaxError('Pattern nesting exceeds the safe depth limit');
++    }
++
+     block.nodes.push(node);
+     node.parent = block;
+     node.prev = prev;

@@ -1,0 +1,32 @@
+use sqlx::PgPool;
+use uuid::Uuid;
+
+pub(crate) async fn migrate(db: &PgPool, schema: &str) -> anyhow::Result<()> {
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname=$1)")
+            .bind(schema)
+            .fetch_one(db)
+            .await?;
+    if !exists {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE SCHEMA IF NOT EXISTS {schema}"
+        )))
+        .execute(db)
+        .await?;
+    }
+    sqlx::migrate!("./migrations").run(db).await?;
+    sqlx::query("INSERT INTO installation(id,server_id) VALUES(true,$1) ON CONFLICT DO NOTHING")
+        .bind(Uuid::new_v4())
+        .execute(db)
+        .await?;
+    let statements: Vec<String> = sqlx::query_scalar("SELECT DISTINCT format('REVOKE INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER ON TABLE %I.%I FROM %s',n.nspname,c.relname,CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)) END) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE n.nspname=$1 AND c.relname IN ('installation','_sqlx_migrations') AND a.grantee<>c.relowner AND a.privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER') ORDER BY 1")
+        .bind(schema)
+        .fetch_all(db)
+        .await?;
+    for statement in statements {
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}

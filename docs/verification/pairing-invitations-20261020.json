@@ -1,0 +1,294 @@
+{
+  "recordedAt": "2026-10-19T22:17:55.110Z",
+  "scope": "Session-bound single-use invitation creation, explicit device approval, client connection and credential restoration",
+  "completeSpecification": false,
+  "services": "Supplied PostgreSQL and Redis, temporary accounts and isolated test schemas; the development schema migrated without changing existing account passwords",
+  "migrations": {
+    "sourceCount": 58,
+    "appliedAndChecksumMatched": 58,
+    "newMigration": 58
+  },
+  "verification": {
+    "liveRust": {
+      "command": "cargo test --locked --package media-server --test pairing_invitations --test pairing_expiry --test pairing_cancellation --test pairing_policy --test profile_transition --test account_recovery -- --include-ignored --test-threads=1",
+      "passed": 10,
+      "ignored": 0,
+      "newInvitationCases": 3,
+      "coverage": [
+        "explicit original-session consent",
+        "hash-only storage",
+        "concurrent single-use claim and replay rejection",
+        "installation identity and hostile origin rejection",
+        "issuer expiry, revocation and deletion",
+        "permanent cancellation on profile/policy transitions and password recovery",
+        "cancellation after device issuance",
+        "expiry after issuer lock and blocked session insertion"
+      ]
+    },
+    "sharedJavascript": {
+      "passed": 223,
+      "dependencySecurityPassedSeparately": 1,
+      "focusedParserModelAndNativeUrlPassed": 18
+    },
+    "fixtureCleanup": {
+      "passed": 2,
+      "realPostgreSQL": true
+    },
+    "browser": {
+      "distinctPassed": 8,
+      "finalMultiCaseCommand": {
+        "passed": 7,
+        "failed": 1
+      },
+      "correctedFailedCase": {
+        "passed": 1,
+        "retries": 0
+      },
+      "note": "Eight distinct scenarios passed across commands, not a single all-green full-suite run. The corrected approval case awaits the actual approved poll response within its original 45-second deadline.",
+      "coverage": [
+        "sign-in rejection/retry and success",
+        "trusted desktop origin and rejected hostile origins",
+        "invalid browser cookies",
+        "invitation creation, claim, explicit consent and cancellation",
+        "invitation-only narrow public page without automatic claim",
+        "desktop renderer credential save without leaked invitation address",
+        "actual library scanning"
+      ],
+      "qualifiesPackagedNativeBridge": false
+    },
+    "staticChecks": {
+      "rustfmt": "pass",
+      "clippy": "library, binary and invitation integration target; warnings denied",
+      "clientAndTestTypes": "pass",
+      "targetedOxfmtOxlint": "pass with lint warnings denied",
+      "generatedApiConsistency": "pass",
+      "productionWebBuild": "pass",
+      "composeConfig": "pass"
+    },
+    "windows": {
+      "recordedAt": "2026-10-19T21:46:16.750Z",
+      "executable": "apps/windows/src-tauri/target/release/foxytail-windows.exe",
+      "executableSha256": "af4a7ee38f841f1be623042710269192ef234995af8b15d3bf2b02563f6f40e6",
+      "browserVersion": "155.0.4283.62",
+      "isolatedProfile": true,
+      "certificateVerificationUnchanged": true,
+      "results": [
+        "packaged WebView2 startup and local assets",
+        "unsupported server-address rejection and recovery",
+        "native credential rejection before storage",
+        "actual Windows Credential Manager round trip and origin binding",
+        "actual Windows Credential Manager removal",
+        "native external top-level navigation denial"
+      ],
+      "qualifiesInstallerInstallation": false,
+      "qualifiesPlaybackOrHardware": false,
+      "qualifiesAuthenticatedWorkflows": false,
+      "standardUserSession": true,
+      "msiAndNsisBuild": "pass, unsigned",
+      "evidence": "test-results/windows-packaged/02a94141-b362-4a4e-ba96-92c3e7f4e82a/verification.json"
+    },
+    "android": {
+      "builds": "phone/TV debug and unsigned release application variants; both instrumentation packages",
+      "inspection": {
+        "recordedAt": "2026-10-19T22:15:03.445Z",
+        "records": [
+          {
+            "variant": "phoneDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+            "apkSha256": "18ec4097fa1d939794ea280b85e37bc7e5a959a08960cf507332d26f2f488306",
+            "bundleSha256": "2305b9900b8ac59d35460b9274727c6f61f02bc419716567a0c1588f8f958d45",
+            "sdkSha256": "1353f96580228d24048acbdbcfed4a022663da065071dca3c9d51be46a7e2aa5",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "phoneRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+            "apkSha256": "4d82edb7be0b60fb10edb1178975b0cb65f8e2add894c4d1bcc9cb3f9032e0d6",
+            "bundleSha256": "2305b9900b8ac59d35460b9274727c6f61f02bc419716567a0c1588f8f958d45",
+            "sdkSha256": "1353f96580228d24048acbdbcfed4a022663da065071dca3c9d51be46a7e2aa5",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "7f5aed7a19310c7c389058d7f4136d5df506ea2750a6c511f59e4f2c6c7a30bc",
+            "bundleSha256": "2305b9900b8ac59d35460b9274727c6f61f02bc419716567a0c1588f8f958d45",
+            "sdkSha256": "1353f96580228d24048acbdbcfed4a022663da065071dca3c9d51be46a7e2aa5",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+            "apkSha256": "c339f24364911827d945e31ffb349908ed70d9f1a5014732e73996d1d8e04023",
+            "bundleSha256": "2305b9900b8ac59d35460b9274727c6f61f02bc419716567a0c1588f8f958d45",
+            "sdkSha256": "1353f96580228d24048acbdbcfed4a022663da065071dca3c9d51be46a7e2aa5",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "installed": [
+        {
+          "file": "test-results/native-invitations/e2e_2e1eecfdbc04794b/result.json",
+          "recordedAt": "2026-10-19T22:00:01.443Z",
+          "avd": "foxytail-invitations-ef4691d3",
+          "flavor": "phone",
+          "hashes": {
+            "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "18ec4097fa1d939794ea280b85e37bc7e5a959a08960cf507332d26f2f488306",
+            "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "15a30f1f9973c0745693e48870ed3fc0190ad9c2581967ed1f33cc6f1442bcdf"
+          },
+          "outcomes": [
+            {
+              "method": "invitationWaitsForConsentBeforeSavingCredentials",
+              "elapsedMilliseconds": 29866.8246,
+              "credentialMatchesIssuedSession": true
+            },
+            {
+              "method": "aRestartRestoresTheInvitationCredential",
+              "elapsedMilliseconds": 26602.180799999995,
+              "credentialMatchesIssuedSession": true
+            }
+          ],
+          "claims": [
+            {
+              "status": 200,
+              "expectedServer": true,
+              "expectedReference": true
+            }
+          ],
+          "certificateVerificationUnchanged": true,
+          "qualifiesPhysicalDevices": false
+        },
+        {
+          "file": "test-results/native-invitations/e2e_83c2725d562df3a2/result.json",
+          "recordedAt": "2026-10-19T22:16:38.918Z",
+          "avd": "foxytail-release-tv",
+          "flavor": "tv",
+          "hashes": {
+            "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "7f5aed7a19310c7c389058d7f4136d5df506ea2750a6c511f59e4f2c6c7a30bc",
+            "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "0aa09ba239c0d558431fc0b56f748774ad823d4e11e89c1f88fe1b2c8077cb5a"
+          },
+          "outcomes": [
+            {
+              "method": "invitationWaitsForConsentBeforeSavingCredentials",
+              "elapsedMilliseconds": 32932.98130000001,
+              "credentialMatchesIssuedSession": true
+            },
+            {
+              "method": "aRestartRestoresTheInvitationCredential",
+              "elapsedMilliseconds": 36443.7196,
+              "credentialMatchesIssuedSession": true
+            }
+          ],
+          "claims": [
+            {
+              "status": 200,
+              "expectedServer": true,
+              "expectedReference": true
+            }
+          ],
+          "certificateVerificationUnchanged": true,
+          "qualifiesPhysicalDevices": false
+        }
+      ]
+    },
+    "containers": {
+      "currentRuntime": "not run",
+      "updatedRegression": "tests/containers/pairing.mjs",
+      "blockers": [
+        "No Docker endpoint at the default Windows named pipe",
+        "Rancher Desktop WSL distribution fails to attach its missing ext4.vhdx disk",
+        "Previously used Foxytail verification WSL distribution is no longer installed"
+      ],
+      "composeConfigurationOnly": true
+    }
+  },
+  "earlierFailuresAndCorrections": [
+    "An initial selected browser case asserted the Library heading while a five-second pairing poll was still in flight. Awaiting the observed approved response fixed the test race without retries or deadline changes.",
+    "Initial phone emulator preparation exceeded its boot budget. A later System UI ANR blocked the invitation workflow; its screenshot/XML were inspected before restarting only the owned AVD with host graphics.",
+    "The full native media fixture did not become ready inside the existing connection-test startup budget. Connection-only tests now use an empty catalog; the unchanged real-media path passed a focused browser scan and fixture-cleanup checks.",
+    "Skipping readCredential for invitations also skipped the Android native transport binding. The client now binds the verified origin, discards any old token for a new invitation, and passes the actual installed phone and TV consent/restart checks.",
+    "Launching the packaged Windows harness from an elevated shell was rejected. Running it through the Explorer desktop standard-user context passes all six packaged checks without changing TLS verification."
+  ],
+  "remainingQualification": [
+    "Current Linux production image, Compose runtime and new container invitation workflow",
+    "Positive authenticated packaged Windows HTTPS invitation enrollment and installer execution",
+    "Actual camera scanning of a pairing invitation; automated installed tests paste the URI through accessibility",
+    "Physical devices, complete D-pad-only input, media playback, GPU/HDR/audio/display routes and reference performance",
+    "Signed Windows/Android installation and updates, remote GitHub Actions builds/releases"
+  ],
+  "remainingImplementation": "The full requirement-coverage table in docs/IMPLEMENTATION_STATUS.md remains authoritative for outstanding work, including rotating refresh credentials, NSD, future/provider order inventories, media/adaptive/subtitle/font/HDR features, resource accounting, upgrades, music/offline features and audited Windows playback.",
+  "sourceHashes": {
+    "crates/server/migrations/0058_pairing_invitations.sql": "1e90e1ad8ad17dda30dfdc240ac51714fc2245d4cd7414f0c2b0fa80c01afbaa",
+    "crates/server/src/pairing/invitations.rs": "d1056224cd4f10cd8ad3ff29ce676c1a47de380908a407319da17c73d060c62f",
+    "crates/server/src/pairing.rs": "98a7aa89f1b4071bf1e867b65524af2f98b7e65c0d4ff9f54881ce2307fcbb97",
+    "crates/server/src/pairing/policy.rs": "bfaaac291da48dd9964c6c4638b68082dae5234f549e11ec4af791434c56afc6",
+    "crates/server/src/auth.rs": "f328e2bab1ceba206dbc8e1793077625ea53d275c04f9b0f27013e460e446375",
+    "crates/server/src/auth/recovery.rs": "749850d4e14afc7c0924c3bd34077cfba70f68736e97613f578f9e0aac95f1d4",
+    "crates/server/src/lib.rs": "34829614458c4603fc37173c46377690660c5b48dce56b9a812a33ae56a72b87",
+    "crates/server/src/api/mod.rs": "2cb29be8d2fe359589664a91bfcf02419dbfeb21bd3513be21261c89c9dff86d",
+    "crates/server/tests/pairing_invitations.rs": "2689688244cab8360c297f93248d81c0d19fb608d561569f884d3a5481629281",
+    "crates/server/tests/pairing_invitations/fixture.rs": "dd5b391660f2214447c10a2bf8d7305ff558a695f1548724267035c7faadac2d",
+    "crates/server/tests/pairing_invitations/expiry.rs": "d3fab33d4a796a06ee44e64b401f7fc32aa7c2a4bf8d9f5bb1bfcd165aa87704",
+    "packages/sdk/src/index.ts": "1353f96580228d24048acbdbcfed4a022663da065071dca3c9d51be46a7e2aa5",
+    "packages/sdk/src/generated-api.ts": "b2c44e6567287d1ae9bda1c5d70f36c5c4941bc603c18a993fcb96bf72feb310",
+    "packages/contracts/src/generated.ts": "8be6e90fc8a75725242a89d9ddbc82a276c9fbdbb1f7eae33176adbc47840d6a",
+    "packages/features/src/device-invitations.ts": "f6d12af73be2131d3a003adc7b4446b0a2be2837c1d897e15e966eb8e27850ed",
+    "packages/features/src/index.ts": "fc45294a6bbc877ab5060a63cc04f14f87558ed6596f896b5e93ef5db1e120eb",
+    "packages/features/src/api-errors.ts": "5ef0914e4fd5390993c9cdd778b5bec73ea67342fc47a782c94e45d207a0b24d",
+    "apps/web/src/DeviceInvitation.tsx": "2609bc04525425d8cfd51263380cddb7ea661c6e651f8c0be76d8251f41c7f9f",
+    "apps/web/src/DeviceApproval.tsx": "045d547d6810450928c31735224580d646875cd8325efc0e0a8432288c13c4a4",
+    "apps/web/src/InvitationLink.tsx": "52cb50ca403587fe82e07c319521ddba6ab7388cccdde3810f8254260e13ad42",
+    "apps/web/src/Settings.tsx": "a4f9e9486632c660c56310b8c926091af4e37e209c437604d64f26b3ca0ce33a",
+    "apps/web/src/ServerChooser.tsx": "b29a973b2acf26608c09332b7970163d53be736fde8b365f9b0426d2e6d16fac",
+    "apps/web/src/App.tsx": "dfb71695537dd8ddca6543246a0418f7f6e5e12bfe627160d2e7137fae40774f",
+    "apps/web/src/main.tsx": "68d79063fd57bca904765871516b448b70c4220a9ea276daf2fb1315c455c6c2",
+    "apps/web/src/style.css": "c1bdf38caa7420ea4a57388da2bd5f5ffe46268ba567ed98cee4c488c8f311e2",
+    "apps/android/src/App.tsx": "4c457aaaa66f4afc19f726f15d59ac19e2d93a597c8bb435d216857fa95b59bf",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/DeviceInvitationTest.kt": "f69dc3df1d0259f0e3fcd3c46cf7c5edff5ef470482ce7f977b8a74932ba98f0",
+    "api/openapi.json": "979fb04f273c9de19f6a2c4f7992112ac6269070d12d421e7299ab178edb4d1d",
+    "package.json": "7c93a6c51fa71dfcb201fe19fc88e6658f72cb558a61ac47505c2438aa7cfb6e",
+    "tests/device-invitations.test.ts": "a78d461eb57282925a009875e3dbf2d7950b92ecf2e396b9d8f863c65a769c43",
+    "tests/saved-servers.test.ts": "2f49fc81e15cd171cfe9115a7fe4c419bfcb2ce229899e33bdc5f79131745daa",
+    "tests/native-url.test.mjs": "447bcb45c9904d79b0599c228da2d5959f1afca777de3b7fdabce29fd2b6d224",
+    "tests/e2e/device-invitations.spec.ts": "2a621762dec340fd4e86dfb2221c16b6ed650d1945269fdaaa58cf9386e4fa14",
+    "tests/native/invitations.mjs": "ce8568d239c6dcf99e2ffdf064eae78640e960d68c551ec4c9ed8de77e049cff",
+    "tests/native/start.mjs": "750f47133eab83d21e458a95e43dd956f2ea6e9389bbd9e0e98839f699ad5e00",
+    "tests/start.mjs": "758ae855706601f27460d7b20af50461a53294e70e489eb55ae5362f1bb9fdf8",
+    "tests/fixtures/media-files.mjs": "70f80b4d3d38fdf1f69cd0e5ec40df0d90ac300bfd753b469f448aabe5c966ac",
+    "tests/fixtures/qr-camera.mjs": "fe54a01e3e177d5ad635e1f00aa5771595c97d1828696e64fb0cdb509483bc59",
+    "tests/containers/pairing.mjs": "fcff4ddf964186be62dfb7100149c5d2e4dcc8df18fa77b12938647da61843ee",
+    "tests/containers/README.md": "2ef36c60e0e798acf34f6f0b76846b5dbb33325427ae3ab70d22538502b6b3f3",
+    "docs/SETUP.md": "752fcfe3850c0915394ef0306b217c73bfe4c7a471184d24f14a701b2783ff1f",
+    "docs/NATIVE_TESTING.md": "4a7ff8cef47f81dbdb4216cb93829edd681cec600e3a908bd70e87ae1c642af4",
+    "docs/IMPLEMENTATION_STATUS.md": "5a35adad5235c2b2edfa9508a72a885b0d6732f0317f94360bd0836b34987323"
+  },
+  "artifactHashes": {
+    "target/debug/media-server.exe": "f4966ea9a2ca738d5dada179f25cec384a487ca6073c6fb9c66cbd853f1f66e1",
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": "af4a7ee38f841f1be623042710269192ef234995af8b15d3bf2b02563f6f40e6",
+    "test-results/windows-packaged/02a94141-b362-4a4e-ba96-92c3e7f4e82a/verification.json": "d7e7906eb3623293d5860a3fae62169d7222b8b735158f781059175d7193a423",
+    "test-results/invitation-creator-desktop.png": "cda125b09b6a02018d4749198c3c02b2a8af56781b0654a82b02abdde679cda4",
+    "test-results/invitation-link-phone.png": "4e7db204544558ba01169cc366997b24ce8a74dd6349c6fee56c80f1491b9b4f",
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": "a9c325934a057a133dd6a774a37386220f48b7c7be64956a7e0e9bd2f2dee8b5",
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": "0b15739882818b02b355dd00817e3092c24580ea54d4d119c9ab879f9ab7a9e0"
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "recordedAt": "2026-10-17T14:28:40.925Z",
+  "archive": "test-results/qualification/server-names-20261017",
+  "sources": {
+    "packages/sdk/src/index.ts": "6e50ca409d72dd6e9f10dc224c33ce5b61729aa23cd893e45fa130da472a51a4",
+    "apps/web/src/App.tsx": "50ab0f9071b89c8b3124fac93ec9493649a46bba27502fe90183a521e5d21406",
+    "apps/web/src/ServerChooser.tsx": "95ec952556eb2939bf17110135aaae2b8debb0f0881e9f2cf2106ed91cdb5d25",
+    "apps/web/src/style.css": "066865df66aeb2de2fa23980c48798dcb9f65df088fc3b6cf4cf9ce7f48f60b4",
+    "apps/android/src/App.tsx": "061c4d019c45a69dd63f1afb84d7e1e1be22acd36ccf83c710c3e22fb5e172e0",
+    "apps/android/src/Connection.tsx": "e473cfca3edccb50c0f9de51a6cf44ab584a5f3b079c8f80b1d3c38aee6b6bff",
+    "apps/android/src/specs/NativeMedia.ts": "7a81f885745c8fee72785018e586d623e2b036859fe78084e8c8b934788f57ad",
+    "apps/android/android/app/src/main/java/net/foxytail/media/MediaModule.kt": "4d15ddac18574f8d9f6cd9c66977c80928ae9c673b0937e5f408520461e34abd",
+    "apps/android/android/app/src/main/java/net/foxytail/media/ServerStore.kt": "d19ac2274b65634d50bd9e65a084494037b25934d3fe99488c6605406ab4fdb1",
+    "apps/android/android/app/src/test/java/net/foxytail/media/ServerStoreTest.kt": "359e0085c532700a7685bc4e70c6d0ab69ee571dd6fa15848b76be2552d3db22",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/ServerConnectionsTest.kt": "6b56db1a05a3ec4136d3b9aa4a5ca93596745c1bc4d1b2ec06c0428c04c151d8",
+    "tests/saved-servers.test.ts": "8e419e5857ab75d556694779a0c994d8349e600584d2814848f0e711557a2c99",
+    "tests/e2e/server-names.spec.ts": "37ca7ecbdcf9563484c51bab37befee4c70628d303b6b15f99b9ca71c4d2663f",
+    ".tools/inspect-server-name-packages.mjs": "7caa825a45fc14909fa5f9fdc5d6fdadb242f7f7b04f1e6f7c4cd824d9948082",
+    ".tools/run-native-current.mjs": "78a52e222d4d81ce3320a15709ed30a60d61d9cff9a8536dbfcdd62e58d6c342"
+  },
+  "artifacts": {
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": "ee8635f17a7e26915cf980c7fb2a9740edc3da391dead3257bbd429adaf53e64",
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": "b2731e8f5d2bc4f05b03508e7155c57f917578f5823a39b74ecd0d61983cc62d",
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": "b27396a754a21e584661db25f49be66a2c4f39fc592ff1e81a53ed19035f084c"
+  },
+  "behavior": "Saved names are local to an address; renaming works offline, cannot rebind or resurrect an address, and survives discovery/reconnect without changing the credential. Permission denial and quota exhaustion retain the proposed name and give distinct recovery actions.",
+  "checks": {
+    "sdk": 10,
+    "androidStoreUnits": 6,
+    "browserDistinct": 7,
+    "browserCommands": [
+      {
+        "log": "goal-server-names-quota-browser.log",
+        "passed": 7
+      }
+    ],
+    "types": true,
+    "focusedLintWarnings": 0,
+    "nativeInstalled": 8,
+    "native": [
+      {
+        "archive": "test-results/qualification/native-server-names-phone-scrolled-20261017",
+        "sourceTreeSha256": "ce010413ef9035132984549389215ab2f9c5b61c338176818b28efcfaaec3ebf",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "4de9d4f4aec7bd82520ff4ae1fa47077db42261b9fcfb6afeb7241cf3345a0e9",
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "52274db21bf10d7b8118884fa3d64a3a6544a8d37adc75acec3049a63369c87c"
+        },
+        "schema": "e2e_ee12b79b3f421438",
+        "secondarySchema": "e2e_7da0a6deb44fc58c",
+        "results": [
+          {
+            "flavor": "phone",
+            "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+            "elapsedMillis": 46282
+          },
+          {
+            "flavor": "phone",
+            "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+            "elapsedMillis": 39282
+          },
+          {
+            "flavor": "phone",
+            "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+            "elapsedMillis": 21612
+          },
+          {
+            "flavor": "phone",
+            "method": "corruptSavedAddressesRequireAnExplicitReset",
+            "elapsedMillis": 12119
+          }
+        ],
+        "actualCertificateHostnameRejection": true,
+        "originIsolatedCredentials": true
+      },
+      {
+        "archive": "test-results/qualification/native-server-names-tv-20261017",
+        "sourceTreeSha256": "ce010413ef9035132984549389215ab2f9c5b61c338176818b28efcfaaec3ebf",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "e08711ed3ca825bff6b637f081895e3bc478fe62c2714ef49a8a6745ff744c16",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "085e81878819d3e222a4081bb9b48d0433b05787ad464b16f14f977028b5210f"
+        },
+        "schema": "e2e_63ddf177741a86b4",
+        "secondarySchema": "e2e_3a2f54e01000a543",
+        "results": [
+          {
+            "flavor": "tv",
+            "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+            "elapsedMillis": 57268
+          },
+          {
+            "flavor": "tv",
+            "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+            "elapsedMillis": 56420
+          },
+          {
+            "flavor": "tv",
+            "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+            "elapsedMillis": 25623
+          },
+          {
+            "flavor": "tv",
+            "method": "corruptSavedAddressesRequireAnExplicitReset",
+            "elapsedMillis": 16117
+          }
+        ],
+        "actualCertificateHostnameRejection": true,
+        "originIsolatedCredentials": true
+      }
+    ],
+    "windowsAccessibility": {
+      "archive": "test-results/windows-accessibility/57c9705b-0837-4f10-b021-0c944c4ecd17",
+      "checks": [
+        "packaged startup with an isolated empty profile",
+        "native accessible input and invalid-address recovery",
+        "untrusted HTTPS certificate is rejected before pairing or credential storage",
+        "certificate rejection retains an editable connection form"
+      ],
+      "executableSha256": "ee8635f17a7e26915cf980c7fb2a9740edc3da391dead3257bbd429adaf53e64",
+      "realPostgreSqlAndRedis": true,
+      "positiveAuthenticationQualified": false,
+      "userTrustUnchanged": true
+    },
+    "packages": {
+      "archive": "test-results/qualification/server-name-packages-20261017",
+      "records": [
+        {
+          "flavor": "phone",
+          "mode": "debug",
+          "file": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+          "sha256": "4de9d4f4aec7bd82520ff4ae1fa47077db42261b9fcfb6afeb7241cf3345a0e9",
+          "bundleSha256": "6dd6182642f2f4ba2e3b454d3a043b4cccf0fbc300c8e99ad2f17c614358c827",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "phone",
+          "mode": "release",
+          "file": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+          "sha256": "c717ee75dadab5f408f802df05dc5034549c8d9ae4d4cf4303cefb0e55385232",
+          "bundleSha256": "6dd6182642f2f4ba2e3b454d3a043b4cccf0fbc300c8e99ad2f17c614358c827",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "tv",
+          "mode": "debug",
+          "file": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+          "sha256": "e08711ed3ca825bff6b637f081895e3bc478fe62c2714ef49a8a6745ff744c16",
+          "bundleSha256": "6dd6182642f2f4ba2e3b454d3a043b4cccf0fbc300c8e99ad2f17c614358c827",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "tv",
+          "mode": "release",
+          "file": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+          "sha256": "8d8f4b64ed15299f801d8158770d25943c1e28206a26317762ff20cf01a3cbd9",
+          "bundleSha256": "6dd6182642f2f4ba2e3b454d3a043b4cccf0fbc300c8e99ad2f17c614358c827",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        }
+      ]
+    },
+    "container": {
+      "imageId": "sha256:81683998a66c35e79106840585cdc371ed32af29db1b80f9fc7d7878b4303bab",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "4c770264d5e9e4bedebae81052c58d5ee98b2f1eee5de529d7ce7d4e5b47e08a",
+      "assets": {
+        "/assets/index-12j5uDwI.js": "08f5424a529653221610b3ab06617e27b40772718c451f4880572c1dc301af47",
+        "/assets/index-BlWMLDMx.css": "ae406a004478ceba84f4ab7b69462b57db8ab89c536a4c3297decffdee669d96"
+      },
+      "securityHeaders": true
+    }
+  },
+  "failedAttemptsRetained": [
+    {
+      "archive": "test-results/qualification/native-server-names-phone-20261017",
+      "reason": "The persisted/reconnected row was below the viewport."
+    },
+    {
+      "archive": "test-results/qualification/native-server-names-phone-recovery-20261017",
+      "reason": "Opening the row editor still left the input below the viewport; the final test reveals the input before reading its actual value."
+    }
+  ],
+  "limitations": [
+    "Browser native bridges are simulated.",
+    "Windows authenticated GUI and signed/installed releases remain unqualified.",
+    "TV control activation uses focus and DPAD Center; full remote text entry/traversal and physical devices remain unqualified.",
+    "This increment does not qualify the full product specification."
+  ]
+}

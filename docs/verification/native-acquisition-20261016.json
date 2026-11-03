@@ -1,0 +1,165 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T11:57:42.794Z",
+  "status": "verified_increment",
+  "scope": "Native release review, acquisition and downloader management, shared manifest-bound import selections, system document upload and protected selection lifecycle",
+  "sourceTreeSha256": "9e87a69dd47e6c3d7a5b2642ccc5fcb808149493e535a8014fca283be5e68471",
+  "sourceFiles": 549,
+  "dependencyInputs": {
+    "Cargo.lock": "a6c999b28052984266c2c97d0cf36a180724d056c1a8a9378e70a61b04f723d8",
+    "pnpm-lock.yaml": "33b0ff8884ad9e82032689a69835ce92e930bc169405b68a8aa16d66183ed932",
+    "rust-toolchain.toml": "065388cb682c606d7f02487e70f150afccd2326949c4c6247a9fc59f2334fe05",
+    "apps/windows/src-tauri/Cargo.lock": "39044963704e92cb360e73ad32fc8e0543a14a8c1f404d4ba5a35abf3caf17da"
+  },
+  "verified": {
+    "suppliedDevelopmentServices": true,
+    "appliedMigrationsWithMatchingChecksums": 36,
+    "javascriptBehaviorTests": 90,
+    "dependencyRegressions": 1,
+    "playwrightWorkflows": 42,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0,
+    "types": true,
+    "warningFreeJavascriptLint": true,
+    "formatting": true,
+    "generatedApi": true,
+    "windowsRustTests": 7,
+    "windowsClippy": true,
+    "windowsUnsignedInstallers": [
+      "NSIS",
+      "MSI"
+    ],
+    "androidTests": {
+      "phone": {
+        "tests": 49,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 49,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "androidReleaseLint": [
+      "phone",
+      "tv"
+    ],
+    "androidUnsignedReleaseBuilds": [
+      "phone",
+      "tv"
+    ],
+    "installedAcquisition": {
+      "schema": "e2e_24199f26bbf5a103",
+      "scope": "full",
+      "trustedTls": true,
+      "administrationConsent": true,
+      "results": [
+        {
+          "flavor": "phone",
+          "releaseReview": true,
+          "schedulePreferences": true,
+          "actualNntp": true,
+          "importedSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+          "confirmedImport": true,
+          "importedNativePlayback": true,
+          "documentPickerCancellation": true,
+          "documentUpload": true,
+          "realDownloaderControls": true,
+          "privatePickerRelock": true,
+          "explicitPrivateUpload": true,
+          "hiddenPrivateDownload": true
+        },
+        {
+          "flavor": "tv",
+          "releaseReview": true,
+          "schedulePreferences": true,
+          "actualNntp": true,
+          "importedSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+          "confirmedImport": true,
+          "importedNativePlayback": true,
+          "documentPickerCancellation": true,
+          "documentUpload": true,
+          "realDownloaderControls": true,
+          "privatePickerRelock": true,
+          "explicitPrivateUpload": true,
+          "hiddenPrivateDownload": true
+        }
+      ],
+      "testsPerFlavor": 7,
+      "skipped": 0,
+      "environment": {
+        "deviceClass": "phone emulator",
+        "api": 36,
+        "architecture": "x86_64",
+        "memoryMiB": 4096,
+        "gpu": "host",
+        "separateUserdataClone": true
+      },
+      "qualifiesTvRemoteInput": false,
+      "qualifiesPhysicalVideo": false
+    },
+    "webContainer": {
+      "imageId": "sha256:c500cc1cb18b83492303090d54928d7995394750a5484190315d37e923e2fef2",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "2a41bdbbbefcb2f6d49f2c73d698405911f52aac36b0d41a74707790a6a740db",
+      "assets": {
+        "/assets/index-BCdRguLs.js": "b7023a28829fcf3f88ec24c56e39272e4bca94810ace7370c4575166bb90c2c9",
+        "/assets/index-B1oPNcj-.css": "b7a685d987d54f4206ad7ba4c3da41e043a96c9ab90c1e4331e6ad73c55e16a5"
+      },
+      "securityHeaders": true
+    },
+    "artifacts": {
+      "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+        "sha256": "003cfc24998f27bf4611a9c80f836e0636df49a715c38edb67bcc106596ab76d",
+        "bytes": 4007063
+      },
+      "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+        "sha256": "d9d732d959525724cf8079bc47d785862a42828311a01631bdbb9467c43a1f0b",
+        "bytes": 5332992
+      },
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+        "sha256": "b9472c6a8e15c0eddc97a233b2febe7666c37e45f401655b3d22c6d3c11eb77b",
+        "bytes": 97117360
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+        "sha256": "fe4fe67f8230074be78663f9109241939f0bfce25f7bf08e10589ab80399fc99",
+        "bytes": 579648
+      },
+      "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk": {
+        "sha256": "1282aed993b8578f33e8114a517ecf23416e0e2f130ffb99e48d0bcf8fb6a4bd",
+        "bytes": 30362800
+      },
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "sha256": "41960799f84c0684fb93943f83d0991630d3a672777885d9d1a2442d9558c5ec",
+        "bytes": 78557545
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "sha256": "e4b84501a2d8c4dec2a3ef3f86076856a64c3e601e8ab07e1d668f4547672273",
+        "bytes": 579658
+      },
+      "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk": {
+        "sha256": "59342ea3ae50ce954e042b33b8f957ebfb3cb58b979425e63ec91fff3827ab69",
+        "bytes": 30363636
+      }
+    }
+  },
+  "backendBaseline": {
+    "evidence": "download-submissions-20261016.json",
+    "backendSourceChangedInThisIncrement": false,
+    "freshBackendTestRun": false
+  },
+  "recoveryNotes": [
+    "A minimum-API lint failure replaced nonblocking descriptor APIs with a cancellable FileChannel; actual pipe cancellation is checked on the installed emulator.",
+    "A dedicated release target screen replaced controls inserted above the current viewport.",
+    "Native automation now waits for the request form, uses bounded idle waits and checks scrolled end rows before returning to the top.",
+    "The original 2 GiB AVD had launcher and System UI ANRs. A separate 4 GiB clone preserves the original userdata. Heavy release builds and installed UI tests run separately.",
+    "The first installed acquisition workflow passed before a host assertion mixed ordinary and canonical Windows path namespaces. Both paths are resolved before the containment and checksum checks."
+  ],
+  "productionReleaseQualified": false,
+  "remaining": "Remaining domain/provider and native workflows, synchronous downloader controls, other document providers, physical hardware/audio/video and TV remote qualification, signing, recovery and performance/release gates remain unfinished."
+}

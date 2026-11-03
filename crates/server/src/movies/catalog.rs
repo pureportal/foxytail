@@ -1,0 +1,437 @@
+use super::models::*;
+use crate::media::chapters;
+use crate::{
+    AppState,
+    auth::{self, Identity},
+    catalog,
+    error::{ApiError, ApiResult},
+};
+use axum::{
+    Json,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::path::Path as FilePath;
+use uuid::Uuid;
+
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MovieSort {
+    #[default]
+    Title,
+    YearDesc,
+    YearAsc,
+    Added,
+}
+impl MovieSort {
+    fn keys(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Title => ("0::float8", "w.sort_title"),
+            Self::YearDesc => ("(-coalesce(w.year,0))::float8", "w.sort_title"),
+            Self::YearAsc => ("coalesce(w.year,10000)::float8", "w.sort_title"),
+            Self::Added => (
+                "(-extract(epoch FROM (SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)))::float8",
+                "''::text",
+            ),
+        }
+    }
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+pub struct MovieQuery {
+    #[serde(default)]
+    pub query: String,
+    pub library_id: Option<Uuid>,
+    pub cursor: Option<Uuid>,
+    pub limit: Option<u32>,
+    pub sort: Option<MovieSort>,
+    pub genre: Option<String>,
+    pub year_min: Option<i32>,
+    pub year_max: Option<i32>,
+    pub status: Option<catalog::filters::WatchStatus>,
+    #[serde(default)]
+    pub available: bool,
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+pub struct FacetQuery {
+    pub library_id: Option<Uuid>,
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+pub struct VersionQuery {
+    pub edition_id: Option<Uuid>,
+    #[serde(default)]
+    pub extras: bool,
+    pub cursor: Option<Uuid>,
+    pub limit: Option<u32>,
+}
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EditionPreference {
+    pub edition_id: Option<Uuid>,
+}
+
+pub(super) fn limit(value: Option<u32>) -> ApiResult<i64> {
+    let limit = value.unwrap_or(50);
+    if !(1..=200).contains(&limit) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    Ok(limit.into())
+}
+pub(crate) const PRESENT: &str = "EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)";
+const METADATA: &str = "(SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id ORDER BY i.updated_at DESC,i.id LIMIT 1)";
+const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
+const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
+const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
+pub(super) fn movie_value() -> String {
+    format!(
+        "{} || jsonb_build_object('artwork',{},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {} AS g(genre)))",
+        "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched))",
+        crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Movie),
+        catalog::filters::genre_values(METADATA)
+    )
+}
+pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
+    let sql = format!(
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND {PRESENT} AND w.id=$4",
+        movie_value(),
+        catalog::ACCESS
+    );
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
+}
+
+#[utoipa::path(get,path="/api/v1/movies",operation_id="movies_list",tag="movies",params(MovieQuery),responses((status=200,body=MoviePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<MovieQuery>,
+) -> ApiResult<Json<MoviePage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let limit = limit(input.limit)?;
+    catalog::filters::validate(&input.query, input.genre.as_deref())?;
+    let year = |value: Option<i32>| value.is_none_or(|year| (1..=9999).contains(&year));
+    if !year(input.year_min)
+        || !year(input.year_max)
+        || input
+            .year_min
+            .zip(input.year_max)
+            .is_some_and(|(minimum, maximum)| minimum > maximum)
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    let filter = format!(
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE})",
+        catalog::ACCESS,
+        catalog::filters::contains("w.title", "$5"),
+        catalog::filters::genre_condition(METADATA, "$6"),
+        catalog::filters::status_condition("$9", STARTED, WATCHED),
+    );
+    let (number, text) = input.sort.unwrap_or_default().keys();
+    let status = input.status.map(|status| status.value());
+    let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
+        let sql = format!(
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$11"
+        );
+        Some(
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
+                .bind(identity.admin)
+                .bind(identity.profile_id)
+                .bind(identity.unlocked)
+                .bind(input.library_id)
+                .bind(&input.query)
+                .bind(&input.genre)
+                .bind(input.year_min)
+                .bind(input.year_max)
+                .bind(status)
+                .bind(input.available)
+                .bind(cursor)
+                .fetch_optional(&state.db)
+                .await?
+                .ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?,
+        )
+    } else {
+        None
+    };
+    let sql = format!(
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($13::uuid IS NULL OR ({number},{text},w.id)>($11::float8,$12::text,$13::uuid)) ORDER BY {number},{text},w.id LIMIT $14",
+        movie_value()
+    );
+    let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(input.library_id)
+        .bind(&input.query)
+        .bind(&input.genre)
+        .bind(input.year_min)
+        .bind(input.year_max)
+        .bind(status)
+        .bind(input.available)
+        .bind(anchor.as_ref().map(|row| row.0))
+        .bind(anchor.as_ref().map(|row| &row.1))
+        .bind(anchor.as_ref().map(|row| row.2))
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    crate::api::response(
+        json!({"items":rows,"next_cursor":more.then(||&rows.last().unwrap()["id"])}),
+    )
+}
+
+#[utoipa::path(get,path="/api/v1/movies/facets",operation_id="movies_facets",tag="movies",params(FacetQuery),responses((status=200,body=MovieFacets),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn facets(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<FacetQuery>,
+) -> ApiResult<Json<MovieFacets>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let scope = format!(
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4)",
+        catalog::ACCESS
+    );
+    let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT genre FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
+        catalog::filters::genre_values(METADATA)
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
+    let years: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT w.year FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope} AND w.year IS NOT NULL ORDER BY w.year"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
+    let unavailable: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT EXISTS(SELECT 1 FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope} AND NOT {AVAILABLE})"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_one(&state.db)
+    .await?;
+    Ok(Json(MovieFacets {
+        genres,
+        years,
+        unavailable,
+    }))
+}
+
+pub(super) async fn selected_edition(
+    state: &AppState,
+    identity: &Identity,
+    movie: Uuid,
+) -> ApiResult<Option<Uuid>> {
+    Ok(sqlx::query_scalar("SELECT e.id FROM movie_editions e WHERE e.movie_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id) ORDER BY EXISTS(SELECT 1 FROM movie_preferences v WHERE v.profile_id=$2 AND v.movie_id=$1 AND v.edition_id=e.id) DESC,(SELECT max(p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id) DESC NULLS LAST,(e.name IS NULL) DESC,e.name,e.id LIMIT 1").bind(movie).bind(identity.profile_id).fetch_optional(&state.db).await?)
+}
+
+#[utoipa::path(get,path="/api/v1/movies/{id}",operation_id="movies_detail",tag="movies",params(("id"=Uuid,Path)),responses((status=200,body=MovieDetail),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<MovieDetail>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let movie = authorize(&state, &identity, id).await?;
+    let editions:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',e.id,'name',e.name,'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id AND f.available AND $3),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id AND p.watched),'resume',(SELECT jsonb_build_object('item_id',p.item_id,'position',CASE WHEN p.watched THEN 0 ELSE p.position END,'duration',p.duration,'updated_at',p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id ORDER BY p.updated_at DESC,p.item_id LIMIT 1)) FROM movie_editions e WHERE e.movie_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id) ORDER BY (e.name IS NULL) DESC,e.name,e.id LIMIT 200").bind(id).bind(identity.profile_id).bind(movie["available_count"].as_i64().unwrap()>0).fetch_all(&state.db).await?;
+    let extras:i64=sqlx::query_scalar("SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=$1 AND m.extra_type IS NOT NULL").bind(id).fetch_one(&state.db).await?;
+    let selected = selected_edition(&state, &identity, id).await?;
+    let metadata: Value = sqlx::query_scalar("SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=$1 ORDER BY i.updated_at DESC,i.id LIMIT 1")
+        .bind(id).fetch_one(&state.db).await?;
+    crate::api::response(
+        json!({"movie":movie,"metadata":metadata,"editions":editions,"selected_edition_id":selected,"extra_count":extras}),
+    )
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct FileRow {
+    pub file_id: Uuid,
+    pub fingerprint: String,
+    pub edition_id: Option<Uuid>,
+    pub extra_type: Option<String>,
+    pub item: Value,
+    pub available: bool,
+    pub path: String,
+    pub probe: Value,
+}
+pub(super) fn file_columns() -> String {
+    format!(
+        "f.id AS file_id,f.fingerprint,m.edition_id,m.extra_type,{} AS item,(f.available AND l.available) AS available,f.path,f.probe",
+        catalog::ITEM_VALUE
+    )
+}
+pub(super) const FILE_JOINS: &str = "movie_items m JOIN items i ON i.id=m.item_id JOIN libraries l ON l.id=m.library_id JOIN media_files f ON f.item_id=i.id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2";
+pub(super) fn version(row: FileRow) -> ApiResult<MovieVersion> {
+    let (chapters, chapter_error) = match chapters::inspect(&row.probe) {
+        Ok(chapters) => (chapters, None),
+        Err(_) => (Vec::new(), Some("chapter_metadata_invalid".into())),
+    };
+    let video = row.probe["streams"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|stream| {
+            stream["codec_type"] == "video" && stream["disposition"]["attached_pic"] != 1
+        });
+    let dimension = |name: &str| {
+        video
+            .and_then(|stream| stream[name].as_u64())
+            .and_then(|value| u32::try_from(value).ok())
+    };
+    Ok(MovieVersion {
+        file_id: row.file_id,
+        fingerprint: row.fingerprint,
+        edition_id: row.edition_id,
+        extra_type: row
+            .extra_type
+            .map(|kind| serde_json::from_value(json!(kind)))
+            .transpose()
+            .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_movie_data"))?,
+        item: serde_json::from_value(row.item)
+            .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_movie_data"))?,
+        available: row.available,
+        filename: FilePath::new(&row.path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or(ApiError(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "invalid_movie_data",
+            ))?
+            .into(),
+        container: row.probe["format"]["format_name"]
+            .as_str()
+            .unwrap_or("")
+            .into(),
+        video_codec: video
+            .and_then(|stream| stream["codec_name"].as_str())
+            .map(str::to_owned),
+        width: dimension("width"),
+        height: dimension("height"),
+        duration: row.probe["format"]["duration"]
+            .as_str()
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.)
+            .unwrap_or(0.),
+        chapters,
+        chapter_error,
+    })
+}
+
+#[utoipa::path(get,path="/api/v1/movies/{id}/versions",operation_id="movies_versions",tag="movies",params(("id"=Uuid,Path),VersionQuery),responses((status=200,body=MovieVersionPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn versions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(input): Query<VersionQuery>,
+) -> ApiResult<Json<MovieVersionPage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    authorize(&state, &identity, id).await?;
+    let limit = limit(input.limit)?;
+    if input.extras && input.edition_id.is_some() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    let filter = format!(
+        "{} AND m.movie_id=$4 AND (m.extra_type IS NOT NULL)=$5 AND ($6::uuid IS NULL OR m.edition_id=$6)",
+        catalog::ACCESS
+    );
+    if let Some(cursor) = input.cursor {
+        let sql = format!("SELECT EXISTS(SELECT 1 FROM {FILE_JOINS} WHERE {filter} AND f.id=$7)");
+        if !sqlx::query_scalar::<_, bool>(sqlx::AssertSqlSafe(sql))
+            .bind(identity.admin)
+            .bind(identity.profile_id)
+            .bind(identity.unlocked)
+            .bind(id)
+            .bind(input.extras)
+            .bind(input.edition_id)
+            .bind(cursor)
+            .fetch_one(&state.db)
+            .await?
+        {
+            return Err(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"));
+        }
+    }
+    let sql = format!(
+        "SELECT {} FROM {FILE_JOINS} WHERE {filter} AND ($7::uuid IS NULL OR f.id>$7) ORDER BY f.id LIMIT $8",
+        file_columns()
+    );
+    let mut rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .bind(input.extras)
+        .bind(input.edition_id)
+        .bind(input.cursor)
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    let cursor = more.then(|| rows.last().unwrap().file_id);
+    Ok(Json(MovieVersionPage {
+        items: rows.into_iter().map(version).collect::<ApiResult<_>>()?,
+        next_cursor: cursor,
+    }))
+}
+
+#[utoipa::path(put,path="/api/v1/movies/{id}/edition",operation_id="movies_select_edition",tag="movies",params(("id"=Uuid,Path)),request_body=EditionPreference,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+pub async fn select_edition(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<EditionPreference>,
+) -> ApiResult<StatusCode> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let mut tx = state.db.begin().await?;
+    let identity =
+        auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
+    let sql = format!(
+        "SELECT l.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND w.id=$4 FOR SHARE OF l",
+        catalog::ACCESS
+    );
+    let library: Uuid = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
+    if let Some(edition) = input.edition_id {
+        let exists:Option<Uuid>=sqlx::query_scalar("SELECT id FROM movie_editions WHERE id=$1 AND movie_id=$2 AND library_id=$3 FOR KEY SHARE").bind(edition).bind(id).bind(library).fetch_optional(&mut *tx).await?;
+        if exists.is_none() {
+            return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+        }
+        sqlx::query("INSERT INTO movie_preferences(profile_id,movie_id,library_id,edition_id) VALUES($1,$2,$3,$4) ON CONFLICT(profile_id,movie_id) DO UPDATE SET edition_id=$4").bind(identity.profile_id).bind(id).bind(library).bind(edition).execute(&mut *tx).await?;
+    } else {
+        sqlx::query("DELETE FROM movie_preferences WHERE profile_id=$1 AND movie_id=$2")
+            .bind(identity.profile_id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}

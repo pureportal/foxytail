@@ -1,0 +1,143 @@
+pub mod models;
+
+use crate::error::{ApiError, ApiResult};
+use axum::{Json, http::StatusCode};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use utoipa::{Modify, OpenApi};
+
+pub fn response<T: DeserializeOwned>(value: Value) -> ApiResult<Json<T>> {
+    serde_json::from_value(value).map(Json).map_err(|_| {
+        tracing::error!(
+            error_code = "response_contract_failure",
+            "Response contract failed"
+        );
+        ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "response_contract_failure",
+        )
+    })
+}
+
+struct Security;
+impl Modify for Security {
+    fn modify(&self, api: &mut utoipa::openapi::OpenApi) {
+        use utoipa::openapi::security::{
+            ApiKey, ApiKeyValue, Http, HttpAuthScheme, SecurityScheme,
+        };
+        let components = api.components.as_mut().unwrap();
+        components.add_security_scheme(
+            "bearer",
+            SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+        );
+        components.add_security_scheme(
+            "cookie",
+            SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::new("media_session"))),
+        );
+        components.add_security_scheme(
+            "csrf",
+            SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::new("X-CSRF-Token"))),
+        );
+        components.add_security_scheme(
+            "ticket",
+            SecurityScheme::ApiKey(ApiKey::Query(ApiKeyValue::new("ticket"))),
+        );
+        api.openapi = utoipa::openapi::OpenApiVersion::Version31;
+        for path in api.paths.paths.values_mut() {
+            if let Some(head) = path.head.as_mut() {
+                head.operation_id = head.operation_id.as_ref().map(|id| format!("{id}_head"));
+            }
+        }
+    }
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "Foxytail API", version = "1.0.0", license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")),
+    modifiers(&Security),
+    components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus)),
+    paths(
+        crate::live, crate::ready, crate::discovery, crate::connections, crate::capabilities, schema,
+        crate::playback::cache::settings::inspect, crate::playback::cache::settings::update,
+        crate::collections::api::list,crate::collections::api::create,crate::collections::api::rename,crate::collections::api::delete,crate::collections::api::choices,
+        crate::collections::entries::get,crate::collections::entries::edit,crate::collections::watchlist::list,crate::collections::watchlist::save,
+        crate::auth::login, crate::auth::logout, crate::auth::me,
+        crate::auth::setup::status, crate::auth::setup::create,
+        crate::auth::accounts, crate::auth::create_account, crate::auth::profiles,
+        crate::auth::create_profile, crate::auth::activate_profile,
+        crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,
+        crate::pairing::start, crate::pairing::poll, crate::pairing::challenge, crate::pairing::cancel,
+        crate::pairing::approve, crate::pairing::devices, crate::pairing::revoke, crate::pairing::credentials::refresh,
+        crate::pairing::invitations::create, crate::pairing::invitations::inspect,
+        crate::pairing::invitations::cancel, crate::pairing::invitations::claim,
+        crate::pairing::policy::inspect, crate::pairing::policy::update, crate::pairing::history::list,
+        crate::catalog::libraries::list, crate::catalog::libraries::create, crate::catalog::libraries::update, crate::catalog::libraries::add_folder, crate::catalog::libraries::remove_folder, crate::catalog::scan,
+        crate::metadata::discover::browse, crate::metadata::discover::details, crate::metadata::discover::genres, crate::metadata::discover::image,
+        crate::catalog::schedule::inspect, crate::catalog::schedule::update,
+        crate::balance::api::inspect, crate::balance::api::update, crate::balance::api::preview, crate::balance::api::start, crate::balance::api::stop,
+        crate::movies::catalog::list, crate::movies::catalog::facets, crate::movies::catalog::detail,
+        crate::movies::catalog::versions, crate::movies::catalog::select_edition,
+        crate::movies::matching::reviews, crate::movies::matching::assign,
+        crate::movies::playback::resolve,
+        crate::catalog::grant, crate::catalog::browse::items, crate::catalog::continue_watching::list, crate::catalog::continue_watching::dismiss, crate::catalog::item, crate::catalog::import::import, crate::artwork::get, crate::artwork::selection::inspect,crate::artwork::selection::select,
+        crate::catalog::edit_item, crate::catalog::favorite, crate::catalog::unfavorite,
+        crate::metadata::inspect, crate::metadata::history, crate::metadata::restore,
+        crate::metadata::reset_override,
+        crate::metadata::provider::manifests, crate::metadata::provider::fetch, crate::metadata::provider::refresh,
+        crate::metadata::provider::credits,
+        crate::metadata::policy::inspect, crate::metadata::policy::update,
+        crate::catalog::watched, crate::requests::list, crate::requests::create,
+        crate::requests::detail, crate::requests::transition, crate::requests::events,
+        crate::requests::policy::api::inspect_usage, crate::requests::policy::api::inspect_policy, crate::requests::policy::api::update_policy,
+        crate::requests::policy::profiles::list,
+        crate::integrations::configuration::list, crate::integrations::configuration::create, crate::integrations::diagnostics::start,
+        crate::integrations::configuration::set_enabled,
+        crate::integrations::indexer::capabilities, crate::integrations::indexer::search,
+        crate::integrations::indexer::search::pages::next,
+        crate::integrations::indexer::browse::list, crate::integrations::indexer::submit,
+        crate::integrations::indexer::monitor::inspect, crate::integrations::indexer::monitor::update,
+        crate::integrations::indexer::automatic::disable,
+        crate::decisions::list, crate::decisions::create, crate::decisions::update, crate::decisions::delete,
+        crate::decisions::test, crate::decisions::assign_library,
+        crate::naming::inspect, crate::naming::update, crate::naming::preview,
+        crate::acquisition_import::review::inspect,
+        crate::integrations::downloads::queue, crate::integrations::downloads::action,
+        crate::integrations::submissions::review::inspect, crate::integrations::submissions::review::cancel,
+        crate::metadata::search::start, crate::metadata::search::providers, crate::metadata::search::request,
+        crate::provider_operations::inspect, crate::provider_operations::cancel,
+        crate::playback::plan, crate::playback::create, crate::playback::cancel,
+        crate::playback::progress, crate::playback::renew, crate::playback::original,
+        crate::playback::hls, crate::music::playlists::browse::list, crate::music::playlists::create,
+        crate::playback::tracks::list, crate::playback::subtitles::serve, crate::playback::preview::serve, crate::playback::lyrics::get,
+        crate::music::catalog::artists, crate::music::catalog::artist,
+        crate::music::entities::inspect, crate::music::entities::edit,
+        crate::music::entities::history::list, crate::music::entities::history::restore,
+        crate::music::catalog::releases, crate::music::catalog::release, crate::music::catalog::tracks,
+        crate::television::catalog::series, crate::television::catalog::facets, crate::television::catalog::detail,
+        crate::television::catalog::episodes, crate::television::catalog::next,
+        crate::television::catalog::watched,
+        crate::television::queue::api::get, crate::television::queue::api::set,
+        crate::television::queue::api::claim, crate::television::queue::api::attach, crate::television::queue::api::navigate,
+        crate::television::expected::inspect, crate::television::expected::update,
+        crate::television::orders::api::list, crate::television::orders::api::create,
+        crate::television::orders::api::inspect, crate::television::orders::api::update,
+        crate::television::orders::api::delete, crate::television::orders::api::select,
+        crate::television::orders::api::members,
+        crate::television::history::orders, crate::television::history::expected,
+        crate::television::history::restore_order, crate::television::history::restore_expected,
+        crate::television::matching::reviews, crate::television::matching::assign,
+        crate::music::playlists::get, crate::music::playlists::update, crate::music::playlists::delete,
+        crate::music::queue::get, crate::music::queue::set, crate::music::queue::navigate, crate::jobs::list,
+        crate::imports::list, crate::imports::create, crate::imports::retry
+    )
+)]
+pub struct Document;
+
+pub fn document() -> utoipa::openapi::OpenApi {
+    Document::openapi()
+}
+
+#[utoipa::path(get, path = "/api/v1/openapi.json", operation_id = "openapi", responses((status = 200, body = Value)), security(()))]
+pub async fn schema() -> Json<utoipa::openapi::OpenApi> {
+    Json(document())
+}

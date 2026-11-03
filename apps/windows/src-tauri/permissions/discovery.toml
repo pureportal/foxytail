@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-discover-servers"
+description = "Find Foxytail HTTPS server candidates on the local network"
+commands.allow = ["discover_servers"]
+
+[[permission]]
+identifier = "allow-cancel-server-discovery"
+description = "Stop local server discovery"
+commands.allow = ["cancel_server_discovery"]

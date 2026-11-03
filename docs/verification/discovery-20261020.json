@@ -1,0 +1,428 @@
+{
+  "recordedAt": "2026-10-20T05:15:44.661Z",
+  "scope": "Opt-in LAN discovery and the explicitly listed connection regressions",
+  "wholeSpecificationComplete": false,
+  "sourceHashes": {
+    "crates/discovery/src/lib.rs": "107296db7d25f4511f68963a292f1917421800632adc6ca0a299f50a939f8fd4",
+    "crates/discovery/src/network.rs": "9fafd1150db5db36d00809ce28fcbfdfeed5bcb3b40acb2e5953b9ad8c63124e",
+    "crates/server/src/discovery.rs": "9eec5c95053b304376e21989554bd15ecfcc7e27133ddb6eb4ef1a93325a6954",
+    "apps/windows/src-tauri/src/discovery.rs": "f5d512660e22ad8af58a29e024010983a5d9a7e9da5ec79d9909d4371bbbb683",
+    "apps/android/android/app/src/main/java/net/foxytail/media/LocalServerDiscovery.kt": "2291a2164f2baffd3f44983f3fcac00ac855ecafe10053e4e73375fc813a5103",
+    "packages/sdk/src/server-discovery.ts": "59fcbced03cb7275ea9d4a3fbaa8b7b4a3558ac71557cf5fb9d02afe42815fdf",
+    "packages/features/src/server-discovery.ts": "b8ff8001bb8ecc585d168dc00b40104f54243ac28c0fed22ec8644594020ec9d",
+    "compose.discovery.yaml": "c9f6272634f8339651cdd8ec2971927d097c1bd6e6fcf5dda8fae9399e48d7f6",
+    "tests/containers/discovery-announcer.mjs": "418423ea362d806d772b361538458b6deb86b04d487300c8b354bcab8b07acc9",
+    "tests/containers/discovery.mjs": "dcac1f684ed81eef534b38c1016f4d2d130e41e495d9c6e111c761f150d35b17"
+  },
+  "implementation": {
+    "optInOnly": true,
+    "publicDnsSdHintsOnly": true,
+    "manualSelectionAndExplicitConnect": true,
+    "verifiedHttpsAndInstallationIdentity": true,
+    "cancellableTwelveSecondSearch": true,
+    "conflictingOriginsExcludedWithoutDiscardingOtherOrigins": true,
+    "androidBackgroundCancellation": true,
+    "isolatedOptionalComposeAnnouncer": true
+  },
+  "checks": {
+    "rust": {
+      "selectedCases": 3,
+      "passed": 3,
+      "ignoredInSelection": 0,
+      "realWindowsMulticast": true,
+      "realLinuxMulticast": true,
+      "linuxMulticast": {
+        "recordedAt": "2026-10-20T05:02:00.292Z",
+        "code": 0,
+        "interface": "127.0.0.1",
+        "targetCacheSeparateFromImageBuild": true
+      },
+      "scope": "Two boundary/parsing cases and one explicit loopback registration, withdrawal and cancellation case"
+    },
+    "shared": {
+      "command": "node --test tests/server-discovery.test.ts",
+      "passed": 4,
+      "failed": 0
+    },
+    "browser": {
+      "path": "test-results/discovery-browser.json",
+      "passed": 5,
+      "failed": 0,
+      "retries": 0,
+      "newDistinctScenarios": 4,
+      "scope": "Native bridge is controlled in these browser cases; real DNS-SD is qualified separately"
+    },
+    "windows": {
+      "packagedPath": "test-results/windows-packaged/a39cff00-01ce-4279-866d-0bde3196f355/verification.json",
+      "credentialPath": "test-results/windows-device-credentials/e2e_0900ab384b28fcc0/verification.json",
+      "packaged": {
+        "recordedAt": "2026-10-20T04:22:57.347Z",
+        "executable": "C:\\Development\\foxytail\\apps\\windows\\src-tauri\\target\\release\\foxytail-windows.exe",
+        "executableSha256": "23160d810fd45a87fed30b231a39bf8f473f3a9ca021dc792508b956b8786c89",
+        "browserVersion": "155.0.4283.62",
+        "isolatedProfile": true,
+        "certificateVerificationUnchanged": true,
+        "results": [
+          "packaged WebView2 startup and local assets",
+          "unsupported server-address rejection and recovery",
+          "native credential rejection before storage",
+          "actual Windows Credential Manager round trip and origin binding",
+          "actual Windows Credential Manager rotation rejects a stale expected value",
+          "actual Windows Credential Manager removal",
+          "native rotation cannot recreate a removed credential",
+          "native external top-level navigation denial"
+        ],
+        "qualifiesInstallerInstallation": false,
+        "qualifiesPlaybackOrHardware": false,
+        "qualifiesAuthenticatedWorkflows": false
+      },
+      "credentials": {
+        "recordedAt": "2026-10-20T04:24:18.062Z",
+        "executableSha256": "23160d810fd45a87fed30b231a39bf8f473f3a9ca021dc792508b956b8786c89",
+        "results": [
+          "real multicast discovery fills the address without starting enrollment or saving it",
+          "explicit HTTPS enrollment with real Credential Manager persistence",
+          "expired access rotates and durably replaces both credentials",
+          "process restart renews the saved session without another enrollment",
+          "refresh replay revokes the session and removes its protected credential"
+        ],
+        "refreshes": [
+          200,
+          200,
+          401,
+          401
+        ],
+        "realPostgreSqlAndRedis": true,
+        "preflights": [
+          200,
+          200,
+          200
+        ],
+        "actualCredentialManager": true,
+        "standardUser": true,
+        "freshRendererAfterRestart": true,
+        "certificateVerificationUnchanged": true,
+        "actualMdnsDiscovery": true,
+        "announcerExecutableSha256": "96b8c8029653fe20de9ec23520ccdec32ac54008407ac9b8548e481ea57ca67f",
+        "qualifiesCrossLanDiscovery": false,
+        "qualifiesInstallerOrPlayback": false,
+        "qualifiesPhysicalDevices": false
+      },
+      "temporaryTestCaRemoved": true
+    },
+    "android": {
+      "phonePath": "test-results/native-discovery/e2e_6a8fcc7ef69e06d1/result.json",
+      "tvPath": "test-results/native-discovery/e2e_1726520b2b41d408/result.json",
+      "tvRerunPath": "test-results/native-discovery/e2e_d017acb3ab7d929c/result.json",
+      "phone": {
+        "recordedAt": "2026-10-20T04:28:32.582Z",
+        "avd": "foxytail-credential-rotation-phone-atd-20261020",
+        "flavor": "phone",
+        "hashes": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "b0ba8c28e11b5c2f2fc8f4e521565db0e7a9f9488b99cd8b021087468b00d23d",
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "c0e8bf97fefbb7e58a0f09b098bfeb0b53040f8809912e3b208506726ae233e9"
+        },
+        "outcomes": [
+          {
+            "method": "discoveredServerWaitsForExplicitConnectAndConsent",
+            "elapsedMilliseconds": 37316.6804,
+            "sessionVerified": true,
+            "requests": [
+              {
+                "method": "GET",
+                "pathname": "/.well-known/media-platform",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "pathname": "/api/v1/auth/device/start",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "method": "forgedDiscoveryIdentityCannotSaveOrPair",
+            "elapsedMilliseconds": 28127.259600000005,
+            "sessionVerified": false,
+            "requests": [
+              {
+                "method": "GET",
+                "pathname": "/.well-known/media-platform",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "method": "conflictingAdvertisementsCannotChooseAnIdentity",
+            "elapsedMilliseconds": 27517.991900000008,
+            "sessionVerified": false,
+            "requests": []
+          },
+          {
+            "method": "cancellationAndBackgroundingStopDiscoveryBeforeAnotherSearch",
+            "elapsedMilliseconds": 19801.819000000018,
+            "sessionVerified": false,
+            "requests": []
+          }
+        ],
+        "passed": true,
+        "realAndroidNsdRegistration": true,
+        "suppliedPostgresAndRedis": true,
+        "certificateVerificationUnchanged": true,
+        "qualifiesPhysicalOrCrossLanDiscovery": false
+      },
+      "tv": {
+        "runs": [
+          {
+            "recordedAt": "2026-10-20T04:39:32.028Z",
+            "avd": "foxytail-release-tv",
+            "flavor": "tv",
+            "hashes": {
+              "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "eed7209c45281841518290dc1faf9a5fd88fb7f6bda3c53ebf1af2e84cf2fb99",
+              "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "123a79f4b5860e985f21329c603d13386b3632ec5ed0ca46abd7a0314a33732d"
+            },
+            "outcomes": [
+              {
+                "method": "discoveredServerWaitsForExplicitConnectAndConsent",
+                "elapsedMilliseconds": 43022.600099999996,
+                "sessionVerified": true,
+                "requests": [
+                  {
+                    "method": "GET",
+                    "pathname": "/.well-known/media-platform",
+                    "status": 200
+                  },
+                  {
+                    "method": "POST",
+                    "pathname": "/api/v1/auth/device/start",
+                    "status": 200
+                  }
+                ]
+              },
+              {
+                "method": "forgedDiscoveryIdentityCannotSaveOrPair",
+                "elapsedMilliseconds": 31685.034200000002,
+                "sessionVerified": false,
+                "requests": [
+                  {
+                    "method": "GET",
+                    "pathname": "/.well-known/media-platform",
+                    "status": 200
+                  }
+                ]
+              },
+              {
+                "method": "conflictingAdvertisementsCannotChooseAnIdentity",
+                "elapsedMilliseconds": 27423.5717,
+                "sessionVerified": false,
+                "requests": []
+              }
+            ],
+            "passed": false,
+            "failedMethod": "cancellationAndBackgroundingStopDiscoveryBeforeAnotherSearch",
+            "realAndroidNsdRegistration": true,
+            "suppliedPostgresAndRedis": true,
+            "certificateVerificationUnchanged": true,
+            "qualifiesPhysicalOrCrossLanDiscovery": false
+          },
+          {
+            "recordedAt": "2026-10-20T04:43:51.640Z",
+            "avd": "foxytail-release-tv",
+            "flavor": "tv",
+            "selection": [
+              "cancellationAndBackgroundingStopDiscoveryBeforeAnotherSearch"
+            ],
+            "hashes": {
+              "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "eed7209c45281841518290dc1faf9a5fd88fb7f6bda3c53ebf1af2e84cf2fb99",
+              "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "9952a76909a41257f6bfd005bda50b89b3898b13596672ac01b7aef79d1671e3"
+            },
+            "outcomes": [
+              {
+                "method": "cancellationAndBackgroundingStopDiscoveryBeforeAnotherSearch",
+                "elapsedMilliseconds": 28836.114999999998,
+                "sessionVerified": false,
+                "requests": []
+              }
+            ],
+            "passed": true,
+            "realAndroidNsdRegistration": true,
+            "suppliedPostgresAndRedis": true,
+            "certificateVerificationUnchanged": true,
+            "qualifiesPhysicalOrCrossLanDiscovery": false
+          }
+        ],
+        "distinctPassingScenarios": 4,
+        "fullCommandGreen": false
+      },
+      "apkInspection": {
+        "recordedAt": "2026-10-20T04:24:48.307Z",
+        "records": [
+          {
+            "variant": "phoneDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+            "apkSha256": "b0ba8c28e11b5c2f2fc8f4e521565db0e7a9f9488b99cd8b021087468b00d23d",
+            "bundleSha256": "f46eec10a875d5c217ca23085a34aa35ccbe269ff8dc631dcd4043f1cff36329",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "phoneRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+            "apkSha256": "debb6db89f343ac08397224069ca3e2b264b5a6e530b8b99bf4394a1ccf73f5c",
+            "bundleSha256": "f46eec10a875d5c217ca23085a34aa35ccbe269ff8dc631dcd4043f1cff36329",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "eed7209c45281841518290dc1faf9a5fd88fb7f6bda3c53ebf1af2e84cf2fb99",
+            "bundleSha256": "f46eec10a875d5c217ca23085a34aa35ccbe269ff8dc631dcd4043f1cff36329",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+            "apkSha256": "9699997b85b33e61211dec6815f55423096e4f70785186b6f727821473f784dc",
+            "bundleSha256": "f46eec10a875d5c217ca23085a34aa35ccbe269ff8dc631dcd4043f1cff36329",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "applicationVariantsBuilt": 4,
+      "instrumentationVariantsBuilt": 2,
+      "gradleBuild": "BUILD SUCCESSFUL in 7m 18s"
+    },
+    "linux": {
+      "builds": {
+        "recordedAt": "2026-10-20T05:08:24.604Z",
+        "distribution": "Foxytail-Credentials-20261020-eb0029f7",
+        "records": [
+          {
+            "kind": "server",
+            "tag": "foxytail-server:credentials-20261020",
+            "image": "sha256:cfc7f4d11ac50d95d2177b426688137098971cf9f89fdd3e928ed6ddcf6959c2"
+          },
+          {
+            "kind": "web",
+            "tag": "foxytail-web:credentials-20261020",
+            "image": "sha256:2d6c1db6bee028acc17e85251e090ab1d6743be14ce77756025d277efb2f3868"
+          }
+        ]
+      },
+      "discovery": {
+        "recordedAt": "2026-10-20T05:12:07.986Z",
+        "qualification": {
+          "actualOptionalComposeService": true,
+          "actualApiDescriptor": true,
+          "rejectedUntrustedCa": true,
+          "trustedTls": true,
+          "nonRoot": true,
+          "readOnly": true,
+          "noAddedCapabilities": true,
+          "noDatabaseOrRedisCredentials": true,
+          "noMediaOrSecretMounts": true,
+          "hostNetworkingOnlyForAnnouncer": true,
+          "pendingVerificationInterruptedBySigterm": true,
+          "multicastReceptionOrCrossLanQualified": false
+        }
+      },
+      "credentialRegression": {
+        "recordedAt": "2026-10-20T05:12:59.257Z",
+        "distribution": "Foxytail-Credentials-20261020-eb0029f7",
+        "project": "foxytail-credential-runtime-e3daa9a0852d739f",
+        "root": "/var/lib/foxytail-credentials-eb0029f7/runtime-e3daa9a0852d739f",
+        "migration": 59,
+        "privileges": {
+          "credential_write": true,
+          "migration_write": false,
+          "installation_write": false,
+          "migrator_member": false
+        },
+        "trustedTls": true,
+        "productionWebAssets": true,
+        "actualComposeBootstrap": true,
+        "nonRoot": true,
+        "separateArtworkPermissions": true,
+        "applicationRoleCredentialRotation": true,
+        "credentialRegression": true,
+        "signedOrHardwareQualified": false
+      },
+      "permanentLinuxEntrypoint": {
+        "recordedAt": "2026-10-20T05:14:23.998Z",
+        "code": 0
+      },
+      "permanentEntrypointEvidence": {
+        "path": "test-results/container-discovery-2c5dbfb070dbbcf4.json",
+        "recordedAt": "2026-10-20T05:14:29.964Z",
+        "image": "sha256:cfc7f4d11ac50d95d2177b426688137098971cf9f89fdd3e928ed6ddcf6959c2",
+        "qualification": {
+          "actualApiDescriptor": true,
+          "rejectedUntrustedCa": true,
+          "trustedTls": true,
+          "nonRoot": true,
+          "readOnly": true,
+          "noAddedCapabilities": true,
+          "noDatabaseOrRedisCredentials": true,
+          "noMediaOrSecretMounts": true,
+          "hostNetworkingOnlyForAnnouncer": true,
+          "pendingVerificationInterruptedBySigterm": true,
+          "multicastReceptionOrCrossLanQualified": false
+        }
+      }
+    },
+    "static": {
+      "clientAndTestTypes": true,
+      "focusedLint": true,
+      "focusedFormatting": true,
+      "serverAndDiscoveryClippyWarningsDenied": true,
+      "workflowSyntax": true
+    }
+  },
+  "earlierFailures": [
+    {
+      "path": "test-results/native-discovery/e2e_1726520b2b41d408/result.json",
+      "reason": "Three TV scenarios passed, then the last remote assertion inspected the OS keyboard window after resume. The existing keyboard dismissal helper now restores the test interaction, and the affected case passes in a separate command."
+    },
+    {
+      "path": "test-results/native-discovery/e2e_73917ce3925bd1e1/result.json",
+      "reason": "The host marker deadline included TV cold startup and stopped the process before selection. A separate UI-readiness marker now starts the interaction wait; the two-minute instrumentation limit is unchanged."
+    },
+    {
+      "path": "test-results/discovery-browser-empty-assets-failure.json",
+      "reason": "The fixture skipped web assets when media fixtures were disabled; asset copying is now independent of media generation."
+    },
+    {
+      "path": "test-results/native-discovery/e2e_644855c8985a3568",
+      "reason": "Positive enrollment passed, then cached conflicting installation advertisements prevented the forged-identity case from reaching Connect. The client now explains conflicts, and fresh test origins distinguish conflict rejection from HTTPS identity mismatch."
+    }
+  ],
+  "limits": [
+    "Loopback Windows discovery and emulator OS registrations do not qualify physical LAN, VPN, routed or VLAN discovery.",
+    "Android API 37 local-network permissions and physical remote input remain unqualified.",
+    "Installer execution, signing, native media playback and hardware qualification are outside these checks.",
+    "The full-product requirements and remaining domain work in docs/IMPLEMENTATION_STATUS.md remain open."
+  ]
+}

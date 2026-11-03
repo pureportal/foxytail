@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  defaultMovieFilters,
+  defaultSeriesFilters,
+  movieSortLabels,
+  seriesSortLabels,
+  watchStatusLabels,
+  type MovieFilters,
+  type SeriesFilters,
+} from "@foxytail/features";
+import type { MovieSort, SeriesSort, WatchStatus } from "@foxytail/contracts";
+
+export const screens = [
+  "Library",
+  "Movies",
+  "Series",
+  "Discover",
+  "Music",
+  "Collections",
+  "Requests",
+  "Downloads",
+  "Settings",
+] as const;
+export type Screen = (typeof screens)[number];
+
+export type Route = { screen: Screen; detail: string | null; search: string };
+
+const segments: Record<Screen, string> = {
+  Library: "",
+  Movies: "movies",
+  Series: "series",
+  Discover: "discover",
+  Music: "music",
+  Collections: "collections",
+  Requests: "requests",
+  Downloads: "downloads",
+  Settings: "settings",
+};
+
+function decode(segment: string | undefined) {
+  if (!segment) return null;
+  try {
+    const value = decodeURIComponent(segment);
+    return value.length <= 200 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readRoute({ pathname, search }: { pathname: string; search: string }): Route {
+  const [first = "", second] = pathname.split("/").filter(Boolean);
+  const screen = screens.find((name) => segments[name] === first.toLowerCase());
+  if (!screen) return { screen: "Library", detail: null, search: "" };
+  return { screen, detail: screen === "Library" ? null : decode(second), search };
+}
+
+export function routeUrl({ screen, detail, search }: Route) {
+  const segment = segments[screen];
+  const path = segment ? `/${segment}${detail ? `/${encodeURIComponent(detail)}` : ""}` : "/";
+  const query = new URLSearchParams(search).toString();
+  return `${path}${query ? `?${query}` : ""}`;
+}
+
+export function searchString(values: Record<string, string | number | boolean | null>) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(values))
+    if (value !== "" && value !== null && value !== false) params.set(name, String(value));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+function choice<T extends string>(value: string | null, options: Record<T, string>, fallback: T) {
+  return value !== null && Object.hasOwn(options, value) ? (value as T) : fallback;
+}
+
+function status(params: URLSearchParams): WatchStatus | "" {
+  return choice<WatchStatus | "">(params.get("status"), { ...watchStatusLabels, "": "" }, "");
+}
+
+function text(params: URLSearchParams, name: string) {
+  const value = params.get(name)?.trim() ?? "";
+  return value.length <= 200 && !/\p{Cc}/u.test(value) ? value : "";
+}
+
+export function searchQuery(search: string) {
+  return text(new URLSearchParams(search), "q");
+}
+
+const catalogViews = { all: "", continue: "", favorites: "" } as const;
+const catalogKinds = { movie: "", series: "", anime: "", music: "", adult: "" } as const;
+
+export function readCatalogSearch(search: string) {
+  const params = new URLSearchParams(search);
+  return {
+    query: text(params, "q"),
+    library: libraryId(params),
+    view: choice<keyof typeof catalogViews>(params.get("view"), catalogViews, "all"),
+    kind: choice<keyof typeof catalogKinds | "">(
+      params.get("type"),
+      { ...catalogKinds, "": "" },
+      "",
+    ),
+  };
+}
+
+function libraryId(params: URLSearchParams) {
+  const library = params.get("library") ?? "";
+  return /^[0-9a-f-]{36}$/i.test(library) ? library : "";
+}
+
+export function movieFilters(search: string): MovieFilters {
+  const params = new URLSearchParams(search);
+  const decade = Number(params.get("decade"));
+  return {
+    library: libraryId(params),
+    genre: text(params, "genre"),
+    decade:
+      Number.isInteger(decade) && decade >= 1000 && decade <= 9990 && decade % 10 === 0
+        ? decade
+        : null,
+    status: status(params),
+    available: params.get("available") === "1",
+    sort: choice<MovieSort>(params.get("sort"), movieSortLabels, defaultMovieFilters.sort),
+  };
+}
+
+export function movieSearch(query: string, filters: MovieFilters) {
+  return searchString({
+    q: query.trim(),
+    library: filters.library,
+    genre: filters.genre,
+    decade: filters.decade,
+    status: filters.status,
+    available: filters.available ? 1 : null,
+    sort: filters.sort === defaultMovieFilters.sort ? null : filters.sort,
+  });
+}
+
+export function seriesFilters(search: string): SeriesFilters {
+  const params = new URLSearchParams(search);
+  return {
+    library: libraryId(params),
+    genre: text(params, "genre"),
+    kind: choice<SeriesFilters["kind"]>(params.get("kind"), { series: "", anime: "", "": "" }, ""),
+    status: status(params),
+    available: params.get("available") === "1",
+    sort: choice<SeriesSort>(params.get("sort"), seriesSortLabels, defaultSeriesFilters.sort),
+  };
+}
+
+export function seriesSearch(query: string, filters: SeriesFilters) {
+  return searchString({
+    q: query.trim(),
+    library: filters.library,
+    genre: filters.genre,
+    kind: filters.kind,
+    status: filters.status,
+    available: filters.available ? 1 : null,
+    sort: filters.sort === defaultSeriesFilters.sort ? null : filters.sort,
+  });
+}
+
+export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
+
+export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
+  const [route, setRoute] = useState<Route>(() =>
+    enabled ? readRoute(window.location) : { screen: "Library", detail: null, search: "" },
+  );
+  const current = useRef(route);
+  current.current = route;
+  const leaving = useRef(mayLeave);
+  leaving.current = mayLeave;
+  const navigate = useCallback<Navigate>(
+    (next, { replace = false } = {}) => {
+      if (!enabled) {
+        setRoute(next);
+        return;
+      }
+      const url = routeUrl(next);
+      const parent = replace
+        ? (window.history.state?.parent ?? null)
+        : `${window.location.pathname}${window.location.search}`;
+      if (url !== `${window.location.pathname}${window.location.search}`)
+        window.history[replace ? "replaceState" : "pushState"]({ parent }, "", url);
+      const [pathname = "/", query] = url.split("?");
+      setRoute(readRoute({ pathname, search: query ? `?${query}` : "" }));
+    },
+    [enabled],
+  );
+  const back = useCallback(
+    (fallback: Route) => {
+      const url = routeUrl(fallback);
+      if (enabled && window.history.state?.parent === url) window.history.back();
+      else navigate(fallback, { replace: true });
+    },
+    [enabled, navigate],
+  );
+  useEffect(() => {
+    if (!enabled) return;
+    const normalized = routeUrl(current.current);
+    if (normalized !== `${window.location.pathname}${window.location.search}`)
+      window.history.replaceState(window.history.state, "", normalized);
+    const restore = () => {
+      const next = readRoute(window.location);
+      const previous = current.current;
+      void leaving.current().then((allowed) => {
+        if (allowed) setRoute(next);
+        else window.history.pushState({ parent: null }, "", routeUrl(previous));
+      });
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [enabled]);
+  return { route, navigate, back };
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@foxytail/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:desktop": "vite --mode desktop",
+    "preview": "vite preview",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@foxytail/design": "workspace:*",
+    "@foxytail/contracts": "workspace:*",
+    "@foxytail/features": "workspace:*",
+    "@foxytail/playback-contract": "workspace:*",
+    "@foxytail/sdk": "workspace:*",
+    "@tauri-apps/api": "2.12.4",
+    "animejs": "4.5.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "shaka-player": "5.3.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "tailwindcss": "4.3.3",
+    "vite": "8.3.5"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "recordedAt": "2026-10-18T06:56:30.890Z",
+  "scope": "Windows AMD AMF server-side API/HLS conversion on the current migration-51 binary",
+  "fullGoalComplete": false,
+  "archive": "test-results/qualification/hardware-amf-manual-scopes-20261018",
+  "serverBaseline": {
+    "record": "docs/verification/manual-episode-scopes-20261018.json",
+    "sha256": "2e95875bf80d90eb2e1484c48bba7e4b9f4d4e7413eb5b2f82ef0bbc5d01c1ac",
+    "executableSha256": "95b9e5768f54047cbd8d4687dfcc2bfbf096f4e087f5a1d60ad724636fd29c53"
+  },
+  "availableAdapters": [
+    {
+      "Name": "AMD Radeon RX 9070",
+      "DriverVersion": "32.0.31041.1004"
+    },
+    {
+      "Name": "AMD Radeon(TM) Graphics",
+      "DriverVersion": "32.0.21041.2001"
+    }
+  ],
+  "adapterSelectionQualified": false,
+  "checks": {
+    "recordedAt": "2026-10-18T06:54:58.006Z",
+    "schema": "e2e_56f2a6acce92b4d2",
+    "encoder": "h264_amf",
+    "cpuConversionEnabled": false,
+    "trustedTls": true,
+    "executableSha256": "95b9e5768f54047cbd8d4687dfcc2bfbf096f4e087f5a1d60ad724636fd29c53",
+    "ffmpegSha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+    "sourceSha256": "84144001a03ba89e8cf5bc9ddd6f4911c2a8e2ae4532670e11811f1ff1e4a53f",
+    "outputSha256": "98a965cf123161d1d7668c2dec9b211446eddb61df0826c525ccccf9e24fabd6",
+    "sourceUnchanged": true,
+    "plan": {
+      "mode": "video-transcode",
+      "delivery": "hls-fmp4",
+      "reason_codes": [
+        "RESOLUTION_LIMIT",
+        "BITRATE_LIMIT"
+      ],
+      "video_codec": "h264",
+      "audio_codec": "",
+      "duration": 6,
+      "output": {
+        "width": 1280,
+        "height": 720,
+        "video_bitrate": 3427200,
+        "audio_bitrate": 192000
+      },
+      "video_track": 0,
+      "audio_track": null,
+      "subtitle_track": null,
+      "subtitle_file_id": null,
+      "subtitle_offset_ms": 0
+    },
+    "output": {
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "frames": 180
+    },
+    "artifact": {
+      "id": "bfedba7b-f05f-45ef-ad1c-92d82182bf7b",
+      "state": "ready",
+      "error_code": null,
+      "bytes": "2818541",
+      "engine_signature": "0930205724066ddba0aa49c57526c9b8a3c87bb8b9acff52ce414312d058036a"
+    },
+    "childTicketsBound": true,
+    "headAndRange": true,
+    "invalidTicketRejected": true,
+    "cancellationRevokedManifestAndChild": true,
+    "performanceQualified": false,
+    "hdrQualified": false,
+    "physicalClientQualified": false
+  },
+  "limitations": [
+    "This verifies the AMF API/HLS path with CPU conversion disabled, not every hardware backend.",
+    "The test does not establish which available adapter the driver selected.",
+    "HDR, tone mapping, audio/display routes, physical clients, latency, throughput, energy and fault performance remain unqualified.",
+    "The full README/docs implementation remains unfinished."
+  ]
+}

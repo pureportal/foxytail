@@ -1,0 +1,124 @@
+.collections-page {
+  max-width: 76rem;
+}
+.collection-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+.collection-toolbar select {
+  width: auto;
+  max-width: min(16rem, 100%);
+  height: 2.5rem;
+  min-height: 2.5rem;
+  margin-left: auto;
+  padding-block: 0;
+  padding-inline: 0.95rem 2.1rem;
+  border-color: var(--border);
+  border-radius: 999px;
+  background-color: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.collection-grid button {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  width: 100%;
+  border: 0;
+  text-align: left;
+  background: transparent;
+}
+.collection-grid button:hover:enabled {
+  background: transparent;
+}
+.collection-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: linear-gradient(145deg, var(--accent-soft), var(--surface));
+  color: var(--color-accent);
+}
+.collection-cover .app-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.collection-grid button:hover .collection-cover {
+  border-color: var(--color-accent);
+}
+.collection-grid strong {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.collection-grid button > span:last-child {
+  color: var(--muted);
+  font-weight: 400;
+}
+.collection-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.saved-entries {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.saved-entries li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.saved-entry-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+  padding-inline: 0.5rem;
+}
+.saved-choice-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saved-entries .icon-button {
+  flex: none;
+}
+.saved-entries li > .app-icon {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .collection-toolbar .view-tabs {
+    width: 100%;
+  }
+  .collection-toolbar select {
+    margin-left: 0;
+    flex: 1;
+    max-width: none;
+  }
+  .saved-entries li {
+    gap: 0.25rem;
+  }
+  .saved-entries li > .app-icon {
+    display: none;
+  }
+}

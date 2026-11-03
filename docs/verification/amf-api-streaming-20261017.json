@@ -1,0 +1,80 @@
+{
+  "recordedAt": "2026-10-17T14:28:41.113Z",
+  "archive": "test-results/qualification/amf-api-streaming-20261017",
+  "sources": {
+    "tests/hardware/amf-streaming.mjs": "009283d844fadb02b3237bcc9f5cc345f48538f09d526cc830b7a523443a7457",
+    "tests/start.mjs": "434b99fdf7f4fa55a4b1a1033ccb67258807c86b5fa4081b8a5906f19e49d4f3",
+    "tests/native/start.mjs": "665e0438d4e581dc3515f09e56888d91aa2f8335ab4d9f3d0dd04e31a194f90f",
+    "package.json": "a5180ec3de1433739121f8538320a0d0864d1addc7bdf167a99abaa35470c632",
+    "crates/server/src/hardware.rs": "4a89d66fca80e53e7c07e75ceb32771cd40e2e6ca5790f420c181a629b2748a3",
+    "crates/server/src/playback/cache/generation.rs": "60402936390d2dd454ccd80d13ec07c2d9b690f054c9a774ff73b8bd778150e5",
+    "crates/server/src/playback/cache/engine.rs": "6d6898bcce89399972924aa1d9827c42f5a340332d6e6cc8c38853ed7734adf7"
+  },
+  "evidence": {
+    "recordedAt": "2026-10-17T14:25:07.584Z",
+    "schema": "e2e_61573207fcc4f98f",
+    "encoder": "h264_amf",
+    "cpuConversionEnabled": false,
+    "trustedTls": true,
+    "executableSha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+    "ffmpegSha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+    "sourceSha256": "84144001a03ba89e8cf5bc9ddd6f4911c2a8e2ae4532670e11811f1ff1e4a53f",
+    "outputSha256": "98a965cf123161d1d7668c2dec9b211446eddb61df0826c525ccccf9e24fabd6",
+    "sourceUnchanged": true,
+    "plan": {
+      "mode": "video-transcode",
+      "delivery": "hls-fmp4",
+      "reason_codes": [
+        "RESOLUTION_LIMIT",
+        "BITRATE_LIMIT"
+      ],
+      "video_codec": "h264",
+      "audio_codec": "",
+      "duration": 6,
+      "output": {
+        "width": 1280,
+        "height": 720,
+        "video_bitrate": 3427200,
+        "audio_bitrate": 192000
+      },
+      "video_track": 0,
+      "audio_track": null,
+      "subtitle_track": null,
+      "subtitle_file_id": null,
+      "subtitle_offset_ms": 0
+    },
+    "output": {
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "frames": 180
+    },
+    "artifact": {
+      "id": "20e4539c-949e-47b4-a610-41db5364def8",
+      "state": "ready",
+      "error_code": null,
+      "bytes": "2818541",
+      "engine_signature": "0930205724066ddba0aa49c57526c9b8a3c87bb8b9acff52ce414312d058036a"
+    },
+    "childTicketsBound": true,
+    "headAndRange": true,
+    "invalidTicketRejected": true,
+    "cancellationRevokedManifestAndChild": true,
+    "performanceQualified": false,
+    "hdrQualified": false,
+    "physicalClientQualified": false
+  },
+  "physicalAdapterEvidence": "host-amf-20261017.json",
+  "scope": "Actual Windows API and separate worker using AMF with CPU conversion disabled, supplied PostgreSQL/Redis and trusted HTTPS. A scanned moving-pattern source is resized into HLS, delivered through session-bound URLs, reconstructed and decoded as all 180 H.264 frames. HEAD, Range, invalid tickets and cancellation are checked.",
+  "initialTestFailure": {
+    "schema": "e2e_2d52917127e1dbe0",
+    "reason": "A complete delivered playlist precedes artifact bookkeeping. The final test waits for the persisted ready state without changing the deadline or retrying failed artifacts."
+  },
+  "qualifications": {
+    "physicalClientPlayback": false,
+    "hdr": false,
+    "performanceOrEnergy": false,
+    "referenceBenchmark": false,
+    "otherGpuVendorsOrDrivers": false
+  }
+}

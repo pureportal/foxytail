@@ -1,0 +1,75 @@
+{
+  "recordedAt": "2026-10-17T14:07:28.957Z",
+  "archive": "test-results/qualification/host-amf-20261017",
+  "sources": {
+    "crates/server/src/hardware.rs": "4a89d66fca80e53e7c07e75ceb32771cd40e2e6ca5790f420c181a629b2748a3",
+    "crates/server/src/main.rs": "294c228d62b84a2ea41a6f561c0901a66b8c8295c7f6be2005fd3bb9ba971a54",
+    "crates/server/src/config.rs": "f2d155dd1108c1eb1d4574d2c116b061e076d3521d59e7f652211f8dc51705bd",
+    ".tools/qualify-host-amf.mjs": "b541432d47f3404e080d333b3493e4ae67c88fcc6c7256f585cb36d231b2cdd9",
+    ".tools/probe-host-amf.mjs": "aa6894d2a9dbc354c0ce6765648e553b10a5cd8ddf3e7541139c06632e213b8b",
+    ".tools/review-host-amf.mjs": "64c5f54abc09938ab8446559508b3e09d8e0b19d03a56ca0209f86c25e712adf"
+  },
+  "executableSha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+  "diagnostic": {
+    "automaticMigrations": 43,
+    "postgresAndRedisConnected": true,
+    "schemaRemoved": true,
+    "result": {
+      "available_encoders": [
+        "h264_qsv",
+        "h264_vaapi",
+        "h264_nvenc",
+        "h264_amf"
+      ],
+      "decode_filter_encode_passed": true,
+      "elapsed_ms": 5007,
+      "fixture": "synthetic-black-h264-256x256-to-128x128-24fps-0.5s",
+      "sample_passed": true,
+      "selected_encoder": "h264_amf"
+    }
+  },
+  "pipeline": {
+    "ffmpegVersion": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffmpegSha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+    "ffprobeSha256": "f0d36ecbbdd3bcfac3efa078c96c7271c2e68b3810595552ac3b7f17e9a65c52",
+    "selectedAdapter": {
+      "name": "AMD Radeon RX 9070",
+      "driverVersion": "32.0.31041.1004",
+      "pciDeviceId": "7550"
+    },
+    "hardwareDecoderInitialized": true,
+    "amfFramesObserved": true,
+    "sourceUnchanged": true,
+    "sourceSha256": "84144001a03ba89e8cf5bc9ddd6f4911c2a8e2ae4532670e11811f1ff1e4a53f",
+    "outputSha256": "d167dbf391402cfd6887004867e392c3d9fd2396259b357b363139018d7d9291",
+    "output": {
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "frames": 180,
+      "duration": 6
+    },
+    "commands": [
+      {
+        "name": "generate",
+        "exitCode": 0,
+        "elapsedMillis": 2818
+      },
+      {
+        "name": "decode-scale-encode",
+        "exitCode": 0,
+        "elapsedMillis": 2271
+      }
+    ]
+  },
+  "scope": "Actual CLI AMF diagnostic and direct FFmpeg moving-pattern decode/scale/encode on the selected Windows AMD adapter. The raw log identifies the hardware decoder and AMF frames; all 180 output frames and the unchanged input are verified.",
+  "initialRecognitionFailureRetained": true,
+  "qualifications": {
+    "apiHls": false,
+    "physicalClientPlayback": false,
+    "hdr": false,
+    "performanceOrEnergy": false,
+    "referenceBenchmark": false,
+    "otherAdaptersOrDrivers": false
+  }
+}

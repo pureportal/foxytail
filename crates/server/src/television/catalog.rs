@@ -1,0 +1,569 @@
+use super::models::*;
+use crate::catalog::ITEM_VALUE;
+use crate::{
+    AppState,
+    auth::{self, Identity},
+    catalog,
+    error::{ApiError, ApiResult},
+};
+use axum::{
+    Json,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SeriesSort {
+    #[default]
+    Title,
+    Added,
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in=Query)]
+pub struct SeriesQuery {
+    #[serde(default)]
+    pub query: String,
+    pub library_id: Option<Uuid>,
+    pub cursor: Option<Uuid>,
+    pub limit: Option<u32>,
+    pub sort: Option<SeriesSort>,
+    pub genre: Option<String>,
+    pub kind: Option<String>,
+    pub status: Option<catalog::filters::WatchStatus>,
+    #[serde(default)]
+    pub available: bool,
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+pub struct SeriesFacetQuery {
+    pub library_id: Option<Uuid>,
+}
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EpisodeOrder {
+    #[default]
+    Aired,
+    Absolute,
+}
+impl EpisodeOrder {
+    pub(super) fn value(self) -> &'static str {
+        match self {
+            Self::Aired => "aired",
+            Self::Absolute => "absolute",
+        }
+    }
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in=Query)]
+pub struct EpisodeQuery {
+    pub season: Option<u32>,
+    pub order: Option<EpisodeOrder>,
+    pub order_id: Option<Uuid>,
+    pub order_revision: Option<i64>,
+    pub cursor: Option<Uuid>,
+    pub limit: Option<u32>,
+}
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+pub struct NextQuery {
+    pub order: Option<EpisodeOrder>,
+    pub order_id: Option<Uuid>,
+    pub order_revision: Option<i64>,
+}
+
+const PRESENT: &str = "(EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_episode_expectations x WHERE x.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_order_members m WHERE m.episode_id=e.id))";
+const WATCHED: &str = "EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched)";
+const AVAILABLE: &str = "l.available AND EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.episode_id=e.id AND f.available)";
+
+const SERIES_ITEMS: &str = "(SELECT item_id FROM catalog_imports WHERE series_id=s.id UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=s.id)";
+const STARTED: &str = "EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE e.series_id=s.id AND (p.watched OR p.position>0))";
+
+fn series_metadata() -> String {
+    format!(
+        "(SELECT i.metadata FROM items i WHERE i.id IN {SERIES_ITEMS} ORDER BY i.updated_at DESC,i.id LIMIT 1)"
+    )
+}
+impl SeriesSort {
+    fn keys(self) -> (String, &'static str) {
+        match self {
+            Self::Title => ("0::float8".into(), "s.sort_title"),
+            Self::Added => (
+                format!(
+                    "(-extract(epoch FROM coalesce((SELECT max(i.created_at) FROM items i WHERE i.id IN {SERIES_ITEMS}),'epoch')))::float8"
+                ),
+                "''::text",
+            ),
+        }
+    }
+}
+fn series_value() -> String {
+    let artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Series);
+    let genres = catalog::filters::genre_values(&series_metadata());
+    format!(
+        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED})) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))"
+    )
+}
+pub(crate) fn series_filter() -> String {
+    format!(
+        "{} AND (EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) OR EXISTS(SELECT 1 FROM catalog_imports c WHERE c.series_id=s.id))",
+        catalog::ACCESS
+    )
+}
+fn limit(value: Option<u32>) -> ApiResult<i64> {
+    let value = value.unwrap_or(50);
+    if !(1..=200).contains(&value) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    Ok(value.into())
+}
+pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
+    let sql = format!(
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {} AND s.id=$4",
+        series_value(),
+        series_filter()
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?)
+}
+
+pub(super) struct Selection {
+    pub basis: EpisodeOrder,
+    pub order_id: Option<Uuid>,
+    pub revision: Option<i64>,
+}
+pub(super) async fn confirm_revision(state: &AppState, selected: &Selection) -> ApiResult<()> {
+    if let Some(id) = selected.order_id {
+        let current: Option<i64> = sqlx::query_scalar("SELECT revision FROM tv_orders WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?;
+        if current != selected.revision {
+            return Err(ApiError(StatusCode::CONFLICT, "episode_order_changed"));
+        }
+    }
+    Ok(())
+}
+pub(super) async fn selection(
+    state: &AppState,
+    identity: &Identity,
+    series: &Value,
+    basis: Option<EpisodeOrder>,
+    order_id: Option<Uuid>,
+    revision: Option<i64>,
+) -> ApiResult<Selection> {
+    if basis.is_some() && order_id.is_some() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_episode_order"));
+    }
+    let id = series["id"].as_str().unwrap().parse::<Uuid>().unwrap();
+    let preference: Option<(Option<String>, Option<Uuid>)> =
+        if basis.is_none() && order_id.is_none() {
+            sqlx::query_as(
+            "SELECT basis,order_id FROM tv_order_preferences WHERE profile_id=$1 AND series_id=$2",
+        )
+        .bind(identity.profile_id)
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        } else {
+            None
+        };
+    let order_id = order_id.or_else(|| preference.as_ref().and_then(|(_, id)| *id));
+    let default_absolute = if basis.is_none() && preference.is_none() && order_id.is_none() {
+        let sql = format!(
+            "SELECT count(*) FILTER (WHERE e.number IS NOT NULL),count(*) FILTER (WHERE e.absolute_number IS NOT NULL) FROM tv_episodes e WHERE e.series_id=$1 AND {PRESENT}"
+        );
+        let (aired, absolute): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?;
+        absolute > aired || (absolute > 0 && absolute == aired && series["kind"] == "anime")
+    } else {
+        false
+    };
+    let basis = basis.unwrap_or_else(|| {
+        if preference
+            .as_ref()
+            .and_then(|(basis, _)| basis.as_deref())
+            .is_some_and(|basis| basis == "absolute")
+            || default_absolute
+        {
+            EpisodeOrder::Absolute
+        } else {
+            EpisodeOrder::Aired
+        }
+    });
+    let current = if let Some(order) = order_id {
+        let row = super::orders::authorize(state, identity, order).await?;
+        if row.0 != id {
+            return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+        }
+        Some(row.2)
+    } else {
+        None
+    };
+    if revision.is_some() && revision != current {
+        return Err(ApiError(StatusCode::CONFLICT, "episode_order_changed"));
+    }
+    Ok(Selection {
+        basis,
+        order_id,
+        revision: current,
+    })
+}
+
+#[utoipa::path(get,path="/api/v1/television/series",operation_id="television_series",tag="television",params(SeriesQuery),responses((status=200,body=TelevisionSeriesPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn series(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<SeriesQuery>,
+) -> ApiResult<Json<TelevisionSeriesPage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let limit = limit(input.limit)?;
+    catalog::filters::validate(&input.query, input.genre.as_deref())?;
+    if input
+        .kind
+        .as_deref()
+        .is_some_and(|kind| !matches!(kind, "series" | "anime"))
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    let finished = format!(
+        "(EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND NOT {WATCHED}))"
+    );
+    let filter = format!(
+        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}))",
+        series_filter(),
+        catalog::filters::contains("s.title", "$4"),
+        catalog::filters::genre_condition(&series_metadata(), "$6"),
+        catalog::filters::status_condition("$8", STARTED, &finished),
+    );
+    let (number, text) = input.sort.unwrap_or_default().keys();
+    let status = input.status.map(|status| status.value());
+    let anchor = if let Some(cursor) = input.cursor {
+        let sql = format!(
+            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$10"
+        );
+        Some(
+            sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
+                .bind(identity.admin)
+                .bind(identity.profile_id)
+                .bind(identity.unlocked)
+                .bind(&input.query)
+                .bind(input.library_id)
+                .bind(&input.genre)
+                .bind(&input.kind)
+                .bind(status)
+                .bind(input.available)
+                .bind(cursor)
+                .fetch_optional(&state.db)
+                .await?
+                .ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?,
+        )
+    } else {
+        None
+    };
+    let sql = format!(
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($12::uuid IS NULL OR ({number},{text},s.id)>($10::float8,$11::text,$12::uuid)) ORDER BY {number},{text},s.id LIMIT $13",
+        series_value()
+    );
+    let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(&input.query)
+        .bind(input.library_id)
+        .bind(&input.genre)
+        .bind(&input.kind)
+        .bind(status)
+        .bind(input.available)
+        .bind(anchor.as_ref().map(|a| a.0))
+        .bind(anchor.as_ref().map(|a| &a.1))
+        .bind(anchor.as_ref().map(|a| a.2))
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    crate::api::response(
+        json!({"next_cursor":more.then(|| &rows.last().unwrap()["id"]),"items":rows}),
+    )
+}
+
+#[utoipa::path(get,path="/api/v1/television/series/facets",operation_id="television_facets",tag="television",params(SeriesFacetQuery),responses((status=200,body=TelevisionFacets),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn facets(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<SeriesFacetQuery>,
+) -> ApiResult<Json<TelevisionFacets>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let scope = format!(
+        "{} AND ($4::uuid IS NULL OR s.library_id=$4)",
+        series_filter()
+    );
+    let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT genre FROM tv_series s JOIN libraries l ON l.id=s.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
+        catalog::filters::genre_values(&series_metadata())
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
+    let kinds: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT s.kind FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope} ORDER BY s.kind"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
+    let unavailable: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT EXISTS(SELECT 1 FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope} AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}))"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_one(&state.db)
+    .await?;
+    Ok(Json(TelevisionFacets {
+        genres,
+        kinds,
+        unavailable,
+    }))
+}
+
+#[utoipa::path(get,path="/api/v1/television/series/{id}",operation_id="television_detail",tag="television",params(("id"=Uuid,Path)),responses((status=200,body=TelevisionSeriesDetail),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<TelevisionSeriesDetail>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let series = authorize(&state, &identity, id).await?;
+    let selected = selection(&state, &identity, &series, None, None, None).await?;
+    let sql = if selected.order_id.is_some() {
+        "SELECT jsonb_build_object('id',(SELECT e.id FROM tv_order_entries e WHERE e.order_id=$1 AND e.season=n.season ORDER BY e.position LIMIT 1),'number',n.season,'episode_count',count(*)) FROM tv_order_entries n WHERE n.order_id=$1 AND n.season IS NOT NULL GROUP BY n.season ORDER BY n.season".to_owned()
+    } else {
+        format!(
+            "SELECT jsonb_build_object('id',n.id,'number',n.number,'episode_count',count(e.id)) FROM tv_seasons n JOIN tv_episodes e ON e.season_id=n.id WHERE n.series_id=$1 AND {PRESENT} GROUP BY n.id ORDER BY n.number"
+        )
+    };
+    let seasons: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(selected.order_id.unwrap_or(id))
+        .fetch_all(&state.db)
+        .await?;
+    let metadata: Option<Value> = sqlx::query_scalar("SELECT i.metadata FROM items i WHERE i.id IN (SELECT item_id FROM catalog_imports WHERE series_id=$1 UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=$1) ORDER BY i.updated_at DESC,i.id LIMIT 1")
+        .bind(id).fetch_optional(&state.db).await?;
+    crate::api::response(
+        json!({"series":series,"metadata":metadata.unwrap_or(json!({})),"seasons":seasons,"selected_order":{"basis":selected.order_id.is_none().then_some(selected.basis),"order_id":selected.order_id}}),
+    )
+}
+
+pub(super) fn ordered() -> String {
+    let versions = format!(
+        "COALESCE((SELECT jsonb_agg(v.value ORDER BY v.resume_at DESC NULLS LAST,v.title,v.id) FROM (SELECT {ITEM_VALUE} AS value,i.title,i.id,CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END AS resume_at FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=e.id AND l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY resume_at DESC NULLS LAST,i.title,i.id LIMIT 32) v),'[]'::jsonb)"
+    );
+    format!(
+        "WITH members AS (
+          SELECT e.id AS occurrence_id,e.id AS episode_id,NULL::uuid AS entry_id,n.number AS display_season,CASE WHEN $6='absolute' THEN e.absolute_number ELSE e.number END AS display_number,NULL::text AS display_title,COALESCE(n.number=0,false) AS special,row_number() OVER(ORDER BY CASE WHEN $6='absolute' THEN e.absolute_number END,CASE WHEN $6='aired' THEN n.number END,CASE WHEN $6='aired' THEN e.number END,e.id) AS position,0 AS member_position
+          FROM tv_episodes e LEFT JOIN tv_seasons n ON n.id=e.season_id WHERE e.series_id=$4 AND $7::uuid IS NULL AND {PRESENT} AND (($6='aired' AND e.number IS NOT NULL) OR ($6='absolute' AND e.absolute_number IS NOT NULL))
+          UNION ALL
+          SELECT m.id,m.episode_id,n.id,n.season,n.number,n.title,n.special,n.position,m.position FROM tv_order_entries n JOIN tv_order_members m ON m.entry_id=n.id JOIN tv_orders o ON o.id=n.order_id WHERE n.series_id=$4 AND n.order_id=$7 AND o.revision=$8::bigint
+        ),ordered AS (
+          SELECT e.id,m.occurrence_id,m.special,({WATCHED}) AS watched,(SELECT max(p.updated_at) FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.position>0 AND NOT p.watched AND l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=m.item_id AND f.available)) AS resume_at,row_number() OVER(ORDER BY m.position,m.member_position,m.occurrence_id) AS ordinal,
+          jsonb_build_object('id',e.id,'occurrence_id',m.occurrence_id,'order_entry_id',m.entry_id,'display_season',m.display_season,'display_number',m.display_number,'display_title',m.display_title,'series_id',e.series_id,'season',n.number,'number',e.number,'absolute_number',e.absolute_number,'watched',{WATCHED},'available',{AVAILABLE},'versions',{versions},'title',x.title,'air_date',x.air_date,'release_pending',COALESCE(x.air_date>(now() AT TIME ZONE 'UTC')::date,false),'metadata_provenance',x.provenance) AS value
+          FROM members m JOIN tv_episodes e ON e.id=m.episode_id JOIN libraries l ON l.id=e.library_id LEFT JOIN tv_seasons n ON n.id=e.season_id LEFT JOIN LATERAL({metadata}) x ON true WHERE {} AND ($5::integer IS NULL OR m.display_season=$5)
+        )",
+        catalog::ACCESS,
+        metadata=super::episode_metadata::PROJECTION
+    )
+}
+
+#[utoipa::path(get,path="/api/v1/television/series/{id}/episodes",operation_id="television_episodes",tag="television",params(("id"=Uuid,Path),EpisodeQuery),responses((status=200,body=TelevisionEpisodePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn episodes(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(input): Query<EpisodeQuery>,
+) -> ApiResult<Json<TelevisionEpisodePage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let series = authorize(&state, &identity, id).await?;
+    let selected = selection(
+        &state,
+        &identity,
+        &series,
+        input.order,
+        input.order_id,
+        input.order_revision,
+    )
+    .await?;
+    let limit = limit(input.limit)?;
+    if input.season.is_some_and(|n| n > 10000) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    if input.cursor.is_some() && selected.order_id.is_some() && input.order_revision.is_none() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "order_revision_required"));
+    }
+    let prefix = ordered();
+    let anchor = if let Some(cursor) = input.cursor {
+        let sql = format!("{prefix} SELECT ordinal FROM ordered WHERE occurrence_id=$9");
+        let anchor = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql))
+            .bind(identity.admin)
+            .bind(identity.profile_id)
+            .bind(identity.unlocked)
+            .bind(id)
+            .bind(input.season.map(|n| n as i32))
+            .bind(selected.basis.value())
+            .bind(selected.order_id)
+            .bind(selected.revision)
+            .bind(cursor)
+            .fetch_optional(&state.db)
+            .await?;
+        if anchor.is_none() {
+            confirm_revision(&state, &selected).await?;
+        }
+        Some(anchor.ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?)
+    } else {
+        None
+    };
+    let sql = format!(
+        "{prefix} SELECT value FROM ordered WHERE ordinal>COALESCE($9::bigint,0) ORDER BY ordinal LIMIT $10"
+    );
+    let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .bind(input.season.map(|n| n as i32))
+        .bind(selected.basis.value())
+        .bind(selected.order_id)
+        .bind(selected.revision)
+        .bind(anchor)
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    if rows.is_empty() {
+        confirm_revision(&state, &selected).await?;
+    }
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    crate::api::response(
+        json!({"next_cursor":more.then(|| &rows.last().unwrap()["occurrence_id"]),"items":rows,"order_revision":selected.revision}),
+    )
+}
+
+#[utoipa::path(get,path="/api/v1/television/series/{id}/next",operation_id="television_next",tag="television",params(("id"=Uuid,Path),NextQuery),responses((status=200,body=TelevisionNext),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+pub async fn next(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(input): Query<NextQuery>,
+) -> ApiResult<Json<TelevisionNext>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let series = authorize(&state, &identity, id).await?;
+    let selected = selection(
+        &state,
+        &identity,
+        &series,
+        input.order,
+        input.order_id,
+        input.order_revision,
+    )
+    .await?;
+    let sql = format!(
+        "{} SELECT value FROM ordered WHERE NOT watched AND NOT special ORDER BY resume_at DESC NULLS LAST,ordinal LIMIT 1",
+        ordered()
+    );
+    let episode: Option<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .bind(None::<i32>)
+        .bind(selected.basis.value())
+        .bind(selected.order_id)
+        .bind(selected.revision)
+        .fetch_optional(&state.db)
+        .await?;
+    if episode.is_none() {
+        confirm_revision(&state, &selected).await?;
+    }
+    let item_id = episode
+        .as_ref()
+        .and_then(|episode| episode["versions"].as_array())
+        .and_then(|versions| versions.first())
+        .map(|v| v["id"].clone());
+    crate::api::response(json!({"episode":episode,"item_id":item_id}))
+}
+
+pub(crate) async fn next_item(
+    state: &AppState,
+    identity: &Identity,
+    series: Uuid,
+) -> ApiResult<Option<Uuid>> {
+    let value = authorize(state, identity, series).await?;
+    let selected = selection(state, identity, &value, None, None, None).await?;
+    let sql = format!(
+        "{} SELECT id FROM ordered WHERE NOT watched AND NOT special ORDER BY resume_at DESC NULLS LAST,ordinal LIMIT 1",
+        ordered()
+    );
+    let episode: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(series)
+        .bind(None::<i32>)
+        .bind(selected.basis.value())
+        .bind(selected.order_id)
+        .bind(selected.revision)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(episode) = episode else {
+        return Ok(None);
+    };
+    Ok(sqlx::query_scalar("SELECT m.item_id FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=$1 AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END DESC NULLS LAST,i.title,i.id LIMIT 1")
+        .bind(episode)
+        .bind(identity.profile_id)
+        .fetch_optional(&state.db)
+        .await?)
+}
+
+#[utoipa::path(put,path="/api/v1/television/episodes/{id}/watched",operation_id="television_watched",tag="television",params(("id"=Uuid,Path)),request_body=TelevisionWatched,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+pub async fn watched(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<TelevisionWatched>,
+) -> ApiResult<StatusCode> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let sql = format!(
+        "SELECT e.id FROM tv_episodes e JOIN libraries l ON l.id=e.library_id WHERE {} AND e.id=$4 AND {PRESENT}",
+        catalog::ACCESS
+    );
+    sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    let changed=sqlx::query("INSERT INTO progress(profile_id,item_id,watched) SELECT $1,m.item_id,$3 FROM tv_episode_items m WHERE m.episode_id=$2 ON CONFLICT(profile_id,item_id) DO UPDATE SET watched=$3,revision=progress.revision+1,updated_at=now()").bind(identity.profile_id).bind(id).bind(input.watched).execute(&state.db).await?.rows_affected();
+    if changed == 0 {
+        return Err(ApiError(StatusCode::CONFLICT, "episode_unavailable"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}

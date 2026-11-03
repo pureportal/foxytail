@@ -1,0 +1,411 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T05:33:20.724Z",
+  "status": "partial",
+  "scope": "Explicit provider artwork choices, private normalized image storage and web/Windows/Android controls",
+  "suppliedDevelopmentServices": true,
+  "appliedMigrationsWithMatchingChecksums": 43,
+  "fullBrowserBaseline": {
+    "sourceTreeSha256": "d12cc33e7cd7080fd0effa336bbb83c37be5205e5cd6276f64a727da8f150dfe",
+    "sourceFiles": 762,
+    "archivedSource": "test-results/qualification/provider-artwork-recovery-20261017/source",
+    "serverSha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+    "passed": 68,
+    "skipped": 0,
+    "retries": 0,
+    "sabVersion": "5.1.3",
+    "nntpSourceSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+    "schema": "e2e_56a0e9f626a8323d",
+    "log": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-recovery.log",
+      "sha256": "551e8c29105aa7a69b650331936fe81299fb983202f968b37cdefd112dddb777"
+    }
+  },
+  "finalSource": {
+    "sourceTreeSha256": "aac6a0f856c36247a038f8ac72ed6c9627ef7d55af252b98eee4383f9264c56b",
+    "sourceFiles": 763,
+    "archivedSource": "test-results/qualification/provider-artwork-recovery-20261017/final-source",
+    "changesSinceFullBrowser": [
+      "apps/android/android/app/src/androidTest/java/net/foxytail/media/ArtworkControlsTest.kt",
+      "apps/android/android/app/src/androidTest/java/net/foxytail/media/MusicTestUi.kt",
+      "apps/android/src/ArtworkEditor.tsx",
+      "apps/web/src/ArtworkEditor.tsx",
+      "apps/web/src/metadata-editor.css",
+      "tests/e2e/artwork-errors.spec.ts",
+      "tests/native/artwork.mjs"
+    ]
+  },
+  "focusedFinalBrowser": {
+    "passed": 3,
+    "skipped": 0,
+    "retries": 0,
+    "additionalMobileHeaderCheckPassed": true,
+    "distinctBrowserScenariosAcrossRuns": 69,
+    "scope": "Local/None persistence, live AniList search and replacement, invalid reference recovery; final header CSS rechecked separately",
+    "logs": [
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-usability.log",
+        "sha256": "bce122ee04883be5a3327ccb27e4e04e18dc7225d5069ca7e28fc58373008a4d"
+      },
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-mobile-header.log",
+        "sha256": "bdad3ccebb794bca70427f6704c21a5dc311a26cab688a7f4a1f557765f70223"
+      }
+    ]
+  },
+  "rust": {
+    "unitPassed": 66,
+    "realServiceIntegrationCasesPassedAcrossRuns": 15,
+    "completeSuiteClaim": false,
+    "liveProviders": [
+      "AniList API/CDN",
+      "Cover Art Archive HTTPS redirects and cache repair"
+    ],
+    "logs": [
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-rust-unit-final.log",
+        "sha256": "dd30cac34526fb2fb0b468c519423bac91cf52f8aeb7a0002640674521347c1e"
+      },
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-selection-final.log",
+        "sha256": "63b0c49a97ba6f149736b264557bf22df5083d3210a620e6452f39c94daeab3f"
+      },
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-caa-final.log",
+        "sha256": "c1a66503b5752c792a4c0588b734cc4ff8ee1e15894d65086fbf24760bbb477d"
+      },
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-rust-regression.log",
+        "sha256": "a12eb2b09f0769f352cc61bd2be2ed0f5598a69d1e30cece9e15feda8671a25c"
+      },
+      {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-provider-regression-recovery.log",
+        "sha256": "f9ce785ffd4b62cbf6c8496aaf314da01dc9fda34d799990eec4dc580c51eae2"
+      }
+    ]
+  },
+  "shared": {
+    "passed": 142,
+    "dependencyRegressionPassed": true,
+    "log": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-shared.log",
+      "sha256": "92cd1614e968f564e06960ae67490b6d34c99d3c264f22e1c89c0ffbf50b2400"
+    }
+  },
+  "native": {
+    "debugBuildsPassed": [
+      "phone",
+      "tv"
+    ],
+    "instrumentationBuildsPassed": [
+      "phone",
+      "tv"
+    ],
+    "installedCasesPassed": 6,
+    "schema": "e2e_e148059f9eee9d9a",
+    "device": "API 36 x86_64 phone emulator; both APK variants",
+    "tls": "User-installed test CA trusted only by debug APK policy",
+    "scope": [
+      {
+        "flavor": "phone",
+        "persistedNoneAcrossRestart": true,
+        "restoredLocalAcrossRestart": true,
+        "creditsLogoAndAttribution": true,
+        "androidBackClosesBothModals": true,
+        "invalidProviderReferenceShowsRecoverableInlineError": true
+      },
+      {
+        "flavor": "tv",
+        "persistedNoneAcrossRestart": true,
+        "restoredLocalAcrossRestart": true,
+        "creditsLogoAndAttribution": true,
+        "androidBackClosesBothModals": true,
+        "invalidProviderReferenceShowsRecoverableInlineError": true
+      }
+    ],
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/clients/app-phone-debug.apk",
+        "sha256": "6dc9af80238f0b28971947d182b17b8c6b57fec8409ed3f95f9d53ab123fff95"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/clients/app-phone-debug-androidTest.apk",
+        "sha256": "88d567a0ee626ed74d7e30038b0b3c64015d182ad6bf4ea1d1d9511d997b5268"
+      },
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/clients/app-tv-debug.apk",
+        "sha256": "ba6af3f387df849803c417ef657bfe1105a2ad7e37821ef8dede19df0e365a8e"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "path": "test-results/qualification/provider-artwork-recovery-20261017/clients/app-tv-debug-androidTest.apk",
+        "sha256": "f5ca7bb08f194946b0da2cbf967fb571952c7f313313ceb2e9d6e134139df06b"
+      }
+    },
+    "log": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-buttons.log",
+      "sha256": "d90fd88eaf02ff4b6edbe50b2f9000b4d4dfeb4187834af275358773a5127701"
+    },
+    "protectedImageCacheQualified": false,
+    "physicalTvRemoteQualified": false
+  },
+  "windows": {
+    "debugBuildPassed": true,
+    "sha256": "a81b5eaca8be4097f9bc5f99724cecdb6e8493db39f2709ff43a7777638106e9",
+    "artifact": "test-results/qualification/provider-artwork-recovery-20261017/clients/foxytail-windows-debug.exe",
+    "installedQualification": false,
+    "log": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-windows-final-header.log",
+      "sha256": "07f0cd856b7b8371378728bf84aee12268214707f84643fa5bedf4c3a9027eb0"
+    }
+  },
+  "linux": {
+    "image": "sha256:b50cbdcfa6d34ccf1d99e5585e54903683718558dd91ffc36875f97d42db4647",
+    "sourceGuardPassed": true,
+    "sourceManifest": "test-results/qualification/provider-artwork-recovery-20261017/linux-image.json",
+    "archivedSource": "test-results/qualification/provider-artwork-recovery-20261017/linux-source",
+    "trustedTls": true,
+    "checks": [
+      {
+        "name": "playback-cache",
+        "image": "sha256:b50cbdcfa6d34ccf1d99e5585e54903683718558dd91ffc36875f97d42db4647",
+        "exitCode": 0,
+        "sources": {
+          "tests/containers/playback-cache.mjs": "8afd8e1dab35610d059c871d07c03adefe7a40e782c69333e277be7b1e4466c3",
+          "tests/containers/cache-fixture.mjs": "8fdbdda82a574e32946fa5a516d1bf4f7bd6af0e88a82762f2fcc1348f0dfe28",
+          "deploy/Dockerfile.server": "a33a8dcd8880b48de0d720c3880c9c28e0e2bf3398e220f59a01d864d63f690e"
+        },
+        "log": "test-results/qualification/provider-artwork-recovery-20261017/container-playback-cache.log"
+      },
+      {
+        "name": "artwork",
+        "image": "sha256:b50cbdcfa6d34ccf1d99e5585e54903683718558dd91ffc36875f97d42db4647",
+        "exitCode": 0,
+        "sources": {
+          "tests/containers/artwork.mjs": "70e73ee8a880aa8faf14a3d1af4f9a0510fe447300ca86a2fdcaee060be008ea",
+          "tests/containers/cache-fixture.mjs": "8fdbdda82a574e32946fa5a516d1bf4f7bd6af0e88a82762f2fcc1348f0dfe28",
+          "deploy/Dockerfile.server": "a33a8dcd8880b48de0d720c3880c9c28e0e2bf3398e220f59a01d864d63f690e"
+        },
+        "log": "test-results/qualification/provider-artwork-recovery-20261017/container-artwork.log"
+      },
+      {
+        "name": "artwork-providers",
+        "image": "sha256:b50cbdcfa6d34ccf1d99e5585e54903683718558dd91ffc36875f97d42db4647",
+        "exitCode": 0,
+        "sources": {
+          "tests/containers/artwork-providers.mjs": "d7f1105244a13967e2f669bb517b3e5187cc95d21c046a12bd3c39ff6252331b",
+          "tests/containers/cache-fixture.mjs": "8fdbdda82a574e32946fa5a516d1bf4f7bd6af0e88a82762f2fcc1348f0dfe28",
+          "deploy/Dockerfile.server": "a33a8dcd8880b48de0d720c3880c9c28e0e2bf3398e220f59a01d864d63f690e"
+        },
+        "log": "test-results/qualification/provider-artwork-recovery-20261017/container-artwork-providers.log"
+      }
+    ],
+    "web": {
+      "imageId": "sha256:f81706aac9836f3a912d4619986a10fa6c0b530aa283ca0a0afb808d276b24b5",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "e06317ea5cd3c7e9e3d2e237ea56ab5aa4ddb1095c19750abecabf8ad004a6bf",
+      "assets": {
+        "/assets/index-C4rv6tem.js": "034c1e27c03b4d85a1fa1f5febf9e3f651ef44a06bbeca4d7936562008761c44",
+        "/assets/index-DYcGQd97.css": "cd7bbace3c58268e6eaa864d8fd1979a53bb6f8479ef4e0462eb552fa781ab73"
+      },
+      "securityHeaders": true
+    }
+  },
+  "checks": {
+    "typeScript": true,
+    "clippyWarningsDenied": true,
+    "javaScriptLint": true,
+    "format": true,
+    "generatedApi": true
+  },
+  "documentation": {
+    "README.md": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/documentation/README.md",
+      "sha256": "91e4483419d25fc2dae431cf65938502f50c0b55389ecf6a73985d29bd98a7f7"
+    },
+    "docs/SETUP.md": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/documentation/docs/SETUP.md",
+      "sha256": "e884c2c657b6200165cfd1938be21768e2bd866d0ccd3e98e4c9c2cfcd9a8f7d"
+    },
+    "docs/NATIVE_TESTING.md": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/documentation/docs/NATIVE_TESTING.md",
+      "sha256": "c59e271637471b897334189930e92b17e0dd8330a61fec9f3da29436249ba0d4"
+    },
+    "docs/THIRD_PARTY_NOTICES.md": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/documentation/docs/THIRD_PARTY_NOTICES.md",
+      "sha256": "1b5c72dfe9c5c06654940ac18afe0410b17f6c4bf6811017069ea059cc2cb196"
+    },
+    "docs/IMPLEMENTATION_STATUS.md": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/documentation/docs/IMPLEMENTATION_STATUS.md",
+      "sha256": "63279f41d9071a75177b42288f4462938e61ec5cd23e52c712bb94ae6ff867ab"
+    }
+  },
+  "logs": {
+    "rust-unit-final": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-rust-unit-final.log",
+      "sha256": "dd30cac34526fb2fb0b468c519423bac91cf52f8aeb7a0002640674521347c1e"
+    },
+    "selection-final": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-selection-final.log",
+      "sha256": "63b0c49a97ba6f149736b264557bf22df5083d3210a620e6452f39c94daeab3f"
+    },
+    "caa-final": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-caa-final.log",
+      "sha256": "c1a66503b5752c792a4c0588b734cc4ff8ee1e15894d65086fbf24760bbb477d"
+    },
+    "shared": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-shared.log",
+      "sha256": "92cd1614e968f564e06960ae67490b6d34c99d3c264f22e1c89c0ffbf50b2400"
+    },
+    "clippy-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-clippy-recovery.log",
+      "sha256": "b9664a0480270ec58295ac641cd1705f928b8388719a2909247743c94b99c528"
+    },
+    "provider-regression-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-provider-regression-recovery.log",
+      "sha256": "f9ce785ffd4b62cbf6c8496aaf314da01dc9fda34d799990eec4dc580c51eae2"
+    },
+    "browser-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-recovery.log",
+      "sha256": "551e8c29105aa7a69b650331936fe81299fb983202f968b37cdefd112dddb777"
+    },
+    "browser-usability": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-usability.log",
+      "sha256": "bce122ee04883be5a3327ccb27e4e04e18dc7225d5069ca7e28fc58373008a4d"
+    },
+    "browser-mobile-header": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-mobile-header.log",
+      "sha256": "bdad3ccebb794bca70427f6704c21a5dc311a26cab688a7f4a1f557765f70223"
+    },
+    "windows-final-header": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-windows-final-header.log",
+      "sha256": "07f0cd856b7b8371378728bf84aee12268214707f84643fa5bedf4c3a9027eb0"
+    },
+    "native-usability-build": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-usability-build.log",
+      "sha256": "136105fdcf62a4c6980c95d8cc6a3b371d1cb51122482e886d3a80aa1c617d79"
+    },
+    "native-stable-build": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-stable-build.log",
+      "sha256": "e203ec8dec7bec2605eb1025733843e2867ae4ca790c4f636ead85ca6a8c5a23"
+    },
+    "native-buttons-build": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-buttons-build.log",
+      "sha256": "87d94a2cbda75a0e0f0a76efb6840a616d343550c3dc34feeb474668c57b76c8"
+    },
+    "native-buttons": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-buttons.log",
+      "sha256": "d90fd88eaf02ff4b6edbe50b2f9000b4d4dfeb4187834af275358773a5127701"
+    },
+    "api-check-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-api-check-recovery.log",
+      "sha256": "4d11d35ad05524e88d2ac44d26c4c49dd4d506f1b5c1b01b45c6a793a091a5e1"
+    },
+    "final-usability-types": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-final-usability-types.log",
+      "sha256": "811dec644a003aafce33d365c74a30ecddda9f2274d20d3bef4bae6b89bd9a7e"
+    },
+    "lint-delivery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-lint-delivery.log",
+      "sha256": "200effa1b52632eac32eecbce903c5ce4b9c7ba9de0c40f6fe15d7b106c49eb6"
+    },
+    "format-delivery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-format-delivery.log",
+      "sha256": "0808f363250f3806bf52e7ed88cbc716780b87088a27ea92cd1c683969b25a0f"
+    },
+    "lint-usability": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-lint-usability.log",
+      "sha256": "fb620924ee8f38c141d049b1b4fc74785f7db8e46c4d38d00252d0d74229ae6f"
+    },
+    "format-usability": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-format-usability.log",
+      "sha256": "ce48e96b97c31a5d42ba20a253c8f6082ce4a6c2ff60142f367bfc4bad75f794"
+    },
+    "migrations": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-migrations.log",
+      "sha256": "1b356b1acf6f64b01cc0be52620adca2667a56f9433b703c14df7c03fceda965"
+    },
+    "source-buttons-types": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-source-buttons-types.log",
+      "sha256": "6a07ae4d00b6c7825d3e6f644619bd65fa103b92b62186932418b83f765128a1"
+    },
+    "source-buttons-lint": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-source-buttons-lint.log",
+      "sha256": "1dfceb2f068378ec76051ffcafa5e6c75febc2a62d4ab6dd6d34a3f12816c4ec"
+    },
+    "linux-recovery-build": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-linux-recovery-build.log",
+      "sha256": "30dcf4d474150bac289c24791c2f93ae3ecdac54911d8772c3fb4555f42660c8"
+    },
+    "container-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-container-recovery.log",
+      "sha256": "ae79bdc7796a23575ea30bb7284f845602c37c1beed5e2e8b465bf87a9bc211b"
+    },
+    "web-container-build": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-web-container-build.log",
+      "sha256": "ba3f48504aac465e15d10143f68696d776f3513c2903f01c17f52c732df660f5"
+    },
+    "web-container": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-web-container.log",
+      "sha256": "2f4b46c7e6b4d26d8de19180449960f6f171ef85a948d2acbc62999aab654342"
+    },
+    "rust-regression": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-rust-regression.log",
+      "sha256": "a12eb2b09f0769f352cc61bd2be2ed0f5598a69d1e30cece9e15feda8671a25c"
+    },
+    "browser-full": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-full.log",
+      "sha256": "1c8d5bbfec05feb378ded87e790bc878a04934c02dd339027a972c66455f250e"
+    },
+    "browser-errors": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-errors.log",
+      "sha256": "8c091d1b07796e85f68a08f60af87e2e0e6ca34e77bed1a7b1c94112f2a42019"
+    },
+    "browser-final-source": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-final-source.log",
+      "sha256": "5ba91f288e5ac37148084918296bfc0bedac3c82086c0e6e5fdc63fd5731f2e4"
+    },
+    "browser-error-recovery": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-browser-error-recovery.log",
+      "sha256": "c11f0151e52207cc2d16d1a9a74755e88716b9b071e6614c52f61be141e70437"
+    },
+    "native-services-recovered": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-services-recovered.log",
+      "sha256": "3e57c48b335502464dbffa91860ed239a781f25bdb007e40209a93e5ac032c9b"
+    },
+    "native-usability": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-usability.log",
+      "sha256": "2ce697dd8f2f14577324f4af6fc6d2403746f7a5004ed96bf6e035da2406b75f"
+    },
+    "native-stable": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-native-stable.log",
+      "sha256": "ec2e28bfad3437a4a8a87ab66747a96e63622a0ebd2a22aecb09c2eb2ca03a2e"
+    },
+    "windows-final-css": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-windows-final-css.log",
+      "sha256": "980f88a8c845790bfd3c1305ae3cf1227d75b1784c23295c5c5437cffdbe78a0"
+    },
+    "api-check": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-api-check.log",
+      "sha256": "b5de338711fdcd4f457ab204f2177a62621042fc5d94a3e3aeff905231044df7"
+    },
+    "container-qualification": {
+      "path": "test-results/qualification/provider-artwork-recovery-20261017/logs/goal-provider-artwork-container-qualification.log",
+      "sha256": "0cdd9f3bc7af2281bfc7861274f8092fd785c92ad73330150c76c6ee5485b953"
+    }
+  },
+  "failuresRetained": {
+    "browser": "Initial 67/68 run exposed scan assertion timing; advanced Provider ID exposed nested toggle resetting the form; corrected focused and complete runs recorded separately",
+    "linux": "Initial new image was built before the AniList NFO anime/media mapping fix; guarded rebuilt image passes all three checks",
+    "native": "Prior emulator system/startup failures, interrupted install, transient PostgreSQL connectivity and off-screen/disabled navigation assumptions retain their logs and diagnostic screenshots",
+    "windows": "One redundant rebuild selected the server fixture Cargo output directory and was stopped; canonical target rebuild passes"
+  },
+  "remaining": [
+    "Authenticated live TMDB poster qualification; no configured credential",
+    "Automatic provider refresh, remote artist artwork and library-wide source precedence",
+    "Protected native image-cache behavior and installed Windows rendering",
+    "Physical phone/TV/remote, hardware/HDR/audio and performance qualification",
+    "Remaining product domains, offline features, signing, CI/release and recovery gates"
+  ]
+}

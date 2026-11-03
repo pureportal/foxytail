@@ -1,0 +1,309 @@
+{
+  "recordedAt": "2026-10-17T12:53:15.836Z",
+  "completeProduct": false,
+  "status": "Scoped address-QR, TV activation QR, browser approval and denial/expiry checks pass; full product unfinished",
+  "server": {
+    "sha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+    "rustChanged": false
+  },
+  "web": {
+    "cases": 19,
+    "log": {
+      "path": "test-results/qualification/connection-qr-20261017/.tools/goal-qr-current-web-e2e.log",
+      "sha256": "c02be736b00a4aa1b2cc606a08b4c4f31765e4693e6e38d3f3d895d46f3ad159"
+    },
+    "visualCorrection": {
+      "cases": 1,
+      "widths": [
+        390,
+        1280
+      ],
+      "log": {
+        "path": "test-results/qualification/connection-qr-20261017/.tools/goal-qr-visual-e2e.log",
+        "sha256": "54c676e5ec5530e8a3181adc926be1b51b650fc9ac677d1c8587cb5e3d457ef2"
+      }
+    },
+    "container": {
+      "imageId": "sha256:05a0cddd3e1581bca90221c980420b6db0402e9eabce1265c25d8ecd92e15a03",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "45e8767115e8b60a8d14a7061dad132d82f16c585bf27f197e3d6b21365a84b7",
+      "assets": {
+        "/assets/index-CNott_V9.js": "935f3b005aee82f627bed2abdeb9f25832d86c5045d6d3c120d4b0edee530d21",
+        "/assets/index-BcKZwfk0.css": "f7f258baf0b676334426b69b1a83b72a591f2dfb6ca0dfc7a394fd9bf36bc127"
+      },
+      "securityHeaders": true
+    }
+  },
+  "sdk": {
+    "focusedCases": 8
+  },
+  "decoder": {
+    "cases": 6,
+    "report": {
+      "path": "test-results/qualification/connection-qr-20261017/apps/android/android/app/build/test-results/testPhoneDebugUnitTest/TEST-net.foxytail.media.ServerQrDecoderTest.xml",
+      "sha256": "2de480a01ba20e23414917cf52b135d8900007ef2dd8aa2c75acb2998bdf3612"
+    },
+    "source": {
+      "path": "test-results/qualification/connection-qr-20261017/apps/android/android/app/src/testPhone/java/net/foxytail/media/ServerQrDecoderTest.kt",
+      "sha256": "e5db7f1715799f47bde89e298f5cb37ef05ec81bc07ab11bc3cd581910efe151"
+    },
+    "implementation": {
+      "path": "test-results/qualification/connection-qr-20261017/apps/android/android/app/src/phone/java/net/foxytail/media/ServerQrDecoder.kt",
+      "sha256": "928ee17193d897d5ff9465821884e5a1813ade6daac379e23e4b4bb9c1de1349"
+    },
+    "log": {
+      "path": "test-results/qualification/connection-qr-20261017/.tools/goal-native-qr-landscape-unit.log",
+      "sha256": "1e79bfe2f06efa9701624816751f5060fa0a614e837eb564d189ad4ca0d076cd"
+    }
+  },
+  "television": {
+    "archive": "test-results/qualification/native-qr-tv-storage-recovery-20261017",
+    "recordedAt": "2026-10-17T12:19:55.609Z",
+    "kind": "tv",
+    "schema": "e2e_f541d8553b0059dc",
+    "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "0228e9e940abdee5157945d7435e68993c732510fdeef52e5ddf84c6a788c20f",
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "cb49034bfabea95b78f5ada6dd45a73c4306bcf3d7def890a8cbb62f216e023e"
+    },
+    "results": [
+      {
+        "method": "televisionQrContainsOnlyThePublicActivationCode",
+        "before": {
+          "pairings": 0,
+          "sessions": 0
+        },
+        "after": {
+          "pairings": 1,
+          "sessions": 1
+        },
+        "hostReviewedAndApproved": true,
+        "barriers": [
+          "qr-television-reviewed"
+        ]
+      }
+    ]
+  },
+  "packages": {
+    "recordedAt": "2026-10-17T12:21:36.108Z",
+    "sourceTreeSha256": "0245744b2ad637aef8a8f665e314acbe017059e421cdc85985f357432ea7f14e",
+    "records": [
+      {
+        "flavor": "phone",
+        "mode": "debug",
+        "file": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+        "sha256": "ec9185b73cd452be4fd921b1ae6fefd0ab4f7e5013ab25a84e1006d789781c6c",
+        "archive": "test-results/qualification/native-qr-packages-20261017/app-phone-debug.apk",
+        "abis": [
+          "arm64-v8a",
+          "x86_64"
+        ],
+        "debuggable": true,
+        "testCaIncluded": true,
+        "exactPublicDer": true,
+        "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+        "cameraPermissionIncluded": true,
+        "scannerActivityIncluded": true,
+        "exactQrLicenses": true,
+        "packagedBundleMatches": true,
+        "installedReleaseQualified": false,
+        "signedReleaseQualified": false
+      },
+      {
+        "flavor": "phone",
+        "mode": "release",
+        "file": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+        "sha256": "4a5d5b5fb898b72f2e0469218a0884de04c37e2ba16eea5c8314bc62a47aaaed",
+        "archive": "test-results/qualification/native-qr-packages-20261017/app-phone-release-unsigned.apk",
+        "abis": [
+          "arm64-v8a",
+          "x86_64"
+        ],
+        "debuggable": false,
+        "testCaIncluded": false,
+        "exactPublicDer": false,
+        "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+        "cameraPermissionIncluded": true,
+        "scannerActivityIncluded": true,
+        "exactQrLicenses": true,
+        "packagedBundleMatches": true,
+        "installedReleaseQualified": false,
+        "signedReleaseQualified": false
+      },
+      {
+        "flavor": "tv",
+        "mode": "debug",
+        "file": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+        "sha256": "0228e9e940abdee5157945d7435e68993c732510fdeef52e5ddf84c6a788c20f",
+        "archive": "test-results/qualification/native-qr-packages-20261017/app-tv-debug.apk",
+        "abis": [
+          "arm64-v8a",
+          "x86_64"
+        ],
+        "debuggable": true,
+        "testCaIncluded": true,
+        "exactPublicDer": true,
+        "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+        "cameraPermissionIncluded": false,
+        "scannerActivityIncluded": false,
+        "exactQrLicenses": true,
+        "packagedBundleMatches": true,
+        "installedReleaseQualified": false,
+        "signedReleaseQualified": false
+      },
+      {
+        "flavor": "tv",
+        "mode": "release",
+        "file": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+        "sha256": "cdebcb1d0754dd343067c4a375b0f13506c808047ad425152eb1d7e89dd4c443",
+        "archive": "test-results/qualification/native-qr-packages-20261017/app-tv-release-unsigned.apk",
+        "abis": [
+          "arm64-v8a",
+          "x86_64"
+        ],
+        "debuggable": false,
+        "testCaIncluded": false,
+        "exactPublicDer": false,
+        "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+        "cameraPermissionIncluded": false,
+        "scannerActivityIncluded": false,
+        "exactQrLicenses": true,
+        "packagedBundleMatches": true,
+        "installedReleaseQualified": false,
+        "signedReleaseQualified": false
+      }
+    ]
+  },
+  "windows": {
+    "build": {
+      "path": "test-results/qualification/connection-qr-20261017/.tools/goal-qr-windows-release.log",
+      "sha256": "c98eaef52c21d704647cb676a36265b76f58692ef4510042e1bd873fdd90d797"
+    },
+    "artifactDirectory": "test-results/windows-accessibility/bc7c346f-310b-48da-84da-6339e5cc0536",
+    "failures": [],
+    "origin": "https://127.0.0.1:18516",
+    "userTrustRestored": true,
+    "certificateThumbprint": "B85004F66C2E29BDCE67FBE8F156DF2F0AD41281",
+    "userTrustAlreadyPresent": false,
+    "executableSha256": "31f0e02523d236ec350c1eb1cc051110f8586bbedb488bf7b1de0ec175e67e5c",
+    "serverId": "db578a76-30ba-4b4e-a8ac-497b03270ecd",
+    "processId": 5964,
+    "checks": [
+      "packaged startup with an isolated empty profile",
+      "native accessible input and invalid-address recovery",
+      "untrusted HTTPS certificate is rejected before pairing or credential storage",
+      "certificate rejection retains an editable connection form"
+    ],
+    "certificateRejected": true
+  },
+  "phone": {
+    "archive": "test-results/qualification/native-qr-phone-permission-stability-20261017",
+    "cameraDecoded": true,
+    "wholeCommandPassed": true,
+    "recordedAt": "2026-10-17T12:52:17.024Z",
+    "kind": "phone",
+    "schema": "e2e_d47cf1dfaaa1f838",
+    "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "ec9185b73cd452be4fd921b1ae6fefd0ab4f7e5013ab25a84e1006d789781c6c",
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "5fddc8004bbe5b86e80a721268043649c69db1da5fc66663b0b8949cbbcd2cd8"
+    },
+    "results": [
+      {
+        "method": "deniedCameraAndCloseKeepTheManualAddressEditable",
+        "before": {
+          "pairings": 0,
+          "sessions": 0
+        },
+        "after": {
+          "pairings": 0,
+          "sessions": 0
+        },
+        "hostReviewedAndApproved": false,
+        "barriers": []
+      },
+      {
+        "method": "theCameraProposesAnAddressBeforeExplicitPairing",
+        "before": {
+          "pairings": 0,
+          "sessions": 0
+        },
+        "after": {
+          "pairings": 1,
+          "sessions": 1
+        },
+        "hostReviewedAndApproved": true,
+        "barriers": [
+          "qr-proposal"
+        ]
+      }
+    ],
+    "failedArchives": [
+      "test-results/qualification/native-qr-phone-initial-20261017",
+      "test-results/qualification/native-qr-phone-feature-recovery-20261017",
+      "test-results/qualification/native-qr-phone-precompiled-20261017",
+      "test-results/qualification/native-qr-phone-matched-feed-20261017",
+      "test-results/qualification/native-qr-phone-system-ui-recovery-20261017",
+      "test-results/qualification/native-qr-phone-visible-feed-20261017",
+      "test-results/qualification/native-qr-tv-initial-20261017"
+    ],
+    "cameraFeed": {
+      "origin": "https://10.0.2.2:18496",
+      "width": 640,
+      "height": 480,
+      "qrWidth": 240,
+      "offset": {
+        "x": 32,
+        "y": 32
+      },
+      "sha256": "b0ad2b2e3468213cde340bca572a555488dd0e2951cc0dbb3fbc8449c2cd5366",
+      "emulator": "36.5.11.0",
+      "frontCamera": "emulated",
+      "hostWebcamUsed": false
+    }
+  },
+  "limitations": [
+    "Physical camera, phone and TV qualification remains pending",
+    "Cold-boot application startup and Android System UI ANRs observed on emulator",
+    "Unsigned native releases inspected; installed/signed release qualification pending",
+    "Windows positive authenticated GUI and external activation-link opening remain unqualified",
+    "Invitation QR, local discovery, offline support and remaining README/docs requirements remain unfinished"
+  ],
+  "validation": {
+    "typescript": "web, Android and tests",
+    "focusedLint": {
+      "files": 17,
+      "warnings": 0,
+      "errors": 0
+    },
+    "format": {
+      "files": 19,
+      "passed": true
+    },
+    "releaseLint": {
+      "phone": {
+        "errors": 0,
+        "warnings": 17
+      },
+      "tv": {
+        "errors": 0,
+        "warnings": 12
+      }
+    },
+    "signedReleasesQualified": false
+  },
+  "currentWebSources": {
+    "apps/web/src/App.tsx": "e89020b3478b63cc9c1907f6f7e3ee0a5c3c8e7ba235b2c6fb4044bff9e614ef",
+    "apps/web/src/Activation.tsx": "b1888d8dd8d7eb456758e1c1a8960c881015fdc7274e8076426565859eae7514",
+    "apps/web/src/DeviceApproval.tsx": "18961060a8f9db5403584594e6d03e81d07192324a49e292897982a0d5fc29fe",
+    "apps/web/src/Settings.tsx": "c2804967b380a5c7c3106ec5eda13b2486ec57acc2f2dd2c116e7bcb88b9a70b",
+    "apps/web/src/ServerChooser.tsx": "0a9092a728246ba7abfe1fbef48baa85accde51b11eb817d14f73298bf557d61",
+    "apps/web/src/style.css": "2b91ccebdfa515d27a791dd83b818641c31f585c24ce17cd940093d5e41c2374",
+    "packages/sdk/src/index.ts": "ab0f6505862562da2612ca1f4403b0f7b369508d2e4d9f5779ee66afcdd2e7e7",
+    "tests/e2e/device-activation.spec.ts": "5a7c4bbcb4851eeac363f6d62fc9c741167e2cd87cff3117d4b8c1f8a4d72ce2",
+    "tests/e2e/server-connection.spec.ts": "5dc9b21e78147b035cf4afa01f0755ea40ab066d3c5b147b3752312625875e00",
+    "tests/e2e/saved-addresses.spec.ts": "833818e63466c0793c9cc35b6ec992641d7c7dc08f19895ac2f9cb9c4df9a383"
+  }
+}

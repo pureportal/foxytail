@@ -1,0 +1,211 @@
+import type { ReleasePolicy } from "@foxytail/contracts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { MediaRequest } from "@foxytail/contracts";
+import {
+  formatBytes,
+  packLabel,
+  releaseFacts,
+  requestProgress,
+  scoreLabel,
+} from "../packages/features/src/request-progress.ts";
+
+function request(overrides: Partial<MediaRequest>): MediaRequest {
+  return {
+    id: "request",
+    title: "Title",
+    kind: "movie",
+    provider: "tmdb:movie",
+    external_id: "1",
+    protected: false,
+    status: "monitoring",
+    reason: null,
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z",
+    scope: { type: "title" },
+    automatic_acquisition: true,
+    submission_pending: false,
+    submission_operation_id: null,
+    activity: null,
+    download: null,
+    poster: null,
+    year: null,
+    ...overrides,
+  };
+}
+
+const activity = {
+  monitor_error: null,
+  last_search_at: null,
+  next_search_at: null,
+  target_library: "Movies",
+  last_search: null,
+  policy: {
+    tier: "balanced",
+    target_resolution: 1080,
+    format: "any",
+    min_size: null,
+    max_size: null,
+    language: null,
+    required_words: [],
+    excluded_words: [],
+    preferred_groups: [],
+  } as unknown as ReleasePolicy,
+} satisfies NonNullable<MediaRequest["activity"]>;
+
+const download = {
+  status: "downloading",
+  percentage: 42,
+  release_title: "Movie.2026.1080p.WEB-DL.x265-GRP",
+  release_size: 7_200_000_000,
+  score: 900,
+  traits: null,
+  library: "Movies",
+} satisfies NonNullable<MediaRequest["download"]>;
+
+test("walks through every stage of an automatic request", () => {
+  assert.equal(
+    requestProgress(request({ status: "awaiting_approval" })).label,
+    "Waiting for approval",
+  );
+  assert.equal(requestProgress(request({ activity })).label, "Searching");
+  assert.equal(requestProgress(request({ status: "selected" })).step, 1);
+  assert.equal(requestProgress(request({ status: "submitted" })).label, "Queued in SABnzbd");
+  const downloading = requestProgress(request({ status: "downloading", download }));
+  assert.equal(downloading.label, "Downloading");
+  assert.equal(downloading.percentage, 42);
+  assert.equal(
+    requestProgress(
+      request({ status: "downloading", reason: "download_post_processing", download }),
+    ).label,
+    "Unpacking",
+  );
+  assert.equal(requestProgress(request({ status: "validating", download })).step, 2);
+  assert.equal(
+    requestProgress(request({ status: "importing", download })).label,
+    "Moving to Movies",
+  );
+  assert.equal(requestProgress(request({ status: "available", download })).label, "Ready to watch");
+});
+
+test("explains why nothing is downloading yet", () => {
+  const waiting = requestProgress(
+    request({
+      activity: {
+        ...activity,
+        last_search_at: "2026-11-01T00:00:00Z",
+        next_search_at: "2026-11-01T01:00:00Z",
+      },
+    }),
+  );
+  assert.equal(waiting.label, "No matching release yet");
+  assert.match(waiting.detail ?? "", /^Next check at /);
+  const rejected = requestProgress(
+    request({
+      activity: {
+        ...activity,
+        last_search_at: "2026-11-01T00:00:00Z",
+        next_search_at: "2026-11-01T01:00:00Z",
+        last_search: { found: 16, rejected: 16, reason: "language_mismatch" },
+      },
+    }),
+  );
+  assert.match(
+    rejected.detail ?? "",
+    /^16 found, mostly: language does not match\. Next check at /,
+  );
+  const empty = requestProgress(
+    request({
+      activity: {
+        ...activity,
+        last_search_at: "2026-11-01T00:00:00Z",
+        last_search: { found: 0, rejected: 0, reason: null },
+      },
+    }),
+  );
+  assert.equal(empty.detail, "Nothing found");
+  assert.equal(
+    requestProgress(
+      request({ activity: { ...activity, monitor_error: "automatic_identity_review" } }),
+    ).detail,
+    "Choose a release: none could be confirmed automatically.",
+  );
+});
+
+test("states the recovery for failures", () => {
+  const failed = requestProgress(
+    request({ status: "needs_attention", reason: "download_failed", download }),
+  );
+  assert.equal(failed.attention, true);
+  assert.equal(failed.step, 1);
+  assert.match(failed.detail ?? "", /Resume/);
+  assert.equal(
+    requestProgress(request({ status: "needs_attention", reason: "provider_unavailable" })).step,
+    0,
+  );
+});
+
+test("partly finished requests say what is still missing", () => {
+  const activity = {
+    monitor_error: null,
+    target_library: "Series",
+    last_search: null,
+    last_search_at: "2026-01-01T10:00:00Z",
+    next_search_at: null,
+    policy: {},
+  } as never;
+  const label = (episode_summary: object | null) =>
+    requestProgress(request({ status: "monitoring", activity, episode_summary } as never)).label;
+  assert.equal(label(null), "No matching release yet");
+  assert.equal(label({ total: 6, released: 6, available: 0 }), "No matching release yet");
+  assert.equal(label({ total: 6, released: 6, available: 5 }), "Looking for 1 missing episode");
+  assert.equal(label({ total: 6, released: 6, available: 3 }), "Looking for 3 missing episodes");
+  assert.equal(label({ total: 6, released: 4, available: 4 }), "Waiting for new episodes");
+});
+
+test("names every kind of pack", () => {
+  const traits = (value: object) =>
+    ({ season: null, last_season: null, complete_series: false, episodes: [], ...value }) as never;
+  assert.equal(packLabel(traits({ season: 2 })), "Season 2 pack");
+  assert.equal(packLabel(traits({ season: 1, last_season: 3 })), "Seasons 1\u20133");
+  assert.equal(packLabel(traits({ complete_series: true })), "Complete series");
+  assert.equal(packLabel(traits({ season: 1, episodes: [1, 2] })), "2 episodes");
+  assert.equal(packLabel(traits({ season: 1, episodes: [4] })), null);
+  assert.equal(packLabel(null), null);
+});
+
+test("describes releases in plain terms", () => {
+  assert.deepEqual(
+    releaseFacts({
+      title: "movie",
+      year: 2026,
+      season: null,
+      last_season: null,
+      complete_series: false,
+      episodes: [],
+      resolution: 2160,
+      source: "remux",
+      codec: "hevc",
+      hdr: "dolby_vision_hdr",
+      audio: "true_hd_atmos",
+      channels: "7.1",
+      service: null,
+      group: "GRP",
+      languages: ["en", "de"],
+      includes_original: true,
+      subtitled: false,
+      edition: "Extended",
+      proper: false,
+      disc_image: false,
+      three_d: false,
+      hardcoded: false,
+      upscaled: false,
+      poor_audio: false,
+    }),
+    ["4K", "Remux", "HEVC", "Dolby Vision + HDR", "Extended", "TrueHD Atmos 7.1", "EN + DE", "GRP"],
+  );
+  assert.deepEqual(releaseFacts(null), []);
+  assert.equal(formatBytes(7_200_000_000), "7.2 GB");
+  assert.equal(formatBytes(300_000_000), "300 MB");
+  assert.equal(scoreLabel("language_dub_only"), "Dub only");
+});

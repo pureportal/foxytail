@@ -1,0 +1,187 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { copyFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import pg from "pg";
+import { test, expect, type Page, openScreen } from "./fixtures";
+import { withMusicLibrary } from "./music-fixture";
+
+async function signIn(page: Page) {
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  const signedIn = page.waitForResponse((response) => response.url().endsWith("/auth/login"));
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  return (await page.request.get("/api/v1/auth/me")).json();
+}
+
+test("server sign-out clears playing audio and OS media metadata", async ({ page }) => {
+  const identity = await signIn(page);
+  await withMusicLibrary(page, "Session expiry audio", async () => {
+    await openScreen(page, "Music");
+    await page
+      .locator("article")
+      .filter({ has: page.getByRole("heading", { name: "Test Album", exact: true }) })
+      .getByRole("button", { name: /^Open / })
+      .click();
+    await page.getByRole("button", { name: "Play album", exact: true }).click();
+    const dock = page.getByRole("region", { name: "Now playing", exact: true });
+    const audio = dock.locator("audio");
+    await expect
+      .poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => page.evaluate(() => navigator.mediaSession.metadata?.title))
+      .toBe("Synthetic Track");
+    expect(
+      (
+        await page.request.post("/api/v1/auth/logout", {
+          headers: { "X-CSRF-Token": identity.csrf },
+        })
+      ).status(),
+    ).toBe(204);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
+      timeout: 25000,
+    });
+    await expect(dock).toHaveCount(0);
+    await expect(page.locator("audio,video")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => navigator.mediaSession.metadata)).toBeNull();
+    await expect(page.getByRole("navigation", { name: "Main", exact: true })).toHaveCount(0);
+    await signIn(page);
+  });
+});
+
+for (const change of ["session expires", "PIN resets", "library grant is removed"] as const) {
+  test(`an idle protected view is purged when its ${change}`, async ({ page }) => {
+    const schema = process.env.MEDIA_DB_SCHEMA!;
+    if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid session test schema");
+    const identity = await signIn(page);
+    const headers = { "X-CSRF-Token": identity.csrf };
+    const pin = randomBytes(6).toString("hex");
+    expect(
+      (
+        await page.request.put("/api/v1/protected/pin", {
+          headers,
+          data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
+        })
+      ).status(),
+    ).toBe(204);
+    const root = path.resolve("data", schema, `session-private-${randomUUID()}`);
+    await mkdir(root);
+    await copyFile(
+      path.resolve("data", schema, "adult", "Private Fixture.mp4"),
+      path.join(root, "Private Fixture.mp4"),
+    );
+    const created = await page.request.post("/api/v1/libraries", {
+      headers,
+      data: {
+        name: "Session private library",
+        protected: true,
+        folders: [{ kind: "adult", path: root }],
+      },
+    });
+    expect(created.status()).toBe(200);
+    const library = await created.json();
+    try {
+      await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
+      await page.getByLabel("PIN", { exact: true }).fill(pin);
+      await page.getByRole("button", { name: "Unlock", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Hide protected libraries", exact: true }),
+      ).toBeVisible();
+      await expect(async () => {
+        await page.getByRole("button", { name: "Refresh", exact: true }).click();
+        await expect(
+          page.getByRole("heading", { name: "Private Fixture", exact: true }),
+        ).toBeVisible();
+      }).toPass({ timeout: 30000 });
+      if (change === "session expires") {
+        expect((await page.request.post("/api/v1/auth/logout", { headers })).status()).toBe(204);
+      } else {
+        if (change === "library grant is removed") {
+          expect(
+            (
+              await page.request.put(`/api/v1/libraries/${library.id}/grants`, {
+                headers,
+                data: { profile_id: identity.profile_id, allow: false },
+              })
+            ).status(),
+          ).toBe(204);
+        } else
+          expect(
+            (
+              await page.request.put("/api/v1/protected/pin", {
+                headers,
+                data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
+              })
+            ).status(),
+          ).toBe(204);
+        const relocked = await page.request.get("/api/v1/auth/me");
+        expect(relocked.status()).toBe(200);
+        const relockedIdentity = await relocked.json();
+        expect(relockedIdentity.unlocked).toBe(false);
+        if (change === "library grant is removed") {
+          expect(relockedIdentity.session_id).toBe(identity.session_id);
+          expect(relockedIdentity.permissions_version).not.toBe(identity.permissions_version);
+        }
+      }
+      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
+        timeout: 25000,
+      });
+      await expect(page.locator("body")).not.toContainText("Private Fixture");
+      await expect(page.locator("body")).not.toContainText("Session private library");
+      await expect(page.getByLabel("PIN", { exact: true })).toHaveCount(0);
+      if (change === "session expires") await signIn(page);
+      else {
+        await page.reload();
+        await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+        expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
+          identity.session_id,
+        );
+      }
+      await expect(
+        page.getByRole("button", { name: "Unlock protected libraries", exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Private Fixture", exact: true })).toHaveCount(
+        0,
+      );
+    } finally {
+      const database = new pg.Client({
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT),
+        database: process.env.DB_NAME,
+        user: process.env.DB_USERNAME,
+        password: process.env.DB_PASSWORD,
+      });
+      await database.connect();
+      try {
+        await database.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [
+          library.id,
+        ]);
+        await database.query(`DELETE FROM "${schema}".libraries WHERE id=$1`, [library.id]);
+      } finally {
+        await database.end();
+      }
+    }
+  });
+}
+
+test("a rejected PIN-change password preserves the signed-in session", async ({ page }) => {
+  const identity = await signIn(page);
+  await openScreen(page, "Settings");
+  await page.getByRole("button", { name: "Change PIN", exact: true }).click();
+  await page.getByLabel("New PIN", { exact: true }).fill(randomBytes(6).toString("hex"));
+  await page.getByLabel("Account password", { exact: true }).fill("incorrect-test-password");
+  const rejected = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/protected/pin") && response.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: "Set PIN", exact: true }).click();
+  expect((await rejected).status()).toBe(401);
+  await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
+    identity.session_id,
+  );
+});

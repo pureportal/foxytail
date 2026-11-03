@@ -1,0 +1,20 @@
+[workspace]
+members = ["crates/server", "crates/discovery"]
+exclude = ["vendor/sqlx-postgres"]
+resolver = "3"
+
+[patch.crates-io]
+sqlx-postgres = { path = "vendor/sqlx-postgres" }
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.99"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package.sha2]
+opt-level = 3

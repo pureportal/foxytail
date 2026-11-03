@@ -1,0 +1,152 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T00:27:01.250Z",
+  "status": "partial",
+  "scope": "Permission/transaction qualification, complete web regression run, and native import controls with one installed season case",
+  "sourceTreeSha256": "b14984bf084baf936bc9b14d5864cd37f131a428b0d7ce9b12a3f3c8fb0895a7",
+  "runtimeSourceFiles": 715,
+  "archivedSource": "test-results/qualification/permission-import-continuation-20261017/source",
+  "suppliedDevelopmentServices": true,
+  "appliedMigrationsWithMatchingChecksums": 38,
+  "backendTests": {
+    "tests": 125,
+    "ignored": 0,
+    "result": "Task tool command exited successfully",
+    "beforeDevelopmentProfileAdjustment": true,
+    "dedicatedRunLogRetained": false
+  },
+  "sharedTests": {
+    "behavior": 129,
+    "dependencyRegressions": 1,
+    "dedicatedRunLogRetained": false
+  },
+  "types": true,
+  "javascriptLint": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "formatting": true,
+  "generatedApi": true,
+  "browser": {
+    "tests": 63,
+    "skipped": 0,
+    "retries": 0,
+    "commandExitCode": 0,
+    "schema": "e2e_9bb33e6bff120a13",
+    "log": "test-results/qualification/permission-import-continuation-20261017/playwright.log",
+    "serverSha256": "abc761c84453ac14dab0118a70b6fb7b4fce9944c72941a22c81d105254e2031",
+    "web": {
+      "index.html": "8952e7537cec56b1987b336c8b038d2a134ebd2ba8d14b93158e2f23688ca183",
+      "manifest.webmanifest": "cef36e5c34011e4b7fd8c051c14715b37b6a4e36e881adf4dd4240b3a308542d",
+      "tmdb.svg": "4698ff4b3cf7244ae04c08866c59bf86602cbe21bffe7ac72a4ddfe44552fcb9",
+      "assets/core-CwxXejkd.js": "92c8acdce6d488183a6fcca1a258e875672f16d492c338673dd4467e44bee8d0",
+      "assets/core-CwxXejkd.js.map": "394617b1aa2a1626d133c4c2821b4947a9ede58eb2bf9db640545ba25f691b80",
+      "assets/index-CKshG89w.js": "6c9d7a1038d1e9aed391be4dacd3ab2bdec4792a9a65a025932ff2ddb629e17f",
+      "assets/index-CKshG89w.js.map": "f235736dd0b0d2e380f86cfc66c0f0b79826dd89f906a78c6385556ac45c6524",
+      "assets/index-ZVR_MktR.css": "a568f6a6ee202da5dcdedebe5513a9ff5d05406b0f36e8ebf152cc507840b241",
+      "assets/shaka-player.compiled-BNdS0Ukz.js": "ab3a997fce280a1572d977c940c6df75d93c8dc66a72b9fa50148f577a76725c",
+      "assets/shaka-player.compiled-BNdS0Ukz.js.map": "93d89de324c793993178dcff174ee889869588cd60283e79c9195ffebe718cb6",
+      "brand/apple-touch-icon.png": "3be8126fe2d12e8b736dab7ac090eefe86aca265386981e4aecebb77d6de8b59",
+      "brand/foxytail-wordmark.svg": "d2dec6bf51815ff51247f6bd00ccaf3e1123cdb5df83f767a79b69410e30855a",
+      "brand/foxytail.svg": "44dfd693309e8085666e39984b115d8adb0209a2b9b4085a47f3202036192d47",
+      "brand/icon-192.png": "63ea311abada6ad47f8099036aca164eb85e825104494829010dda2a6ae82e56",
+      "brand/icon-512.png": "20165f591b64b98df68f786a42f8cc3ba9c0c6a6de9e9f354fcb42f8e9f0f451",
+      "brand/icon-maskable-512.png": "dd321f98fce488c69afbcf3f76eace0a043f5a6109e11635e2b90ef0c5a5e879"
+    }
+  },
+  "androidProtocol": {
+    "phone": {
+      "tests": 55,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "tv": {
+      "tests": 55,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "androidBuilds": [
+    "phone debug",
+    "TV debug",
+    "phone instrumentation",
+    "TV instrumentation"
+  ],
+  "currentAndroidPackages": {
+    "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+      "sha256": "b0dd77b89b18de6787c51c8b41e7b7199cef55d205b84b03477fa6c29339af4d",
+      "bytes": 78845197,
+      "archived": "test-results/qualification/permission-import-continuation-20261017/packages/app-phone-debug.apk"
+    },
+    "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+      "sha256": "63e50c145a7d884e92d0315800c6217b7ff34bc7f95c503328c0bc95fe652fd5",
+      "bytes": 596454,
+      "archived": "test-results/qualification/permission-import-continuation-20261017/packages/app-phone-debug-androidTest.apk"
+    },
+    "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+      "sha256": "a0766e4dbb701b2f43cd35dc16671cf91acc6048d48ed33e24049bbec7681e94",
+      "bytes": 78849318,
+      "archived": "test-results/qualification/permission-import-continuation-20261017/packages/app-tv-debug.apk"
+    },
+    "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+      "sha256": "eff12837a4618a3701ebc3aa5ed4da35e45e0019d24c9679aaf13ceb1532d77e",
+      "bytes": 596450,
+      "archived": "test-results/qualification/permission-import-continuation-20261017/packages/app-tv-debug-androidTest.apk"
+    }
+  },
+  "installedImport": {
+    "passedPhoneSeasonCases": 1,
+    "record": "native-import-series-20261017.json",
+    "samePhoneMainApk": true,
+    "completeSixCaseCommandPassed": false,
+    "currentStartupHelperCompiled": true,
+    "latestFailure": "test-results/qualification/permission-import-continuation-20261017/native-import-failure",
+    "blockingObservation": "System UI ANR before the server URL field, after a successful host-GPU entry-screen preflight"
+  },
+  "linuxContainer": {
+    "imageId": "sha256:8ccf127bc3ad1b1d047ce08ef9c475cf2e2133b32c1de36a3c93bfce74806049",
+    "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+    "trustedTls": true,
+    "apiCacheReadOnly": true,
+    "mediaReadOnly": true,
+    "sharedAudio": true,
+    "videoRemux": true,
+    "headAndRange": true,
+    "currentPipelineAndEncoder": true,
+    "indirectInputsRejected": true,
+    "changedCacheRepair": true,
+    "encoderPolicyMismatchRejected": true,
+    "activeEvictionProtection": true,
+    "inactiveOutputRemoved": true,
+    "originalsPreserved": true,
+    "privateDiagnostics": true,
+    "backgroundMetadataPreview": true,
+    "backgroundMetadataRefresh": true,
+    "metadataCancellation": true,
+    "encryptedDownloadQueue": true,
+    "offlineDownloadQueue": true,
+    "queuedDownloadCancellation": true,
+    "queuedDownloadExpiry": true,
+    "permissionVersionChanges": true,
+    "staleCookieScopeRejected": true,
+    "cancelledMediaAfterGrantRemoval": true,
+    "sessionTokenRetainedAfterGrantRemoval": true
+  },
+  "developmentHashing": {
+    "firstRemuxBeforeMillis": 12295,
+    "firstRemuxAfterMillis": 2900,
+    "nativeDeadlineChanged": false,
+    "productionReleaseOptimizationChanged": false,
+    "controlledBenchmark": false
+  },
+  "limitations": [
+    "Anime/movie and TV installed import workflows remain unqualified",
+    "Saved-server startup across instrumentation processes remains unqualified on these packages",
+    "Native navigation/layout polish remains unfinished",
+    "No physical playback, TV remote, GPU/HDR/QoE, signing or release execution qualification",
+    "Remaining domain, provider, offline, client-parity and recovery requirements remain in IMPLEMENTATION_STATUS.md"
+  ],
+  "productionReleaseQualified": false
+}

@@ -1,0 +1,59 @@
+{
+  "imageId": "sha256:95997b85ab24f5a030c0e214b41644693dfe20790f9744ad8474d58eb9f0a47b",
+  "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+  "trustedTls": true,
+  "apiCacheReadOnly": true,
+  "mediaReadOnly": true,
+  "sharedAudio": true,
+  "videoRemux": true,
+  "headAndRange": true,
+  "currentPipelineAndEncoder": true,
+  "indirectInputsRejected": true,
+  "changedCacheRepair": true,
+  "encoderPolicyMismatchRejected": true,
+  "activeEvictionProtection": true,
+  "inactiveOutputRemoved": true,
+  "originalsPreserved": true,
+  "privateDiagnostics": true,
+  "linuxRegressionImageId": "sha256:831d1b2e5af457c2742f3b129fc6ab7755c9dd5d970630af5cf354ae2026c5f8",
+  "checks": {
+    "backendTests": 101,
+    "javascriptTests": 69,
+    "playwrightWorkflows": 36,
+    "windowsRustTests": 7,
+    "androidPhoneLocalAndProtocolTests": 45,
+    "androidTvLocalAndProtocolTests": 45,
+    "linuxUnitTests": 61,
+    "linuxIntegrationAndPlanningTests": 12,
+    "skipped": 0,
+    "appliedMigrationsWithMatchingChecksums": 29
+  },
+  "artifacts": [
+    {
+      "kind": "windows_nsis",
+      "filename": "Foxytail_0.1.0_x64-setup.exe",
+      "bytes": 4000253,
+      "sha256": "6f0f99d8d4bc333c604259d2cb12de2074b1999527b7d2aaa8736e3788fc75aa",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "kind": "windows_msi",
+      "filename": "Foxytail_0.1.0_x64_en-US.msi",
+      "bytes": 5324800,
+      "sha256": "f2c4851afc3f382d6b39080ecf618382d00fbd52252a37fefcb485614d07263c",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "kind": "android_phone",
+      "filename": "app-phone-release-unsigned.apk",
+      "bytes": 30289812,
+      "sha256": "0aa29ebe0c1ffcbba6e9830bac9d890d86a6f1ae3f050d5b181cf74b2f14b9cb"
+    },
+    {
+      "kind": "android_tv",
+      "filename": "app-tv-release-unsigned.apk",
+      "bytes": 30289912,
+      "sha256": "274db153ab449492fc095b9fe1ce3d9069a3b146578ffae32d9fa31837b39e44"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+diff --git a/Lists/VirtualizedList.js b/Lists/VirtualizedList.js
+index 5dca48e01e9333357381140c8306125d7d26fa0e..03593c44e58352ca2a004c113c148d9777c03cf8 100644
+--- a/Lists/VirtualizedList.js
++++ b/Lists/VirtualizedList.js
+@@ -1166,6 +1166,7 @@ class VirtualizedList extends StateSafePureComponent<
+         }}>
+         {Platform.isTV ? (
+           <TVFocusGuideView
++            style={StyleSheet.compose(styles.tvFocusGuide, this.props.style)}
+             {...trapFocusHorizontal}
+             trapFocusUp={
+               !horizontalOrDefault(this.props.horizontal) &&
+@@ -1180,7 +1181,7 @@ class VirtualizedList extends StateSafePureComponent<
+                 this._defaultRenderScrollComponent
+               )(
+                 // $FlowExpectedError[incompatible-type] scrollProps is a superset of ScrollViewProps
+-                scrollProps,
++                {...scrollProps, style: inversionStyle},
+               ) as ExactReactElement_DEPRECATED<any>,
+               {
+                 ref: this._captureScrollRef,
+@@ -2100,6 +2101,10 @@ class VirtualizedList extends StateSafePureComponent<
+ }
+ 
+ const styles = StyleSheet.create({
++  tvFocusGuide: {
++    flexGrow: 1,
++    flexShrink: 1,
++  },
+   verticallyInverted:
+     Platform.OS === 'android'
+       ? {transform: [{scale: -1}]}

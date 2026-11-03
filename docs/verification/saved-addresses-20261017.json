@@ -1,0 +1,115 @@
+{
+  "recordedAt": "2026-10-17T11:07:15.094Z",
+  "archive": "test-results/qualification/saved-addresses-20261017",
+  "source": {
+    "apps/web/src/App.tsx": "17b1988899ddb4068962e7777ab1e5f3cee2ac27f686b91dfdf121a15d156cec",
+    "apps/web/src/ServerChooser.tsx": "a46e7906907e635b38e50d65896242856abf5bf0957ffc7ac561e82349c12441",
+    "apps/windows/src-tauri/src/credentials.rs": "791fbb0d5a7ec08a6ce5a1062660deccd9ffbf74144e707a4458f16bcb3e420b",
+    "apps/windows/src-tauri/src/main.rs": "04f68b77b1876bda0c4a53e357d22d6e0eed201aa38fec137bc135851f1dbd19",
+    "apps/windows/src-tauri/Cargo.toml": "7a50657cf83c2d21aa38ec43ad4b00bf6a39c5e86c0d4a37ec97ccad8fbe7c8c",
+    "apps/windows/src-tauri/Cargo.lock": "c3b1c35b1b9e280669f7280dbf358541bba224a8228050bc651de808c1ca9a1f",
+    "apps/windows/src-tauri/tauri.conf.json": "36aa4e6281f510b0f847b6888b01ce2f7a9a4a111c83c8ecc50daf6182eaa225",
+    "packages/sdk/src/index.ts": "0cae53c40db019790d9495bb5758d69955c9493f79a4ec317b82573deac789f3",
+    "tests/e2e/saved-addresses.spec.ts": "dfdd2fe12caf3ed4decc71ffbb2bc725b021272bce17a507de94aa536f1ddbfb",
+    "tests/e2e/desktop-credentials.spec.ts": "0168728fd99f63704faeac7396d1c50bc5378460e5cf060a75a840251e3c897c",
+    "tests/e2e/server-connection.spec.ts": "755786178970d786dedba8e77b214ad104e35bbc3c1d1184a872d7bea092db39",
+    "tests/windows/accessibility.mjs": "3aa22c44f2d0ab32c64fd738930960d70794b2c93202ed2e7ffe315d96b89f74",
+    "tests/windows/accessibility.ps1": "4bebed1c771a430a9c6261e15f5931bfb76fdfde459fc20d957e6f0ae9611459",
+    "tests/windows/packaged.mjs": "b31ccc0bf3b4df8b9ea91da0e8328fba55ce37a9f2f09f5f3eff885f0f873d37"
+  },
+  "artifacts": {
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": {
+      "sha256": "79491a9ee4f3a7169cf64efe01fa60294167be677d5cd1ffa229197d841612e0",
+      "signed": false
+    },
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+      "sha256": "c75537680e8a44ececa0f230971900d85771ee0f6c138cde0765edcc98171d82",
+      "signed": false
+    },
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+      "sha256": "fddf7f39808c18cd3f3add282e7afb83583a52b7f3ab78a93935c8a31686b985",
+      "signed": false
+    }
+  },
+  "verification": {
+    "playwright": {
+      "passed": 12,
+      "retries": 0,
+      "scope": "saved-address validation/reset, denied reset recovery, bounded list, address-specific credential removal, overlapping action prevention and existing connection/pairing workflows; native bridge simulated in browser cases"
+    },
+    "types": [
+      "web",
+      "tests"
+    ],
+    "lint": "focused, warnings denied",
+    "format": "all changed JavaScript/TypeScript files",
+    "windowsRelease": "unsigned executable, NSIS and MSI built",
+    "windowsNativeAccessibility": {
+      "client": {
+        "failures": [],
+        "origin": "https://127.0.0.1:18516",
+        "userTrustRestored": true,
+        "certificateThumbprint": "B85004F66C2E29BDCE67FBE8F156DF2F0AD41281",
+        "userTrustAlreadyPresent": false,
+        "executableSha256": "79491a9ee4f3a7169cf64efe01fa60294167be677d5cd1ffa229197d841612e0",
+        "serverId": "b9161b93-8019-4653-b22e-716161d1060d",
+        "processId": 21868,
+        "checks": [
+          "packaged startup with an isolated empty profile",
+          "native accessible input and invalid-address recovery",
+          "untrusted HTTPS certificate is rejected before pairing or credential storage",
+          "certificate rejection retains an editable connection form"
+        ],
+        "certificateRejected": true
+      },
+      "host": {
+        "schema": "e2e_5c7cf7953fc39210",
+        "phases": [
+          "certificate-rejected"
+        ],
+        "executableSha256": "79491a9ee4f3a7169cf64efe01fa60294167be677d5cd1ffa229197d841612e0",
+        "realPostgreSqlAndRedis": true,
+        "trustedHttps": true,
+        "clientCertificateRejected": true,
+        "hostApprovalAdministration": false,
+        "qualifiesInstallerOrPlayback": false
+      },
+      "scope": "Actual packaged startup/input/recovery and certificate rejection; actual PostgreSQL asserts no pairing/session; native Credential Manager entry absent; user trust state unchanged"
+    },
+    "windowsActualCredentialTests": "Two OS-store cases remain recorded in windows-credentials-20261017.json; Rust source unchanged",
+    "webContainer": {
+      "imageId": "sha256:d3241aa532e177b12631a41764e9d6e06578591d61a003d4e4ec7e536a52ae0f",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "898c3989f4477057be7923d34979a2920b49bda79291bfcf04ada2f619c94b5f",
+      "assets": {
+        "/assets/index-P0vBXEl-.js": "7eb68fc72d2f407ee9c6f98214e64cd0dbba181df5cd00ca54f1f7f314f1a844",
+        "/assets/index-DYcGQd97.css": "cd7bbace3c58268e6eaa864d8fd1979a53bb6f8479ef4e0462eb552fa781ab73"
+      },
+      "securityHeaders": true
+    }
+  },
+  "logs": [
+    ".tools/goal-saved-addresses-concurrency-e2e.log",
+    ".tools/goal-saved-addresses-final-web-types.log",
+    ".tools/goal-saved-addresses-final-test-types.log",
+    ".tools/goal-saved-addresses-final-lint.log",
+    ".tools/goal-windows-accessibility-final-lint.log",
+    ".tools/goal-saved-addresses-final-format.log",
+    ".tools/goal-saved-addresses-final-windows-release.log",
+    ".tools/goal-saved-addresses-final-container-check.log",
+    ".tools/goal-windows-accessibility-certificate-rejection.log"
+  ],
+  "pending": [
+    "Positive packaged HTTPS pairing, reconnect, sign-out and privacy require a fixture CA already trusted by the Windows user",
+    "CDP-based packaged harness requires a normal user session",
+    "Installer installation, signing, playback and hardware/HDR remain unqualified",
+    "The complete Foxytail specification remains unfinished"
+  ],
+  "failedTrustAttempt": {
+    "directory": "test-results/windows-accessibility/4fe7f041-4066-4609-bf97-125a2b6cb5cc",
+    "outcome": ".tools/windows-certificate-attempt-stopped.json",
+    "scope": "Stopped the owned process at the native OS certificate approval step before trust was added; current harness opens the trust store read-only"
+  }
+}

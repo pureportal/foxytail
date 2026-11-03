@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Foxytail",
+  "version": "0.1.0",
+  "identifier": "net.foxytail.windows",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @foxytail/web dev:desktop",
+    "devUrl": "http://127.0.0.1:43992",
+    "beforeBuildCommand": "pnpm --filter @foxytail/web build",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' ipc: http://ipc.localhost https:; object-src 'none'; base-uri 'self'; frame-src 'none'",
+      "capabilities": [
+        "main"
+      ],
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: https: http:; connect-src 'self' ipc: http://ipc.localhost https: http: ws://127.0.0.1:43992; object-src 'none'; base-uri 'self'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "category": "Entertainment",
+    "shortDescription": "Self-hosted media client",
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": false
+      }
+    },
+    "resources": {
+      "licenses/*": "licenses/",
+      "../../../licenses/discovery/*": "licenses/discovery/"
+    }
+  }
+}

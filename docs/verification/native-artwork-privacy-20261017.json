@@ -1,0 +1,233 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T06:10:35.686Z",
+  "status": "partial",
+  "scope": "Installed protected artwork caches, search cleanup and artwork dialog recovery",
+  "previousQualification": "provider-artwork-20261017.json",
+  "sourceTreeSha256": "044390f5c6f9ebc71ba72226c101c693dcde1df03a70e463211eb1c1a228fc14",
+  "sourceFiles": 765,
+  "archivedSource": "test-results/qualification/native-artwork-keyboard-20261017/source",
+  "server": {
+    "sha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+    "artifact": "test-results/qualification/provider-artwork-recovery-20261017/media-server-windows-debug.exe",
+    "unchangedFromPreviousQualification": true,
+    "appliedMigrations": 43
+  },
+  "native": {
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+        "path": "test-results/qualification/native-artwork-keyboard-20261017/app-phone-debug.apk",
+        "sha256": "8761d8201483e0d380659c422d93739020a1690e0de245b224a8afe32543c1fd"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+        "path": "test-results/qualification/native-artwork-keyboard-20261017/app-phone-debug-androidTest.apk",
+        "sha256": "e562745cbacc35788df87738691ff485be6582a99093691db5f5a2332eb3fe01"
+      },
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "path": "test-results/qualification/native-artwork-keyboard-20261017/app-tv-debug.apk",
+        "sha256": "b076cfbe0dabdc109e410cd39044bb2aba96178dfa92f739e906e413fff5fd5d"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "path": "test-results/qualification/native-artwork-keyboard-20261017/app-tv-debug-androidTest.apk",
+        "sha256": "934f1f8859da6fdf57a4c8a7313b91a2bf88db1a14bfe6bbfb36e2b7cefe921c"
+      }
+    },
+    "editorCasesPassed": 2,
+    "privacyCasesPassed": 4,
+    "editor": [
+      {
+        "flavor": "phone",
+        "cases": [
+          "persistedLocalArtworkAndCreditsCloseWithBack"
+        ],
+        "persistedNoneAcrossRestart": false,
+        "restoredLocalAcrossRestart": false,
+        "creditsLogoAndAttribution": true,
+        "androidBackClosesBothModals": true,
+        "invalidProviderReferenceShowsRecoverableInlineError": true
+      },
+      {
+        "flavor": "tv",
+        "cases": [
+          "persistedLocalArtworkAndCreditsCloseWithBack"
+        ],
+        "persistedNoneAcrossRestart": false,
+        "restoredLocalAcrossRestart": false,
+        "creditsLogoAndAttribution": true,
+        "androidBackClosesBothModals": true,
+        "invalidProviderReferenceShowsRecoverableInlineError": true
+      }
+    ],
+    "privacy": [
+      {
+        "flavor": "phone",
+        "method": "hidingProtectedLibrariesClearsRenderedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false
+      },
+      {
+        "flavor": "phone",
+        "method": "serverRevocationClearsRenderedProtectedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": true
+      },
+      {
+        "flavor": "tv",
+        "method": "hidingProtectedLibrariesClearsRenderedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false
+      },
+      {
+        "flavor": "tv",
+        "method": "serverRevocationClearsRenderedProtectedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": true
+      }
+    ],
+    "schemas": {
+      "editor": "e2e_4b6526dcf38c0910",
+      "privacy": "e2e_61d7eb9e4ab1dfa4"
+    },
+    "device": "API 36 x86_64 phone emulator, both APK variants",
+    "sourceAndApksUnchangedDuringQualification": true,
+    "tls": "Debug-only user test CA",
+    "visualsReviewed": [
+      "phone artwork error with title and Close visible",
+      "TV artwork error with title and Close visible"
+    ],
+    "retainedResults": "test-results/qualification/native-artwork-keyboard-20261017/privacy-artifacts"
+  },
+  "browser": {
+    "focusedPassed": 1,
+    "skipped": 0,
+    "retries": 0,
+    "scope": "Actual protected poster decoding, search text clearing on hide, image DOM removal and authenticated GET/HEAD denial",
+    "log": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-browser.log",
+      "sha256": "b4bf5d8437145f56ea2a1052086500e5b1afcfb5a6401da7ac8de682ce24d95a"
+    }
+  },
+  "webContainer": {
+    "imageId": "sha256:8fde672371bb3a21481383cfa8cf6b644b342640cec08c839571e91e9bd91d21",
+    "trustedTls": true,
+    "uid": 101,
+    "readOnlyRoot": true,
+    "indexSha256": "d6aefc0e016c27b88090662b8a0e8987107e5b6d9d222d23fcd556a95a312303",
+    "assets": {
+      "/assets/index-BYUb1O6F.js": "384cfc401efb4b2a925731f00f6fcb7a6481c4c99dff9af53af4891478197cc2",
+      "/assets/index-DYcGQd97.css": "cd7bbace3c58268e6eaa864d8fd1979a53bb6f8479ef4e0462eb552fa781ab73"
+    },
+    "securityHeaders": true
+  },
+  "windows": {
+    "debugBuildPassed": true,
+    "sha256": "0b15733bd716969c5c4f26ff5597a68353232f38fe122e58cfc09f5e6760bfa8",
+    "artifact": "test-results/qualification/native-artwork-keyboard-20261017/foxytail-windows-debug.exe",
+    "installedQualification": false
+  },
+  "checks": {
+    "typeScript": true,
+    "javaScriptLintWarningsDenied": true,
+    "format": true
+  },
+  "logs": {
+    "keyboard-client-build": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-keyboard-client-build.log",
+      "sha256": "afb626dfddf2b45d7e0f4ecdcfafcc5ffb4c6c4544544ce7d631f712f8e5c130"
+    },
+    "privacy-client-build": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-privacy-client-build.log",
+      "sha256": "308487386ba61b342b506f320e58ef2eec3fb108fe638bce7706382134a91b3d"
+    },
+    "privacy-types": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-privacy-types.log",
+      "sha256": "38317c777189fad92a26698b441bda8f4a3758a6fbbb5774172597e9c972e391"
+    },
+    "privacy-final-lint": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-privacy-final-lint.log",
+      "sha256": "067659bb6886cc6706f249e1fbe7c5a4be074db26c0efd6e2ac1ccd43243aec4"
+    },
+    "privacy-final-format": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-privacy-final-format.log",
+      "sha256": "72a081bb1726d5cbf848e9291004850be87a83158c80eed9293e9f0a1d153744"
+    },
+    "hide-query-browser": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-browser.log",
+      "sha256": "b4bf5d8437145f56ea2a1052086500e5b1afcfb5a6401da7ac8de682ce24d95a"
+    },
+    "hide-query-web-build": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-web-build.log",
+      "sha256": "6f3aa1a800eeed0f091ae378598af9f8378c2e2e985f420d65ddb298ee028cd5"
+    },
+    "hide-query-web-container-build": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-web-container-build.log",
+      "sha256": "55984ee53c8a6ba408a2214883331f43b699048d94847e9878ccae3be2aa1770"
+    },
+    "hide-query-web-container": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-web-container.log",
+      "sha256": "2f4b46c7e6b4d26d8de19180449960f6f171ef85a948d2acbc62999aab654342"
+    },
+    "privacy-windows-final": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-privacy-windows-final.log",
+      "sha256": "4783ad6268275468709f3fb5aea090e30a0ae2dd499003852b846189bc45767e"
+    },
+    "input-focus-installed": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-input-focus-installed.log",
+      "sha256": "efe0a9638226dcd5579e8740daddcdd86c82481742f84f1f18993213655e28e3"
+    },
+    "input-focus-build": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-input-focus-build.log",
+      "sha256": "9a6da2f5fc76b8ba0395091670783444b217d924706c22cb8727d2dabd361968"
+    },
+    "hide-query-format": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/goal-artwork-hide-query-format.log",
+      "sha256": "6b794aa41e09a2ad77a34b7eef8cdd0a8589df9a807e0ed330a4101c7c8152c0"
+    }
+  },
+  "documentation": {
+    "docs/SETUP.md": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/documentation/docs/SETUP.md",
+      "sha256": "1ea8078986a081355989d81ab23d767e0d21176e8b7f908e1e3ac208c27fcffd"
+    },
+    "docs/NATIVE_TESTING.md": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/documentation/docs/NATIVE_TESTING.md",
+      "sha256": "e8a2b8dc7cbe205d0b05407009159fee984e204e78ed9d8b3709497203b8bd9b"
+    },
+    "docs/IMPLEMENTATION_STATUS.md": {
+      "path": "test-results/qualification/native-artwork-keyboard-20261017/documentation/docs/IMPLEMENTATION_STATUS.md",
+      "sha256": "321067cbfe421644b34124226d7d9890fc5f8eff262b052d1d02bb33251ad431"
+    }
+  },
+  "corrections": [
+    "Hide now clears catalog search text in web/Windows and Android/TV",
+    "Artwork submission dismisses input focus; the bounded list has a separate native header and the activity explicitly resizes for keyboard input",
+    "Original-resolution screenshots and actual Close/reopen/Back checks confirm title, Close and inline errors together; reduced-detail previews were misleading"
+  ],
+  "earlierAttempts": {
+    "setupFailure": "test-results/qualification/native-artwork-privacy-20261017/outcomes.json",
+    "viewingSetupRecovery": "test-results/qualification/native-artwork-privacy-recovery-20261017/outcomes.json",
+    "scope": "Initial privacy setup incorrectly required the administrator-only Downloads control; viewing setup then passed all four cases. The final run repeats both editor and privacy suites on the recorded APKs."
+  },
+  "limitations": [
+    "Both variants ran on a phone emulator; physical TV remote and display behavior remain unqualified",
+    "Cache checks cover actual rendered images through explicit hide and server device revocation, not every in-flight decode race, profile/expiry/server change, restart or process-death path",
+    "No physical task-preview, notification, HDMI, hardware/HDR or release-signing claim",
+    "Remaining product requirements and release gates are incomplete"
+  ]
+}

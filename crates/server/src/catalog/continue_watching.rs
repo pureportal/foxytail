@@ -1,0 +1,77 @@
+use super::{ACCESS, ITEM_VALUE};
+use crate::{AppState, auth, error::ApiResult};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+};
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+use uuid::Uuid;
+
+const ROW_LIMIT: i64 = 16;
+
+#[utoipa::path(get, path = "/api/v1/continue-watching", operation_id = "catalog_continue_watching", tag = "catalog", responses((status = 200, body = Vec<crate::api::models::Item>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<crate::api::models::Item>>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let started = format!(
+        "SELECT p.updated_at,{ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND l.available AND i.kind<>'music' AND p.position>0 AND NOT p.watched AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AND NOT EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.item_id=i.id) AND NOT EXISTS(SELECT 1 FROM continue_watching_dismissed_items d WHERE d.profile_id=$2 AND d.item_id=i.id AND d.dismissed_at>=p.updated_at) ORDER BY p.updated_at DESC,i.id LIMIT $4"
+    );
+    let mut entries: Vec<(DateTime<Utc>, Value)> = sqlx::query_as(sqlx::AssertSqlSafe(started))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(ROW_LIMIT)
+        .fetch_all(&state.db)
+        .await?;
+    let followed = format!(
+        "SELECT e.series_id,max(p.updated_at) FROM progress p JOIN items i ON i.id=p.item_id JOIN libraries l ON l.id=i.library_id JOIN tv_episode_items m ON m.item_id=i.id JOIN tv_episodes e ON e.id=m.episode_id WHERE p.profile_id=$2 AND {ACCESS} AND l.available AND (p.position>0 OR p.watched) GROUP BY e.series_id HAVING max(p.updated_at)>now()-interval '90 days' AND NOT EXISTS(SELECT 1 FROM continue_watching_dismissed_series d WHERE d.profile_id=$2 AND d.series_id=e.series_id AND d.dismissed_at>=max(p.updated_at)) ORDER BY 2 DESC,1 LIMIT $4"
+    );
+    let series: Vec<(Uuid, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(followed))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(ROW_LIMIT)
+        .fetch_all(&state.db)
+        .await?;
+    for (series, played) in series {
+        if let Some(item) = crate::television::catalog::next_item(&state, &identity, series).await?
+        {
+            entries.push((
+                played,
+                super::authorize_item(&state, &identity, item).await?,
+            ));
+        }
+    }
+    entries.sort_by_key(|(played, _)| std::cmp::Reverse(*played));
+    entries.truncate(ROW_LIMIT as usize);
+    crate::api::response(Value::Array(
+        entries.into_iter().map(|(_, item)| item).collect(),
+    ))
+}
+
+#[utoipa::path(delete, path = "/api/v1/continue-watching/{id}", operation_id = "catalog_dismiss_continue_watching", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn dismiss(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let item = super::authorize_item(&state, &identity, id).await?;
+    match item["series_id"].as_str() {
+        Some(series) => sqlx::query("INSERT INTO continue_watching_dismissed_series(profile_id,series_id) VALUES($1,$2::uuid) ON CONFLICT(profile_id,series_id) DO UPDATE SET dismissed_at=now()")
+            .bind(identity.profile_id)
+            .bind(series)
+            .execute(&state.db)
+            .await?,
+        None => sqlx::query("INSERT INTO continue_watching_dismissed_items(profile_id,item_id) VALUES($1,$2) ON CONFLICT(profile_id,item_id) DO UPDATE SET dismissed_at=now()")
+            .bind(identity.profile_id)
+            .bind(id)
+            .execute(&state.db)
+            .await?,
+    };
+    Ok(StatusCode::NO_CONTENT)
+}

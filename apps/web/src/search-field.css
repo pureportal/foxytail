@@ -1,0 +1,44 @@
+.search-field {
+  position: relative;
+  min-width: 0;
+}
+.search-field > .app-icon {
+  position: absolute;
+  inset-inline-start: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-field input {
+  height: 2.75rem;
+  padding-inline: 2.6rem 2.75rem;
+  border-color: var(--border);
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.search-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.search-field .search-clear {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.search-clear:focus-visible {
+  outline-offset: -4px;
+}

@@ -1,0 +1,295 @@
+{
+  "recordedAt": "2026-10-18T06:07:33.230Z",
+  "scope": "Manual single seasonal and absolute episode requests, imports and shared drafts; partial qualification snapshot",
+  "fullGoalComplete": false,
+  "incrementCompletelyQualified": false,
+  "migrations": {
+    "applied": 51,
+    "checksumsMatch": true
+  },
+  "runtime": {
+    "serverSha256": "95b9e5768f54047cbd8d4687dfcc2bfbf096f4e087f5a1d60ad724636fd29c53",
+    "openapiMatches": true
+  },
+  "behavior": {
+    "explicitExpectedEpisodes": true,
+    "absoluteNumberingPreserved": true,
+    "manifestBoundMismatchRecovery": true,
+    "knownProviderIdentityContradictionsNotOverridable": true,
+    "metadataEditsRetainCatalogAndProvenance": true,
+    "paddedOrdinalInputs": true,
+    "duplicateSubmissionGuard": true,
+    "errorDraftRetention": true
+  },
+  "checks": {
+    "rustImportCase": {
+      "cases": 5,
+      "seconds": 34.43
+    },
+    "metadataOperations": {
+      "cases": 7,
+      "seconds": 69.25
+    },
+    "migrationUpgrade": {
+      "cases": 1,
+      "seconds": 4.7
+    },
+    "relatedRustRegressions": {
+      "cases": 6
+    },
+    "sharedTests": 15,
+    "leadingZeroRerun": 5,
+    "clientAndTestTypes": true,
+    "clippyWarningsDenied": true,
+    "focusedLintAndFormat": true,
+    "actionlint": true,
+    "browser": {
+      "distinctPassed": 6,
+      "original": "test-results/qualification/manual-episode-scopes-browser-20261018",
+      "recovery": "test-results/qualification/manual-episode-scopes-browser-recovery-20261018",
+      "scopeSeconds": 6.9,
+      "retries": 0,
+      "caseTimeoutMs": 45000
+    },
+    "production": {
+      "archive": "test-results/qualification/manual-episode-scopes-production-20261018",
+      "explicitScopeCases": 4,
+      "trustedHttps": true,
+      "webAssetsAndSecurityHeaders": true,
+      "importQualifiedByContainerCheck": false
+    },
+    "windows": {
+      "archive": "test-results/qualification/manual-episode-scopes-windows-path-20261018",
+      "unsignedBuildPassed": true,
+      "installedGuiQualified": false
+    },
+    "android": {
+      "inspection": "test-results/qualification/manual-episode-scopes-packages-20261018",
+      "variants": 4,
+      "mainPackagesUnchangedAfterInstrumentationFixes": true,
+      "installedScopesQualified": false
+    }
+  },
+  "evidence": {
+    ".tools/manual-episode-scopes-runtime/verification.json": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/verification.json",
+      "sha256": "70841aeb412ba552cf96c2b5059c98c3e3508ac2e93567ddac160c1343a6f9de"
+    },
+    ".tools/manual-episode-scopes-images.json": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/manual-episode-scopes-images.json",
+      "sha256": "0e9048271926b8b1fccda1560985d85e89f14acd5cadfd94096c4c2c550ae123"
+    },
+    ".tools/manual-episode-scopes-native-build-recovery.json": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/manual-episode-scopes-native-build-recovery.json",
+      "sha256": "cb0b79e7cfca604c1eb69c6862bff9fe3fb3ad5bc0b8a8ed3fa92093b65390de"
+    },
+    ".tools/manual-episode-scopes-instrumentation-alert-recovery.json": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/manual-episode-scopes-instrumentation-alert-recovery.json",
+      "sha256": "8d1f4bb65af0559761d595d6c8840a26cfd2e8e8993c4592cf3dd8937ef70ffc"
+    },
+    ".tools/goal-manual-episode-scopes-migration-final.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-migration-final.log",
+      "sha256": "3c200d1f720c5570d462420d4b11c9a6a77869a47012b7eb78f9f90f110f917c"
+    },
+    ".tools/goal-manual-episode-scopes-rust-anchor-recovery.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-rust-anchor-recovery.log",
+      "sha256": "194f24db0c0f5075664c54b4bbc13867a8c93da88ae324faeebb00adce80d082"
+    },
+    ".tools/goal-manual-episode-scopes-identity-regression.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-identity-regression.log",
+      "sha256": "1c3a8a0c79b8e7d8ac111f2b9e6300b8c1f4e390d400e29a4b98c746777ec238"
+    },
+    ".tools/goal-manual-episode-scopes-metadata-recovery.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-metadata-recovery.log",
+      "sha256": "91585b9e38ccc0a08c9447a5f452f5e09d3c350a0c3224ab4a46f80a1a74adb7"
+    },
+    ".tools/goal-manual-episode-scopes-regressions.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-regressions.log",
+      "sha256": "1f8531938263c70375c1d71d738dac1d9e07042232b5473fb611f45df31f530d"
+    },
+    ".tools/goal-manual-episode-scopes-types-recovery.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-types-recovery.log",
+      "sha256": "c45fae8df279b252b9572da8919c628d4fb5401780a306aa8800edf0352ee873"
+    },
+    ".tools/goal-manual-episode-scopes-test-types.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-test-types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    ".tools/goal-manual-episode-scopes-shared.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-shared.log",
+      "sha256": "6350b3fb3db24d9b360c984d7e1d3137a71dab2b030c0eb21c7458c000f3c78a"
+    },
+    ".tools/goal-manual-episode-scopes-leading-zero-unit.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-leading-zero-unit.log",
+      "sha256": "d9d02c39f767612d7787ad75dd78ef5eadcc4da8c5e58c6ad434cdc4c9d9509c"
+    },
+    ".tools/goal-manual-episode-scopes-final-lint.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-final-lint.log",
+      "sha256": "5d0aa9fab4ffa9d1ef5ad10c2db52be0cf9c74df67af12355c7637f45e98efd1"
+    },
+    ".tools/goal-manual-episode-scopes-final-clippy.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-final-clippy.log",
+      "sha256": "0506d2541619f05e587e80384b77534e4aa2bf8dcd47254ac8d6b3b7838c5567"
+    },
+    ".tools/goal-manual-episode-scopes-api-check.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-api-check.log",
+      "sha256": "4d11d35ad05524e88d2ac44d26c4c49dd4d506f1b5c1b01b45c6a793a091a5e1"
+    },
+    ".tools/goal-manual-episode-scopes-migrate.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-migrate.log",
+      "sha256": "b8d7ff54b2a995bab2344f9389f170102f460985afb3388df06b9f58e88ed7d2"
+    },
+    ".tools/goal-manual-episode-scopes-migrations.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-migrations.log",
+      "sha256": "d7f97aa1436110bbbe9950c08908f3ce99320612be3beebfdba671b57f0420a6"
+    },
+    ".tools/goal-manual-episode-scopes-runtime-pin.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-runtime-pin.log",
+      "sha256": "8566d0e97def71b107b8b859a6fe73bac1f0fc2acaae010206a13a37a4b057a2"
+    },
+    ".tools/goal-manual-episode-scopes-web-build-final.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-web-build-final.log",
+      "sha256": "d7ecb75af5dcaabe7d8dd6248055da53af88e0c00bf82d9d0ea7c7e91145f520"
+    },
+    ".tools/goal-manual-episode-scopes-actionlint.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-actionlint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    ".tools/goal-manual-episode-scopes-final-test-format.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-final-test-format.log",
+      "sha256": "91038651465c456e37b13a41cdb2246ca9f1e6499f4d48b4cb19e281688ff171"
+    },
+    ".tools/goal-manual-episode-scopes-final-test-lint.log": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/goal-manual-episode-scopes-final-test-lint.log",
+      "sha256": "ea0c3828fb5a18f4b91ecd77a70e02d568fc29c57ba368bc82260ee4746bec3a"
+    },
+    "crates/server/src/metadata.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/metadata.rs",
+      "sha256": "879696c3fa1c77dbb5453a0408169ac462578613e48ef9e753150c340e6b365c"
+    },
+    "crates/server/src/requests.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/requests.rs",
+      "sha256": "533392312924b49a968ac9a85883c6c1630a380e4184e3655da3dee98dfeacad"
+    },
+    "crates/server/src/requests/scope.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/requests/scope.rs",
+      "sha256": "c7284bc071d500d594a45daf59d7a798743f47b97100cd06f40847e992faac61"
+    },
+    "crates/server/src/requests/creation.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/requests/creation.rs",
+      "sha256": "1878b5c656370d37b415956217baabbd9a394031e479d4b1920f00309b250420"
+    },
+    "crates/server/src/acquisition_import/manual_metadata.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/acquisition_import/manual_metadata.rs",
+      "sha256": "6867df7fc60560dc02eef9159b72c8b5339c1ad39f66b43330b94d9874bc9965"
+    },
+    "crates/server/src/acquisition_import/identity.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/acquisition_import/identity.rs",
+      "sha256": "77421a44e373ea524693a6c86788c41944ca1c36c6788fdf211e23ec65703a23"
+    },
+    "crates/server/src/acquisition_import/review.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/acquisition_import/review.rs",
+      "sha256": "5094f917de4e6cacf1bad3f5b0ede10e407d7a2259b9956e96384d445f2dc4dc"
+    },
+    "crates/server/src/acquisition_import/metadata.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/acquisition_import/metadata.rs",
+      "sha256": "414eabdcff18b7fa0c97ffed4cbb2a4ae3d45ba085128903d648522bae7054c0"
+    },
+    "crates/server/src/television/index.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/src/television/index.rs",
+      "sha256": "d35f90ef0f810e9e44d4b1d6f8da0a2ee7d325a1497a6d1116375ed7df3fa390"
+    },
+    "crates/server/migrations/0051_manual_episode_scopes.sql": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/migrations/0051_manual_episode_scopes.sql",
+      "sha256": "6b2236aef81abeaa99394866986f83c6a426ce8bd90767cd8bde2dea2ebf6a8e"
+    },
+    "crates/server/tests/manual_request_scopes.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/tests/manual_request_scopes.rs",
+      "sha256": "1b0a663c024f6305668f4c4f792e4efbc789e4816d7d7d382c9361b05559cf9b"
+    },
+    "crates/server/tests/manual_scope_migration.rs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/crates/server/tests/manual_scope_migration.rs",
+      "sha256": "8e7c571e7a1c5a9e18849359795fbec4b8d2aa2aa650abce050e9fb69e3c99d7"
+    },
+    "packages/features/src/manual-request.ts": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/packages/features/src/manual-request.ts",
+      "sha256": "376392a75470bca75ed9d394f4d2d0d59325d1768cfe6829206a3fccb600aa67"
+    },
+    "apps/web/src/ManualRequestForm.tsx": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/apps/web/src/ManualRequestForm.tsx",
+      "sha256": "691c50a90358673631c6b8715c0d10654f44cf35eece4b3c3a9232200a1573a3"
+    },
+    "apps/android/src/ManualRequestForm.tsx": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/apps/android/src/ManualRequestForm.tsx",
+      "sha256": "dcf4ddb640ec06be616a39508996ad7296f291506903b36de2b9ba429dcf8704"
+    },
+    "tests/manual-request.test.ts": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/tests/manual-request.test.ts",
+      "sha256": "47017187ed17415a104c2a61bc42ce533a7d5012e9772527c4723d1d26f80262"
+    },
+    "tests/e2e/manual-request-scopes.spec.ts": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/tests/e2e/manual-request-scopes.spec.ts",
+      "sha256": "27f1573f9f9d03acdbfef19c6f43545be6cbbf0f88ca3349385921db5c9982c0"
+    },
+    "tests/native/request-scopes.mjs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/tests/native/request-scopes.mjs",
+      "sha256": "ddad51297dd6427164c893c80b1b2bdc6657dba0a6c0eea9fa508e8d935cb817"
+    },
+    "tests/containers/manual-request-scopes.mjs": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/tests/containers/manual-request-scopes.mjs",
+      "sha256": "e6aeb126e9c8449d96290a2423d46b44ce65cbece09cd5ab75a2675e551541ca"
+    },
+    ".github/workflows/checks.yml": {
+      "archive": "test-results/qualification/manual-episode-scopes-core-20261018/source/.github/workflows/checks.yml",
+      "sha256": "12ac4e6e2d31308e9c06abdfe0763ba65675a1ddcde50477b5c9e8e2bdf328fc"
+    }
+  },
+  "failedAttempts": [
+    {
+      "scope": "Real import",
+      "reason": "Initial manual metadata lacked a stable series anchor; corrected and actual file regression passes."
+    },
+    {
+      "scope": "Client types",
+      "reason": "Duplicate RequestScope export removed."
+    },
+    {
+      "scope": "Clippy",
+      "reason": "Test-only needless borrow and complex tuple replaced."
+    },
+    {
+      "scope": "Native build",
+      "reason": "Source guard rejects test/parser edits made during compilation; stable-source rebuild passes."
+    },
+    {
+      "scope": "Browser scope",
+      "archive": "test-results/qualification/manual-episode-scopes-browser-20261018",
+      "reason": "Exact label selector stalls for nested select; accessible combobox-role selector passes focused rerun."
+    },
+    {
+      "scope": "TV scope",
+      "archive": "test-results/qualification/manual-episode-scopes-native-tv-20261018",
+      "seconds": 146.113,
+      "reason": "Test helper requires enabled controls while asserting disabled Request."
+    },
+    {
+      "scope": "TV scope",
+      "archive": "test-results/qualification/manual-episode-scopes-native-tv-recovery-20261018",
+      "seconds": 117.196,
+      "reason": "Text helper excludes visible accessibility alert class; local class-independent test selector replaces it."
+    },
+    {
+      "scope": "Phone scope",
+      "archive": "test-results/qualification/manual-episode-scopes-native-phone-20261018",
+      "seconds": 40.663,
+      "reason": "System UI ANR dialog blocks initial Server URL lookup; boot ANR events and screenshot retained."
+    }
+  ],
+  "remaining": [
+    "Installed phone/TV scope and current native quota rejection qualification",
+    "Manual whole-season and unspecified-series binding",
+    "Remaining domain/provider/client parity, offline and interface work recorded in IMPLEMENTATION_STATUS.md",
+    "Physical playback/GPU/HDR/audio/remote/performance/fault qualification",
+    "Authenticated packaged Windows execution, signing and actual release execution"
+  ]
+}

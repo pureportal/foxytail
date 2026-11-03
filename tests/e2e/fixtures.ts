@@ -1,0 +1,153 @@
+import { test as base, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+export { expect } from "@playwright/test";
+export type { Page, BrowserContext } from "@playwright/test";
+
+export async function openScreen(page: Page, name: string) {
+  const navigation = page.getByRole("navigation", { name: "Main", exact: true });
+  const destination = navigation.getByRole("button", { name, exact: true });
+  await expect(navigation).toBeVisible();
+  if (!(await destination.isVisible()))
+    await navigation.getByRole("button", { name: "More", exact: true }).click();
+  await destination.click();
+}
+
+async function openAccountSettings(page: Page) {
+  await openScreen(page, "Settings");
+  await page.getByRole("tab", { name: "Profiles", exact: true }).click();
+}
+
+export async function signOut(page: Page) {
+  await openAccountSettings(page);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+}
+
+export async function changeServer(page: Page) {
+  await openAccountSettings(page);
+  await page.getByRole("button", { name: "Change server", exact: true }).click();
+}
+
+export async function createCollection(page: Page, name: string, library: string) {
+  const saved = page.getByRole("region", { name: "Saved library" });
+  await saved.getByRole("button", { name: "Create collection", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create collection", exact: true });
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByRole("combobox", { name: "Library", exact: true }).selectOption(library);
+  await dialog.getByRole("button", { name: "Create collection", exact: true }).click();
+  await expect(saved.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+export async function addCollectionItems(page: Page, titles: string[]) {
+  const saved = page.getByRole("region", { name: "Saved library" });
+  await saved.getByRole("button", { name: "Add items", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add items", exact: true });
+  for (const title of titles) {
+    await dialog.getByRole("button", { name: `Add ${title}`, exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: `${title} added`, exact: true }),
+    ).toBeDisabled();
+  }
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function openRequestForm(page: Page) {
+  await page.getByRole("button", { name: "Request a title", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Request a title", exact: true });
+  const form = dialog.getByRole("form", { name: "Request a title", exact: true });
+  const manual = dialog.getByRole("button", { name: "Enter a title", exact: true });
+  await expect(form.or(manual)).toBeVisible();
+  if (await manual.isVisible()) await manual.click();
+  await expect(form).toBeVisible();
+  return form;
+}
+
+export async function chooseLibrary(page: Page, library: string) {
+  const control = page.getByRole("combobox", { name: "Library", exact: true });
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  if (await filters.isVisible()) await filters.click();
+  await control.selectOption(library);
+}
+
+export async function openDownloads(page: Page, service: string) {
+  await openScreen(page, "Downloads");
+  const toolbar = page.locator(".download-toolbar");
+  await expect(toolbar).toBeVisible();
+  const picker = toolbar.getByRole("combobox", { name: "Service", exact: true });
+  if (await picker.count()) await picker.selectOption(service);
+}
+
+export async function openPlayerTracks(player: Locator) {
+  const toggle = player.getByRole("button", { name: "Audio and subtitles", exact: true });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
+export function subtitleChoices(player: Locator) {
+  return player.getByRole("group", { name: "Subtitles", exact: true });
+}
+
+export function audioChoices(player: Locator) {
+  return player.getByRole("group", { name: "Audio", exact: true });
+}
+
+export function nowPlaying(page: Page, title: string) {
+  return page
+    .getByRole("region", { name: "Now playing", exact: true })
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+}
+
+export async function openDockExtras(dock: Locator) {
+  await dock.getByRole("button", { name: "More player options", exact: true }).click();
+}
+
+export async function respondToConfirmation(page: Page, accept: boolean) {
+  const dialog = page.getByRole("dialog").last();
+  const name = accept ? await dialog.getByRole("heading").innerText() : "Cancel";
+  await dialog.getByRole("button", { name, exact: true }).click();
+}
+
+const windowMilliseconds = 61000;
+const attemptsFile = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "login-attempts.json");
+
+function recentAdminAttempts() {
+  if (!existsSync(attemptsFile)) return [];
+  const attempts: number[] = JSON.parse(readFileSync(attemptsFile, "utf8"));
+  return attempts.filter((attempt) => Date.now() - attempt < windowMilliseconds);
+}
+
+async function waitForLoginBudget() {
+  while (true) {
+    const attempts = recentAdminAttempts();
+    if (attempts.length < 6) return;
+    await delay(Math.max(1, attempts[0]! + windowMilliseconds - Date.now()));
+  }
+}
+
+export const test = base.extend<{ loginBudget: void }>({
+  loginBudget: [
+    async ({ page, baseURL }, use) => {
+      await waitForLoginBudget();
+      const origin = new URL(baseURL!).origin;
+      const record = (request: Request) => {
+        const url = new URL(request.url());
+        if (
+          url.origin === origin &&
+          url.pathname === "/api/v1/auth/login" &&
+          request.method() === "POST" &&
+          request.postDataJSON()?.username === "e2e-admin"
+        )
+          writeFileSync(attemptsFile, JSON.stringify([...recentAdminAttempts(), Date.now()]));
+      };
+      page.on("request", record);
+      try {
+        await use();
+      } finally {
+        page.off("request", record);
+      }
+    },
+    { auto: true, timeout: 75000 },
+  ],
+});

@@ -1,0 +1,387 @@
+{
+  "recordedAt": "2026-10-20T08:09:21.442Z",
+  "scope": "Library-scoped artist and album edition metadata editing, source projections and reversible override history",
+  "wholeSpecificationComplete": false,
+  "behavior": [
+    "Artist and album edition overrides persist independently of track tags and survive rescanning.",
+    "Deterministic indexed per-track source candidates prevent last-writer changes and null replacement.",
+    "Revision checks reject stale drafts; source reset and whole-override undo use current source fields.",
+    "Authorization is checked after library serialization; protected or unlinked entities remain hidden.",
+    "Web and Android editors share validation, preserve failed drafts and guard undo while edits are unfinished."
+  ],
+  "sources": {
+    "crates/server/migrations/0060_music_entity_metadata.sql": "9c281b0cb80660e5d714807aeff39a5687524cb3f72780f4000902efea07a4f3",
+    "crates/server/src/music/entities.rs": "8835dabeda6d4138e766c9522760c82ac18635ab3f68442f7bc2ed927f81de44",
+    "crates/server/src/music/entities/models.rs": "a9c6c53c567c2c45bdf76a593cccfabf21069635220901e94e5331a87b4dc20b",
+    "crates/server/src/music/entities/history.rs": "25ccaf4b3394a6030561e230e6ae887cf722f1641946c7762eac44ddea97f51d",
+    "crates/server/src/music/sources.rs": "3f46b26f01c73433007a14af00cb35d00749f02cf2b26d1b6c74584a788031b3",
+    "crates/server/src/music/index.rs": "726a77722ce2700722d4fc3e8570136dc88a547bc6c841f2cd79f19fe1459007",
+    "crates/server/src/jobs/scan.rs": "b0c8fb38fbff86b4c724df73dd273ccf6bebc8d9122174baae765a6c7737fc1f",
+    "crates/server/tests/music_entities.rs": "dc7a1b223b42cf2f00583b2128a3d8bbe9c813ff75655264e444502ced42e7f9",
+    "crates/server/tests/music_entities/sources.rs": "d61e8e75184fa6d31ea12e9a8683be83dc1271773846239ed13256ed4fcc3836",
+    "crates/server/tests/music_entity_migration.rs": "09eabec8782a32e32ac4e3d896f42b439b4da27d7839cf9cba51406e1684c327",
+    "packages/features/src/music-metadata.ts": "d30ec42f124b062247420636b04a3b560cae80b2571cc78cfd5e68be9d75c0bc",
+    "packages/features/src/music-library.ts": "b5e64c33251d30bd42b1a22f313958651bb7e2fdca6d03139906138004394a0f",
+    "apps/web/src/MusicMetadataEditor.tsx": "262f650a5e8058ebc61fe4bbba9ebb7151df68a1a594e13bcd14ffd296453085",
+    "apps/web/src/music-metadata.css": "e63c4e5e2f6fb1c70dfdeb928b5f2f80d7cdddd24b3f69da9bba28ab62b27937",
+    "apps/android/src/MusicMetadataEditor.tsx": "081850cf5fca9301d3c304a953a062802ad7ece87f7b4b904a2a6e3af0b237d8",
+    "apps/android/src/MusicArtists.tsx": "f12774cbae2c3c60837e5cbdd6b6922754102375ea993b7cd36dcbcafcc1a688",
+    "apps/android/src/MusicLibrary.tsx": "008adc35367fef6c5a83de3989c3a173115cb8403dbd67768960409d4ccca0d1",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/MusicMetadataTest.kt": "cc2d9ae1b170d285d532a23eeb8c94197411d9c385af675612e5de23f27450ac",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/NativeControls.kt": "a07f88d86414bfc9863c2e0811044b9b1b5c7baebafe5d9fbf473c0f319ec831",
+    "api/openapi.json": "b5114e1ded6463ffb00de48a73e52ee0cc33365dd056407c9179ab252e0487ec",
+    "packages/sdk/src/generated-api.ts": "abd86dc277787e42be62ef34d0750c5e998b4acd288458856b44eba4c458b6ae",
+    "packages/contracts/src/generated.ts": "e35ede05e7ae6429dfeedd4222269ad8698562c99dd968c3f78582276982a572",
+    "tests/music-metadata.test.ts": "ffe22520048e0062869ae289fa0ccd9c393c90585285765f112b7e692cd10c8d",
+    "tests/e2e/music-metadata.spec.ts": "cba4340ec9076a5393631aae2ef0937f22e0ac38a9d3243460699d51ee4b60cb",
+    "tests/native/music-metadata.mjs": "a23302174d0a96cbc54766e32b368882d53b791773e4eec115597db418b75150",
+    "tests/containers/music-metadata.mjs": "f4a50bcda54e9f22eb4ecdf48f8a2e0813b238b35fb000ed95f3a9225abd6b78",
+    "tests/containers/music-application-role.mjs": "209c40b1c4046ad999588ed131ddb59d19c562af5a840cd10f38e0a2367cec41"
+  },
+  "evidence": {
+    ".tools/music-entities-live-current.log": "00931cd89ea1e656033219702be52b11f366375974cbb5513957c9d68606fbb5",
+    ".tools/music-source-consistency-final.log": "60305c9f0e1a0f102351662d7544a9569dc6e5bbe9972c560e37e5394d6995b1",
+    ".tools/music-entity-migration-final.log": "f83ffff3b173527b85559ae01b89d98a09d5d792c147072e2d9ed1fa4e765af0",
+    ".tools/music-domain-regressions.log": "49ca526b9ed0fbda8ebbbf23bafa87f5a14fd283f1b549aa42b5485c27e853c8",
+    ".tools/music-shared-suite.log": "4e99806f59a237f70662e63ce3290f71a69f196d39bab98a8aa8c9d24308b81a",
+    ".tools/music-metadata-types.log": "2b67c6683cc8e9045561eb4b857d4de31d4d23a8eaaf29fae4cad893ffbf4b2e",
+    ".tools/music-native-focus-types.log": "f876ec7553e281fa587d8701697920d525b114d9d39b68dbbc592bcfec6b09ce",
+    ".tools/music-metadata-clippy.log": "e8dc5102cd7163cdef5396d180f264db1db68a42b030849a9af062c5d45f8fe8",
+    ".tools/music-api-check.log": "f91b37f832352dd41db105c85521da9115000134766dc4911901dea5ceea6395",
+    ".tools/music-dev-migration-check.log": "4339854a82538529f77443ce4ef69ed880d608897f1679b31cf76f2be7f4854e",
+    ".tools/music-windows-build.log": "df27bcd0207cdfabf058b6609da3249918ee18b4cdf015cd2b2c8bfa3912cec2",
+    ".tools/music-native-focus-build.log": "4d4a5f227e528cba49ba842468b666da2ed43dfb346e8678e96bc2d0ea05abb9",
+    "test-results/music-metadata-browser.json": "3a7b7d954b876de3fb6b4d9eb6d76e3d4e36e7442bedb041b8ab5b625b01cb2d",
+    "test-results/music-metadata-mobile.png": "5198aeabb8ff5fff36b38d9e95de6ce298bd4c5c6db506c4a829051600bd47ba"
+  },
+  "verification": {
+    "livePostgresRedis": {
+      "distinctCasesPassedAcrossCommands": 11,
+      "selectedCasesIgnored": 0,
+      "commands": [
+        {
+          "artifact": ".tools/music-entities-live-current.log",
+          "passedCasesReused": 4,
+          "commandPassed": false,
+          "detail": "Catalog and three entity cases passed; a separate source-consistency case exposed an invalid fixture."
+        },
+        {
+          "artifact": ".tools/music-source-consistency-final.log",
+          "passed": 1,
+          "failed": 0,
+          "detail": "Persistent per-track edits, conflicting source candidates, stable rescans and missing-file reconciliation."
+        },
+        {
+          "artifact": ".tools/music-entity-migration-final.log",
+          "passed": 1,
+          "failed": 0,
+          "detail": "Migration 59 to 60 preserves identifiers, sources, overrides and group relationships across restart."
+        },
+        {
+          "artifact": ".tools/music-domain-regressions.log",
+          "passed": 5,
+          "failed": 0,
+          "detail": "Artwork entities, collections and smart playlist regressions."
+        }
+      ],
+      "developmentDatabaseAppliedMigrations": 60,
+      "developmentMigrationChecksumsMatch": true
+    },
+    "shared": {
+      "passed": 245,
+      "failed": 0,
+      "skipped": 0,
+      "separateDependencyRegressionPassed": 1,
+      "newMetadataModelCases": 6
+    },
+    "static": {
+      "workspaceAndTestTypes": true,
+      "latestAndroidTypes": true,
+      "generatedApiConsistency": true,
+      "warningsDeniedClippy": true,
+      "focusedLintAndFormatting": true
+    },
+    "browser": {
+      "distinctNewCases": 1,
+      "finalCaseDurationMs": 23622,
+      "commandDurationMs": 288127.923,
+      "passed": 1,
+      "failed": 0,
+      "retries": 0,
+      "viewportWidth": 390,
+      "cumulativeDistinctCasesPassedAcrossCommands": 140,
+      "fullSuiteRerun": false,
+      "screenshot": "test-results/music-metadata-mobile.png",
+      "visualInspection": "Narrow editor fields and history layout inspected after the history grid correction."
+    },
+    "windows": {
+      "buildPassed": true,
+      "unsignedPackagesBuilt": true,
+      "artifacts": {
+        "apps/windows/src-tauri/target/release/foxytail-windows.exe": "eb9fba6a3aa9b8136bfe8fc43a83c25deb62fc2e6eb9114560eb5e7cf157b8eb",
+        "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": "868be7c0928c5bd7ab59f462f99a0e1c36edb8a91a1120644dd72f24b5ad12a3",
+        "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": "f22b8b9721b2592f98e3e64e6aa51e25f64679c3bbe456bc17fae097404496d7"
+      },
+      "newEditorDrivenInPackagedWebView2": false,
+      "installerExecution": false
+    },
+    "android": {
+      "allFourApplicationVariantsAndBothInstrumentationPackagesBuilt": true,
+      "inspection": {
+        "recordedAt": "2026-10-20T07:54:52.170Z",
+        "records": [
+          {
+            "variant": "phoneDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+            "apkSha256": "b38027a651da2bbbfa5c028592bd68a7d62f15d35b4b18e4987e366e1c255d56",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "phoneRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+            "apkSha256": "4639d6b8c8a6ffbb372aacaec3ef5aab6de4c3217a1a77b912a1b2b13a23810f",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "abea06684f57ad3de5862f980b75da7fcd557b7d743abb7ba3a4dc2a46a87d0d",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+            "apkSha256": "d47ebc670b679b185520a5c8dadc6d7631ecdc22ec8f06b787cdf8c07f96109a",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "installed": [
+        {
+          "artifact": "test-results/native-music-metadata/e2e_f3e784e1a1fd547d/verification.json",
+          "recordedAt": "2026-10-20T08:03:13.563Z",
+          "schema": "e2e_f3e784e1a1fd547d",
+          "flavor": "phone",
+          "androidUser": "0",
+          "artifacts": {
+            "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "b38027a651da2bbbfa5c028592bd68a7d62f15d35b4b18e4987e366e1c255d56",
+            "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "d078d22e5c9bfcdf1628f37a1624ed86e91f6306974fce1d9a6de368c4cb721b"
+          },
+          "passed": true,
+          "originalPreserved": true,
+          "diagnosticsCollected": true,
+          "fingerprint": "Android/sdk_slim_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+          "originalSha256": "1d62320c3b9ee9f05198720ffda4d46e917cab04ef641ccc726aa051375de82c",
+          "artistId": "5efa3514-000c-4b50-b4e9-c06c449fca7c",
+          "releaseId": "38540e04-fb0f-42b2-b1b6-21c27f4bccb3",
+          "revision": 4,
+          "cleanupPassed": true,
+          "instrumentationSeconds": 84.109
+        },
+        {
+          "artifact": "test-results/native-music-metadata/e2e_93176077e640857e/verification.json",
+          "recordedAt": "2026-10-20T07:57:33.929Z",
+          "schema": "e2e_93176077e640857e",
+          "flavor": "tv",
+          "androidUser": "0",
+          "artifacts": {
+            "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "abea06684f57ad3de5862f980b75da7fcd557b7d743abb7ba3a4dc2a46a87d0d",
+            "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "b8fadc48a51938bc7c65b139b5ad33c52202e378558d2f10226d3f7397ba5da1"
+          },
+          "passed": true,
+          "originalPreserved": true,
+          "diagnosticsCollected": true,
+          "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+          "originalSha256": "1d62320c3b9ee9f05198720ffda4d46e917cab04ef641ccc726aa051375de82c",
+          "artistId": "81bc603c-0964-400f-a491-56822c09d1f4",
+          "releaseId": "d54c71ad-b9c5-4381-9b13-9fff47035ddf",
+          "revision": 4,
+          "cleanupPassed": true,
+          "instrumentationSeconds": 157.974
+        }
+      ],
+      "owners": {
+        "phone": {
+          "recordedAt": "2026-10-20T08:04:55.364Z",
+          "passed": true,
+          "errors": []
+        },
+        "tv": {
+          "recordedAt": "2026-10-20T08:00:47.291Z",
+          "passed": true,
+          "errors": []
+        }
+      },
+      "physicalOrAudioPlaybackQualified": false
+    },
+    "linux": {
+      "images": [
+        {
+          "kind": "server",
+          "tag": "foxytail-server:music-metadata-20261020",
+          "image": "sha256:f1695547f5718ffeef9dd88058df2813dd3de80b737ae627d3c6363d57e1ae46"
+        },
+        {
+          "kind": "web",
+          "tag": "foxytail-web:music-metadata-20261020",
+          "image": "sha256:3c14d8531a169cc5adb8f105d0ea2b77eec9eef66b9bf7d98974d6553b023006"
+        }
+      ],
+      "compose": {
+        "recordedAt": "2026-10-20T08:02:07.450Z",
+        "distribution": "Foxytail-Credentials-20261020-eb0029f7",
+        "project": "foxytail-credential-runtime-5ec1db6f2d1d77f6",
+        "root": "/var/lib/foxytail-credentials-eb0029f7/runtime-5ec1db6f2d1d77f6",
+        "migration": 60,
+        "privileges": {
+          "credential_write": true,
+          "migration_write": false,
+          "installation_write": false,
+          "migrator_member": false
+        },
+        "trustedTls": true,
+        "productionWebAssets": true,
+        "actualComposeBootstrap": true,
+        "nonRoot": true,
+        "separateArtworkPermissions": true,
+        "applicationRoleCredentialRotation": true,
+        "credentialRegression": true,
+        "signedOrHardwareQualified": false
+      },
+      "applicationRole": {
+        "recordedAt": "2026-10-20T07:59:16.557Z",
+        "databaseRole": "foxytail_app",
+        "newTablePrivileges": true,
+        "actualProductionFfmpegInput": true,
+        "actualWorkerScan": true,
+        "artistEdit": true,
+        "releaseEdit": true,
+        "historyRestore": true,
+        "originalSha256": "e6e56dd5f92bf59d6a4f02f2541bda824c3f6afdabc9c448825ad7a7ecee465e",
+        "originalPreserved": true
+      },
+      "music": {
+        "recordedAt": "2026-10-20T08:03:05.866Z",
+        "image": "sha256:f1695547f5718ffeef9dd88058df2813dd3de80b737ae627d3c6363d57e1ae46",
+        "schema": "cache_smoke_c1df63be75a967b8",
+        "artistId": "bb6f140c-08e4-437e-8ec3-5d60c0dde751",
+        "releaseId": "c1680069-d679-410c-b520-53ff735bc9d6",
+        "originalSha256": "365ddb446f015daa537688bfee2aa3d296bd71034ffefea47279f98822660e3c",
+        "actualWorkerScan": true,
+        "overridesSurviveScan": true,
+        "staleEditRejected": true,
+        "currentSourceRestored": true,
+        "viewerRejected": true,
+        "protectedLibraryHidden": true,
+        "originalPreserved": true,
+        "hardwareOrReferencePerformanceQualified": false
+      },
+      "currentImageWorkerRecovery": {
+        "recordedAt": "2026-10-20T07:27:21.489Z",
+        "image": "sha256:f1695547f5718ffeef9dd88058df2813dd3de80b737ae627d3c6363d57e1ae46",
+        "generations": [
+          {
+            "mode": "remux",
+            "artifactId": "7de1b1a6-87b4-4e45-8f43-0dbd00c5d1d3",
+            "previousGeneration": "e47fed65-2e3a-45ff-9cab-a9b9dbf8c10c",
+            "replacementGeneration": "df150eff-1c09-444a-8015-961bc12a7289",
+            "publicationReachedBeforeSupersession": true,
+            "replacementPreserved": true,
+            "originalSha256": "8379810167f4a67e8172c587144cbe533cb9f872e21a6f4af520baabc931dcc3"
+          },
+          {
+            "mode": "audio-transcode",
+            "artifactId": "da739e1a-c0f5-409b-915d-e4b1482c0569",
+            "previousGeneration": "f13cd17c-90d1-4eb8-9f0f-d73eef919c80",
+            "replacementGeneration": "4737aaf3-e67b-42e7-8db4-00fe2f5e8769",
+            "publicationReachedBeforeSupersession": true,
+            "replacementPreserved": true,
+            "originalSha256": "365ddb446f015daa537688bfee2aa3d296bd71034ffefea47279f98822660e3c"
+          }
+        ],
+        "control": [
+          {
+            "lane": "Playback",
+            "blockedControlObserved": true,
+            "capacityReleasedWhileTableLocked": true,
+            "workerStillRunning": true
+          },
+          {
+            "lane": "Background",
+            "blockedControlObserved": true,
+            "capacityReleasedWhileTableLocked": true,
+            "workerStillRunning": true
+          }
+        ],
+        "realFfmpeg": true,
+        "certificateVerificationUnchanged": true,
+        "qualifiesHardwareOrGlobalVramAccounting": false
+      },
+      "finalOwnerCommandExitCode": 0,
+      "cleanup": "Both nested fixture cleanup and Compose down completed; the exact owned Docker daemon terminated before the owner returned zero. No global WSL or Docker shutdown was used.",
+      "applicationRoleCheckInCi": false
+    }
+  },
+  "failedAttempts": [
+    {
+      "artifact": ".tools/music-entities-live-current.log",
+      "detail": "A test injected cached source tags that a real rescan correctly replaced; the test now uses persistent per-track edits and passes."
+    },
+    {
+      "artifact": "test-results/credential-compose-93af2f7454f5dd25-failure.json",
+      "detail": "The fixture expected an album from untagged audio. It now identifies the real scanned item through the metadata API before editing its album."
+    },
+    {
+      "artifact": "test-results/credential-compose-7f6505fd5c28bd93-failure.json",
+      "detail": "The fixture expected 204 from consent, whose API returns 200. The strict expected status was corrected."
+    },
+    {
+      "artifact": "test-results/native-music-metadata/e2e_5bd461c50cc43307/verification.json",
+      "detail": "The runner passed a URL object to adb quoting before instrumentation; it now passes the verified origin string."
+    },
+    {
+      "artifact": "test-results/native-music-metadata/e2e_65d32ec7cd399e63/verification.json",
+      "detail": "The test helper searched only enabled controls when it needed to assert that undo was disabled. The helper now has an explicit enabled-state requirement."
+    },
+    {
+      "artifact": "test-results/native-music-metadata/e2e_ca9c9aac6297d747/verification.json",
+      "detail": "TV history could not be reached with the remote while undo was disabled. History rows now accept visible TV focus, remain mounted and preserve focus while loading. Both installed flavors pass on rebuilt applications."
+    }
+  ],
+  "limitations": [
+    "Edits and history belong to an existing entity UUID. Changing identity tags may move tracks to another entity; edits are not transferred automatically.",
+    "Release group and recording editing, artist/release provider fetching, merge/unmerge and source-conflict review are not implemented.",
+    "Canonical artist edits do not rewrite credited track names or original files.",
+    "History undo restores the whole previous override snapshot against current sources, not an old source snapshot.",
+    "No physical-device, audible gapless, audio-offload, HDR, global resource fairness, signing or reference performance qualification is established by this increment.",
+    "The complete Foxytail specification remains unfinished."
+  ]
+}

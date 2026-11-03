@@ -1,0 +1,17 @@
+{
+  "imageId": "sha256:4745e2a97931e0e41dc2117eb2dbe316b766f0151e6254f44341f50f8e567372",
+  "pipelineSha256": "0137a2b204552200de8ebc43e20ab585bebc3453dd83b60afe95196e6127511b",
+  "trustedTls": true,
+  "apiCacheReadOnly": true,
+  "mediaReadOnly": true,
+  "sharedAudio": true,
+  "videoRemux": true,
+  "headAndRange": true,
+  "currentPipelineAndEncoder": true,
+  "changedCacheRepair": true,
+  "encoderPolicyMismatchRejected": true,
+  "activeEvictionProtection": true,
+  "inactiveOutputRemoved": true,
+  "originalsPreserved": true,
+  "privateDiagnostics": true
+}

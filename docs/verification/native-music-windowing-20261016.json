@@ -1,0 +1,244 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T14:49:46.443Z",
+  "status": "verified_increment",
+  "scope": "Native music paging, mounted-row bounds and installed music controls on the archived session-invalidation main APKs",
+  "browsing": {
+    "recordedAt": "2026-10-16T14:47:33.037Z",
+    "scope": "browsing",
+    "schema": "e2e_85026d5abd176a2f",
+    "trustedTls": true,
+    "device": {
+      "serial": "emulator-5584",
+      "api": "36"
+    },
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "e327c365263060c6d6f0ed86e4a60c3ec36787697e8eb6619278b892df5dfda7",
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "f219a656d778d5265302923494b5a8a581d103b08dbebe8fa83b0cbe3b1fd3a1",
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "114114fd9fe10fdb449cb4b5642c1d5dab2b227396f8370a62ab798d649da765",
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "de7c74149a0e8f8091a0732f5655e0a9054e5ed9fa0bdbd370e31d3fdde5086f"
+    },
+    "results": [
+      {
+        "flavor": "phone",
+        "test": "MusicBrowsingTest#actualPlaylistTracksKeepNativeRowsWindowedAndLeaveTheQueueEmpty",
+        "elapsedMillis": 161066,
+        "phases": [
+          "Reaching Window Track 259",
+          "Window Track 259 gestures=25 elapsed_ms=24580",
+          "Window Track 259 gestures=50 elapsed_ms=47131",
+          "Window Track 259 gestures=75 elapsed_ms=70284",
+          "Window Track 259 gestures=100 elapsed_ms=93000",
+          "Window Track 259 gestures=125 elapsed_ms=115639",
+          "Window Track  mounted=3"
+        ]
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicBrowsingTest#actualAlbumPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 193513,
+        "phases": [
+          "Reaching Window Album 259",
+          "Window Album 259 gestures=25 elapsed_ms=22908",
+          "Window Album 259 page 1",
+          "Window Album 259 gestures=50 elapsed_ms=49512",
+          "Window Album 259 page 2",
+          "Window Album 259 gestures=75 elapsed_ms=73880",
+          "Window Album 259 gestures=100 elapsed_ms=96383",
+          "Window Album 259 page 3",
+          "Window Album 259 gestures=125 elapsed_ms=121137",
+          "Window Album 259 page 4",
+          "Window Album 259 gestures=150 elapsed_ms=146561",
+          "Window Album 259 page 5",
+          "Window Album 259 gestures=175 elapsed_ms=171948",
+          "Window Album  mounted=3"
+        ]
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicBrowsingTest#actualArtistPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 99837,
+        "phases": [
+          "Reaching Window Artist 259",
+          "Window Artist 259 page 1",
+          "Window Artist 259 gestures=25 elapsed_ms=26152",
+          "Window Artist 259 page 2",
+          "Window Artist 259 page 3",
+          "Window Artist 259 gestures=50 elapsed_ms=54775",
+          "Window Artist 259 page 4",
+          "Window Artist 259 page 5",
+          "Window Artist  mounted=8"
+        ]
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicBrowsingTest#actualTrackPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 246894,
+        "phases": [
+          "Reaching Window Track 259",
+          "Window Track 259 gestures=25 elapsed_ms=23115",
+          "Window Track 259 page 1",
+          "Window Track 259 gestures=50 elapsed_ms=49720",
+          "Window Track 259 gestures=75 elapsed_ms=72174",
+          "Window Track 259 page 2",
+          "Window Track 259 gestures=100 elapsed_ms=98528",
+          "Window Track 259 gestures=125 elapsed_ms=120580",
+          "Window Track 259 page 3",
+          "Window Track 259 gestures=150 elapsed_ms=144749",
+          "Window Track 259 gestures=175 elapsed_ms=166768",
+          "Window Track 259 page 4",
+          "Window Track 259 gestures=200 elapsed_ms=192108",
+          "Window Track 259 gestures=225 elapsed_ms=213777",
+          "Window Track 259 page 5",
+          "Window Track  mounted=2"
+        ]
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicBrowsingTest#actualPlaylistsKeepNativeRowsWindowed",
+        "elapsedMillis": 78282,
+        "phases": [
+          "Reaching Window Playlist 259",
+          "Window Playlist 259 gestures=25 elapsed_ms=23381",
+          "Window Playlist 259 gestures=50 elapsed_ms=47069",
+          "Window Playlist  mounted=8"
+        ]
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBrowsingTest#actualPlaylistTracksKeepNativeRowsWindowedAndLeaveTheQueueEmpty",
+        "elapsedMillis": 159990,
+        "phases": [
+          "Reaching Window Track 259",
+          "Window Track 259 gestures=25 elapsed_ms=24156",
+          "Window Track 259 gestures=50 elapsed_ms=47206",
+          "Window Track 259 gestures=75 elapsed_ms=70575",
+          "Window Track 259 gestures=100 elapsed_ms=92711",
+          "Window Track 259 gestures=125 elapsed_ms=114981",
+          "Window Track  mounted=3"
+        ]
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBrowsingTest#actualAlbumPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 196292,
+        "phases": [
+          "Reaching Window Album 259",
+          "Window Album 259 gestures=25 elapsed_ms=22457",
+          "Window Album 259 page 1",
+          "Window Album 259 gestures=50 elapsed_ms=48078",
+          "Window Album 259 page 2",
+          "Window Album 259 gestures=75 elapsed_ms=74020",
+          "Window Album 259 gestures=100 elapsed_ms=96990",
+          "Window Album 259 page 3",
+          "Window Album 259 gestures=125 elapsed_ms=122993",
+          "Window Album 259 page 4",
+          "Window Album 259 gestures=150 elapsed_ms=146896",
+          "Window Album 259 gestures=175 elapsed_ms=169276",
+          "Window Album 259 page 5",
+          "Window Album  mounted=3"
+        ]
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBrowsingTest#actualArtistPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 94654,
+        "phases": [
+          "Reaching Window Artist 259",
+          "Window Artist 259 page 1",
+          "Window Artist 259 gestures=25 elapsed_ms=25403",
+          "Window Artist 259 page 2",
+          "Window Artist 259 page 3",
+          "Window Artist 259 gestures=50 elapsed_ms=53807",
+          "Window Artist 259 page 4",
+          "Window Artist 259 page 5",
+          "Window Artist  mounted=8"
+        ]
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBrowsingTest#actualTrackPagesKeepNativeRowsWindowed",
+        "elapsedMillis": 249017,
+        "phases": [
+          "Reaching Window Track 259",
+          "Window Track 259 gestures=25 elapsed_ms=23175",
+          "Window Track 259 page 1",
+          "Window Track 259 gestures=50 elapsed_ms=49081",
+          "Window Track 259 gestures=75 elapsed_ms=70948",
+          "Window Track 259 page 2",
+          "Window Track 259 gestures=100 elapsed_ms=96686",
+          "Window Track 259 gestures=125 elapsed_ms=120405",
+          "Window Track 259 page 3",
+          "Window Track 259 gestures=150 elapsed_ms=146625",
+          "Window Track 259 gestures=175 elapsed_ms=169635",
+          "Window Track 259 page 4",
+          "Window Track 259 gestures=200 elapsed_ms=195150",
+          "Window Track 259 gestures=225 elapsed_ms=216884",
+          "Window Track 259 page 5",
+          "Window Track  mounted=2"
+        ]
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBrowsingTest#actualPlaylistsKeepNativeRowsWindowed",
+        "elapsedMillis": 79699,
+        "phases": [
+          "Reaching Window Playlist 259",
+          "Window Playlist 259 gestures=25 elapsed_ms=23027",
+          "Window Playlist 259 gestures=50 elapsed_ms=46646",
+          "Window Playlist  mounted=8"
+        ]
+      }
+    ],
+    "qualifiesPhysicalPlayback": false,
+    "qualifiesTvRemoteInput": false
+  },
+  "playback": {
+    "separatelyPassedCases": [
+      {
+        "flavor": "phone",
+        "test": "MusicBackgroundTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/phone-MusicBackgroundTest.log",
+        "sha256": "7b586fbd20bb1d73cb9ab69dcd29b995523749d3024fa45514b2634133ddbf69"
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicSleepBackgroundTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/phone-MusicSleepBackgroundTest.log",
+        "sha256": "3a98e56f1175d778a33598bd95bccc80ac86db89a7cb9d4829b1a1f70dfaccfd"
+      },
+      {
+        "flavor": "phone",
+        "test": "MusicLyricsControlsTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/phone-MusicLyricsControlsTest.log",
+        "sha256": "f7cf71ada54b1c8eab5ec91b9c6c849963518be54984466c426411bcce3cb3f4"
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicBackgroundTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/tv-MusicBackgroundTest.log",
+        "sha256": "abf8bd156b81e475a6a1fcfedb600d454ad7094ab80d3f78994ee18053ecf06b"
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicSleepBackgroundTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/tv-MusicSleepBackgroundTest.log",
+        "sha256": "f9b7c1f1910b22cbac87d9f13b91f9cc4e48064e6380a22c472f1c965893642b"
+      },
+      {
+        "flavor": "tv",
+        "test": "MusicLyricsControlsTest",
+        "log": "test-results/native-music/e2e_9ddb479923a9a876/tv-MusicLyricsControlsTest.log",
+        "sha256": "4442f9e4dddd69e4e98fc81e2639d1d06543012891e841391865b89f43629c55"
+      }
+    ],
+    "earlierFullCommandPassed": false,
+    "earlierFailure": "Superseded browsing automation did not reach the album endpoint. Corrected traversal subsequently passed all ten browsing cases."
+  },
+  "sourceQualification": "Main APKs match session-invalidation-20261016.json. Instrumentation was rebuilt for the independent browsing cases. New saved-server and policy source changes are not included in these main APKs.",
+  "archivedArtifacts": "test-results/qualification/native-music-windowing-20261016",
+  "testsPassedAcrossSeparateRuns": 16,
+  "physicalDevicePerformanceQualified": false,
+  "televisionRemoteQualified": false,
+  "productionReleaseQualified": false
+}

@@ -1,0 +1,960 @@
+{
+  "recordedAt": "2026-10-17T09:52:10.218Z",
+  "status": "partial",
+  "scope": "Compact responsive native navigation and TV focus restoration",
+  "sourceTreeSha256": "f22996159ee8da1d93e8ae9f6528d0e155ee7fd7678bcef6093a511823314b89",
+  "sourceFiles": 768,
+  "source": "test-results/qualification/native-navigation-focus-20261017/source",
+  "artifacts": {
+    "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+      "path": "test-results/qualification/native-navigation-focus-20261017/app-phone-debug.apk",
+      "sha256": "89073e1e949932848806ed37638b30184de318a9f120f7df44f28004b44a5f98"
+    },
+    "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+      "path": "test-results/qualification/native-navigation-focus-20261017/app-phone-debug-androidTest.apk",
+      "sha256": "3f2f0f376749c3cd019d81668d656472ac0e11041287d602aac9ad6d93583a63"
+    },
+    "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+      "path": "test-results/qualification/native-navigation-focus-20261017/app-tv-debug.apk",
+      "sha256": "01fbcb0b1bfef5d342991dc1be3c24335c4fc975afa1ceef4544681c8aeaba8e"
+    },
+    "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+      "path": "test-results/qualification/native-navigation-focus-20261017/app-tv-debug-androidTest.apk",
+      "sha256": "97f831ca698d02e98121cd299e9ecd3089d49134eb1b8321c75c26b79da364a4"
+    }
+  },
+  "phone": {
+    "recordedAt": "2026-10-17T07:07:32.144Z",
+    "schema": "e2e_fedbec3931ec6c2a",
+    "kind": "phone",
+    "characteristics": "emulator",
+    "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "89073e1e949932848806ed37638b30184de318a9f120f7df44f28004b44a5f98",
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "3f2f0f376749c3cd019d81668d656472ac0e11041287d602aac9ad6d93583a63"
+    },
+    "results": [
+      "navigationFitsAndOpensEveryDestination"
+    ]
+  },
+  "phoneSourceAndArtifactHashesUnchanged": true,
+  "tv": {
+    "passed": 2,
+    "failed": 0,
+    "pending": false,
+    "passedTogether": true,
+    "archive": "test-results/qualification/native-navigation-tv-scrolling-20261017",
+    "schema": "e2e_acf304ca42988c33",
+    "sourceTreeSha256": "7807f1405e381f85937077ef4c1701a83668990590df2b57af0f17d410eba7dd",
+    "sourceFiles": 777,
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "path": "test-results/qualification/native-navigation-tv-scrolling-20261017/app-tv-debug.apk",
+        "sha256": "992736281612e39efbc33ee5d1433954379e5b628bdea0c92d52cceea16c0fb6"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "path": "test-results/qualification/native-navigation-tv-scrolling-20261017/app-tv-debug-androidTest.apk",
+        "sha256": "0795fec3c58b367a706874d345678bfd34fddceb3c8a4aaacdabd880979de810"
+      }
+    },
+    "qualificationTrust": {
+      "input": ".tools/native-tls/root.pem",
+      "sha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+      "buildEnvironment": "FOXYTAIL_NATIVE_TEST_CA",
+      "debugOnly": true
+    },
+    "sourceAndArtifactsUnchanged": true,
+    "results": [
+      "navigationFitsAndOpensEveryDestination",
+      "televisionRemoteTraversesTabsAndReachesContent"
+    ],
+    "device": {
+      "recordedAt": "2026-10-17T07:44:34.376Z",
+      "serial": "emulator-5584",
+      "avd": "foxytail-tv-navigation-20261017",
+      "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+      "characteristics": "emulator",
+      "television": true,
+      "sdk": "36",
+      "size": "Physical size: 1920x1080",
+      "density": "Physical density: 320",
+      "selinux": "Enforcing",
+      "testCertificateTrust": "Explicit debug-only APK certificate resource; the device has no installed user CA",
+      "testCertificateSha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+      "normalAdbUser": true
+    },
+    "systemImage": {
+      "recordedAt": "2026-10-17T07:30:02.148Z",
+      "archive": "D:/Foxytail-qualification-20261017/sdk/.temp/PackageOperation01/x86_64-36_r04.zip",
+      "archiveSha256": "4572051a587a35ceb5c72f8bc6b008ef80141a7b4dfbbf4907c886f8b507e097",
+      "extractionRoot": "C:\\Development\\foxytail\\.tools\\tv-navigation-image-streamed",
+      "integrity": "Independent CRC32, uncompressed length and SHA256 for every entry",
+      "files": {
+        "x86_64/NOTICE.txt": {
+          "bytes": 7128779,
+          "sha256": "573cc58ecb596ef1766ea575d9bcc97864f7f0b08979e9e62804c51f15a91636",
+          "crc32": 303938314
+        },
+        "x86_64/VerifiedBootParams.textproto": {
+          "bytes": 356,
+          "sha256": "4f9fd03616d080849e569c7ef58b2042466af2d80379ae2564fe79c582ff95fb",
+          "crc32": 2055049595
+        },
+        "x86_64/advancedFeatures.ini": {
+          "bytes": 733,
+          "sha256": "a57f5ac2c59b48654e87f630354feb0fe7e6c88198f6af04187c66be5d54c66f",
+          "crc32": 814373332
+        },
+        "x86_64/build.prop": {
+          "bytes": 5428,
+          "sha256": "62a4b09ec7cad601c0fa80b2593838792e4d32cba3057b3090564ed96064021b",
+          "crc32": 3113065808
+        },
+        "x86_64/data/empty_data_disk": {
+          "bytes": 107,
+          "sha256": "e4dc7c33a83013f3d9eb9b5a5693c912e83a9c7f978933b5c7600039dbfde903",
+          "crc32": 10401606
+        },
+        "x86_64/data/local.prop": {
+          "bytes": 46,
+          "sha256": "49b05d093a46d35d85df01fb99133f077fcc725cc49efe1a1bedae884d24e20b",
+          "crc32": 1254945383
+        },
+        "x86_64/data/misc/emulator/config/radioconfig.xml": {
+          "bytes": 1433,
+          "sha256": "534a81b662ad62fc70ec0ea22715670524a05a066afc9fdac8e7c0f5a7789cd7",
+          "crc32": 3948199815
+        },
+        "x86_64/data/misc/emulator/version.txt": {
+          "bytes": 112,
+          "sha256": "2f4ecb211f6b497d6011a75390fb0469ceaec4b816c10209198e43bafa57c695",
+          "crc32": 628834840
+        },
+        "x86_64/data/misc/modem_simulator/etc/modem_simulator/files/numeric_operator.xml": {
+          "bytes": 297,
+          "sha256": "c2557e604beea20b67642cdbb14ae7b792f804e4476b3f6cf47035690234f436",
+          "crc32": 1806977340
+        },
+        "x86_64/data/misc/modem_simulator/iccprofile_for_carrierapitests.xml": {
+          "bytes": 16537,
+          "sha256": "dc4b5f5344f084fc44f89250bbcf2b12e452eb98c104e4ef3ec115366eb6ce32",
+          "crc32": 3215429983
+        },
+        "x86_64/data/misc/modem_simulator/iccprofile_for_sim0.xml": {
+          "bytes": 14647,
+          "sha256": "a2744726a306b18d7547251026201aa5c6a9e120aa1555992eeb8b0a3b4aa6d9",
+          "crc32": 310006284
+        },
+        "x86_64/data/misc/modem_simulator/iccprofile_for_sim_tel_alaska.xml": {
+          "bytes": 14474,
+          "sha256": "462cc26ddaa9d6c470a2d9415771c80e323b526b1863f099accb298955b14db3",
+          "crc32": 384906436
+        },
+        "x86_64/encryptionkey.img": {
+          "bytes": 18874368,
+          "sha256": "522bd0b6a2c92e37de465059bb9487bb9597a9aae032b469a8ebe0b38146d8c3",
+          "crc32": 1482984437
+        },
+        "x86_64/kernel-ranchu": {
+          "bytes": 20489216,
+          "sha256": "3f366c20522314f8ccbef89210eabec3491d18997799882e1f0d4d8134e8b937",
+          "crc32": 4294967295
+        },
+        "x86_64/kernel_cmdline.txt": {
+          "bytes": 32,
+          "sha256": "ec34f1f155caa37116a3396e454beefab1eed40b66d95027450a1e4dbb95b2ff",
+          "crc32": 2051329311
+        },
+        "x86_64/ramdisk.img": {
+          "bytes": 1906408,
+          "sha256": "7f286403ef23d62a70f62c8adea07828b3c0d798e8a0ca049060e31ba012ddd3",
+          "crc32": 2363973022
+        },
+        "x86_64/source.properties": {
+          "bytes": 304,
+          "sha256": "3b79862154fbf2a25b10f8510eec86b6d81f8676962635ca13a50bb3c245f399",
+          "crc32": 3925166123
+        },
+        "x86_64/system.img": {
+          "bytes": 8601468928,
+          "sha256": "417a905fab476f2fdd860eec7fdfb903685c37d71a0f139a7d3df742f6cdcb0e",
+          "crc32": 4052203371
+        },
+        "x86_64/vendor.img": {
+          "bytes": 100663296,
+          "sha256": "eec94b1ec0f506d749c0580a7dcf4c3ceef23950727fb25fac99ee882241d954",
+          "crc32": 2528480182
+        }
+      }
+    },
+    "scope": "Actual Android TV image: all destinations, saved reconnection, D-pad traversal and row edges, header focus restoration, Search focus outline, real keyboard navigation and Back recovery",
+    "previousFailures": [
+      {
+        "archive": "test-results/qualification/native-navigation-tv-trust-20261017",
+        "detail": "One-dp saved-connection list viewport"
+      },
+      {
+        "archive": "test-results/qualification/native-navigation-tv-list-20261017",
+        "detail": "Noninteractive logo intercepted header focus"
+      },
+      {
+        "archive": "test-results/qualification/native-navigation-tv-logo-20261017",
+        "detail": "Text field consumed Up with the keyboard closed"
+      }
+    ],
+    "focusOutlineScreenshot": "test-results/qualification/native-navigation-tv-scrolling-20261017/navigation-results/tv/files/navigation-search-focused.png"
+  },
+  "failedAttempt": {
+    "schema": "e2e_d5e4c4f5ee6c3e52",
+    "archive": "test-results/qualification/native-navigation-20261017",
+    "detail": "Off-screen request refresh assertion; corrected to visible Title field. Initial narrow tab labels wrapped; padding and font-size-aware columns corrected."
+  },
+  "earlierPhoneRecovery": "test-results/qualification/native-navigation-recovery-20261017",
+  "checks": {
+    "androidTypes": true,
+    "focusedLintWarningsDenied": true,
+    "phoneTvDebugAndInstrumentationBuilds": true,
+    "format": true
+  },
+  "limitations": [
+    "Current TV qualification is on an API 36 emulator, not a physical remote/display",
+    "Earlier phone qualification predates the dependency and native text-input changes; the current phone package remains to be rebuilt and checked",
+    "Touch-free URL entry, modal text input, physical input repeat, playback, lifecycle, HDR, signing and the full product specification remain unfinished"
+  ],
+  "debugTrust": {
+    "buildPassed": true,
+    "debugApkInspection": {
+      "recordedAt": "2026-10-17T07:52:36.101Z",
+      "records": [
+        {
+          "flavor": "phone",
+          "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+          "publicCertificateDerSha256": "94f02ed8167e2f7dcfe1142f4bb25477311fa82f442f1f2bb18ecff5289f95de",
+          "debuggable": true
+        },
+        {
+          "flavor": "tv",
+          "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+          "publicCertificateDerSha256": "94f02ed8167e2f7dcfe1142f4bb25477311fa82f442f1f2bb18ecff5289f95de",
+          "debuggable": true
+        }
+      ]
+    },
+    "releaseResourceInspection": {
+      "recordedAt": "2026-10-17T07:57:02.255Z",
+      "builtWithQualificationCaEnvironment": true,
+      "scope": "Compiled release resources under the explicit test-CA build setting; no signed or installed release claim",
+      "results": [
+        {
+          "flavor": "phone",
+          "xml": "apps/android/android/app/build/intermediates/merged_res/phoneRelease/mergePhoneReleaseResources/xml_network_security_config.xml.flat",
+          "sha256": "7ad87e8d76fc1209d20706fe42ec76c57cc90de292c3c6fecd4d937e905003b5",
+          "qualificationCertificateOrReferencePresent": false
+        },
+        {
+          "flavor": "tv",
+          "xml": "apps/android/android/app/build/intermediates/merged_res/tvRelease/mergeTvReleaseResources/xml_network_security_config.xml.flat",
+          "sha256": "7ad87e8d76fc1209d20706fe42ec76c57cc90de292c3c6fecd4d937e905003b5",
+          "qualificationCertificateOrReferencePresent": false
+        }
+      ]
+    }
+  },
+  "previousTvQualifications": [
+    {
+      "passed": 2,
+      "failed": 0,
+      "pending": false,
+      "passedTogether": true,
+      "archive": "test-results/qualification/native-navigation-tv-text-focus-20261017",
+      "schema": "e2e_3a9c6511be2e6c44",
+      "sourceTreeSha256": "31a9f97d5f89531631a68de2789b2cdaf2af0eebe59ed55bd46430dad19ba64c",
+      "sourceFiles": 769,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+          "path": "test-results/qualification/native-navigation-tv-text-focus-20261017/app-tv-debug.apk",
+          "sha256": "ae59288085ca9b1813fd3b3c3c329ca48293da58f1579e0155794b9f94dd76e8"
+        },
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+          "path": "test-results/qualification/native-navigation-tv-text-focus-20261017/app-tv-debug-androidTest.apk",
+          "sha256": "9aa8a0e22da612de4a22cb2c9d5b1991bd6094b8da80bd8b27b514bf3691d918"
+        }
+      },
+      "qualificationTrust": {
+        "input": ".tools/native-tls/root.pem",
+        "sha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+        "buildEnvironment": "FOXYTAIL_NATIVE_TEST_CA",
+        "debugOnly": true
+      },
+      "sourceAndArtifactsUnchanged": true,
+      "results": [
+        "navigationFitsAndOpensEveryDestination",
+        "televisionRemoteTraversesTabsAndReachesContent"
+      ],
+      "device": {
+        "recordedAt": "2026-10-17T07:44:34.376Z",
+        "serial": "emulator-5584",
+        "avd": "foxytail-tv-navigation-20261017",
+        "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+        "characteristics": "emulator",
+        "television": true,
+        "sdk": "36",
+        "size": "Physical size: 1920x1080",
+        "density": "Physical density: 320",
+        "selinux": "Enforcing",
+        "testCertificateTrust": "Explicit debug-only APK certificate resource; the device has no installed user CA",
+        "testCertificateSha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+        "normalAdbUser": true
+      },
+      "systemImage": {
+        "recordedAt": "2026-10-17T07:30:02.148Z",
+        "archive": "D:/Foxytail-qualification-20261017/sdk/.temp/PackageOperation01/x86_64-36_r04.zip",
+        "archiveSha256": "4572051a587a35ceb5c72f8bc6b008ef80141a7b4dfbbf4907c886f8b507e097",
+        "extractionRoot": "C:\\Development\\foxytail\\.tools\\tv-navigation-image-streamed",
+        "integrity": "Independent CRC32, uncompressed length and SHA256 for every entry",
+        "files": {
+          "x86_64/NOTICE.txt": {
+            "bytes": 7128779,
+            "sha256": "573cc58ecb596ef1766ea575d9bcc97864f7f0b08979e9e62804c51f15a91636",
+            "crc32": 303938314
+          },
+          "x86_64/VerifiedBootParams.textproto": {
+            "bytes": 356,
+            "sha256": "4f9fd03616d080849e569c7ef58b2042466af2d80379ae2564fe79c582ff95fb",
+            "crc32": 2055049595
+          },
+          "x86_64/advancedFeatures.ini": {
+            "bytes": 733,
+            "sha256": "a57f5ac2c59b48654e87f630354feb0fe7e6c88198f6af04187c66be5d54c66f",
+            "crc32": 814373332
+          },
+          "x86_64/build.prop": {
+            "bytes": 5428,
+            "sha256": "62a4b09ec7cad601c0fa80b2593838792e4d32cba3057b3090564ed96064021b",
+            "crc32": 3113065808
+          },
+          "x86_64/data/empty_data_disk": {
+            "bytes": 107,
+            "sha256": "e4dc7c33a83013f3d9eb9b5a5693c912e83a9c7f978933b5c7600039dbfde903",
+            "crc32": 10401606
+          },
+          "x86_64/data/local.prop": {
+            "bytes": 46,
+            "sha256": "49b05d093a46d35d85df01fb99133f077fcc725cc49efe1a1bedae884d24e20b",
+            "crc32": 1254945383
+          },
+          "x86_64/data/misc/emulator/config/radioconfig.xml": {
+            "bytes": 1433,
+            "sha256": "534a81b662ad62fc70ec0ea22715670524a05a066afc9fdac8e7c0f5a7789cd7",
+            "crc32": 3948199815
+          },
+          "x86_64/data/misc/emulator/version.txt": {
+            "bytes": 112,
+            "sha256": "2f4ecb211f6b497d6011a75390fb0469ceaec4b816c10209198e43bafa57c695",
+            "crc32": 628834840
+          },
+          "x86_64/data/misc/modem_simulator/etc/modem_simulator/files/numeric_operator.xml": {
+            "bytes": 297,
+            "sha256": "c2557e604beea20b67642cdbb14ae7b792f804e4476b3f6cf47035690234f436",
+            "crc32": 1806977340
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_carrierapitests.xml": {
+            "bytes": 16537,
+            "sha256": "dc4b5f5344f084fc44f89250bbcf2b12e452eb98c104e4ef3ec115366eb6ce32",
+            "crc32": 3215429983
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_sim0.xml": {
+            "bytes": 14647,
+            "sha256": "a2744726a306b18d7547251026201aa5c6a9e120aa1555992eeb8b0a3b4aa6d9",
+            "crc32": 310006284
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_sim_tel_alaska.xml": {
+            "bytes": 14474,
+            "sha256": "462cc26ddaa9d6c470a2d9415771c80e323b526b1863f099accb298955b14db3",
+            "crc32": 384906436
+          },
+          "x86_64/encryptionkey.img": {
+            "bytes": 18874368,
+            "sha256": "522bd0b6a2c92e37de465059bb9487bb9597a9aae032b469a8ebe0b38146d8c3",
+            "crc32": 1482984437
+          },
+          "x86_64/kernel-ranchu": {
+            "bytes": 20489216,
+            "sha256": "3f366c20522314f8ccbef89210eabec3491d18997799882e1f0d4d8134e8b937",
+            "crc32": 4294967295
+          },
+          "x86_64/kernel_cmdline.txt": {
+            "bytes": 32,
+            "sha256": "ec34f1f155caa37116a3396e454beefab1eed40b66d95027450a1e4dbb95b2ff",
+            "crc32": 2051329311
+          },
+          "x86_64/ramdisk.img": {
+            "bytes": 1906408,
+            "sha256": "7f286403ef23d62a70f62c8adea07828b3c0d798e8a0ca049060e31ba012ddd3",
+            "crc32": 2363973022
+          },
+          "x86_64/source.properties": {
+            "bytes": 304,
+            "sha256": "3b79862154fbf2a25b10f8510eec86b6d81f8676962635ca13a50bb3c245f399",
+            "crc32": 3925166123
+          },
+          "x86_64/system.img": {
+            "bytes": 8601468928,
+            "sha256": "417a905fab476f2fdd860eec7fdfb903685c37d71a0f139a7d3df742f6cdcb0e",
+            "crc32": 4052203371
+          },
+          "x86_64/vendor.img": {
+            "bytes": 100663296,
+            "sha256": "eec94b1ec0f506d749c0580a7dcf4c3ceef23950727fb25fac99ee882241d954",
+            "crc32": 2528480182
+          }
+        }
+      },
+      "scope": "Actual TV system image: all seven destinations and their content, saved reconnection, D-pad traversal in both directions and at row edges, header actions and restored focus, leaving Search with the keyboard closed, keeping text focus while the real keyboard is open, and Back before returning to navigation",
+      "previousFailures": [
+        {
+          "archive": "test-results/qualification/native-navigation-tv-trust-20261017",
+          "detail": "One-dp saved-connection list viewport"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-list-20261017",
+          "detail": "Noninteractive logo intercepted header focus"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-logo-20261017",
+          "detail": "Text field consumed Up with the keyboard closed"
+        }
+      ]
+    },
+    {
+      "passed": 2,
+      "failed": 0,
+      "pending": false,
+      "passedTogether": true,
+      "archive": "test-results/qualification/native-navigation-focus-ring-20261017",
+      "schema": "e2e_2cc0d11f6d6e0044",
+      "sourceTreeSha256": "55a4a7ac4156963ecef9e619a45447b6c716dc5476aa6813b9899ab305a703e0",
+      "sourceFiles": 776,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+          "path": "test-results/qualification/native-navigation-focus-ring-20261017/app-tv-debug.apk",
+          "sha256": "992736281612e39efbc33ee5d1433954379e5b628bdea0c92d52cceea16c0fb6"
+        },
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+          "path": "test-results/qualification/native-navigation-focus-ring-20261017/app-tv-debug-androidTest.apk",
+          "sha256": "b0019fd85c9c236bdc9a8b0ca9ef118c0c9e1e6391c8a04cab1f016daa0797b8"
+        }
+      },
+      "qualificationTrust": {
+        "input": ".tools/native-tls/root.pem",
+        "sha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+        "buildEnvironment": "FOXYTAIL_NATIVE_TEST_CA",
+        "debugOnly": true
+      },
+      "sourceAndArtifactsUnchanged": true,
+      "results": [
+        "navigationFitsAndOpensEveryDestination",
+        "televisionRemoteTraversesTabsAndReachesContent"
+      ],
+      "device": {
+        "recordedAt": "2026-10-17T07:44:34.376Z",
+        "serial": "emulator-5584",
+        "avd": "foxytail-tv-navigation-20261017",
+        "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+        "characteristics": "emulator",
+        "television": true,
+        "sdk": "36",
+        "size": "Physical size: 1920x1080",
+        "density": "Physical density: 320",
+        "selinux": "Enforcing",
+        "testCertificateTrust": "Explicit debug-only APK certificate resource; the device has no installed user CA",
+        "testCertificateSha256": "92af0aef3089d41d6d93942148241998dd631f157bcf071dcbe514d1dd865f75",
+        "normalAdbUser": true
+      },
+      "systemImage": {
+        "recordedAt": "2026-10-17T07:30:02.148Z",
+        "archive": "D:/Foxytail-qualification-20261017/sdk/.temp/PackageOperation01/x86_64-36_r04.zip",
+        "archiveSha256": "4572051a587a35ceb5c72f8bc6b008ef80141a7b4dfbbf4907c886f8b507e097",
+        "extractionRoot": "C:\\Development\\foxytail\\.tools\\tv-navigation-image-streamed",
+        "integrity": "Independent CRC32, uncompressed length and SHA256 for every entry",
+        "files": {
+          "x86_64/NOTICE.txt": {
+            "bytes": 7128779,
+            "sha256": "573cc58ecb596ef1766ea575d9bcc97864f7f0b08979e9e62804c51f15a91636",
+            "crc32": 303938314
+          },
+          "x86_64/VerifiedBootParams.textproto": {
+            "bytes": 356,
+            "sha256": "4f9fd03616d080849e569c7ef58b2042466af2d80379ae2564fe79c582ff95fb",
+            "crc32": 2055049595
+          },
+          "x86_64/advancedFeatures.ini": {
+            "bytes": 733,
+            "sha256": "a57f5ac2c59b48654e87f630354feb0fe7e6c88198f6af04187c66be5d54c66f",
+            "crc32": 814373332
+          },
+          "x86_64/build.prop": {
+            "bytes": 5428,
+            "sha256": "62a4b09ec7cad601c0fa80b2593838792e4d32cba3057b3090564ed96064021b",
+            "crc32": 3113065808
+          },
+          "x86_64/data/empty_data_disk": {
+            "bytes": 107,
+            "sha256": "e4dc7c33a83013f3d9eb9b5a5693c912e83a9c7f978933b5c7600039dbfde903",
+            "crc32": 10401606
+          },
+          "x86_64/data/local.prop": {
+            "bytes": 46,
+            "sha256": "49b05d093a46d35d85df01fb99133f077fcc725cc49efe1a1bedae884d24e20b",
+            "crc32": 1254945383
+          },
+          "x86_64/data/misc/emulator/config/radioconfig.xml": {
+            "bytes": 1433,
+            "sha256": "534a81b662ad62fc70ec0ea22715670524a05a066afc9fdac8e7c0f5a7789cd7",
+            "crc32": 3948199815
+          },
+          "x86_64/data/misc/emulator/version.txt": {
+            "bytes": 112,
+            "sha256": "2f4ecb211f6b497d6011a75390fb0469ceaec4b816c10209198e43bafa57c695",
+            "crc32": 628834840
+          },
+          "x86_64/data/misc/modem_simulator/etc/modem_simulator/files/numeric_operator.xml": {
+            "bytes": 297,
+            "sha256": "c2557e604beea20b67642cdbb14ae7b792f804e4476b3f6cf47035690234f436",
+            "crc32": 1806977340
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_carrierapitests.xml": {
+            "bytes": 16537,
+            "sha256": "dc4b5f5344f084fc44f89250bbcf2b12e452eb98c104e4ef3ec115366eb6ce32",
+            "crc32": 3215429983
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_sim0.xml": {
+            "bytes": 14647,
+            "sha256": "a2744726a306b18d7547251026201aa5c6a9e120aa1555992eeb8b0a3b4aa6d9",
+            "crc32": 310006284
+          },
+          "x86_64/data/misc/modem_simulator/iccprofile_for_sim_tel_alaska.xml": {
+            "bytes": 14474,
+            "sha256": "462cc26ddaa9d6c470a2d9415771c80e323b526b1863f099accb298955b14db3",
+            "crc32": 384906436
+          },
+          "x86_64/encryptionkey.img": {
+            "bytes": 18874368,
+            "sha256": "522bd0b6a2c92e37de465059bb9487bb9597a9aae032b469a8ebe0b38146d8c3",
+            "crc32": 1482984437
+          },
+          "x86_64/kernel-ranchu": {
+            "bytes": 20489216,
+            "sha256": "3f366c20522314f8ccbef89210eabec3491d18997799882e1f0d4d8134e8b937",
+            "crc32": 4294967295
+          },
+          "x86_64/kernel_cmdline.txt": {
+            "bytes": 32,
+            "sha256": "ec34f1f155caa37116a3396e454beefab1eed40b66d95027450a1e4dbb95b2ff",
+            "crc32": 2051329311
+          },
+          "x86_64/ramdisk.img": {
+            "bytes": 1906408,
+            "sha256": "7f286403ef23d62a70f62c8adea07828b3c0d798e8a0ca049060e31ba012ddd3",
+            "crc32": 2363973022
+          },
+          "x86_64/source.properties": {
+            "bytes": 304,
+            "sha256": "3b79862154fbf2a25b10f8510eec86b6d81f8676962635ca13a50bb3c245f399",
+            "crc32": 3925166123
+          },
+          "x86_64/system.img": {
+            "bytes": 8601468928,
+            "sha256": "417a905fab476f2fdd860eec7fdfb903685c37d71a0f139a7d3df742f6cdcb0e",
+            "crc32": 4052203371
+          },
+          "x86_64/vendor.img": {
+            "bytes": 100663296,
+            "sha256": "eec94b1ec0f506d749c0580a7dcf4c3ceef23950727fb25fac99ee882241d954",
+            "crc32": 2528480182
+          }
+        }
+      },
+      "scope": "Actual Android TV image: all destinations, saved reconnection, D-pad traversal and row edges, header focus restoration, Search focus outline, real keyboard navigation and Back recovery",
+      "previousFailures": [
+        {
+          "archive": "test-results/qualification/native-navigation-tv-trust-20261017",
+          "detail": "One-dp saved-connection list viewport"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-list-20261017",
+          "detail": "Noninteractive logo intercepted header focus"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-logo-20261017",
+          "detail": "Text field consumed Up with the keyboard closed"
+        }
+      ],
+      "focusOutlineScreenshot": "test-results/qualification/native-navigation-focus-ring-20261017/navigation-results/tv/files/navigation-search-focused.png"
+    }
+  ],
+  "tvRegressions": {
+    "servers": {
+      "passed": 4,
+      "passedTogether": true,
+      "schema": "e2e_1c35fa45827b653e",
+      "record": "test-results/qualification/native-navigation-focus-ring-20261017/servers-verification.json",
+      "sourceAndArtifactsUnchanged": true
+    },
+    "music": {
+      "passed": 0,
+      "failed": 1,
+      "preparationFailures": 1,
+      "attempts": [
+        {
+          "archive": "test-results/qualification/native-navigation-focus-ring-20261017",
+          "schema": "e2e_f1f2330ef278633f",
+          "detail": "Touch traversal reached only track 065 of 260 within its existing deadline"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-scrolling-20261017",
+          "schema": "e2e_3b7472932f5dff93",
+          "detail": "The 260-file fixture did not finish scanning before its unchanged preparation deadline; no UI test ran"
+        }
+      ],
+      "recovery": "Worker/scan diagnostics are being investigated before rerunning D-pad traversal"
+    },
+    "privacy": {
+      "passed": 4,
+      "passedTogether": false,
+      "productionPackageUnchangedAcrossRuns": true,
+      "earlier": {
+        "archive": "test-results/qualification/native-navigation-focus-ring-20261017",
+        "schema": "e2e_c6444a550ede40b6",
+        "passed": [
+          "hidingProtectedLibrariesClearsRenderedArtwork",
+          "serverRevocationClearsRenderedProtectedArtwork",
+          "signingOutClearsRenderedProtectedArtworkAndCredential"
+        ]
+      },
+      "recovery": {
+        "archive": "test-results/qualification/native-navigation-tv-scrolling-20261017",
+        "schema": "e2e_adc1c1be4a13fe89",
+        "passed": [
+          "switchingServersClearsArtworkAndRelocksSavedCredentials"
+        ],
+        "record": "test-results/qualification/native-navigation-tv-scrolling-20261017/privacy-results/verification.json"
+      },
+      "previousFailure": "The accessibility text exposed the Search placeholder; the native layout recorded an empty editable value. The corrected assertion reads the actual EditText value.",
+      "preparationFailure": {
+        "archive": "test-results/qualification/native-navigation-tv-control-focus-20261017",
+        "schema": "e2e_fafcafb430b6e8bb",
+        "detail": "Music connection helper left its keyboard open before a coordinate tap on Connect"
+      }
+    },
+    "editor": {
+      "passed": 1,
+      "archive": "test-results/qualification/native-navigation-focus-ring-20261017",
+      "schema": "e2e_1b3c549ff451e9c1",
+      "sourceAndArtifactsUnchanged": true
+    },
+    "imports": {
+      "passed": 0,
+      "failed": 2,
+      "notRun": [
+        "tv anime",
+        "tv movie",
+        "current phone movie/season/anime"
+      ],
+      "attempts": [
+        {
+          "archive": "test-results/qualification/native-navigation-focus-ring-20261017",
+          "schema": "e2e_69c23d4146e899f2",
+          "detail": "Touch-oriented automation opened Credits instead of the requested-episode list"
+        },
+        {
+          "archive": "test-results/qualification/native-navigation-tv-control-focus-20261017",
+          "schema": "e2e_d74ac509adc6a9b5",
+          "detail": "Progressed through episode review and mapping, then exceeded the unchanged instrumentation deadline while returning to confirmation controls"
+        }
+      ],
+      "recovery": "Running against platform-aware native focus/visibility helpers"
+    }
+  },
+  "webContainer": {
+    "imageId": "sha256:022b8b8fa9ff552ce9e3c7f613a958155bcb705a4411a44a7c596fe0abf16ba4",
+    "trustedTls": true,
+    "uid": 101,
+    "readOnlyRoot": true,
+    "indexSha256": "dd8496f36b90806f5eca19ea69cffb20876e0fcaabede798dff4eda1395407f4",
+    "assets": {
+      "/assets/index-BI23prek.js": "886960033b401123f2789ead0bb89b270257a156457a459cd26e3f8d8192f03e",
+      "/assets/index-DYcGQd97.css": "cd7bbace3c58268e6eaa864d8fd1979a53bb6f8479ef4e0462eb552fa781ab73"
+    },
+    "securityHeaders": true,
+    "record": "test-results/qualification/native-navigation-focus-ring-20261017/web-container-verification.json"
+  },
+  "packages": {
+    "record": "test-results/qualification/native-navigation-focus-ring-20261017/package-inspection.json",
+    "sourceTreeSha256": "55a4a7ac4156963ecef9e619a45447b6c716dc5476aa6813b9899ab305a703e0",
+    "debugPublicCaOnly": true,
+    "releaseTestCaAbsent": true,
+    "releaseNonDebuggable": true,
+    "releaseAbis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "forkLicenseBundled": true,
+    "signedReleaseQualified": false,
+    "installedReleaseQualified": false,
+    "releaseLint": {
+      "passed": true,
+      "errors": 0,
+      "warningsPerFlavor": 10,
+      "scope": "Two unused debug resources, seven KTX suggestions and one tool-version warning"
+    }
+  },
+  "scrollAncestor": {
+    "recordedAt": "2026-10-17T10:58:55.380Z",
+    "archive": "test-results/qualification/native-tv-scroll-ancestor-music-20261017",
+    "sourceScope": "Android, shared packages, server and native fixtures; web/Windows sources excluded",
+    "sourceTreeSha256": "761c73d2d76c3ac023169bea07a4162301275a9d39510d74438c71efaab1cb4f",
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "sha256": "307d06d0dbd9316b745cd2760293d9c45d64fd0642e13f3e1092932a7c41f808"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "sha256": "61342dd60e5a74d536ee63bdd205765ad5adcf623e2658cc72a7d03962dbd28c"
+      }
+    },
+    "debugBuild": ".tools/goal-native-tv-scroll-ancestor-build.log",
+    "navigation": {
+      "recordedAt": "2026-10-17T10:44:30.424Z",
+      "schema": "e2e_a2fb155ed895a066",
+      "kind": "tv",
+      "characteristics": "emulator",
+      "television": true,
+      "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "307d06d0dbd9316b745cd2760293d9c45d64fd0642e13f3e1092932a7c41f808",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "61342dd60e5a74d536ee63bdd205765ad5adcf623e2658cc72a7d03962dbd28c"
+      },
+      "results": [
+        "navigationFitsAndOpensEveryDestination",
+        "televisionRemoteTraversesTabsAndReachesContent"
+      ]
+    },
+    "music": {
+      "recordedAt": "2026-10-17T10:56:18.130Z",
+      "scope": "browsing",
+      "schema": "e2e_a16e3665709505b1",
+      "selectedBrowsingCase": "",
+      "trustedTls": true,
+      "device": {
+        "serial": "emulator-5584",
+        "api": "36"
+      },
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "307d06d0dbd9316b745cd2760293d9c45d64fd0642e13f3e1092932a7c41f808",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "61342dd60e5a74d536ee63bdd205765ad5adcf623e2658cc72a7d03962dbd28c"
+      },
+      "results": [
+        {
+          "flavor": "tv",
+          "test": "MusicBrowsingTest#actualPlaylistTracksKeepNativeRowsWindowedAndLeaveTheQueueEmpty",
+          "elapsedMillis": 125751,
+          "phases": [
+            "Reaching Window Track 259",
+            "Window Track 259 remote_steps=25 elapsed_ms=2905",
+            "Window Track 259 remote_steps=50 elapsed_ms=5816",
+            "Window Track 259 remote_steps=75 elapsed_ms=11557",
+            "Window Track 259 remote_steps=100 elapsed_ms=15866",
+            "Window Track 259 remote_steps=125 elapsed_ms=18935",
+            "Window Track 259 remote_steps=150 elapsed_ms=22458",
+            "Window Track 259 remote_steps=175 elapsed_ms=25437",
+            "Window Track 259 remote_steps=200 elapsed_ms=28322",
+            "Window Track 259 remote_steps=225 elapsed_ms=32048",
+            "Window Track 259 remote_steps=250 elapsed_ms=35771",
+            "Window Track 259 remote_steps=275 elapsed_ms=39489",
+            "Window Track 259 remote_steps=300 elapsed_ms=44665",
+            "Window Track 259 remote_steps=325 elapsed_ms=51853",
+            "Window Track 259 remote_steps=350 elapsed_ms=60788",
+            "Window Track 259 remote_steps=375 elapsed_ms=71038",
+            "Window Track 259 remote_steps=400 elapsed_ms=75976",
+            "Window Track 259 remote_steps=425 elapsed_ms=79674",
+            "Window Track 259 remote_steps=450 elapsed_ms=82287",
+            "Window Track 259 remote_steps=475 elapsed_ms=85360",
+            "Window Track 259 remote_steps=500 elapsed_ms=88270",
+            "Window Track 259 remote_steps=525 elapsed_ms=90724",
+            "Window Track  mounted=2"
+          ]
+        },
+        {
+          "flavor": "tv",
+          "test": "MusicBrowsingTest#actualAlbumPagesKeepNativeRowsWindowed",
+          "elapsedMillis": 100023,
+          "phases": [
+            "Reaching Window Album 259",
+            "Window Album 259 remote_steps=25 elapsed_ms=2377",
+            "Window Album 259 remote_steps=50 elapsed_ms=4357",
+            "Window Album 259 remote_steps=75 elapsed_ms=6361",
+            "Window Album 259 remote_steps=100 elapsed_ms=8627",
+            "Window Album 259 remote_steps=125 elapsed_ms=10390",
+            "Window Album 259 page 1",
+            "Window Album 259 remote_steps=150 elapsed_ms=19822",
+            "Window Album 259 remote_steps=175 elapsed_ms=23399",
+            "Window Album 259 remote_steps=200 elapsed_ms=26974",
+            "Window Album 259 remote_steps=225 elapsed_ms=29410",
+            "Window Album 259 remote_steps=250 elapsed_ms=32093",
+            "Window Album 259 page 2",
+            "Window Album 259 remote_steps=275 elapsed_ms=35625",
+            "Window Album 259 remote_steps=300 elapsed_ms=38125",
+            "Window Album 259 remote_steps=325 elapsed_ms=41776",
+            "Window Album 259 remote_steps=350 elapsed_ms=46277",
+            "Window Album 259 remote_steps=375 elapsed_ms=48395",
+            "Window Album 259 page 3",
+            "Window Album 259 remote_steps=400 elapsed_ms=51377",
+            "Window Album 259 remote_steps=425 elapsed_ms=53206",
+            "Window Album 259 remote_steps=450 elapsed_ms=55225",
+            "Window Album 259 remote_steps=475 elapsed_ms=56827",
+            "Window Album 259 remote_steps=500 elapsed_ms=58505",
+            "Window Album 259 page 4",
+            "Window Album 259 remote_steps=525 elapsed_ms=61226",
+            "Window Album 259 remote_steps=550 elapsed_ms=63029",
+            "Window Album 259 remote_steps=575 elapsed_ms=64673",
+            "Window Album 259 remote_steps=600 elapsed_ms=66762",
+            "Window Album 259 remote_steps=625 elapsed_ms=68757",
+            "Window Album 259 remote_steps=650 elapsed_ms=70441",
+            "Window Album 259 page 5",
+            "Window Album 259 remote_steps=675 elapsed_ms=76700",
+            "Window Album  mounted=2"
+          ]
+        },
+        {
+          "flavor": "tv",
+          "test": "MusicBrowsingTest#actualArtistPagesKeepNativeRowsWindowed",
+          "elapsedMillis": 72339,
+          "phases": [
+            "Reaching Window Artist 259",
+            "Window Artist 259 remote_steps=25 elapsed_ms=2369",
+            "Window Artist 259 remote_steps=50 elapsed_ms=4401",
+            "Window Artist 259 remote_steps=75 elapsed_ms=6340",
+            "Window Artist 259 remote_steps=100 elapsed_ms=8135",
+            "Window Artist 259 page 1",
+            "Window Artist 259 remote_steps=125 elapsed_ms=10968",
+            "Window Artist 259 remote_steps=150 elapsed_ms=12636",
+            "Window Artist 259 remote_steps=175 elapsed_ms=14266",
+            "Window Artist 259 remote_steps=200 elapsed_ms=15936",
+            "Window Artist 259 page 2",
+            "Window Artist 259 remote_steps=225 elapsed_ms=18468",
+            "Window Artist 259 remote_steps=250 elapsed_ms=19984",
+            "Window Artist 259 remote_steps=275 elapsed_ms=21601",
+            "Window Artist 259 remote_steps=300 elapsed_ms=23335",
+            "Window Artist 259 page 3",
+            "Window Artist 259 remote_steps=325 elapsed_ms=25766",
+            "Window Artist 259 remote_steps=350 elapsed_ms=27418",
+            "Window Artist 259 remote_steps=375 elapsed_ms=29823",
+            "Window Artist 259 remote_steps=400 elapsed_ms=32857",
+            "Window Artist 259 page 4",
+            "Window Artist 259 remote_steps=425 elapsed_ms=36168",
+            "Window Artist 259 remote_steps=450 elapsed_ms=38565",
+            "Window Artist 259 remote_steps=475 elapsed_ms=40709",
+            "Window Artist 259 remote_steps=500 elapsed_ms=42465",
+            "Window Artist 259 page 5",
+            "Window Artist 259 remote_steps=525 elapsed_ms=45932",
+            "Window Artist  mounted=2"
+          ]
+        },
+        {
+          "flavor": "tv",
+          "test": "MusicBrowsingTest#actualTrackPagesKeepNativeRowsWindowed",
+          "elapsedMillis": 149124,
+          "phases": [
+            "Reaching Window Track 259",
+            "Window Track 259 remote_steps=25 elapsed_ms=2522",
+            "Window Track 259 remote_steps=50 elapsed_ms=4706",
+            "Window Track 259 remote_steps=75 elapsed_ms=7084",
+            "Window Track 259 remote_steps=100 elapsed_ms=9106",
+            "Window Track 259 remote_steps=125 elapsed_ms=11250",
+            "Window Track 259 remote_steps=150 elapsed_ms=13453",
+            "Window Track 259 page 1",
+            "Window Track 259 remote_steps=175 elapsed_ms=26975",
+            "Window Track 259 remote_steps=200 elapsed_ms=30587",
+            "Window Track 259 remote_steps=225 elapsed_ms=35077",
+            "Window Track 259 remote_steps=250 elapsed_ms=38323",
+            "Window Track 259 remote_steps=275 elapsed_ms=42062",
+            "Window Track 259 remote_steps=300 elapsed_ms=48093",
+            "Window Track 259 page 2",
+            "Window Track 259 remote_steps=325 elapsed_ms=53359",
+            "Window Track 259 remote_steps=350 elapsed_ms=56202",
+            "Window Track 259 remote_steps=375 elapsed_ms=58670",
+            "Window Track 259 remote_steps=400 elapsed_ms=61151",
+            "Window Track 259 remote_steps=425 elapsed_ms=63939",
+            "Window Track 259 remote_steps=450 elapsed_ms=66069",
+            "Window Track 259 page 3",
+            "Window Track 259 remote_steps=475 elapsed_ms=68967",
+            "Window Track 259 remote_steps=500 elapsed_ms=71485",
+            "Window Track 259 remote_steps=525 elapsed_ms=73537",
+            "Window Track 259 remote_steps=550 elapsed_ms=77205",
+            "Window Track 259 remote_steps=575 elapsed_ms=82439",
+            "Window Track 259 remote_steps=600 elapsed_ms=86244",
+            "Window Track 259 page 4",
+            "Window Track 259 remote_steps=625 elapsed_ms=90774",
+            "Window Track 259 remote_steps=650 elapsed_ms=98352",
+            "Window Track 259 remote_steps=675 elapsed_ms=102759",
+            "Window Track 259 remote_steps=700 elapsed_ms=106438",
+            "Window Track 259 remote_steps=725 elapsed_ms=110361",
+            "Window Track 259 remote_steps=750 elapsed_ms=113767",
+            "Window Track 259 page 5",
+            "Window Track 259 remote_steps=775 elapsed_ms=118322",
+            "Window Track 259 remote_steps=800 elapsed_ms=121772",
+            "Window Track  mounted=1"
+          ]
+        },
+        {
+          "flavor": "tv",
+          "test": "MusicBrowsingTest#actualPlaylistsKeepNativeRowsWindowed",
+          "elapsedMillis": 99976,
+          "phases": [
+            "Reaching Window Playlist 259",
+            "Window Playlist 259 remote_steps=25 elapsed_ms=7138",
+            "Window Playlist 259 remote_steps=50 elapsed_ms=13673",
+            "Window Playlist 259 remote_steps=75 elapsed_ms=20190",
+            "Window Playlist 259 remote_steps=100 elapsed_ms=26835",
+            "Window Playlist 259 remote_steps=125 elapsed_ms=29642",
+            "Window Playlist 259 remote_steps=150 elapsed_ms=31825",
+            "Window Playlist 259 remote_steps=175 elapsed_ms=34936",
+            "Window Playlist 259 remote_steps=200 elapsed_ms=38333",
+            "Window Playlist 259 remote_steps=225 elapsed_ms=43790",
+            "Window Playlist 259 remote_steps=250 elapsed_ms=46923",
+            "Window Playlist 259 remote_steps=275 elapsed_ms=50139",
+            "Window Playlist 259 remote_steps=300 elapsed_ms=53312",
+            "Window Playlist 259 remote_steps=325 elapsed_ms=56079",
+            "Window Playlist 259 remote_steps=350 elapsed_ms=59371",
+            "Window Playlist 259 remote_steps=375 elapsed_ms=61990",
+            "Window Playlist  mounted=4"
+          ]
+        }
+      ],
+      "qualifiesPhysicalPlayback": false,
+      "qualifiesTvRemoteInput": false
+    },
+    "imports": {
+      "status": "Its incorrect preflight status assertion failed before UI testing; current imports are qualified separately in native-pinned-imports-20261017.json",
+      "priorFailureArchive": "test-results/qualification/native-tv-scroll-ancestor-imports-20261017"
+    },
+    "limitations": [
+      "Current phone installation pending",
+      "Current release packages need rebuilding after native key handling change",
+      "Physical remotes, hardware, HDR and full specification remain unqualified"
+    ]
+  },
+  "pinnedImports": {
+    "verification": "native-pinned-imports-20261017.json",
+    "passed": 9,
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "sha256": "75a24a51d1f7cbc508d09b0518b892d723a31b2ecb672264bc83fe174ac7faa0"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "sha256": "0e1e1fcf3e41b62d976958b275b64429ba8cb9cf96b73bddb1c2089a8830b77f"
+      }
+    },
+    "sourceTreeSha256": "2cf86350d0fbfa97e235deb32446e48b4831e00c501e80fd3d6f753a675a1b16"
+  }
+}

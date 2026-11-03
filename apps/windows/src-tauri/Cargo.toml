@@ -1,0 +1,26 @@
+[package]
+name = "foxytail-windows"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+foxytail-discovery = { path = "../../../crates/discovery" }
+tauri = { version = "2.12", features = [] }
+tauri-plugin-opener = "2.7.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+sha2 = "0.10"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+keyring = { version = "3", features = ["windows-native"] }
+tokio = { version = "1", features = ["full"] }
+axum = "0.8.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+rfd = { version = "0.16.0", default-features = false, features = ["common-controls-v6"] }

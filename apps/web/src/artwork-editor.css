@@ -1,0 +1,27 @@
+.artwork-editor {
+  max-width: 48rem;
+  min-width: 0;
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.artwork-editor > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.artwork-editor > :not(summary) {
+  margin-top: 1rem;
+}
+.artwork-editor form label {
+  min-width: min(100%, 12rem);
+}
+.artwork-editor .rows li > span {
+  flex: 1 1 15rem;
+  overflow-wrap: anywhere;
+}
+.artwork-editor button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}

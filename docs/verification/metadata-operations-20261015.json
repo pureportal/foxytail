@@ -1,0 +1,71 @@
+{
+  "imageId": "sha256:0b8d34ce481e74aeb0771790cca594442aec8146803727254b1fe8aa0d5e42b1",
+  "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+  "trustedTls": true,
+  "apiCacheReadOnly": true,
+  "mediaReadOnly": true,
+  "sharedAudio": true,
+  "videoRemux": true,
+  "headAndRange": true,
+  "currentPipelineAndEncoder": true,
+  "indirectInputsRejected": true,
+  "changedCacheRepair": true,
+  "encoderPolicyMismatchRejected": true,
+  "activeEvictionProtection": true,
+  "inactiveOutputRemoved": true,
+  "originalsPreserved": true,
+  "privateDiagnostics": true,
+  "backgroundMetadataPreview": true,
+  "backgroundMetadataRefresh": true,
+  "metadataCancellation": true,
+  "liveAnilistMetadata": {
+    "reference": {
+      "entity": "media",
+      "id": "1",
+      "locale": "en"
+    },
+    "title": "Cowboy Bebop",
+    "fetchedAt": "2026-10-15T00:41:05.238175890Z"
+  },
+  "artifacts": [
+    {
+      "kind": "windows_nsis",
+      "filename": "Foxytail_0.1.0_x64-setup.exe",
+      "bytes": 4005676,
+      "sha256": "5919b7dde5b83a0d2ce517c942c6249321244a56d798f7e35f455596db1e1eac",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "kind": "windows_msi",
+      "filename": "Foxytail_0.1.0_x64_en-US.msi",
+      "bytes": 5324800,
+      "sha256": "fe0576548780f1784d6b14c02be396c8ed75d0a884448209359acb0d09995bec",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "kind": "android_phone",
+      "filename": "app-phone-release-unsigned.apk",
+      "bytes": 30295932,
+      "sha256": "1d0296de1a8f5145da8fe446decc9270a7d5e4327fd4424fac84cc69e0283fc9"
+    },
+    {
+      "kind": "android_tv",
+      "filename": "app-tv-release-unsigned.apk",
+      "bytes": 30296032,
+      "sha256": "0cf101d52bffaaef078048dbb4ed277a551b4eff613ab1418b83f2f36fd160a4"
+    }
+  ],
+  "linuxRegressionImageId": "sha256:bd61191532c89b4a9ee1f8f3a0e47df4bd4faedf48dae8bd4794ef96612519f8",
+  "checks": {
+    "backendTests": 105,
+    "javascriptTests": 75,
+    "playwrightWorkflows": 37,
+    "windowsRustTests": 7,
+    "androidPhoneLocalAndProtocolTests": 45,
+    "androidTvLocalAndProtocolTests": 45,
+    "linuxUnitTests": 61,
+    "linuxIntegrationAndPlanningTests": 18,
+    "skipped": 0,
+    "appliedMigrationsWithMatchingChecksums": 30
+  }
+}

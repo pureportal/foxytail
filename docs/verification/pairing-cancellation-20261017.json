@@ -1,0 +1,379 @@
+{
+  "recordedAt": "2026-10-17T16:50:04.691Z",
+  "archive": "test-results/qualification/pairing-cancellation-20261017",
+  "sources": {
+    "crates/server/src/auth.rs": "9847d4d9768c51880fc0d40b55fd4329378189d8afe29892a26eb4ed250a38ea",
+    "crates/server/src/pairing.rs": "d5624f70554a6b279d46ffd4293473ab4746c8b1b75dfcc1c5d394718a050dc1",
+    "crates/server/src/lib.rs": "f9f808852c79df6e6617809ba4972dda94bf2010dfb1cf8b6c9140afdfbdcfd1",
+    "crates/server/src/api/mod.rs": "d0a80c21dc2d36175ae9f8a11a1dfc44feaea060fea75e04a77ee32de5e5ea48",
+    "crates/server/migrations/0044_pairing_cancellation.sql": "3667e16256173b1a101514bcbd2d11612910e11424959e42d1b40e3346150cf1",
+    "crates/server/tests/pairing_cancellation.rs": "acab5400521dcec03162b03ba03847e6e20a3be60b70cbe9f0a46ab99f505708",
+    "crates/server/tests/pairing_expiry.rs": "332cc50d483e595b85415978376627b082209f8dc3caf41fc07588e0da6c65ea",
+    "crates/server/tests/pairing_migration.rs": "eb5585336cebd15233c0e7e7c0795794167f7aa74a15e6f6e66f1abd4f1732b8",
+    "crates/server/tests/api_contract.rs": "3556a395124d4d35349c6a4908fdd52984f39084db5523bb7f8aa01851c1b43b",
+    "api/openapi.json": "e2e5c2e685943b57d89101468972f7e696b4da4b9772230237acbeca42bca828",
+    "packages/contracts/src/generated.ts": "8d2dceb0567ccd4cb381cff958501592604892c3772fd909e7ff0912e611fb1d",
+    "packages/sdk/src/generated-api.ts": "042d0107dce38d168dd2190d951890840e8987f0bad358f541d9e46a5634d1fc",
+    "packages/features/src/device-pairing.ts": "56c8fd6075dbe7ed54a425cbf5a08778164538f8e75f3a4918c8545785324ff0",
+    "packages/features/src/index.ts": "2456709d996faa62f2b18090a4ec595051a68fb6cca335be5eabfd3736cd07ac",
+    "packages/sdk/src/index.ts": "6e50ca409d72dd6e9f10dc224c33ce5b61729aa23cd893e45fa130da472a51a4",
+    "apps/web/src/App.tsx": "870f46940aad2eb8e0bd523bca0a53b0e6be71a8dc7ac2b5d26742948072eb53",
+    "apps/web/src/ServerChooser.tsx": "4642fcd19612329183b53bf98b865babacad971dbdce56c2549ead336302e463",
+    "apps/android/src/App.tsx": "798eb02299e9f54abffc2f49bfab7ad29400f737574a58a547bbd3c588a4c798",
+    "apps/android/src/Connection.tsx": "a31f165771ac6c623f7757a25ec6089661a3bc8809ed29082fe6a0a904016bdc",
+    "apps/android/src/transport.ts": "00125faff65ecbf4b803cc6eebfd223358e55e2ddbd5f9905867dfc15323bbb3",
+    "apps/android/src/specs/NativeMedia.ts": "7a81f885745c8fee72785018e586d623e2b036859fe78084e8c8b934788f57ad",
+    "apps/android/android/app/src/main/java/net/foxytail/media/PreferencesCommit.kt": "fdf3d66c14c6397f83ec0e0410f9d23d3bd976bc1873a4761f33e66444dac1a1",
+    "apps/android/android/app/src/main/java/net/foxytail/media/CredentialStore.kt": "a603f85be09ed51bee8aa03266f76bb313a2b0f37ffdc0aac56604c49b268466",
+    "apps/android/android/app/src/main/java/net/foxytail/media/ServerStore.kt": "7683fef0cb6d757534ffccdc1c9c1f9602f6faa59d3be38e76f60fe4da2f9f1c",
+    "apps/android/android/app/src/test/java/net/foxytail/media/PreferencesCommitTest.kt": "c31c62cd982056d51988ee8e5f92ac2851223d02fade90984d4c6298aac92c8d",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/PairingRecoveryTest.kt": "4bb9ba7266708b7cfd2f4fce4057e138bf7e324be434395758558d852a5b91fd",
+    "tests/device-pairing.test.ts": "87403df95adaf2a8b2fdb95f06474cd19e3868c5c4407c82b4f7da199313232a",
+    "tests/e2e/pairing-persistence.spec.ts": "ce5a1f9db34ff9c99cbbb16cd542de10c638aed452ee94d7d7eb9fdf2092ebbb",
+    "tests/native/pairing-recovery.mjs": "d25f2dd3957577bc9d7a6ab7898296109441a41bc051ce2f8b509d043e5323c8",
+    "tests/containers/pairing.mjs": "0c02085299fbd245b5457feed31f42f7cd5bf9159315c317034a8a2cd92c4731",
+    "tests/containers/cache-fixture.mjs": "8eee0ea97901612d400dd0a8354712b6ed2231c8fa44763a11efde886669314c",
+    "package.json": "60a2e0cfca9469ff3cc6ddb9c863c34b7f86c393a606a57911e38ad296e9b31a",
+    ".tools/run-native-current.mjs": "bedc7d783d7ba38b672861fe8419afc493dec89d092656a41cd0004f2c8ca3c9",
+    ".tools/inspect-pairing-restore-packages.mjs": "61ec79dc7de4b424402fed2ddf0a0ccfcc13e5fbf474ebdc146a89b10d43ec26",
+    ".tools/build-pairing-images.mjs": "757b218944b1960818b3c5b207d6a98086accf35935f49a46c6ccc496748c86a"
+  },
+  "artifacts": {
+    ".tools/pairing-cancellation-runtime/debug/media-server.exe": "1203a73563397e8b8de274d8e2c334b3687b5c09344ae9e63f9b090d02dd5268",
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": "43ac9a92bdc27cdd9ee4e9cb81ad36605532aa3e45b0d9cba668cdb630f207d4",
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": "c340fd5e0aa66ba25c8ef64417430166e757a44460a89e4df8d1b60aa2975164",
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": "10035868a35046c5eeff43bec346157dece0008ec20575eeeb1dab907a73dd9e"
+  },
+  "behavior": "Private-code cancellation serializes with approval/redemption and revokes an already issued session. Clients retry failed cancellation without adopting late results. Android preference failures restore previous in-memory values. Pairing and locked identity expiry use database time after lock acquisition.",
+  "checks": {
+    "modelUnits": 16,
+    "nativePreferenceUnits": 10,
+    "rustIntegrationAndContractCases": 6,
+    "expiryRaceScenarios": 4,
+    "clippyWarnings": 0,
+    "appliedMigrations": 44,
+    "generatedApiMatches": true,
+    "browserDistinct": 15,
+    "browserScopes": [
+      {
+        "log": "goal-pairing-cancel-browser.log",
+        "passed": 14,
+        "failed": 1,
+        "serverSha256": "54515c899f60e4a1b96f897ad2defda1e879440a3120c842c4d978d924d1af4b"
+      },
+      {
+        "log": "goal-pairing-cancel-browser-current-server.log",
+        "passed": 5,
+        "serverSha256": "1203a73563397e8b8de274d8e2c334b3687b5c09344ae9e63f9b090d02dd5268"
+      }
+    ],
+    "browserQualification": "Fifteen distinct scenarios across commands; all five pairing persistence/cancellation cases pass together against the final server. The original forgetting assertion was corrected to require denial of the retired session.",
+    "nativeInstalled": 8,
+    "native": [
+      {
+        "archive": "test-results/qualification/native-pairing-cancellation-phone-restored-20261017",
+        "sourceTreeSha256": "b27665b40014b890fb40cf5abad497d948b0f68725ee73cbae3df99864003b13",
+        "recordedAt": "2026-10-17T16:35:22.768Z",
+        "schema": "e2e_81882b518212034c",
+        "flavor": "phone",
+        "mode": "cancellation",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "0f33a0f143a0cbdc3b0ee14accd08eea834ae82872888dcf6b61e2574ca8863a",
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "5c844422d59c64f780dbbe0cd22dfbf9e1e6f28a7ebecc48d6a6dafb52d85e36"
+        },
+        "phases": [
+          {
+            "phase": "write-denied",
+            "mode": "500",
+            "originalMode": "771"
+          },
+          {
+            "phase": "permission-restored",
+            "mode": "771",
+            "sessions": 1
+          }
+        ],
+        "results": [
+          {
+            "method": "aPendingChallengeCanBeCancelled",
+            "elapsedMillis": 15741,
+            "challengeCancelled": true,
+            "issuedSessionRevoked": false,
+            "credentialAbsent": true
+          },
+          {
+            "method": "aFailedDiskWriteCanBeCancelled",
+            "elapsedMillis": 23067,
+            "challengeCancelled": true,
+            "issuedSessionRevoked": true,
+            "credentialAbsent": true
+          }
+        ],
+        "passed": true,
+        "trustedTls": true,
+        "realPostgreSqlAndRedis": true,
+        "physicalDeviceQualified": false
+      },
+      {
+        "archive": "test-results/qualification/native-pairing-recovery-phone-restored-20261017",
+        "sourceTreeSha256": "b27665b40014b890fb40cf5abad497d948b0f68725ee73cbae3df99864003b13",
+        "recordedAt": "2026-10-17T16:36:34.621Z",
+        "schema": "e2e_ebe6fabcf662f371",
+        "flavor": "phone",
+        "mode": "storage-recovery",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "0f33a0f143a0cbdc3b0ee14accd08eea834ae82872888dcf6b61e2574ca8863a",
+          "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "5c844422d59c64f780dbbe0cd22dfbf9e1e6f28a7ebecc48d6a6dafb52d85e36"
+        },
+        "phases": [
+          {
+            "phase": "write-denied",
+            "mode": "500",
+            "originalMode": "771"
+          },
+          {
+            "phase": "permission-restored",
+            "mode": "771",
+            "sessions": 1
+          }
+        ],
+        "results": [
+          {
+            "method": "aFailedDiskWriteRetriesTheReceivedApproval",
+            "elapsedMillis": 22485,
+            "credentialSha256": "ac1ab2e871a153c264b4c5db47501af0b19371cd01410abd8880da7adb52b30c",
+            "sessions": 1,
+            "challenges": 1
+          },
+          {
+            "method": "aFreshProcessReusesTheDurableCredential",
+            "elapsedMillis": 11272,
+            "credentialSha256": "ac1ab2e871a153c264b4c5db47501af0b19371cd01410abd8880da7adb52b30c",
+            "sessions": 1,
+            "challenges": 1
+          }
+        ],
+        "passed": true,
+        "trustedTls": true,
+        "realPostgreSqlAndRedis": true,
+        "physicalDeviceQualified": false
+      },
+      {
+        "archive": "test-results/qualification/native-pairing-cancellation-tv-ready-20261017",
+        "sourceTreeSha256": "b27665b40014b890fb40cf5abad497d948b0f68725ee73cbae3df99864003b13",
+        "recordedAt": "2026-10-17T16:47:23.153Z",
+        "schema": "e2e_1e86414786704f7c",
+        "flavor": "tv",
+        "mode": "cancellation",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "3a76e95f8ed2d8c8d43601e1a7de70ab1b85118b3305b76550d5f18022f83db9",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "97bda15f280190e9028f7d6de0041b1b095a9a61f25c216e2a15336fbb03e2b2"
+        },
+        "phases": [
+          {
+            "phase": "write-denied",
+            "mode": "500",
+            "originalMode": "771"
+          },
+          {
+            "phase": "permission-restored",
+            "mode": "771",
+            "sessions": 1
+          }
+        ],
+        "results": [
+          {
+            "method": "aPendingChallengeCanBeCancelled",
+            "elapsedMillis": 14429,
+            "challengeCancelled": true,
+            "issuedSessionRevoked": false,
+            "credentialAbsent": true
+          },
+          {
+            "method": "aFailedDiskWriteCanBeCancelled",
+            "elapsedMillis": 24376,
+            "challengeCancelled": true,
+            "issuedSessionRevoked": true,
+            "credentialAbsent": true
+          }
+        ],
+        "passed": true,
+        "trustedTls": true,
+        "realPostgreSqlAndRedis": true,
+        "physicalDeviceQualified": false
+      },
+      {
+        "archive": "test-results/qualification/native-pairing-recovery-tv-ready-20261017",
+        "sourceTreeSha256": "b27665b40014b890fb40cf5abad497d948b0f68725ee73cbae3df99864003b13",
+        "recordedAt": "2026-10-17T16:48:33.589Z",
+        "schema": "e2e_5f9c68783099451d",
+        "flavor": "tv",
+        "mode": "storage-recovery",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "3a76e95f8ed2d8c8d43601e1a7de70ab1b85118b3305b76550d5f18022f83db9",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "97bda15f280190e9028f7d6de0041b1b095a9a61f25c216e2a15336fbb03e2b2"
+        },
+        "phases": [
+          {
+            "phase": "write-denied",
+            "mode": "500",
+            "originalMode": "771"
+          },
+          {
+            "phase": "permission-restored",
+            "mode": "771",
+            "sessions": 1
+          }
+        ],
+        "results": [
+          {
+            "method": "aFailedDiskWriteRetriesTheReceivedApproval",
+            "elapsedMillis": 19730,
+            "credentialSha256": "8fc3b3f554a7e995475348ef2d458d3b62833ffd183db6a44b226c6614c8c80f",
+            "sessions": 1,
+            "challenges": 1
+          },
+          {
+            "method": "aFreshProcessReusesTheDurableCredential",
+            "elapsedMillis": 10786,
+            "credentialSha256": "8fc3b3f554a7e995475348ef2d458d3b62833ffd183db6a44b226c6614c8c80f",
+            "sessions": 1,
+            "challenges": 1
+          }
+        ],
+        "passed": true,
+        "trustedTls": true,
+        "realPostgreSqlAndRedis": true,
+        "physicalDeviceQualified": false
+      }
+    ],
+    "packages": {
+      "archive": "test-results/qualification/pairing-cancellation-restore-packages-20261017",
+      "records": [
+        {
+          "flavor": "phone",
+          "mode": "debug",
+          "file": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+          "sha256": "0f33a0f143a0cbdc3b0ee14accd08eea834ae82872888dcf6b61e2574ca8863a",
+          "bundleSha256": "fe242e9b23e08160164e0b4705f8eb6f2547ebb8b7433fab6a87bb0b85ddd144",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "phone",
+          "mode": "release",
+          "file": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+          "sha256": "efb234d805339286bfa5230b4cc682a19246fe621891402c311a7114f8fd7316",
+          "bundleSha256": "fe242e9b23e08160164e0b4705f8eb6f2547ebb8b7433fab6a87bb0b85ddd144",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "tv",
+          "mode": "debug",
+          "file": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+          "sha256": "3a76e95f8ed2d8c8d43601e1a7de70ab1b85118b3305b76550d5f18022f83db9",
+          "bundleSha256": "fe242e9b23e08160164e0b4705f8eb6f2547ebb8b7433fab6a87bb0b85ddd144",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        },
+        {
+          "flavor": "tv",
+          "mode": "release",
+          "file": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+          "sha256": "11cfb581fb6f48c5386b5a8e77935b6aa9b48f462ae9871b312b059f04872bb3",
+          "bundleSha256": "fe242e9b23e08160164e0b4705f8eb6f2547ebb8b7433fab6a87bb0b85ddd144",
+          "currentSources": true,
+          "packagedBundleMatches": true,
+          "abis": [
+            "arm64-v8a",
+            "x86_64"
+          ],
+          "exactNotices": true,
+          "debugTestCaOnly": true,
+          "cameraPhoneOnly": true,
+          "signedReleaseQualified": false,
+          "installedReleaseQualified": false
+        }
+      ]
+    },
+    "container": {
+      "recordedAt": "2026-10-17T16:47:49.347Z",
+      "image": "sha256:0cc23886ea4f43d825e5c54bfa4ffcc9a0168fa2b25cb26a4eaba6415afcffb3",
+      "schema": "cache_smoke_9cc3d417e25f077d",
+      "migration": 44,
+      "trustedTls": true,
+      "realPostgreSqlAndRedis": true,
+      "pendingCancellation": true,
+      "issuedSessionRevoked": true,
+      "manifestAndChildDenied": true,
+      "repeatedCancellation": true,
+      "publicCodeRejected": true,
+      "ownerPreserved": true
+    },
+    "web": {
+      "imageId": "sha256:10ca361190a3f138ece21c7ee04e6a96d6bc29fd2a05af9020c307d5a8dfdfb5",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "23d56c85b5770a1143b9bbdde07f2069f67c8954e3c5615b2102202dce04acda",
+      "assets": {
+        "/assets/index-DhZ4uOdi.js": "1aa384335dc139e2254e62b297836da97957f0ba52b49c3ad57c62d35637b994",
+        "/assets/index-BlWMLDMx.css": "ae406a004478ceba84f4ab7b69462b57db8ab89c536a4c3297decffdee669d96"
+      },
+      "securityHeaders": true
+    },
+    "windows": "Current renderer and both unsigned installer formats rebuilt; browser bridges are simulated and authenticated Windows GUI is unqualified."
+  },
+  "failedAttempts": [
+    {
+      "archive": "test-results/qualification/native-pairing-cancellation-phone-20261017",
+      "reason": "A rejected SharedPreferences write remained readable from memory. Failure logs redact the already revoked fixture credential."
+    },
+    {
+      "log": "goal-pairing-cancel-browser.log",
+      "reason": "The old test expected a retired session to authenticate; cancellation now revokes it."
+    },
+    {
+      "archive": "test-results/qualification/native-pairing-cancellation-tv-restored-20261017",
+      "reason": "APK installation timed out before application checks. A bounded probe confirmed the owned TV package manager was responsive before the passing run; the installation deadline was unchanged."
+    },
+    {
+      "log": "goal-pairing-cancel-container-initial-check.log",
+      "reason": "The test used a JSON/200 helper for the grant endpoint, whose correct response is 204; the corrected test asserts 204 directly."
+    }
+  ],
+  "limitations": [
+    "Physical device storage, playback and remote input remain unqualified.",
+    "Signed installation, authenticated packaged Windows GUI and OS activation-browser dispatch remain unqualified.",
+    "Pairing policy/history, invitation QR and rotating refresh credentials remain unfinished.",
+    "These checks do not qualify the full product specification."
+  ]
+}

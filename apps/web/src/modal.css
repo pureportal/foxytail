@@ -1,0 +1,164 @@
+.modal {
+  width: min(42rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 24px 80px #0006;
+  overscroll-behavior: contain;
+}
+.modal::backdrop {
+  background: #080a10b8;
+  backdrop-filter: blur(6px);
+}
+.modal-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem var(--panel-padding);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.modal-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.modal-content {
+  padding: var(--panel-padding);
+}
+.modal-content > :first-child {
+  margin-top: 0;
+}
+.modal-content > :last-child {
+  margin-bottom: 0;
+}
+.modal form,
+.modal fieldset {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.modal fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.modal .row > label {
+  flex: 1 1 9rem;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.confirmation-modal,
+.modal[data-discarding] {
+  width: min(28rem, calc(100vw - 2rem));
+}
+.discard-changes {
+  padding: var(--panel-padding);
+}
+.discard-changes p {
+  margin: 0 0 1.5rem;
+  font-weight: 600;
+}
+.discard-changes .row {
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+@media (max-width: 480px) {
+  .modal {
+    border-radius: var(--panel-radius);
+  }
+  .modal-heading {
+    padding: 1rem;
+  }
+  .modal-content,
+  .discard-changes {
+    padding: 1rem;
+  }
+  .modal-actions > button {
+    flex: 1;
+  }
+}
+
+.modal-content > .view-tabs {
+  margin-bottom: 1.5rem;
+}
+.modal .form-actions {
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+}
+.modal .form-actions button {
+  min-width: 7rem;
+}
+.modal-content > section {
+  margin-bottom: 0;
+}
+.modal-feedback:not(:empty) {
+  position: sticky;
+  top: 4.75rem;
+  z-index: 2;
+  padding: 0.75rem var(--panel-padding) 0;
+  background: var(--surface);
+}
+.modal-feedback .error {
+  font-size: 0.875rem;
+}
+.modal :is(.request-panel, .artwork-editor) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.modal .request-panel form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.modal .request-panel form > * {
+  grid-column: 1 / -1;
+}
+.modal .request-panel .disclosure {
+  margin: 0;
+}
+.modal .request-panel .disclosure-content {
+  display: grid;
+  gap: 1rem;
+}
+.modal .request-panel .disclosure-content[hidden] {
+  display: none;
+}
+.modal .artwork-editor[open] {
+  margin-top: 0;
+}
+.modal .artwork-editor > summary {
+  padding-top: 0;
+  min-height: auto;
+}
+.modal .release-review {
+  padding-top: 0;
+  border: 0;
+}
+.release-modal {
+  width: min(58rem, calc(100vw - 2rem));
+}
+
+@media (max-width: 600px) {
+  .modal-feedback:not(:empty) {
+    padding-inline: 1rem;
+  }
+  .modal .form-actions {
+    width: 100%;
+  }
+  .modal .form-actions button {
+    flex: 1;
+  }
+}

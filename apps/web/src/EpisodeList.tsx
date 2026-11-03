@@ -1,0 +1,128 @@
+import { useState } from "react";
+import type { Item, TelevisionEpisode } from "@foxytail/contracts";
+import { Icon } from "./Icon";
+import "./episode-list.css";
+
+type EpisodeActions = {
+  loading: boolean;
+  play: (item: Item) => void;
+  playFrom: (episode: TelevisionEpisode) => void;
+  onWatched: (episode: TelevisionEpisode) => void;
+};
+
+export function EpisodeList({
+  episodes,
+  absolute,
+  ...actions
+}: EpisodeActions & {
+  episodes: TelevisionEpisode[];
+  absolute: boolean;
+}) {
+  return (
+    <ol className="episode-list" aria-label="Episodes">
+      {episodes.map((episode) => (
+        <EpisodeRow
+          key={episode.occurrence_id}
+          episode={episode}
+          absolute={absolute}
+          {...actions}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function EpisodeRow({
+  episode,
+  absolute,
+  loading,
+  play,
+  playFrom,
+  onWatched,
+}: EpisodeActions & {
+  episode: TelevisionEpisode;
+  absolute: boolean;
+}) {
+  const [version, setVersion] = useState("");
+  const item =
+    episode.versions.find((item) => item.id === version) ??
+    episode.versions.find((item) => item.available !== false);
+  const number = String(episode.display_number).padStart(2, "0");
+  const title = episode.display_title ?? episode.title ?? `Episode ${episode.display_number}`;
+  const season =
+    absolute || episode.display_season == null
+      ? null
+      : episode.display_season === 0
+        ? "Special"
+        : `Season ${episode.display_season}`;
+  const duration = Number(item?.metadata.duration ?? item?.duration);
+  const minutes =
+    Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.round(duration / 60)) : null;
+  const position = item?.position ?? 0;
+  const resume = !episode.watched && position > 0;
+  const playable = !loading && episode.available && item?.available !== false && Boolean(item);
+  return (
+    <li className={`episode-row${episode.watched ? " episode-row-watched" : ""}`}>
+      <button
+        className="episode-open"
+        disabled={!playable}
+        aria-label={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.display_number}${episode.title || episode.display_title ? `, ${title}` : ""}`}
+        onClick={() => {
+          if (!item) return;
+          if (version) play(item);
+          else playFrom(episode);
+        }}
+      >
+        <span className="episode-number" aria-hidden="true">
+          {number}
+        </span>
+        <span className="episode-copy">
+          <span className="episode-title">{title}</span>
+          <span className="episode-meta">
+            {season && <span>{season}</span>}
+            {minutes && <span>{minutes} min</span>}
+            {episode.air_date && <time dateTime={episode.air_date}>{episode.air_date}</time>}
+            {!episode.available && <span>Unavailable</span>}
+            {resume && <span>Resume</span>}
+          </span>
+          {resume && duration > 0 && (
+            <progress
+              className="episode-progress"
+              value={Math.min(position, duration)}
+              max={duration}
+              aria-label="Watched progress"
+            />
+          )}
+        </span>
+        <span className="episode-play" aria-hidden="true">
+          <Icon name="play" filled />
+        </span>
+      </button>
+      <button
+        className="episode-watched icon-button"
+        aria-label={episode.watched ? "Mark unwatched" : "Mark watched"}
+        aria-pressed={episode.watched}
+        disabled={loading || !episode.versions.length}
+        onClick={() => onWatched(episode)}
+      >
+        <Icon name="check" />
+      </button>
+      {episode.versions.length > 1 && (
+        <label className="episode-versions">
+          Version
+          <select
+            value={item?.id ?? ""}
+            disabled={loading}
+            onChange={(event) => setVersion(event.target.value)}
+          >
+            {episode.versions.map((item) => (
+              <option key={item.id} value={item.id} disabled={item.available === false}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </li>
+  );
+}

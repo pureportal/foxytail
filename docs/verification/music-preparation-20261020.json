@@ -1,0 +1,680 @@
+{
+  "recordedAt": "2026-10-20T09:08:25.582Z",
+  "scope": "Native music upcoming-track preparation, queue navigation and acknowledged runtime shutdown",
+  "wholeSpecificationComplete": false,
+  "behavior": [
+    "Upcoming track preparation uses a separate executor and scoped API/readiness cancellation; its failures preserve the current track.",
+    "Explicit skips reuse prepared neighbours. Every queued navigation reaches the server, while only the latest navigation may install its result.",
+    "Stale queue reloads cannot replace a newer window, and a Pause command during navigation prevents late resume.",
+    "Per-session progress, renewal and retirement coordinate ownership. Failed cancellations remain known until final cleanup.",
+    "A completely received creation reply retains its identifier for compensating cancellation even when cancellation arrives at the end of the body.",
+    "Runtime stop cancels upcoming preparation and active control requests, waits for preparation work, saves final progress using the known duration and cancels known sessions.",
+    "Repeated stop calls share pending completion; native replacement waits before preparing the new session."
+  ],
+  "sources": {
+    "apps/android/android/app/src/main/java/net/foxytail/media/MusicController.kt": "70b06b22830bfe22f5e8b94556eea8f01502a6588ba21099aa519a736631fec3",
+    "apps/android/android/app/src/main/java/net/foxytail/media/MusicControls.kt": "07b0813141d14954492faa7cd9a61bc658699327bd350b44ab8a70f1d1655b7a",
+    "apps/android/android/app/src/main/java/net/foxytail/media/MusicPreparation.kt": "adf1bb4ed80840873455e46e9d48ee2bccf01f33ddf24617402045dcc619e791",
+    "apps/android/android/app/src/main/java/net/foxytail/media/MusicSessions.kt": "2735f2c81be1dfa6f9e78494d085c128e09f52bdd63b1e503c745b7b0c6b8c5d",
+    "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackApi.kt": "38ffcc2d7cb0958e4b1eac5ef1c097384125d6e1b25ecc73a78278c7d92168c1",
+    "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackReadiness.kt": "7d013fdae9acbb8b556cb7dbff021b436c0eecd38ffa7eb072fb302b5090de74",
+    "apps/android/android/app/src/main/java/net/foxytail/media/PlaybackRequestScope.kt": "b284ec6af98a8802aa37b75cc7f6b2accb6600c30cc6029b62c3986035474043",
+    "apps/android/android/app/src/main/java/net/foxytail/media/PlayerStore.kt": "aac03d75b9752900ad4c0ec09b594a817be8beed0dfbe066dc36085829498575",
+    "apps/android/android/app/src/main/java/net/foxytail/media/MediaModule.kt": "2e70c720ddec57bcfb1e88831cd2be27e01eadca92462f88dbe8d7818ea71527",
+    "apps/android/android/app/src/test/java/net/foxytail/media/MusicControllerTest.kt": "6e79b83299d02fa386e5c3a8c20be7ff85efb85584fc3101b65c8e5c53632799",
+    "apps/android/android/app/src/test/java/net/foxytail/media/MusicControllerFixture.kt": "757c651a1151907c27d93c2ffe7f3145358a4c4a253ad8011a960d5c681a4ce5",
+    "apps/android/android/app/src/test/java/net/foxytail/media/MusicSessionOwnershipTest.kt": "9c15ca4ecfc7a74e024c43fbde2d53c5c78c360877481ab3e7ecf44a7cf8eab5",
+    "apps/android/android/app/src/test/java/net/foxytail/media/PlaybackRequestScopeTest.kt": "a73f3f4e5d11069d750b14e6b67fbbbcbadcb540739b2e4757d11729c5f396b2",
+    "apps/android/android/app/src/test/java/net/foxytail/media/PlayerStoreMusicTest.kt": "1598c5b9d0a737abeaed29bccf9b6f347e7e54826ad9818bd32b9a06381ab710",
+    "apps/android/android/app/src/androidTest/java/net/foxytail/media/MusicBackgroundTest.kt": "b41208b01b73e53e05ff9b646c8267b93c3a5ea853d399f1034a41ffeb9f3bc3",
+    "tests/native/run.mjs": "ce3f412093e06781e5ac48829ff26e17e8dca9ca6bccce8f4a070a4e620e1fe6"
+  },
+  "evidence": {
+    ".tools/music-preparation-live-protocol.log": "8e66f5f195358170bf005c0354ef4492d4f6c144f6cfa1b53dd911e985fcbc7a",
+    ".tools/music-preparation-live-protocol.json": "eb1a141f9f36f51368a75d98beadad98351e22f4808e8c5c3f10643cfecfa6be",
+    ".tools/music-preparation-android-build.log": "f6622a9658711cf3a6c284256570273d0e4c8ae282f745dad996986dd4b69e3a",
+    ".tools/music-preparation-instrumentation-build.log": "4ea2df5f14d738a2133295067a98fa3136fb6da620fb33ba872d86688fe37fae",
+    "test-results/music-preparation-apk-inspection.json": "47912cb74684d8ac235312ada07e5f6d841587ae7022cba3253acb8e78bbd7d5"
+  },
+  "verification": {
+    "nativeUnitAndLiveProtocol": {
+      "commandPassed": true,
+      "schemaRemoved": true,
+      "usesProvidedPostgresRedis": true,
+      "results": [
+        {
+          "flavor": "phone",
+          "passed": 88,
+          "skipped": 0,
+          "suites": [
+            {
+              "name": "net.foxytail.media.DeviceCredentialSessionTest",
+              "tests": 6,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.159
+            },
+            {
+              "name": "net.foxytail.media.DiscoveredServerTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.455
+            },
+            {
+              "name": "net.foxytail.media.MusicControllerTest",
+              "tests": 7,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 37.328
+            },
+            {
+              "name": "net.foxytail.media.MusicControlsTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.786
+            },
+            {
+              "name": "net.foxytail.media.MusicQueueStateTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.282
+            },
+            {
+              "name": "net.foxytail.media.MusicSessionOwnershipTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.692
+            },
+            {
+              "name": "net.foxytail.media.MusicSessionsLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.089
+            },
+            {
+              "name": "net.foxytail.media.MusicSleepTimerTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.654
+            },
+            {
+              "name": "net.foxytail.media.NzbDocumentTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.028
+            },
+            {
+              "name": "net.foxytail.media.PlaybackApiErrorTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.258
+            },
+            {
+              "name": "net.foxytail.media.PlaybackReadinessTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.853
+            },
+            {
+              "name": "net.foxytail.media.PlaybackRequestScopeTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.252
+            },
+            {
+              "name": "net.foxytail.media.PlaybackScopeLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.217
+            },
+            {
+              "name": "net.foxytail.media.PlaybackSessionCallbackTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.815
+            },
+            {
+              "name": "net.foxytail.media.PlaybackSnapshotTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.594
+            },
+            {
+              "name": "net.foxytail.media.PlayerStoreMusicTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.318
+            },
+            {
+              "name": "net.foxytail.media.PreferencesCommitTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.812
+            },
+            {
+              "name": "net.foxytail.media.ProtectedScopeTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 5.674
+            },
+            {
+              "name": "net.foxytail.media.ServerAddressTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.068
+            },
+            {
+              "name": "net.foxytail.media.ServerQrDecoderTest",
+              "tests": 6,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.765
+            },
+            {
+              "name": "net.foxytail.media.ServerStoreTest",
+              "tests": 6,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.699
+            },
+            {
+              "name": "net.foxytail.media.VideoChaptersTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.302
+            },
+            {
+              "name": "net.foxytail.media.VideoControlsTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.46
+            },
+            {
+              "name": "net.foxytail.media.VideoQueueLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 5.371
+            },
+            {
+              "name": "net.foxytail.media.VideoQueueStateTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.215
+            },
+            {
+              "name": "net.foxytail.media.VideoSessionsLiveTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 8.171
+            },
+            {
+              "name": "net.foxytail.media.VideoTracksTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.293
+            }
+          ]
+        },
+        {
+          "flavor": "tv",
+          "passed": 82,
+          "skipped": 0,
+          "suites": [
+            {
+              "name": "net.foxytail.media.DeviceCredentialSessionTest",
+              "tests": 6,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 20.97
+            },
+            {
+              "name": "net.foxytail.media.DiscoveredServerTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.352
+            },
+            {
+              "name": "net.foxytail.media.MusicControllerTest",
+              "tests": 7,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 6.504
+            },
+            {
+              "name": "net.foxytail.media.MusicControlsTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.63
+            },
+            {
+              "name": "net.foxytail.media.MusicQueueStateTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.264
+            },
+            {
+              "name": "net.foxytail.media.MusicSessionOwnershipTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.646
+            },
+            {
+              "name": "net.foxytail.media.MusicSessionsLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.765
+            },
+            {
+              "name": "net.foxytail.media.MusicSleepTimerTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.287
+            },
+            {
+              "name": "net.foxytail.media.NzbDocumentTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.058
+            },
+            {
+              "name": "net.foxytail.media.PlaybackApiErrorTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.13
+            },
+            {
+              "name": "net.foxytail.media.PlaybackReadinessTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.283
+            },
+            {
+              "name": "net.foxytail.media.PlaybackRequestScopeTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.226
+            },
+            {
+              "name": "net.foxytail.media.PlaybackScopeLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.209
+            },
+            {
+              "name": "net.foxytail.media.PlaybackSessionCallbackTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.922
+            },
+            {
+              "name": "net.foxytail.media.PlaybackSnapshotTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.274
+            },
+            {
+              "name": "net.foxytail.media.PlayerStoreMusicTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.413
+            },
+            {
+              "name": "net.foxytail.media.PreferencesCommitTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.668
+            },
+            {
+              "name": "net.foxytail.media.ProtectedScopeTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 3.384
+            },
+            {
+              "name": "net.foxytail.media.ServerAddressTest",
+              "tests": 5,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.13
+            },
+            {
+              "name": "net.foxytail.media.ServerStoreTest",
+              "tests": 6,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 1.013
+            },
+            {
+              "name": "net.foxytail.media.VideoChaptersTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.175
+            },
+            {
+              "name": "net.foxytail.media.VideoControlsTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.208
+            },
+            {
+              "name": "net.foxytail.media.VideoQueueLiveTest",
+              "tests": 1,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 8.395
+            },
+            {
+              "name": "net.foxytail.media.VideoQueueStateTest",
+              "tests": 3,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.158
+            },
+            {
+              "name": "net.foxytail.media.VideoSessionsLiveTest",
+              "tests": 2,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 9.597
+            },
+            {
+              "name": "net.foxytail.media.VideoTracksTest",
+              "tests": 4,
+              "skipped": 0,
+              "failures": 0,
+              "errors": 0,
+              "time": 0.194
+            }
+          ]
+        }
+      ],
+      "newRegressionCasesPerFlavor": 13,
+      "scope": "Includes boundary/unit cases with controlled transports and real ExoPlayer timelines, a real blocked socket cancellation case, and existing live HTTPS protocol suites. It does not mean every unit case exercises PostgreSQL."
+    },
+    "android": {
+      "allFourApplicationVariantsBuilt": true,
+      "bothInstrumentationPackagesBuilt": true,
+      "releasePackagesUnsigned": true,
+      "inspection": {
+        "recordedAt": "2026-10-20T08:49:59.284Z",
+        "records": [
+          {
+            "variant": "phoneDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+            "apkSha256": "8427e379bd0339cf9e871c8ab264a3fa884dfea187bab50563a1e7d778b23315",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "phoneRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+            "apkSha256": "36d8173163b8f33527aa5751fed43fb082b9667b075b8437db5cade3a00acbc5",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvDebug",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+            "apkSha256": "234483294b2af501d0f54c129fb748f2a00d27892d7a1a861998cadb4e9bb11c",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          },
+          {
+            "variant": "tvRelease",
+            "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+            "apkSha256": "85573d4bc153081be9cbdc243a16a8a3a553eb0a27cbd4ae22526db51403f718",
+            "bundleSha256": "f96e9ac6a58bf84911436fa159db76367fcbd237f80c2273a41768b84f688786",
+            "sdkSha256": "edce0c668cf73e8bf913d19afde968c4575800fa6fc7a5910602546b53348287",
+            "freshBundlePackaged": true,
+            "currentSdkSource": true,
+            "bothAbis": true,
+            "noticesPresent": true,
+            "debugOnlyTestTrust": true,
+            "signedForRelease": false
+          }
+        ]
+      },
+      "debugNativeCancellationClassesInspected": true,
+      "installed": [
+        {
+          "flavor": "phone",
+          "artifact": "test-results/native-music/e2e_e4b5aa5b8df9410a/evidence.json",
+          "recordedAt": "2026-10-20T08:58:44.309Z",
+          "scope": "playback",
+          "schema": "e2e_e4b5aa5b8df9410a",
+          "selectedBrowsingCase": null,
+          "selectedPlaybackCase": "all",
+          "trustedTls": true,
+          "device": {
+            "serial": "emulator-5580",
+            "api": "35"
+          },
+          "artifacts": {
+            "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "8427e379bd0339cf9e871c8ab264a3fa884dfea187bab50563a1e7d778b23315",
+            "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "c8b6fa96594af90c10a84b7bdc666ac0be06b310b166aa8b460b70534fa32f89"
+          },
+          "results": [
+            {
+              "flavor": "phone",
+              "test": "MusicBackgroundTest",
+              "elapsedMillis": 67423,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            },
+            {
+              "flavor": "phone",
+              "test": "MusicSleepBackgroundTest",
+              "elapsedMillis": 85880,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            },
+            {
+              "flavor": "phone",
+              "test": "MusicLyricsControlsTest",
+              "elapsedMillis": 40768,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            }
+          ],
+          "qualifiesPhysicalPlayback": false,
+          "qualifiesTvRemoteInput": false,
+          "owner": {
+            "recordedAt": "2026-10-20T08:58:48.627Z",
+            "passed": true,
+            "errors": []
+          }
+        },
+        {
+          "flavor": "tv",
+          "artifact": "test-results/native-music/e2e_b8746161c3fb4396/evidence.json",
+          "recordedAt": "2026-10-20T09:06:44.981Z",
+          "scope": "playback",
+          "schema": "e2e_b8746161c3fb4396",
+          "selectedBrowsingCase": null,
+          "selectedPlaybackCase": "all",
+          "trustedTls": true,
+          "device": {
+            "serial": "emulator-5578",
+            "api": "36"
+          },
+          "artifacts": {
+            "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "234483294b2af501d0f54c129fb748f2a00d27892d7a1a861998cadb4e9bb11c",
+            "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "199e177370cedd84efc430dd1edea2d107b39bc8e0821317d4c9a50538ee27d4"
+          },
+          "results": [
+            {
+              "flavor": "tv",
+              "test": "MusicBackgroundTest",
+              "elapsedMillis": 76223,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            },
+            {
+              "flavor": "tv",
+              "test": "MusicSleepBackgroundTest",
+              "elapsedMillis": 98685,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            },
+            {
+              "flavor": "tv",
+              "test": "MusicLyricsControlsTest",
+              "elapsedMillis": 66100,
+              "liveMusicSessionsAfterCleanup": 0,
+              "phases": []
+            }
+          ],
+          "qualifiesPhysicalPlayback": false,
+          "qualifiesTvRemoteInput": false,
+          "owner": {
+            "recordedAt": "2026-10-20T09:06:52.116Z",
+            "passed": true,
+            "errors": []
+          }
+        }
+      ],
+      "fixtureSchemasRemoved": true
+    },
+    "static": {
+      "focusedKotlinFormatting": true,
+      "nativeRunnerLintAndFormatting": true
+    },
+    "previousChecksReused": {
+      "musicMetadata": "music-metadata-20261020.json",
+      "rustApiAndSharedTypeScriptProductionSourcesUnchanged": true,
+      "newWindowsOrBrowserRun": false,
+      "newLinuxImageRequired": false
+    }
+  },
+  "failedAttempts": [
+    {
+      "artifact": ".tools/music-preparation-callsite-failure.log",
+      "detail": "A MediaSession test still called the old MusicControls constructor. All call sites were corrected before the complete protocol run."
+    },
+    {
+      "artifact": ".tools/music-preparation-duration-failure.log",
+      "passedCases": 21,
+      "failedCases": 1,
+      "detail": "The final-progress failure case exposed that stop skipped saving before Media3 reported a duration. Stop now uses the server plan duration, and all current protocol cases pass."
+    }
+  ],
+  "limitations": [
+    "The new stop-during-preparation regressions target upcoming tracks in an existing controller. Initial startup cancellation and process-death recovery need separate qualification.",
+    "A creation response lost before the session identifier is received can leave an unknown server session until its expiry.",
+    "Periodic renewal still treats a failed ticket renewal as fatal to the controller, including an upcoming ticket. That recovery path remains to be improved.",
+    "Final cleanup attempts retained identifiers sequentially with per-request timeouts; a total cleanup deadline and durable recovery after repeated cancellation failures remain unfinished.",
+    "No audible gapless, offload, physical audio route, energy, hardware decode or process-death qualification is established by these checks.",
+    "The complete Foxytail specification remains unfinished."
+  ]
+}

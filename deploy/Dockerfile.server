@@ -1,0 +1,29 @@
+FROM rust:1.99.0-bookworm AS build
+WORKDIR /build
+ARG TARGETARCH
+ARG CARGO_BUILD_JOBS=2
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates ./crates
+COPY vendor ./vendor
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/media-server
+
+FROM debian:bookworm-slim AS ffmpeg
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+RUN curl -fsSLO https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  ffmpeg-9.0.2.tar.xz" | sha256sum -c - && tar -xf ffmpeg-9.0.2.tar.xz
+WORKDIR /build/ffmpeg-9.0.2
+RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl && make -j2 && make install
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media
+COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffprobe /usr/local/bin/
+COPY --from=ffmpeg /build/ffmpeg-9.0.2/COPYING.LGPLv2.1 /build/ffmpeg-9.0.2/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/
+COPY --from=build /out/media-server /usr/local/bin/media-server
+COPY LICENSE /usr/share/licenses/foxytail/LICENSE
+COPY docs/licenses/notify-CC0.txt docs/licenses/notify-types-MIT.txt docs/licenses/notify-types-APACHE.txt /usr/share/licenses/notify/
+COPY docs/licenses/sqlx-MIT.txt docs/licenses/sqlx-APACHE.txt /usr/share/licenses/sqlx/
+COPY licenses/discovery/ /usr/share/licenses/foxytail/discovery/
+USER 1000:1000
+WORKDIR /app
+ENTRYPOINT ["media-server"]
+CMD ["serve"]

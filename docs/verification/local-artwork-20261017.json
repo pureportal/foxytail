@@ -1,0 +1,102 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T01:18:12.235Z",
+  "status": "partial",
+  "scope": "Local sidecar and embedded artwork ingestion, bounded private cache, authenticated catalog images and recovery",
+  "sourceTreeSha256": "90f324cf17c981452501b5f7fcb7bc207889337d52612ac961a6125fab04d98f",
+  "runtimeSourceFiles": 727,
+  "archivedSource": "test-results/qualification/artwork-20261017/source",
+  "suppliedDevelopmentServices": true,
+  "appliedMigrationsWithMatchingChecksums": 39,
+  "rustUnitTests": {
+    "passed": 61,
+    "skipped": 0
+  },
+  "realServiceIntegration": {
+    "passed": 1,
+    "skipped": 0,
+    "includesInterruptedAndUnregisteredOutput": true
+  },
+  "sharedFocusedTests": {
+    "passed": 36,
+    "skipped": 0,
+    "dedicatedRunLogRetained": false
+  },
+  "types": true,
+  "javascriptLint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "browser": {
+    "schema": "e2e_82866e0f1d83c6eb",
+    "fullRun": {
+      "passed": 62,
+      "failed": 1,
+      "log": "test-results/qualification/artwork-20261017/full-browser.log",
+      "skipped": 2,
+      "commandExitCode": 1,
+      "brandingAssertionBeforeFix": true
+    },
+    "executedServerSha256": "c9205191e203f2afc72661b2318ecdd382c3c28c7b33dc45317bd4daaa272372",
+    "focusedRecovery": {
+      "tests": 3,
+      "skipped": 0,
+      "commandExitCode": 0,
+      "scope": [
+        "SVG branding decoding after condition-based wait",
+        "Real SABnzbd controls and protected isolation",
+        "Real NNTP download/import/playback and lost-reply recovery"
+      ],
+      "schema": "e2e_898e9ff4f0e79830",
+      "sabVersion": "5.1.3",
+      "nntpSourceSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+      "log": "test-results/qualification/artwork-20261017/services.log",
+      "executedServerSha256": "0cecdc455db374d2caf364fdc468fd469d3fe95d9e2674531b1e62e591847ec7"
+    },
+    "serverBuildComparison": {
+      "metadataOnlyDifferences": true,
+      "differentBytes": 24,
+      "record": "test-results/qualification/artwork-20261017/binary-section-comparison.json"
+    }
+  },
+  "android": {
+    "phoneAndTvKotlinCompilation": true,
+    "protectedScopeTests": {
+      "phone": {
+        "tests": 5,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 5,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "installedArtworkQualified": false,
+    "debugApks": {
+      "phone": {
+        "sha256": "8e23e489e571273eb2e9bb47dd1230963953fe4ef90b198e67dfee945cabc620",
+        "bytes": 80255705,
+        "archived": "test-results/qualification/artwork-20261017/packages/app-phone-debug.apk"
+      },
+      "tv": {
+        "sha256": "c05f591e46343a52118d50d69e3947a6e211fe95d865489e21f703c5214f8153",
+        "bytes": 80259826,
+        "archived": "test-results/qualification/artwork-20261017/packages/app-tv-debug.apk"
+      }
+    }
+  },
+  "compose": {
+    "artworkReadOnlyApiMount": true,
+    "currentImageRebuildQualified": false
+  },
+  "remaining": [
+    "Provider artwork and configurable artwork source selection",
+    "Artwork in canonical movie, series and music entity views",
+    "Installed Windows/Android/TV artwork and native image-cache qualification",
+    "Full product feature and device/release qualifications in IMPLEMENTATION_STATUS.md"
+  ]
+}

@@ -1,0 +1,106 @@
+import { useId } from "react";
+import type {
+  Item,
+  TelevisionSeriesDetail,
+  TelevisionEpisode,
+  TelevisionOrder,
+} from "@foxytail/contracts";
+import { EpisodeList } from "./EpisodeList";
+import { Spinner } from "./Spinner";
+import "./episode-browser.css";
+
+export function EpisodeBrowser({
+  detail,
+  episodes,
+  orders,
+  order,
+  season,
+  loading,
+  more,
+  filter,
+  loadMore,
+  play,
+  playFrom,
+  onWatched,
+}: {
+  detail: TelevisionSeriesDetail;
+  episodes: TelevisionEpisode[];
+  orders: TelevisionOrder[];
+  order: string;
+  season: number | null;
+  loading: boolean;
+  more: boolean;
+  filter: (order: string, season: number | null) => void;
+  loadMore: () => void;
+  play: (item: Item) => void;
+  playFrom: (episode: TelevisionEpisode) => void;
+  onWatched: (episode: TelevisionEpisode) => void;
+}) {
+  const id = useId();
+  const seasons = [...detail.seasons].sort((a, b) => a.number - b.number);
+  return (
+    <section className="episode-browser" aria-labelledby={`${id}-heading`} aria-busy={loading}>
+      <div className="episode-browser-heading">
+        <h2 id={`${id}-heading`}>Episodes</h2>
+        <label className="episode-order">
+          Order
+          <select
+            value={order}
+            disabled={loading}
+            onChange={(event) => filter(event.target.value, null)}
+          >
+            <option value="aired">By season</option>
+            <option value="absolute">Absolute</option>
+            {orders.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {order !== "absolute" && seasons.length > 0 && (
+        <div className="season-picker" role="group" aria-label="Season">
+          {seasons.map((entry) => (
+            <button
+              key={entry.id}
+              aria-pressed={season === entry.number}
+              disabled={loading}
+              onClick={() => filter(order, entry.number)}
+            >
+              {entry.number === 0 ? "Specials" : `Season ${entry.number}`}
+            </button>
+          ))}
+          <button
+            aria-pressed={season === null}
+            disabled={loading}
+            onClick={() => filter(order, null)}
+          >
+            All seasons
+          </button>
+        </div>
+      )}
+      {loading && (
+        <div className="episode-loading" role="status">
+          <Spinner /> Loading episodes…
+        </div>
+      )}
+      <EpisodeList
+        episodes={episodes}
+        absolute={order === "absolute"}
+        loading={loading}
+        play={play}
+        playFrom={playFrom}
+        onWatched={onWatched}
+      />
+      {!loading && episodes.length === 0 && (
+        <p className="episode-empty">No episodes in this selection.</p>
+      )}
+      {more && (
+        <button className="episode-more" disabled={loading} onClick={loadMore}>
+          More episodes
+        </button>
+      )}
+    </section>
+  );
+}

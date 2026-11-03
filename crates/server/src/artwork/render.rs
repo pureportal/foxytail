@@ -1,0 +1,204 @@
+use super::source::{INPUT_LIMIT, Input, Source, dimensions, image_header};
+use crate::{AppState, media::file_revision};
+use anyhow::{Context, Result, ensure};
+use std::{path::Path, process::Stdio, time::Duration};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+
+pub(super) const OUTPUT_LIMIT: u64 = 512 * 1024;
+
+pub(super) struct Rendered {
+    pub bytes: Vec<u8>,
+    pub width: i32,
+    pub height: i32,
+}
+
+enum DecodeInput<'a> {
+    Image(Vec<u8>, &'static str),
+    Embedded(&'a Path, u64),
+}
+
+pub(super) async fn render(state: &AppState, source: &Source) -> Result<Rendered> {
+    let rendered = if matches!(source.input, Input::Image) {
+        let (file, snapshot) = file_revision::open(&source.path).await?;
+        ensure!(snapshot == source.snapshot, "Artwork source changed");
+        let mut bytes = Vec::new();
+        file.take(INPUT_LIMIT + 1).read_to_end(&mut bytes).await?;
+        ensure!(
+            bytes.len() as u64 <= INPUT_LIMIT,
+            "Artwork source too large"
+        );
+        image(state, bytes).await?
+    } else if let Input::Embedded { path, stream } = &source.input {
+        execute(state, DecodeInput::Embedded(path, *stream), 512).await?
+    } else {
+        anyhow::bail!("Artwork input unavailable")
+    };
+    ensure!(
+        file_revision::capture(&source.path).await? == source.snapshot,
+        "Artwork source changed"
+    );
+    Ok(rendered)
+}
+
+pub(super) async fn image(state: &AppState, bytes: Vec<u8>) -> Result<Rendered> {
+    decode_image(state, bytes, 512).await
+}
+
+pub(super) async fn backdrop(state: &AppState, bytes: Vec<u8>) -> Result<Rendered> {
+    decode_image(state, bytes, 780).await
+}
+
+async fn decode_image(state: &AppState, bytes: Vec<u8>, max_width: u32) -> Result<Rendered> {
+    ensure!(
+        bytes.len() as u64 <= INPUT_LIMIT,
+        "Artwork source too large"
+    );
+    let (codec, width, height) = image_header(&bytes)?;
+    dimensions(width, height)?;
+    execute(state, DecodeInput::Image(bytes, codec), max_width).await
+}
+
+async fn execute(state: &AppState, input: DecodeInput<'_>, max_width: u32) -> Result<Rendered> {
+    let mut command = tokio::process::Command::new(&state.config.ffmpeg);
+    command.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-threads",
+        "2",
+        "-max_alloc",
+        "67108864",
+    ]);
+    match &input {
+        DecodeInput::Image(_, codec) => {
+            command.args([
+                "-protocol_whitelist",
+                "pipe",
+                "-f",
+                "image2pipe",
+                "-c:v",
+                *codec,
+                "-i",
+                "pipe:0",
+            ]);
+        }
+        DecodeInput::Embedded(path, stream) => {
+            command
+                .args(crate::media::input::ARGUMENTS)
+                .arg("-i")
+                .arg(path)
+                .arg("-map")
+                .arg(format!("0:{stream}"));
+        }
+    }
+    command.args([
+        "-map_metadata",
+        "-1",
+        "-frames:v",
+        "1",
+        "-vf",
+        &format!("scale=w='min({max_width},iw)':h='min(768,ih)':force_original_aspect_ratio=decrease,setsar=1"),
+        "-threads",
+        "2",
+        "-c:v",
+        "mjpeg",
+        "-q:v",
+        "3",
+        "-f",
+        "mpjpeg",
+        "pipe:1",
+    ]);
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut stdin = child.stdin.take().context("Artwork input unavailable")?;
+    let stdout = child.stdout.take().context("Artwork output unavailable")?;
+    let bytes = tokio::time::timeout(Duration::from_secs(20), async {
+        let write = async {
+            if let DecodeInput::Image(bytes, _) = &input {
+                stdin.write_all(bytes).await?;
+            }
+            stdin.shutdown().await?;
+            drop(stdin);
+            Ok::<_, anyhow::Error>(())
+        };
+        let (_, bytes) = tokio::try_join!(write, read_frame(stdout))?;
+        child.start_kill()?;
+        child.wait().await?;
+        Ok::<_, anyhow::Error>(bytes)
+    })
+    .await??;
+    let (codec, width, height) = image_header(&bytes)?;
+    ensure!(
+        codec == "mjpeg"
+            && (1..=u64::from(max_width)).contains(&width)
+            && (1..=768).contains(&height),
+        "Artwork output invalid"
+    );
+    Ok(Rendered {
+        bytes,
+        width: width as i32,
+        height: height as i32,
+    })
+}
+
+async fn read_frame(input: impl AsyncRead + Unpin) -> Result<Vec<u8>> {
+    let mut reader = BufReader::new(input);
+    let mut header = Vec::new();
+    while !header.ends_with(b"\r\n\r\n") {
+        ensure!(header.len() < 256, "Artwork frame header exceeds limits");
+        header.push(reader.read_u8().await?);
+    }
+    let header = std::str::from_utf8(&header)?;
+    let length: usize = header
+        .strip_prefix("--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: ")
+        .and_then(|value| value.strip_suffix("\r\n\r\n"))
+        .context("Artwork frame header invalid")?
+        .parse()?;
+    ensure!(
+        (4..=OUTPUT_LIMIT as usize).contains(&length),
+        "Artwork output exceeds limits"
+    );
+    let mut bytes = vec![0; length];
+    reader.read_exact(&mut bytes).await?;
+    ensure!(
+        bytes.starts_with(&[0xff, 0xd8]) && bytes.ends_with(&[0xff, 0xd9]),
+        "Artwork frame incomplete"
+    );
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn frame_read_finishes_without_waiting_for_video_end() {
+        let (mut writer, reader) = tokio::io::duplex(128);
+        writer
+            .write_all(b"--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: 4\r\n\r\n\xff\xd8\xff\xd9")
+            .await
+            .unwrap();
+        let bytes = tokio::time::timeout(Duration::from_secs(1), read_frame(reader))
+            .await
+            .expect("The video input can remain open after the image is complete")
+            .unwrap();
+        assert_eq!(bytes, [0xff, 0xd8, 0xff, 0xd9]);
+    }
+
+    #[tokio::test]
+    async fn frame_read_rejects_unbounded_and_incomplete_output() {
+        for bytes in [
+            b"--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: 524289\r\n\r\n".as_slice(),
+            b"--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: 4\r\n\r\n\xff\xd8",
+            b"--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: 4\r\n\r\nxxxx",
+            &[b'x'; 257],
+        ] {
+            assert!(read_frame(bytes).await.is_err());
+        }
+    }
+}

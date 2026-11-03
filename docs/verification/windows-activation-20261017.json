@@ -1,0 +1,140 @@
+{
+  "recordedAt": "2026-10-17T13:33:03.945Z",
+  "fullProductComplete": false,
+  "scope": "Windows activation URL dispatch, consent progress/profile locking and device-list refresh",
+  "dependencies": {
+    "opener": "2.7.2",
+    "open": "5.4.4"
+  },
+  "sourceFiles": {
+    "apps/windows/src-tauri/src/activation.rs": "88e96578deecff500df5ae9533fa0ac059fb5e398044194a1efc0f48101edac0",
+    "apps/windows/src-tauri/src/main.rs": "5320b0553f40e2d0783f9862a4d1aa0df814316cfa4e9657e001f34e8830ccfe",
+    "apps/windows/src-tauri/src/credentials.rs": "791fbb0d5a7ec08a6ce5a1062660deccd9ffbf74144e707a4458f16bcb3e420b",
+    "apps/windows/src-tauri/Cargo.toml": "055bcddefbaeeca39caf502e40252d88a4915167ef753a7c56a8926cfc0de38b",
+    "apps/windows/src-tauri/Cargo.lock": "de1bed3c586d72b69b8eeb2438c0e996e62f27290db04b856354730fad419f96",
+    "apps/windows/src-tauri/tauri.conf.json": "d426ac59a94cc9e45444073a6d825c0435c931a676fce542ee56783d692d10cc",
+    "apps/windows/src-tauri/capabilities/main.json": "27d91c12b8885c44c818e76c64723b1cc8c71c37267f19e90c4afc77a5b99008",
+    "apps/windows/src-tauri/permissions/activation.toml": "a8efc63041ede4e89243fd61ca654d9879c3e6fad43ee40849ed24380af72136",
+    "apps/web/src/App.tsx": "bc1c59935819881ac46071e7662306bd04055783a5a202542f1fea8c236ed7b2",
+    "apps/web/src/DeviceApproval.tsx": "045d547d6810450928c31735224580d646875cd8325efc0e0a8432288c13c4a4",
+    "apps/web/src/Activation.tsx": "b6c79cd614c5db607fa158f2f4733801b0274fba1a3f8aad9add359d398527af",
+    "apps/web/src/Settings.tsx": "98729a711a07573c398cdc52b0da3ed16316f1ccdf44c497649433b30a2d5f04",
+    "apps/web/src/ServerChooser.tsx": "0a9092a728246ba7abfe1fbef48baa85accde51b11eb817d14f73298bf557d61",
+    "apps/web/src/style.css": "2b91ccebdfa515d27a791dd83b818641c31f585c24ce17cd940093d5e41c2374",
+    "tests/e2e/device-activation.spec.ts": "458bd7b744f7a1c1f971e9870264e65df744c49e125f33fdc97dfe8b3d46843f",
+    "tests/e2e/server-connection.spec.ts": "6db598fa15a7db206045be825562c0cb109135385f9a84a41000098971acf78f",
+    "tests/e2e/workflows.spec.ts": "6dbcbbc94aad7e246bfde1b9658ba2684b3e652fe0c733ec13279f7da378a368",
+    "tests/windows/accessibility.mjs": "3aa22c44f2d0ab32c64fd738930960d70794b2c93202ed2e7ffe315d96b89f74",
+    "tests/windows/accessibility.ps1": "4bebed1c771a430a9c6261e15f5931bfb76fdfde459fc20d957e6f0ae9611459"
+  },
+  "artifacts": {
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": {
+      "sha256": "218f1a85733b60791cbe613af4282b14f75eebc120934ff81b938e77e89414c0",
+      "archive": "test-results/qualification/windows-activation-20261017/foxytail-windows.exe"
+    },
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+      "sha256": "97c51425c872a8ddf100c441adda8c8f603105033536c410f0cbcae655fc905c",
+      "archive": "test-results/qualification/windows-activation-20261017/Foxytail_0.1.0_x64-setup.exe"
+    },
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+      "sha256": "ce6ec6c77bbd0f104ebdfa74f88b02f4a46f07fa42a0fc429a3ef3fdc41e2ad7",
+      "archive": "test-results/qualification/windows-activation-20261017/Foxytail_0.1.0_x64_en-US.msi"
+    }
+  },
+  "rust": {
+    "cases": 11,
+    "actualCredentialManagerCases": 2,
+    "activationBoundaryCases": 2,
+    "clippyWarningsDenied": true
+  },
+  "browser": {
+    "casesTogether": 20,
+    "additionalCases": 3,
+    "distinctCases": 23,
+    "bridgeIsSimulated": true,
+    "actualServerConsentAndRevocation": true,
+    "widths": [
+      390,
+      1280
+    ]
+  },
+  "windows": {
+    "actualUiChecks": 4,
+    "record": {
+      "failures": [],
+      "origin": "https://127.0.0.1:18516",
+      "userTrustRestored": true,
+      "certificateThumbprint": "B85004F66C2E29BDCE67FBE8F156DF2F0AD41281",
+      "userTrustAlreadyPresent": false,
+      "executableSha256": "218f1a85733b60791cbe613af4282b14f75eebc120934ff81b938e77e89414c0",
+      "serverId": "39d91390-334c-48fd-9c51-0ea2f8118f2e",
+      "processId": 15200,
+      "checks": [
+        "packaged startup with an isolated empty profile",
+        "native accessible input and invalid-address recovery",
+        "untrusted HTTPS certificate is rejected before pairing or credential storage",
+        "certificate rejection retains an editable connection form"
+      ],
+      "certificateRejected": true
+    },
+    "serverVerification": {
+      "schema": "e2e_86c32a726c3ccac3",
+      "phases": [
+        "certificate-rejected"
+      ],
+      "executableSha256": "218f1a85733b60791cbe613af4282b14f75eebc120934ff81b938e77e89414c0",
+      "realPostgreSqlAndRedis": true,
+      "trustedHttps": true,
+      "clientCertificateRejected": true,
+      "hostApprovalAdministration": false,
+      "qualifiesInstallerOrPlayback": false
+    }
+  },
+  "resources": {
+    "readOnlyDatabase": true,
+    "resources": [
+      {
+        "name": "open-5.4.4-LICENSE.md.txt",
+        "bytes": 1115,
+        "sourceSha256": "e63690624d604aa626c3c62b6ead1a9f4a916d2260ac8132022acbafe2556045"
+      },
+      {
+        "name": "tauri-plugin-opener-2.7.2-LICENSE.spdx.txt",
+        "bytes": 888,
+        "sourceSha256": "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
+      },
+      {
+        "name": "tauri-plugin-opener-2.7.2-LICENSE_APACHE-2.0.txt",
+        "bytes": 10173,
+        "sourceSha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9"
+      },
+      {
+        "name": "tauri-plugin-opener-2.7.2-LICENSE_MIT.txt",
+        "bytes": 1089,
+        "sourceSha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
+      }
+    ],
+    "installerSha256": "ce6ec6c77bbd0f104ebdfa74f88b02f4a46f07fa42a0fc429a3ef3fdc41e2ad7",
+    "recordedAt": "2026-10-17T13:31:17.4304695Z",
+    "embeddedBytesExtracted": false,
+    "installerExecuted": false
+  },
+  "container": {
+    "imageId": "sha256:704dccb9bdea3ed334c8e1403d000b09324dcb1f072e5639d391e0ee72f3e856",
+    "trustedTls": true,
+    "uid": 101,
+    "readOnlyRoot": true,
+    "indexSha256": "ef4809c4d056578861e59a20a1db676bcd88a180ce383faa52fa2c453f229358",
+    "assets": {
+      "/assets/index-D7TrSauY.js": "66763289b9cb6d534fe8d1c2304be6a0711fdaae3cb216da9e7308d8a3ed6d21",
+      "/assets/index-BcKZwfk0.css": "f7f258baf0b676334426b69b1a83b72a591f2dfb6ca0dfc7a394fd9bf36bc127"
+    },
+    "securityHeaders": true
+  },
+  "limitations": [
+    "OS default-browser dispatch itself remains unverified; browser checks exercise the native bridge contract",
+    "Positive authenticated Windows GUI remains unqualified on this host",
+    "Installer table/resources inspected read-only; installers not executed or signed",
+    "Remaining README/docs features and physical/hardware/release gates remain unfinished"
+  ]
+}

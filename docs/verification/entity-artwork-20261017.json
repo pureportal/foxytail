@@ -1,0 +1,182 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T03:07:18.663Z",
+  "status": "partial",
+  "scope": "Canonical local movie, television/anime, album, artist and item artwork with scalable private cache delivery",
+  "sourceTreeSha256": "fe09cef8b027927f5baba5c0d8e935b87b72b6b2d0c6228b3512363d2e14d069",
+  "runtimeSourceFiles": 741,
+  "archivedSource": "test-results/qualification/entity-artwork-20261017/source",
+  "appliedMigrationsWithMatchingChecksums": 41,
+  "suppliedDevelopmentServices": true,
+  "rust": {
+    "unitPassed": 63,
+    "realServiceIntegrationsPassed": 2,
+    "skipped": 0,
+    "logs": [
+      "test-results/qualification/entity-artwork-20261017/rust-final.log",
+      "test-results/qualification/entity-artwork-20261017/track-recovery.log"
+    ],
+    "coverage": [
+      "Distinct movie and anchored series posters",
+      "Explicit unambiguous artist portraits without album substitution",
+      "Tagged embedded front-cover preference",
+      "Media probe/file-revision race rejection",
+      "Track and playlist item references",
+      "Grant revocation and protected lock/unlock",
+      "Removed and ambiguous portraits",
+      "Cache recovery, accounting, scoped maintenance and original-file preservation"
+    ],
+    "earlierFailure": "The expanded track assertion initially addressed MusicTrack instead of MusicTrack.item; the corrected assertion passes in the recovery log."
+  },
+  "shared": {
+    "passed": 133,
+    "dependencyRegressionPassed": 1,
+    "skipped": 0
+  },
+  "browser": {
+    "passed": 66,
+    "skipped": 0,
+    "retries": 0,
+    "commandExitCode": 0,
+    "schema": "e2e_d3e69ca0dec11208",
+    "serverSha256": "4538dc16928c9e01b897f1c39d649efce9745bd20fc46df0d1b824aa8c2b41ad",
+    "sabVersion": "5.1.3",
+    "nntpSourceSha256": "9553fe9ecc995ec8751bb7cd27b999a33fa9730ad8965ac30c631efe157122f2",
+    "log": "test-results/qualification/entity-artwork-20261017/browser-full.log",
+    "focusedPassed": 3,
+    "visualsReviewed": [
+      "movie-artwork.png",
+      "album-artwork-mobile.png"
+    ]
+  },
+  "native": {
+    "debugBuildsPassed": true,
+    "artifacts": {
+      "phone": {
+        "sha256": "389334efd3030663c68830b6f71034312faa39c9efe42e1778d368cfd9abf870",
+        "bytes": 80256617
+      },
+      "tv": {
+        "sha256": "0e0856f7e342b6f9785df8cd87ef646aff7d8374b4da805d98d2c661abb42e94",
+        "bytes": 80260738
+      }
+    },
+    "installedArtworkQualification": false
+  },
+  "windows": {
+    "debugBuildPassed": true,
+    "sha256": "fda9d6f425c5df4ea0402c51dc6ef5cad64fc9beac5186c1a847ed075615b502",
+    "installedQualification": false
+  },
+  "typesLintAndApiContractsPassed": true,
+  "remaining": [
+    "Provider artwork, attribution and configurable source selection",
+    "Installed native artwork/cache and Windows composition qualification",
+    "Large artwork cache and sustained-load performance targets",
+    "Remaining product domains, offline support, hardware/HDR/device matrix, signing and release execution"
+  ],
+  "container": {
+    "image": "sha256:036725a387056b1027442ec8b5e10c1c20b7fa3a26f311b6251d7469085c370d",
+    "productionSmokePassed": true,
+    "artworkSmokePassed": true,
+    "suppliedPostgresAndRedis": true,
+    "trustedTls": true,
+    "artworkScope": [
+      "Real JPEG and PNG sidecars for item/movie/series/release/artist",
+      "Distinct series/episode and artist/album assets",
+      "512-by-768 normalized JPEG and byte bounds",
+      "Private no-store delivery and anonymous denial",
+      "Read-only API artwork mount and writable worker artwork mount",
+      "Database byte accounting and preservation of originals"
+    ],
+    "embeddedArtworkLinuxQualification": false,
+    "checks": {
+      "production": {
+        "path": "test-results/qualification/entity-artwork-20261017/container-cache-e9c8277eae88c5c3.json",
+        "checks": {
+          "imageId": "sha256:036725a387056b1027442ec8b5e10c1c20b7fa3a26f311b6251d7469085c370d",
+          "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+          "trustedTls": true,
+          "apiCacheReadOnly": true,
+          "mediaReadOnly": true,
+          "sharedAudio": true,
+          "videoRemux": true,
+          "headAndRange": true,
+          "currentPipelineAndEncoder": true,
+          "indirectInputsRejected": true,
+          "changedCacheRepair": true,
+          "encoderPolicyMismatchRejected": true,
+          "activeEvictionProtection": true,
+          "inactiveOutputRemoved": true,
+          "originalsPreserved": true,
+          "privateDiagnostics": true,
+          "backgroundMetadataPreview": true,
+          "backgroundMetadataRefresh": true,
+          "metadataCancellation": true,
+          "encryptedDownloadQueue": true,
+          "offlineDownloadQueue": true,
+          "queuedDownloadCancellation": true,
+          "queuedDownloadExpiry": true,
+          "permissionVersionChanges": true,
+          "staleCookieScopeRejected": true,
+          "cancelledMediaAfterGrantRemoval": true,
+          "sessionTokenRetainedAfterGrantRemoval": true
+        }
+      },
+      "artwork": {
+        "path": "test-results/qualification/entity-artwork-20261017/container-artwork-8b6edec7e26d6ba9.json",
+        "checks": {
+          "image": "sha256:036725a387056b1027442ec8b5e10c1c20b7fa3a26f311b6251d7469085c370d",
+          "schema": "cache_smoke_8b6edec7e26d6ba9",
+          "trustedTls": true,
+          "resourceKinds": [
+            "item",
+            "movie",
+            "series",
+            "release",
+            "artist"
+          ],
+          "jpegAndPngSources": true,
+          "apiArtworkReadOnly": true,
+          "workerArtworkWritable": true,
+          "boundedNormalizedJpeg": true,
+          "privateNoStore": true,
+          "anonymousDenied": true,
+          "distinctSeriesAndArtistArtwork": true,
+          "accountingMatches": true,
+          "originalsPreserved": true
+        }
+      }
+    },
+    "harnessSources": {
+      "tests/containers/artwork.mjs": "70e73ee8a880aa8faf14a3d1af4f9a0510fe447300ca86a2fdcaee060be008ea",
+      "tests/containers/cache-fixture.mjs": "8fdbdda82a574e32946fa5a516d1bf4f7bd6af0e88a82762f2fcc1348f0dfe28",
+      "package.json": "8c64ed601b6fbb1b4448ae6e70ce7e1c5473870f9253e7e7df41db7691e49553",
+      ".github/workflows/checks.yml": "d56d08403042b77d3aa80dce4049f4b957ede7c14989d55742c654b1031821aa",
+      "deploy/Dockerfile.server": "a33a8dcd8880b48de0d720c3880c9c28e0e2bf3398e220f59a01d864d63f690e"
+    },
+    "combinedQualificationSourceTreeSha256": "5c1ffe6068ced19acb55656edaa890ae3f070b0ea8d0f20fabb71e55686ad39d",
+    "combinedQualificationSourceFiles": 742,
+    "documentationSources": {
+      "tests/containers/README.md": "6361822fb1de2a90055b405a21277b8842e173cd55d9736dcdf4e0d5d23a7967"
+    },
+    "web": {
+      "imageId": "sha256:2c62203386a460ec271a5d33f2061afcd0489499e3907a0db6ce69973888c17d",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "802c834fef07c47fe66f29a8877aa7a0d5cdf0769107b358e3ccf7c0e1b058af",
+      "assets": {
+        "/assets/index-C4z4nRxu.js": "6557422b21dfcb625f77bb0b04e3dcd234f76b1c7dd3a5f75aa5c6022a7a465b",
+        "/assets/index-rbZ9Z8yY.css": "3803b8f47e9071516a6c98c6789c7e2ab092c512ff8435fe05b7f3b694545daa"
+      },
+      "securityHeaders": true
+    },
+    "earlierArtworkFailure": {
+      "image": "sha256:a585d85f5b57cf6750cecaf9801a4f080d9eb8b91434a7f9f7ba605aa8f8b3ab",
+      "reason": "The production FFmpeg build omitted PNG support because its build stage lacked zlib development files.",
+      "recovery": "Declare zlib build/runtime dependencies and rerun both production checks against the rebuilt image.",
+      "archive": "test-results/qualification/entity-artwork-20261017/linux-png-failure"
+    }
+  }
+}

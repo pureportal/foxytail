@@ -1,0 +1,183 @@
+import { useId, useState } from "react";
+import type { Api } from "@foxytail/sdk";
+import type { Item } from "@foxytail/contracts";
+import { ArtworkImage } from "./ArtworkImage";
+import { Icon } from "./Icon";
+import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
+import "./catalog-card.css";
+
+export function CatalogCard({
+  api,
+  item,
+  admin,
+  onPlay,
+  onOpenSeries,
+  onEdit,
+  onChanged,
+  run,
+  manage,
+}: {
+  api: Api;
+  item: Item;
+  admin: boolean;
+  onPlay: () => void;
+  onOpenSeries?: () => void;
+  onEdit: () => void;
+  onChanged: () => Promise<void>;
+  run: (work: () => Promise<void>) => Promise<void>;
+  manage: (page: string) => void;
+}) {
+  const title = useId();
+  const displayTitle =
+    onOpenSeries && typeof item.metadata.series_title === "string"
+      ? item.metadata.series_title
+      : item.title;
+  const [pending, setPending] = useState<{ kind: "favorite" | "watched"; value: boolean } | null>(
+    null,
+  );
+  const favorite = pending?.kind === "favorite" ? pending.value : item.favorite === true;
+  const watched = pending?.kind === "watched" ? pending.value : item.watched === true;
+  const completion = item.kind === "music" ? "Played" : "Watched";
+  const year = typeof item.metadata.year === "number" ? item.metadata.year : null;
+  const genre = Array.isArray(item.metadata.genres)
+    ? item.metadata.genres.find((value) => typeof value === "string")
+    : null;
+  async function change(kind: "favorite" | "watched", value: boolean) {
+    if (pending !== null) return;
+    setPending({ kind, value });
+    try {
+      await run(async () => {
+        if (kind === "favorite") {
+          await api.request(`/api/v1/items/${item.id}/favorite`, value ? "PUT" : "DELETE");
+        } else {
+          await api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched: value });
+        }
+        await onChanged();
+      });
+    } finally {
+      setPending(null);
+    }
+  }
+  const context = useContextMenu(`${displayTitle} actions`, (): MenuAction[] => [
+    onOpenSeries
+      ? { label: "Episodes", icon: "series", onSelect: onOpenSeries }
+      : {
+          label: item.position && !watched ? "Resume" : "Play",
+          icon: "play",
+          disabled: item.available === false,
+          onSelect: onPlay,
+        },
+    ...(onOpenSeries
+      ? []
+      : ([
+          {
+            label: favorite ? "Remove from favorites" : "Add to favorites",
+            icon: "favorite",
+            onSelect: () => void change("favorite", !favorite),
+          },
+          {
+            label: watched
+              ? `Mark as not ${completion.toLowerCase()}`
+              : `Mark as ${completion.toLowerCase()}`,
+            icon: "check",
+            onSelect: () => void change("watched", !watched),
+          },
+        ] satisfies MenuAction[])),
+    ...(admin
+      ? ([
+          "separator",
+          { label: "Edit metadata", icon: "edit", onSelect: onEdit },
+          {
+            label: "Scan library",
+            icon: "refresh",
+            onSelect: () =>
+              void run(async () => {
+                await api.request(`/api/v1/libraries/${item.library_id}/scan`, "POST");
+              }),
+          },
+          { label: "Library settings", icon: "library", onSelect: () => manage("libraries") },
+        ] satisfies MenuAction[])
+      : []),
+  ]);
+  return (
+    <article className="catalog-card" aria-labelledby={title} data-item-id={item.id}>
+      <div className="catalog-card-art" data-square={item.kind === "music" || undefined}>
+        <button
+          className="catalog-card-play"
+          disabled={!onOpenSeries && item.available === false}
+          onClick={onOpenSeries ?? onPlay}
+          {...context.triggerProps}
+        >
+          <span className="catalog-card-missing" aria-hidden="true">
+            <Icon
+              name={
+                item.kind === "music"
+                  ? "music"
+                  : ["series", "anime"].includes(item.kind)
+                    ? "series"
+                    : "movies"
+              }
+            />
+          </span>
+          {item.artwork && (
+            <ArtworkImage api={api} artwork={item.artwork} square={item.kind === "music"} />
+          )}
+          <span className="catalog-card-play-label">
+            <Icon name={onOpenSeries ? "series" : "play"} filled={!onOpenSeries} />
+            {onOpenSeries
+              ? "Episodes"
+              : item.available === false
+                ? "Not on disk"
+                : item.position && !watched
+                  ? "Resume"
+                  : "Play"}
+          </span>
+        </button>
+        {!onOpenSeries && (
+          <div className="catalog-card-actions">
+            <button
+              className="catalog-card-favorite"
+              aria-disabled={pending !== null}
+              data-selected={favorite || undefined}
+              aria-pressed={favorite}
+              aria-label={`${favorite ? "Remove" : "Add"} ${item.title} ${favorite ? "from" : "to"} favorites`}
+              onClick={() => void change("favorite", !favorite)}
+            >
+              <Icon name="favorite" filled={favorite} />
+            </button>
+            <label className="catalog-card-watched" title={completion}>
+              <input
+                type="checkbox"
+                checked={watched}
+                aria-disabled={pending !== null}
+                aria-label={`${item.title} ${completion.toLowerCase()}`}
+                onChange={(event) => void change("watched", event.target.checked)}
+              />
+              <Icon name="check" />
+            </label>
+            {admin && (
+              <button className="catalog-card-editor" aria-label="Edit metadata" onClick={onEdit}>
+                <Icon name="edit" />
+              </button>
+            )}
+          </div>
+        )}
+        <MoreButton label={`More for ${displayTitle}`} onOpen={context.openFrom} />
+        {!onOpenSeries && Boolean(item.position) && (
+          <progress
+            aria-label={`${item.title} playback progress`}
+            value={item.position ?? 0}
+            max={item.duration || 1}
+          />
+        )}
+      </div>
+      <div className="catalog-card-content">
+        <h2 id={title}>{displayTitle}</h2>
+        {(year || genre) && (
+          <p className="catalog-card-meta">{[year, genre].filter(Boolean).join(" · ")}</p>
+        )}
+      </div>
+      {context.menu}
+    </article>
+  );
+}

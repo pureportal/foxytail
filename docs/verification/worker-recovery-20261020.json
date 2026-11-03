@@ -1,0 +1,171 @@
+{
+  "recordedAt": "2026-10-20T06:27:40.225Z",
+  "scope": "Worker control-query deadlines and playback artifact generation fencing",
+  "wholeSpecificationComplete": false,
+  "behavior": [
+    "Only the current artifact generation may publish output or mark its generation failed.",
+    "Worker dispatcher claim, lease, heartbeat and completion queries have bounded control deadlines and use a detached connection with database lock and statement limits.",
+    "Expired-job recovery skips locked rows and processes bounded batches."
+  ],
+  "sources": {
+    "crates/server/src/jobs/worker.rs": "a341eea69813eaddb359b4141d06dbf42accc569a28c65301ffdeaa99f0ab81b",
+    "crates/server/src/playback/cache/generation.rs": "2fa50b1b78625860164616f57c1bd33d97e63b46b424dfb719ac5131db67fb2f",
+    "crates/server/src/playback/cache/mod.rs": "7aa1b49ab1acf5ce9b02e8654c320900638f2f62c7bdf124a79ae6993fdeacd5",
+    "crates/server/tests/worker_control.rs": "1421f684cc3bd32baf1efbf46a9d963b4e744467968e9b764a2925ddcfbfaf16",
+    "crates/server/tests/playback_generation.rs": "2345794c0fcec3df261fa2ab70cfbf8b7896057e3aa9fe5ce7299905c096d6f5",
+    "crates/server/tests/support/locks.rs": "5a560abec81f7363e0c67dae7c447c95172b8cd4dd6d5f3e7c9d0b6fbcfe50d1",
+    "tests/containers/worker-recovery.mjs": "86e4c9a92f1737380c98fbc582ad5159b57c7d9c744b7fdde7959c9addf7308f"
+  },
+  "verification": {
+    "livePostgresRedis": {
+      "distinctCasesPassed": 23,
+      "selectedCasesIgnored": 0,
+      "commands": [
+        {
+          "artifact": ".tools/worker-recovery-core.log",
+          "passed": 4,
+          "failed": 0,
+          "scope": [
+            "cache storage and reuse",
+            "superseded generation publication and failure",
+            "blocked dispatcher queries and expired job recovery"
+          ]
+        },
+        {
+          "artifact": ".tools/worker-domain-regressions.log",
+          "passed": 17,
+          "failed": 0,
+          "scope": [
+            "download submissions",
+            "metadata operations"
+          ]
+        },
+        {
+          "artifact": ".tools/worker-recovery-before-task-cleanup.log",
+          "passedCasesReused": 2,
+          "commandPassed": false,
+          "scope": "Job rescheduling cases passed; a separate test cleanup double-polled a completed task. Its correction and strengthened generation test pass in the final core command."
+        }
+      ]
+    },
+    "static": {
+      "rustFormatting": true,
+      "clippyWarningsDenied": true,
+      "artifact": ".tools/worker-recovery-clippy.log",
+      "containerScriptLintAndFormatting": true,
+      "workflowActionlint": true
+    },
+    "linux": {
+      "images": [
+        {
+          "kind": "server",
+          "tag": "foxytail-server:worker-recovery-20261020",
+          "image": "sha256:8d5e7be8bea6b7785668b909c59aed76240468415cac6fd8f22afc585d9f06c1"
+        },
+        {
+          "kind": "web",
+          "tag": "foxytail-web:credentials-20261020",
+          "image": "sha256:2d6c1db6bee028acc17e85251e090ab1d6743be14ce77756025d277efb2f3868"
+        }
+      ],
+      "worker": {
+        "recordedAt": "2026-10-20T06:26:06.684Z",
+        "image": "sha256:8d5e7be8bea6b7785668b909c59aed76240468415cac6fd8f22afc585d9f06c1",
+        "generations": [
+          {
+            "mode": "remux",
+            "artifactId": "a2638eb2-6586-487d-b596-2fba8327459a",
+            "previousGeneration": "9b6e0d4c-a1c1-44b0-9800-e53e8341c41d",
+            "replacementGeneration": "bb94c485-b141-4c2f-92ca-5dd60f32f603",
+            "publicationReachedBeforeSupersession": true,
+            "replacementPreserved": true,
+            "originalSha256": "bd9fc6b31a77826b9e3a3a9b1691ea0d8e99fdc6e8408beeb333e0479689b97d"
+          },
+          {
+            "mode": "audio-transcode",
+            "artifactId": "e1291695-4813-4013-9cf4-922281fc3fc0",
+            "previousGeneration": "dd1fa4d1-6afe-46dd-b643-3fa693026ff1",
+            "replacementGeneration": "6fa78b3d-0c86-4b16-bb27-0d761d00ec3a",
+            "publicationReachedBeforeSupersession": true,
+            "replacementPreserved": true,
+            "originalSha256": "365ddb446f015daa537688bfee2aa3d296bd71034ffefea47279f98822660e3c"
+          }
+        ],
+        "control": [
+          {
+            "lane": "Playback",
+            "blockedControlObserved": true,
+            "capacityReleasedWhileTableLocked": true,
+            "workerStillRunning": true
+          },
+          {
+            "lane": "Background",
+            "blockedControlObserved": true,
+            "capacityReleasedWhileTableLocked": true,
+            "workerStillRunning": true
+          }
+        ],
+        "realFfmpeg": true,
+        "certificateVerificationUnchanged": true,
+        "qualifiesHardwareOrGlobalVramAccounting": false
+      },
+      "compose": {
+        "recordedAt": "2026-10-20T06:25:18.936Z",
+        "distribution": "Foxytail-Credentials-20261020-eb0029f7",
+        "project": "foxytail-credential-runtime-499a79eafa6e0ca3",
+        "root": "/var/lib/foxytail-credentials-eb0029f7/runtime-499a79eafa6e0ca3",
+        "migration": 59,
+        "privileges": {
+          "credential_write": true,
+          "migration_write": false,
+          "installation_write": false,
+          "migrator_member": false
+        },
+        "trustedTls": true,
+        "productionWebAssets": true,
+        "actualComposeBootstrap": true,
+        "nonRoot": true,
+        "separateArtworkPermissions": true,
+        "applicationRoleCredentialRotation": true,
+        "credentialRegression": true,
+        "signedOrHardwareQualified": false
+      },
+      "ownerExitCode": 0,
+      "ownedFixtureCleanupCompleted": true,
+      "ownedDaemonStopped": true,
+      "imageMigration": 59,
+      "currentMusicEditingNotIncluded": true
+    },
+    "initialFailures": [
+      {
+        "artifact": "test-results/playback-generation-initial.json",
+        "reproduced": "A superseded generation inserted its old assets into a replacement generation."
+      },
+      {
+        "artifact": "test-results/worker-control-initial.json",
+        "reproduced": "A blocked dispatcher query retained lane capacity beyond the test deadline."
+      },
+      {
+        "artifact": ".tools/worker-recovery-before-task-cleanup.log",
+        "cause": "Test cleanup polled an already-completed task; corrected before the final passing core run."
+      }
+    ],
+    "cleanup": {
+      "failedTestSchema": {
+        "recordedAt": "2026-10-20T05:40:46.006Z",
+        "schema": "test_cce5cedbab9646c7be84637c9b49ab88",
+        "removed": true,
+        "matchedRecordedFixtureJobs": true,
+        "noAccountsOrLibraries": true
+      },
+      "otherWorkspaceResourcesUntouched": true
+    }
+  },
+  "limitations": [
+    "No new browser or installed-client qualification is claimed for these backend changes.",
+    "Production Linux FFmpeg exercised remux and AAC conversion; no new hardware video encoder qualification.",
+    "Global multi-worker fairness, VRAM budgets, long-running media-query cancellation and reference throughput remain unfinished or unmeasured.",
+    "The five-second recovery-maintenance deadline has not been qualified against a large backlog.",
+    "Music editing is a separate subsequent increment; this image and its migrations precede it."
+  ]
+}

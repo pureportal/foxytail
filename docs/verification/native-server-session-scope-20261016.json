@@ -1,0 +1,161 @@
+{
+  "recordedAt": "2026-10-16T15:49:37.713Z",
+  "status": "verified_increment",
+  "scope": "Native saved-server and session-policy boundary qualification before the separate release-review form fix",
+  "sourceTreeSha256": "97eaf2cdb7b56474174e2af62d764e9d809e64b3c1e207f6f2d93e106263f0d7",
+  "sourceFiles": 561,
+  "archivedSource": "test-results/qualification/native-server-session-scope-20261016/source",
+  "verified": {
+    "javascriptBehaviorTests": 115,
+    "dependencyRegressions": 1,
+    "playwrightWorkflows": 46,
+    "androidLocalAndLivePerFlavor": 54,
+    "installedServerCases": {
+      "recordedAt": "2026-10-16T15:38:01.238Z",
+      "schema": "e2e_638fb3b2583ec33d",
+      "secondarySchema": "e2e_374fd535810c6e05",
+      "primaryId": "734edf86-6171-4230-b6bf-8d6765d05328",
+      "secondaryId": "6d6dc3ba-ad32-4ecd-85c4-170f2e5be86a",
+      "trustedTls": true,
+      "originIsolatedCredentials": true,
+      "actualCertificateHostnameRejection": true,
+      "administrationConsent": false,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "7f247b5fccab500cc67bcfdd73f7a23716c10fd4b269396bc87faadde618b837",
+        "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "29798c914cc310fb425c9a3e15b7ee59f462d2eb551a38ed18fe5b512aebf08f",
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "5581f9e30d58aeab3ce84ffabc531d1c642d3ec5a414bc653dcd362f22091fd5",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "af9fe2d54a9eadfcfc3daaf6edb8d9e417148e92903391ae3bc3420045337478"
+      },
+      "results": [
+        {
+          "flavor": "phone",
+          "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+          "elapsedMillis": 63810
+        },
+        {
+          "flavor": "phone",
+          "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+          "elapsedMillis": 21444
+        },
+        {
+          "flavor": "phone",
+          "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+          "elapsedMillis": 38606
+        },
+        {
+          "flavor": "phone",
+          "method": "corruptSavedAddressesRequireAnExplicitReset",
+          "elapsedMillis": 14363
+        },
+        {
+          "flavor": "tv",
+          "method": "pairedAddressesAndIdentitiesKeepTheirCredentialsSeparated",
+          "elapsedMillis": 49416
+        },
+        {
+          "flavor": "tv",
+          "method": "anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain",
+          "elapsedMillis": 17825
+        },
+        {
+          "flavor": "tv",
+          "method": "forgettingOneServerRemovesItsAddressesWithoutRemovingAnotherServer",
+          "elapsedMillis": 27516
+        },
+        {
+          "flavor": "tv",
+          "method": "corruptSavedAddressesRequireAnExplicitReset",
+          "elapsedMillis": 12006
+        }
+      ],
+      "qualifiesTvRemoteInput": false,
+      "qualifiesPhysicalNetworkMatrix": false
+    },
+    "installedSessionCases": {
+      "recordedAt": "2026-10-16T15:42:40.170Z",
+      "schema": "e2e_891f99529d7922b7",
+      "serial": "emulator-5584",
+      "trustedTls": true,
+      "administrationConsent": false,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "7f247b5fccab500cc67bcfdd73f7a23716c10fd4b269396bc87faadde618b837",
+        "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "29798c914cc310fb425c9a3e15b7ee59f462d2eb551a38ed18fe5b512aebf08f",
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "5581f9e30d58aeab3ce84ffabc531d1c642d3ec5a414bc653dcd362f22091fd5",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "af9fe2d54a9eadfcfc3daaf6edb8d9e417148e92903391ae3bc3420045337478"
+      },
+      "results": [
+        {
+          "flavor": "phone",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 31567
+        },
+        {
+          "flavor": "phone",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 31783
+        },
+        {
+          "flavor": "phone",
+          "method": "pinResetClearsAnIdleProtectedViewWithoutServerRevocation",
+          "actualServerRevocation": false,
+          "actualPinReset": true,
+          "elapsedMillis": 49759
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 46473
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "actualPinReset": false,
+          "elapsedMillis": 31206
+        },
+        {
+          "flavor": "tv",
+          "method": "pinResetClearsAnIdleProtectedViewWithoutServerRevocation",
+          "actualServerRevocation": false,
+          "actualPinReset": true,
+          "elapsedMillis": 46770
+        }
+      ],
+      "qualifiesPhysicalPlayback": false,
+      "qualifiesTvRemoteInput": false
+    },
+    "androidPackageBuilds": true,
+    "androidReleaseLint": true,
+    "windowsUnsignedInstallers": true,
+    "webContainer": {
+      "imageId": "sha256:6bb92eb3f667a371a3f40b12a659cf7b3ca52e1c09f3b75d9972119447c0d0a5",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "67baec57b30caf18b0c6c8e8a68c110846d3d3d05f40a3bc72dcf293405d223e",
+      "assets": {
+        "/assets/index-Bf4ZXKV1.js": "f1d6e00c6c4d74fc5435e96a9652057783e081f972c2d59d2d349faaee2890fd",
+        "/assets/index-B1oPNcj-.css": "b7a685d987d54f4206ad7ba4c3da41e043a96c9ab90c1e4331e6ad73c55e16a5"
+      },
+      "securityHeaders": true
+    },
+    "migrationsWithMatchingChecksums": 36
+  },
+  "acquisitionRegression": {
+    "passed": false,
+    "passedPhoneChecks": [
+      "startup origin rejection",
+      "two Keystore checks",
+      "two document descriptor checks"
+    ],
+    "failure": "Conditional schedule fields were missing in the native release review after enabling Repeat search. Full acquisition, upload and protected workflows have not passed on these main APKs."
+  },
+  "productionReleaseQualified": false,
+  "remaining": "Full documented product scope, grant-change invalidation, acquisition regression, physical playback/TV/network/signing/license/recovery/performance qualifications"
+}

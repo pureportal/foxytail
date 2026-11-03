@@ -1,0 +1,74 @@
+{
+  "date": "2026-10-15",
+  "status": "verification_in_progress",
+  "scope": "Queued manual Newznab release searches with request/session/configuration/lease guards",
+  "verified": {
+    "appliedMigrationsWithMatchingChecksums": 33,
+    "javascriptTests": 81,
+    "types": true,
+    "warningFreeLint": true,
+    "formatting": true,
+    "generatedApiConsistency": true,
+    "productionWebBuild": true,
+    "focusedPlaywrightWorkflows": 2,
+    "windowsRustTests": 7,
+    "windowsClippy": true,
+    "productionContainer": {
+      "imageId": "sha256:ac3a7f2931a7d8627a438b9e1d9797180899a8f898449577e5a21d729d28b84b",
+      "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+      "trustedTls": true,
+      "apiCacheReadOnly": true,
+      "mediaReadOnly": true,
+      "sharedAudio": true,
+      "videoRemux": true,
+      "headAndRange": true,
+      "currentPipelineAndEncoder": true,
+      "indirectInputsRejected": true,
+      "changedCacheRepair": true,
+      "encoderPolicyMismatchRejected": true,
+      "activeEvictionProtection": true,
+      "inactiveOutputRemoved": true,
+      "originalsPreserved": true,
+      "privateDiagnostics": true,
+      "backgroundMetadataPreview": true,
+      "backgroundMetadataRefresh": true,
+      "metadataCancellation": true,
+      "liveAnilistMetadata": {
+        "reference": {
+          "entity": "media",
+          "id": "1",
+          "locale": "en"
+        },
+        "title": "Cowboy Bebop",
+        "fetchedAt": "2026-10-15T04:07:54.783618532Z"
+      },
+      "liveAnilistDiagnostic": true,
+      "liveProviderResponseConfigurationRaceRejected": true
+    },
+    "backendTests": 109,
+    "backendSkipped": 0,
+    "backendClippy": true,
+    "linuxUnitTests": 61,
+    "linuxIntegrationAndPlanningTests": 23,
+    "linuxSkipped": 0,
+    "linuxRegressionImage": {
+      "imageId": "sha256:134689845adc0db72504a33834799becda1936b65e957af23fbe07b1865723c4",
+      "bytes": 210503102,
+      "debugSymbolsRemoved": true
+    },
+    "windowsInstallersBuilt": true,
+    "actionlint": true
+  },
+  "pending": [
+    "complete browser suite",
+    "native protocol checks",
+    "current client packages and Android lint"
+  ],
+  "productionReleaseQualified": false,
+  "remainingQualification": "See docs/IMPLEMENTATION_STATUS.md for the full unfinished specification, including saved candidate configuration checks, background download submission, native parity and release gates.",
+  "verificationRecovery": {
+    "initialFullBrowserAttempt": "Fixture startup failed before the browser tests ran because a stopped downloader referenced a removed test directory",
+    "androidLintInitialTvErrors": 93,
+    "androidLintRecovery": "Manifest declarations and Media3 opt-in usage corrected; final packages and lint are rebuilding"
+  }
+}

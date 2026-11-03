@@ -1,0 +1,40 @@
+{
+  "name": "@foxytail/android",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "bundle": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res",
+    "build": "cd android && gradlew assemblePhoneRelease assembleTvRelease"
+  },
+  "dependencies": {
+    "@foxytail/design": "workspace:*",
+    "@foxytail/contracts": "workspace:*",
+    "@foxytail/features": "workspace:*",
+    "@foxytail/sdk": "workspace:*",
+    "react": "19.2.3",
+    "react-native": "npm:react-native-tvos@0.87.1-1",
+    "react-native-safe-area-context": "5.11.0",
+    "react-native-url-polyfill": "4.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.6",
+    "@babel/runtime": "7.29.10",
+    "@react-native-community/cli": "20.0.2",
+    "@react-native-community/cli-platform-android": "20.0.2",
+    "@react-native/babel-preset": "0.87.1",
+    "@react-native/codegen": "0.87.1",
+    "@react-native/gradle-plugin": "0.87.1",
+    "@react-native/metro-config": "0.87.1",
+    "@react-native/typescript-config": "0.87.1",
+    "@types/react": "19.3.0"
+  },
+  "codegenConfig": {
+    "name": "FoxytailSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "net.foxytail.media"
+    }
+  }
+}

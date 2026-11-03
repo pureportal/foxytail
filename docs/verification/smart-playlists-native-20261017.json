@@ -1,0 +1,113 @@
+{
+  "recordedAt": "2026-10-17T23:01:48.061Z",
+  "scope": "Installed smart playlists on dedicated Android phone and official Android TV emulator images. Incremental functional qualification, not full Foxytail release qualification.",
+  "serverSha256": "f5a2ab5f0cd6d625f3916e558e8b1f53b0d4798e57afafa9cb96a2ac11207ca7",
+  "core": "docs/verification/smart-playlists-core-20261017.json",
+  "runs": [
+    {
+      "archive": "test-results/qualification/smart-playlists-native-tv-actions-20261017",
+      "flavor": "tv",
+      "passedMethods": [
+        "smartRulesPersistFollowFavoritesAndPlayBeforeConfirmedDeletion"
+      ],
+      "wholeRunPassed": false,
+      "schema": "e2e_c14f5b477bbc3802",
+      "seconds": {
+        "smartRulesPersistFollowFavoritesAndPlayBeforeConfirmedDeletion": 187.652
+      },
+      "applicationSha256": "fd33df82b77ae3acfc983d655658ab6412478f0b1092ca6a824d7f7da6993d96",
+      "instrumentation": "60a7891435802c8806e8bcf409fbffe4df0e761718386ca3255f0757e14e4bdf",
+      "preparedSha256": "72719572b0f75e33783cefacac1f839ebfe3a646b4e66b39a524328f830bb065",
+      "outcomeSha256": "c035e9e4c3032ed725e01a4096f1a2172f99a139fd8a4b1fa3a48c1b888f24e2",
+      "sourceAndArtifactsUnchanged": true
+    },
+    {
+      "archive": "test-results/qualification/smart-playlists-native-tv-role-20261017",
+      "flavor": "tv",
+      "passedMethods": [
+        "everyRuleFieldAndCreditRolePersistsThroughTheNativeEditor"
+      ],
+      "wholeRunPassed": true,
+      "schema": "e2e_6181140b3c2c8ba8",
+      "seconds": {
+        "everyRuleFieldAndCreditRolePersistsThroughTheNativeEditor": 174.976
+      },
+      "applicationSha256": "fd33df82b77ae3acfc983d655658ab6412478f0b1092ca6a824d7f7da6993d96",
+      "instrumentation": "729662749fe2e645e9a0a355331e5d11bd12f2c7fba89e28b787f2bf5c899204",
+      "preparedSha256": "9089cc1875feb24d2ac78170bd420df702de9183cc975c72a3ade13649a173ed",
+      "outcomeSha256": "4d49b2446708878a9184b20cd3e4f39b2f4b9bf1244c406cc55350bf78510e6b",
+      "sourceAndArtifactsUnchanged": true
+    },
+    {
+      "archive": "test-results/qualification/smart-playlists-native-phone-focused-20261017",
+      "flavor": "phone",
+      "passedMethods": [
+        "smartRulesPersistAndFollowFavorites",
+        "smartPlaylistPlaysBeforeConfirmedDeletion"
+      ],
+      "wholeRunPassed": true,
+      "schema": "e2e_727ec435d2927b35",
+      "seconds": {
+        "smartRulesPersistAndFollowFavorites": 174.245,
+        "smartPlaylistPlaysBeforeConfirmedDeletion": 114.307
+      },
+      "applicationSha256": "f6ce2e0e5e74fd3e4ebd8242071f72ee78cf79cb99fc9eb392fa069431e0b3a9",
+      "instrumentation": "e85d39f7aab14d91f648300dffbec5863e59bd619bbe4e60f5ca3b5ab6989935",
+      "preparedSha256": "90c6c07aa9152e56f8a3b9eff35784cdbb1dd63c5ad8a8f0cf0969668f81d10f",
+      "outcomeSha256": "604dcdda68ae6272ddb9f221678aadcc9fb702f7de9551bcb6ff4c0973b4a117",
+      "sourceAndArtifactsUnchanged": true
+    },
+    {
+      "archive": "test-results/qualification/smart-playlists-native-phone-fields-targeted-20261017",
+      "flavor": "phone",
+      "passedMethods": [
+        "everyRuleFieldAndCreditRolePersistsThroughTheNativeEditor"
+      ],
+      "wholeRunPassed": true,
+      "schema": "e2e_bc478e2d7ab9c12e",
+      "seconds": {
+        "everyRuleFieldAndCreditRolePersistsThroughTheNativeEditor": 231.473
+      },
+      "applicationSha256": "f6ce2e0e5e74fd3e4ebd8242071f72ee78cf79cb99fc9eb392fa069431e0b3a9",
+      "instrumentation": "076ddd27fca80e133e6b4053f319ba61ed8778d58f9403ee2eb5c0d309776a0d",
+      "preparedSha256": "907fa2decebc84df554333ae9191448b6b5bcb4ae3be370856ea50b8dcb2c814",
+      "outcomeSha256": "288c8f0fb0b84c81bc61f301e6440373b1e9a09dd9a966d87747326a302eb190",
+      "sourceAndArtifactsUnchanged": true
+    }
+  ],
+  "distinctInstalledChecks": 5,
+  "packageInspection": "test-results/qualification/smart-playlists-packages-actions-all-20261017",
+  "evidence": {
+    ".tools/smart-playlists-native-actions-build.json": "172ca4fd8b97faf59daaadd671c8d4e44ecfef8379e0dd90b8baa08c7f82aea8",
+    ".tools/goal-smart-playlists-native-actions-build.log": "59c99ca5f2763d927ad881420d435368c1768c7507d5003b376238eae51d2105",
+    ".tools/goal-smart-playlists-native-actions-build-recovery.log": "ad62cbc5df284488fad25df5e3543feecf8de6e44b420d59bdb2549eb061b2f5",
+    ".tools/goal-smart-playlists-role-instrumentation-build.log": "0d690989c24e005c3682b15c9518d6f323fa92c31cc77888bd64aa1c00866c54",
+    ".tools/goal-smart-playlists-native-actions-types.log": "455f0b847354e1e180c98f25919bc2204eaa34cfe6a2cdb0889099298a89fb32",
+    ".tools/goal-smart-playlists-native-actions-types-recovery.log": "6a07ae4d00b6c7825d3e6f644619bd65fa103b92b62186932418b83f765128a1",
+    ".tools/goal-smart-playlists-native-actions-lint.log": "912f3b36bc465a96c42847c0d17d87154b5157af3c1b08a270b95a5431a1e99d",
+    ".tools/goal-smart-playlists-native-actions-format.log": "9bcecc8440c2f240e6013a630fff4777010aca173a5a880dfa9f6a6cc621f6be",
+    ".tools/goal-smart-playlists-native-actions-cancelled-build.log": "f8ef6ca9a38888708121d613de6ca85be18b1cc23d306c202423dea9ffd5b469",
+    "test-results/qualification/smart-playlists-packages-actions-all-20261017/inspection.json": "4862c6955b6921179c8b46f576716d50904232ecbe426e17eb61717f5126c178",
+    ".tools/smart-playlists-tv-actions-favorite.png": "d1b15f6a6485854472ed9f07ba38e4b868095b48713d9a1aa3c51740d389fa00",
+    ".tools/smart-playlists-tv-role-editor.png": "598339b87798e2072f53e4d77e77b4b8b0f12d70b7ff602fc71c2e23178c38da",
+    "docs/verification/smart-playlists-core-20261017.json": "538865f44c97ca7bbbba93a37285b8fc7d74b4ccfdc76913b402623ad2e56075"
+  },
+  "sameTvApplicationAcrossCases": true,
+  "samePhoneApplicationAcrossCases": true,
+  "firstTvMethodUnchangedAfterPickerSelectorCorrection": true,
+  "phonePreparation": "Normal APK installation; unnecessary forced full package compilation was removed after preparation timeouts. Rules/favorites and playback/deletion were separated into focused cases without increasing their deadlines or removing assertions.",
+  "preservedPhoneFailures": [
+    "test-results/qualification/smart-playlists-native-phone-20261017",
+    "test-results/qualification/smart-playlists-native-phone-actions-20261017",
+    "test-results/qualification/smart-playlists-native-phone-system-ready-20261017",
+    "test-results/qualification/smart-playlists-native-phone-normal-install-20261017",
+    "test-results/qualification/smart-playlists-native-phone-progress-20261017"
+  ],
+  "applicationBuildAndFourPackagesPassed": true,
+  "limitations": [
+    "Phone System UI ANR and TV startup/active-window failures remain archived; startup stability is unqualified",
+    "TV uses accessibility focus and actual D-pad activation; text entry is automated, not complete remote-only typing",
+    "Physical devices, audio routes, gapless/offload, GPU/HDR and performance remain separate",
+    "Unsigned release installation, signing, authenticated packaged-Windows GUI and the complete specification remain unqualified"
+  ]
+}

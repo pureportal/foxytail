@@ -1,0 +1,251 @@
+import type { Page } from "@playwright/test";
+import type { Identity, Item, Library } from "@foxytail/contracts";
+
+export async function layoutFixture(
+  page: Page,
+  options: { adult?: boolean; artwork?: boolean } = {},
+) {
+  const identity: Identity = {
+    account_id: "layout-account",
+    profile_id: "layout-profile",
+    profile_name: "Layout review",
+    username: "layout-review",
+    session_id: "layout-session",
+    permissions_version: "1",
+    admin: true,
+    adult: options.adult ?? false,
+    unlocked: false,
+    csrf: "layout-csrf",
+    server_time: new Date().toISOString(),
+  };
+  const libraries: Library[] = [
+    {
+      id: "films",
+      name: "Films",
+      kinds: ["movie"],
+      folders: [{ id: "films-folder", kind: "movie", path: "/media/films", available: true }],
+      count: 3,
+      available: true,
+      managed: false,
+      protected: false,
+      balanced: true,
+    },
+    {
+      id: "music",
+      name: "Music",
+      kinds: ["music"],
+      folders: [{ id: "music-folder", kind: "music", path: "/media/music", available: true }],
+      count: 1,
+      available: true,
+      managed: false,
+      protected: false,
+      balanced: true,
+    },
+  ];
+  const items: Item[] = [
+    {
+      id: "one",
+      library_id: "films",
+      title: "The Long Journey Home",
+      kind: "movie",
+      metadata: { year: 2025, genres: ["Adventure"] },
+      duration: 7200,
+      position: 480,
+      protected: false,
+    },
+    {
+      id: "two",
+      library_id: "films",
+      title: "Nightfall",
+      kind: "movie",
+      metadata: { year: 2024 },
+      protected: false,
+    },
+    {
+      id: "three",
+      library_id: "films",
+      title: "A Film with a Longer Title That Wraps Across Several Lines",
+      kind: "movie",
+      metadata: {},
+      available: false,
+      protected: false,
+    },
+    {
+      id: "four",
+      library_id: "music",
+      title: "Quiet Hours",
+      kind: "music",
+      metadata: { artist: "Test artist" },
+      protected: false,
+    },
+  ];
+  const policy = {
+    profile_id: identity.profile_id,
+    protected: false,
+    auto_approve: false,
+    daily_limit: null,
+    revision: 1,
+  };
+  const emptyPage = { items: [], next_cursor: null };
+  const responses: Record<string, unknown> = {
+    "/auth/me": identity,
+    "/setup": { required: false, password_min_length: 12 },
+    "/libraries": libraries,
+    "/profiles": [{ id: identity.profile_id, name: identity.profile_name, adult: false }],
+    "/devices": [],
+    "/decision-profiles": [],
+    "/accounts": [],
+    "/integrations": [],
+    "/server/connection-options": { public_url: "" },
+    "/music/queue": { items: [], position: 0, repeat_mode: "off", shuffle: false, revision: 0 },
+    "/television/queue": null,
+    "/music/playlists": emptyPage,
+    "/music/artists": emptyPage,
+    "/music/releases": emptyPage,
+    "/music/tracks": emptyPage,
+    "/collections": emptyPage,
+    "/collections/choices": emptyPage,
+    "/watchlist": emptyPage,
+    "/requests": [],
+    "/requests/quota": { policy, used: 0, remaining: null, server_time: identity.server_time },
+    "/profiles/layout-profile/request-policy": policy,
+    "/request-policy-profiles": emptyPage,
+    "/server/pairing-policy": { enabled: true, revision: 1, approvers: { mode: "all" } },
+    "/metadata/search/providers": [],
+    "/metadata/providers": [],
+    "/metadata/credits": [],
+    "/libraries/films/scan-schedule": { interval_seconds: null, next_scan_at: null, revision: 1 },
+    "/movies/review": emptyPage,
+    "/server/playback-cache": {
+      policy: {
+        max_bytes: 8 * 1024 ** 3,
+        min_free_bytes: 1024 ** 3,
+        retention_seconds: 86400,
+        revision: 1,
+      },
+      used_bytes: 0,
+      reserved_bytes: 0,
+      free_bytes: 64 * 1024 ** 3,
+    },
+    "/movies/facets": { genres: [], years: [], unavailable: false },
+    "/television/series/facets": { genres: [], kinds: ["series"], unavailable: false },
+    "/television/reviews": emptyPage,
+    "/television/series": {
+      items: [
+        {
+          id: "series",
+          library_id: "films",
+          title: "Northern Lights",
+          kind: "series",
+          external_ids: {},
+          episode_count: 8,
+          available_count: 0,
+          watched_count: 0,
+          protected: false,
+          genres: [],
+        },
+      ],
+      next_cursor: null,
+    },
+    "/movies": {
+      items: items
+        .filter((item) => item.kind === "movie")
+        .map((item) => ({
+          id: item.id,
+          library_id: item.library_id,
+          title: item.title,
+          year: item.metadata.year,
+          external_ids: {},
+          available_count: 0,
+          edition_count: 0,
+          version_count: 0,
+          protected: false,
+          watched: false,
+          genres: [],
+        })),
+      next_cursor: null,
+    },
+  };
+  const unhandled: string[] = [];
+  if (options.artwork) {
+    items.forEach((item, index) => {
+      if (item.available !== false)
+        item.artwork = { id: `design-${index}`, kind: "item", fingerprint: "a".repeat(64) };
+    });
+  }
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const pathname = url.pathname.replace("/api/v1", "");
+    if (pathname === "/protected/unlock") {
+      if (request.postDataJSON().pin !== "2468") {
+        await route.fulfill({ status: 403, json: { error: "invalid_pin" } });
+        return;
+      }
+      identity.unlocked = true;
+      identity.unlocked_until = new Date(Date.now() + 600000).toISOString();
+      await route.fulfill({ json: {} });
+      return;
+    }
+    if (pathname === "/protected/lock") {
+      identity.unlocked = false;
+      identity.unlocked_until = null;
+      await route.fulfill({ json: {} });
+      return;
+    }
+    if (pathname === "/continue-watching") {
+      await route.fulfill({ json: [] });
+      return;
+    }
+    if (pathname === "/items") {
+      const query = (url.searchParams.get("query") ?? "").toLowerCase();
+      const library = url.searchParams.get("library_id");
+      const favorites = url.searchParams.get("favorites") === "true";
+      const filtered = items.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query) &&
+          (!library || item.library_id === library) &&
+          (!favorites || item.favorite),
+      );
+      await route.fulfill({ json: { items: filtered, next_cursor: null } });
+      return;
+    }
+    const favorite = pathname.match(/^\/items\/([^/]+)\/favorite$/);
+    if (favorite && ["PUT", "DELETE"].includes(request.method())) {
+      const item = items.find((item) => item.id === favorite[1])!;
+      item.favorite = request.method() === "PUT";
+      await route.fulfill({ json: {} });
+      return;
+    }
+    const watched = pathname.match(/^\/items\/([^/]+)\/watched$/);
+    if (watched && request.method() === "PUT") {
+      const item = items.find((item) => item.id === watched[1])!;
+      item.watched = request.postDataJSON().watched;
+      await route.fulfill({ json: {} });
+      return;
+    }
+    const metadata = pathname.match(/^\/items\/([^/]+)\/metadata(\/history)?$/);
+    if (metadata) {
+      const item = items.find((item) => item.id === metadata[1])!;
+      await route.fulfill({
+        json: metadata[2]
+          ? []
+          : {
+              title: item.title,
+              metadata: item.metadata,
+              external_ids: {},
+              provenance: {},
+              locked_fields: [],
+            },
+      });
+      return;
+    }
+    if (Object.hasOwn(responses, pathname)) {
+      await route.fulfill({ json: responses[pathname] });
+      return;
+    }
+    unhandled.push(`${request.method()} ${pathname}`);
+    await route.fulfill({ status: 501, json: { error: "unhandled_layout_fixture" } });
+  });
+  return unhandled;
+}

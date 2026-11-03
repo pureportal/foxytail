@@ -1,0 +1,102 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod activation;
+mod credentials;
+mod discovery;
+mod player;
+mod server_url;
+mod theme_export;
+use tauri::{Manager, State};
+
+#[tauri::command]
+async fn load_player(
+    origin: String,
+    media_url: String,
+    session_id: uuid::Uuid,
+    state: State<'_, player::Player>,
+) -> Result<(), String> {
+    state.load(origin, media_url, session_id).await
+}
+#[tauri::command]
+async fn control_player(
+    session_id: uuid::Uuid,
+    action: String,
+    position: Option<f64>,
+    state: State<'_, player::Player>,
+) -> Result<(), String> {
+    state.control(session_id, action, position).await
+}
+#[tauri::command]
+async fn player_snapshot(
+    session_id: uuid::Uuid,
+    state: State<'_, player::Player>,
+) -> Result<player::Snapshot, String> {
+    state.snapshot(session_id).await
+}
+fn main() {
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
+        .manage(player::Player::default())
+        .manage(discovery::Discovery::default())
+        .invoke_handler(tauri::generate_handler![
+            theme_export::export_theme,
+            activation::open_activation,
+            credentials::save_credential,
+            credentials::replace_credential,
+            credentials::read_credential,
+            credentials::forget_credential,
+            discovery::discover_servers,
+            discovery::cancel_server_discovery,
+            load_player,
+            control_player,
+            player_snapshot
+        ])
+        .setup(|app| {
+            let development_origin = if cfg!(debug_assertions) {
+                app.config().build.dev_url.as_ref().map(url::Url::origin)
+            } else {
+                None
+            };
+            let window = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("Foxytail")
+            .inner_size(1280., 800.)
+            .min_inner_size(480., 320.)
+            .decorations(false)
+            .shadow(false)
+            .on_navigation(move |url| {
+                url.username().is_empty()
+                    && url.password().is_none()
+                    && (development_origin
+                        .as_ref()
+                        .is_some_and(|origin| url.origin() == *origin)
+                        || (url.port().is_none()
+                            && ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+                                || (matches!(url.scheme(), "http" | "https")
+                                    && url.host_str() == Some("tauri.localhost")))))
+            })
+            .build()?;
+            let discovery = app.state::<discovery::Discovery>().inner().clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Destroyed)
+                    && let Err(error) = discovery.cancel()
+                {
+                    eprintln!("{error}");
+                }
+                if matches!(event, tauri::WindowEvent::Destroyed)
+                    && let Err(error) = player::stop_process()
+                {
+                    eprintln!("{error}");
+                }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Application could not start");
+}

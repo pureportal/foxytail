@@ -1,0 +1,250 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T06:50:45.154Z",
+  "status": "partial",
+  "scope": "Search/view isolation and protected-scope reset at manual account/server boundaries",
+  "previousQualification": "native-artwork-privacy-20261017.json",
+  "sourceTreeSha256": "7a5db7223f6931219ea65f935a639e6f60565962bb0da8f9e11cac08e0115b08",
+  "sourceFiles": 765,
+  "archivedSource": "test-results/qualification/session-boundaries-20261017/source",
+  "server": {
+    "sha256": "5469c0e0a5a6fefabb06ee09fe6d4d9781129dbd253b5c6348146faeb7e89c01",
+    "artifact": "test-results/qualification/provider-artwork-recovery-20261017/media-server-windows-debug.exe",
+    "unchangedFromPreviousQualification": true,
+    "appliedMigrations": 43
+  },
+  "shared": {
+    "passed": 146,
+    "dependencyRegressionPassed": true,
+    "newCredentialAdoptionCases": 4,
+    "scope": "Relock an elevated saved credential, reject a failed or ineffective lock, and discard a retired credential lock without affecting its replacement"
+  },
+  "browser": {
+    "boundaryCasesPassedAcrossRuns": 4,
+    "regressionCasesPassedTogether": 14,
+    "skipped": 0,
+    "retries": 0,
+    "scope": "Actual private image and search cleanup at hide, sign-out/relogin without reload, profile switch and server chooser; connection, pairing, expiry, PIN/grant change and sign-in regressions",
+    "failure": "Initial profile case selected both Profile controls; the scoped Profiles selector passes separately"
+  },
+  "native": {
+    "passed": 8,
+    "variants": [
+      "phone",
+      "tv"
+    ],
+    "device": "API 36 x86_64 phone emulator",
+    "schema": "e2e_06eb14ea239d9817",
+    "artifacts": {
+      "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": {
+        "path": "test-results/qualification/session-boundaries-20261017/app-phone-debug.apk",
+        "sha256": "dab7fc0446360541cc4c2c2207db2784a4a954a886431ed9c27b4b2f2fa923f3"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": {
+        "path": "test-results/qualification/session-boundaries-20261017/app-phone-debug-androidTest.apk",
+        "sha256": "eabd9971475b8e611b0532fd48f867369a5dcf8d1802482f55699fc7644da6e0"
+      },
+      "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+        "path": "test-results/qualification/session-boundaries-20261017/app-tv-debug.apk",
+        "sha256": "f669bd0a5c8a836f64362a9d277d6681dac49a879df37d5d893a1a6ab8b12702"
+      },
+      "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+        "path": "test-results/qualification/session-boundaries-20261017/app-tv-debug-androidTest.apk",
+        "sha256": "1f6f6d25e61167bffffa882e2356d9836af8afa72ec6e9800d4fea771c882269"
+      }
+    },
+    "sourceAndArtifactsUnchangedDuringQualification": true,
+    "results": [
+      {
+        "flavor": "phone",
+        "method": "hidingProtectedLibrariesClearsRenderedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "phone",
+        "method": "serverRevocationClearsRenderedProtectedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": true,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "phone",
+        "method": "signingOutClearsRenderedProtectedArtworkAndCredential",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": true,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "phone",
+        "method": "switchingServersClearsArtworkAndRelocksSavedCredentials",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": true
+      },
+      {
+        "flavor": "tv",
+        "method": "hidingProtectedLibrariesClearsRenderedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "tv",
+        "method": "serverRevocationClearsRenderedProtectedArtwork",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": true,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "tv",
+        "method": "signingOutClearsRenderedProtectedArtworkAndCredential",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": true,
+        "reconnectRelocksResidualGrant": false
+      },
+      {
+        "flavor": "tv",
+        "method": "switchingServersClearsArtworkAndRelocksSavedCredentials",
+        "actualDecodedProtectedImage": true,
+        "decodedAndEncodedMemoryCleared": true,
+        "noDiskCacheEntry": true,
+        "secureWindow": true,
+        "previousImageUrlDenied": true,
+        "actualServerRevocation": false,
+        "selfSignOut": false,
+        "reconnectRelocksResidualGrant": true
+      }
+    ],
+    "scope": "Actual protected bitmap/encoded cache clearing, no disk entry, secure-window flag, old image denial, credential removal on sign-out, and saved reconnection with an injected residual server unlock that must be relocked before adoption",
+    "failure": "Nullable accessibility text in the new reconnect assertion stopped instrumentation compilation; corrected test packages build and all eight cases pass"
+  },
+  "windows": {
+    "debugBuildPassed": true,
+    "sha256": "80e20d5009f222d7dac3c8fbd32753aaeac61dfaab64219b3c46addcf125f838",
+    "artifact": "test-results/qualification/session-boundaries-20261017/foxytail-windows-debug.exe",
+    "installedQualification": false
+  },
+  "webContainer": {
+    "imageId": "sha256:fde6da5e0a9f0e35cfb3b6743059b59910d3be38ca003c8c55c39fb843a26db2",
+    "trustedTls": true,
+    "uid": 101,
+    "readOnlyRoot": true,
+    "indexSha256": "dd8496f36b90806f5eca19ea69cffb20876e0fcaabede798dff4eda1395407f4",
+    "assets": {
+      "/assets/index-BI23prek.js": "886960033b401123f2789ead0bb89b270257a156457a459cd26e3f8d8192f03e",
+      "/assets/index-DYcGQd97.css": "cd7bbace3c58268e6eaa864d8fd1979a53bb6f8479ef4e0462eb552fa781ab73"
+    },
+    "securityHeaders": true
+  },
+  "checks": {
+    "typeScript": true,
+    "javaScriptLintWarningsDenied": true,
+    "format": true
+  },
+  "logs": {
+    "shared": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-shared.log",
+      "sha256": "ad3c45963a422e2e61c2f7934d6d1df8bfcfe1fd7c9453be323c9125f6c24df4"
+    },
+    "types": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-types.log",
+      "sha256": "1fe704fa102520270fead4177cab75003352d6bea491b6c42f4983af835499cd"
+    },
+    "lint": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-lint.log",
+      "sha256": "1615e7564d41ae6fd931ab82908f2f6f27176e3696dd613de07211c9f98d3386"
+    },
+    "browser": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-browser.log",
+      "sha256": "94ad9397923b115b6aad9453237e6cbc966a6799230534cea6dded72c064a18e"
+    },
+    "profile": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-profile.log",
+      "sha256": "5922f6856d66b10dd9ccb5e2a9677d08d1232ed6c720b43a13fa5f582efbabfc"
+    },
+    "browser-regressions": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-browser-regressions.log",
+      "sha256": "3f130113e7ebbf8b4a18025bda473f42b0f9370633209a4196d1ec72e09951e2"
+    },
+    "native-build": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-native-build.log",
+      "sha256": "237e77dba2a495e67032a15cc393c0e57d799568911d313c5041d660d235b43e"
+    },
+    "native-test-recovery": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-native-test-recovery.log",
+      "sha256": "2648b362c25bc1b35279e03c0449d0cd2bd73b254611c79e0a511cbf8b5fd730"
+    },
+    "native-qualification": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-native-qualification.log",
+      "sha256": "af1376a3c81999e918d9ada81bbb4c6ff1e2ea373bdcaefcd620eea4cc3f9d9b"
+    },
+    "windows-build": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-windows-build.log",
+      "sha256": "8f26a43370a9a58457c30af0f3c3df8461ab0385ec53dfaeabe8246872f583b8"
+    },
+    "web-container-build": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-web-container-build.log",
+      "sha256": "7eb4d39766faa61b7ce5e718ab239056d536e86128ed87fc8f13d974c253e515"
+    },
+    "web-container": {
+      "path": "test-results/qualification/session-boundaries-20261017/goal-session-boundaries-web-container.log",
+      "sha256": "2f4b46c7e6b4d26d8de19180449960f6f171ef85a948d2acbc62999aab654342"
+    }
+  },
+  "documentation": {
+    "docs/SETUP.md": {
+      "path": "test-results/qualification/session-boundaries-20261017/documentation/docs/SETUP.md",
+      "sha256": "ac5b6e831dbdbdc8bbba3613cf212f15f6a75d62b7477b0ca040857f5f2385ba"
+    },
+    "docs/NATIVE_TESTING.md": {
+      "path": "test-results/qualification/session-boundaries-20261017/documentation/docs/NATIVE_TESTING.md",
+      "sha256": "c33bb5f808c34970bd572eae203f69fd06900c0501f1fd86a8bb19cfdff1ce34"
+    },
+    "docs/IMPLEMENTATION_STATUS.md": {
+      "path": "test-results/qualification/session-boundaries-20261017/documentation/docs/IMPLEMENTATION_STATUS.md",
+      "sha256": "bdef840a5e365f3adb2f6da066740d537dcd7c29701c9a46f0265417ff7e3493"
+    }
+  },
+  "limitations": [
+    "Both APK variants ran on a phone emulator; actual TV UI/focus and physical device behavior remain unqualified",
+    "These client changes do not qualify all in-flight image races, OS task previews, every profile/expiry/restart surface or Windows native composition",
+    "Remaining product domains, hardware/HDR/device measurements, offline support, signing, CI/release and full recovery gates remain unfinished"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@foxytail/api-generator",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "generate": "node src/index.mjs",
+    "check": "node src/index.mjs --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "oxfmt": "0.75.0",
+    "typescript": "5.9.3"
+  }
+}

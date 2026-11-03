@@ -1,0 +1,578 @@
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Api } from "@foxytail/sdk";
+import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
+import {
+  TelevisionLibrary,
+  seriesOverview,
+  activeFilterCount,
+  defaultSeriesFilters,
+  seriesSortLabels,
+  watchStatusLabels,
+  type SeriesFilters,
+  type VideoQueue,
+  type VideoQueueStart,
+} from "@foxytail/features";
+import { TelevisionEditor } from "./TelevisionEditor";
+import { MediaHero } from "./MediaHero";
+import { ArtworkEditor } from "./ArtworkEditor";
+import { MediaPoster } from "./MediaPoster";
+import { Disclosure } from "./Disclosure";
+import { useCatalogFocus } from "./useCatalogFocus";
+import { Spinner } from "./Spinner";
+import { AddCatalogTitle } from "./AddCatalogTitle";
+import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
+import { ArtworkDialog } from "./ArtworkDialog";
+import { seriesActions, type ArtworkTarget } from "./catalogActions";
+import { Icon } from "./Icon";
+import { EpisodeBrowser } from "./EpisodeBrowser";
+import { ActionDialog } from "./ActionDialog";
+import { Modal } from "./Modal";
+import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { searchQuery, seriesFilters, seriesSearch } from "./routes";
+
+type SeriesRoute = { detail: string | null; search: string };
+const kindLabels = { series: "Series", anime: "Anime" } as const;
+
+const seriesKinds = ["series", "anime"] as const;
+
+export function Television({
+  api,
+  admin,
+  run,
+  play,
+  queue,
+  playNext,
+  route,
+  onRoute,
+  onBack,
+  manage,
+}: {
+  api: Api;
+  admin: boolean;
+  run: (work: () => Promise<void>) => Promise<void>;
+  play: (item: Item) => void;
+  manage: (page: string) => void;
+  queue: VideoQueue;
+  playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
+  route: SeriesRoute;
+  onRoute: (route: SeriesRoute, replace?: boolean) => void;
+  onBack: () => void;
+}) {
+  const model = useMemo(() => new TelevisionLibrary(api, admin), [api, admin]);
+  const controlId = useId();
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const focus = useCatalogFocus(state.selected?.series.id);
+  const playback = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
+  const routeQuery = searchQuery(route.search);
+  const filters = useMemo(() => seriesFilters(route.search), [route.search]);
+  const listKey = seriesSearch(routeQuery, filters);
+  const [query, setQuery] = useState(routeQuery);
+  const loaded = useRef<string | null>(null);
+  const [artworkTarget, setArtworkTarget] = useState<ArtworkTarget | null>(null);
+  const opening = useRef<string | null>(null);
+  const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
+  const [series, setSeries] = useState("");
+  const [title, setTitle] = useState("");
+  const [season, setSeason] = useState("");
+  const [episodes, setEpisodes] = useState("");
+  const [absolute, setAbsolute] = useState("");
+  useEffect(() => {
+    void run(() => model.loadFacets());
+    return () => {
+      loaded.current = null;
+      model.clear();
+    };
+  }, [model, run]);
+  useEffect(() => {
+    let disposed = false;
+    const detail = route.detail;
+    const selected = model.getSnapshot().selected?.series.id;
+    const reload = loaded.current !== listKey;
+    if (!reload && !detail) {
+      if (selected || opening.current) {
+        opening.current = null;
+        model.close();
+      }
+      return;
+    }
+    if (!reload && selected === detail) return;
+    void run(async () => {
+      if (reload) {
+        setReview(null);
+        await model.refresh(routeQuery, filters);
+        if (disposed) return;
+        loaded.current = listKey;
+      }
+      if (!detail || model.getSnapshot().selected?.series.id === detail) return;
+      opening.current = detail;
+      setReview(null);
+      try {
+        await model.select(detail);
+      } catch (error) {
+        if (!disposed) onRoute({ detail: null, search: route.search }, true);
+        throw error;
+      }
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [model, run, listKey, route.detail]);
+  useEffect(() => {
+    setQuery((current) => (current.trim() === routeQuery ? current : routeQuery));
+  }, [routeQuery]);
+  useEffect(() => {
+    if (query.trim() === routeQuery) return;
+    const timer = setTimeout(
+      () => onRoute({ detail: null, search: seriesSearch(query, filters) }, true),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [query, listKey]);
+  const applyFilters = (change: Partial<SeriesFilters>) =>
+    onRoute({ detail: null, search: seriesSearch(query, { ...filters, ...change }) }, true);
+  const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
+  const selectedTitle = state.selected?.series.title;
+  useEffect(() => {
+    if (!selectedTitle) return;
+    document.title = `${selectedTitle} · Foxytail`;
+    return () => {
+      document.title = "Series · Foxytail";
+    };
+  }, [selectedTitle]);
+  const overview = seriesOverview(state.selected?.metadata);
+  useEffect(() => {
+    const selected = model.getSnapshot();
+    if (selected.selected && playback.queue?.series?.id === selected.selected.series.id)
+      void run(() => model.filter(selected.order, selected.season));
+  }, [
+    model,
+    playback.queue?.id,
+    playback.queue?.position,
+    playback.queue?.status === "complete",
+    run,
+  ]);
+  return (
+    <section className="media-catalog" aria-label="Series library" aria-busy={state.loading}>
+      {state.selected ? (
+        <>
+          <div className="detail-navigation">
+            <button className="media-back button-with-icon" onClick={onBack}>
+              <Icon name="back" />
+              Back to series
+            </button>
+            {admin && (
+              <ActionDialog label="Edit" title={`Edit ${state.selected.series.title}`} icon="edit">
+                {() => (
+                  <>
+                    <ArtworkEditor
+                      api={api}
+                      kind="series"
+                      id={state.selected!.series.id}
+                      title={state.selected!.series.title}
+                      run={run}
+                      expanded
+                      onChange={async (artwork) =>
+                        model.updateArtwork(state.selected!.series.id, artwork)
+                      }
+                    />
+                    <Disclosure label="Episodes and ordering" expandedLabel="Episodes and ordering">
+                      <TelevisionEditor model={model} run={run} />
+                    </Disclosure>
+                  </>
+                )}
+              </ActionDialog>
+            )}
+          </div>
+          <MediaHero api={api} artwork={state.selected.series.artwork}>
+            <h1 ref={focus.heading} tabIndex={-1}>
+              {state.selected.series.title}
+            </h1>
+            <div className="media-facts">
+              {state.selected.series.episode_count > 0 && (
+                <span>{state.selected.series.episode_count} episodes</span>
+              )}
+              {state.selected.series.watched_count > 0 && (
+                <span>{state.selected.series.watched_count} watched</span>
+              )}
+              {state.selected.series.available_count < state.selected.series.episode_count && (
+                <span>{state.selected.series.available_count} available</span>
+              )}
+              {state.selected.series.genres.length > 0 && (
+                <span>{state.selected.series.genres.join(" · ")}</span>
+              )}
+            </div>
+            {overview && <p className="media-overview">{overview}</p>}
+            {state.selected.series.available_count === 0 && (
+              <p className="media-availability">Not on disk</p>
+            )}
+            <button
+              className="primary button-with-icon"
+              disabled={
+                state.loading || playback.busy || state.selected.series.available_count === 0
+              }
+              onClick={() => void run(() => playNext(state.selected!.series.id))}
+            >
+              {playback.busy ? <Spinner /> : <Icon name="play" filled />}
+              Play next
+            </button>
+          </MediaHero>
+          {playback.queue?.series?.id === state.selected.series.id &&
+            playback.queue.status === "complete" && <p role="status">Queue finished.</p>}
+          {playback.queue?.series?.id === state.selected.series.id &&
+            playback.queue.status !== "complete" && (
+              <>
+                <button
+                  disabled={playback.busy || playback.queue.status === "blocked"}
+                  onClick={() => void run(() => playNext())}
+                >
+                  Resume queue
+                </button>
+                {playback.queue.reason === "episode_unavailable" && (
+                  <p role="status">
+                    Episode{" "}
+                    {playback.queue.current?.number ?? playback.queue.current?.absolute_number} is
+                    unavailable.
+                  </p>
+                )}
+                {playback.queue.reason === "order_changed" && (
+                  <p role="status">The episode order changed. Play next to rebuild the queue.</p>
+                )}
+                {playback.queue.reason === "library_unavailable" && (
+                  <p role="status">
+                    The library is unavailable. Check its folder and scan it again.
+                  </p>
+                )}
+              </>
+            )}
+          <EpisodeBrowser
+            detail={state.selected}
+            episodes={state.episodes}
+            orders={state.orders}
+            order={state.order}
+            season={state.season}
+            loading={state.loading}
+            more={Boolean(state.episodeCursor)}
+            filter={(order, season) => void run(() => model.filter(order, season))}
+            loadMore={() => void run(() => model.moreEpisodes())}
+            play={play}
+            playFrom={(episode) =>
+              void run(() =>
+                playNext(state.selected!.series.id, {
+                  start_episode_id: episode.id,
+                  ...(state.order === "aired" || state.order === "absolute"
+                    ? { order: state.order }
+                    : { order_id: state.order }),
+                }),
+              )
+            }
+            onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
+          />
+        </>
+      ) : (
+        <>
+          <div className="page-heading">
+            <h1>Series</h1>
+            {admin && (
+              <div className="actions">
+                <ManageLibrariesButton
+                  api={api}
+                  kinds={seriesKinds}
+                  library={filters.library}
+                  management={{ admin, run, manage }}
+                />
+                <AddCatalogTitle
+                  api={api}
+                  kind="series"
+                  onAdded={async () => {
+                    await model.refresh();
+                    await model.loadFacets();
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <CategoryTabs
+            api={api}
+            kinds={seriesKinds}
+            label="Series categories"
+            management={{ admin, run, manage }}
+            value={filters.library}
+            onChange={(library) => applyFilters({ library })}
+          />
+          <TitleFilters
+            label="Series"
+            searchLabel="Search series"
+            query={query}
+            onQuery={setQuery}
+            onSearch={() => onRoute({ detail: null, search: seriesSearch(query, filters) }, true)}
+            sort={{
+              value: filters.sort,
+              options: seriesSortLabels,
+              onChange: (sort) => applyFilters({ sort: sort as SeriesFilters["sort"] }),
+            }}
+            active={activeFilterCount(filters)}
+            onClear={() => applyFilters({ ...defaultSeriesFilters, library: filters.library })}
+          >
+            {state.facets.genres.length > 0 && (
+              <FilterSelect
+                label="Genre"
+                value={filters.genre}
+                options={[
+                  ["", "All genres"],
+                  ...(filters.genre && !state.facets.genres.includes(filters.genre)
+                    ? [filters.genre]
+                    : []
+                  ).map((genre) => [genre, genre] as const),
+                  ...state.facets.genres.map((genre) => [genre, genre] as const),
+                ]}
+                onChange={(genre) => applyFilters({ genre })}
+              />
+            )}
+            {(state.facets.kinds.length > 1 || filters.kind) && (
+              <FilterSelect
+                label="Type"
+                value={filters.kind}
+                options={[["", "All types"], ...Object.entries(kindLabels)]}
+                onChange={(kind) => applyFilters({ kind: kind as SeriesFilters["kind"] })}
+              />
+            )}
+            <FilterSelect
+              label="Status"
+              value={filters.status}
+              options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
+              onChange={(status) => applyFilters({ status: status as SeriesFilters["status"] })}
+            />
+            {(state.facets.unavailable || filters.available) && (
+              <FilterToggle
+                label="On disk"
+                pressed={filters.available}
+                onChange={(available) => applyFilters({ available })}
+              />
+            )}
+          </TitleFilters>
+          {state.loading && (
+            <p role="status" className="sr-only">
+              Loading series
+            </p>
+          )}
+          {state.loading && state.series.length === 0 ? (
+            <MediaGridSkeleton />
+          ) : (
+            <ul ref={focus.list} className="media-grid" aria-label="Series">
+              {state.series.map((series) => (
+                <MediaPoster
+                  key={series.id}
+                  api={api}
+                  id={series.id}
+                  title={series.title}
+                  artwork={series.artwork}
+                  icon="series"
+                  disabled={state.loading}
+                  watched={
+                    series.episode_count > 0 && series.watched_count === series.episode_count
+                  }
+                  progress={
+                    series.episode_count > 0 ? series.watched_count / series.episode_count : 0
+                  }
+                  unavailable={series.available_count === 0}
+                  onOpen={() => {
+                    setReview(null);
+                    onRoute({ detail: series.id, search: route.search });
+                  }}
+                  actions={() =>
+                    seriesActions({
+                      api,
+                      admin,
+                      run,
+                      manage,
+                      id: series.id,
+                      libraryId: series.library_id,
+                      available: series.available_count > 0,
+                      open: () => onRoute({ detail: series.id, search: route.search }),
+                      playNext: () => void run(() => playNext(series.id)),
+                      editArtwork: () =>
+                        setArtworkTarget({ kind: "series", id: series.id, title: series.title }),
+                    })
+                  }
+                >
+                  <span>
+                    {[
+                      `${series.available_count}/${series.episode_count} episodes`,
+                      series.genres[0],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </MediaPoster>
+              ))}
+            </ul>
+          )}
+          {artworkTarget && (
+            <ArtworkDialog
+              api={api}
+              target={artworkTarget}
+              run={run}
+              onClose={() => setArtworkTarget(null)}
+              onChange={async () => {
+                await model.refresh();
+              }}
+            />
+          )}
+          {state.seriesCursor && (
+            <button
+              className="media-more button-with-icon"
+              disabled={state.loading}
+              onClick={() => void run(() => model.moreSeries())}
+            >
+              {state.loading && <Spinner />}
+              More series
+            </button>
+          )}
+          {!state.loading && state.series.length === 0 && (
+            <div className="empty-state">
+              <h2>{filtered ? "No matching series" : "No series yet"}</h2>
+              {filtered ? (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    onRoute({ detail: null, search: "" }, true);
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : (
+                <p>Add a television library in Settings.</p>
+              )}
+            </div>
+          )}
+          {state.reviews.length > 0 && (
+            <Disclosure
+              label={`Unmatched files (${state.reviews.length})`}
+              expandedLabel="Unmatched files"
+            >
+              <ul className="rows">
+                {state.reviews.map((entry) => (
+                  <li key={entry.item.id}>
+                    <span>{entry.item.title}</span>
+                    <button
+                      onClick={() => {
+                        setReview(entry);
+                        setSeries("");
+                        setTitle("");
+                        setSeason("");
+                        setEpisodes("");
+                        setAbsolute("");
+                      }}
+                    >
+                      Match
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+          )}
+          {state.reviewCursor && (
+            <button disabled={state.loading} onClick={() => void run(() => model.moreReviews())}>
+              More files
+            </button>
+          )}
+          {review && (
+            <Modal
+              title={`Match ${review.item.title}`}
+              busy={state.loading}
+              dirty={Boolean(series || title || season || episodes || absolute)}
+              onClose={() => setReview(null)}
+            >
+              <form
+                aria-label="Match file"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(async () => {
+                    const numbers = (value: string) => {
+                      if (!value.trim()) return [];
+                      if (!/^\d+(\s*,\s*\d+)*$/.test(value.trim()))
+                        throw new Error("Enter episode numbers separated by commas.");
+                      return value.split(",").map(Number);
+                    };
+                    await model.assign(review.item.id, {
+                      series_id: series || null,
+                      series_title: series ? null : title,
+                      season: season === "" ? null : Number(season),
+                      episode_numbers: numbers(episodes),
+                      absolute_episode_numbers: numbers(absolute),
+                    });
+                    setReview(null);
+                  });
+                }}
+              >
+                <div>
+                  <label htmlFor={`${controlId}-series`}>Series</label>
+                  <select
+                    id={`${controlId}-series`}
+                    value={series}
+                    onChange={(event) => setSeries(event.target.value)}
+                  >
+                    <option value="">New series</option>
+                    {state.series
+                      .filter(
+                        (series) =>
+                          series.library_id === review.item.library_id &&
+                          series.kind === review.item.kind,
+                      )
+                      .map((series) => (
+                        <option key={series.id} value={series.id}>
+                          {series.title}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                {!series && (
+                  <label>
+                    Series title
+                    <input
+                      required
+                      maxLength={300}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
+                  </label>
+                )}
+                <label>
+                  Season
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000}
+                    value={season}
+                    onChange={(event) => setSeason(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Episodes
+                  <input
+                    value={episodes}
+                    onChange={(event) => setEpisodes(event.target.value)}
+                    pattern="[0-9]+(\s*,\s*[0-9]+)*"
+                  />
+                </label>
+                <label>
+                  Absolute episodes
+                  <input
+                    value={absolute}
+                    onChange={(event) => setAbsolute(event.target.value)}
+                    pattern="[0-9]+(\s*,\s*[0-9]+)*"
+                  />
+                </label>
+                <button disabled={state.loading}>Save match</button>
+                <button type="button" onClick={() => setReview(null)}>
+                  Cancel
+                </button>
+              </form>
+            </Modal>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

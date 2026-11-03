@@ -1,0 +1,108 @@
+.music-playlists,
+.playlist-detail,
+.playlist-form,
+.playlist-form > fieldset:not(.playlist-rules),
+.playlist-rules {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.music-playlists {
+  margin-block: 1.5rem;
+}
+
+.playlist-form > fieldset:not(.playlist-rules),
+.playlist-rules {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.playlist-form > fieldset:not(.playlist-rules) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.music-playlists label {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.music-playlists input,
+.music-playlists select {
+  min-width: 0;
+  width: 100%;
+}
+
+.playlist-rules legend {
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.playlist-rule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.playlist-form > button,
+.playlist-rules > button,
+.playlist-rule > button {
+  justify-self: start;
+}
+
+.music-playlists .section-heading,
+.music-playlists .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.music-playlists .section-heading {
+  justify-content: space-between;
+}
+
+.music-playlists h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.music-playlists .rows {
+  margin: 0;
+}
+
+.music-playlists .rows span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.playlist-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+  margin-block: 1.5rem;
+}
+.playlist-list button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  width: 100%;
+  text-align: start;
+}
+.playlist-list strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.playlist-list .app-icon {
+  color: var(--color-accent);
+}

@@ -1,0 +1,91 @@
+.desktop-window {
+  --window-titlebar-height: 2.5rem;
+  padding-top: var(--window-titlebar-height);
+}
+.window-titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--window-titlebar-height, 2.5rem);
+  flex: none;
+  background: var(--surface);
+  color: var(--text);
+  user-select: none;
+}
+.desktop-window > .window-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+}
+.window-title {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding-inline: 1rem;
+  font-size: 0.8rem;
+}
+.window-title > :is(h1, h2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+.window-controls {
+  display: flex;
+  align-self: stretch;
+}
+.window-titlebar button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.875rem;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.window-titlebar button:focus-visible {
+  outline-offset: -3px;
+}
+.window-titlebar button:hover:enabled {
+  background: var(--surface-hover);
+}
+.window-titlebar .window-close:hover:enabled {
+  background: #c42b1c;
+  color: white;
+}
+.window-titlebar .app-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.window-error {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+}
+.desktop-window .app {
+  min-height: calc(100dvh - var(--window-titlebar-height));
+}
+.desktop-window .app-header {
+  top: var(--window-titlebar-height);
+}
+.desktop-window .app-navigation {
+  top: calc(var(--window-titlebar-height) + var(--header-height));
+  max-height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
+}
+.desktop-window .modal-heading:has(.window-titlebar) {
+  padding: 0;
+}
+@media (min-width: 861px) {
+  [data-navigation="sidebar"] .desktop-window .app-navigation {
+    min-height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
+  }
+}

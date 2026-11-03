@@ -1,0 +1,34 @@
+[[permission]]
+identifier = "allow-load-player"
+description = "Load an approved playback URL"
+commands.allow = ["load_player"]
+
+[[permission]]
+identifier = "allow-control-player"
+description = "Control the native player"
+commands.allow = ["control_player"]
+
+[[permission]]
+identifier = "allow-save-credential"
+description = "Store a paired device credential"
+commands.allow = ["save_credential"]
+
+[[permission]]
+identifier = "allow-read-credential"
+description = "Read a credential for its paired origin"
+commands.allow = ["read_credential"]
+
+[[permission]]
+identifier = "allow-replace-credential"
+description = "Rotate an existing paired credential without restoring a removed entry"
+commands.allow = ["replace_credential"]
+
+[[permission]]
+identifier = "allow-player-snapshot"
+description = "Read playback position and decoder state"
+commands.allow = ["player_snapshot"]
+
+[[permission]]
+identifier = "allow-forget-credential"
+description = "Remove a paired device credential"
+commands.allow = ["forget_credential"]

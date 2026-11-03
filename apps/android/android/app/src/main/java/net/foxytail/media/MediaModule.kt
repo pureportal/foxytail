@@ -1,0 +1,677 @@
+package net.foxytail.media
+
+import android.content.Intent
+import android.os.Build
+import android.net.Uri
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.module.annotations.ReactModule
+import java.util.concurrent.Executors
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
+import org.json.JSONObject
+
+@ReactModule(name = MediaModule.NAME)
+class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpec(context) {
+    companion object {
+        const val NAME = "FoxytailMedia"
+    }
+
+    private val playbackGeneration = AtomicLong()
+    private val credentials = CredentialStore(context)
+    private val servers = ServerStore(context)
+    private val nzbPicker = NzbPicker(context)
+    private val serverCodes = ServerCodePicker(context)
+    private val serverDiscovery = LocalServerDiscovery(context)
+    override fun discoverServers(promise: Promise) { serverDiscovery.start(promise) }
+    override fun cancelServerDiscovery(promise: Promise) { serverDiscovery.cancel(promise) }
+    override fun selectNzb(promise: Promise) { nzbPicker.choose(promise) }
+    internal fun selectedNzb(uri: Uri?) { nzbPicker.selected(uri) }
+    override fun canScanServerCode(promise: Promise) { promise.resolve(serverCodes.available()) }
+    override fun scanServerCode(promise: Promise) { serverCodes.choose(promise) }
+    internal fun scannedServerCode(selection: String?, value: String?) { serverCodes.selected(selection, value) }
+    override fun connectionQrCode(value: String, promise: Promise) {
+        network.execute {
+            try { promise.resolve(ConnectionQrCode.image(value)) }
+            catch (_: Exception) { promise.reject("qr_generation_failed", "The pairing QR could not be created. Use the device code.") }
+        }
+    }
+    private val network = Executors.newFixedThreadPool(2)
+    override fun readTheme(promise: Promise) {
+        try {
+            promise.resolve(context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).getString("theme", null))
+        } catch (error: Exception) {
+            promise.reject("theme_read_failed", "Appearance could not be restored. Choose a theme to save it again.", error)
+        }
+    }
+
+    override fun writeTheme(theme: String, promise: Promise) {
+        if (theme.toByteArray(Charsets.UTF_8).size > 16384) {
+            promise.reject("theme_too_large", "Theme is too large. Use a file under 16 KB.")
+            return
+        }
+        network.execute {
+            try {
+                val saved = context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).edit().putString("theme", theme).commit()
+                if (saved) promise.resolve(null)
+                else promise.reject("theme_write_failed", "Appearance could not be saved. Try again.")
+            } catch (error: Exception) {
+                promise.reject("theme_write_failed", "Appearance could not be saved. Try again.", error)
+            }
+        }
+    }
+    private val http =
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(DeviceAuthorizationInterceptor())
+            .build()
+    @Volatile private var sessionOrigin: String? = null
+    @Volatile private var sessionAuthorization: String? = null
+    @Volatile private var selectedOrigin: String? = null
+    @Volatile private var selectedServerId: String? = null
+    @Volatile private var preparingVideo: VideoSessions? = null
+    @Volatile private var preparingMusic: MusicSessions? = null
+
+    private fun nextPlayback(): Long =
+        synchronized(playbackGeneration) {
+            preparingVideo?.halt()
+            preparingMusic?.halt()
+            preparingVideo = null
+            preparingMusic = null
+            playbackGeneration.incrementAndGet()
+        }
+
+    private fun stopForReplacement(generation: Long): CompletableFuture<Void> {
+        val stopped = CompletableFuture<Void>()
+        context.runOnUiQueueThread {
+            if (generation != playbackGeneration.get()) {
+                stopped.completeExceptionally(PlaybackApiError("playback_stopped"))
+                return@runOnUiQueueThread
+            }
+            PlayerStore.stop().whenComplete { _, error ->
+                if (error == null) stopped.complete(null) else stopped.completeExceptionally(error)
+            }
+        }
+        return stopped
+    }
+
+    private fun settleStop(promise: Promise, error: Throwable?) {
+        val code = generateSequence(error) { it.cause }.filterIsInstance<PlaybackApiError>().firstOrNull()?.code
+        when {
+            error == null -> promise.resolve(null)
+            code == "music_cleanup_timeout" -> promise.reject("playback_cleanup_failed", "Playback stopped. Server cleanup timed out.")
+            code == "music_cleanup_failed" -> promise.reject("playback_cleanup_failed", "Playback stopped. Server cleanup could not finish.")
+            else -> promise.reject("progress_save_failed", "Playback stopped. Progress could not be saved.")
+        }
+    }
+
+    override fun getName() = NAME
+
+    override fun request(url: String, options: String, promise: Promise) {
+        network.execute {
+            try {
+                val uri = apiAddress(url, selectedOrigin)
+                val origin = addressOrigin(uri).toString().removeSuffix("/")
+                val values = JSONObject(options)
+                val method = values.optString("method", "GET")
+                require(method in listOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"))
+                val request = Request.Builder().url(uri)
+                val headers = values.optJSONObject("headers")
+                val discovery = uri.encodedPath == "/.well-known/media-platform"
+                require(
+                    if (discovery) method == "GET" && values.optString("body").isEmpty()
+                    else origin == selectedOrigin
+                )
+                headers?.keys()?.forEach { name ->
+                    require(
+                        name.lowercase() in
+                            listOf(
+                                "authorization",
+                                "content-type",
+                                "x-csrf-token",
+                                "x-foxytail-profile",
+                                "x-foxytail-permissions",
+                            )
+                    )
+                    require(!discovery || name.equals("content-type", true))
+                    request.header(name, headers.getString(name))
+                }
+                val authorization = headers?.optString("Authorization")
+                if (!authorization.isNullOrEmpty() && authorization.startsWith("Bearer ")) {
+                    request.tag(DeviceCredentialSession::class.java, DeviceCredentialSessions.current(origin, authorization))
+                    sessionOrigin = origin
+                    sessionAuthorization = authorization
+                }
+                val body =
+                    if (method == "GET" || method == "HEAD") null
+                    else
+                        values.optString("body", "").toRequestBody("application/json".toMediaType())
+                http.newCall(request.method(method, body).build()).execute().use { response ->
+                    require(response.code !in 300..399)
+                    val buffer = Buffer()
+                    response.body?.source()?.let { source ->
+                        val limit = 4L * 1024 * 1024
+                        while (buffer.size <= limit) {
+                            if (source.read(buffer, minOf(8192L, limit + 1 - buffer.size)) == -1L)
+                                break
+                        }
+                        require(buffer.size <= limit)
+                    }
+                    val text = buffer.readUtf8()
+                    promise.resolve(
+                        JSONObject().put("status", response.code).put("body", text).toString()
+                    )
+                }
+            } catch (error: DeviceCredentialFailure) {
+                promise.resolve(JSONObject().put("status", error.status).put("body", JSONObject().put("error", error.code).toString()).toString())
+            } catch (error: SSLHandshakeException) {
+                promise.reject("certificate_failed", "Server certificate could not be verified")
+            } catch (error: SSLPeerUnverifiedException) {
+                promise.reject("certificate_failed", "Server certificate could not be verified")
+            } catch (_: Exception) {
+                promise.reject("network_failed", "Server request failed")
+            }
+        }
+    }
+
+    override fun startVideo(
+        origin: String,
+        profileId: String,
+        sessionId: String,
+        permissionsVersion: String,
+        itemId: String,
+        promise: Promise,
+    ) {
+        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) { it.prepare(itemId) }
+    }
+
+    override fun startVideoQueue(
+        origin: String,
+        profileId: String,
+        sessionId: String,
+        permissionsVersion: String,
+        seriesId: String?,
+        promise: Promise,
+    ) {
+        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) { it.startQueue(seriesId) }
+    }
+
+    override fun startMovie(
+        origin: String,
+        profileId: String,
+        sessionId: String,
+        permissionsVersion: String,
+        movieId: String,
+        editionId: String?,
+        fileId: String?,
+        fingerprint: String?,
+        resume: Boolean,
+        startAt: Double?,
+        promise: Promise,
+    ) {
+        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) {
+            it.startMovie(movieId, editionId, fileId, fingerprint, resume, startAt)
+        }
+    }
+
+    private fun startVideoPlayback(
+        origin: String,
+        profileId: String,
+        sessionId: String,
+        permissionsVersion: String,
+        promise: Promise,
+        prepare: (VideoSessions) -> VideoSource,
+    ) {
+        val generation = nextPlayback()
+        val authorization = sessionAuthorization
+        if (origin != selectedOrigin || origin != sessionOrigin || authorization == null) {
+            promise.reject("playback_session_changed", "Reconnect before playing video")
+            return
+        }
+        val stopped = stopForReplacement(generation)
+        network.execute {
+            var sessions: VideoSessions? = null
+            try {
+                stopped.join()
+                require(generation == playbackGeneration.get())
+                sessions =
+                    VideoSessions(
+                        PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion),
+                        playerCapabilities(),
+                    )
+                val prepared = sessions
+                synchronized(playbackGeneration) {
+                    require(generation == playbackGeneration.get())
+                    preparingVideo = prepared
+                }
+                val first = prepare(prepared)
+                context.runOnUiQueueThread {
+                    if (
+                        generation != playbackGeneration.get() ||
+                            origin != selectedOrigin ||
+                            authorization != sessionAuthorization
+                    ) {
+                        network.execute { prepared.close() }
+                        promise.reject("playback_session_changed", "Playback session changed")
+                        return@runOnUiQueueThread
+                    }
+                    try {
+                        context.stopService(Intent(context, PlaybackService::class.java))
+                        PlayerStore.loadVideo(context, prepared, first) {
+                            network.execute {
+                                try {
+                                    prepared.api.request("/api/v1/protected/lock", "POST")
+                                } catch (_: Exception) {
+                                    android.util.Log.w(NAME, "Protected session lock failed")
+                                }
+                            }
+                        }
+                        synchronized(playbackGeneration) {
+                            if (preparingVideo === prepared) preparingVideo = null
+                        }
+                        context.startActivity(
+                            Intent(context, PlaybackActivity::class.java)
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                )
+                        )
+                        if (!first.protectedContent) {
+                            val service = Intent(context, PlaybackService::class.java)
+                            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service)
+                            else context.startService(service)
+                        }
+                        promise.resolve(null)
+                    } catch (_: Exception) {
+                        PlayerStore.stop()
+                        network.execute { prepared.close() }
+                        promise.reject("video_playback_failed", "Video could not start")
+                    }
+                }
+            } catch (error: Exception) {
+                sessions?.close()
+                if (
+                    error is PlaybackApiError &&
+                        error.code in listOf("video_queue_complete", "video_queue_blocked")
+                )
+                    promise.resolve(null)
+                else
+                    promise.reject(
+                        if (error is PlaybackApiError) error.code else "video_playback_failed",
+                        "Video could not start",
+                    )
+            }
+        }
+    }
+
+    override fun videoSnapshot(promise: Promise) {
+        context.runOnUiQueueThread {
+            promise.resolve(
+                PlayerStore.video
+                    ?.takeIf {
+                        it.origin == selectedOrigin &&
+                            (!PlayerStore.sensitive || ProtectedScope.unlocked)
+                    }
+                    ?.snapshot()
+                    ?.toString() ?: JSONObject().put("active", false).toString()
+            )
+        }
+    }
+
+    override fun showVideo(playbackId: String, promise: Promise) {
+        context.runOnUiQueueThread {
+            val video = PlayerStore.video
+            if (
+                video == null ||
+                    video.id != playbackId ||
+                    video.origin != selectedOrigin ||
+                    PlayerStore.sensitive && !ProtectedScope.unlocked
+            ) {
+                promise.reject("playback_session_changed", "Playback session changed")
+                return@runOnUiQueueThread
+            }
+            context.startActivity(
+                Intent(context, PlaybackActivity::class.java)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+            )
+            promise.resolve(null)
+        }
+    }
+
+    override fun stopPlayback(playbackId: String, promise: Promise) {
+        context.runOnUiQueueThread {
+            PlayerStore.stopPlayback(playbackId).whenComplete { _, error ->
+                settleStop(promise, error)
+            }
+        }
+    }
+
+    override fun startMusicQueue(
+        origin: String,
+        profileId: String,
+        sessionId: String,
+        permissionsVersion: String,
+        resume: Boolean,
+        promise: Promise,
+    ) {
+        val generation = nextPlayback()
+        val authorization = sessionAuthorization
+        if (origin != selectedOrigin || origin != sessionOrigin || authorization == null) {
+            promise.reject("music_session_changed", "Reconnect before playing music")
+            return
+        }
+        val stopped = stopForReplacement(generation)
+        network.execute {
+            var sessions: MusicSessions? = null
+            try {
+                stopped.join()
+                require(generation == playbackGeneration.get())
+                val api = PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion)
+                api.verify()
+                val queue = MusicQueueState.parse(api.request("/api/v1/music/queue"))
+                require(queue.items.isNotEmpty())
+                sessions = MusicSessions(api, playerCapabilities())
+                synchronized(playbackGeneration) {
+                    require(generation == playbackGeneration.get())
+                    preparingMusic = sessions
+                }
+                val first = sessions.prepare(queue, queue.position)
+                val prepared = sessions
+                context.runOnUiQueueThread {
+                    if (
+                        generation != playbackGeneration.get() ||
+                            origin != selectedOrigin ||
+                            authorization != sessionAuthorization
+                    ) {
+                        network.execute { prepared.close() }
+                        promise.reject("music_session_changed", "Playback session changed")
+                        return@runOnUiQueueThread
+                    }
+                    try {
+                        PlayerStore.loadMusic(context, api, prepared, queue, first, resume)
+                        synchronized(playbackGeneration) {
+                            if (preparingMusic === prepared) preparingMusic = null
+                        }
+                        val service = Intent(context, PlaybackService::class.java)
+                        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service)
+                        else context.startService(service)
+                        context.startActivity(
+                            Intent(context, PlaybackActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                        promise.resolve(null)
+                    } catch (_: Exception) {
+                        PlayerStore.stop()
+                        promise.reject("music_playback_failed", "Music could not start")
+                    }
+                }
+            } catch (_: Exception) {
+                sessions?.close()
+                promise.reject("music_playback_failed", "Music could not start")
+            }
+        }
+    }
+
+    override fun musicSnapshot(promise: Promise) {
+        context.runOnUiQueueThread {
+            promise.resolve(
+                PlayerStore.music?.snapshot()?.toString()
+                    ?: JSONObject().put("active", false).toString()
+            )
+        }
+    }
+
+    override fun musicPlaybackSnapshot(promise: Promise) {
+        context.runOnUiQueueThread {
+            promise.resolve(
+                PlayerStore.music?.playerSnapshot()?.toString()
+                    ?: JSONObject().put("active", false).toString()
+            )
+        }
+    }
+
+    override fun syncMusicQueue(promise: Promise) {
+        context.runOnUiQueueThread {
+            val music = PlayerStore.music
+            if (music == null) {
+                promise.resolve(null)
+                return@runOnUiQueueThread
+            }
+            music.sync { code ->
+                if (code == null) promise.resolve(null)
+                else promise.reject(code, "Refresh the music queue")
+            }
+        }
+    }
+
+    override fun setMusicSleepTimer(playbackId: String, minutes: Double, promise: Promise) {
+        context.runOnUiQueueThread {
+            val music = PlayerStore.music
+            if (music == null || music.id != playbackId || music.apiOrigin != selectedOrigin) {
+                promise.reject("music_session_changed", "Playback session changed")
+                return@runOnUiQueueThread
+            }
+            if (!minutes.isFinite() || minutes != minutes.toInt().toDouble() || minutes !in 0.0..180.0) {
+                promise.reject("invalid_sleep_timer", "Choose a sleep timer between 1 and 180 minutes")
+                return@runOnUiQueueThread
+            }
+            try {
+                music.setSleepTimer(minutes.toInt())
+                promise.resolve(null)
+            } catch (_: IllegalStateException) {
+                promise.reject("music_session_changed", "Playback session changed")
+            }
+        }
+    }
+
+    override fun stop(promise: Promise) {
+        nextPlayback()
+        context.runOnUiQueueThread {
+            context.stopService(Intent(context, PlaybackService::class.java))
+            PlayerStore.stop().whenComplete { _, error ->
+                settleStop(promise, error)
+            }
+        }
+    }
+
+    override fun playbackForeground(promise: Promise) {
+        context.runOnUiQueueThread { promise.resolve(PlayerStore.foreground) }
+    }
+
+    override fun setProtectedScope(
+        enabled: Boolean,
+        remainingMillis: Double,
+        lease: String,
+        promise: Promise,
+    ) {
+        context.runOnUiQueueThread {
+            try {
+                val origin = sessionOrigin
+                val authorization = sessionAuthorization
+                require(!enabled || origin == selectedOrigin && authorization != null)
+                require(remainingMillis.isFinite())
+                ProtectedScope.set(enabled, remainingMillis.toLong(), lease) {
+                    if (origin != null && authorization != null)
+                        network.execute {
+                            try {
+                                val request =
+                                    Request.Builder()
+                                        .url("$origin/api/v1/protected/lock")
+                                        .header("Authorization", authorization)
+                                        .post("{}".toRequestBody("application/json".toMediaType()))
+                                        .build()
+                                http.newCall(request).execute().use { response ->
+                                    require(response.isSuccessful)
+                                }
+                            } catch (_: Exception) {
+                                android.util.Log.w(NAME, "Protected session lock failed")
+                            }
+                        }
+                }
+                promise.resolve(null)
+            } catch (_: Exception) {
+                promise.reject("privacy_failed", "Protected screen could not be secured")
+            }
+        }
+    }
+
+    override fun capabilities(promise: Promise) {
+        try {
+            promise.resolve(playerCapabilities().toString())
+        } catch (_: Exception) {
+            promise.reject("capability_failed", "Decoder capabilities could not be read")
+        }
+    }
+
+    override fun prepareCredential(serverId: String, origin: String, token: String, promise: Promise) {
+        network.execute {
+            try {
+                require(origin == selectedOrigin && serverId == selectedServerId)
+                val session = DeviceCredentialSessions.prepare(serverId, origin, token)
+                promise.resolve(session.preparedCredential())
+            } catch (_: Exception) {
+                promise.reject("credential_failed", "Device sign-in could not be prepared. Try again.")
+            }
+        }
+    }
+
+    override fun saveCredential(serverId: String, origin: String, token: String, promise: Promise) {
+        network.execute {
+            try {
+                require(origin == selectedOrigin && serverId == selectedServerId)
+                DeviceCredentialSessions.prepare(serverId, origin, token).persist(credentials)
+                promise.resolve(null)
+            } catch (_: Exception) {
+                promise.reject("credential_failed", "Credential could not be stored")
+            }
+        }
+    }
+
+    override fun disconnect(promise: Promise) {
+        clearConnection()
+        promise.resolve(null)
+    }
+
+    override fun readCredential(serverId: String, origin: String, promise: Promise) {
+        try {
+            require(serverAddress(origin).toString().removeSuffix("/") == origin)
+            val saved = credentials.read(serverId, origin)
+            DeviceCredentialSessions.select(serverId, origin, saved, credentials)
+            nextPlayback()
+            context.runOnUiQueueThread { PlayerStore.stop() }
+            selectedOrigin = origin
+            selectedServerId = serverId
+            sessionOrigin = null
+            sessionAuthorization = null
+            promise.resolve(saved)
+        } catch (_: Exception) {
+            promise.reject("credential_failed", "Credential could not be read")
+        }
+    }
+
+    override fun forgetCredential(serverId: String, promise: Promise) {
+        try {
+            credentials.forget(serverId)
+            if (serverId == selectedServerId) clearConnection()
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("credential_failed", "Credential could not be removed")
+        }
+    }
+
+    private fun clearConnection() {
+        DeviceCredentialSessions.clear()
+        nextPlayback()
+        selectedOrigin = null
+        selectedServerId = null
+        sessionOrigin = null
+        sessionAuthorization = null
+        context.runOnUiQueueThread {
+            ProtectedScope.close()
+            PlayerStore.stop()
+        }
+    }
+
+    override fun listServers(promise: Promise) {
+        try {
+            promise.resolve(servers.list())
+        } catch (_: Exception) {
+            promise.reject("server_store_failed", "Saved servers could not be read. Retry or reset the saved servers.")
+        }
+    }
+
+    override fun rememberServer(serverId: String, origin: String, name: String, promise: Promise) {
+        try {
+            servers.remember(serverId, origin, name)
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("server_store_failed", "Server could not be saved. Check its address or forget the saved server.")
+        }
+    }
+
+    override fun renameServer(serverId: String, origin: String, name: String, promise: Promise) {
+        try {
+            servers.rename(serverId, origin, name)
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("server_store_failed", "Server name could not be saved. Reload saved servers and try again.")
+        }
+    }
+
+    override fun forgetServer(serverId: String, promise: Promise) {
+        try {
+            val saved = org.json.JSONArray(servers.list())
+            val origins = (0 until saved.length()).map { saved.getJSONObject(it) }
+                .filter { it.getString("server_id") == serverId }.map { it.getString("origin") }.toSet()
+            credentials.forget(serverId)
+            servers.forget(serverId)
+            if (serverId == selectedServerId) clearConnection()
+            else context.runOnUiQueueThread {
+                val playingOrigin = PlayerStore.music?.apiOrigin
+                if (playingOrigin != null && playingOrigin in origins) PlayerStore.stop()
+            }
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("server_store_failed", "Server could not be forgotten. Try again.")
+        }
+    }
+
+    override fun resetServers(promise: Promise) {
+        try {
+            credentials.clear()
+            servers.clear()
+            clearConnection()
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("server_store_failed", "Saved servers could not be reset. Try again.")
+        }
+    }
+
+    override fun invalidate() {
+        serverDiscovery.close()
+        nzbPicker.close()
+        serverCodes.close()
+        nextPlayback()
+        context.runOnUiQueueThread {
+            ProtectedScope.close()
+            if (PlayerStore.music == null) PlayerStore.stop()
+            network.shutdown()
+        }
+        super.invalidate()
+    }
+}

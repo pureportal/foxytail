@@ -1,0 +1,207 @@
+import { test, expect, openScreen } from "./fixtures";
+import type { Locator } from "@playwright/test";
+import type {
+  ArtworkRef,
+  Movie,
+  TelevisionSeries,
+  MusicRelease,
+  MusicArtist,
+} from "@foxytail/contracts";
+import { mkdir, copyFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { poster } from "../fixtures/artwork-media";
+import { removeMusicCatalog } from "../fixtures/music-catalog";
+
+async function decoded(image: Locator) {
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() =>
+      image.evaluate(
+        (element: HTMLImageElement) =>
+          element.complete && element.naturalWidth === 512 && element.naturalHeight === 768,
+      ),
+    )
+    .toBe(true);
+}
+
+test("movie, series, album and artist artwork render their own assets in lists and details", async ({
+  page,
+}, testInfo) => {
+  const schema = process.env.MEDIA_DB_SCHEMA!;
+  const data = path.resolve("data", schema);
+  const root = path.join(data, `entity-artwork-${randomUUID()}`);
+  const movies = path.join(root, "movies");
+  const shows = path.join(root, "shows");
+  const series = path.join(shows, "Echoes");
+  const season = path.join(series, "Season 01");
+  const music = path.join(root, "music");
+  const artist = path.join(music, "East Wind");
+  const album = path.join(artist, "First Light");
+  for (const directory of [movies, season, album]) await mkdir(directory, { recursive: true });
+  await copyFile(
+    path.join(data, "movies", "Synthetic Movie.mp4"),
+    path.join(movies, "Feature.mp4"),
+  );
+  await copyFile(
+    path.join(data, "movies", "Synthetic Movie.mp4"),
+    path.join(season, "Echoes S01E01.mp4"),
+  );
+  await writeFile(
+    path.join(movies, "movie.nfo"),
+    "<movie><title>Artwork Film</title><year>2024</year></movie>",
+  );
+  await writeFile(path.join(series, "tvshow.nfo"), "<tvshow><title>Echoes</title></tvshow>");
+  await writeFile(
+    path.join(season, "Echoes S01E01.nfo"),
+    "<episodedetails><title>First Orbit</title><season>1</season><episode>1</episode></episodedetails>",
+  );
+  for (const [file, color] of [
+    [path.join(movies, "poster.jpg"), "teal"],
+    [path.join(series, "poster.jpg"), "blue"],
+    [path.join(season, "Echoes S01E01-poster.jpg"), "red"],
+    [path.join(artist, "artist.jpg"), "green"],
+    [path.join(album, "cover.jpg"), "orange"],
+  ])
+    await poster(file!, color!);
+  await promisify(execFile)(
+    process.env.MEDIA_FFMPEG ?? "ffmpeg",
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-y",
+      "-i",
+      path.join(data, "music", "track.flac"),
+      "-map",
+      "0:a",
+      "-c:a",
+      "copy",
+      "-metadata",
+      "artist=East Wind",
+      "-metadata",
+      "album_artist=East Wind",
+      "-metadata",
+      "album=First Light",
+      "-metadata",
+      "title=Opening",
+      path.join(album, "Opening.flac"),
+    ],
+    { windowsHide: true },
+  );
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  const signedIn = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const libraries: string[] = [];
+  try {
+    for (const [kind, directory] of [
+      ["movie", movies],
+      ["series", shows],
+      ["music", music],
+    ]) {
+      const created = await page.request.post("/api/v1/libraries", {
+        headers: { "X-CSRF-Token": identity.csrf },
+        data: { name: `Artwork ${kind}`, folders: [{ kind, path: directory }] },
+      });
+      expect(created.status()).toBe(200);
+      libraries.push((await created.json()).id);
+    }
+    let movie!: Movie, show!: TelevisionSeries, release!: MusicRelease, musician!: MusicArtist;
+    await expect
+      .poll(
+        async () => {
+          movie = (
+            await (await page.request.get(`/api/v1/movies?library_id=${libraries[0]}`)).json()
+          ).items[0];
+          show = (
+            await (
+              await page.request.get(`/api/v1/television/series?library_id=${libraries[1]}`)
+            ).json()
+          ).items[0];
+          release = (
+            await (
+              await page.request.get(`/api/v1/music/releases?library_id=${libraries[2]}`)
+            ).json()
+          ).items[0];
+          musician = (
+            await (
+              await page.request.get(`/api/v1/music/artists?library_id=${libraries[2]}`)
+            ).json()
+          ).items[0];
+          return [
+            movie?.artwork?.kind,
+            show?.artwork?.kind,
+            release?.artwork?.kind,
+            musician?.artwork?.kind,
+          ];
+        },
+        { timeout: 45000 },
+      )
+      .toEqual(["movie", "series", "release", "artist"]);
+    const sources = new Map<string, string>();
+    for (const entity of [movie, show, release, musician]) {
+      const reference: ArtworkRef = entity.artwork!;
+      const response = await page.request.get(`/api/v1/artwork/${reference.kind}/${reference.id}`);
+      expect(response.status()).toBe(200);
+      sources.set(reference.kind, (await response.json()).data_url);
+    }
+    await page.getByRole("button", { name: "Movies", exact: true }).click();
+    const movieSection = page.getByRole("region", { name: "Movie library" });
+    const movieRow = movieSection
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Artwork Film (2024)", exact: true }) });
+    await decoded(movieRow.locator(".artwork img"));
+    await expect(movieRow.locator(".artwork img")).toHaveAttribute("src", sources.get("movie")!);
+    await movieRow.getByRole("button", { name: "Artwork Film (2024)", exact: true }).click();
+    await decoded(movieSection.locator(".entity-hero .artwork img"));
+    await movieSection.screenshot({
+      path: testInfo.outputPath("movie-artwork.png"),
+      animations: "disabled",
+    });
+    await page.getByRole("button", { name: "Series", exact: true }).click();
+    const showSection = page.getByRole("region", { name: "Series library" });
+    const showRow = showSection
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Echoes", exact: true }) });
+    await decoded(showRow.locator(".artwork img"));
+    await expect(showRow.locator(".artwork img")).toHaveAttribute("src", sources.get("series")!);
+    await showRow.getByRole("button", { name: "Echoes", exact: true }).click();
+    await decoded(showSection.locator(".entity-hero .artwork img"));
+    await openScreen(page, "Music");
+    const musicSection = page.getByRole("region", { name: "Music library" });
+    const portrait = musicSection
+      .locator("article")
+      .filter({ has: page.getByRole("button", { name: "East Wind", exact: true }) })
+      .locator(".artwork img");
+    await decoded(portrait);
+    await expect(portrait).toHaveAttribute("src", sources.get("artist")!);
+    const albumCard = musicSection
+      .locator("article")
+      .filter({ has: page.getByRole("heading", { name: "First Light", exact: true }) });
+    await decoded(albumCard.locator(".artwork img"));
+    await expect(albumCard.locator(".artwork img")).toHaveAttribute("src", sources.get("release")!);
+    await albumCard.getByRole("button", { name: /^Open / }).click();
+    await decoded(musicSection.locator(".entity-hero .artwork img"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await musicSection.screenshot({
+      path: testInfo.outputPath("album-artwork-mobile.png"),
+      animations: "disabled",
+    });
+  } finally {
+    for (const library of libraries) await removeMusicCatalog(schema, library);
+  }
+});

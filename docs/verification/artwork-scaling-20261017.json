@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-17",
+  "recordedAt": "2026-10-17T01:36:48.931Z",
+  "status": "partial",
+  "scope": "Artwork cache accounting, library-scoped scans and scheduled maintenance",
+  "sourceTreeSha256": "440ce15f397fb9da269927090b78a481c3df96512ee41480ecf60c441c93bc15",
+  "runtimeSourceFiles": 732,
+  "archivedSource": "test-results/qualification/artwork-scaling-20261017/source",
+  "appliedMigrationsWithMatchingChecksums": 40,
+  "suppliedDevelopmentServices": true,
+  "integration": {
+    "passed": 1,
+    "skipped": 0,
+    "sha256": "42700808f7248291e964f8159ad65cd2c618e788aa4798bea9eac03425725862",
+    "log": "test-results/qualification/artwork-scaling-20261017/integration.log",
+    "coverage": [
+      "Source and cache corruption recovery",
+      "Bounded byte accounting",
+      "Unrelated library directory isolation",
+      "Removed-library storage remains charged until cleanup",
+      "Concurrent scheduling is duplicate-safe",
+      "Maintenance runs after pending scans",
+      "Original media is unchanged"
+    ]
+  },
+  "browser": {
+    "passed": 2,
+    "skipped": 0,
+    "commandExitCode": 0,
+    "schema": "e2e_463a5eba22c294d8",
+    "serverSha256": "c8c5304a4281f350ea64e1987270ebbfdf0102a7aba0d91defbd7f9489171745",
+    "log": "test-results/qualification/artwork-scaling-20261017/playwright.log"
+  },
+  "nativeAndCompleteBrowserSuiteRerun": false,
+  "remaining": [
+    "Canonical entity and provider artwork",
+    "Large artwork cache and sustained-load performance qualification",
+    "Device, current Linux image and wider product release requirements"
+  ]
+}

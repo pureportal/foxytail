@@ -1,0 +1,276 @@
+package net.foxytail.media
+
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import org.json.JSONObject
+
+internal class VideoSource(
+    val itemId: String,
+    val sessionId: String,
+    val item: MediaItem,
+    val tracks: VideoTracks,
+    val selection: VideoSelection,
+    val protectedContent: Boolean,
+    val resumePosition: Double,
+    val duration: Double,
+    var revision: Long,
+) {
+    var sequence = 0L
+    var revoked = false
+    val chapters = tracks.chapters
+}
+
+internal data class VideoPosition(val position: Double, val duration: Double, val playing: Boolean)
+
+internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSONObject) {
+    var queue: VideoQueueSession? = null
+        private set
+
+    fun startQueue(series: String?): VideoSource {
+        require(queue == null)
+        val selected = VideoQueueSession.start(api, series)
+        queue = selected
+        return prepare(requireNotNull(selected.state.itemId))
+    }
+
+    fun advance(
+        source: VideoSource,
+        position: VideoPosition,
+        direction: Int,
+        completed: Boolean,
+    ): VideoSource? {
+        val selected = requireNotNull(queue)
+        api.verify()
+        progress(source, position)
+        val next = selected.advance(direction, completed)
+        revoke(source)
+        return next?.let { prepare(it) }
+    }
+
+    private val addresses = ConcurrentHashMap<String, PlaybackAddress>()
+    private val identifiers = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var stopped = false
+    val http =
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val address = chain.request().url.pathSegments.getOrNull(4)?.let(addresses::get)
+                if (stopped || address == null || !address.accepts(chain.request().url))
+                    throw IOException("Playback URL rejected")
+                val response = chain.proceed(chain.request())
+                if (response.code in 300..399) {
+                    response.close()
+                    throw IOException("Playback redirect rejected")
+                }
+                response
+            }
+            .build()
+
+    fun startMovie(
+        movieId: String,
+        editionId: String?,
+        fileId: String?,
+        fingerprint: String?,
+        resume: Boolean,
+        startAt: Double?,
+    ): VideoSource {
+        playbackId(movieId)
+        if (editionId != null) playbackId(editionId)
+        if (fileId != null) playbackId(fileId)
+        require(fingerprint == null || fileId != null && fingerprint.matches(Regex("[a-f0-9]{64}")))
+        require(startAt == null || fileId != null && startAt.isFinite() && startAt >= 0.0)
+        api.verify()
+        val input =
+            JSONObject()
+                .put("capabilities", capabilities)
+                .put("edition_id", editionId ?: JSONObject.NULL)
+                .put("file_id", fileId ?: JSONObject.NULL)
+                .put("expected_fingerprint", fingerprint ?: JSONObject.NULL)
+                .put("resume", resume)
+                .put("start_at", startAt ?: JSONObject.NULL)
+        val result = api.request("/api/v1/movies/$movieId/playback", "POST", input)
+        val version = result.getJSONObject("version")
+        val selected = playbackId(version.getString("file_id"))
+        val hash = version.getString("fingerprint")
+        require(hash.matches(Regex("[a-f0-9]{64}")))
+        require(fileId == null || fileId == selected)
+        require(fingerprint == null || fingerprint == hash)
+        require(editionId == null || version.getString("edition_id") == editionId)
+        val position = result.getDouble("position")
+        require(position.isFinite() && position >= 0.0)
+        return prepare(
+            playbackId(version.getJSONObject("item").getString("id")),
+            VideoSelection(selected),
+            position,
+            hash,
+        )
+    }
+
+    fun prepare(
+        itemId: String,
+        selection: VideoSelection? = null,
+        position: Double? = null,
+        fingerprint: String? = null,
+    ): VideoSource {
+        playbackId(itemId)
+        if (stopped) throw PlaybackApiError("playback_stopped")
+        api.verify()
+        val detail = api.request("/api/v1/items/$itemId")
+        require(detail.getString("kind") != "music")
+        val files = api.requestArray("/api/v1/items/$itemId/tracks")
+        require(files.length() in 1..1000)
+        val tracks = (0 until files.length()).map { VideoTracks(files.getJSONObject(it)) }
+        require(tracks.map { it.fileId }.toSet().size == tracks.size)
+        if (selection != null) tracks.single { it.fileId == selection.fileId }.validate(selection)
+        val input = selection?.json() ?: JSONObject()
+        val selectedFingerprint =
+            if (selection == null) null
+            else tracks.single { it.fileId == selection.fileId }.fingerprint
+        require(fingerprint == null || fingerprint == selectedFingerprint)
+        if (selectedFingerprint != null) input.put("expected_fingerprint", selectedFingerprint)
+        input.put("item_id", itemId).put("capabilities", capabilities)
+        val session = api.request("/api/v1/playback/sessions", "POST", input)
+        val id = playbackId(session.getString("session_id"))
+        identifiers.add(id)
+        try {
+            val subtitle =
+                if (session.isNull("subtitle_url")) null else session.getString("subtitle_url")
+            val address = PlaybackAddress(api.origin, session.getString("media_url"), subtitle)
+            require(address.sessionId == id)
+            val fileId = playbackId(session.getString("file_id"))
+            val file = tracks.single { it.fileId == fileId }
+            require(session.getString("source_fingerprint") == file.fingerprint)
+            val chosen = VideoSelection.fromPlan(fileId, session.getJSONObject("plan"))
+            file.validate(chosen)
+            require(
+                selection != null ||
+                    chosen.subtitle == null && chosen.sidecar == null && chosen.offsetMillis == 0
+            )
+            require(
+                selection == null ||
+                    chosen == selection.copy(audio = selection.audio ?: chosen.audio)
+            )
+            require((chosen.subtitle != null || chosen.sidecar != null) == (subtitle != null))
+            if (stopped) throw PlaybackApiError("playback_stopped")
+            addresses[id] = address
+            waitForPlaybackAsset(http, address.source) { stopped }
+            if (address.subtitle != null) waitForPlaybackAsset(http, address.subtitle) { stopped }
+            val sensitive = detail.getBoolean("protected")
+            val builder = MediaItem.Builder().setUri(address.source.toString()).setMediaId(id)
+            if (!sensitive)
+                builder.setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(detail.getString("title")).build()
+                )
+            if (address.source.encodedPath.endsWith("index.m3u8"))
+                builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            if (address.subtitle != null) {
+                val caption =
+                    file.selected(chosen) ?: throw PlaybackApiError("playback_response_invalid")
+                val configuration =
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(address.subtitle.toString()))
+                        .setMimeType(MimeTypes.TEXT_VTT)
+                        .setLanguage(caption.language)
+                        .setId("foxytail-caption-$id")
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .setLabel(if (sensitive) "Subtitles" else caption.label)
+                        .build()
+                builder.setSubtitleConfigurations(listOf(configuration))
+            }
+            val duration = session.getJSONObject("plan").getDouble("duration")
+            require(duration.isFinite() && duration > 0)
+            val resume =
+                position
+                    ?: if (detail.optBoolean("watched")) 0.0 else detail.optDouble("position", 0.0)
+            require(resume.isFinite() && resume >= 0)
+            val source =
+                VideoSource(
+                    itemId,
+                    id,
+                    builder.build(),
+                    file,
+                    chosen,
+                    sensitive,
+                    resume.coerceAtMost(duration),
+                    duration,
+                    detail.optLong("revision", 0),
+                )
+            queue?.attach(source)
+            return source
+        } catch (error: Exception) {
+            try {
+                cancel(id)
+            } catch (_: Exception) {
+                android.util.Log.w("FoxytailMedia", "Playback session cancellation failed")
+            }
+            throw error
+        }
+    }
+
+    fun progress(source: VideoSource, position: VideoPosition) {
+        if (source.revoked || position.duration <= 0) return
+        if (
+            api.request("/api/v1/items/${source.itemId}").getBoolean("protected") !=
+                source.protectedContent
+        )
+            throw PlaybackApiError("playback_unavailable")
+        require(
+            position.position.isFinite() && position.position >= 0 && position.duration.isFinite()
+        )
+        val result =
+            api.request(
+                "/api/v1/playback/sessions/${source.sessionId}/progress",
+                "POST",
+                JSONObject()
+                    .put("position", position.position.coerceAtMost(position.duration))
+                    .put("duration", position.duration)
+                    .put("sequence", ++source.sequence)
+                    .put("revision", source.revision),
+            )
+        source.revision = result.getLong("revision")
+    }
+
+    fun renew(source: VideoSource) {
+        api.verify()
+        if (!source.revoked)
+            api.request("/api/v1/playback/sessions/${source.sessionId}/renew", "POST")
+    }
+
+    fun revoke(source: VideoSource) {
+        if (!source.revoked) {
+            cancel(source.sessionId)
+            source.revoked = true
+        }
+    }
+
+    private fun cancel(id: String) {
+        api.request("/api/v1/playback/sessions/$id", "DELETE")
+        addresses.remove(id)
+        identifiers.remove(id)
+    }
+
+    fun halt() {
+        stopped = true
+        addresses.clear()
+        http.dispatcher.cancelAll()
+    }
+
+    fun close() {
+        halt()
+        identifiers.toList().forEach { id ->
+            try {
+                cancel(id)
+            } catch (_: Exception) {
+                android.util.Log.w("FoxytailMedia", "Playback session cancellation failed")
+            }
+        }
+    }
+}

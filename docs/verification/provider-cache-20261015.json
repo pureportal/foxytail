@@ -1,0 +1,93 @@
+{
+  "date": "2026-10-15",
+  "status": "verified_increment",
+  "scope": "Configuration-bound metadata, search and episode-scope caches",
+  "verified": {
+    "appliedMigrationsWithMatchingChecksums": 32,
+    "backendTests": 109,
+    "backendSkipped": 0,
+    "javascriptTests": 78,
+    "backendClippy": true,
+    "types": true,
+    "warningFreeLint": true,
+    "formatting": true,
+    "focusedBrowserWorkflows": 3,
+    "isolatedPlaybackRecoveryWorkflows": 2,
+    "productionContainer": {
+      "imageId": "sha256:b67b6aab3cf0568990f5fbc66b971bbb195658cff72d6e64fee982907be02a0a",
+      "pipelineSha256": "e7705a061a1710882146e07bcaaa2ae886279b89900d1e50179203aa555a273d",
+      "trustedTls": true,
+      "apiCacheReadOnly": true,
+      "mediaReadOnly": true,
+      "sharedAudio": true,
+      "videoRemux": true,
+      "headAndRange": true,
+      "currentPipelineAndEncoder": true,
+      "indirectInputsRejected": true,
+      "changedCacheRepair": true,
+      "encoderPolicyMismatchRejected": true,
+      "activeEvictionProtection": true,
+      "inactiveOutputRemoved": true,
+      "originalsPreserved": true,
+      "privateDiagnostics": true,
+      "backgroundMetadataPreview": true,
+      "backgroundMetadataRefresh": true,
+      "metadataCancellation": true,
+      "liveAnilistMetadata": {
+        "reference": {
+          "entity": "media",
+          "id": "1",
+          "locale": "en"
+        },
+        "title": "Cowboy Bebop",
+        "fetchedAt": "2026-10-15T03:12:35.628730983Z"
+      },
+      "liveAnilistDiagnostic": true,
+      "liveProviderResponseConfigurationRaceRejected": true
+    },
+    "generatedApiConsistency": true,
+    "linuxUnitTests": 61,
+    "linuxIntegrationAndPlanningTests": 23,
+    "linuxSkipped": 0,
+    "linuxRegressionImage": {
+      "imageId": "sha256:2daa73178bdff979c554e76b561f31686b7d146e87dfeb7f012d46e672d7deb5",
+      "bytes": 210175352,
+      "debugSymbolsRemoved": true
+    },
+    "playwrightWorkflows": 39,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0
+  },
+  "pending": [],
+  "browserRecovery": {
+    "initialAttempt": {
+      "passed": 26,
+      "failed": 1,
+      "notRun": 12,
+      "failure": "media_preparation_failed during audio-track replacement"
+    },
+    "isolatedRecovery": {
+      "passed": 2,
+      "failed": 0,
+      "changesToPlaybackOrTimeouts": false
+    },
+    "completeRerun": {
+      "passed": 38,
+      "failed": 1,
+      "skipped": 0,
+      "failure": "Successful sign-in took about four seconds before a five-second display assertion expired",
+      "catalogAdjustment": "Check successful login response before the unchanged five-second display assertion"
+    },
+    "finalSuite": {
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "concurrentBuilds": false
+    },
+    "initialRemuxFailureCause": "Unconfirmed; unchanged playback passed in isolation and in both subsequent complete suite attempts"
+  },
+  "unchangedNativeClients": "Previous build and protocol evidence is retained in integration-operations-20261015.json; native packages were not rebuilt for this backend-only increment.",
+  "productionReleaseQualified": false,
+  "remainingQualification": "See docs/IMPLEMENTATION_STATUS.md for the full unfinished specification and release gates."
+}

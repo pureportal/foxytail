@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-export-theme"
+description = "Save a theme to a file chosen in the native dialog"
+commands.allow = ["export_theme"]

@@ -1,0 +1,255 @@
+{
+  "recordedAt": "2026-10-18T08:14:38.581Z",
+  "scope": "Backend reload recovery and deferred web/Windows screens",
+  "fullGoalComplete": false,
+  "serverImplementation": {
+    "inputsUnchanged": 337,
+    "serverSha256": "95b9e5768f54047cbd8d4687dfcc2bfbf096f4e087f5a1d60ad724636fd29c53",
+    "changedTest": "crates/server/tests/live/requests.rs"
+  },
+  "behavior": {
+    "stageBeforeStopping": true,
+    "uniqueExecutablePerBuild": true,
+    "lockedOutputRetries": true,
+    "allocationAndCopyFailuresPreserveRuntime": true,
+    "obsoleteCleanupFailuresPreserveRuntime": true,
+    "newChangesReplaceLockedBuilds": true,
+    "shutdownCleansProcessTrees": true,
+    "secondaryScreensLoadWhenOpened": true,
+    "navigationSurvivesPendingAndFailedScreens": true,
+    "screenOwnerIncludesSessionProfileAndUnlock": true,
+    "reloadRecoversFailedModule": true
+  },
+  "checks": {
+    "rust": {
+      "passed": 153,
+      "ignored": 0,
+      "integrationTargets": 56,
+      "unitTargets": 2,
+      "execution": "Initial run passed 100 cases, then failed an outdated administrator-join approval expectation. The corrected explicit-approval scenario and every remaining integration target pass in the resumed run."
+    },
+    "browser": {
+      "distinctPassed": 115,
+      "broadRun": {
+        "passed": 111,
+        "failed": 3,
+        "skipped": 1
+      },
+      "focusedChecks": {
+        "branding": 1,
+        "metadataAndMovies": 2,
+        "largePlaylists": 1,
+        "liveAniList": 1,
+        "screenLoading": 2
+      },
+      "execution": "Three failed scenarios were corrected and pass focused checks; the live provider scenario skipped by default passes with its public-provider option enabled. The entire suite was not repeated after these test-only changes.",
+      "automaticRetries": 0,
+      "timeLimitsUnchanged": true
+    },
+    "sharedBehavior": {
+      "passed": 198,
+      "dependencyRegressionPassed": 1,
+      "evidence": "Successful tool execution in the current task; shared feature/SDK sources remained unchanged."
+    },
+    "watcher": {
+      "passed": 1,
+      "realRustFixtureProcesses": [
+        "serve",
+        "worker"
+      ],
+      "faultInjection": [
+        "EBUSY",
+        "ETXTBSY",
+        "ENOSPC copy",
+        "ENOSPC staging directory",
+        "EPERM obsolete cleanup"
+      ],
+      "windowsExecuted": true,
+      "ciConfiguredFor": [
+        "Windows",
+        "Linux"
+      ],
+      "linuxAndRemoteCiNotExecuted": true
+    },
+    "typescript": true,
+    "lintWarnings": 0,
+    "formatting": true,
+    "rustFormatting": true,
+    "generatedApi": true,
+    "appliedMigrationChecksums": 51,
+    "windowsRust": 11,
+    "windowsPackaging": "Unsigned application, NSIS and MSI built; installed GUI and signing not qualified.",
+    "productionWeb": {
+      "imageId": "sha256:856584e228cb20f681276bb6b36f34a864df360e80cc50d27ef96f481605e5e6",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "01d3cc1257f11ca99142bd264c6c4c3e0ec74c10a4d63ead0dc9a8662430eb25",
+      "assets": {
+        "/assets/acquisition-status-BC4ACRNm.js": "8b36a356251ef54c0b6f3bcf10c456253fc47559004210efc158207b4d52f7b9",
+        "/assets/ArtworkImage-ChKLN3RX.js": "dd64c2118988876492348c090363337fead6086b047b06abc3c7952d22ad9a0a",
+        "/assets/ArtworkImage-OUHXPxlL.css": "1cc0091bfa736181abfd9eb3e47f7ed5c4db2e66166322e8f88bf1ccf13aaaf9",
+        "/assets/Collections-AaXJthdJ.js": "57c0eeb1d0b3a723dd02defb3f1362b981999a04b8378534d40d67aec284eaf4",
+        "/assets/core-CwxXejkd.js": "92c8acdce6d488183a6fcca1a258e875672f16d492c338673dd4467e44bee8d0",
+        "/assets/DeviceApproval-CRGeMjSI.js": "e400ed96afee622852c585d4d93c85ee06fb63aa207018ba639d9e4f6266d4a6",
+        "/assets/Downloads-B4a30DVe.js": "938fd79ffa87c227a08e5d9866f52e157c29daaf0214ba5aa35027600a3081b3",
+        "/assets/index-BPU8NeyR.js": "a399ca7ccd0f70dca45021fb08a75f611f9b0debab0c8263127605e7e756ef5f",
+        "/assets/index-DWD_rYG7.css": "b01b5125f49f5ebd82f750d52f215f1eb4852753dfa6b7e275e604bfd461a791",
+        "/assets/jsx-runtime-oYI8f01o.js": "df742197089a3f081b67b8b554533423e810c2017e5deb1e766aa46d8315e74f",
+        "/assets/Movies-D1ZnZcYy.js": "c94564f77a3b06a2f634cd0c99af081879afb47383bc03db76879d1896b9c877",
+        "/assets/Music-CsKYi9jo.js": "cd08529c2bdc0c93ff8f500d0fe849931c614cb015917081c764e483b6ed90ba",
+        "/assets/Music-DAWNU1Y4.css": "fa64eaf929db24d993c6dfaca266f3630418be9700b09285a25fa0584a11eeed",
+        "/assets/Player-D4eK87iT.js": "c48636d3d2f2b41a794993eb963f7080d740f99ce28ddd27ab928244c6f0ea5b",
+        "/assets/Requests-CBeOiBXv.css": "7157c49186ef99912a8fc2007f0ffcdebe143f34da03933504d3f7e112769c14",
+        "/assets/Requests-Dg2HWFjj.js": "da3a3c90d96e0b9413a7f0713907c4b227feb94cd0768c44eb7b6e1df206d449",
+        "/assets/Reveal-CpxnHRbF.js": "342acb36f1bbb0d05167a2cc2d70ae6b2b6caee6fddef71d02779c6bc288174e",
+        "/assets/rolldown-runtime-Bh1tDfsg.js": "1b13387cb23dc39bf70e31677c21f6db5cad3377b96f286b6ee444496e5bfea7",
+        "/assets/Settings-DRTO92Oc.js": "6893b1e8f10df57a5f9fd34e4207f2f38b4a402ce7e7d6676549aa0c7f19cf46",
+        "/assets/Settings-nWbmcwor.css": "9b223b732e9b14dfdb946481d8fec8ec67b0c20386b813eb4415edc3d46d4b19",
+        "/assets/shaka-player.compiled-BEhLUy1d.js": "9a55e72d8c34b8d88699fab5680fa40d09c29c4d32e3679b0ba188dc16cbd677",
+        "/assets/Spinner-BCnyQy2N.js": "87558c3af8ff4e68ab9cb92b8e65575a1803b445cb792b396f4d42645d32ba5b",
+        "/assets/Television-DMj0rzUx.js": "8d2e91158ef1c52f44ab699392383b146891ac234ad23cc0380b7fc1ca6d175d"
+      },
+      "securityHeaders": true,
+      "allAssetCount": 23
+    }
+  },
+  "measurements": {
+    "initialJavaScriptBytesBefore": 521707,
+    "initialJavaScriptBytesAfter": 402388,
+    "reductionPercent": 22.870883465240066,
+    "gzipReductionPercent": 16.937746900967166,
+    "scope": "Initial HTML JavaScript references; gzip calculated locally; excludes demand-loaded modules and source maps",
+    "pageSpeedAndDesignPerformanceTargetsMeasured": false
+  },
+  "artifacts": {
+    "apps/windows/src-tauri/target/release/foxytail-windows.exe": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\windows\\foxytail-windows.exe",
+      "sha256": "871b2d03fa68ab96d8751356c5807a1099d43195b7a9b56c48b49a99a466dd3a"
+    },
+    "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\windows\\Foxytail_0.1.0_x64-setup.exe",
+      "sha256": "3b1da2acfe9df394749b43545fd9aa575c4ca2c093a04683903f70e32b9474ca"
+    },
+    "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\windows\\Foxytail_0.1.0_x64_en-US.msi",
+      "sha256": "b652a793291292de3c5992f958724394ecb78ff3323af4793d709258feed2990"
+    }
+  },
+  "sources": {
+    "apps/web/src/App.tsx": "e02cb5d077199800b0077ef3287e49e1cbfc7164090aeae5fd5279af8874c5f4",
+    "apps/web/src/ScreenLoader.tsx": "d15dcb593e29acff1c60165482eddd8a5c21f55af8bd79c6b42f3159f66e104f",
+    "scripts/dev-backend.mjs": "62ea5069db2bc23b6b3954429824b82b3b787b2d9bb35376625539b4e3b7912d",
+    "tests/dev-backend.test.mjs": "bff0505ddf7960b286b91a8b1e769750acf2451dcee345e8e7b710b50e76ad22",
+    "tests/e2e/screen-loading.spec.ts": "1cc180b10a4a64c87b7cf5b5f955668c11b62ef9c1bf582efa7ba52bc623f735",
+    "tests/e2e/branding.spec.ts": "1597aee24f50c2ec7e3ae4cca3bd46cc68a109059f19c428a64df226f7c8c8c9",
+    "tests/e2e/movies.spec.ts": "17a24787684b9d20e0a0397ba00c0fe2dc66fcdbfbb364e442e659dfd11228a3",
+    "tests/e2e/smart-playlists-limits.spec.ts": "d33a2751a4267eea70c538d31fccc4d1912304a6a2b26e333be317fd56ebd8dd",
+    "tests/e2e/request-approvals.spec.ts": "079ca257e7fcd35d5c03fc9dcb460978d553ee89d7b0af9f76dac0c8f0521252",
+    "tests/native/smart-playlists.mjs": "441c36f50d7743db55a7043ac7404e6fd3e1e5603d426791ae3d76e46487c327",
+    "crates/server/tests/live/requests.rs": "32ff8b96920d4b2289e06302b29d4b8d4658208e876409b3abce8170b728af33",
+    ".github/workflows/checks.yml": "093d522af9d70565824d093527d5e6395a420d9f37dba736b40352eb72068834",
+    "docs/SETUP.md": "6e23fdb27b716711b7243d3e753f501cd8bc8775314ca76ab3c169f9a6d5d6ae"
+  },
+  "evidence": {
+    ".tools/resume-all-browser.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-all-browser.log",
+      "sha256": "c9af5f1b98c754ca10421697e271bc8a30656ba30cb085f8a488a5a408e2ca5d"
+    },
+    ".tools/resume-screen-browser.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-screen-browser.log",
+      "sha256": "9949ab2324447d10f3caaa5a2b431ae4f9021b6cef38f2d20b63ff7e817ac9ca"
+    },
+    ".tools/resume-branding.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-branding.log",
+      "sha256": "efa5210837fe0496e33b7e8eccf3a973b6777027d837123a550dff5db373ab32"
+    },
+    ".tools/resume-movies.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-movies.log",
+      "sha256": "d4438ac125b311ac15311d1bd2c788ceef80f761c3ba49cfde401c581719809f"
+    },
+    ".tools/resume-movies-scan.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-movies-scan.log",
+      "sha256": "53d6bf12c9a23f05120b247320c0f3a602517df3c4349cd89905c1e995fac0f8"
+    },
+    ".tools/resume-smart-limits.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-smart-limits.log",
+      "sha256": "e378a220d114d306cd3d3ac93e5af92c8cc4c8a17500f3e681e4458b37b8665f"
+    },
+    ".tools/resume-live-artwork.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-live-artwork.log",
+      "sha256": "edad4532bf68d62a0a622913dfa5cf3679f4d5462176fb8ed32c68d27cdc9e40"
+    },
+    ".tools/resume-all-rust.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-all-rust.log",
+      "sha256": "9a0e2c494a7498bc63e07be81febd19364cd97d9baef94e8f78a6a4b0a9bc60b"
+    },
+    ".tools/resume-remaining-rust.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-remaining-rust.log",
+      "sha256": "e8cb729aea5146cbdda93d67ebb4dd9ad65323cdc1cf6c22d6195f7ce43c8d7c"
+    },
+    ".tools/resume-dev-watcher.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-dev-watcher.log",
+      "sha256": "cf5e61c8bdc6f2057fff1dc7a0c22ba43e94da01f82bbb467d859e70b238bee2"
+    },
+    ".tools/resume-dev-watcher-allocation.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-dev-watcher-allocation.log",
+      "sha256": "8be0e68a9656c0484678d2bd616f44f12cc478708f6da84ec7aa1d2f915d1ac1"
+    },
+    ".tools/resume-types.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-types.log",
+      "sha256": "c4f987b4c36b5a9f3d9138844ad39a5229d4fc678688fc72459460dcb0c57322"
+    },
+    ".tools/resume-api.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-api.log",
+      "sha256": "4d11d35ad05524e88d2ac44d26c4c49dd4d506f1b5c1b01b45c6a793a091a5e1"
+    },
+    ".tools/resume-web-build.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-web-build.log",
+      "sha256": "77e8d085af8726f44a7811b3fb41c7f9f963b54f42f0961db03dd844e008ba78"
+    },
+    ".tools/resume-split-build.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-split-build.log",
+      "sha256": "1157083e006df11917b7fcdbc5621502bdf9af6b8d30581196097c4c96822997"
+    },
+    ".tools/resume-windows-build.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-windows-build.log",
+      "sha256": "9c6ff3b07fcf64b598ecb7447dc30580a7c012a5c97c1cca8b9e791506a7fe37"
+    },
+    ".tools/resume-windows-tests.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-windows-tests.log",
+      "sha256": "e9fb8b150bd3f46a34ce3207aa1ce0d454051469c42fc1d7ddf6411d323e5ced"
+    },
+    ".tools/resume-web-image.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-web-image.log",
+      "sha256": "23c9af57e64d30db5de63160be6fed2b08930f64b4252f686b309581628c9edd"
+    },
+    ".tools/resume-web-container.log": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-web-container.log",
+      "sha256": "072847daf7d34239d8c3ce923f0119435a1df6d79618dccd96f505326abd6070"
+    },
+    ".tools/resume-server-source.json": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\resume-server-source.json",
+      "sha256": "6d8a5143a44e6885bb17c81fd842fcec6f1f687d005f5c6b84dc8dc8cf270232"
+    },
+    "test-results/screen-loading-bundles.json": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\screen-loading-bundles.json",
+      "sha256": "6196f5e17fdf5d2d0372a713a631bfcfa721bd0f2549323098ad1869c2ed9e35"
+    },
+    "test-results/container-web-screen-loading.json": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\container-web-screen-loading.json",
+      "sha256": "d78b5754e331874c99a6fbf92c2a082ffc6e43f0bf341430ade8208abaaf0948"
+    },
+    ".tools/finalize-reload-screen-loading.mjs": {
+      "archive": "test-results\\qualification\\reload-screen-loading-20261018\\finalize-reload-screen-loading.mjs",
+      "sha256": "99f07a0628aa369afcbc7507e04bd2a8e3220e9f44f5f320e73c67b8d67c9536"
+    }
+  },
+  "limitations": [
+    "Full README/docs implementation remains incomplete; requirement coverage remains in docs/IMPLEMENTATION_STATUS.md.",
+    "Offline support, automatic acquisition/upgrades, remaining domain/provider features and native parity remain unfinished.",
+    "Physical playback, HDR/audio routes, performance/recovery gates, audited Windows player, signed installation and actual CI/releases remain unqualified.",
+    "Android application sources were unchanged; native runtime checks were not repeated.",
+    "Native playlist-runner cleanup changes have syntax/lint verification; device scenarios were not repeated."
+  ]
+}

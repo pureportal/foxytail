@@ -1,0 +1,1262 @@
+import {
+  lazy,
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+import {
+  Api,
+  ApiError,
+  checkServer,
+  pairingChallenge,
+  parseDeviceCredential,
+  deviceActivationUrl,
+  savedServers,
+  renameSavedServer,
+  type SavedServer,
+  type ServerConnection,
+} from "@foxytail/sdk";
+import type {
+  Identity,
+  Item,
+  Library,
+  PairingChallenge,
+  CollectionChoice,
+  MoviePlayback,
+} from "@foxytail/contracts";
+import { isWindows, invoke } from "./native";
+import { windowsDeviceVault } from "./windows-credentials";
+import {
+  Catalog,
+  LyricsView,
+  SleepTimer,
+  DevicePairing,
+  episodeLabel,
+  message,
+} from "@foxytail/features";
+import { ContinueWatching } from "./ContinueWatching";
+import { Player } from "./Player";
+import {
+  MusicQueue,
+  VideoQueue,
+  type VideoQueuePlayer,
+  type VideoQueueStart,
+} from "@foxytail/features";
+import { MetadataEditor } from "./MetadataEditor";
+import { ServerChooser } from "./ServerChooser";
+import { SignIn } from "./SignIn";
+import { Brand } from "./Brand";
+import { AppChrome } from "./AppChrome";
+import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
+import { readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
+import { Reveal } from "./Reveal";
+import { Spinner } from "./Spinner";
+import { Icon } from "./Icon";
+import { CatalogCard } from "./CatalogCard";
+import { ManageLibrariesButton } from "./CategoryTabs";
+import { Modal } from "./Modal";
+import { ErrorNotice } from "./ErrorNotice";
+import { Activation } from "./Activation";
+import { ScreenLoader } from "./ScreenLoader";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { useUnsavedChanges } from "./useUnsavedChanges";
+
+const Settings = lazy(() => import("./Settings").then(({ Settings }) => ({ default: Settings })));
+const Requests = lazy(() => import("./Requests").then(({ Requests }) => ({ default: Requests })));
+const Discover = lazy(() => import("./Discover").then(({ Discover }) => ({ default: Discover })));
+const Downloads = lazy(() =>
+  import("./Downloads").then(({ Downloads }) => ({ default: Downloads })),
+);
+const Music = lazy(() => import("./Music").then(({ Music }) => ({ default: Music })));
+const Television = lazy(() =>
+  import("./Television").then(({ Television }) => ({ default: Television })),
+);
+const Collections = lazy(() =>
+  import("./Collections").then(({ Collections }) => ({ default: Collections })),
+);
+const Movies = lazy(() => import("./Movies").then(({ Movies }) => ({ default: Movies })));
+
+export function App() {
+  const mayLeave = useUnsavedChanges();
+  const allowLocalHttp = !isWindows() || import.meta.env.DEV;
+  const [api, setApi] = useState(() => new Api());
+  const activation = !isWindows() && window.location.pathname === "/activate";
+  const activationCode =
+    activation && (!api.origin || api.origin === window.location.origin)
+      ? (new URLSearchParams(window.location.search).get("code") ?? undefined)
+      : undefined;
+  const scope = useRef(0);
+  const videoAction = useRef(0);
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const activeSession = useRef<string | null>(null);
+  activeSession.current = identity?.session_id ?? null;
+  const [loading, setLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
+  const [hiding, setHiding] = useState(false);
+  const [error, setError] = useState("");
+  const { route, navigate, back } = useRouter(!activation, mayLeave);
+  const screen = route.screen;
+  const remembered = useRef<Partial<Record<Screen, string>>>({});
+  useEffect(() => {
+    remembered.current[route.screen] = route.search;
+  }, [route]);
+  const show = useCallback(
+    (screen: Screen, detail: string | null = null, replace = false) =>
+      navigate({ screen, detail, search: "" }, { replace }),
+    [navigate],
+  );
+  const [catalogReady, setCatalogReady] = useState(false);
+  const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
+  const catalog = useMemo(() => new Catalog(api), [api, identity?.profile_id, identity?.unlocked]);
+  const catalogState = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
+  const items = catalogState.items;
+  const [libraries, setLibraries] = useState<Library[]>([]);
+  const [initialCatalog] = useState(() =>
+    screen === "Library" ? readCatalogSearch(route.search) : null,
+  );
+  const [query, setQuery] = useState(initialCatalog?.query ?? "");
+  const [library, setLibrary] = useState(initialCatalog?.library ?? "");
+  const [filter, setFilter] = useState<CatalogView>(initialCatalog?.view ?? "all");
+  const [kind, setKind] = useState<string>(initialCatalog?.kind ?? "");
+  const clearCatalogFilters = () => {
+    setQuery("");
+    setLibrary("");
+    setFilter("all");
+    setKind("");
+  };
+  const catalogSearch = searchString({
+    q: query.trim(),
+    library,
+    view: filter === "all" ? null : filter,
+    type: kind,
+  });
+  const [playing, setPlaying] = useState<Item | null>(null);
+  const [playingFile, setPlayingFile] = useState<{ id: string; fingerprint: string } | null>(null);
+  const [editing, setEditing] = useState<Item | null>(null);
+  const [queuePlayback, setQueuePlayback] = useState<"music" | "television" | null>(null);
+  const [videoPlayer, setVideoPlayer] = useState<VideoQueuePlayer | null>(null);
+  const [playerGeneration, setPlayerGeneration] = useState(0);
+  const [pin, setPin] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const pinInput = useRef<HTMLInputElement>(null);
+  const [serverChooser, setServerChooser] = useState(false);
+  const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
+  const devicePairing = useMemo(() => new DevicePairing(), []);
+  const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
+  const [savedAddresses, setSavedAddresses] = useState(() => {
+    try {
+      return {
+        servers: savedServers(
+          JSON.parse(localStorage.getItem("foxytail.servers") ?? "[]"),
+          allowLocalHttp,
+        ),
+        damaged: false,
+      };
+    } catch {
+      return { servers: [] as SavedServer[], damaged: true };
+    }
+  });
+  const servers = savedAddresses.servers;
+  const clearBrowsing = useCallback(() => {
+    remembered.current = {};
+    catalog.clear();
+    setCatalogReady(false);
+    setLibraries([]);
+    setQuery("");
+    setLibrary("");
+    setFilter("all");
+    setKind("");
+    setReleaseTarget(null);
+    setPlayingFile(null);
+  }, [catalog]);
+  const catalogQuery = useRef({ catalog, query, library, filter, kind, enabled: false });
+  catalogQuery.current = {
+    catalog,
+    query,
+    library,
+    filter,
+    kind,
+    enabled: Boolean(identity && !activation && !hiding && !signingOut && !serverChooser),
+  };
+  useEffect(() => {
+    if (screen !== "Library" || route.search === catalogSearch) return;
+    const next = readCatalogSearch(route.search);
+    setQuery((current) => (current.trim() === next.query ? current : next.query));
+    setLibrary(next.library);
+    setFilter(next.view);
+    setKind(next.kind);
+  }, [route]);
+  useEffect(() => {
+    if (screen === "Library" && route.search !== catalogSearch)
+      navigate({ screen: "Library", detail: null, search: catalogSearch }, { replace: true });
+  }, [catalogSearch]);
+  const run = useCallback(async (work: () => Promise<void>) => {
+    const generation = scope.current;
+    setError("");
+    try {
+      await work();
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        (error.code === "session_changed" ||
+          (error.code === "sign_in_required" && generation !== scope.current))
+      )
+        return;
+      setError(message(error));
+    }
+  }, []);
+  const playbackError = useCallback((error: unknown) => setError(message(error)), []);
+  const musicQueue = useMemo(() => new MusicQueue(api), [api, identity?.profile_id]);
+  const lyrics = useMemo(
+    () => new LyricsView(api),
+    [api, identity?.profile_id, identity?.unlocked],
+  );
+  useEffect(() => () => lyrics.clear(), [lyrics]);
+  const sleepTimer = useMemo(
+    () => new SleepTimer(() => performance.now()),
+    [api, identity?.profile_id],
+  );
+  useEffect(() => () => sleepTimer.clear(), [sleepTimer]);
+  useEffect(() => {
+    return api.subscribeSessionInvalidation((reason) => {
+      if (activeSession.current === null) return;
+      const generation = ++scope.current;
+      activeSession.current = null;
+      videoAction.current++;
+      sleepTimer.clear();
+      clearBrowsing();
+      setIdentity(null);
+      setPlaying(null);
+      setEditing(null);
+      setChallenge(null);
+      setPin("");
+      setUnlocking(false);
+      setHiding(false);
+      show("Library", null, true);
+      setApi(new Api(api.origin));
+      setError(
+        reason === "expired"
+          ? "Session expired. Sign in or reconnect."
+          : "Session changed. Sign in or reconnect.",
+      );
+      if (isWindows()) {
+        setServerChooser(true);
+        const server = servers.find((server) => server.origin === api.origin);
+        if (server)
+          void invoke("forget_credential", {
+            serverId: server.server_id,
+            origin: server.origin,
+          }).catch((error) => {
+            if (generation === scope.current) setError(message(error));
+          });
+      }
+    });
+  }, [api, clearBrowsing, sleepTimer, servers, show]);
+  useEffect(() => {
+    if (!identity) return;
+    let disposed = false;
+    let checking = false;
+    const check = () => {
+      if (disposed || checking || document.visibilityState === "hidden") return;
+      checking = true;
+      void api
+        .verifySession()
+        .catch((error) => {
+          if (
+            !disposed &&
+            !(
+              error instanceof ApiError &&
+              (error.code === "session_changed" || error.code === "sign_in_required")
+            )
+          )
+            setError(message(error));
+        })
+        .finally(() => {
+          checking = false;
+        });
+    };
+    check();
+    const timer = setInterval(check, 15000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [api, identity?.session_id]);
+  useEffect(() => {
+    setReleaseTarget(null);
+    setPlayingFile(null);
+  }, [api, identity?.profile_id, identity?.unlocked]);
+  useEffect(() => {
+    if (identity && !identity.admin && screen === "Downloads") show("Library", null, true);
+  }, [identity, screen, show]);
+  useEffect(() => {
+    document.title = screen === "Library" ? "Foxytail" : `${screen} · Foxytail`;
+  }, [screen]);
+  useEffect(() => {
+    if (!playing) setPlayingFile(null);
+  }, [playing]);
+  const videoQueue = useMemo(
+    () => new VideoQueue(api),
+    [api, identity?.profile_id, identity?.unlocked],
+  );
+  const videoQueueState = useSyncExternalStore(videoQueue.subscribe, videoQueue.getSnapshot);
+  useEffect(() => {
+    if (identity) void run(() => videoQueue.restore());
+    return () => videoQueue.clear();
+  }, [videoQueue, Boolean(identity), run]);
+  const attachVideo = useCallback(
+    async (session: string) => {
+      if (videoPlayer) await videoQueue.attach(videoPlayer, session);
+    },
+    [videoQueue, videoPlayer],
+  );
+  useEffect(() => {
+    if (identity) void run(() => musicQueue.restore());
+  }, [musicQueue, Boolean(identity), run]);
+  function playItem(item: Item) {
+    setError("");
+    sleepTimer.clear();
+    setPlayingFile(null);
+    videoAction.current++;
+    videoQueue.stop();
+    setVideoPlayer(null);
+    setQueuePlayback(null);
+    setPlayerGeneration((value) => value + 1);
+    setPlaying(item);
+  }
+  async function openSaved(choice: CollectionChoice) {
+    const generation = scope.current;
+    if (choice.target.type === "item") {
+      const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(choice.target.id)}`);
+      if (generation === scope.current) playItem(item);
+    } else if (choice.target.type === "series") {
+      show("Series", choice.target.id);
+    } else if (choice.target.type === "movie") {
+      show("Movies", choice.target.id);
+    } else {
+      setReleaseTarget(choice.target.id);
+      show("Music");
+    }
+  }
+  async function playMovie(resolve: () => Promise<MoviePlayback | null>) {
+    const generation = scope.current;
+    const action = ++videoAction.current;
+    let selected: MoviePlayback | null;
+    try {
+      selected = await resolve();
+    } catch (error) {
+      if (generation === scope.current && action === videoAction.current) throw error;
+      return;
+    }
+    if (!selected || generation !== scope.current || action !== videoAction.current) return;
+    playItem({ ...selected.version.item, position: selected.position });
+    setPlayingFile({ id: selected.version.file_id, fingerprint: selected.version.fingerprint });
+  }
+  async function playQueued(id: string | null, generation: number) {
+    setPlayingFile(null);
+    videoAction.current++;
+    if (generation !== scope.current) return;
+    setError("");
+    setPlaying(null);
+    if (!id) {
+      sleepTimer.clear();
+      return;
+    }
+    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(id)}`);
+    if (generation !== scope.current) return;
+    videoQueue.stop();
+    setVideoPlayer(null);
+    setQueuePlayback("music");
+    setPlayerGeneration((value) => value + 1);
+    setPlaying({ ...item, position: 0 });
+  }
+  async function startMusic(items: string[], position = 0) {
+    sleepTimer.clear();
+    setPlayingFile(null);
+    videoAction.current++;
+    videoQueue.stop();
+    setPlaying(null);
+    const generation = scope.current;
+    await playQueued(await musicQueue.replace(items, position), generation);
+  }
+  async function advanceMusic(direction: 1 | -1, ended = false) {
+    if (ended && sleepTimer.expired) return;
+    if (!ended) sleepTimer.resume();
+    const generation = scope.current;
+    await playQueued(await musicQueue.advance(direction, ended), generation);
+  }
+  async function playVideo(
+    result: Awaited<ReturnType<VideoQueue["start"]>>,
+    generation: number,
+    action: number,
+  ) {
+    if (generation !== scope.current || action !== videoAction.current) return;
+    setError("");
+    setPlayingFile(null);
+    setPlaying(null);
+    if (!result) return;
+    setVideoPlayer(result.player);
+    setQueuePlayback("television");
+    setPlayerGeneration((value) => value + 1);
+    setPlaying(result.item);
+  }
+  async function startVideo(series?: string, from?: VideoQueueStart) {
+    sleepTimer.clear();
+    const generation = scope.current;
+    const action = ++videoAction.current;
+    setPlaying(null);
+    await playVideo(await videoQueue.start(series, from), generation, action);
+  }
+  async function advanceVideo(direction: 1 | -1, ended = false) {
+    if (!videoPlayer || (ended && sleepTimer.expired)) return;
+    if (!ended) sleepTimer.resume();
+    const generation = scope.current;
+    const action = videoAction.current;
+    await playVideo(await videoQueue.advance(videoPlayer, direction, ended), generation, action);
+  }
+  useEffect(() => {
+    if (isWindows()) {
+      setServerChooser(true);
+      setLoading(false);
+      return;
+    }
+    void api
+      .restore()
+      .then(setIdentity)
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) return;
+        setError("Could not reach the server. Check that it is running and reload the page.");
+      })
+      .finally(() => setLoading(false));
+  }, []);
+  useEffect(() => {
+    if (!challenge) return;
+    const generation = scope.current;
+    devicePairing.start(
+      api,
+      challenge,
+      async (authorization, beginSave) => {
+        const restored = await api.useDeviceCredential(
+          authorization.token,
+          undefined,
+          import.meta.env.DEV,
+        );
+        if (generation !== scope.current || !beginSave()) return;
+        try {
+          await invoke("save_credential", {
+            serverId: authorization.serverId,
+            origin: api.origin,
+            token: api.deviceCredential(),
+          });
+        } catch (error) {
+          throw typeof error === "string" ? new Error(error) : error;
+        }
+        if (generation !== scope.current) return;
+        api.protectDeviceCredential(windowsDeviceVault(authorization.serverId, api.origin));
+        setIdentity(restored);
+        setChallenge(null);
+      },
+      () => generation === scope.current,
+    );
+    return () => devicePairing.clear();
+  }, [api, challenge, devicePairing]);
+  useEffect(() => {
+    if (
+      !challenge ||
+      !["denied", "expired", "failed", "cancelled"].includes(pairingState.phase) ||
+      pairingState.error === null
+    )
+      return;
+    setError(message(pairingState.error));
+    setChallenge(null);
+    setServerChooser(true);
+  }, [challenge, pairingState]);
+  const refresh = useCallback(async () => {
+    if (!catalogQuery.current.enabled || catalogQuery.current.catalog !== catalog) return;
+    const { query, library, filter } = catalogQuery.current;
+    const generation = scope.current;
+    const { kind } = catalogQuery.current;
+    const [, libraries] = await Promise.all([
+      catalog.refresh({
+        query,
+        library_id: library || undefined,
+        kind: kind || undefined,
+        favorites: filter === "favorites",
+        continue_watching: filter === "continue",
+        group_series: filter === "all",
+      }),
+      api.request<Library[]>("/api/v1/libraries"),
+    ]);
+    if (generation !== scope.current) return;
+    setLibraries(libraries);
+    setCatalogReady(true);
+  }, [api, catalog]);
+  useEffect(() => {
+    if (identity && !hiding && !signingOut && !serverChooser) {
+      const timer = setTimeout(
+        () => void refresh().catch((error) => setError(message(error))),
+        150,
+      );
+      return () => {
+        clearTimeout(timer);
+        catalog.clear();
+        setCatalogReady(false);
+      };
+    }
+  }, [
+    identity,
+    catalog,
+    refresh,
+    run,
+    hiding,
+    signingOut,
+    serverChooser,
+    query,
+    library,
+    filter,
+    kind,
+  ]);
+  async function signOut() {
+    activeSession.current = null;
+    setSigningOut(true);
+    scope.current++;
+    setPlaying(null);
+    setEditing(null);
+    setIdentity(null);
+    clearBrowsing();
+    show("Library", null, true);
+    setChallenge(null);
+    setPin("");
+    const nativeServer = isWindows()
+      ? servers.find((server) => server.origin === api.origin)
+      : null;
+    try {
+      await api.signOut();
+    } finally {
+      try {
+        if (nativeServer)
+          await invoke("forget_credential", {
+            serverId: nativeServer.server_id,
+            origin: nativeServer.origin,
+          });
+      } finally {
+        setSigningOut(false);
+        setHiding(false);
+        if (isWindows()) setServerChooser(true);
+      }
+    }
+  }
+  const hide = useCallback(async () => {
+    const generation = ++scope.current;
+    sleepTimer.clear();
+    setHiding(true);
+    setPlaying(null);
+    setEditing(null);
+    remembered.current = {};
+    catalog.clear();
+    setLibraries([]);
+    setLibrary("");
+    setUnlocking(false);
+    setPin("");
+    setQuery("");
+    setIdentity((value) => value && { ...value, unlocked: false, unlocked_until: null });
+    await api.lockProtected();
+    const restored = await api.restore();
+    if (generation === scope.current) {
+      setIdentity(restored);
+      setHiding(false);
+    }
+  }, [api, catalog, sleepTimer]);
+  useEffect(() => {
+    if (!identity?.unlocked) return;
+    const visibility = () => {
+      if (document.hidden) void run(hide);
+    };
+    const timeout = setTimeout(() => void run(hide), api.unlockRemainingMillis());
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [identity, api, hide, run]);
+  async function retirePendingPairing() {
+    const generation = ++scope.current;
+    api.forgetSession();
+    await devicePairing.cancel();
+    if (generation !== scope.current) return;
+    setChallenge(null);
+    setServerChooser(true);
+  }
+  async function connectServer(
+    origin: string,
+    invitation?: ServerConnection["invitation"],
+    expectedServerId?: string,
+  ) {
+    if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
+    if (!identity && challenge) {
+      if (!servers.some((server) => server.origin === origin) && servers.length >= 64)
+        throw new Error("Forget a saved address before adding another server.");
+      await retirePendingPairing();
+    }
+    const generation = scope.current;
+    const requestOrigin =
+      !isWindows() &&
+      (origin === window.location.origin ||
+        (import.meta.env.DEV && origin === import.meta.env.DEV_SERVER_ORIGIN))
+        ? ""
+        : origin;
+    const checked = { ...(await checkServer(requestOrigin || window.location.origin)), origin };
+    if (generation !== scope.current) return;
+    if (expectedServerId && checked.server_id !== expectedServerId)
+      throw new Error(
+        "Server identity does not match the discovered server. Search again or enter its URL.",
+      );
+    if (invitation && checked.server_id !== invitation.serverId)
+      throw new Error("Server identity does not match this invitation. Ask for a new invitation.");
+    if (invitation && !isWindows())
+      throw new Error("Open this invitation in the Foxytail Windows or Android app.");
+    const saved = servers.find((server) => server.origin === origin);
+    if (saved && saved.server_id !== checked.server_id)
+      throw new Error("Server identity changed. Forget this server before pairing again.");
+    const updated = [
+      ...servers.filter((server) => server.origin !== origin),
+      { ...checked, name: saved?.name ?? checked.name },
+    ];
+    if (updated.length > 64)
+      throw new Error("Forget a saved address before adding another server.");
+    localStorage.setItem("foxytail.servers", JSON.stringify(updated));
+    setSavedAddresses({ servers: updated, damaged: false });
+    scope.current++;
+    const connectedGeneration = scope.current;
+    setError("");
+    setPlaying(null);
+    setEditing(null);
+    clearBrowsing();
+    show("Library", null, true);
+    setIdentity(null);
+    setChallenge(null);
+    api.forgetSession();
+    const connected = new Api(requestOrigin);
+    setApi(connected);
+    if (isWindows()) {
+      const saved = invitation
+        ? null
+        : await invoke<string | null>("read_credential", {
+            serverId: checked.server_id,
+            origin,
+          });
+      if (connectedGeneration !== scope.current) return;
+      if (saved) {
+        try {
+          parseDeviceCredential(saved, checked.server_id);
+          const restored = await connected.useDeviceCredential(
+            saved,
+            windowsDeviceVault(checked.server_id, origin),
+            import.meta.env.DEV,
+          );
+          if (connectedGeneration !== scope.current) return;
+          setIdentity(restored);
+          setServerChooser(false);
+          return;
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          await invoke("forget_credential", {
+            serverId: checked.server_id,
+            origin: checked.origin,
+          });
+          connected.forgetSession();
+        }
+      }
+      if (connectedGeneration !== scope.current) return;
+      const pairing = pairingChallenge(
+        await connected.request<unknown>(
+          invitation ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
+          "POST",
+          {
+            device_name: "Windows",
+            ...(invitation
+              ? { invitation_code: invitation.code, server_id: invitation.serverId }
+              : {}),
+          },
+        ),
+        checked.server_id,
+        import.meta.env.DEV,
+      );
+      if (connectedGeneration !== scope.current) return;
+      setChallenge(pairing);
+    }
+    setServerChooser(false);
+  }
+  async function forgetServer(server: SavedServer) {
+    if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
+    const currentOrigin = api.origin || window.location.origin;
+    const current =
+      currentOrigin === server.origin ||
+      (!api.origin && import.meta.env.DEV && server.origin === import.meta.env.DEV_SERVER_ORIGIN);
+    const pending = current && !identity && challenge !== null;
+    if (pending) await retirePendingPairing();
+    if (isWindows())
+      await invoke("forget_credential", { serverId: server.server_id, origin: server.origin });
+    if (current) {
+      if (!pending) {
+        scope.current++;
+        api.forgetSession();
+      }
+      setIdentity(null);
+      setPlaying(null);
+      setEditing(null);
+      setChallenge(null);
+      clearBrowsing();
+      show("Library", null, true);
+    }
+    const updated = servers.filter((value) => value.origin !== server.origin);
+    localStorage.setItem("foxytail.servers", JSON.stringify(updated));
+    setSavedAddresses({ servers: updated, damaged: false });
+  }
+  function renameServer(server: SavedServer, name: string) {
+    const updated = renameSavedServer(servers, server, name, allowLocalHttp);
+    localStorage.setItem("foxytail.servers", JSON.stringify(updated));
+    setSavedAddresses({ servers: updated, damaged: false });
+  }
+  if (hiding)
+    return (
+      <main aria-busy={!error}>
+        {!error && <Spinner label="Hiding protected libraries" large />}
+        {error && <p role="alert">{error}</p>}
+        <button onClick={() => void run(hide)}>Retry hide</button>
+        <button onClick={() => void run(signOut)}>Sign out</button>
+      </main>
+    );
+  if (loading || signingOut)
+    return (
+      <main className="loading-page" aria-busy="true">
+        <Brand />
+        <Spinner label={loading ? "Loading" : "Signing out"} large />
+      </main>
+    );
+  const browsing = Boolean(identity && !activation && !serverChooser);
+  return (
+    <div className={browsing ? "app app-connected" : "app"}>
+      <AppChrome
+        screen={screen}
+        connected={browsing}
+        admin={Boolean(identity?.admin)}
+        navigate={(name) => {
+          if (name === screen && (!route.detail || name === "Settings")) {
+            window.scrollTo({ top: 0 });
+            return;
+          }
+          void (async () => {
+            if (!(await mayLeave())) return;
+            setReleaseTarget(null);
+            navigate({
+              screen: name,
+              detail: null,
+              search: name === screen ? route.search : (remembered.current[name] ?? ""),
+            });
+            window.scrollTo(0, 0);
+          })();
+        }}
+      >
+        {browsing && identity?.adult && (
+          <button
+            className="icon-button"
+            aria-label={
+              identity.unlocked ? "Hide protected libraries" : "Unlock protected libraries"
+            }
+            title={identity.unlocked ? "Hide protected libraries" : "Unlock protected libraries"}
+            data-unlocked={identity.unlocked || undefined}
+            aria-haspopup={identity.unlocked ? undefined : "dialog"}
+            onClick={() => {
+              if (identity.unlocked) void run(hide);
+              else {
+                setError("");
+                setUnlocking(true);
+              }
+            }}
+          >
+            <Icon name="lock" />
+          </button>
+        )}
+        {!identity && !serverChooser && (
+          <button
+            className="button-with-icon"
+            aria-label="Change server"
+            disabled={["saving", "cancelling"].includes(pairingState.phase)}
+            onClick={() => {
+              if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
+              const session = activeSession.current;
+              void run(async () => {
+                if (!(await mayLeave())) return;
+                if (session === activeSession.current) setServerChooser(true);
+              });
+            }}
+          >
+            <Icon name="server" />
+            <span className="app-action-label">Change server</span>
+          </button>
+        )}
+        {identity && !browsing && (
+          <button className="icon-button" aria-label="Sign out" onClick={() => void run(signOut)}>
+            <Icon name="signOut" />
+          </button>
+        )}
+      </AppChrome>
+      {browsing && unlocking && (
+        <Modal
+          title="Unlock protected libraries"
+          className="unlock-modal"
+          initialFocus={pinInput}
+          busy={unlockBusy}
+          onClose={() => {
+            setUnlocking(false);
+            setPin("");
+            setError("");
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (unlockBusy) return;
+              setUnlockBusy(true);
+              void run(async () => {
+                await api.request("/api/v1/protected/unlock", "POST", { pin });
+                setIdentity(await api.restore());
+                setUnlocking(false);
+                setPin("");
+              }).finally(() => setUnlockBusy(false));
+            }}
+          >
+            <label>
+              PIN
+              <input
+                ref={pinInput}
+                type="password"
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
+                required
+                disabled={unlockBusy}
+              />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button className="primary" disabled={unlockBusy}>
+              {unlockBusy ? <Spinner label="Unlocking" /> : "Unlock"}
+            </button>
+          </form>
+        </Modal>
+      )}
+      <div className="app-content">
+        {error &&
+          !unlocking &&
+          (identity || challenge) &&
+          (!challenge || pairingState.error === null) &&
+          !serverChooser &&
+          !playing &&
+          !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
+        <Reveal
+          key={serverChooser ? "servers" : identity ? screen : challenge ? "pair" : "sign-in"}
+        >
+          {serverChooser ? (
+            <ServerChooser
+              defaultOrigin={
+                api.origin ||
+                (import.meta.env.DEV
+                  ? import.meta.env.DEV_SERVER_ORIGIN
+                  : isWindows()
+                    ? ""
+                    : window.location.origin)
+              }
+              allowLocalHttp={allowLocalHttp}
+              busy={["saving", "cancelling"].includes(pairingState.phase)}
+              initialError={error}
+              servers={servers}
+              savedAddressesDamaged={savedAddresses.damaged}
+              onResetAddresses={() => {
+                localStorage.removeItem("foxytail.servers");
+                setSavedAddresses({ servers: [], damaged: false });
+              }}
+              onConnect={connectServer}
+              onForget={forgetServer}
+              onRename={renameServer}
+              onCancel={
+                !isWindows() || identity || challenge ? () => setServerChooser(false) : undefined
+              }
+            />
+          ) : !identity && challenge ? (
+            <main id="main-content" className="connection-page" tabIndex={-1}>
+              <section className="connection-card pairing-card">
+                <h1>Pair device</h1>
+                {pairingState.error !== null && <p role="alert">{message(pairingState.error)}</p>}
+                {pairingState.phase === "cancelling" ? (
+                  <Spinner label="Cancelling pairing" />
+                ) : pairingState.phase === "saving" || pairingState.phase === "connecting" ? (
+                  <Spinner label="Connecting" />
+                ) : pairingState.phase === "retry" ? (
+                  <button onClick={() => void devicePairing.retry()}>Retry connection</button>
+                ) : pairingState.phase === "cancel_retry" ? null : (
+                  <>
+                    <p className="pairing-code">{challenge.user_code}</p>
+                    <a
+                      className="pairing-link"
+                      href={deviceActivationUrl(challenge)}
+                      onClick={(event) => {
+                        if (!isWindows()) return;
+                        event.preventDefault();
+                        void run(async () => {
+                          await invoke("open_activation", { url: deviceActivationUrl(challenge) });
+                        });
+                      }}
+                    >
+                      {challenge.verification_uri}
+                    </a>
+                  </>
+                )}
+                <button
+                  disabled={pairingState.phase === "saving" || pairingState.phase === "cancelling"}
+                  onClick={() => void run(retirePendingPairing)}
+                >
+                  {pairingState.phase === "cancel_retry" ? "Retry cancellation" : "Cancel pairing"}
+                </button>
+              </section>
+            </main>
+          ) : !identity ? (
+            <SignIn
+              api={api}
+              error={error}
+              onAuthenticated={(identity) => {
+                setError("");
+                setIdentity(identity);
+              }}
+            />
+          ) : activation ? (
+            <Activation
+              api={api}
+              identity={identity}
+              run={run}
+              initialCode={activationCode}
+              onProfile={setIdentity}
+            />
+          ) : (
+            <main id="main-content" tabIndex={-1}>
+              <ScreenLoader
+                key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${screen}`}
+              >
+                {screen === "Library" && (
+                  <>
+                    <div className="page-heading">
+                      <h1>Library</h1>
+                      {identity.admin && (
+                        <div className="actions">
+                          <ManageLibrariesButton
+                            api={api}
+                            library={library}
+                            management={{
+                              admin: identity.admin,
+                              run,
+                              manage: (page) => show("Settings", page),
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <CatalogToolbar
+                      libraries={libraries}
+                      query={query}
+                      library={library}
+                      view={filter}
+                      kind={kind}
+                      loading={catalogState.loading}
+                      onQuery={setQuery}
+                      onLibrary={setLibrary}
+                      onView={setFilter}
+                      onKind={setKind}
+                      onRefresh={() => void run(refresh)}
+                      onClear={clearCatalogFilters}
+                    />
+                    {!query && !library && !kind && filter === "all" && (
+                      <ContinueWatching
+                        api={api}
+                        version={items}
+                        onPlay={(item) => {
+                          if (item.series_id) void run(() => startVideo(item.series_id!));
+                          else playItem(item);
+                        }}
+                        onError={playbackError}
+                      />
+                    )}
+                    {!catalogReady && items.length === 0 && (
+                      <>
+                        <p role="status" className="sr-only">
+                          Loading library
+                        </p>
+                        <MediaGridSkeleton />
+                      </>
+                    )}
+                    <div
+                      className="grid catalog-grid"
+                      aria-busy={catalogState.loading || !catalogReady}
+                    >
+                      {items.map((item) => (
+                        <CatalogCard
+                          key={item.id}
+                          api={api}
+                          item={item}
+                          admin={identity.admin}
+                          onPlay={() => playItem(item)}
+                          onOpenSeries={
+                            filter === "all" && item.series_id
+                              ? () => show("Series", item.series_id!)
+                              : undefined
+                          }
+                          onEdit={() => setEditing(item)}
+                          onChanged={refresh}
+                          run={run}
+                          manage={(page) => show("Settings", page)}
+                        />
+                      ))}
+                    </div>
+                    {catalogReady && !catalogState.loading && items.length === 0 && (
+                      <div className="empty-state">
+                        <h2>
+                          {query || library || kind || filter !== "all"
+                            ? "No matching items"
+                            : "Your library is empty"}
+                        </h2>
+                        {query || library || kind || filter !== "all" ? (
+                          <button onClick={clearCatalogFilters}>Clear filters</button>
+                        ) : identity.admin ? (
+                          <button
+                            className="primary button-with-icon"
+                            onClick={() => show("Settings", "libraries")}
+                          >
+                            <Icon name="plus" />
+                            Add a library
+                          </button>
+                        ) : (
+                          <p>Ask an administrator for library access.</p>
+                        )}
+                      </div>
+                    )}
+                    {catalogState.nextCursor !== null && (
+                      <button
+                        className="media-more button-with-icon"
+                        disabled={catalogState.loading}
+                        onClick={() => void run(() => catalog.more())}
+                      >
+                        {catalogState.loading && <Spinner />}
+                        More items
+                      </button>
+                    )}
+                  </>
+                )}
+                {screen === "Discover" && (
+                  <Discover
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    identity={identity}
+                    run={run}
+                    route={route}
+                    onRoute={(next, replace) =>
+                      navigate({ screen: "Discover", ...next }, { replace })
+                    }
+                    openRequests={() => navigate({ screen: "Requests", detail: null, search: "" })}
+                    openSettings={() => navigate({ screen: "Settings", detail: null, search: "" })}
+                  />
+                )}
+                {screen === "Requests" && (
+                  <Requests
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    identity={identity}
+                    run={run}
+                    play={playItem}
+                    discover={() => navigate({ screen: "Discover", detail: null, search: "" })}
+                  />
+                )}
+                {screen === "Series" && (
+                  <Television
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    admin={identity.admin}
+                    run={run}
+                    play={playItem}
+                    queue={videoQueue}
+                    playNext={startVideo}
+                    route={route}
+                    onRoute={(next, replace) =>
+                      navigate({ screen: "Series", ...next }, { replace })
+                    }
+                    onBack={() => back({ screen: "Series", detail: null, search: route.search })}
+                    manage={(page) => show("Settings", page)}
+                  />
+                )}
+                {screen === "Movies" && (
+                  <Movies
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    admin={identity.admin}
+                    run={run}
+                    play={playMovie}
+                    route={route}
+                    onRoute={(next, replace) =>
+                      navigate({ screen: "Movies", ...next }, { replace })
+                    }
+                    onBack={() => back({ screen: "Movies", detail: null, search: route.search })}
+                    playbackOpen={Boolean(playing)}
+                    manage={(page) => show("Settings", page)}
+                  />
+                )}
+                {screen === "Music" && (
+                  <Music
+                    admin={identity.admin}
+                    key={identity.profile_id}
+                    api={api}
+                    run={run}
+                    mayLeave={mayLeave}
+                    queue={musicQueue}
+                    initialRelease={releaseTarget}
+                    play={startMusic}
+                    resume={() => {
+                      const state = musicQueue.getSnapshot().queue;
+                      return playQueued(state.items[state.position] ?? null, scope.current);
+                    }}
+                    clear={async () => {
+                      await musicQueue.clear();
+                      if (queuePlayback === "music") {
+                        sleepTimer.clear();
+                        setPlaying(null);
+                      }
+                    }}
+                  />
+                )}
+                {screen === "Downloads" && identity.admin && (
+                  <Downloads
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    run={run}
+                    configure={() => show("Settings", "server")}
+                    onError={playbackError}
+                  />
+                )}
+                {screen === "Collections" && (
+                  <Collections
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    run={run}
+                    open={openSaved}
+                  />
+                )}
+                {screen === "Settings" && (
+                  <Settings
+                    changeServer={() =>
+                      void run(async () => {
+                        if (!(await mayLeave())) return;
+                        const session = activeSession.current;
+                        if (identity.unlocked) await hide();
+                        if (session === activeSession.current) setServerChooser(true);
+                      })
+                    }
+                    signOut={() =>
+                      void run(async () => {
+                        if (await mayLeave()) await signOut();
+                      })
+                    }
+                    page={route.detail}
+                    onPage={(page) =>
+                      navigate({ screen: "Settings", detail: page, search: "" }, { replace: true })
+                    }
+                    key={`${identity.profile_id}:${identity.unlocked}`}
+                    api={api}
+                    identity={identity}
+                    run={run}
+                    mayLeave={mayLeave}
+                    onProfile={(value) => {
+                      scope.current++;
+                      setPlaying(null);
+                      setEditing(null);
+                      clearBrowsing();
+                      setIdentity(value);
+                    }}
+                  />
+                )}
+              </ScreenLoader>
+            </main>
+          )}
+        </Reveal>
+      </div>
+      {editing && identity?.admin && (
+        <MetadataEditor
+          onArtworkChange={async (artwork) => catalog.updateArtwork(editing.id, artwork)}
+          key={`${editing.id}:${identity.profile_id}:${identity.unlocked}`}
+          api={api}
+          item={editing}
+          run={run}
+          error={error}
+          onClose={() => {
+            setEditing(null);
+            void run(refresh);
+          }}
+        />
+      )}
+      {playing && identity && (
+        <Player
+          key={`${playing.id}:${playerGeneration}`}
+          api={api}
+          item={playing}
+          file={playingFile}
+          onClose={() => {
+            videoQueue.stop();
+            videoAction.current++;
+            setVideoPlayer(null);
+            setQueuePlayback(null);
+            setPlaying(null);
+            lyrics.clear();
+            sleepTimer.clear();
+            void refresh().catch(playbackError);
+          }}
+          onError={playbackError}
+          onDismissError={() => setError("")}
+          onHide={() => void run(hide)}
+          error={error}
+          lyrics={lyrics}
+          sleepTimer={sleepTimer}
+          upNext={
+            queuePlayback === "television" && videoQueueState.queue?.next
+              ? episodeLabel(videoQueueState.queue.next)
+              : undefined
+          }
+          onSession={queuePlayback === "television" ? attachVideo : undefined}
+          onEnded={
+            queuePlayback === "television"
+              ? () => advanceVideo(1, true)
+              : queuePlayback === "music"
+                ? () => advanceMusic(1, true)
+                : undefined
+          }
+          onNext={
+            queuePlayback === "television"
+              ? () => advanceVideo(1)
+              : queuePlayback === "music"
+                ? () => advanceMusic(1)
+                : undefined
+          }
+          onPrevious={
+            queuePlayback === "television"
+              ? () => advanceVideo(-1)
+              : queuePlayback === "music"
+                ? () => advanceMusic(-1)
+                : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}

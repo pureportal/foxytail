@@ -1,0 +1,176 @@
+{
+  "recordedAt": "2026-10-17T11:37:51.489Z",
+  "scope": "Pinned native import actions, closed-keyboard scroll navigation and exact installed TV regressions",
+  "sourceScope": "Android, shared packages, server and native fixtures; web/Windows sources excluded",
+  "sourceTreeSha256": "2cf86350d0fbfa97e235deb32446e48b4831e00c501e80fd3d6f753a675a1b16",
+  "sourceFiles": 706,
+  "artifacts": {
+    "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": {
+      "sha256": "75a24a51d1f7cbc508d09b0518b892d723a31b2ecb672264bc83fe174ac7faa0"
+    },
+    "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": {
+      "sha256": "0e1e1fcf3e41b62d976958b275b64429ba8cb9cf96b73bddb1c2089a8830b77f"
+    }
+  },
+  "runs": {
+    "imports": {
+      "archive": "test-results/qualification/native-tv-import-upward-recovery-20261017",
+      "outcome": {
+        "exitCode": 0,
+        "schema": "e2e_a6859779851df165",
+        "sourceAndArtifactsUnchanged": true
+      },
+      "evidence": {
+        "recordedAt": "2026-10-17T11:28:23.069Z",
+        "scope": "partial",
+        "schema": "e2e_a6859779851df165",
+        "serial": "emulator-5584",
+        "trustedTls": true,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "75a24a51d1f7cbc508d09b0518b892d723a31b2ecb672264bc83fe174ac7faa0",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "0e1e1fcf3e41b62d976958b275b64429ba8cb9cf96b73bddb1c2089a8830b77f"
+        },
+        "results": [
+          {
+            "flavor": "tv",
+            "kind": "series",
+            "numbering": "season",
+            "originalSha256": "3ad9030e153b7b01f28fa5e13191e4877e83061ddb87848bed4ec92b205f9b28",
+            "manifestBound": true,
+            "captionPreserved": true,
+            "elapsedMillis": 133497
+          },
+          {
+            "flavor": "tv",
+            "kind": "anime",
+            "numbering": "absolute",
+            "originalSha256": "3ad9030e153b7b01f28fa5e13191e4877e83061ddb87848bed4ec92b205f9b28",
+            "manifestBound": true,
+            "captionPreserved": true,
+            "elapsedMillis": 109618
+          },
+          {
+            "flavor": "tv",
+            "kind": "movie",
+            "numbering": "none",
+            "originalSha256": "3ad9030e153b7b01f28fa5e13191e4877e83061ddb87848bed4ec92b205f9b28",
+            "manifestBound": true,
+            "captionPreserved": true,
+            "elapsedMillis": 83471
+          }
+        ],
+        "acquisitionSource": "Controlled completed-download protocol fixture and actual media files",
+        "caseIsolation": "Fresh application data and independent administration consent per import case",
+        "qualifiesNntpRetrieval": false,
+        "qualifiesSavedServerReconnection": false,
+        "qualifiesPhysicalPlayback": false,
+        "qualifiesTvRemoteInput": false
+      }
+    },
+    "navigation": {
+      "archive": "test-results/qualification/native-tv-pinned-navigation-20261017",
+      "outcome": {
+        "exitCode": 0,
+        "schema": "e2e_be948a30f89bc435",
+        "sourceAndArtifactsUnchanged": true
+      },
+      "evidence": {
+        "recordedAt": "2026-10-17T11:30:47.138Z",
+        "schema": "e2e_be948a30f89bc435",
+        "kind": "tv",
+        "characteristics": "emulator",
+        "television": true,
+        "fingerprint": "google/sdk_google_atv64_x86_64/emu64xa:16/BT2A.260319.001/15058170:user/dev-keys",
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "75a24a51d1f7cbc508d09b0518b892d723a31b2ecb672264bc83fe174ac7faa0",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "0e1e1fcf3e41b62d976958b275b64429ba8cb9cf96b73bddb1c2089a8830b77f"
+        },
+        "results": [
+          "navigationFitsAndOpensEveryDestination",
+          "televisionRemoteTraversesTabsAndReachesContent"
+        ]
+      }
+    },
+    "privacy": {
+      "archive": "test-results/qualification/native-tv-pinned-privacy-20261017",
+      "outcome": {
+        "exitCode": 0,
+        "schema": "e2e_4c39abc7d4f13527",
+        "sourceAndArtifactsUnchanged": true
+      },
+      "evidence": {
+        "recordedAt": "2026-10-17T11:35:06.917Z",
+        "schema": "e2e_4c39abc7d4f13527",
+        "selectedCase": null,
+        "artifacts": {
+          "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "75a24a51d1f7cbc508d09b0518b892d723a31b2ecb672264bc83fe174ac7faa0",
+          "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "0e1e1fcf3e41b62d976958b275b64429ba8cb9cf96b73bddb1c2089a8830b77f"
+        },
+        "results": [
+          {
+            "flavor": "tv",
+            "method": "hidingProtectedLibrariesClearsRenderedArtwork",
+            "actualDecodedProtectedImage": true,
+            "decodedAndEncodedMemoryCleared": true,
+            "noDiskCacheEntry": true,
+            "secureWindow": true,
+            "previousImageUrlDenied": true,
+            "actualServerRevocation": false,
+            "selfSignOut": false,
+            "reconnectRelocksResidualGrant": false
+          },
+          {
+            "flavor": "tv",
+            "method": "serverRevocationClearsRenderedProtectedArtwork",
+            "actualDecodedProtectedImage": true,
+            "decodedAndEncodedMemoryCleared": true,
+            "noDiskCacheEntry": true,
+            "secureWindow": true,
+            "previousImageUrlDenied": true,
+            "actualServerRevocation": true,
+            "selfSignOut": false,
+            "reconnectRelocksResidualGrant": false
+          },
+          {
+            "flavor": "tv",
+            "method": "signingOutClearsRenderedProtectedArtworkAndCredential",
+            "actualDecodedProtectedImage": true,
+            "decodedAndEncodedMemoryCleared": true,
+            "noDiskCacheEntry": true,
+            "secureWindow": true,
+            "previousImageUrlDenied": true,
+            "actualServerRevocation": false,
+            "selfSignOut": true,
+            "reconnectRelocksResidualGrant": false
+          },
+          {
+            "flavor": "tv",
+            "method": "switchingServersClearsArtworkAndRelocksSavedCredentials",
+            "actualDecodedProtectedImage": true,
+            "decodedAndEncodedMemoryCleared": true,
+            "noDiskCacheEntry": true,
+            "secureWindow": true,
+            "previousImageUrlDenied": true,
+            "actualServerRevocation": false,
+            "selfSignOut": false,
+            "reconnectRelocksResidualGrant": true
+          }
+        ]
+      }
+    }
+  },
+  "passed": 9,
+  "execution": "Three focused commands on one actual Android TV image; one production APK and instrumentation build across all commands",
+  "build": ".tools/goal-native-pinned-import-debug-build.log",
+  "instrumentationBuild": ".tools/goal-native-import-upward-test-build.log",
+  "types": ".tools/goal-native-pinned-import-types.log",
+  "lint": ".tools/goal-native-pinned-import-lint.log",
+  "historicalMusicQualification": "native-navigation-20261017.json#scrollAncestor (five passing music cases on the preceding APK)",
+  "limitations": [
+    "Current phone installation remains pending",
+    "Current unsigned release packages still need rebuilding and resource inspection",
+    "Import source is a controlled completed-downloader protocol with actual files, not NNTP retrieval",
+    "Input setup and one explicit list reset use instrumentation; full touch-free import control is not claimed",
+    "Physical devices, hardware/HDR, signing and the remaining full specification are unqualified"
+  ]
+}

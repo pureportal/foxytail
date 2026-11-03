@@ -1,0 +1,562 @@
+{
+  "recordedAt": "2026-10-19T01:51:36.928Z",
+  "scope": "Bounded stored release review, provider continuation and durable complete-search automatic ranking",
+  "overallGoalComplete": false,
+  "implementation": {
+    "storedPageDefault": 50,
+    "storedPageMaximum": 100,
+    "providerPageMaximum": 100,
+    "providerOffset": "Persisted per search, from the number of raw provider rows received",
+    "monitorPageDelaySeconds": 3,
+    "cursorScope": [
+      "server",
+      "session",
+      "profile",
+      "permissions",
+      "request",
+      "search filter"
+    ],
+    "snapshot": "Authenticated encrypted keyset cursor with PostgreSQL insertion-transaction visibility and an ordinal watermark",
+    "automaticRanking": "Only after stable complete persisted results; stream and retain at most two matching unattempted candidates and one matching attempted candidate",
+    "legacyArrayResponseRetained": false,
+    "retentionImplemented": false
+  },
+  "verification": {
+    "rustUnits": {
+      "passed": 10,
+      "ignored": 0,
+      "filtered": 75,
+      "command": "cargo test --locked -p media-server --lib integrations::indexer"
+    },
+    "databaseIntegrations": {
+      "distinctPassed": 6,
+      "ignoredInSelections": 0,
+      "automaticScenarios": 25,
+      "results": [
+        {
+          "file": "automatic_acquisition",
+          "passed": 1,
+          "log": ".tools/release-pagination-integration.log"
+        },
+        {
+          "file": "indexer_releases",
+          "passed": 2,
+          "logs": [
+            ".tools/release-pagination-integration.log",
+            ".tools/release-pagination-indexer-final.log"
+          ],
+          "note": "One original test passed in the initial selection; the array-envelope assertion was corrected and its affected test passed separately."
+        },
+        {
+          "file": "release_pagination",
+          "passed": 3,
+          "log": ".tools/release-pagination-new-integration-final.log"
+        }
+      ],
+      "services": "Provided PostgreSQL and Redis; isolated schemas and controlled Newznab/SABnzbd HTTP boundaries",
+      "coverage": [
+        "607 provider rows in seven pages",
+        "More than 600 stored rows without the old 500-row cap",
+        "Mixed eligibility, scores and UUID ties across page boundaries",
+        "Late committed insertion excluded from the traversal",
+        "Deleted cursor anchor and backward insertion snapshot",
+        "Fresh refresh includes new rows",
+        "Cross-session/request/search-filter/permissions and tampered cursors rejected",
+        "Expired search, changed request/indexer configuration and stale provider offsets rejected",
+        "Concurrent continuations cannot both publish the same page",
+        "Malformed reported offset does not advance progress",
+        "Canceling a held page publishes no rows",
+        "Automatic ranking considers late-page best/ties and rejects incomplete/unstable searches",
+        "Scheduled continuation resumes with a fresh worker connection"
+      ]
+    },
+    "sharedModels": {
+      "distinctPassed": 19,
+      "commands": [
+        {
+          "command": "node --test tests/release-search.test.ts tests/release-catalog.test.ts tests/acquisition-schedule.test.ts tests/release-submission.test.ts",
+          "passed": 18,
+          "note": "Before the additional continuation identity case"
+        },
+        {
+          "command": "node --test tests/release-search.test.ts tests/release-catalog.test.ts",
+          "passed": 8,
+          "note": "Includes the new continuation identity case; seven cases overlap the prior selection"
+        }
+      ]
+    },
+    "browser": {
+      "distinctPassed": 2,
+      "initialStats": {
+        "startTime": "2026-10-19T01:38:20.019Z",
+        "duration": 65847.033,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "finalPaginationStats": {
+        "startTime": "2026-10-19T01:43:54.144Z",
+        "duration": 38934.955,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "retries": 0,
+      "finalViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        "607 distinct releases through the UI",
+        "At most 50 candidate rows per page",
+        "Previous/next snapshot navigation",
+        "Saved result restoration without another provider search",
+        "Selected release survives stored navigation",
+        "Selected download form receives focus",
+        "No horizontal overflow",
+        "Existing future-start and disabling schedule workflow"
+      ],
+      "reports": [
+        ".tools/release-pagination-browser-results.json",
+        ".tools/release-pagination-browser-final-results.json"
+      ],
+      "finalScreenshot": "test-results/release-pagination-final/release-pagination-release-1432a-and-restores-stored-results/release-pagination-mobile.png"
+    },
+    "types": {
+      "workspace": true,
+      "finalWebAndroidAndTestChanges": true
+    },
+    "lint": {
+      "typescript": true,
+      "rustWarningsDenied": true,
+      "finalMixedRankFixtureWarningsDenied": true
+    },
+    "format": {
+      "typescriptChangedFiles": true,
+      "rustChangedFiles": true,
+      "rustCommand": "rustfmt --edition 2024 --config skip_children=true --check (all 22 changed Rust files)"
+    },
+    "generatedApi": "pnpm api:check passes",
+    "migrations": {
+      "applied": 56,
+      "sourceChecksumsMatch": true
+    },
+    "builds": {
+      "web": true,
+      "windows": [
+        "release executable",
+        "MSI",
+        "NSIS"
+      ],
+      "android": [
+        "phoneDebug",
+        "tvDebug",
+        "phoneRelease",
+        "tvRelease"
+      ]
+    },
+    "nativePackages": [
+      {
+        "flavor": "phone",
+        "build": "debug",
+        "apk": "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk",
+        "sha256": "80f0890d9d7af6e04e46261a4061f55dccc151de95711ebcb8284b4e17ad1e4d",
+        "bundleSha256": "ef15db6243950d04676a00edd13cd7008dde4db7bb960e270d371186895531bb",
+        "generatedBundleMatches": true,
+        "paginationCodePresent": true
+      },
+      {
+        "flavor": "phone",
+        "build": "release",
+        "apk": "apps/android/android/app/build/outputs/apk/phone/release/app-phone-release-unsigned.apk",
+        "sha256": "f62443aae57fe4856fb369b3a72e07292118151d933e8878e94d917e72fa720e",
+        "bundleSha256": "ef15db6243950d04676a00edd13cd7008dde4db7bb960e270d371186895531bb",
+        "generatedBundleMatches": true,
+        "paginationCodePresent": true
+      },
+      {
+        "flavor": "tv",
+        "build": "debug",
+        "apk": "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk",
+        "sha256": "5ecf7bc8881f3515f528822a99705e49711fb54bdd11fc3ab684bfac6b763815",
+        "bundleSha256": "ef15db6243950d04676a00edd13cd7008dde4db7bb960e270d371186895531bb",
+        "generatedBundleMatches": true,
+        "paginationCodePresent": true
+      },
+      {
+        "flavor": "tv",
+        "build": "release",
+        "apk": "apps/android/android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk",
+        "sha256": "0aef1eb9e390128d468fd2524e198a09a23fef8a52cfba2a6960a079f075b5b7",
+        "bundleSha256": "ef15db6243950d04676a00edd13cd7008dde4db7bb960e270d371186895531bb",
+        "generatedBundleMatches": true,
+        "paginationCodePresent": true
+      }
+    ],
+    "nativeSourceMaps": [
+      {
+        "variant": "phoneDebug",
+        "matches": {
+          "apps/android/src/ReleaseReview.tsx": true,
+          "packages/features/src/release-catalog.ts": true,
+          "packages/features/src/release-search.ts": true,
+          "packages/sdk/src/generated-api.ts": true
+        }
+      },
+      {
+        "variant": "tvDebug",
+        "matches": {
+          "apps/android/src/ReleaseReview.tsx": true,
+          "packages/features/src/release-catalog.ts": true,
+          "packages/features/src/release-search.ts": true,
+          "packages/sdk/src/generated-api.ts": true
+        }
+      },
+      {
+        "variant": "phoneRelease",
+        "matches": {
+          "apps/android/src/ReleaseReview.tsx": true,
+          "packages/features/src/release-catalog.ts": true,
+          "packages/features/src/release-search.ts": true,
+          "packages/sdk/src/generated-api.ts": true
+        }
+      },
+      {
+        "variant": "tvRelease",
+        "matches": {
+          "apps/android/src/ReleaseReview.tsx": true,
+          "packages/features/src/release-catalog.ts": true,
+          "packages/features/src/release-search.ts": true,
+          "packages/sdk/src/generated-api.ts": true
+        }
+      }
+    ],
+    "readiness": {
+      "checkedAt": "2026-10-19T01:50:22.008Z",
+      "httpReadiness": 200,
+      "remainingPaginationSchemas": 0
+    },
+    "managedServices": [
+      {
+        "id": "foxytail-server",
+        "state": "running",
+        "health": "healthy",
+        "failures": 0
+      },
+      {
+        "id": "foxytail-worker",
+        "state": "running",
+        "health": null,
+        "failures": 0
+      },
+      {
+        "id": "foxytail-web",
+        "state": "running",
+        "health": "healthy",
+        "failures": 0
+      },
+      {
+        "id": "foxytail-desktop",
+        "state": "stopped",
+        "health": "healthy",
+        "failures": 0
+      },
+      {
+        "id": "foxytail-compose",
+        "state": "stopped",
+        "health": null,
+        "failures": 0
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "file": "apps/windows/src-tauri/target/release/foxytail-windows.exe",
+      "sha256": "81a455db157277a42a19f1c88ba89d35e27ac0b386b042be50918f37abe1bf2e",
+      "bytes": 14073856
+    },
+    {
+      "file": "apps/windows/src-tauri/target/release/bundle/msi/Foxytail_0.1.0_x64_en-US.msi",
+      "sha256": "fa45e7db6f9245ca48a684282b9cde255a042bb90b58c00cc37a2433a8ec2cf3",
+      "bytes": 5713920
+    },
+    {
+      "file": "apps/windows/src-tauri/target/release/bundle/nsis/Foxytail_0.1.0_x64-setup.exe",
+      "sha256": "b747592953178573ce6428201cb436983e29f2de9eb44ab74903107c85be6bbe",
+      "bytes": 4324132
+    }
+  ],
+  "history": [
+    {
+      "issue": "New page response lacked Deserialize required by the existing response validator",
+      "resolution": "Derived Deserialize for page and summary; regenerated schema and current checks pass"
+    },
+    {
+      "issue": "Unused test import rejected by Clippy",
+      "resolution": "Removed import; both relevant warnings-denied checks pass"
+    },
+    {
+      "issue": "Initial database checksum check saw 55 while the managed backend was still rebuilding",
+      "resolution": "The running application automatically applied migration 56; all checksums match"
+    },
+    {
+      "issue": "PowerShell split an unquoted comma-separated Playwright reporter argument",
+      "resolution": "Quoted the single argument; no browser test ran in that failed invocation"
+    },
+    {
+      "issue": "Old Rust release-list assertion expected an array",
+      "resolution": "Asserted items in the current cursor envelope; affected integration passes"
+    },
+    {
+      "issue": "Initial source-map inspection assumed a flat map",
+      "resolution": "Read the actual sectioned Metro source maps; four source files match in each APK variant"
+    }
+  ],
+  "limitations": [
+    "The full Foxytail specification is unfinished; see IMPLEMENTATION_STATUS.md",
+    "Configurable search-history retention is not implemented",
+    "Commercial indexer accounts and transactional provider snapshots are not qualified",
+    "This increment did not rerun the complete 128-case browser suite or the real NNTP download workflow",
+    "Current installed Android/TV and packaged Windows pagination were not exercised",
+    "Installer execution, signing, positive packaged Windows HTTPS pairing, new Linux images, physical playback and reference performance remain unqualified",
+    "API, workers and clients must be deployed together because the stored-list contract changed"
+  ],
+  "sources": [
+    {
+      "file": "crates/server/migrations/0056_release_pagination.sql",
+      "sha256": "153461e102f3b7a9902fd3c2a5c1057afaf52e9110fbaceefb4b2f5871869555"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer.rs",
+      "sha256": "f611f1f52e451671d06049816a4873da1bec290e1f129e8a183c332feeef70b2"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/models.rs",
+      "sha256": "b26c7ea0afa9d6cbc98abf4e892e54ab4db7b4f6cc393d7fc53fc2c31e3a3410"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/browse.rs",
+      "sha256": "a7e63aeff9a2391056d1fd0d02ef76f714e17b69f6f7d88aa1a7ab1ab6b94ab5"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/xml.rs",
+      "sha256": "18a83b3b37892c43199bac62d0edb21705b05e68e9a06ddfe5dfdbb887e503c3"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/search.rs",
+      "sha256": "f1fbd432fd00258cf0a65798f73c1ef42398ad630d00db7b3601a6ffec375a68"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/search/pages.rs",
+      "sha256": "899ee917866ad493110f661a5b184dc422f877f56090cfb906ad50aeba68ad80"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/search/prepare.rs",
+      "sha256": "6c89a901d188156d559c3c7739134108dd5b1e3457addf38d2ef6f415fc41cd1"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/search/publish.rs",
+      "sha256": "4364e8f59d5e7618f07a772fda1000670e16a19e2be1683b268968627e182123"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/monitor.rs",
+      "sha256": "c3145b1591abe3b120fe70e557e0b8d60cbc7898618f0ababd22a51f5f639b29"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/automatic.rs",
+      "sha256": "f9f07578c3cd2a2d797223c458d55d53fb41f783b6dfa80f7eeba99a1e128549"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/automatic/candidates.rs",
+      "sha256": "60c20364391423b4aecef7caa046b6d860ce1458fc02555a42e1c9000c3c3e59"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/automatic/decision.rs",
+      "sha256": "4e296e529b6c107fbcf539f0dd8010c7c3e0c2d149840772baf713280814c6c1"
+    },
+    {
+      "file": "crates/server/src/provider_operations.rs",
+      "sha256": "36d255d1301d812c8a03f5deec5b6266258e21e11b8be91262105df31dec8793"
+    },
+    {
+      "file": "crates/server/src/provider_operations/resolve.rs",
+      "sha256": "7c953a916d5626859a1d0794e4358d4a2c56635b2f595c9caf625869619c1608"
+    },
+    {
+      "file": "crates/server/src/provider_operations/worker.rs",
+      "sha256": "2b62f1a7fbf932f90d9ec32c1f612d9ea2a4532e034dfca17731a19e448ba1c1"
+    },
+    {
+      "file": "crates/server/src/lib.rs",
+      "sha256": "fac1dbdda38338e33318b38c03e7bbe9e792b56ad6f029fc6ab63307202f48db"
+    },
+    {
+      "file": "crates/server/src/api/mod.rs",
+      "sha256": "5c61332838689dc2d1f4d48df731116db07df0b3a56e1fde343d7376ae5bfac2"
+    },
+    {
+      "file": "packages/features/src/release-catalog.ts",
+      "sha256": "05898147c523bfe79e6dc08313f11bd84c34b1e9dec8ebb25eb7ccff14799717"
+    },
+    {
+      "file": "packages/features/src/release-search.ts",
+      "sha256": "6c3bdce66f8806556253160b63911254e28ae2d2b4d030e90159e65eeefc4b86"
+    },
+    {
+      "file": "packages/features/src/api-errors.ts",
+      "sha256": "9f98f71d717103181f8503da3a60af806ffb8bcbadfbbbdb47aca2b2744a6071"
+    },
+    {
+      "file": "packages/features/src/index.ts",
+      "sha256": "bce85d07e020105937603d3c2270570860caa0d2949f5ff0a24dcc0bb619f58f"
+    },
+    {
+      "file": "packages/contracts/src/index.ts",
+      "sha256": "5335a54436c656ce3a36e7848e1e46fc2d9376f4c1317856a28e117fabcc5a36"
+    },
+    {
+      "file": "packages/contracts/src/generated.ts",
+      "sha256": "a218162563d6407e0ca9d2fdf26e981b30f3709debd931adfb59137fc6e8bf17"
+    },
+    {
+      "file": "packages/sdk/src/generated-api.ts",
+      "sha256": "adb55c719f55ab1e433ac3b8637e911ec76498d385a5b611dbbd14e7a2543024"
+    },
+    {
+      "file": "api/openapi.json",
+      "sha256": "17535479e2deae8126a741e514f4e41826bc5451b426c89ff4f39eecc8aa67c1"
+    },
+    {
+      "file": "apps/web/src/ReleaseReview.tsx",
+      "sha256": "e3cd82fa3cd0cd43ae0462d623aa73fff27e96a71ba0b797c4d76706b521659b"
+    },
+    {
+      "file": "apps/web/src/ReleaseCandidates.tsx",
+      "sha256": "8fac1fbf120ce09143bcd9e54d5e6f48609eb2fefd8e950a920d3daaf4a770e1"
+    },
+    {
+      "file": "apps/web/src/requests.css",
+      "sha256": "3be17754bb67d0043f41f9920ef4568bf7098628c5eb60364d847b70548e6118"
+    },
+    {
+      "file": "apps/android/src/ReleaseReview.tsx",
+      "sha256": "84b9282fc6b01e3328c97628e279d94306069b5e12a2a28584287bec975d2135"
+    },
+    {
+      "file": "crates/server/tests/release_pagination.rs",
+      "sha256": "841e2060388fddcbfcaecfe55c6c0960e94269ad2562bd6170cc90da3788a546"
+    },
+    {
+      "file": "crates/server/tests/release_pagination/support.rs",
+      "sha256": "92c6c26c51e50d89b6673f30d2a12f96ba1eb04c5b809ba4c1b3fb08cc163eef"
+    },
+    {
+      "file": "crates/server/tests/automatic_acquisition.rs",
+      "sha256": "f952440101425b9fa8663b7f625c3963ac462975ee8e61882e68a7316cdfab7d"
+    },
+    {
+      "file": "crates/server/tests/indexer_releases.rs",
+      "sha256": "d07c4ce9d19090d783672e77afa990542655ba2d85150b16ee89e7ec0513067c"
+    },
+    {
+      "file": "crates/server/src/integrations/indexer/automatic/decision/tests.rs",
+      "sha256": "ff57ef642296777cfb058378830611081b449e50ced8808b09ae963a6e812103"
+    },
+    {
+      "file": "tests/release-catalog.test.ts",
+      "sha256": "c260ef18d00d4744f90b6821a28dc22850edbfc74e9e63ea2ac41b3ce4132b97"
+    },
+    {
+      "file": "tests/release-search.test.ts",
+      "sha256": "1e8e224c1574c18a774ef4957bc0f4f2e2aabf61408a84af958e18fad0617bf8"
+    },
+    {
+      "file": "tests/e2e/release-pagination.spec.ts",
+      "sha256": "b33cf0e4a8c421b1d43a81f90e6588a7d7375f22625859b43f50243d586a36ef"
+    },
+    {
+      "file": "tests/e2e/release-search.spec.ts",
+      "sha256": "246dd0bfba2c9f437b71b3944f052dea0b1f1277e52efcd14e43c0c1adb077ea"
+    },
+    {
+      "file": "tests/fixtures/paginated-newznab.ts",
+      "sha256": "9590c7f0b66e01d2f926dc44c43d4b3264c501b0e3c8f16b01fdb4acfc41d066"
+    },
+    {
+      "file": "package.json",
+      "sha256": "ca68bd083d23cf89e21db8a8f2cab383357b0d8d9334b458c4653620cd01cab4"
+    },
+    {
+      "file": "docs/SETUP.md",
+      "sha256": "027879f86ed26f5712dcba659d9ffe429f14af780c133d97ef223aa3ceefdaf7"
+    },
+    {
+      "file": "docs/IMPLEMENTATION_STATUS.md",
+      "sha256": "2a74f51bd9d224b72dbd500f804b281808f4340317d9eb98d0d55298a18410a8"
+    }
+  ],
+  "evidence": [
+    {
+      "file": ".tools/release-pagination-unit.log",
+      "sha256": "5988865a9f5bfcca60ae9df4b696867cc433c9bd9b029fedf036fc63d37cad35"
+    },
+    {
+      "file": ".tools/release-pagination-integration.log",
+      "sha256": "bf5817bba1e338d9c5fd0f1af304e30474bb9a5bc06dbece19294530a2cb480e"
+    },
+    {
+      "file": ".tools/release-pagination-new-integration-final.log",
+      "sha256": "eb5fcc0706bbee93917b5094d0f69d100df16cef6086212d9102eefbce994d79"
+    },
+    {
+      "file": ".tools/release-pagination-indexer-final.log",
+      "sha256": "2712a65cf09e83b3d039ada8d287149a8ba1c89b52f66f8fb8730258c3c5ac62"
+    },
+    {
+      "file": ".tools/release-pagination-clippy-final.log",
+      "sha256": "595f302cb2da2e5444d4fa559a7f7399eb36f39b00e55960fece02d4e4958258"
+    },
+    {
+      "file": ".tools/release-pagination-fixture-clippy.log",
+      "sha256": "5fc555ad87aef76e50d5bfe5dbb00da25e455793d6163c7b21865fcc81d8ad0f"
+    },
+    {
+      "file": ".tools/release-pagination-browser-build.log",
+      "sha256": "9bf167dce39c696c61a30c4f19a603e639122085fe9e92d96cbdc8e78bf7db70"
+    },
+    {
+      "file": ".tools/release-pagination-api.log",
+      "sha256": "6a3e5b0a3215620ed96b14938cb0d572e52868278dc4cc09a65e9156e28662f9"
+    },
+    {
+      "file": ".tools/release-pagination-browser.log",
+      "sha256": "9154a5274a8d6f8aa753d921c14df5c1ea9af598a10549c118494732b646a30d"
+    },
+    {
+      "file": ".tools/release-pagination-browser-final.log",
+      "sha256": "cdf615c4eee4a9db6926a5f73abdaa374a37d452a6fb0cde8da839b9ae21140d"
+    },
+    {
+      "file": ".tools/release-pagination-web-final-build.log",
+      "sha256": "73de6fc2e225c37c745a5035b244497d21191325f6fcff5abe586612486954a6"
+    },
+    {
+      "file": ".tools/release-pagination-windows-build.log",
+      "sha256": "e8dd8be9f4ca4218e65ddd522f3f7ddbbe6f8d9e32b67b3b4c1ca2a36b6a91bd"
+    },
+    {
+      "file": ".tools/release-pagination-android-final-build.log",
+      "sha256": "ceed40e831d927e46c2b72f05f4d4338b171a6763c7beb1fabf25e1b5ade5e9c"
+    },
+    {
+      "file": ".tools/release-pagination-apk-inspection.json",
+      "sha256": "e722c25bc461552269bc6bdfbea1cf6599d537a5aa630ee9b7764abf38437d53"
+    },
+    {
+      "file": ".tools/release-pagination-native-source-maps.json",
+      "sha256": "5a2ee212f25989c6fd83471c72755feb92ee6cd6e8bf87183753d6d4e52e33d7"
+    }
+  ]
+}

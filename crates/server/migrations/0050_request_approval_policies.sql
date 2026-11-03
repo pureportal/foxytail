@@ -1,0 +1,6 @@
+ALTER TABLE request_quota_policies RENAME TO request_policies;
+ALTER TABLE request_policies RENAME CONSTRAINT request_quota_policies_pkey TO request_policies_pkey;
+ALTER TABLE request_policies RENAME CONSTRAINT request_quota_policies_profile_id_fkey TO request_policies_profile_id_fkey;
+ALTER TABLE request_policies RENAME CONSTRAINT request_quota_policies_daily_limit_check TO request_policies_daily_limit_check;
+ALTER TABLE request_policies RENAME CONSTRAINT request_quota_policies_revision_check TO request_policies_revision_check;
+ALTER TABLE request_policies ADD COLUMN auto_approve boolean NOT NULL DEFAULT false;

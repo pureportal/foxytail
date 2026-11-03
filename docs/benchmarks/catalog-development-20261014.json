@@ -1,0 +1,2037 @@
+{
+  "application_architecture": "x86_64",
+  "application_os": "windows",
+  "cache": "initial means first query after insertion/analyze; no database or OS cache flush",
+  "concurrency": 1,
+  "corpus": "100000 synthetic titles with title tokens, multilingual aliases and repeated timestamps",
+  "database_hardware": "not inventoried",
+  "database_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "date_utc": "2026-10-13T22:35:36.433904400Z",
+  "http": "loopback production Axum; database and Redis use configured development services",
+  "reference_server_qualified": false,
+  "schema_version": "catalog-probe-v1",
+  "seed_ms": 8744.7561,
+  "source_sha256": "25b3410415a6ac8092c2b7a5ded2a970dde6287c2d1f474e5f6637fd9785bf6d",
+  "status": "development_measurement",
+  "traversal": {
+    "elapsed_ms": 19037.2882,
+    "final_cursor": null,
+    "page_size": 200,
+    "pages": 500
+  },
+  "trials": [
+    {
+      "elapsed_ms": 53.841,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 35.6406,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 41.7014,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 25.956500000000002,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 24.1991,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 49.414899999999996,
+      "failed": false,
+      "phase": "initial",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 31.62,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 28.1388,
+      "failed": false,
+      "phase": "initial",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 32.856700000000004,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 24.832900000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 30.074099999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 23.663,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 28.3258,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 49.126400000000004,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 29.8811,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 29.9731,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 0
+    },
+    {
+      "elapsed_ms": 38.2956,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 28.1893,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 27.7454,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 27.445899999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 26.6537,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 45.3297,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 24.686300000000003,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 27.240099999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 1
+    },
+    {
+      "elapsed_ms": 27.524900000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 43.151,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 29.563200000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 30.4155,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 28.884900000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 51.7571,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 28.6833,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 31.0514,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 2
+    },
+    {
+      "elapsed_ms": 38.228,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 28.347399999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 32.3111,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 27.426,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 32.065400000000004,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 49.4758,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 31.987599999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 23.9715,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 3
+    },
+    {
+      "elapsed_ms": 32.7053,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 28.508200000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 31.8356,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 24.727800000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 26.539199999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 44.4456,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 30.3911,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 30.2579,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 4
+    },
+    {
+      "elapsed_ms": 21.237,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 25.9802,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 32.1296,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 26.073,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 27.3902,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 42.9477,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 21.7501,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 21.520899999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 5
+    },
+    {
+      "elapsed_ms": 22.7409,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 25.2577,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 24.705000000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 26.6916,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 24.2039,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 41.8883,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 23.8084,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 24.833299999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 6
+    },
+    {
+      "elapsed_ms": 22.497,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 20.4158,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 22.9032,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 21.7112,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 23.642500000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 41.6502,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 24.5882,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 28.258399999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 7
+    },
+    {
+      "elapsed_ms": 21.17,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 23.4281,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 24.7717,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 24.5767,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 22.001099999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 51.9391,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 25.9001,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 22.898000000000003,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 8
+    },
+    {
+      "elapsed_ms": 25.1655,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 25.6141,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 26.7361,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 20.984099999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 20.5386,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 41.6072,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 25.8323,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 19.9478,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 9
+    },
+    {
+      "elapsed_ms": 25.300199999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 21.6175,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 23.3276,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 19.9486,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 19.8598,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 40.0878,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 21.7699,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 19.395699999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 10
+    },
+    {
+      "elapsed_ms": 20.646500000000003,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 21.5017,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 26.5263,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 29.9041,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 23.326,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 39.5758,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 21.2973,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 20.4968,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 11
+    },
+    {
+      "elapsed_ms": 21.8886,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 25.768800000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 20.9253,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 21.9078,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 21.0996,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 40.4343,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 21.6872,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 21.733900000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 12
+    },
+    {
+      "elapsed_ms": 25.4603,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 26.2383,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 21.1569,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 21.8301,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 20.993399999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 38.6774,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 20.1389,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 22.6447,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 13
+    },
+    {
+      "elapsed_ms": 20.2461,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 21.0398,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 23.4281,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 20.4238,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 22.6614,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 38.832300000000004,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 20.9095,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 21.2269,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 14
+    },
+    {
+      "elapsed_ms": 24.8751,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 36.6166,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 23.918499999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 21.324099999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 21.7823,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 40.0739,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 21.7913,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 21.6964,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 15
+    },
+    {
+      "elapsed_ms": 21.2342,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 22.4025,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 24.4313,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 22.2126,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 25.6263,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 40.1576,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 22.0745,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 18.6738,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 16
+    },
+    {
+      "elapsed_ms": 25.3857,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 22.48,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 23.1328,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 20.3067,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 23.1218,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 40.2007,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 19.581,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 22.5766,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 17
+    },
+    {
+      "elapsed_ms": 21.1447,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 21.8796,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 23.2735,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 20.6426,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 22.4438,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 40.7259,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 22.0054,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 20.8349,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 18
+    },
+    {
+      "elapsed_ms": 20.76,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 21.3648,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 22.8079,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 23.7587,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 21.5253,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 41.5237,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 22.552599999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 22.215,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 19
+    },
+    {
+      "elapsed_ms": 23.5988,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 21.1067,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 20.7005,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 20.308799999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 23.4809,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 38.5138,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 20.6582,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 22.0498,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 20
+    },
+    {
+      "elapsed_ms": 19.5234,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 26.8504,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 29.772,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 96.9722,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 32.944300000000005,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 46.7403,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 49.7135,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 62.71210000000001,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 21
+    },
+    {
+      "elapsed_ms": 74.3732,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 79.5641,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 47.396300000000004,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 43.0239,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 41.7845,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 49.318,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 20.5445,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 25.7012,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 22
+    },
+    {
+      "elapsed_ms": 21.2882,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 22.109,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 23.1938,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 21.476599999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 26.522199999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 41.7446,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 19.9967,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 22.2272,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 23
+    },
+    {
+      "elapsed_ms": 20.096,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 21.1982,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 21.733900000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 20.4594,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 20.037200000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 39.5742,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 22.0244,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 19.0901,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 24
+    },
+    {
+      "elapsed_ms": 19.5132,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 21.2664,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 25.284299999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 23.2932,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 20.7503,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 38.9659,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 21.0571,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 20.7397,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 25
+    },
+    {
+      "elapsed_ms": 19.4416,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 22.3927,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 21.2031,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 21.828899999999997,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 22.9962,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 40.522000000000006,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 24.6906,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 21.545,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 26
+    },
+    {
+      "elapsed_ms": 22.9532,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 23.9187,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 21.5725,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 23.8464,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 23.3313,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 44.3442,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 22.348300000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 21.2895,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 27
+    },
+    {
+      "elapsed_ms": 23.3655,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 21.183600000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 22.3308,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 26.179000000000002,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 21.641199999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 40.484399999999994,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 20.7634,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 20.388900000000003,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 28
+    },
+    {
+      "elapsed_ms": 25.8333,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 0,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 21.681800000000003,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 1,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 26.5169,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 2,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 32.7988,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 3,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 36.388999999999996,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 4,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 39.1094,
+      "failed": false,
+      "phase": "warm",
+      "returned": 0,
+      "scenario": 5,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 21.752299999999998,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 6,
+      "trial": 29
+    },
+    {
+      "elapsed_ms": 36.132200000000005,
+      "failed": false,
+      "phase": "warm",
+      "returned": 50,
+      "scenario": 7,
+      "trial": 29
+    }
+  ],
+  "warmed_max_ms": 96.9722,
+  "warmed_p50_ms": 23.663,
+  "warmed_p95_ms": 45.3297,
+  "warmed_trials": 240,
+  "source_files": [
+    "crates/server/src/catalog/browse.rs",
+    "crates/server/migrations/0027_catalog_search.sql",
+    "crates/server/tests/catalog_search.rs"
+  ],
+  "build_profile": "Cargo test: unoptimized with debug info",
+  "application_hardware": {
+    "cpu": "AMD Ryzen Z2 Go",
+    "physical_cores": 4,
+    "logical_processors": 8,
+    "os": "Microsoft Windows 11 Home 10.0.26200",
+    "visible_memory_kib": 32830408,
+    "inventory_source": "Win32_Processor and Win32_OperatingSystem immediately after the probe"
+  },
+  "scenarios": [
+    "recent catalog",
+    "title substring",
+    "reordered title tokens",
+    "CJK alias substring",
+    "CJK title substring",
+    "absent title",
+    "case-insensitive alias tokens",
+    "two-character title substring"
+  ],
+  "background_load": "not controlled"
+}

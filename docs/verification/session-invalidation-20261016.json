@@ -1,0 +1,163 @@
+{
+  "date": "2026-10-16",
+  "recordedAt": "2026-10-16T13:29:53.873Z",
+  "status": "verified_increment",
+  "scope": "Scoped SDK error completion, replacement-safe sign-out, feature-client expiry propagation and foreground web/native session invalidation with cached-view, playback and credential cleanup",
+  "sourceTreeSha256": "4054ec524dd19928c05ff5478ec85fa54931907a2fad835b2c7385a72a098000",
+  "sourceFiles": 553,
+  "verified": {
+    "suppliedDevelopmentServices": true,
+    "appliedMigrationsWithMatchingChecksums": 36,
+    "javascriptBehaviorTests": 106,
+    "dependencyRegressions": 1,
+    "types": true,
+    "warningFreeJavascriptLint": true,
+    "formatting": true,
+    "generatedApi": true,
+    "playwrightWorkflows": 45,
+    "playwrightSkipped": 0,
+    "playwrightRetries": 0,
+    "actualBrowserSessionCleanup": [
+      "playing audio and OS media metadata",
+      "idle protected catalog view",
+      "invalid PIN-change password preserves sign-in"
+    ],
+    "androidTests": {
+      "phone": {
+        "tests": 49,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "tv": {
+        "tests": 49,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0
+      }
+    },
+    "androidReleaseLint": [
+      "phone",
+      "tv"
+    ],
+    "androidBuilds": [
+      "debug",
+      "instrumentation",
+      "unsigned release"
+    ],
+    "installedSessionRevocation": {
+      "recordedAt": "2026-10-16T13:24:51.259Z",
+      "schema": "e2e_29558943e251ce57",
+      "serial": "emulator-5584",
+      "trustedTls": true,
+      "administrationConsent": false,
+      "artifacts": {
+        "apps/android/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk": "e327c365263060c6d6f0ed86e4a60c3ec36787697e8eb6619278b892df5dfda7",
+        "apps/android/android/app/build/outputs/apk/androidTest/phone/debug/app-phone-debug-androidTest.apk": "9b0000c6a576ae113fe62294f8e0959fd36aa9dcb43c2d050c1592b5fb2b2b26",
+        "apps/android/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk": "114114fd9fe10fdb449cb4b5642c1d5dab2b227396f8370a62ab798d649da765",
+        "apps/android/android/app/build/outputs/apk/androidTest/tv/debug/app-tv-debug-androidTest.apk": "994e18843955a16dc65febe70b8a45561e77bfece8f29c583a2b1d065a79219b"
+      },
+      "results": [
+        {
+          "flavor": "phone",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "elapsedMillis": 46465
+        },
+        {
+          "flavor": "phone",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "elapsedMillis": 46560
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationStopsMusicAndRemovesTheCredential",
+          "actualServerRevocation": true,
+          "elapsedMillis": 48238
+        },
+        {
+          "flavor": "tv",
+          "method": "serverRevocationClearsAnIdleProtectedView",
+          "actualServerRevocation": true,
+          "elapsedMillis": 50041
+        }
+      ],
+      "qualifiesPhysicalPlayback": false,
+      "qualifiesTvRemoteInput": false,
+      "tests": 4,
+      "skipped": 0,
+      "environment": {
+        "deviceClass": "phone emulator",
+        "api": 36,
+        "architecture": "x86_64",
+        "memoryMiB": 4096,
+        "gpu": "host",
+        "separateUserdataClone": true
+      }
+    },
+    "windowsUnsignedInstallers": [
+      "NSIS",
+      "MSI"
+    ],
+    "webContainer": {
+      "imageId": "sha256:9f4e59dd2aea612ad61fa58e6a9ebaf5ad54b22c44f80ada2ae6962cdfeb54e7",
+      "trustedTls": true,
+      "uid": 101,
+      "readOnlyRoot": true,
+      "indexSha256": "d13ec0e80af42064bb57156be27be285150dd265ace908db73adb4981597f92b",
+      "assets": {
+        "/assets/index-NO7VZ-_D.js": "8f622ae402a1da28ba72b5ff5c71251ada92badbe6bc4a12772caca78dde3008",
+        "/assets/index-B1oPNcj-.css": "b7a685d987d54f4206ad7ba4c3da41e043a96c9ab90c1e4331e6ad73c55e16a5"
+      },
+      "securityHeaders": true
+    },
+    "artifacts": {
+      "test-results/qualification/session-invalidation-20261016/Foxytail-setup.exe": {
+        "bytes": 4009730,
+        "sha256": "687ac7ecaad418bac78bd6bc9bd330ad15d6d2f9b85b11b961b51f7aa321fb75"
+      },
+      "test-results/qualification/session-invalidation-20261016/Foxytail.msi": {
+        "bytes": 5332992,
+        "sha256": "3dcdbd39828eaa39cb3673a1901079ff199775ddd7df31b08841db9fc01df1dc"
+      },
+      "test-results/qualification/session-invalidation-20261016/phone-androidTest.apk": {
+        "bytes": 584418,
+        "sha256": "9b0000c6a576ae113fe62294f8e0959fd36aa9dcb43c2d050c1592b5fb2b2b26"
+      },
+      "test-results/qualification/session-invalidation-20261016/phone-debug.apk": {
+        "bytes": 97117360,
+        "sha256": "e327c365263060c6d6f0ed86e4a60c3ec36787697e8eb6619278b892df5dfda7"
+      },
+      "test-results/qualification/session-invalidation-20261016/phone-release-unsigned.apk": {
+        "bytes": 30366872,
+        "sha256": "a8e9939847061d681e962aa1919e5be2e1d32c27ebab4a544840b91ef9333e7e"
+      },
+      "test-results/qualification/session-invalidation-20261016/tv-androidTest.apk": {
+        "bytes": 584414,
+        "sha256": "994e18843955a16dc65febe70b8a45561e77bfece8f29c583a2b1d065a79219b"
+      },
+      "test-results/qualification/session-invalidation-20261016/tv-debug.apk": {
+        "bytes": 78561617,
+        "sha256": "114114fd9fe10fdb449cb4b5642c1d5dab2b227396f8370a62ab798d649da765"
+      },
+      "test-results/qualification/session-invalidation-20261016/tv-release-unsigned.apk": {
+        "bytes": 30367708,
+        "sha256": "8ab9b144a47614ae8c5ed72e1201bb4064b686acfdd09189c8f7f735a5a5b53b"
+      }
+    }
+  },
+  "unchangedBoundaryBaselines": {
+    "backendSourceChanged": false,
+    "freshBackendTestRun": false,
+    "backendEvidence": "download-submissions-20261016.json",
+    "windowsRustSourceChanged": false,
+    "windowsBoundaryEvidence": "native-acquisition-20261016.json"
+  },
+  "pending": [
+    "Current complete installed music suite, including large-library paging",
+    "Remaining documented domain, provider, native and security requirements",
+    "Physical playback and TV remote matrix, signed packages, license audit, recovery and performance/release gates"
+  ],
+  "productionReleaseQualified": false
+}
