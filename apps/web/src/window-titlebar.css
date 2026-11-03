@@ -16,7 +16,9 @@
 .desktop-window > .window-titlebar {
   position: fixed;
   inset: 0 0 auto;
-  z-index: 5;
+  z-index: 26;
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
 }
 .window-title {
   flex: 1;
@@ -54,7 +56,11 @@
   outline-offset: -3px;
 }
 .window-titlebar button:hover:enabled {
-  background: var(--surface-hover);
+  border-color: transparent;
+  background: color-mix(in oklab, var(--text) 10%, transparent);
+}
+.window-titlebar button:active:enabled {
+  transform: none;
 }
 .window-titlebar .window-close:hover:enabled {
   background: #c42b1c;
