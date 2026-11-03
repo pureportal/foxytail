@@ -15,6 +15,7 @@ import {
   themeStorageKey,
   type Theme,
 } from "@foxytail/design";
+import { MotionConfig } from "motion/react";
 import { themeSurfaces } from "./surfaces";
 
 type ThemeContextValue = { theme: Theme; error: string; update: (theme: Theme) => boolean };
@@ -95,7 +96,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       return false;
     }
   }
-  return <ThemeContext value={{ ...state, update }}>{children}</ThemeContext>;
+  return (
+    <ThemeContext value={{ ...state, update }}>
+      <MotionConfig reducedMotion={theme.layout.motion === "reduced" ? "always" : "user"}>
+        {children}
+      </MotionConfig>
+    </ThemeContext>
+  );
 }
 
 export function useTheme() {

@@ -22,9 +22,19 @@
 }
 .detail-navigation > button,
 .detail-navigation > .button-with-icon {
+  border-radius: var(--pill);
   background: transparent;
   border-color: transparent;
   color: var(--muted);
+}
+.detail-navigation > button:hover:enabled,
+.detail-navigation > .button-with-icon:hover:enabled {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.page-heading h1 {
+  font-size: clamp(1.875rem, 3vw, 2.625rem);
 }
 .view-tabs {
   display: flex;
@@ -33,24 +43,34 @@
   gap: 0.25rem;
   width: fit-content;
   max-width: 100%;
-  padding: 0.25rem;
+  padding: 0.3rem;
   overflow-x: auto;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--surface-raised) 50%, transparent);
+  border: 1px solid var(--hairline);
+  scrollbar-width: none;
 }
 .view-tabs button {
   flex: 1;
+  min-height: 2.375rem;
   border: 0;
+  border-radius: var(--pill);
   white-space: nowrap;
   color: var(--muted);
   background: transparent;
   padding-inline: 1.125rem;
 }
-.view-tabs button[aria-current="page"] {
+.view-tabs button:hover:enabled {
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+}
+.view-tabs button[aria-current="page"],
+.view-tabs button[aria-current="page"]:hover:enabled {
   color: var(--text);
   background: var(--surface-raised);
-  box-shadow: 0 1px 4px #0002;
+  box-shadow:
+    var(--shadow-1),
+    inset 0 0 0 1px var(--hairline-strong);
 }
 .view-tabs button:focus-visible {
   outline-offset: -3px;
@@ -87,4 +107,58 @@
 .category-tabs svg {
   width: 0.875rem;
   height: 0.875rem;
+}
+
+.media-back {
+  border-color: transparent;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--muted);
+  padding-inline: 0.625rem 0.875rem;
+  margin-inline-start: -0.625rem;
+}
+.media-back:hover:enabled {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.media-facts {
+  display: flex;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  margin-block: 0.75rem;
+  font-size: 0.875rem;
+}
+.media-back + .page-heading {
+  margin-top: 0.75rem;
+}
+:is(.view-tabs, .discover-kinds, .music-navigation):has(> .tab-indicator) {
+  position: relative;
+  isolation: isolate;
+}
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: var(--pill);
+  background: var(--surface-raised);
+  box-shadow:
+    var(--shadow-1),
+    inset 0 0 0 1px var(--hairline-strong);
+  pointer-events: none;
+}
+.tab-indicator[data-ready] {
+  transition:
+    transform var(--duration) var(--ease-out),
+    width var(--duration) var(--ease-out),
+    height var(--duration) var(--ease-out);
+}
+:is(.view-tabs, .discover-kinds, .music-navigation):has(> .tab-indicator)
+  > button[aria-current="page"],
+:is(.view-tabs, .discover-kinds, .music-navigation):has(> .tab-indicator)
+  > button[aria-current="page"]:hover:enabled {
+  background: transparent;
+  box-shadow: none;
 }

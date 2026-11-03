@@ -13,10 +13,11 @@
 .search-field input {
   height: 2.75rem;
   padding-inline: 2.6rem 2.75rem;
-  border-color: var(--border);
-  background: var(--surface);
-  font-size: 0.875rem;
-  font-weight: 400;
+  border-color: var(--hairline-strong);
+  background: var(--field);
+  border-radius: var(--pill);
+  font-size: 0.9375rem;
+  font-weight: 450;
 }
 .search-field input::placeholder {
   color: var(--muted);
@@ -36,8 +37,13 @@
   min-height: 2.75rem;
   padding: 0;
   border: 0;
+  border-radius: var(--pill);
   background: transparent;
   color: var(--muted);
+}
+.search-field .search-clear:hover:enabled {
+  background: transparent;
+  color: var(--text);
 }
 .search-clear:focus-visible {
   outline-offset: -4px;

@@ -136,11 +136,11 @@ export function accentText(accent: string) {
 export function themeMetrics(theme: Theme) {
   const compact = theme.layout.density === "compact";
   return {
-    radius: theme.layout.corners === "soft" ? 10 : 3,
-    panelRadius: theme.layout.corners === "soft" ? 14 : 5,
-    gap: compact ? 12 : 18,
-    padding: compact ? 16 : 24,
-    posterWidth: { small: 128, medium: 156, large: 196 }[theme.layout.posters],
+    radius: theme.layout.corners === "soft" ? 12 : 4,
+    panelRadius: theme.layout.corners === "soft" ? 20 : 6,
+    gap: compact ? 14 : 20,
+    padding: compact ? 18 : 24,
+    posterWidth: { small: 136, medium: 168, large: 208 }[theme.layout.posters],
     controlHeight: 44,
   };
 }

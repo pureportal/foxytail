@@ -6,6 +6,7 @@ import { ScreenLoader } from "./ScreenLoader";
 import { ConfirmationProvider } from "./Confirmation";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { WindowTitlebar } from "./WindowTitlebar";
+import "@fontsource-variable/inter";
 import "./style.css";
 import "./interface.css";
 const InvitationLink = lazy(() =>
