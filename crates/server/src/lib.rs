@@ -153,7 +153,7 @@ async fn capabilities(
 }
 pub fn router(state: AppState) -> Router {
     let assets = ServeDir::new(&state.config.web_root)
-        .not_found_service(ServeFile::new(state.config.web_root.join("index.html")));
+        .fallback(ServeFile::new(state.config.web_root.join("index.html")));
     let cors_config = state.config.clone();
     let origins = AllowOrigin::predicate(move |origin, request| {
         origin
