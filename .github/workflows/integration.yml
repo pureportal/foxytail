@@ -86,7 +86,7 @@ jobs:
       - name: Install native test SDK
         run: |
           printf '%s\n' y y y y y y y y y y | sdkmanager --licenses > /dev/null
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Verify native protocol and production worker workflows
         run: |
           tls_directory="$RUNNER_TEMP/foxytail-native-tls"
@@ -180,6 +180,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           printf '%s\n' y y y y y y y y y y | sdkmanager --licenses > /dev/null
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - if: runner.os == 'Linux'
         run: chmod +x apps/android/android/gradlew && apps/android/android/gradlew -p apps/android/android testPhoneDebugUnitTest testTvDebugUnitTest lintPhoneRelease lintTvRelease assemblePhoneRelease assembleTvRelease
