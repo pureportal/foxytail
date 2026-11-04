@@ -94,7 +94,10 @@ fn cache_key(
     subtitle_hash: Option<&str>,
 ) -> String {
     let transform = match plan.mode.as_str() {
-        "video-transcode" => json!([encoder.unwrap_or("libx264"), plan.output]),
+        "video-transcode" => json!([
+            encoder.unwrap_or(crate::hardware::SOFTWARE_ENCODER),
+            plan.output
+        ]),
         "audio-transcode" => json!([plan.output.audio_bitrate]),
         _ => serde_json::Value::Null,
     };

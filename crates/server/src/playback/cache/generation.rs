@@ -279,7 +279,13 @@ async fn render(
         .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
         .args(crate::media::input::ARGUMENTS)
         .args(if decision.mode == "video-transcode" && !software_filters {
-            crate::hardware::decode_arguments(state.config.encoder.as_deref().unwrap_or("libx264"))
+            crate::hardware::decode_arguments(
+                state
+                    .config
+                    .encoder
+                    .as_deref()
+                    .unwrap_or(crate::hardware::SOFTWARE_ENCODER),
+            )
         } else {
             &[]
         });
@@ -289,7 +295,11 @@ async fn render(
             .arg(format!("{:.3}", decision.start_position));
     }
     command.arg("-i").arg(source_path);
-    let encoder = state.config.encoder.as_deref().unwrap_or("libx264");
+    let encoder = state
+        .config
+        .encoder
+        .as_deref()
+        .unwrap_or(crate::hardware::SOFTWARE_ENCODER);
     if let Some((video, subtitle)) = burn_in {
         command
             .arg("-filter_complex")
@@ -307,7 +317,7 @@ async fn render(
     if let Some(index) = decision.audio_track {
         command.arg("-map").arg(format!("0:{index}"));
     }
-    command.args(["-sn", "-threads", "2"]);
+    command.arg("-sn");
     if decision.mode == "video-transcode" {
         command
             .args(["-c:v", encoder, "-b:v"])

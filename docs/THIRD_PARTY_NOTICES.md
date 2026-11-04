@@ -32,7 +32,11 @@ The server uses SQLx 0.9.0 with a [vendored PostgreSQL driver patch](../vendor/s
 
 ## Test FFmpeg
 
-`scripts/build-test-ffmpeg.sh` builds checksum-pinned FFmpeg 9.0.2 with GPL-enabled libx264 for synthetic video and software-encoding tests. It installs FFmpeg's GPL notices with those test tools. The production server image uses its separate LGPL configuration; its build does not include libx264. Qualifying a test tool does not establish the licensing or hardware qualification of a release artifact.
+`scripts/build-test-ffmpeg.sh` builds checksum-pinned FFmpeg 9.0.2 with GPL-enabled libx264 for synthetic video fixtures, plus OpenH264 and zimg for software-encoding tests. It installs FFmpeg's GPL notices with those test tools. The production server image uses its separate LGPL configuration; its build does not include libx264.
+
+## Server FFmpeg codecs
+
+The server image links FFmpeg against Debian's OpenH264 (BSD-2-Clause) for software H.264 encoding and zimg (WTFPL) for HDR tone mapping. Their Debian copyright files are installed under `/usr/share/doc/libopenh264-7/` and `/usr/share/doc/libzimg2/`. Qualifying a test tool does not establish the licensing or hardware qualification of a release artifact.
 
 ## TMDB
 

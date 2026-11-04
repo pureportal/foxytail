@@ -18,14 +18,14 @@ COPY apps/android/package.json ./apps/android/package.json
 RUN pnpm install --frozen-lockfile --filter @foxytail/web... && pnpm build
 
 FROM debian:bookworm-slim AS ffmpeg
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev libopenh264-dev libzimg-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 RUN curl -fsSLO https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  ffmpeg-9.0.2.tar.xz" | sha256sum -c - && tar -xf ffmpeg-9.0.2.tar.xz
 WORKDIR /build/ffmpeg-9.0.2
-RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl && make -j2 && make install
+RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl --enable-libopenh264 --enable-libzimg && make -j2 && make install
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 libopenh264-7 libzimg2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
 COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffprobe /usr/local/bin/
 COPY --from=ffmpeg /build/ffmpeg-9.0.2/COPYING.LGPLv2.1 /build/ffmpeg-9.0.2/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/
 COPY --from=build /out/media-server /usr/local/bin/media-server

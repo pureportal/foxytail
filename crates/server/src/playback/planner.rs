@@ -78,6 +78,30 @@ pub struct OutputLimits {
     pub video_bitrate: u64,
     pub audio_bitrate: u64,
 }
+impl OutputLimits {
+    pub(crate) fn bounded(self, max_width: u64, max_height: u64) -> Self {
+        let scale = (max_width as f64 / self.width.max(1) as f64)
+            .min(max_height as f64 / self.height.max(1) as f64);
+        if scale >= 1. {
+            return self;
+        }
+        let width = ((self.width as f64 * scale) as u64 / 2 * 2).max(2);
+        let height = ((self.height as f64 * scale) as u64 / 2 * 2).max(2);
+        Self {
+            width,
+            height,
+            video_bitrate: self.video_bitrate.min(target_bitrate(width, height)),
+            audio_bitrate: self.audio_bitrate,
+        }
+    }
+}
+fn target_bitrate(width: u64, height: u64) -> u64 {
+    if width > 1920 || height > 1080 {
+        20_000_000
+    } else {
+        4_000_000
+    }
+}
 pub(crate) fn cost(decision: &Decision) -> u8 {
     match decision.mode.as_str() {
         "direct" => 0,
@@ -107,24 +131,22 @@ fn output_limits(video: Option<&Value>, caps: &Capabilities) -> OutputLimits {
     } else {
         (caps.max_bitrate / 5).clamp(32_000, 192_000)
     };
-    let target_bitrate = if width as f64 * scale > 1920. || height as f64 * scale > 1080. {
-        20_000_000
-    } else {
-        4_000_000
-    };
+    let output_width = ((width as f64 * scale) as u64 / 2 * 2).max(2);
+    let output_height = ((height as f64 * scale) as u64 / 2 * 2).max(2);
+    let target = target_bitrate(output_width, output_height);
     let video_bitrate = if caps.max_bitrate == 0 {
-        target_bitrate
+        target
     } else {
         (caps
             .max_bitrate
             .saturating_sub(audio_bitrate)
             .saturating_mul(9)
             / 10)
-            .min(target_bitrate)
+            .min(target)
     };
     OutputLimits {
-        width: ((width as f64 * scale) as u64 / 2 * 2).max(2),
-        height: ((height as f64 * scale) as u64 / 2 * 2).max(2),
+        width: output_width,
+        height: output_height,
         video_bitrate,
         audio_bitrate,
     }

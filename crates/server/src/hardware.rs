@@ -4,6 +4,10 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::process::Command;
 
+pub const SOFTWARE_ENCODER: &str = "libopenh264";
+pub const SOFTWARE_MAX_WIDTH: u64 = 1920;
+pub const SOFTWARE_MAX_HEIGHT: u64 = 1080;
+
 pub fn decode_arguments(encoder: &str) -> &'static [&'static str] {
     match encoder {
         "h264_vaapi" => &[
@@ -39,7 +43,7 @@ fn software_output_format(encoder: &str) -> &'static str {
 }
 fn tone_map_chain(output: &OutputLimits) -> String {
     format!(
-        "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=limited,scale={}:{}:flags=bicubic",
+        "zscale=w={}:h={}:f=bilinear:t=linear:npl=100,format=gbrpf32le,tonemap=tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=limited",
         output.width, output.height
     )
 }

@@ -14,8 +14,13 @@ pub(crate) struct EncoderIdentity {
 }
 
 pub(super) async fn profile(state: &AppState, mode: &str) -> Result<String> {
-    let encoder =
-        (mode == "video-transcode").then(|| state.config.encoder.as_deref().unwrap_or("libx264"));
+    let encoder = (mode == "video-transcode").then(|| {
+        state
+            .config
+            .encoder
+            .as_deref()
+            .unwrap_or(crate::hardware::SOFTWARE_ENCODER)
+    });
     Ok(security::digest(
         &serde_json::json!([signature(state).await?, encoder]).to_string(),
     ))

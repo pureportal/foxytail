@@ -136,6 +136,12 @@ async fn source(
         .into_iter()
         .min_by_key(|(_, d)| planner::cost(d))
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
+    if decision.mode == "video-transcode" && state.config.encoder.is_none() {
+        decision.output = decision.output.bounded(
+            crate::hardware::SOFTWARE_MAX_WIDTH,
+            crate::hardware::SOFTWARE_MAX_HEIGHT,
+        );
+    }
     verify_source(state, &source).await?;
     if input
         .expected_fingerprint
@@ -718,5 +724,32 @@ mod tests {
                 .reason_codes
                 .contains(&"AUDIO_CODEC_UNSUPPORTED".into())
         );
+    }
+    #[test]
+    fn software_output_fits_full_hd() {
+        let wide = OutputLimits {
+            width: 3840,
+            height: 1600,
+            video_bitrate: 20_000_000,
+            audio_bitrate: 192_000,
+        }
+        .bounded(1920, 1080);
+        assert_eq!(
+            (
+                wide.width,
+                wide.height,
+                wide.video_bitrate,
+                wide.audio_bitrate
+            ),
+            (1920, 800, 4_000_000, 192_000)
+        );
+        let small = OutputLimits {
+            width: 1280,
+            height: 720,
+            video_bitrate: 4_000_000,
+            audio_bitrate: 128_000,
+        }
+        .bounded(1920, 1080);
+        assert_eq!((small.width, small.height), (1280, 720));
     }
 }

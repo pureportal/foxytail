@@ -356,7 +356,7 @@ This checks worker scanning, SRT conversion, positioned WebVTT, subtitle delays,
 
 Set `MEDIA_HW_ENCODER` to an installed, licensed encoder (`h264_amf`, `h264_nvenc`, `h264_qsv`, or `h264_vaapi`). Run `media-server admin diagnose` to exercise synthetic H.264 decoding, GPU scaling, encoding, and output validation. Workers refuse a configured encoder whose sample fails. Passing this sample qualifies that sample only; codec profiles, HDR, subtitle fidelity, zero-copy operation, throughput, and power still require the documented device tests.
 
-Software H.264 conversion is off unless `MEDIA_ALLOW_CPU_TRANSCODE=true` and the supplied FFmpeg binary has the required encoder. The container build excludes GPL encoders; it does not bundle libx264. Hardware device access and driver installation are operator responsibilities. HDR conversion is currently refused because tone mapping has not been qualified.
+Software H.264 conversion is off unless `MEDIA_ALLOW_CPU_TRANSCODE=true` and the supplied FFmpeg binary includes `libopenh264`. The container build uses OpenH264 for software encoding and zimg (`zscale`) for HDR tone mapping; it excludes GPL encoders such as libx264. Software conversions are limited to 1920 × 1080. Hardware device access and driver installation are operator responsibilities.
 
 For the Windows AMF API regression, configure the database/Redis environment, FFmpeg/ffprobe paths and the three `NATIVE_TEST_TLS_*` certificate paths described in [native testing](NATIVE_TESTING.md). The server certificate must cover `127.0.0.1`. Run from the repository root:
 

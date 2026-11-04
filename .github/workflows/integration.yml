@@ -63,7 +63,7 @@ jobs:
       - name: Build test FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config nasm libx264-dev libva-dev libvpl-dev
+          sudo apt-get install -y build-essential pkg-config nasm libx264-dev libopenh264-dev libzimg-dev libva-dev libvpl-dev
           bash scripts/build-test-ffmpeg.sh "$RUNNER_TEMP/foxytail-test-ffmpeg"
           printf 'MEDIA_FFMPEG=%s/bin/ffmpeg\nMEDIA_FFPROBE=%s/bin/ffprobe\n' "$RUNNER_TEMP/foxytail-test-ffmpeg" "$RUNNER_TEMP/foxytail-test-ffmpeg" >> "$GITHUB_ENV"
       - name: Start NNTP download test services
