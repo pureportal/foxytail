@@ -30,6 +30,8 @@ export function Modal({
   const editingScroll = useRef(0);
   const [discarding, setDiscarding] = useState(false);
   const [contentBusy, setContentBusy] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closed = useRef(false);
   useEffect(() => {
     const modal = dialog.current!;
     const trigger = document.activeElement;
@@ -63,6 +65,20 @@ export function Modal({
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
+    if (!closing) return;
+    let current = true;
+    void Promise.allSettled(
+      dialog.current!.getAnimations().map((animation) => animation.finished),
+    ).then(() => {
+      if (!current || closed.current) return;
+      closed.current = true;
+      onClose();
+    });
+    return () => {
+      current = false;
+    };
+  }, [closing, onClose]);
+  useEffect(() => {
     if (discarding) stay.current?.focus();
     else if (editingFocus.current) {
       if (dialog.current) dialog.current.scrollTop = editingScroll.current;
@@ -78,7 +94,7 @@ export function Modal({
         editingScroll.current = dialog.current?.scrollTop ?? 0;
       }
       setDiscarding(true);
-    } else onClose();
+    } else setClosing(true);
   }
   const closeButton = (
     <button
@@ -98,6 +114,7 @@ export function Modal({
       aria-labelledby={id}
       data-unsaved={dirty || undefined}
       data-discarding={discarding || undefined}
+      data-closing={closing || undefined}
       onKeyDown={(event) => {
         if (event.defaultPrevented) return;
         if (event.key === "Escape") {
@@ -148,7 +165,7 @@ export function Modal({
             <button ref={stay} type="button" onClick={() => setDiscarding(false)}>
               Keep editing
             </button>
-            <button type="button" className="danger" onClick={onClose}>
+            <button type="button" className="danger" onClick={() => setClosing(true)}>
               Discard changes
             </button>
           </div>

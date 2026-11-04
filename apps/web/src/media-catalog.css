@@ -95,9 +95,10 @@
   box-shadow:
     var(--shadow-2),
     inset 0 0 0 1px var(--hairline);
+  isolation: isolate;
   transition:
-    transform var(--duration) var(--ease-out),
-    box-shadow var(--duration) var(--ease-out),
+    transform 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out),
     opacity var(--duration),
     filter var(--duration);
 }
@@ -111,7 +112,7 @@
   transition: opacity var(--duration) var(--ease-out);
 }
 .media-poster-button:is(:hover, :focus-visible) .media-poster-art {
-  transform: translateY(-6px);
+  transform: translateY(-4px);
   box-shadow:
     var(--shadow-3),
     0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent),
@@ -130,10 +131,10 @@
   border-radius: inherit;
 }
 .media-poster-art .artwork img {
-  transition: transform var(--duration-slow) var(--ease-out);
+  transition: transform 700ms var(--ease-out);
 }
 .media-poster-button:is(:hover, :focus-visible) .media-poster-art .artwork img {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 .media-poster-missing {
   position: absolute;

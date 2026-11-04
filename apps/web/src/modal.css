@@ -21,21 +21,39 @@
   overscroll-behavior: contain;
 }
 .modal[open] {
-  animation: modal-enter var(--duration-slow) var(--ease-spring);
+  animation: modal-enter 320ms var(--ease-out);
 }
 .modal::backdrop {
   background: color-mix(in oklab, var(--background) 62%, transparent);
   backdrop-filter: blur(10px) saturate(1.2);
   animation: modal-backdrop var(--duration) var(--ease-out);
 }
+.modal[open][data-closing] {
+  pointer-events: none;
+  animation: modal-exit 160ms var(--ease-in) forwards;
+}
+.modal[data-closing]::backdrop {
+  animation: modal-backdrop-exit 160ms var(--ease-in) forwards;
+}
 @keyframes modal-enter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes modal-exit {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
   }
 }
 @keyframes modal-backdrop {
   from {
+    opacity: 0;
+  }
+}
+@keyframes modal-backdrop-exit {
+  to {
     opacity: 0;
   }
 }
@@ -178,10 +196,17 @@
   .modal[open] {
     animation: modal-sheet var(--duration-slow) var(--ease-out);
   }
+  .modal[open][data-closing] {
+    animation: modal-sheet-exit 200ms var(--ease-in) forwards;
+  }
   @keyframes modal-sheet {
     from {
-      transform: translateY(40%);
-      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+  @keyframes modal-sheet-exit {
+    to {
+      transform: translateY(100%);
     }
   }
   .modal-heading {
