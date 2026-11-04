@@ -98,12 +98,13 @@ test("tail spinner rotates and responds to reduced motion while mounted", async 
     const spinner = page.getByRole("status", { name: "Loading", exact: true });
     await expect(spinner).toBeVisible();
     const tail = spinner.locator("img");
-    const initial = await tail.evaluate((element) => element.style.transform);
-    await expect.poll(() => tail.evaluate((element) => element.style.transform)).not.toBe(initial);
+    const transform = () => tail.evaluate((element) => getComputedStyle(element).transform);
+    const initial = await transform();
+    await expect.poll(transform).not.toBe(initial);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(() => tail.evaluate((element) => element.style.transform)).toBe("");
+    await expect.poll(transform).toBe("none");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect.poll(() => tail.evaluate((element) => element.style.transform)).not.toBe("");
+    await expect.poll(transform).not.toBe("none");
     release();
     await expect(spinner).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();

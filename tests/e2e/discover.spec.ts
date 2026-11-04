@@ -71,9 +71,20 @@ test("discovers titles and requests one into the chosen library", async ({ page 
         {
           id: libraryId,
           name: "Movies 4K",
-          kind: "movie",
+          kinds: ["movie"],
+          folders: [
+            {
+              id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
+              kind: "movie",
+              path: "/media/movies-4k",
+              available: true,
+              free_bytes: 500_000_000_000,
+              total_bytes: 1_000_000_000_000,
+            },
+          ],
           managed: true,
           protected: false,
+          balanced: false,
           available: true,
           count: 0,
           scanned_at: null,

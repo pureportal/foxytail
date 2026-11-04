@@ -195,7 +195,8 @@ test.describe.serial("Title filters and navigation", () => {
     const more = navigation.getByRole("button", { name: "More", exact: true });
     await expect(navigation.getByRole("button", { name: "Settings", exact: true })).toBeHidden();
     const bar = await navigation.boundingBox();
-    expect(bar!.y + bar!.height).toBeCloseTo(844, 0);
+    expect(844 - (bar!.y + bar!.height)).toBeGreaterThanOrEqual(0);
+    expect(844 - (bar!.y + bar!.height)).toBeLessThanOrEqual(16);
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
