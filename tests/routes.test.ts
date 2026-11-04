@@ -49,27 +49,34 @@ test("route URLs encode details and normalize queries", () => {
 });
 
 test("movie filters round-trip and reject invalid values", () => {
-  const filters = movieFilters("?genre=Science%20Fiction&decade=1990&status=watched&available=1");
+  const filters = movieFilters(
+    "?genre=Science%20Fiction&decade=1990&status=watched&available=1&resolution=2160",
+  );
   assert.deepEqual(filters, {
     library: "",
     genre: "Science Fiction",
     decade: 1990,
     status: "watched",
     available: true,
+    resolution: 2160,
     sort: "title",
   });
   assert.equal(
     movieSearch(" night ", filters),
-    "?q=night&genre=Science+Fiction&decade=1990&status=watched&available=1",
+    "?q=night&genre=Science+Fiction&decade=1990&status=watched&available=1&resolution=2160",
   );
-  assert.deepEqual(movieFilters("?decade=1995&status=bogus&sort=__proto__&available=true"), {
-    library: "",
-    genre: "",
-    decade: null,
-    status: "",
-    available: false,
-    sort: "title",
-  });
+  assert.deepEqual(
+    movieFilters("?decade=1995&status=bogus&sort=__proto__&available=true&resolution=1000"),
+    {
+      library: "",
+      genre: "",
+      decade: null,
+      status: "",
+      available: false,
+      resolution: null,
+      sort: "title",
+    },
+  );
   assert.equal(searchQuery("?q=%07bell"), "");
   assert.equal(searchQuery(`?q=${"x".repeat(201)}`), "");
 });
@@ -81,6 +88,7 @@ test("series filters accept only known kinds and sorts", () => {
     kind: "anime",
     status: "",
     available: false,
+    resolution: null,
     sort: "added",
   });
   assert.equal(seriesFilters("?kind=movie").kind, "");

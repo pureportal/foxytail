@@ -3160,6 +3160,7 @@ export interface components {
       };
       position?: number | null;
       protected: boolean;
+      resolution?: number | null;
       revision?: number | null;
       series_id?: string | null;
       title: string;
@@ -3309,12 +3310,14 @@ export interface components {
       available_count: number;
       id: string;
       name?: string | null;
+      resolutions: number[];
       resume?: components["schemas"]["MovieResume"] | null;
       version_count: number;
       watched: boolean;
     };
     MovieFacets: {
       genres: string[];
+      resolutions: number[];
       unavailable: boolean;
       years: number[];
     };
@@ -3337,6 +3340,7 @@ export interface components {
       edition_id?: string | null;
       expected_fingerprint?: string | null;
       file_id?: string | null;
+      resolution?: number | null;
       resume?: boolean;
       start_at?: number | null;
     };
@@ -3368,6 +3372,7 @@ export interface components {
       fingerprint: string;
       height?: number | null;
       item: components["schemas"]["Item"];
+      resolution?: number | null;
       video_codec?: string | null;
       width?: number | null;
     };
@@ -4298,6 +4303,7 @@ export interface components {
     TelevisionFacets: {
       genres: string[];
       kinds: string[];
+      resolutions: number[];
       unavailable: boolean;
     };
     TelevisionHistoryPage: {
@@ -7090,6 +7096,7 @@ export interface operations {
         year_max?: number;
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
+        resolution?: number;
       };
       header?: never;
       path?: never;
@@ -10068,6 +10075,7 @@ export interface operations {
         kind?: string;
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
+        resolution?: number;
       };
       header?: never;
       path?: never;

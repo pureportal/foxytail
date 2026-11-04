@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Item, TelevisionEpisode } from "@foxytail/contracts";
+import { resolutionLabel } from "@foxytail/features";
 import { Icon } from "./Icon";
 import "./episode-list.css";
 
@@ -30,6 +31,14 @@ export function EpisodeList({
       ))}
     </ol>
   );
+}
+
+function versionName(item: Item, versions: Item[]) {
+  if (item.resolution == null) return item.title;
+  const shared = versions.filter((other) => other.resolution === item.resolution).length > 1;
+  return shared
+    ? `${resolutionLabel(item.resolution)} · ${item.title}`
+    : resolutionLabel(item.resolution);
 }
 
 function EpisodeRow({
@@ -117,7 +126,7 @@ function EpisodeRow({
           >
             {episode.versions.map((item) => (
               <option key={item.id} value={item.id} disabled={item.available === false}>
-                {item.title}
+                {versionName(item, episode.versions)}
               </option>
             ))}
           </select>

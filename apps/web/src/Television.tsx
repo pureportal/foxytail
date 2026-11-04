@@ -27,7 +27,7 @@ import { Icon } from "./Icon";
 import { EpisodeBrowser } from "./EpisodeBrowser";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
-import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
+import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
 
@@ -342,6 +342,11 @@ export function Television({
               value={filters.status}
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
               onChange={(status) => applyFilters({ status: status as SeriesFilters["status"] })}
+            />
+            <ResolutionFilter
+              available={state.facets.resolutions}
+              value={filters.resolution}
+              onChange={(resolution) => applyFilters({ resolution })}
             />
             {(state.facets.unavailable || filters.available) && (
               <FilterToggle

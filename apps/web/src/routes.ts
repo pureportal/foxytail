@@ -3,6 +3,7 @@ import {
   defaultMovieFilters,
   defaultSeriesFilters,
   movieSortLabels,
+  resolutions,
   seriesSortLabels,
   watchStatusLabels,
   type MovieFilters,
@@ -103,6 +104,11 @@ export function readCatalogSearch(search: string) {
   };
 }
 
+function resolution(params: URLSearchParams) {
+  const value = Number(params.get("resolution"));
+  return (resolutions as readonly number[]).includes(value) ? value : null;
+}
+
 function libraryId(params: URLSearchParams) {
   const library = params.get("library") ?? "";
   return /^[0-9a-f-]{36}$/i.test(library) ? library : "";
@@ -120,6 +126,7 @@ export function movieFilters(search: string): MovieFilters {
         : null,
     status: status(params),
     available: params.get("available") === "1",
+    resolution: resolution(params),
     sort: choice<MovieSort>(params.get("sort"), movieSortLabels, defaultMovieFilters.sort),
   };
 }
@@ -132,6 +139,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
     decade: filters.decade,
     status: filters.status,
     available: filters.available ? 1 : null,
+    resolution: filters.resolution,
     sort: filters.sort === defaultMovieFilters.sort ? null : filters.sort,
   });
 }
@@ -144,6 +152,7 @@ export function seriesFilters(search: string): SeriesFilters {
     kind: choice<SeriesFilters["kind"]>(params.get("kind"), { series: "", anime: "", "": "" }, ""),
     status: status(params),
     available: params.get("available") === "1",
+    resolution: resolution(params),
     sort: choice<SeriesSort>(params.get("sort"), seriesSortLabels, defaultSeriesFilters.sort),
   };
 }
@@ -156,6 +165,7 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
     kind: filters.kind,
     status: filters.status,
     available: filters.available ? 1 : null,
+    resolution: filters.resolution,
     sort: filters.sort === defaultSeriesFilters.sort ? null : filters.sort,
   });
 }

@@ -126,6 +126,10 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let movies=value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&limit=1"),Value::Null).await;assert_eq!(movies["items"].as_array().unwrap().len(),1);
         let movie=&movies["items"][0];assert_eq!(movie["title"],"Canonical Movie");assert_eq!(movie["edition_count"],2);assert_eq!(movie["version_count"],3);assert_eq!(movie["available_count"],3);
         let movie_id=movie["id"].as_str().unwrap();assert_ne!(movie_id,"42");let route=format!("/api/v1/movies/{movie_id}");
+        assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies/facets?library_id={id}"),Value::Null).await["resolutions"],json!([360]));
+        assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=360"),Value::Null).await["items"].as_array().unwrap().len(),1);
+        assert!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=2160"),Value::Null).await["items"].as_array().unwrap().is_empty());
+        let invalid_resolution=call(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=1000"),Value::Null).await;assert_eq!(invalid_resolution.status(),400);assert_eq!(invalid_resolution.json::<Value>().await.unwrap()["error"],"invalid_resolution");
         let target=json!({"type":"movie","id":movie_id});
         let collection=value(&origin,token,Method::POST,"/api/v1/collections",json!({"library_id":library_id,"name":"Movie works"})).await;
         let entries=format!("/api/v1/collections/{}/entries",collection["id"].as_str().unwrap());
@@ -137,6 +141,7 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let default=detail["editions"].as_array().unwrap().iter().find(|edition|edition["name"].is_null()).unwrap()["id"].as_str().unwrap();
         let directors=detail["editions"].as_array().unwrap().iter().find(|edition|edition["name"]=="Director's Cut").unwrap()["id"].as_str().unwrap();
         assert_eq!(detail["selected_edition_id"],default);
+        assert_eq!(detail["editions"].as_array().unwrap().iter().find(|edition|edition["id"]==default).unwrap()["resolutions"],json!([360]));
         let files=value(&origin,token,Method::GET,&format!("{route}/versions?edition_id={default}&limit=1"),Value::Null).await;
         assert!(files["next_cursor"].is_string());let more=value(&origin,token,Method::GET,&format!("{route}/versions?edition_id={default}&cursor={}",files["next_cursor"].as_str().unwrap()),Value::Null).await;assert_eq!(more["items"].as_array().unwrap().len(),1);
         let all=value(&origin,token,Method::GET,&format!("{route}/versions?edition_id={default}"),Value::Null).await;let high=all["items"].as_array().unwrap().iter().find(|file|file["height"]==144).unwrap();let low=all["items"].as_array().unwrap().iter().find(|file|file["height"]==72).unwrap();
@@ -144,6 +149,10 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let extras=value(&origin,token,Method::GET,&format!("{route}/versions?extras=true"),Value::Null).await;assert_eq!(extras["items"][0]["extra_type"],"trailer");assert!(extras["items"][0]["edition_id"].is_null());
         let caps=json!({"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":[]});
         let selected=value(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps})).await;assert_eq!(selected["version"]["file_id"],high["file_id"]);assert_eq!(selected["plan"]["mode"],"direct");
+        assert_eq!(high["resolution"],360);
+        assert_eq!(value(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps,"resolution":360})).await["version"]["resolution"],360);
+        assert_eq!(call(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps,"resolution":2160})).await.status(),404);
+        assert_eq!(call(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps,"resolution":360,"file_id":high["file_id"]})).await.status(),400);
         let session=value(&origin,token,Method::POST,"/api/v1/playback/sessions",json!({"item_id":high["item"]["id"],"file_id":high["file_id"],"capabilities":caps})).await;
         let progress=value(&origin,token,Method::POST,&format!("/api/v1/playback/sessions/{}/progress",session["session_id"].as_str().unwrap()),json!({"position":1.25,"duration":6.,"sequence":1,"revision":0})).await;assert_eq!(progress["revision"],1);
         let resumed=value(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps,"file_id":low["file_id"]})).await;assert_eq!(resumed["position"],1.25);

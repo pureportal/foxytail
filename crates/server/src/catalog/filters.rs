@@ -42,7 +42,17 @@ pub fn genre_values(metadata: &str) -> String {
     )
 }
 
-pub fn validate(query: &str, genre: Option<&str>) -> ApiResult<()> {
+pub const RESOLUTIONS: [i16; 8] = [4320, 2160, 1440, 1080, 720, 576, 480, 360];
+
+pub fn validate_resolution(resolution: Option<i16>) -> ApiResult<()> {
+    if resolution.is_some_and(|value| !RESOLUTIONS.contains(&value)) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_resolution"));
+    }
+    Ok(())
+}
+
+pub fn validate(query: &str, genre: Option<&str>, resolution: Option<i16>) -> ApiResult<()> {
+    validate_resolution(resolution)?;
     let invalid_text =
         |value: &str| value.chars().count() > 200 || value.chars().any(char::is_control);
     if invalid_text(query)

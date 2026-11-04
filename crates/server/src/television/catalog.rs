@@ -36,6 +36,7 @@ pub struct SeriesQuery {
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
+    pub resolution: Option<i16>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
@@ -80,6 +81,8 @@ pub struct NextQuery {
 const PRESENT: &str = "(EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_episode_expectations x WHERE x.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_order_members m WHERE m.episode_id=e.id))";
 const WATCHED: &str = "EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched)";
 const AVAILABLE: &str = "l.available AND EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.episode_id=e.id AND f.available)";
+
+const RESOLUTION: &str = "($10::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN media_files f ON f.item_id=m.item_id WHERE e.series_id=s.id AND f.available AND f.video_resolution=$10)))";
 
 const SERIES_ITEMS: &str = "(SELECT item_id FROM catalog_imports WHERE series_id=s.id UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=s.id)";
 const STARTED: &str = "EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE e.series_id=s.id AND (p.watched OR p.position>0))";
@@ -230,7 +233,7 @@ pub async fn series(
 ) -> ApiResult<Json<TelevisionSeriesPage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
-    catalog::filters::validate(&input.query, input.genre.as_deref())?;
+    catalog::filters::validate(&input.query, input.genre.as_deref(), input.resolution)?;
     if input
         .kind
         .as_deref()
@@ -242,7 +245,7 @@ pub async fn series(
         "(EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND NOT {WATCHED}))"
     );
     let filter = format!(
-        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}))",
+        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION}",
         series_filter(),
         catalog::filters::contains("s.title", "$4"),
         catalog::filters::genre_condition(&series_metadata(), "$6"),
@@ -252,7 +255,7 @@ pub async fn series(
     let status = input.status.map(|status| status.value());
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$10"
+            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$11"
         );
         Some(
             sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
@@ -265,6 +268,7 @@ pub async fn series(
                 .bind(&input.kind)
                 .bind(status)
                 .bind(input.available)
+                .bind(input.resolution)
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -274,7 +278,7 @@ pub async fn series(
         None
     };
     let sql = format!(
-        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($12::uuid IS NULL OR ({number},{text},s.id)>($10::float8,$11::text,$12::uuid)) ORDER BY {number},{text},s.id LIMIT $13",
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($13::uuid IS NULL OR ({number},{text},s.id)>($11::float8,$12::text,$13::uuid)) ORDER BY {number},{text},s.id LIMIT $14",
         series_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -287,6 +291,7 @@ pub async fn series(
         .bind(&input.kind)
         .bind(status)
         .bind(input.available)
+        .bind(input.resolution)
         .bind(anchor.as_ref().map(|a| a.0))
         .bind(anchor.as_ref().map(|a| &a.1))
         .bind(anchor.as_ref().map(|a| a.2))
@@ -339,10 +344,20 @@ pub async fn facets(
     .bind(input.library_id)
     .fetch_one(&state.db)
     .await?;
+    let resolutions: Vec<i16> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT f.video_resolution FROM tv_series s JOIN libraries l ON l.id=s.library_id JOIN tv_episodes e ON e.series_id=s.id JOIN tv_episode_items m ON m.episode_id=e.id JOIN media_files f ON f.item_id=m.item_id WHERE {scope} AND l.available AND f.available AND f.video_resolution IS NOT NULL ORDER BY f.video_resolution DESC"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
     Ok(Json(TelevisionFacets {
         genres,
         kinds,
         unavailable,
+        resolutions,
     }))
 }
 
@@ -375,7 +390,7 @@ pub async fn detail(
 
 pub(super) fn ordered() -> String {
     let versions = format!(
-        "COALESCE((SELECT jsonb_agg(v.value ORDER BY v.resume_at DESC NULLS LAST,v.title,v.id) FROM (SELECT {ITEM_VALUE} AS value,i.title,i.id,CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END AS resume_at FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=e.id AND l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY resume_at DESC NULLS LAST,i.title,i.id LIMIT 32) v),'[]'::jsonb)"
+        "COALESCE((SELECT jsonb_agg(v.value ORDER BY v.resume_at DESC NULLS LAST,v.title,v.id) FROM (SELECT {ITEM_VALUE} || jsonb_build_object('resolution',(SELECT max(f.video_resolution) FROM media_files f WHERE f.item_id=i.id AND f.available)) AS value,i.title,i.id,CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END AS resume_at FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=e.id AND l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY resume_at DESC NULLS LAST,i.title,i.id LIMIT 32) v),'[]'::jsonb)"
     );
     format!(
         "WITH members AS (

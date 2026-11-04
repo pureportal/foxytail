@@ -4329,6 +4329,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -9324,6 +9333,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -13426,6 +13444,13 @@
           "protected": {
             "type": "boolean"
           },
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "revision": {
             "type": [
               "integer",
@@ -14107,6 +14132,7 @@
           "id",
           "version_count",
           "available_count",
+          "resolutions",
           "watched"
         ],
         "properties": {
@@ -14123,6 +14149,13 @@
               "string",
               "null"
             ]
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           },
           "resume": {
             "oneOf": [
@@ -14148,13 +14181,21 @@
         "required": [
           "genres",
           "years",
-          "unavailable"
+          "unavailable",
+          "resolutions"
         ],
         "properties": {
           "genres": {
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
             }
           },
           "unavailable": {
@@ -14267,6 +14308,13 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "resume": {
             "type": "boolean"
@@ -14425,6 +14473,13 @@
           },
           "item": {
             "$ref": "#/components/schemas/Item"
+          },
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "video_codec": {
             "type": [
@@ -18805,7 +18860,8 @@
         "required": [
           "genres",
           "kinds",
-          "unavailable"
+          "unavailable",
+          "resolutions"
         ],
         "properties": {
           "genres": {
@@ -18818,6 +18874,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
             }
           },
           "unavailable": {

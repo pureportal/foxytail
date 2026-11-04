@@ -59,6 +59,7 @@ pub struct MovieFacets {
     pub genres: Vec<String>,
     pub years: Vec<i32>,
     pub unavailable: bool,
+    pub resolutions: Vec<i16>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct MovieResume {
@@ -73,6 +74,7 @@ pub struct MovieEdition {
     pub name: Option<String>,
     pub version_count: i64,
     pub available_count: i64,
+    pub resolutions: Vec<i16>,
     pub watched: bool,
     pub resume: Option<MovieResume>,
 }
@@ -98,6 +100,7 @@ pub struct MovieVersion {
     pub video_codec: Option<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    pub resolution: Option<i16>,
     pub duration: f64,
     pub chapters: Vec<Chapter>,
     pub chapter_error: Option<String>,

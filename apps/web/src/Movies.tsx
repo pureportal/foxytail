@@ -33,8 +33,9 @@ import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
-import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
+import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { ResolutionPicker } from "./ResolutionPicker";
 import { movieFilters, movieSearch, searchQuery } from "./routes";
 
 type MovieRoute = { detail: string | null; search: string };
@@ -77,6 +78,7 @@ export function Movies({
   const [movie, setMovie] = useState("");
   const [edition, setEdition] = useState("");
   const [extra, setExtra] = useState<ExtraType | "">("");
+  const [resolution, setResolution] = useState<number | null>(null);
   const playbackTrigger = useRef<HTMLElement | null>(null);
   const wasPlaying = useRef(false);
   const disabled = state.loading || state.busy;
@@ -152,6 +154,10 @@ export function Movies({
       if (playbackTrigger.current?.isConnected) playbackTrigger.current.focus();
     }
   }, [playbackOpen, state.loading, model]);
+  const selectedEdition = state.selected?.editions.find((item) => item.id === state.edition);
+  const resolutions = selectedEdition?.resolutions ?? [];
+  const chosenResolution =
+    resolution !== null && resolutions.includes(resolution) ? resolution : (resolutions[0] ?? null);
   const start = (version?: MovieVersion, resume = true, position?: number) => {
     playbackTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -161,12 +167,12 @@ export function Movies({
         edition_id: version?.extra_type ? null : state.edition,
         file_id: version?.file_id ?? null,
         expected_fingerprint: version?.fingerprint ?? null,
+        resolution: !version && resolutions.length > 1 ? chosenResolution : null,
         resume,
         start_at: position ?? null,
       })),
     );
   };
-  const selectedEdition = state.selected?.editions.find((item) => item.id === state.edition);
   const metadata = state.selected?.metadata;
   const overview = typeof metadata?.overview === "string" ? metadata.overview : "";
   const genres = Array.isArray(metadata?.genres)
@@ -239,6 +245,14 @@ export function Movies({
                       ))}
                     </select>
                   </label>
+                )}
+                {resolutions.length > 1 && chosenResolution !== null && (
+                  <ResolutionPicker
+                    resolutions={resolutions}
+                    value={chosenResolution}
+                    disabled={disabled}
+                    onChange={setResolution}
+                  />
                 )}
                 <button
                   className="primary button-with-icon"
@@ -358,6 +372,11 @@ export function Movies({
               value={filters.status}
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
               onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
+            />
+            <ResolutionFilter
+              available={state.facets.resolutions}
+              value={filters.resolution}
+              onChange={(resolution) => applyFilters({ resolution })}
             />
             {(state.facets.unavailable || filters.available) && (
               <FilterToggle

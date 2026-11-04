@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { resolutionLabel } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { SearchField } from "./SearchField";
 import "./title-filters.css";
@@ -133,6 +134,30 @@ export function FilterSelect({
         ))}
       </select>
     </label>
+  );
+}
+
+export function ResolutionFilter({
+  available,
+  value,
+  onChange,
+}: {
+  available: readonly number[];
+  value: number | null;
+  onChange: (resolution: number | null) => void;
+}) {
+  if (available.length < 2 && value === null) return null;
+  const choices = value !== null && !available.includes(value) ? [value, ...available] : available;
+  return (
+    <FilterSelect
+      label="Resolution"
+      value={value === null ? "" : String(value)}
+      options={[
+        ["", "Any resolution"],
+        ...choices.map((choice) => [String(choice), resolutionLabel(choice)] as const),
+      ]}
+      onChange={(choice) => onChange(choice ? Number(choice) : null)}
+    />
   );
 }
 

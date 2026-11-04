@@ -31,38 +31,42 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     "movies",
     "Synthetic Movie.mp4",
   );
-  for (const file of ["High.mp4", "Movie {edition-Director's Cut}.mp4", "trailers/Preview.mp4"])
+  for (const file of ["Movie {edition-Director's Cut}.mp4", "trailers/Preview.mp4"])
     await copyFile(source, path.join(folder, file));
   await copyFile(source, path.join(root, "Orphan", "extras", "Lost.mp4"));
-  await promisify(execFile)(
-    process.env.MEDIA_FFMPEG ?? "ffmpeg",
-    [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-y",
-      "-i",
-      source,
-      "-map",
-      "0:v:0",
-      "-map",
-      "0:a:0",
-      "-map_chapters",
-      "0",
-      "-vf",
-      "scale=160:90",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-c:a",
-      "copy",
-      "-movflags",
-      "+faststart",
-      path.join(folder, "Low.mp4"),
-    ],
-    { windowsHide: true },
-  );
+  for (const [file, size] of [
+    ["Low.mp4", "160:90"],
+    ["High.mp4", "854:480"],
+  ])
+    await promisify(execFile)(
+      process.env.MEDIA_FFMPEG ?? "ffmpeg",
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        source,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0",
+        "-map_chapters",
+        "0",
+        "-vf",
+        `scale=${size}`,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-c:a",
+        "copy",
+        "-movflags",
+        "+faststart",
+        path.join(folder, file),
+      ],
+      { windowsHide: true },
+    );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Catalog films", folders: [{ kind: "movie", path: root }] },
@@ -104,7 +108,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await catalog.getByRole("button", { name: "Versions and chapters", exact: true }).click();
     const low = catalog.getByRole("listitem").filter({ has: page.getByText(/Low\.mp4 · 160×90/) });
     await expect(low).toBeVisible();
-    await expect(catalog.getByText(/High\.mp4 · 320×180/)).toBeVisible();
+    await expect(catalog.getByText(/High\.mp4 · 854×480/)).toBeVisible();
     await low.getByText("Chapters", { exact: true }).click();
     const started = page.waitForResponse(
       (response) =>
@@ -136,6 +140,21 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await player.locator("video").evaluate((video: HTMLVideoElement) => {
       video.currentTime = 2;
     });
+    await player.getByRole("button", { name: "Close player", exact: true }).click();
+    await expect(catalog.getByRole("button", { name: "Resume movie", exact: true })).toBeEnabled();
+    const resolution = catalog.getByRole("radiogroup", { name: "Resolution", exact: true });
+    await expect(resolution.getByRole("radio")).toHaveCount(2);
+    await expect(resolution.getByRole("radio", { name: "480p", exact: true })).toBeChecked();
+    await resolution.getByRole("radio", { name: "360p", exact: true }).check();
+    const resumed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.request().method() === "POST",
+    );
+    await catalog.getByRole("button", { name: "Resume movie", exact: true }).click();
+    expect((await (await resumed).json()).file_id).toBe(
+      versions.find((version: { filename: string }) => version.filename === "Low.mp4").file_id,
+    );
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(catalog.getByRole("button", { name: "Resume movie", exact: true })).toBeEnabled();
     await catalog

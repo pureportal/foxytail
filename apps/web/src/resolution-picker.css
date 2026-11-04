@@ -1,0 +1,50 @@
+.resolution-picker {
+  display: inline-flex;
+  align-self: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--pill);
+  background: var(--glass);
+}
+.resolution-picker label {
+  position: relative;
+  width: auto;
+  min-height: 0;
+  gap: 0;
+}
+.resolution-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.resolution-picker span {
+  display: block;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--pill);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.resolution-picker input:hover:enabled + span {
+  color: var(--text);
+}
+.resolution-picker input:focus-visible + span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.resolution-picker input:checked + span {
+  background: var(--text);
+  color: var(--background);
+}
+.resolution-picker input:disabled + span {
+  opacity: 0.55;
+}

@@ -7,6 +7,7 @@ import {
   defaultMovieFilters,
   defaultSeriesFilters,
   movieFilterQuery,
+  resolutionLabel,
   seriesFilterQuery,
 } from "../packages/features/src/title-filters.ts";
 import { Movies } from "../packages/features/src/movies.ts";
@@ -36,19 +37,38 @@ test("movie filters translate decades into an inclusive year range and encode va
     decade: 1990,
     status: "in_progress",
     available: true,
+    resolution: 2160,
     sort: "year_desc",
   } as const;
   assert.equal(
     movieFilterQuery(filters),
-    "&genre=Science%20%26%20Fiction&year_min=1990&year_max=1999&status=in_progress&available=true&sort=year_desc",
+    "&genre=Science%20%26%20Fiction&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year_desc",
   );
-  assert.equal(activeFilterCount(filters), 4);
+  assert.equal(activeFilterCount(filters), 5);
+});
+
+test("resolution buckets have short labels", () => {
+  assert.deepEqual([4320, 2160, 1440, 1080, 720, 576, 480, 360].map(resolutionLabel), [
+    "8K",
+    "4K",
+    "1440p",
+    "1080p",
+    "720p",
+    "576p",
+    "480p",
+    "360p",
+  ]);
 });
 
 test("series filters include kind and ignore the default sort", () => {
-  const filters = { ...defaultSeriesFilters, kind: "anime", status: "watched" } as const;
-  assert.equal(seriesFilterQuery(filters), "&kind=anime&status=watched");
-  assert.equal(activeFilterCount(filters), 2);
+  const filters = {
+    ...defaultSeriesFilters,
+    kind: "anime",
+    status: "watched",
+    resolution: 720,
+  } as const;
+  assert.equal(seriesFilterQuery(filters), "&kind=anime&status=watched&resolution=720");
+  assert.equal(activeFilterCount(filters), 3);
 });
 
 test("movie paging keeps the active filters", async () => {

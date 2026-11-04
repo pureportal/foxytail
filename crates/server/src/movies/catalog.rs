@@ -54,6 +54,7 @@ pub struct MovieQuery {
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
+    pub resolution: Option<i16>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
@@ -89,6 +90,7 @@ const METADATA: &str = "(SELECT i.metadata FROM movie_items m JOIN items i ON i.
 const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
 const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
+const RESOLUTION: &str = "($11::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution=$11)))";
 pub(super) fn movie_value() -> String {
     format!(
         "{} || jsonb_build_object('artwork',{},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {} AS g(genre)))",
@@ -121,7 +123,7 @@ pub async fn list(
 ) -> ApiResult<Json<MoviePage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
-    catalog::filters::validate(&input.query, input.genre.as_deref())?;
+    catalog::filters::validate(&input.query, input.genre.as_deref(), input.resolution)?;
     let year = |value: Option<i32>| value.is_none_or(|year| (1..=9999).contains(&year));
     if !year(input.year_min)
         || !year(input.year_max)
@@ -133,7 +135,7 @@ pub async fn list(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE})",
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION}",
         catalog::ACCESS,
         catalog::filters::contains("w.title", "$5"),
         catalog::filters::genre_condition(METADATA, "$6"),
@@ -143,7 +145,7 @@ pub async fn list(
     let status = input.status.map(|status| status.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$11"
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$12"
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -157,6 +159,7 @@ pub async fn list(
                 .bind(input.year_max)
                 .bind(status)
                 .bind(input.available)
+                .bind(input.resolution)
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -166,7 +169,7 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($13::uuid IS NULL OR ({number},{text},w.id)>($11::float8,$12::text,$13::uuid)) ORDER BY {number},{text},w.id LIMIT $14",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($14::uuid IS NULL OR ({number},{text},w.id)>($12::float8,$13::text,$14::uuid)) ORDER BY {number},{text},w.id LIMIT $15",
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -180,6 +183,7 @@ pub async fn list(
         .bind(input.year_max)
         .bind(status)
         .bind(input.available)
+        .bind(input.resolution)
         .bind(anchor.as_ref().map(|row| row.0))
         .bind(anchor.as_ref().map(|row| &row.1))
         .bind(anchor.as_ref().map(|row| row.2))
@@ -232,10 +236,20 @@ pub async fn facets(
     .bind(input.library_id)
     .fetch_one(&state.db)
     .await?;
+    let resolutions: Vec<i16> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT f.video_resolution FROM movie_works w JOIN libraries l ON l.id=w.library_id JOIN movie_items m ON m.movie_id=w.id JOIN media_files f ON f.item_id=m.item_id WHERE {scope} AND l.available AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution IS NOT NULL ORDER BY f.video_resolution DESC"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
     Ok(Json(MovieFacets {
         genres,
         years,
         unavailable,
+        resolutions,
     }))
 }
 
@@ -255,7 +269,7 @@ pub async fn detail(
 ) -> ApiResult<Json<MovieDetail>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let movie = authorize(&state, &identity, id).await?;
-    let editions:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',e.id,'name',e.name,'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id AND f.available AND $3),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id AND p.watched),'resume',(SELECT jsonb_build_object('item_id',p.item_id,'position',CASE WHEN p.watched THEN 0 ELSE p.position END,'duration',p.duration,'updated_at',p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id ORDER BY p.updated_at DESC,p.item_id LIMIT 1)) FROM movie_editions e WHERE e.movie_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id) ORDER BY (e.name IS NULL) DESC,e.name,e.id LIMIT 200").bind(id).bind(identity.profile_id).bind(movie["available_count"].as_i64().unwrap()>0).fetch_all(&state.db).await?;
+    let editions:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',e.id,'name',e.name,'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id AND f.available AND $3),'resolutions',(SELECT coalesce(jsonb_agg(DISTINCT f.video_resolution ORDER BY f.video_resolution DESC),'[]') FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.edition_id=e.id AND f.available AND $3 AND f.video_resolution IS NOT NULL),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id AND p.watched),'resume',(SELECT jsonb_build_object('item_id',p.item_id,'position',CASE WHEN p.watched THEN 0 ELSE p.position END,'duration',p.duration,'updated_at',p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id ORDER BY p.updated_at DESC,p.item_id LIMIT 1)) FROM movie_editions e WHERE e.movie_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id) ORDER BY (e.name IS NULL) DESC,e.name,e.id LIMIT 200").bind(id).bind(identity.profile_id).bind(movie["available_count"].as_i64().unwrap()>0).fetch_all(&state.db).await?;
     let extras:i64=sqlx::query_scalar("SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=$1 AND m.extra_type IS NOT NULL").bind(id).fetch_one(&state.db).await?;
     let selected = selected_edition(&state, &identity, id).await?;
     let metadata: Value = sqlx::query_scalar("SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=$1 ORDER BY i.updated_at DESC,i.id LIMIT 1")
@@ -275,10 +289,11 @@ pub(super) struct FileRow {
     pub available: bool,
     pub path: String,
     pub probe: Value,
+    pub resolution: Option<i16>,
 }
 pub(super) fn file_columns() -> String {
     format!(
-        "f.id AS file_id,f.fingerprint,m.edition_id,m.extra_type,{} AS item,(f.available AND l.available) AS available,f.path,f.probe",
+        "f.id AS file_id,f.fingerprint,m.edition_id,m.extra_type,{} AS item,(f.available AND l.available) AS available,f.path,f.probe,f.video_resolution AS resolution",
         catalog::ITEM_VALUE
     )
 }
@@ -329,6 +344,7 @@ pub(super) fn version(row: FileRow) -> ApiResult<MovieVersion> {
             .map(str::to_owned),
         width: dimension("width"),
         height: dimension("height"),
+        resolution: row.resolution,
         duration: row.probe["format"]["duration"]
             .as_str()
             .and_then(|value| value.parse::<f64>().ok())

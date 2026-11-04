@@ -22,6 +22,7 @@ pub struct MoviePlaybackInput {
     pub edition_id: Option<Uuid>,
     pub file_id: Option<Uuid>,
     pub expected_fingerprint: Option<String>,
+    pub resolution: Option<i16>,
     pub capabilities: Capabilities,
     #[serde(default = "resume_default")]
     pub resume: bool,
@@ -47,6 +48,10 @@ pub async fn resolve(
     let identity = auth::authenticate(&state, &headers).await?;
     playback::validate_capabilities(&input.capabilities)?;
     playback::validate_fingerprint(input.file_id, input.expected_fingerprint.as_deref())?;
+    crate::catalog::filters::validate_resolution(input.resolution)?;
+    if input.resolution.is_some() && input.file_id.is_some() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_resolution"));
+    }
     if input
         .start_at
         .is_some_and(|position| !position.is_finite() || position < 0.)
@@ -64,7 +69,7 @@ pub async fn resolve(
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
     let sql = format!(
-        "SELECT {} FROM {} WHERE {} AND m.movie_id=$4 AND ($5::uuid IS NULL OR m.edition_id=$5) AND ($6::uuid IS NULL OR f.id=$6) AND ($6::uuid IS NOT NULL OR m.extra_type IS NULL) AND f.available AND l.available ORDER BY f.size DESC,f.id",
+        "SELECT {} FROM {} WHERE {} AND m.movie_id=$4 AND ($5::uuid IS NULL OR m.edition_id=$5) AND ($6::uuid IS NULL OR f.id=$6) AND ($6::uuid IS NOT NULL OR m.extra_type IS NULL) AND ($7::smallint IS NULL OR f.video_resolution=$7) AND f.available AND l.available ORDER BY f.size DESC,f.id",
         catalog::file_columns(),
         catalog::FILE_JOINS,
         crate::catalog::ACCESS
@@ -76,6 +81,7 @@ pub async fn resolve(
         .bind(id)
         .bind(edition)
         .bind(input.file_id)
+        .bind(input.resolution)
         .fetch(&state.db);
     let mut chosen = None;
     while let Some(row) = rows.try_next().await? {
@@ -127,7 +133,9 @@ pub async fn resolve(
         match previous {
             Some((_, _, true)) | None => 0.,
             Some((position, duration, false)) => {
-                if position > 0. && (duration - plan.duration).abs() > 1. {
+                if position > 0.
+                    && (duration - plan.duration).abs() > (plan.duration * 0.01).max(1.)
+                {
                     return Err(ApiError(StatusCode::CONFLICT, "movie_timeline_mismatch"));
                 }
                 position.clamp(0., plan.duration)
