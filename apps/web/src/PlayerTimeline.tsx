@@ -46,7 +46,8 @@ export function PlayerTimeline({
   }, []);
   const span = duration || 1;
   const shown = scrubbing ?? Math.min(position, duration);
-  const percent = (value: number) => `${Math.min(100, Math.max(0, (value / span) * 100))}%`;
+  const fraction = (value: number) => Math.min(1, Math.max(0, value / span));
+  const percent = (value: number) => `${fraction(value) * 100}%`;
   const preview = hovered ?? scrubbing;
   const frame = usePlayerPreview(disabled ? null : previewUrl, preview, duration);
   return (
@@ -101,8 +102,14 @@ export function PlayerTimeline({
         onPointerLeave={() => setHovered(null)}
       >
         <div className="player-rail">
-          <span className="player-rail-buffered" style={{ width: percent(buffered) }} />
-          <span className="player-rail-played" style={{ width: percent(shown) }} />
+          <span
+            className="player-rail-buffered"
+            style={{ transform: `scaleX(${fraction(buffered)})` }}
+          />
+          <span
+            className="player-rail-played"
+            style={{ transform: `scaleX(${fraction(shown)})` }}
+          />
           {loop && (
             <span
               className="player-rail-loop"

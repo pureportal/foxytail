@@ -154,6 +154,7 @@ export function bufferConfiguration(preferences: PlayerPreferences) {
       bufferingGoal: preferences.bufferAhead,
       bufferBehind: preferences.bufferBehind,
       rebufferingGoal: 2,
+      retryParameters: { maxAttempts: 6, baseDelay: 500, backoffFactor: 2 },
     },
   };
 }

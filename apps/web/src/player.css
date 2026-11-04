@@ -1,3 +1,6 @@
+#root[data-covered] {
+  visibility: hidden;
+}
 .player-window {
   --player-fade: 180ms;
   --player-edge: max(1rem, env(safe-area-inset-left));
@@ -214,9 +217,8 @@
   padding: 0.7rem 1.25rem;
   border: 1px solid rgb(255 255 255 / 0.28);
   border-radius: var(--pill);
-  background: rgb(12 12 14 / 0.55);
+  background: rgb(12 12 14 / 0.78);
   color: #fff;
-  backdrop-filter: blur(16px);
   font-weight: 650;
 }
 .player-floating-actions button:hover:enabled {
@@ -312,6 +314,10 @@ button.player-time:hover:enabled {
   inset-block: 0;
   left: 0;
 }
+.player-rail :is(.player-rail-buffered, .player-rail-played) {
+  width: 100%;
+  transform-origin: left;
+}
 .player-rail-buffered {
   background: #ffffff59;
 }
@@ -321,7 +327,6 @@ button.player-time:hover:enabled {
     color-mix(in oklab, var(--color-accent) 75%, white),
     var(--color-accent)
   );
-  box-shadow: 0 0 14px var(--accent-glow);
 }
 .player-rail .player-rail-loop {
   background: #fff;
@@ -382,8 +387,7 @@ button.player-time:hover:enabled {
   padding: 0.3rem;
   border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: var(--radius);
-  background: rgb(12 12 14 / 0.8);
-  backdrop-filter: blur(14px);
+  background: rgb(12 12 14 / 0.92);
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
   font-size: 0.75rem;
   white-space: nowrap;
@@ -458,8 +462,7 @@ button.player-time:hover:enabled {
   padding: 0.5rem 1rem 1rem;
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: var(--radius-xl);
-  background: rgb(16 16 19 / 0.82);
-  backdrop-filter: blur(28px) saturate(1.4);
+  background: rgb(16 16 19 / 0.94);
   box-shadow: 0 30px 70px -20px rgb(0 0 0 / 0.8);
   animation: player-panel-in var(--duration) var(--ease-out);
 }

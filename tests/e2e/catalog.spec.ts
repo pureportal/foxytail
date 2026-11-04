@@ -57,8 +57,10 @@ test("catalog paging and indexed multilingual search reach actual media and reta
         { timeout: 20000 },
       )
       .toBeGreaterThan(0);
+    await expect(page.locator("#root")).toBeHidden();
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
+    await expect(page.locator("#root")).toBeVisible();
     await page.getByLabel("Search", { exact: true }).fill(title);
     await expect(page.locator("article")).toHaveCount(1);
     let finishFavorite!: () => void;

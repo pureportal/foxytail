@@ -26,11 +26,17 @@ export function PlayerSurface({
     const root = document.getElementById("root");
     const inert = root?.inert ?? false;
     const overflow = document.documentElement.style.overflow;
-    if (root) root.inert = true;
+    if (root) {
+      root.inert = true;
+      root.dataset.covered = "";
+    }
     document.documentElement.style.overflow = "hidden";
     surface.current?.focus({ preventScroll: true });
     return () => {
-      if (root) root.inert = inert;
+      if (root) {
+        root.inert = inert;
+        delete root.dataset.covered;
+      }
       document.documentElement.style.overflow = overflow;
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });

@@ -32,7 +32,12 @@ test("player preferences reject invalid storage values and constrain buffer memo
   assert.equal(settings.subtitleSize, 150);
   assert.deepEqual(bufferConfiguration(settings), {
     manifest: { defaultPresentationDelay: 6 },
-    streaming: { bufferingGoal: 120, bufferBehind: 0, rebufferingGoal: 2 },
+    streaming: {
+      bufferingGoal: 120,
+      bufferBehind: 0,
+      rebufferingGoal: 2,
+      retryParameters: { maxAttempts: 6, baseDelay: 500, backoffFactor: 2 },
+    },
   });
   assert.deepEqual(parsePlayerPreferences(null), defaultPlayerPreferences);
 });
