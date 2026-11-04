@@ -38,6 +38,10 @@ export function Library({
       accessibilityState={{ busy: state.loading }}
       data={state.items}
       keyExtractor={(item) => item.id}
+      onEndReachedThreshold={1.5}
+      onEndReached={() => {
+        if (state.nextCursor !== null && !state.loading) void run(() => catalog.more());
+      }}
       ListHeaderComponent={
         <Button
           title="Refresh library"
@@ -66,15 +70,6 @@ export function Library({
           <Button title="Play" action={() => void run(() => play(item))} />
         </MediaPoster>
       )}
-      ListFooterComponent={
-        state.nextCursor !== null ? (
-          <Button
-            title="More items"
-            disabled={state.loading}
-            action={() => void run(() => catalog.more())}
-          />
-        ) : undefined
-      }
     />
   );
 }

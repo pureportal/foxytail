@@ -214,6 +214,10 @@ export function Television({
       onLayout={grid.onLayout}
       data={state.series}
       keyExtractor={(series) => series.id}
+      onEndReachedThreshold={1.5}
+      onEndReached={() => {
+        if (state.seriesCursor && !state.loading) void run(() => model.moreSeries());
+      }}
       ListHeaderComponent={
         <>
           <View style={styles.row}>
@@ -287,13 +291,6 @@ export function Television({
       )}
       ListFooterComponent={
         <>
-          {state.seriesCursor && (
-            <Button
-              title="More series"
-              disabled={state.loading}
-              action={() => void run(() => model.moreSeries())}
-            />
-          )}
           {state.reviews.length > 0 && <Text style={styles.heading}>Match files</Text>}
           {state.reviews.map((entry) => (
             <View key={entry.item.id}>

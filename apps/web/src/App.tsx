@@ -55,6 +55,7 @@ import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
 import { readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
+import { InfiniteScroll } from "./InfiniteScroll";
 import { Icon } from "./Icon";
 import { CatalogCard } from "./CatalogCard";
 import { ManageLibrariesButton } from "./CategoryTabs";
@@ -1098,14 +1099,12 @@ export function App() {
                       </div>
                     )}
                     {catalogState.nextCursor !== null && (
-                      <button
-                        className="media-more button-with-icon"
-                        disabled={catalogState.loading}
-                        onClick={() => void run(() => catalog.more())}
-                      >
-                        {catalogState.loading && <Spinner />}
-                        More items
-                      </button>
+                      <InfiniteScroll
+                        cursor={catalogState.nextCursor}
+                        loading={catalogState.loading}
+                        label="Loading more items"
+                        onMore={() => void run(() => catalog.more())}
+                      />
                     )}
                   </>
                 )}

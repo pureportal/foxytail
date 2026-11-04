@@ -279,11 +279,11 @@
 .media-poster[data-unavailable] .media-poster-button:is(:hover, :focus-visible) .media-poster-art {
   opacity: 0.85;
 }
-.media-more {
+.infinite-scroll {
   display: flex;
-  margin-inline: auto;
-  min-width: 12rem;
-  border-radius: var(--pill);
+  align-items: center;
+  justify-content: center;
+  min-height: 4rem;
 }
 .media-skeleton {
   pointer-events: none;

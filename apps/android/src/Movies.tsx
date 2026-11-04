@@ -109,6 +109,11 @@ export function Movies({
       numColumns={columns}
       onLayout={grid.onLayout}
       data={rows}
+      onEndReachedThreshold={1.5}
+      onEndReached={() => {
+        if (state.movieCursor && !state.selected && !reviewing && !disabled)
+          void run(() => model.more("movies"));
+      }}
       keyExtractor={(row) =>
         row.type === "movie"
           ? `movie:${row.movie.id}`
@@ -397,13 +402,6 @@ export function Movies({
                   setReviewing(true);
                 })
               }
-            />
-          )}
-          {state.movieCursor && !state.selected && !reviewing && (
-            <Button
-              title="More movies"
-              disabled={disabled}
-              action={() => void run(() => model.more("movies"))}
             />
           )}
           {state.versionCursor && (

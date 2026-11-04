@@ -198,7 +198,7 @@ Web/Windows use the client clock and recheck delayed callbacks when playback or 
 
 ## Library scans
 
-The main Library view loads 50 items at a time. Use **More items** on web, Windows, Android, or Android TV to continue browsing. Pages retain the search; web and Windows also retain the selected library/favorites filter. Changing the search, profile, or protected-library scope clears the previous results. Library contents can change while browsing; refresh to include files added after the first page. Large-catalog performance qualification remains unfinished.
+The main Library view loads 50 items at a time and loads the next page as you scroll on web, Windows, Android, and Android TV. Pages retain the search; web and Windows also retain the selected library/favorites filter. Changing the search, profile, or protected-library scope clears the previous results. Library contents can change while browsing; refresh to include files added after the first page. Large-catalog performance qualification remains unfinished.
 
 Search matches title words and alternate titles, including words entered in a different order. Substring searches also match alternate titles. Percent signs, underscores and backslashes do not act as substring wildcards. Migration 27 builds full-text and trigram indexes from existing titles and aliases; subsequent scans and metadata edits update them automatically.
 

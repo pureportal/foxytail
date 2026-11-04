@@ -50,7 +50,7 @@ await withLiveSession(async ({ api, db, token }) => {
     const cards = page.getByRole("list", { name: "Movies", exact: true }).locator("li");
     await expect.poll(() => cards.count()).toBeGreaterThan(0);
     const firstPage = await cards.count();
-    await page.getByRole("button", { name: "More movies", exact: true }).click();
+    await page.locator(".infinite-scroll").scrollIntoViewIfNeeded();
     await expect.poll(() => cards.count()).toBeGreaterThan(firstPage);
     const target = movies.at(-1);
     await page.getByRole("searchbox", { name: "Search movies", exact: true }).fill(target.title);

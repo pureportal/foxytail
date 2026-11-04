@@ -6,6 +6,7 @@ import type {
   TelevisionOrder,
 } from "@foxytail/contracts";
 import { EpisodeList } from "./EpisodeList";
+import { InfiniteScroll } from "./InfiniteScroll";
 import { Spinner } from "./Spinner";
 import "./episode-browser.css";
 
@@ -16,7 +17,7 @@ export function EpisodeBrowser({
   order,
   season,
   loading,
-  more,
+  cursor,
   filter,
   loadMore,
   play,
@@ -29,7 +30,7 @@ export function EpisodeBrowser({
   order: string;
   season: number | null;
   loading: boolean;
-  more: boolean;
+  cursor: string | null;
   filter: (order: string, season: number | null) => void;
   loadMore: () => void;
   play: (item: Item) => void;
@@ -80,7 +81,7 @@ export function EpisodeBrowser({
           </button>
         </div>
       )}
-      {loading && (
+      {loading && episodes.length === 0 && (
         <div className="episode-loading" role="status">
           <Spinner /> Loading episodes…
         </div>
@@ -96,10 +97,13 @@ export function EpisodeBrowser({
       {!loading && episodes.length === 0 && (
         <p className="episode-empty">No episodes in this selection.</p>
       )}
-      {more && (
-        <button className="episode-more" disabled={loading} onClick={loadMore}>
-          More episodes
-        </button>
+      {cursor && (
+        <InfiniteScroll
+          cursor={cursor}
+          loading={loading}
+          label="Loading more episodes"
+          onMore={loadMore}
+        />
       )}
     </section>
   );

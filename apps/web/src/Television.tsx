@@ -19,6 +19,7 @@ import { MediaPoster } from "./MediaPoster";
 import { Disclosure } from "./Disclosure";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { Spinner } from "./Spinner";
+import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
@@ -252,7 +253,7 @@ export function Television({
             order={state.order}
             season={state.season}
             loading={state.loading}
-            more={Boolean(state.episodeCursor)}
+            cursor={state.episodeCursor}
             filter={(order, season) => void run(() => model.filter(order, season))}
             loadMore={() => void run(() => model.moreEpisodes())}
             play={play}
@@ -425,14 +426,12 @@ export function Television({
             />
           )}
           {state.seriesCursor && (
-            <button
-              className="media-more button-with-icon"
-              disabled={state.loading}
-              onClick={() => void run(() => model.moreSeries())}
-            >
-              {state.loading && <Spinner />}
-              More series
-            </button>
+            <InfiniteScroll
+              cursor={state.seriesCursor}
+              loading={state.loading}
+              label="Loading more series"
+              onMore={() => void run(() => model.moreSeries())}
+            />
           )}
           {!state.loading && state.series.length === 0 && (
             <div className="empty-state">

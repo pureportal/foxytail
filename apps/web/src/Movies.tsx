@@ -29,6 +29,7 @@ import { MovieVersions } from "./MovieVersions";
 import { Disclosure } from "./Disclosure";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { Spinner } from "./Spinner";
+import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
 import { ActionDialog } from "./ActionDialog";
@@ -478,14 +479,12 @@ export function Movies({
             />
           )}
           {state.movieCursor && (
-            <button
-              className="media-more button-with-icon"
-              disabled={disabled}
-              onClick={() => void run(() => model.more("movies"))}
-            >
-              {state.loading && <Spinner />}
-              More movies
-            </button>
+            <InfiniteScroll
+              cursor={state.movieCursor}
+              loading={disabled}
+              label="Loading more movies"
+              onMore={() => void run(() => model.more("movies"))}
+            />
           )}
           {admin && (
             <div className="media-secondary">

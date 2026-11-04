@@ -59,10 +59,6 @@
   align-items: center;
   gap: 0.75rem;
 }
-.episode-more {
-  display: block;
-  margin: 1.25rem auto;
-}
 @media (max-width: 600px) {
   .episode-order {
     gap: 0.5rem;

@@ -44,9 +44,9 @@ test("catalog paging and indexed multilingual search reach actual media and reta
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(library.id);
     await expect(page.locator("article")).toHaveCount(50);
-    await page.getByRole("button", { name: "More items", exact: true }).click();
+    await page.locator(".infinite-scroll").scrollIntoViewIfNeeded();
     await expect(page.locator("article")).toHaveCount(55);
-    await expect(page.getByRole("button", { name: "More items", exact: true })).toHaveCount(0);
+    await expect(page.locator(".infinite-scroll")).toHaveCount(0);
     const last = page.locator("article").last();
     const title = await last.getByRole("heading").innerText();
     await last.getByRole("button", { name: "Play", exact: true }).click();
@@ -100,7 +100,7 @@ test("catalog paging and indexed multilingual search reach actual media and reta
     await page.getByRole("combobox", { name: "View", exact: true }).selectOption("favorites");
     await expect(page.locator("article")).toHaveCount(1);
     await expect(page.locator("article").getByRole("heading")).toHaveText(title);
-    await expect(page.getByRole("button", { name: "More items", exact: true })).toHaveCount(0);
+    await expect(page.locator(".infinite-scroll")).toHaveCount(0);
     const favorite = await (
       await page.request.get(`/api/v1/items?library_id=${library.id}&favorites=true`)
     ).json();
