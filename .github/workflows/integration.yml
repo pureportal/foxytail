@@ -191,8 +191,13 @@ jobs:
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with: {distribution: temurin, java-version: '21'}
       - if: runner.os == 'Linux'
-        run: |
-          printf '%s\n' y y y y y y y y y y | sdkmanager --licenses > /dev/null
-          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-37.0
+            build-tools;37.0.0
+            ndk;27.1.12297006
+            cmake;3.22.1
       - if: runner.os == 'Linux'
         run: chmod +x apps/android/android/gradlew && apps/android/android/gradlew -p apps/android/android testPhoneDebugUnitTest testTvDebugUnitTest lintPhoneRelease lintTvRelease assemblePhoneRelease assembleTvRelease
