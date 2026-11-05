@@ -4447,6 +4447,14 @@
             }
           },
           {
+            "name": "related",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "year_min",
             "in": "query",
             "required": false,
@@ -9595,6 +9603,14 @@
           },
           {
             "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "related",
             "in": "query",
             "required": false,
             "schema": {

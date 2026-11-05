@@ -2,6 +2,8 @@ use crate::error::{ApiError, ApiResult};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
+pub mod related;
+
 #[derive(Clone, Copy, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WatchStatus {

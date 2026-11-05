@@ -45,6 +45,9 @@ pub struct SeriesQuery {
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
     pub tags: Vec<String>,
+    #[serde(default, deserialize_with = "catalog::filters::related::selection")]
+    #[param(value_type = String)]
+    pub related: Option<catalog::filters::related::RelatedFilter>,
     pub kind: Option<String>,
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
@@ -292,7 +295,7 @@ pub async fn series(
         "(EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND NOT {WATCHED}))"
     );
     let filter = format!(
-        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION}",
+        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION} AND {}",
         series_filter(),
         catalog::filters::title_condition(
             "s.title",
@@ -302,12 +305,13 @@ pub async fn series(
         ),
         catalog::filters::genre_condition(&series_metadata(), "$6"),
         catalog::filters::status_condition("$8", STARTED, &finished),
+        catalog::filters::related::condition("tv", "s.external_ids", "$12"),
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
     let status = input.status.map(|status| status.value());
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$12"
+            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$13"
         );
         Some(
             sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
@@ -322,6 +326,7 @@ pub async fn series(
                 .bind(input.available)
                 .bind(input.resolution)
                 .bind(&input.tags)
+                .bind(input.related.as_ref().map(sqlx::types::Json))
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -331,7 +336,7 @@ pub async fn series(
         None
     };
     let sql = format!(
-        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($14::uuid IS NULL OR ({number},{text},s.id)>($12::float8,$13::text,$14::uuid)) ORDER BY {number},{text},s.id LIMIT $15",
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($15::uuid IS NULL OR ({number},{text},s.id)>($13::float8,$14::text,$15::uuid)) ORDER BY {number},{text},s.id LIMIT $16",
         series_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -346,6 +351,7 @@ pub async fn series(
         .bind(input.available)
         .bind(input.resolution)
         .bind(&input.tags)
+        .bind(input.related.as_ref().map(sqlx::types::Json))
         .bind(anchor.as_ref().map(|a| a.0))
         .bind(anchor.as_ref().map(|a| &a.1))
         .bind(anchor.as_ref().map(|a| a.2))

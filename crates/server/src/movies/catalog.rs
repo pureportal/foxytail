@@ -73,6 +73,9 @@ pub struct MovieQuery {
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
     pub tags: Vec<String>,
+    #[serde(default, deserialize_with = "catalog::filters::related::selection")]
+    #[param(value_type = String)]
+    pub related: Option<catalog::filters::related::RelatedFilter>,
     pub year_min: Option<i32>,
     pub year_max: Option<i32>,
     pub status: Option<catalog::filters::WatchStatus>,
@@ -164,7 +167,7 @@ pub async fn list(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION}",
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {}",
         catalog::ACCESS,
         catalog::filters::title_condition(
             "w.title",
@@ -174,12 +177,13 @@ pub async fn list(
         ),
         catalog::filters::genre_condition(&metadata(), "$6"),
         catalog::filters::status_condition("$9", STARTED, WATCHED),
+        catalog::filters::related::condition("movie", "w.external_ids", "$13"),
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
     let status = input.status.map(|status| status.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$13"
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$14"
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -195,6 +199,7 @@ pub async fn list(
                 .bind(input.available)
                 .bind(input.resolution)
                 .bind(&input.tags)
+                .bind(input.related.as_ref().map(sqlx::types::Json))
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -204,7 +209,7 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($15::uuid IS NULL OR ({number},{text},w.id)>($13::float8,$14::text,$15::uuid)) ORDER BY {number},{text},w.id LIMIT $16",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($16::uuid IS NULL OR ({number},{text},w.id)>($14::float8,$15::text,$16::uuid)) ORDER BY {number},{text},w.id LIMIT $17",
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -220,6 +225,7 @@ pub async fn list(
         .bind(input.available)
         .bind(input.resolution)
         .bind(&input.tags)
+        .bind(input.related.as_ref().map(sqlx::types::Json))
         .bind(anchor.as_ref().map(|row| row.0))
         .bind(anchor.as_ref().map(|row| &row.1))
         .bind(anchor.as_ref().map(|row| row.2))

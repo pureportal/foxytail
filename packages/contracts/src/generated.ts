@@ -7335,6 +7335,7 @@ export interface operations {
         sort?: components["schemas"]["MovieSort"];
         genres?: string;
         tags?: string;
+        related?: string;
         year_min?: number;
         year_max?: number;
         status?: components["schemas"]["WatchStatus"];
@@ -10403,6 +10404,7 @@ export interface operations {
         sort?: components["schemas"]["SeriesSort"];
         genres?: string;
         tags?: string;
+        related?: string;
         kind?: string;
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
