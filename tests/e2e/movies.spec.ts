@@ -11,6 +11,13 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
   test.setTimeout(150000);
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
+  const database = {
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    database: process.env.DB_NAME,
+    user: process.env.DB_USERNAME,
+    password: process.env.DB_PASSWORD,
+  };
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -98,18 +105,77 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       .toEqual({ versions: 3, orphan: true });
     const movie = (await (await page.request.get(`/api/v1/movies?library_id=${library.id}`)).json())
       .items[0];
+    const details = new pg.Client(database);
+    await details.connect();
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await details.query(`SELECT state FROM "${schema}".jobs WHERE idempotency_key=$1`, [
+                `title-details:${library.id}`,
+              ])
+            ).rows[0]?.state,
+          { timeout: 30000 },
+        )
+        .toMatch(/^(done|failed)$/);
+      await details.query(
+        `INSERT INTO "${schema}".title_details(provider,entity,provider_id,details) VALUES('tmdb','movie','4242',$1) ON CONFLICT (provider,entity,provider_id) DO UPDATE SET details=excluded.details`,
+        [
+          JSON.stringify({
+            overview: "Provider overview.",
+            tagline: "Provider tagline.",
+            genres: ["Drama"],
+            keywords: ["fixture tag"],
+            runtime: 95,
+            certification: "PG-13",
+            rating: 7.4,
+            votes: 12,
+            studios: ["Fixture Studio"],
+            cast: [{ name: "Ada Actor", role: "Lead", profile: null }],
+            crew: [{ name: "Dora Director", role: "Director", profile: null }],
+          }),
+        ],
+      );
+    } finally {
+      await details.end();
+    }
+    expect(
+      (await (await page.request.get(`/api/v1/movies/facets?library_id=${library.id}`)).json())
+        .genres,
+    ).toEqual(["Drama"]);
     const nav = page.getByRole("navigation", { name: "Main" });
     await nav.getByRole("button", { name: "Movies", exact: true }).click();
     const catalog = page.getByRole("region", { name: "Movie library" });
     await catalog.getByRole("button", { name: "Catalog Movie (2025)", exact: true }).click();
+    await expect(catalog.getByText("Provider tagline.", { exact: true })).toBeVisible();
+    await expect(catalog.getByText("Provider overview.", { exact: true })).toBeVisible();
+    await expect(catalog.getByText("PG-13", { exact: true })).toBeVisible();
+    await expect(catalog.getByText("1h 35m", { exact: true })).toBeVisible();
+    await expect(catalog.getByText("Dora Director", { exact: true })).toBeVisible();
+    const cast = catalog.getByRole("region", { name: "Cast", exact: true });
+    await expect(cast.getByText("Ada Actor", { exact: true })).toBeVisible();
+    await expect(cast.getByText("Lead", { exact: true })).toBeVisible();
+    const about = catalog.getByRole("region", { name: "About", exact: true });
+    await expect(about.getByText("Fixture Studio", { exact: true })).toBeVisible();
+    await expect(
+      about.getByRole("list", { name: "Tags", exact: true }).getByText("fixture tag"),
+    ).toBeVisible();
     await expect(catalog.getByRole("combobox", { name: "Edition", exact: true })).toHaveValue(
       (await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).selected_edition_id,
     );
-    await catalog.getByRole("button", { name: "Versions and chapters", exact: true }).click();
-    const low = catalog.getByRole("listitem").filter({ has: page.getByText(/Low\.mp4 · 160×90/) });
+    const versionList = catalog.getByRole("region", { name: "Versions", exact: true });
+    const low = versionList
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Low.mp4", { exact: true }) });
     await expect(low).toBeVisible();
-    await expect(catalog.getByText(/High\.mp4 · 854×480/)).toBeVisible();
-    await low.getByText("Chapters", { exact: true }).click();
+    await expect(low.getByText("360p", { exact: true })).toBeVisible();
+    const high = versionList
+      .getByRole("listitem")
+      .filter({ has: page.getByText("High.mp4", { exact: true }) });
+    await expect(high.getByText("480p", { exact: true })).toBeVisible();
+    await expect(high.getByText("H.264", { exact: true })).toBeVisible();
+    await low.getByText("2 chapters", { exact: true }).click();
     const started = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/playback/sessions") &&
@@ -161,15 +227,17 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       .getByRole("combobox", { name: "Edition", exact: true })
       .selectOption({ label: "Director's Cut" });
     await expect(catalog.getByRole("button", { name: "Play movie", exact: true })).toBeEnabled();
-    await expect(catalog.getByText(/Low\.mp4 ·/)).toHaveCount(0);
+    await expect(catalog.getByText("Low.mp4", { exact: true })).toHaveCount(0);
     await page.reload();
     await nav.getByRole("button", { name: "Movies", exact: true }).click();
     await catalog.getByRole("button", { name: "Catalog Movie (2025)", exact: true }).click();
     await expect(
       catalog.getByRole("combobox", { name: "Edition", exact: true }).locator("option:checked"),
     ).toHaveText("Director's Cut");
-    const preview = catalog.getByRole("listitem").filter({ has: page.getByText(/Preview\.mp4 ·/) });
-    await preview.getByRole("button", { name: "Play version", exact: true }).click();
+    await catalog
+      .getByRole("region", { name: "Extras", exact: true })
+      .getByRole("button", { name: "Play Preview.mp4", exact: true })
+      .click();
     const extraPlayer = page.getByRole("main", { name: "Video player" });
     await expect
       .poll(
@@ -213,15 +281,10 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     );
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    const db = new pg.Client({
-      host: process.env.DB_HOST,
-      port: Number(process.env.DB_PORT),
-      database: process.env.DB_NAME,
-      user: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-    });
+    const db = new pg.Client(database);
     await db.connect();
     try {
+      await db.query(`DELETE FROM "${schema}".title_details WHERE provider_id='4242'`);
       await db.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [library.id]);
       await db.query(
         `DELETE FROM "${schema}".playback_sessions WHERE file_id IN (SELECT f.id FROM "${schema}".media_files f JOIN "${schema}".items i ON i.id=f.item_id WHERE i.library_id=$1)`,

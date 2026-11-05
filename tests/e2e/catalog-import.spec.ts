@@ -228,9 +228,7 @@ test("fileless title details show provider metadata and keep unavailable playbac
   await expect(page.getByText("Science Fiction", { exact: true })).toBeVisible();
   await expect(page.getByText("Not on disk", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Play movie", exact: true })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Versions and chapters", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /^(File|Versions)$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to movies", exact: true }).click();
   await expect(trigger).toBeFocused();
 });

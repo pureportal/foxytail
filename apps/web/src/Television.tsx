@@ -29,6 +29,14 @@ import { EpisodeBrowser } from "./EpisodeBrowser";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
+import {
+  KeyCrew,
+  TitleAbout,
+  TitleCast,
+  TitleFacts,
+  TitleTagline,
+  TrailerLink,
+} from "./TitleDetails";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
 
@@ -141,7 +149,9 @@ export function Television({
       document.title = "Series · Foxytail";
     };
   }, [selectedTitle]);
-  const overview = seriesOverview(state.selected?.metadata);
+  const details = state.selected?.details;
+  const overview = seriesOverview(state.selected?.metadata) || (details?.overview ?? "");
+  const firstAired = Number(details?.release_date?.slice(0, 4)) || null;
   useEffect(() => {
     const selected = model.getSnapshot();
     if (selected.selected && playback.queue?.series?.id === selected.selected.series.id)
@@ -189,7 +199,7 @@ export function Television({
             <h1 ref={focus.heading} tabIndex={-1}>
               {state.selected.series.title}
             </h1>
-            <div className="media-facts">
+            <TitleFacts details={details} year={firstAired} genres={state.selected.series.genres}>
               {state.selected.series.episode_count > 0 && (
                 <span>{state.selected.series.episode_count} episodes</span>
               )}
@@ -199,24 +209,26 @@ export function Television({
               {state.selected.series.available_count < state.selected.series.episode_count && (
                 <span>{state.selected.series.available_count} available</span>
               )}
-              {state.selected.series.genres.length > 0 && (
-                <span>{state.selected.series.genres.join(" · ")}</span>
-              )}
-            </div>
+            </TitleFacts>
+            <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
+            <KeyCrew details={details} />
             {state.selected.series.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
-            <button
-              className="primary button-with-icon"
-              disabled={
-                state.loading || playback.busy || state.selected.series.available_count === 0
-              }
-              onClick={() => void run(() => playNext(state.selected!.series.id))}
-            >
-              {playback.busy ? <Spinner /> : <Icon name="play" filled />}
-              Play next
-            </button>
+            <div className="media-playback">
+              <button
+                className="primary button-with-icon"
+                disabled={
+                  state.loading || playback.busy || state.selected.series.available_count === 0
+                }
+                onClick={() => void run(() => playNext(state.selected!.series.id))}
+              >
+                {playback.busy ? <Spinner /> : <Icon name="play" filled />}
+                Play next
+              </button>
+              <TrailerLink details={details} />
+            </div>
           </MediaHero>
           {playback.queue?.series?.id === state.selected.series.id &&
             playback.queue.status === "complete" && <p role="status">Queue finished.</p>}
@@ -269,6 +281,8 @@ export function Television({
             }
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
           />
+          <TitleCast api={api} details={details} />
+          <TitleAbout details={details} />
         </>
       ) : (
         <>

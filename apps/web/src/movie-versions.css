@@ -1,0 +1,138 @@
+.movie-versions {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.movie-version {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1.5rem;
+  align-items: start;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+}
+.movie-version[data-unavailable] {
+  opacity: 0.6;
+}
+.movie-version-main {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.movie-version-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.media-badge {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--surface-raised) 70%, transparent);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.media-badge-strong {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--background);
+}
+.movie-version-facts {
+  margin: 0;
+  color: color-mix(in oklab, var(--text) 82%, var(--muted));
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.movie-version-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.movie-version-languages > div {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.movie-version-languages dt {
+  color: var(--muted);
+}
+.movie-version-languages dd {
+  margin: 0;
+}
+.movie-version-file {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.movie-version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.movie-version-actions > button:first-child {
+  border-radius: var(--pill);
+}
+.movie-version-chapters {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.75rem;
+}
+.movie-version-chapters > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.movie-version-chapters > summary .app-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.movie-version-chapters ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.35rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.movie-version-chapters li button {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.5rem;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+}
+.movie-version-chapters time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.movie-version-chapters li button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .movie-version {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+  .movie-version-actions {
+    justify-content: flex-start;
+  }
+}

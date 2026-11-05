@@ -216,15 +216,6 @@
   color: var(--muted);
   font-size: 0.875rem;
 }
-.media-catalog .movie-versions > li {
-  align-items: center;
-}
-.media-catalog .movie-versions > li > span:first-child {
-  flex: 1 1 15rem;
-}
-.media-catalog .movie-versions details {
-  flex-basis: 100%;
-}
 @media (max-width: 600px) {
   .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

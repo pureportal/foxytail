@@ -37,6 +37,14 @@ import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
+import {
+  KeyCrew,
+  TitleAbout,
+  TitleCast,
+  TitleFacts,
+  TitleTagline,
+  TrailerLink,
+} from "./TitleDetails";
 import { movieFilters, movieSearch, searchQuery } from "./routes";
 
 type MovieRoute = { detail: string | null; search: string };
@@ -175,10 +183,12 @@ export function Movies({
     );
   };
   const metadata = state.selected?.metadata;
-  const overview = typeof metadata?.overview === "string" ? metadata.overview : "";
+  const details = state.selected?.details;
+  const overview =
+    typeof metadata?.overview === "string" ? metadata.overview : (details?.overview ?? "");
   const genres = Array.isArray(metadata?.genres)
     ? metadata.genres.filter((genre): genre is string => typeof genre === "string")
-    : [];
+    : (details?.genres ?? []);
   const versions = (rows: MovieVersion[]) => (
     <MovieVersions
       rows={rows}
@@ -220,12 +230,12 @@ export function Movies({
             <h1 ref={focus.heading} tabIndex={-1}>
               {state.selected.movie.title}
             </h1>
-            <div className="media-facts">
-              {state.selected.movie.year && <span>{state.selected.movie.year}</span>}
-              {genres.length > 0 && <span>{genres.join(" · ")}</span>}
+            <TitleFacts details={details} year={state.selected.movie.year} genres={genres}>
               {state.selected.movie.watched && <span>Watched</span>}
-            </div>
+            </TitleFacts>
+            <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
+            <KeyCrew details={details} />
             {state.selected.movie.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
@@ -263,35 +273,34 @@ export function Movies({
                   {state.busy ? <Spinner /> : <Icon name="play" filled />}
                   {selectedEdition?.resume?.position ? "Resume movie" : "Play movie"}
                 </button>
+                <TrailerLink details={details} />
               </div>
             )}
           </MediaHero>
+          <TitleCast api={api} details={details} />
           {state.versions.length > 0 && (
-            <Disclosure
-              label="Versions and chapters"
-              expandedLabel="Hide versions and chapters"
-              rememberKey="movie-versions"
-            >
-              <h2>Versions</h2>
+            <section className="title-section" aria-labelledby="movie-versions">
+              <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
               {versions(state.versions)}
               {state.versionCursor && (
                 <button disabled={disabled} onClick={() => void run(() => model.more("versions"))}>
                   More versions
                 </button>
               )}
-            </Disclosure>
+            </section>
           )}
           {state.selected.extra_count > 0 && (
-            <>
-              <h2>Extras</h2>
+            <section className="title-section" aria-labelledby="movie-extras">
+              <h2 id="movie-extras">Extras</h2>
               {versions(state.extras)}
               {state.extraCursor && (
                 <button disabled={disabled} onClick={() => void run(() => model.more("extras"))}>
                   More extras
                 </button>
               )}
-            </>
+            </section>
           )}
+          <TitleAbout details={details} />
         </>
       ) : (
         <>
