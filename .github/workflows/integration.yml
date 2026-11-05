@@ -6,6 +6,9 @@ jobs:
   backend-and-web:
     runs-on: ubuntu-24.04
     env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_NAME: foxytail
@@ -17,11 +20,14 @@ jobs:
       MEDIA_ALLOW_CPU_TRANSCODE: "true"
       FOXYTAIL_DISCOVERY_TEST_ADDRESS: 127.0.0.1
     steps:
+      - name: Free integration disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: {node-version: 24.14.1}
       - run: npm install -g pnpm@11.25.0
       - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@v2
       - name: Start test services
         run: |
           DB_PASSWORD=$(openssl rand -hex 32)
@@ -159,7 +165,7 @@ jobs:
           done
           if [ -n "${FOXYTAIL_CI_NNTP_NETWORK:-}" ]; then docker network rm "$FOXYTAIL_CI_NNTP_NETWORK"; fi
   native:
-    strategy: {matrix: {os: [windows-2025, ubuntu-24.04]}}
+    strategy: {fail-fast: false, matrix: {os: [windows-2025, ubuntu-24.04]}}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
