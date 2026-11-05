@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-app-updates"
+description = "Check, download, and install signed Foxytail updates"
+commands.allow = ["windows_updates_available", "check_windows_update", "download_windows_update", "install_windows_update"]

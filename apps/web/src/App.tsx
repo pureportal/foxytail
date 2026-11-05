@@ -28,6 +28,7 @@ import type {
   MoviePlayback,
 } from "@foxytail/contracts";
 import { isWindows, invoke } from "./native";
+import { WindowsUpdates } from "./WindowsUpdates";
 import { windowsDeviceVault } from "./windows-credentials";
 import {
   Catalog,
@@ -912,6 +913,14 @@ export function App() {
         </Modal>
       )}
       <div className="app-content">
+        {isWindows() && browsing && identity && (
+          <WindowsUpdates
+            key={`${api.origin}:${identity.session_id}`}
+            api={api}
+            playback={Boolean(playing || queuePlayback)}
+            mayLeave={mayLeave}
+          />
+        )}
         {error &&
           !unlocking &&
           (identity || challenge) &&

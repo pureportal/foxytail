@@ -16,6 +16,20 @@ export function acquisition_import_review(
   >(route, "GET", undefined, options);
 }
 
+export function androidAppUpdate(
+  api: Api,
+  parameters: operations["androidAppUpdate"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["androidAppUpdate"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/app-updates/android/{variant}".replace(
+    "{variant}",
+    encodeURIComponent(String(parameters["variant"])),
+  );
+  return api.request<
+    operations["androidAppUpdate"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
 export function artwork_get(
   api: Api,
   parameters: operations["artwork_get"]["parameters"]["path"],
@@ -2745,4 +2759,18 @@ export function watchlist_save(
 ): Promise<void> {
   const route = "/api/v1/watchlist";
   return api.request<void>(route, "PUT", body, options);
+}
+
+export function windowsAppUpdate(
+  api: Api,
+  parameters: operations["windowsAppUpdate"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["windowsAppUpdate"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/app-updates/windows/{installer}".replace(
+    "{installer}",
+    encodeURIComponent(String(parameters["installer"])),
+  );
+  return api.request<
+    operations["windowsAppUpdate"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }

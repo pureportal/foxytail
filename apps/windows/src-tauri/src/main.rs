@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod activation;
+mod app_update;
 mod credentials;
 mod discovery;
 mod player;
@@ -33,7 +34,18 @@ async fn player_snapshot(
     state.snapshot(session_id).await
 }
 fn main() {
+    let mut context = tauri::generate_context!();
+    context.config_mut().plugins.0.insert(
+        "updater".into(),
+        serde_json::json!({
+            "pubkey": option_env!("FOXYTAIL_UPDATER_PUBLIC_KEY").unwrap_or_default().trim(),
+            "requireSignedVersion": true,
+            "windows": { "installMode": "passive" }
+        }),
+    );
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update::AppUpdates::default())
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -42,6 +54,10 @@ fn main() {
         .manage(player::Player::default())
         .manage(discovery::Discovery::default())
         .invoke_handler(tauri::generate_handler![
+            app_update::windows_updates_available,
+            app_update::check_windows_update,
+            app_update::download_windows_update,
+            app_update::install_windows_update,
             theme_export::export_theme,
             activation::open_activation,
             credentials::save_credential,
@@ -97,6 +113,6 @@ fn main() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Application could not start");
 }

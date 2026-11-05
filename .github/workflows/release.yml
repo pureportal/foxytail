@@ -287,6 +287,9 @@ jobs:
       WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
       WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
       WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+      FOXYTAIL_UPDATER_PUBLIC_KEY: ${{ vars.FOXYTAIL_UPDATER_PUBLIC_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
 
@@ -306,6 +309,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate update signing
+        run: |
+          for setting in FOXYTAIL_UPDATER_PUBLIC_KEY TAURI_SIGNING_PRIVATE_KEY; do
+            if [ -z "${!setting}" ]; then
+              echo "::error::Set $setting before releasing Windows updates."
+              exit 1
+            fi
+          done
+
       - name: Build signed installers
         if: env.WINDOWS_CERTIFICATE_BASE64 != ''
         shell: pwsh
@@ -314,8 +326,8 @@ jobs:
       - name: Build installers
         if: env.WINDOWS_CERTIFICATE_BASE64 == ''
         run: |
-          echo "::warning::Windows code signing is not configured; installers are unsigned."
-          pnpm --dir apps/windows exec tauri build
+          echo "::warning::Windows Authenticode signing is not configured."
+          node scripts/build-windows.mjs
 
       - name: Upload installers
         env:
@@ -327,6 +339,7 @@ jobs:
           mkdir -p release
           cp "$(ls "$bundle"/nsis/*.exe | head -n 1)" "release/foxytail-$VERSION-windows-x64-setup.exe"
           cp "$(ls "$bundle"/msi/*.msi | head -n 1)" "release/foxytail-$VERSION-windows-x64.msi"
+          node scripts/sign-windows-updates.mjs release "$VERSION"
           gh release upload "$TAG" release/* --clobber
 
   publish:

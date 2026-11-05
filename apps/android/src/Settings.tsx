@@ -11,8 +11,10 @@ import { PinSettings } from "./PinSettings";
 import { PairingAdministrationPanel } from "./PairingAdministration";
 import { RequestPolicyAdministration } from "./RequestPolicy";
 import { Appearance } from "./Appearance";
+import { AppUpdateSettings } from "./AppUpdates";
 
 const titles = {
+  updates: "App updates",
   appearance: "Appearance",
   profiles: "Profiles",
   devices: "Devices",
@@ -48,6 +50,7 @@ export function Settings({
       {page === null && (
         <ScrollView contentContainerStyle={styles.form}>
           <Button title="Appearance" action={() => setPage("appearance")} />
+          <Button title="App updates" action={() => setPage("updates")} />
           <Button title="Profiles" action={() => setPage("profiles")} />
           <Button title="Devices" action={() => setPage("devices")} />
           {identity.adult && <Button title="Protected libraries" action={() => setPage("pin")} />}
@@ -59,6 +62,7 @@ export function Settings({
         <ProfileSettings api={api} identity={identity} run={run} activate={activateProfile} />
       )}
       {page === "appearance" && <Appearance />}
+      {page === "updates" && <AppUpdateSettings />}
       {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
       {page === "pin" && identity.adult && <PinSettings run={run} save={savePin} />}
       {page === "pairing" && identity.admin && <PairingAdministrationPanel api={api} run={run} />}

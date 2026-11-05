@@ -15,7 +15,7 @@ try {
     $certificate = Import-PfxCertificate -FilePath $certificateFile -CertStoreLocation 'Cert:\CurrentUser\My' -Password $password
     if (!$certificate.HasPrivateKey -or $certificate.NotAfter -le [DateTime]::UtcNow) { throw 'Invalid signing certificate' }
     @{ bundle = @{ windows = @{ certificateThumbprint = $certificate.Thumbprint; digestAlgorithm = 'sha256'; timestampUrl = $timestamp.AbsoluteUri; tsp = $true } } } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $configFile -Encoding utf8
-    pnpm --dir apps/windows exec tauri build --config $configFile
+    node scripts/build-windows.mjs --config $configFile
     if ($LASTEXITCODE -ne 0) { throw 'Signed Windows build failed' }
     $artifacts = Get-ChildItem -LiteralPath 'apps/windows/src-tauri/target/release/bundle' -Recurse -File | Where-Object { $_.Extension -in @('.msi', '.exe') }
     if (!$artifacts) { throw 'No Windows installers produced' }

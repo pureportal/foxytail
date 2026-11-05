@@ -172,8 +172,21 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked
+      - name: Prepare Windows test signing
+        if: runner.os == 'Windows'
+        id: update-signing
+        run: |
+          $keyPath = Join-Path $env:RUNNER_TEMP 'foxytail-integration.key'
+          pnpm --dir apps/windows exec tauri signer generate --ci --write-keys $keyPath > $null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "public-key=$([IO.File]::ReadAllText("$keyPath.pub").Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "private-key-path=$keyPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - if: runner.os == 'Windows'
         run: pnpm --filter @foxytail/windows build
+        env:
+          FOXYTAIL_UPDATER_PUBLIC_KEY: ${{ steps.update-signing.outputs.public-key }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.update-signing.outputs.private-key-path }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
       - if: runner.os == 'Linux'
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with: {distribution: temurin, java-version: '21'}

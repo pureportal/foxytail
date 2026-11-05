@@ -63,6 +63,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/app-updates/android/{variant}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["androidAppUpdate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/app-updates/android/{variant}/{version}/apk": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["downloadAndroidAppUpdate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/app-updates/windows/{installer}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["windowsAppUpdate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/app-updates/windows/{installer}/{version}/installer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["downloadWindowsAppUpdate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/artwork/{kind}/{id}": {
     parameters: {
       query?: never;
@@ -2576,6 +2640,13 @@ export interface components {
       nzo_id?: string | null;
       request_id?: string | null;
     };
+    AndroidUpdate: {
+      download_path: string;
+      sha256: string;
+      size: number;
+      version: string;
+      version_code: number;
+    };
     Approval: {
       administration?: boolean;
       deny?: boolean;
@@ -4678,6 +4749,12 @@ export interface components {
       items: components["schemas"]["WatchlistEntry"][];
       next_cursor?: string | null;
     };
+    WindowsUpdate: {
+      signature: string;
+      size: number;
+      url: string;
+      version: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -4848,6 +4925,130 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  androidAppUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        variant: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AndroidUpdate"] | null;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloadAndroidAppUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        variant: string;
+        version: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/vnd.android.package-archive": number[];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  windowsAppUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        installer: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WindowsUpdate"];
+        };
+      };
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloadWindowsAppUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        installer: string;
+        version: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": number[];
+        };
       };
       default: {
         headers: {

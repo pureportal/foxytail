@@ -181,3 +181,13 @@
   background: transparent;
   box-shadow: none;
 }
+.app-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.app-update p {
+  margin: 0;
+}

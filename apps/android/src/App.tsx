@@ -43,6 +43,7 @@ import { Connection } from "./Connection";
 import { Credits } from "./Credits";
 import { Navigation, type NativeTab } from "./Navigation";
 import { Settings } from "./Settings";
+import { AppUpdates } from "./AppUpdates";
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
@@ -789,6 +790,7 @@ export function App() {
     );
   return (
     <SafeAreaView style={styles.container}>
+      <AppUpdates connected={api !== null && identity !== null} />
       {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
       {!identity && (
         <View

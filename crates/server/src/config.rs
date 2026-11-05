@@ -31,6 +31,7 @@ pub struct Config {
     pub cache: CacheConfig,
     pub artwork_max_bytes: u64,
     pub release_history_days: u32,
+    pub app_updates_github_token: Option<String>,
 }
 #[derive(Clone)]
 pub struct CacheConfig {
@@ -284,6 +285,13 @@ impl Config {
             cache,
             artwork_max_bytes,
             release_history_days,
+            app_updates_github_token: if env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN").is_some()
+                || env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN_FILE").is_some()
+            {
+                Some(secret("MEDIA_APP_UPDATES_GITHUB_TOKEN")?).filter(|value| !value.is_empty())
+            } else {
+                None
+            },
         })
     }
 }

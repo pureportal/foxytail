@@ -15,6 +15,19 @@ use url::Url;
 mod ipc;
 
 static PROCESS: OnceLock<Mutex<Option<Child>>> = OnceLock::new();
+pub fn is_running() -> Result<bool, String> {
+    let mut process = PROCESS
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .map_err(|_| "Player unavailable")?;
+    match process.as_mut() {
+        Some(child) => Ok(child
+            .try_wait()
+            .map_err(|_| "Player state unavailable")?
+            .is_none()),
+        None => Ok(false),
+    }
+}
 pub fn stop_process() -> Result<(), String> {
     let mut process = PROCESS
         .get_or_init(|| Mutex::new(None))

@@ -1,6 +1,10 @@
 import type { TurboModule } from "react-native";
 import { TurboModuleRegistry } from "react-native";
 export interface Spec extends TurboModule {
+  appUpdateState(): Promise<string>;
+  checkAppUpdate(automatic: boolean): Promise<void>;
+  installAppUpdate(): Promise<void>;
+  setAutomaticAppUpdates(enabled: boolean): Promise<void>;
   readTheme(): Promise<string | null>;
   writeTheme(theme: string): Promise<void>;
   request(url: string, options: string): Promise<string>;

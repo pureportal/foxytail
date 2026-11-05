@@ -1,5 +1,6 @@
 pub mod acquisition_import;
 pub mod api;
+pub mod app_updates;
 pub mod artwork;
 pub mod auth;
 pub mod balance;
@@ -52,6 +53,7 @@ pub struct AppState {
     pub db: PgPool,
     pub redis: ConnectionManager,
     pub server_id: Uuid,
+    pub(crate) app_updates: Arc<app_updates::ReleaseSource>,
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
 }
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
@@ -79,6 +81,9 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         .await?;
     let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
     Ok(AppState {
+        app_updates: Arc::new(app_updates::ReleaseSource::new(
+            config.app_updates_github_token.clone(),
+        )?),
         config: Arc::new(config),
         db,
         redis,
@@ -174,6 +179,10 @@ pub fn router(state: AppState) -> Router {
         .route("/.well-known/media-platform",get(discovery))
         .route("/api/v1/server/connection-options",get(connections))
         .route("/api/v1/server/capabilities",get(capabilities))
+        .route("/api/v1/app-updates/android/{variant}",get(app_updates::latest))
+        .route("/api/v1/app-updates/windows/{installer}",get(app_updates::windows::latest))
+        .route("/api/v1/app-updates/windows/{installer}/{version}/installer",get(app_updates::windows::download))
+        .route("/api/v1/app-updates/android/{variant}/{version}/apk",get(app_updates::download))
         .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
         .route("/api/v1/auth/login",post(auth::login))
         .route("/api/v1/auth/logout",post(auth::logout))

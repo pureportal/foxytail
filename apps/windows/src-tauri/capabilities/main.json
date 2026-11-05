@@ -11,6 +11,7 @@
     "core:window:allow-close",
     "core:window:allow-start-dragging",
     "allow-export-theme",
+    "allow-app-updates",
     "allow-load-player",
     "allow-control-player",
     "allow-player-snapshot",

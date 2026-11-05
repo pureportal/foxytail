@@ -345,6 +345,18 @@ export class Api {
     };
     return client;
   }
+  async authorization(): Promise<string> {
+    const generation = this.generation;
+    try {
+      const token = this.deviceSession ? await this.deviceSession.authorization() : this.token;
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      if (!this.identity || !token) throw new ApiError("sign_in_required", 401);
+      return `Bearer ${token}`;
+    } catch (error) {
+      if (generation === this.generation) this.deviceCredentialFailure(error);
+      throw error;
+    }
+  }
   async signOut() {
     const generation = this.generation;
     try {

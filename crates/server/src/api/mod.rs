@@ -57,6 +57,8 @@ impl Modify for Security {
     modifiers(&Security),
     components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus)),
     paths(
+        crate::app_updates::latest, crate::app_updates::download,
+        crate::app_updates::windows::latest, crate::app_updates::windows::download,
         crate::mimorii::inspect, crate::mimorii::enroll, crate::mimorii::disconnect, crate::mimorii::preferences,
         crate::live, crate::ready, crate::discovery, crate::connections, crate::capabilities, schema,
         crate::metadata::ratings::links::inspect, crate::metadata::ratings::links::update, crate::metadata::ratings::links::automatic,

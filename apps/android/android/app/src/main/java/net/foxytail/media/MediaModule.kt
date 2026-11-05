@@ -117,6 +117,31 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
 
     override fun getName() = NAME
 
+    private val appUpdater get() = (context.applicationContext as MainApplication).appUpdater
+    override fun appUpdateState(promise: Promise) { promise.resolve(appUpdater.snapshot()) }
+    override fun checkAppUpdate(automatic: Boolean, promise: Promise) {
+        try {
+            val origin = selectedOrigin ?: error("Connect to a server to check for updates.")
+            val authorization = sessionAuthorization ?: error("Sign in to check for updates.")
+            require(origin == sessionOrigin)
+            appUpdater.check(origin, authorization, automatic, context.currentActivity)
+            promise.resolve(null)
+        } catch (error: Exception) { promise.reject("app_update_failed", error.message, error) }
+    }
+    override fun setAutomaticAppUpdates(enabled: Boolean, promise: Promise) {
+        try { appUpdater.automatic(enabled); promise.resolve(null) }
+        catch (error: Exception) { promise.reject("app_update_failed", error.message, error) }
+    }
+    override fun installAppUpdate(promise: Promise) {
+        context.runOnUiQueueThread {
+            try {
+                val activity = context.currentActivity ?: error("Open Foxytail to install the update.")
+                appUpdater.install(activity, false)
+                promise.resolve(null)
+            } catch (error: Exception) { promise.reject("app_update_failed", error.message, error) }
+        }
+    }
+
     override fun request(url: String, options: String, promise: Promise) {
         network.execute {
             try {

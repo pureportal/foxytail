@@ -8,6 +8,7 @@ import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 
 class MainApplication : Application(), ReactApplication {
+    internal val appUpdater by lazy { AppUpdater(this) }
     override val reactHost: ReactHost by lazy {
         getDefaultReactHost(applicationContext, PackageList(this).packages.apply { add(MediaPackage()) }, useDevSupport = false)
     }

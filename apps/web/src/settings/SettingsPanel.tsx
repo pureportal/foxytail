@@ -1,6 +1,8 @@
 import type { Api } from "@foxytail/sdk";
 import type { Device, Identity, Library, Profile } from "@foxytail/contracts";
 import { version } from "../../package.json";
+import { isWindows } from "../native";
+import { CHECK_WINDOWS_UPDATES } from "../WindowsUpdates";
 import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
@@ -146,6 +148,11 @@ export function SettingsPanel({
           <section className="settings-section">
             <h2>Foxytail</h2>
             <p className="muted">Version {version}</p>
+            {isWindows() && (
+              <button onClick={() => window.dispatchEvent(new Event(CHECK_WINDOWS_UPDATES))}>
+                Check for app updates
+              </button>
+            )}
           </section>
           <Credits api={api} run={run} />
         </>
