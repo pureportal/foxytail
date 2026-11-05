@@ -131,7 +131,7 @@ internal class AppUpdater(private val context: Context) {
         }
         val update = candidate ?: return
         if (status != "ready") return
-        if (!canInstall()) {
+        if (Build.VERSION.SDK_INT >= 26 && !canInstall()) {
             if (!automatic) activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             return
         }
