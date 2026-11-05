@@ -46,7 +46,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
             username: "title-order-test".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,
-            adult: false,
+            adult: true,
         }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
@@ -150,7 +150,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
         assert_eq!(linked["tmdb_id"],"3");
         assert_eq!(linked["imdb_id"],"tt9999999");
         let detail = page(&app,&token,&format!("/api/v1/movies/{gamma}")).await;
-        assert_eq!(detail["details"]["ratings"][1]["value"],10);
+        assert_eq!(detail["details"]["ratings"][1]["value"].as_f64(),Some(10.0));
         assert_eq!(detail["movie"]["external_ids"]["tmdb:movie"]["id"],"3");
         let sorted = page(&app,&token,&format!("/api/v1/movies?library_id={library}&sort=rating_imdb")).await;
         assert_eq!(sorted["items"][0]["id"],gamma.to_string());

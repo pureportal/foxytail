@@ -40,7 +40,7 @@ impl MovieSort {
             Self::Added => "(-extract(epoch FROM (SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)))::float8".into(),
             Self::RuntimeDesc | Self::RuntimeAsc => {
                 let direction = if matches!(self, Self::RuntimeDesc) { "-" } else { "" };
-                format!("coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(nullif(f.duration,0))/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL))),'Infinity'::float8)")
+                format!("coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL))),'Infinity'::float8)")
             }
             Self::RatingTmdb | Self::RatingImdb | Self::RatingRottenTomatoes | Self::RatingMetacritic => {
                 let source = match self {

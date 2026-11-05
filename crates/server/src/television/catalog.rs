@@ -130,7 +130,7 @@ impl SeriesSort {
                     ""
                 };
                 format!(
-                    "coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),(SELECT avg(nullif(f.duration,0))/60 FROM media_files f WHERE f.item_id IN {SERIES_ITEMS}))),'Infinity'::float8)"
+                    "coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),(SELECT avg(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM media_files f WHERE f.item_id IN {SERIES_ITEMS}))),'Infinity'::float8)"
                 )
             }
             Self::RatingTmdb

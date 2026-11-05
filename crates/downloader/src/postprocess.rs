@@ -91,8 +91,9 @@ fn listing(output: &str, maximum: u64) -> Result<Vec<Entry>> {
             continue;
         };
         ensure!(
-            !fields.contains_key("Symbolic Link")
-                && !fields.contains_key("Hard Link")
+            !["Symbolic Link", "Hard Link", "Copy Link"]
+                .iter()
+                .any(|field| { fields.get(field).is_some_and(|value| !value.is_empty()) })
                 && !fields.get("Attributes").is_some_and(|value| value
                     .split_whitespace()
                     .any(|part| part.starts_with('l'))),
@@ -250,6 +251,15 @@ mod tests {
         assert!(relative_path("Season 1/Episode.mkv").is_ok());
         assert!(listing("Path = a\nSize = 1000\n", 100).is_err());
         assert!(listing("Path = a\nSize = 10\nSymbolic Link = /secret\n", 100).is_err());
+        assert!(listing("Path = a\nSize = 10\nHard Link = target\n", 100).is_err());
+        assert!(listing("Path = a\nSize = 10\nCopy Link = target\n", 100).is_err());
+        assert!(
+            listing(
+                "Path = a\nSize = 10\nSymbolic Link = \nHard Link = \nCopy Link = \n",
+                100
+            )
+            .is_ok()
+        );
         assert!(listing("Path = a\nSize = 10\n\nPath = A\nSize = 10\n", 100).is_err());
     }
 }
