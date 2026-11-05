@@ -21,6 +21,13 @@ async fn repairs_corrupted_file_with_real_parity_data() {
     #[cfg(windows)]
     command.creation_flags(0x08000000);
     assert!(command.output().await.unwrap().status.success());
+    let mut incomplete = tokio::fs::read(directory.path().join("test.par2"))
+        .await
+        .unwrap();
+    incomplete.extend([0; 64]);
+    tokio::fs::write(directory.path().join(".file-13.partial"), incomplete)
+        .await
+        .unwrap();
     let mut damaged = original.clone();
     damaged[..4096].fill(0);
     tokio::fs::write(&file, &damaged).await.unwrap();

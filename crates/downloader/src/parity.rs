@@ -119,6 +119,11 @@ pub async fn repair(directory: &Path, tool: &str, maximum: u64) -> Result<Recove
             input.read_exact(&mut magic).await?;
         }
         if &magic == b"PAR2\0PKT" {
+            let filename = entry.file_name();
+            let filename = filename.to_string_lossy();
+            if filename.starts_with(".file-") && filename.ends_with(".partial") {
+                continue;
+            }
             let inspected = inspect(&path, maximum).await?;
             names.extend(inspected.names);
             recoverable.extend(inspected.recoverable);

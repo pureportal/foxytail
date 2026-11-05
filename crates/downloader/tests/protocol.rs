@@ -448,3 +448,47 @@ async fn tracked_jobs_keep_import_identity_and_isolate_duplicate_titles() {
         folder.to_string_lossy().as_ref()
     );
 }
+
+#[tokio::test]
+async fn failed_job_retry_uses_sab_response_contract() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = config(directory.path(), 8119);
+    let store = Store::open(config.clone()).await.unwrap();
+    let id = store
+        .submit(&nzb(1), None, String::new(), true, None)
+        .await
+        .unwrap();
+    {
+        let mut state = store.state.lock().await;
+        let job = state.jobs.get_mut(&id).unwrap();
+        job.status = "Failed".into();
+        job.error = Some("Interrupted".into());
+        store.save(&state).await.unwrap();
+    }
+    let denied = request(
+        &store,
+        &format!("mode=retry&value={id}&apikey={}", config.submission_key),
+    )
+    .await;
+    assert_eq!(denied["status"], false);
+    let response = request(
+        &store,
+        &format!("mode=retry&value={id}&apikey={}", config.api_key),
+    )
+    .await;
+    assert_eq!(response["status"], true);
+    assert_eq!(response["nzo_id"], id.to_string());
+    assert_eq!(
+        request(
+            &store,
+            &format!("mode=retry&value={id}&apikey={}", config.api_key)
+        )
+        .await["status"],
+        false
+    );
+    drop(store);
+    let restored = Store::open(config).await.unwrap();
+    let state = restored.state.lock().await;
+    assert_eq!(state.jobs[&id].status, "Queued");
+    assert!(state.jobs[&id].error.is_none());
+}

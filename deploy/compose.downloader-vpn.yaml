@@ -1,7 +1,7 @@
 name: foxytail-downloader
 services:
   vpn:
-    image: qmcgaw/gluetun:v3.41.0
+    image: qmcgaw/gluetun:v3.41.3
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun:/dev/net/tun]
     env_file:
@@ -9,6 +9,7 @@ services:
     environment:
       FIREWALL: "on"
       FIREWALL_INPUT_PORTS: "43996"
+      UPDATER_PERIOD: "480h"
     ports:
       - "${DOWNLOAD_BIND_ADDRESS:-127.0.0.1}:43996:43996"
     restart: unless-stopped

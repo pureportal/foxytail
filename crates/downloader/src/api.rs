@@ -123,6 +123,23 @@ async fn execute(store: &Arc<Store>, request: Request<Body>) -> Result<Value> {
         "API Key Incorrect"
     );
     match mode {
+        "retry" | "queue" | "history" if mode == "retry" || param("name") == "retry" => {
+            let id: Uuid = param("value").parse()?;
+            let mut state = store.state.lock().await;
+            let job = state
+                .jobs
+                .get_mut(&id)
+                .ok_or_else(|| anyhow::anyhow!("Unknown download"))?;
+            ensure!(
+                job.status == "Failed",
+                "Only failed downloads can be retried"
+            );
+            job.status = "Queued".into();
+            job.error = None;
+            store.save(&state).await?;
+            store.changed.notify_one();
+            Ok(json!({"status":true,"nzo_id":id,"nzo_ids":[id]}))
+        }
         "foxytail_keys" => Ok(json!({"submission_key":store.config.submission_key})),
         "foxytail_settings" if param("name") == "save" => {
             crate::settings::update(store, serde_json::from_str(param("settings"))?).await?;
@@ -209,10 +226,6 @@ async fn execute(store: &Arc<Store>, request: Request<Body>) -> Result<Value> {
                     job.speed = 0.0;
                 }
                 "resume" if job.status == "Paused" => job.status = "Queued".into(),
-                "retry" if job.status == "Failed" => {
-                    job.status = "Queued".into();
-                    job.error = None;
-                }
                 "delete" if param("del_files") != "1" => {
                     state.jobs.remove(&id);
                 }

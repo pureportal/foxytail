@@ -87,11 +87,17 @@ provides that boundary. [Firewall options](https://github.com/qdm12/gluetun-wiki
 govern the permitted ingress and exceptions. Runtime tunnel-drop/leak testing is
 still required; the configuration alone is not evidence that traffic is protected.
 
-Two templates are included: custom WireGuard and NordVPN WireGuard. Other supported
+Templates are included for custom WireGuard and NordVPN WireGuard/OpenVPN. Other supported
 Gluetun providers can use the same process boundary without changing the NNTP engine.
 NordVPN's WireGuard private key is distinct from an account password. OpenVPN uses
 NordVPN service credentials. See [NordVPN provider setup](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/nordvpn.md)
 and [custom WireGuard setup](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/custom.md).
+
+NordVPN OpenVPN can use `deploy/vpn-nordvpn-openvpn.env.example` with Nord's service
+credentials. Account login credentials are not accepted. Select `Standard VPN servers`
+to exclude dedicated-IP endpoints, and refresh stale server data with
+`docker compose -f deploy/compose.downloader-vpn.yaml run --rm --no-deps vpn update -enduser -providers nordvpn`.
+The deployment uses Gluetun 3.41.3 and refreshes server data every 480 hours.
 
 ## Running the experimental service
 
@@ -141,7 +147,11 @@ Before replacing production SABnzbd, finish and verify:
   active transfer, and verify no DNS, IPv4 or IPv6 fallback traffic escapes.
 - Benchmark against SABnzbd before advertising throughput or usability superiority.
 
-Recovery verification on 2026-11-05 restored production SSH access and confirmed an
-existing TLS Usenet provider. The existing WireGuard service provides inbound access;
-it is not an outbound VPN profile. No outbound VPN credentials were available for
-routing and tunnel-drop tests. Production SABnzbd and indexer settings are preserved.
+Live verification on 2026-11-05 authenticated Newshosting with verified TLS 1.3
+and downloaded through NordVPN OpenVPN using Gluetun 3.41.3. The downloader shared
+Gluetun's network namespace and loopback DNS configuration. Pausing the VPN during
+an active transfer stopped progress; forced IPv4 and DNS bypass attempts failed,
+IPv6 connectivity was unavailable, and the transfer resumed after VPN recovery.
+An incomplete PAR2 volume exposed a post-processing bug: incomplete recovery volumes
+are now excluded from repair inputs while partial media files remain available for
+block recovery. The downloader also implements SABnzbd's top-level retry response.
