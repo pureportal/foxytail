@@ -1,4 +1,4 @@
-use super::{AccountInput, accounts, insert_session, login_response, session_identity, throttle};
+use super::{AccountInput, accounts, browser, login_response, session_identity, throttle};
 use crate::{
     AppState,
     error::{ApiError, ApiResult},
@@ -79,9 +79,17 @@ pub async fn create(
         .bind(account)
         .fetch_one(&mut *transaction)
         .await?;
+    let browser_key = browser::browser_key(&headers);
     let (token, session) =
-        insert_session(&mut transaction, account, profile, "Browser", false).await?;
+        browser::insert_browser_session(&mut transaction, account, profile, &headers, &browser_key)
+            .await?;
     let identity = session_identity(&mut transaction, session, profile).await?;
     transaction.commit().await?;
-    Ok(login_response(&state, &headers, token, identity))
+    Ok(login_response(
+        &state,
+        &headers,
+        token,
+        identity,
+        browser_key,
+    ))
 }

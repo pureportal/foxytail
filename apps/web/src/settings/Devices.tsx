@@ -8,9 +8,7 @@ import { useConfirm } from "../Confirmation";
 import { ActionDialog } from "../ActionDialog";
 import { Icon } from "../Icon";
 import { Advanced } from "./advanced";
-
-const lastSeen = (value: string) =>
-  new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+import { DeviceRow } from "./DeviceRow";
 
 export function DeviceSettings({
   api,
@@ -31,17 +29,39 @@ export function DeviceSettings({
   const [approving, setApproving] = useState(false);
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [pairingBusy, setPairingBusy] = useState(false);
-  useEffect(() => {
-    onBusy(approving || invitationBusy || pairingBusy);
-    return () => onBusy(false);
-  }, [onBusy, approving, invitationBusy, pairingBusy]);
-  const [code, setCode] = useState<string>();
   const [revoking, setRevoking] = useState(false);
+  useEffect(() => {
+    onBusy(approving || invitationBusy || pairingBusy || revoking);
+    return () => onBusy(false);
+  }, [onBusy, approving, invitationBusy, pairingBusy, revoking]);
+  const [code, setCode] = useState<string>();
   const [pairingMethod, setPairingMethod] = useState<"code" | "invitation">("code");
   const invitationCode = useCallback((value: string | undefined) => {
     setCode(value);
     if (value) setPairingMethod("code");
   }, []);
+  const activeDevices = devices.filter((device) => !device.revoked);
+  const otherDevices = activeDevices.filter((device) => !device.current);
+  async function revokeDevices(targets: Device[]) {
+    const message =
+      targets.length === 1
+        ? `${targets[0]!.name} will be signed out and will need to reconnect.`
+        : `${targets.length} other devices will be signed out and will need to reconnect. This device will stay signed in.`;
+    if (!(await confirm(message, targets.length === 1 ? "Revoke device" : "Revoke other devices")))
+      return;
+    setRevoking(true);
+    await run(async () => {
+      try {
+        for (const device of targets) await api.request(`/api/v1/devices/${device.id}`, "DELETE");
+      } finally {
+        try {
+          await refresh();
+        } finally {
+          setRevoking(false);
+        }
+      }
+    });
+  }
   return (
     <>
       <section className="settings-list">
@@ -92,52 +112,32 @@ export function DeviceSettings({
           <button
             className="icon-button"
             aria-label="Refresh devices"
-            disabled={approving}
+            disabled={approving || revoking}
             onClick={() => void run(refresh)}
           >
             <Icon name="refresh" />
           </button>
         </div>
+        {otherDevices.length > 1 && (
+          <div className="device-actions">
+            <button
+              className="danger"
+              disabled={revoking}
+              onClick={() => void revokeDevices(otherDevices)}
+            >
+              Revoke other devices
+            </button>
+          </div>
+        )}
         <ul className="device-list">
-          {devices
-            .filter((device) => !device.revoked)
-            .map((device) => (
-              <li key={device.id}>
-                <Icon name="devices" />
-                <div className="device-name">
-                  <strong>{device.name}</strong>
-                  <span>{device.current ? "This device" : lastSeen(device.last_seen)}</span>
-                </div>
-                {!device.current && (
-                  <button
-                    className="danger"
-                    disabled={revoking}
-                    onClick={() => {
-                      void (async () => {
-                        if (
-                          !(await confirm(
-                            `${device.name} will be signed out and will need to reconnect.`,
-                            "Revoke device",
-                          ))
-                        )
-                          return;
-                        setRevoking(true);
-                        await run(async () => {
-                          try {
-                            await api.request(`/api/v1/devices/${device.id}`, "DELETE");
-                            await refresh();
-                          } finally {
-                            setRevoking(false);
-                          }
-                        });
-                      })();
-                    }}
-                  >
-                    Revoke device
-                  </button>
-                )}
-              </li>
-            ))}
+          {activeDevices.map((device) => (
+            <DeviceRow
+              key={device.id}
+              device={device}
+              busy={revoking}
+              revoke={() => void revokeDevices([device])}
+            />
+          ))}
         </ul>
       </section>
       {identity.admin && (

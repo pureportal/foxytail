@@ -2868,12 +2868,18 @@ export interface components {
       items: components["schemas"]["DecisionTestItem"][];
     };
     Device: {
+      administration: boolean;
+      created_at?: string | null;
       current: boolean;
+      device: boolean;
       expires_at: string;
       id: string;
       last_seen: string;
       name: string;
+      profile_name: string;
       revoked: boolean;
+      user_agent?: string | null;
+      username: string;
     };
     DeviceCredential: {
       access_expires_at: string;

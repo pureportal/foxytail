@@ -215,6 +215,12 @@ pub struct Device {
     pub last_seen: DateTime<Utc>,
     pub revoked: bool,
     pub current: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub user_agent: Option<String>,
+    pub username: String,
+    pub profile_name: String,
+    pub device: bool,
+    pub administration: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingChallenge {

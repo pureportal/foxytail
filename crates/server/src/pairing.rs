@@ -268,7 +268,7 @@ pub async fn devices(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Device>>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',COALESCE(r.expires_at,s.expires_at),'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2) FROM sessions s LEFT JOIN device_refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE s.account_id=$1 ORDER BY s.last_seen DESC").bind(identity.account_id).bind(identity.session_id).fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',LEAST(r.expires_at,s.expires_at),'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin AND a.adult AND p.adult) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE s.account_id=$1 AND NOT s.revoked AND s.expires_at>clock_timestamp() AND (NOT s.device OR r.expires_at>clock_timestamp()) ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).fetch_all(&state.db).await?))
 }
 #[utoipa::path(delete, path = "/api/v1/devices/{id}", operation_id = "pairing_revoke", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn revoke(

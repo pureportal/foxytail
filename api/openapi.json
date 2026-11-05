@@ -12155,10 +12155,27 @@
           "expires_at",
           "last_seen",
           "revoked",
-          "current"
+          "current",
+          "username",
+          "profile_name",
+          "device",
+          "administration"
         ],
         "properties": {
+          "administration": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "current": {
+            "type": "boolean"
+          },
+          "device": {
             "type": "boolean"
           },
           "expires_at": {
@@ -12176,8 +12193,20 @@
           "name": {
             "type": "string"
           },
+          "profile_name": {
+            "type": "string"
+          },
           "revoked": {
             "type": "boolean"
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": "string"
           }
         }
       },

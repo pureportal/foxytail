@@ -17,6 +17,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 pub mod accounts;
+mod browser;
 pub mod recovery;
 mod session_scope;
 pub mod setup;
@@ -113,6 +114,7 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> ApiResult<Id
             return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
         }
     }
+    browser::record_activity(state, headers, &identity).await?;
     Ok(identity)
 }
 pub async fn csrf(State(state): State<AppState>, request: Request, next: Next) -> Response {
@@ -127,7 +129,7 @@ pub async fn csrf(State(state): State<AppState>, request: Request, next: Next) -
             return ApiError(StatusCode::FORBIDDEN, "origin_rejected").into_response();
         }
         if !matches!(request.uri().path(), "/api/v1/auth/login" | "/api/v1/setup")
-            && headers.contains_key(header::COOKIE)
+            && session_token(headers).is_some()
             && !headers.contains_key(header::AUTHORIZATION)
         {
             match authenticate(&state, headers).await {
@@ -260,10 +262,18 @@ pub async fn login(
     .bind(account)
     .fetch_one(&mut *tx)
     .await?;
-    let (token, session) = insert_session(&mut tx, account, profile, "Browser", false).await?;
+    let browser_key = browser::browser_key(&headers);
+    let (token, session) =
+        browser::insert_browser_session(&mut tx, account, profile, &headers, &browser_key).await?;
     let identity = session_identity(&mut tx, session, profile).await?;
     tx.commit().await?;
-    Ok(login_response(&state, &headers, token, identity))
+    Ok(login_response(
+        &state,
+        &headers,
+        token,
+        identity,
+        browser_key,
+    ))
 }
 
 pub(crate) fn login_response(
@@ -271,22 +281,25 @@ pub(crate) fn login_response(
     headers: &HeaderMap,
     token: String,
     identity: Identity,
+    browser_key: String,
 ) -> Response {
     let secure = if state.config.secure_cookies(headers) {
         "; Secure"
     } else {
         ""
     };
-    (
-        [(
-            header::SET_COOKIE,
-            format!(
-                "media_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800{secure}"
-            ),
-        )],
-        Json(identity),
-    )
-        .into_response()
+    let mut response = Json(identity).into_response();
+    for cookie in [
+        format!("media_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800{secure}"),
+        format!(
+            "media_browser={browser_key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000{secure}"
+        ),
+    ] {
+        response
+            .headers_mut()
+            .append(header::SET_COOKIE, cookie.parse().unwrap());
+    }
+    response
 }
 #[utoipa::path(get, path = "/api/v1/auth/me", operation_id = "auth_me", tag = "auth", responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Identity>> {
