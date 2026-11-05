@@ -220,7 +220,7 @@ fn image_file(value: &Value) -> Option<String> {
     valid_image_file(name).then(|| name.to_owned())
 }
 
-fn valid_image_file(name: &str) -> bool {
+pub(crate) fn valid_image_file(name: &str) -> bool {
     let Some((stem, extension)) = name.rsplit_once('.') else {
         return false;
     };
@@ -343,6 +343,18 @@ async fn fetch_cached(
     if let Some(cached) = cached {
         return Ok(cached);
     }
+    let value = tmdb_get(state, integration, path, parameters).await?;
+    sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+$4*interval '1 second',$5) ON CONFLICT(integration_id,query_hash) DO UPDATE SET results=excluded.results,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
+        .bind(integration.id).bind(hash).bind(&value).bind(CACHE_SECONDS).bind(&signature).execute(&state.db).await?;
+    Ok(value)
+}
+
+pub(crate) async fn tmdb_get(
+    state: &AppState,
+    integration: &Integration,
+    path: &str,
+    parameters: &[(&'static str, String)],
+) -> ApiResult<Value> {
     transport::wait_for_slot(state, integration).await?;
     let (client, mut url) = integrations::client(&integration.base_url, false)
         .await
@@ -369,8 +381,6 @@ async fn fetch_cached(
         .await
         .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "invalid_provider_response"))?;
     transport::success(state, integration).await?;
-    sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+$4*interval '1 second',$5) ON CONFLICT(integration_id,query_hash) DO UPDATE SET results=excluded.results,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
-        .bind(integration.id).bind(hash).bind(&value).bind(CACHE_SECONDS).bind(&signature).execute(&state.db).await?;
     Ok(value)
 }
 

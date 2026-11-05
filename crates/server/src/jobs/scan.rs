@@ -115,15 +115,15 @@ async fn refresh_folder_availability(
     Ok(present)
 }
 
-async fn enqueue_coverage(state: &AppState, id: Uuid) -> Result<()> {
-    crate::jobs::enqueue(
-        state,
-        "request_coverage",
-        json!({"library_id":id}),
-        format!("request-coverage:{id}"),
-    )
-    .await
-    .map_err(|error| anyhow::anyhow!(error.1))?;
+async fn enqueue_followups(state: &AppState, id: Uuid) -> Result<()> {
+    for (kind, key) in [
+        ("request_coverage", format!("request-coverage:{id}")),
+        ("title_details", format!("title-details:{id}")),
+    ] {
+        crate::jobs::enqueue(state, kind, json!({"library_id":id}), key)
+            .await
+            .map_err(|error| anyhow::anyhow!(error.1))?;
+    }
     Ok(())
 }
 
@@ -134,7 +134,7 @@ pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {
     };
     let folders = refresh_folder_availability(state, id, folders).await?;
     if folders.is_empty() {
-        return enqueue_coverage(state, id).await;
+        return enqueue_followups(state, id).await;
     }
     let artwork = match crate::artwork::Scan::begin(state, id).await {
         Ok(scan) => Some(scan),
@@ -215,7 +215,7 @@ pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {
     .bind(complete && failed == 0)
     .execute(&state.db)
     .await?;
-    enqueue_coverage(state, id).await?;
+    enqueue_followups(state, id).await?;
     ensure!(
         complete && failed == 0,
         "Library scan incomplete; existing availability retained"

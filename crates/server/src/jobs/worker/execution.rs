@@ -58,6 +58,13 @@ pub(super) async fn execute(
         )
         .await
         .map(|_| None),
+        "title_details" => {
+            crate::metadata::details::refresh_library(
+                state,
+                serde_json::from_value(payload["library_id"].clone())?,
+            )
+            .await
+        }
         "metadata_merge" => crate::metadata::remerge_library(
             state,
             serde_json::from_value(payload["library_id"].clone())?,

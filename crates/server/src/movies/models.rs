@@ -82,6 +82,7 @@ pub struct MovieEdition {
 pub struct MovieDetail {
     #[serde(default)]
     pub metadata: std::collections::BTreeMap<String, serde_json::Value>,
+    pub details: Option<crate::metadata::details::TitleDetails>,
     pub movie: Movie,
     pub editions: Vec<MovieEdition>,
     pub selected_edition_id: Option<Uuid>,
@@ -101,6 +102,9 @@ pub struct MovieVersion {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub resolution: Option<i16>,
+    pub size: i64,
+    pub bitrate: u64,
+    pub tracks: Vec<crate::playback::tracks::Track>,
     pub duration: f64,
     pub chapters: Vec<Chapter>,
     pub chapter_error: Option<String>,

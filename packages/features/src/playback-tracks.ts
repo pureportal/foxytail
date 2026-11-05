@@ -97,9 +97,43 @@ function resolutionName(track: Track): string {
 }
 
 function hdrName(track: Track): string {
+  if (track.dolby_vision) return "Dolby Vision";
   if (track.color_transfer === "smpte2084") return "HDR10";
   if (track.color_transfer === "arib-std-b67") return "HLG";
   return "";
+}
+
+function audioFormatName(track: Track): string {
+  const profile = track.profile ?? "";
+  if (/atmos/i.test(profile)) return "Dolby Atmos";
+  if (/DTS:X/i.test(profile)) return "DTS:X";
+  return /^DTS-HD (MA|HRA)/i.exec(profile)?.[0] ?? codecName(track.codec);
+}
+
+function primary(tracks: Track[], kind: Track["kind"]): Track | undefined {
+  const candidates = tracks.filter((track) => track.kind === kind);
+  return candidates.find((track) => track.default) ?? candidates[0];
+}
+
+export function mediaFormats(tracks: Track[]): string[] {
+  const video = primary(tracks, "video");
+  const audio = primary(tracks, "audio");
+  return [
+    video && hdrName(video),
+    video && codecName(video.codec),
+    audio && detailOf([audioFormatName(audio), channelLayout(audio.channels)]),
+  ].filter((value): value is string => Boolean(value));
+}
+
+export function trackLanguages(tracks: Track[], kind: Track["kind"]): string[] {
+  return [
+    ...new Set(
+      tracks
+        .filter((track) => track.kind === kind && !track.commentary)
+        .map((track) => languageName(track.language))
+        .filter(Boolean),
+    ),
+  ];
 }
 
 export function audioTrackLabel(track: Track, position: number): TrackLabel {

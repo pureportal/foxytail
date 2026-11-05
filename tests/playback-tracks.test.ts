@@ -9,6 +9,7 @@ import {
   languageName,
   languageOptions,
   languageTag,
+  mediaFormats,
   parseTimestamp,
   preferredTracks,
   qualityLimit,
@@ -17,9 +18,16 @@ import {
   skipLabel,
   skippableChapter,
   subtitleTrackLabel,
+  trackLanguages,
   versionLabel,
   videoTrackLabel,
 } from "../packages/features/src/playback-tracks.ts";
+import {
+  crewByRole,
+  fileSizeLabel,
+  releaseDateLabel,
+  runtimeLabel,
+} from "../packages/features/src/title-details.ts";
 import { subtitleFileToVtt } from "../apps/web/src/subtitleFiles.ts";
 
 function track(values: Partial<Track> & Pick<Track, "index" | "kind" | "codec">): Track {
@@ -30,6 +38,7 @@ function track(values: Partial<Track> & Pick<Track, "index" | "kind" | "codec">)
     visual_impaired: false,
     commentary: false,
     selectable: true,
+    dolby_vision: false,
     ...values,
   };
 }
@@ -324,4 +333,61 @@ test("subtitle files saved as UTF-16 decode correctly", () => {
   const units = Uint16Array.from(text, (character) => character.charCodeAt(0));
   const bytes = new Uint8Array([0xff, 0xfe, ...new Uint8Array(units.buffer)]);
   assert.match(subtitleFileToVtt("german.srt", bytes), /Äpfel/);
+});
+
+test("media formats name HDR, codecs and immersive audio of the default tracks", () => {
+  const tracks = [
+    track({
+      index: 0,
+      kind: "video",
+      codec: "hevc",
+      dolby_vision: true,
+      color_transfer: "smpte2084",
+    }),
+    track({ index: 1, kind: "audio", codec: "aac", channels: 2, language: "jpn" }),
+    track({
+      index: 2,
+      kind: "audio",
+      codec: "eac3",
+      channels: 8,
+      profile: "Dolby Digital Plus + Dolby Atmos",
+      default: true,
+      language: "eng",
+    }),
+    track({ index: 3, kind: "audio", codec: "ac3", commentary: true, language: "deu" }),
+    track({ index: 4, kind: "subtitle", codec: "subrip", language: "eng" }),
+    track({ index: 5, kind: "subtitle", codec: "subrip", language: "eng", forced: true }),
+  ];
+  assert.deepEqual(mediaFormats(tracks), ["Dolby Vision", "HEVC", "Dolby Atmos · 7.1"]);
+  assert.deepEqual(trackLanguages(tracks, "audio"), ["Japanese", "English"]);
+  assert.deepEqual(trackLanguages(tracks, "subtitle"), ["English"]);
+  assert.deepEqual(
+    mediaFormats([
+      track({ index: 0, kind: "video", codec: "h264" }),
+      track({ index: 1, kind: "audio", codec: "dts", profile: "DTS-HD MA", channels: 6 }),
+    ]),
+    ["H.264", "DTS-HD MA · 5.1"],
+  );
+});
+
+test("title detail labels format runtimes, sizes, dates and crew", () => {
+  assert.equal(runtimeLabel(128), "2h 8m");
+  assert.equal(runtimeLabel(120), "2h");
+  assert.equal(runtimeLabel(45), "45m");
+  assert.equal(runtimeLabel(null), "");
+  assert.equal(fileSizeLabel(5_950_614_829), "5.5 GB");
+  assert.equal(fileSizeLabel(512), "512 B");
+  assert.equal(releaseDateLabel("2025-12-18"), "December 18, 2025");
+  assert.deepEqual(
+    crewByRole([
+      { name: "A", role: "Director" },
+      { name: "B", role: "Writer" },
+      { name: "C", role: "Director" },
+      { name: "D", role: null },
+    ]),
+    [
+      ["Director", ["A", "C"]],
+      ["Writer", ["B"]],
+    ],
+  );
 });

@@ -86,7 +86,12 @@ pub(super) fn limit(value: Option<u32>) -> ApiResult<i64> {
     Ok(limit.into())
 }
 pub(crate) const PRESENT: &str = "EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)";
-const METADATA: &str = "(SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id ORDER BY i.updated_at DESC,i.id LIMIT 1)";
+fn metadata() -> String {
+    format!(
+        "(coalesce({},'{{}}') || coalesce((SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id ORDER BY i.updated_at DESC,i.id LIMIT 1),'{{}}'))",
+        crate::metadata::details::genres_sql("movie", "w.external_ids")
+    )
+}
 const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
 const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
@@ -96,7 +101,7 @@ pub(super) fn movie_value() -> String {
         "{} || jsonb_build_object('artwork',{},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {} AS g(genre)))",
         "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched))",
         crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Movie),
-        catalog::filters::genre_values(METADATA)
+        catalog::filters::genre_values(&metadata())
     )
 }
 pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
@@ -138,7 +143,7 @@ pub async fn list(
         "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION}",
         catalog::ACCESS,
         catalog::filters::contains("w.title", "$5"),
-        catalog::filters::genre_condition(METADATA, "$6"),
+        catalog::filters::genre_condition(&metadata(), "$6"),
         catalog::filters::status_condition("$9", STARTED, WATCHED),
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
@@ -210,7 +215,7 @@ pub async fn facets(
     );
     let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT genre FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
-        catalog::filters::genre_values(METADATA)
+        catalog::filters::genre_values(&metadata())
     )))
     .bind(identity.admin)
     .bind(identity.profile_id)
@@ -274,8 +279,9 @@ pub async fn detail(
     let selected = selected_edition(&state, &identity, id).await?;
     let metadata: Value = sqlx::query_scalar("SELECT i.metadata FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=$1 ORDER BY i.updated_at DESC,i.id LIMIT 1")
         .bind(id).fetch_one(&state.db).await?;
+    let details = crate::metadata::details::load(&state, "movie", &movie).await?;
     crate::api::response(
-        json!({"movie":movie,"metadata":metadata,"editions":editions,"selected_edition_id":selected,"extra_count":extras}),
+        json!({"movie":movie,"metadata":metadata,"details":details,"editions":editions,"selected_edition_id":selected,"extra_count":extras}),
     )
 }
 
@@ -290,10 +296,11 @@ pub(super) struct FileRow {
     pub path: String,
     pub probe: Value,
     pub resolution: Option<i16>,
+    pub size: i64,
 }
 pub(super) fn file_columns() -> String {
     format!(
-        "f.id AS file_id,f.fingerprint,m.edition_id,m.extra_type,{} AS item,(f.available AND l.available) AS available,f.path,f.probe,f.video_resolution AS resolution",
+        "f.id AS file_id,f.fingerprint,m.edition_id,m.extra_type,{} AS item,(f.available AND l.available) AS available,f.path,f.probe,f.video_resolution AS resolution,f.size",
         catalog::ITEM_VALUE
     )
 }
@@ -345,6 +352,12 @@ pub(super) fn version(row: FileRow) -> ApiResult<MovieVersion> {
         width: dimension("width"),
         height: dimension("height"),
         resolution: row.resolution,
+        size: row.size,
+        bitrate: row.probe["format"]["bit_rate"]
+            .as_str()
+            .and_then(|rate| rate.parse().ok())
+            .unwrap_or(0),
+        tracks: crate::playback::tracks::inspect(&row.probe),
         duration: row.probe["format"]["duration"]
             .as_str()
             .and_then(|value| value.parse::<f64>().ok())

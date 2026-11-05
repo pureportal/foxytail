@@ -41,6 +41,7 @@ pub struct TelevisionSeason {
 pub struct TelevisionSeriesDetail {
     #[serde(default)]
     pub metadata: std::collections::BTreeMap<String, serde_json::Value>,
+    pub details: Option<crate::metadata::details::TitleDetails>,
     pub series: TelevisionSeries,
     pub seasons: Vec<TelevisionSeason>,
     pub selected_order: super::orders::OrderSelection,

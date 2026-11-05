@@ -24,6 +24,8 @@ pub struct Track {
     pub frame_rate: Option<f64>,
     pub pixel_format: Option<String>,
     pub color_transfer: Option<String>,
+    pub profile: Option<String>,
+    pub dolby_vision: bool,
     pub default: bool,
     pub forced: bool,
     pub hearing_impaired: bool,
@@ -103,6 +105,20 @@ pub fn inspect(probe: &Value) -> Vec<Track> {
                 }),
                 pixel_format: stream["pix_fmt"].as_str().map(str::to_owned),
                 color_transfer: stream["color_transfer"].as_str().map(str::to_owned),
+                profile: stream["profile"]
+                    .as_str()
+                    .filter(|profile| !profile.is_empty() && profile.len() <= 100)
+                    .map(str::to_owned),
+                dolby_vision: matches!(
+                    stream["codec_tag_string"].as_str(),
+                    Some("dvh1" | "dvhe" | "dav1" | "dva1" | "dvav")
+                ) || stream["side_data_list"].as_array().is_some_and(|list| {
+                    list.iter().any(|data| {
+                        data["side_data_type"]
+                            .as_str()
+                            .is_some_and(|kind| kind.starts_with("DOVI"))
+                    })
+                }),
                 default: flag("default"),
                 forced: flag("forced"),
                 hearing_impaired: flag("hearing_impaired"),
@@ -234,12 +250,26 @@ mod tests {
     }
 
     #[test]
+    fn video_and_audio_formats_are_reported() {
+        let tracks = inspect(&json!({"streams":[
+            {"index":0,"codec_type":"video","codec_name":"hevc","side_data_list":[{"side_data_type":"DOVI configuration record"}]},
+            {"index":1,"codec_type":"audio","codec_name":"eac3","profile":"Dolby Digital Plus + Dolby Atmos","channels":6}
+        ]}));
+        assert!(tracks[0].dolby_vision);
+        assert_eq!(
+            tracks[1].profile.as_deref(),
+            Some("Dolby Digital Plus + Dolby Atmos")
+        );
+    }
+
+    #[test]
     fn track_metadata_keeps_language_and_accessibility_flags() {
         let tracks = inspect(
             &json!({"streams":[{"index":7,"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English SDH"},"disposition":{"default":1,"forced":1,"hearing_impaired":1}}]}),
         );
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].language.as_deref(), Some("eng"));
+        assert!(!tracks[0].dolby_vision);
         assert!(
             tracks[0].default
                 && tracks[0].forced

@@ -3298,6 +3298,7 @@ export interface components {
       year?: number | null;
     };
     MovieDetail: {
+      details?: components["schemas"]["TitleDetails"] | null;
       editions: components["schemas"]["MovieEdition"][];
       extra_count: number;
       metadata?: {
@@ -3361,6 +3362,7 @@ export interface components {
     MovieSort: "title" | "year_desc" | "year_asc" | "added";
     MovieVersion: {
       available: boolean;
+      bitrate: number;
       chapter_error?: string | null;
       chapters: components["schemas"]["Chapter"][];
       container: string;
@@ -3373,6 +3375,8 @@ export interface components {
       height?: number | null;
       item: components["schemas"]["Item"];
       resolution?: number | null;
+      size: number;
+      tracks: components["schemas"]["Track"][];
       video_codec?: string | null;
       width?: number | null;
     };
@@ -3696,6 +3700,11 @@ export interface components {
       };
       provider: string;
       reference: components["schemas"]["Reference"];
+    };
+    Person: {
+      name: string;
+      profile?: string | null;
+      role?: string | null;
     };
     PinChange: {
       password: string;
@@ -4355,6 +4364,7 @@ export interface components {
       watched_count: number;
     };
     TelevisionSeriesDetail: {
+      details?: components["schemas"]["TitleDetails"] | null;
       metadata?: {
         [key: string]: unknown;
       };
@@ -4369,12 +4379,36 @@ export interface components {
     TelevisionWatched: {
       watched: boolean;
     };
+    TitleDetails: {
+      cast: components["schemas"]["Person"][];
+      certification: string | null;
+      collection: string | null;
+      countries: string[];
+      crew: components["schemas"]["Person"][];
+      episodes: number | null;
+      genres: string[];
+      keywords: string[];
+      networks: string[];
+      original_language: string | null;
+      original_title: string | null;
+      overview: string | null;
+      rating: number | null;
+      release_date: string | null;
+      runtime: number | null;
+      seasons: number | null;
+      status: string | null;
+      studios: string[];
+      tagline: string | null;
+      trailer: string | null;
+      votes: number | null;
+    };
     Track: {
       channels?: number | null;
       codec: string;
       color_transfer?: string | null;
       commentary: boolean;
       default: boolean;
+      dolby_vision: boolean;
       forced: boolean;
       frame_rate?: number | null;
       hearing_impaired: boolean;
@@ -4383,6 +4417,7 @@ export interface components {
       kind: string;
       language?: string | null;
       pixel_format?: string | null;
+      profile?: string | null;
       selectable: boolean;
       title?: string | null;
       visual_impaired: boolean;

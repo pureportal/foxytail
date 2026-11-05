@@ -14097,6 +14097,16 @@
           "extra_count"
         ],
         "properties": {
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "editions": {
             "type": "array",
             "items": {
@@ -14410,12 +14420,20 @@
           "available",
           "filename",
           "container",
+          "size",
+          "bitrate",
+          "tracks",
           "duration",
           "chapters"
         ],
         "properties": {
           "available": {
             "type": "boolean"
+          },
+          "bitrate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           },
           "chapter_error": {
             "type": [
@@ -14480,6 +14498,16 @@
               "null"
             ],
             "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
           },
           "video_codec": {
             "type": [
@@ -16025,6 +16053,29 @@
           },
           "reference": {
             "$ref": "#/components/schemas/Reference"
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -19137,6 +19188,16 @@
           "selected_order"
         ],
         "properties": {
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "metadata": {
             "type": "object",
             "additionalProperties": {},
@@ -19190,12 +19251,174 @@
           }
         }
       },
+      "TitleDetails": {
+        "type": "object",
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "default": []
+          },
+          "certification": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "crew": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "default": []
+          },
+          "episodes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "original_language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "original_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "default": null
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "runtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "seasons": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "studios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "tagline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "trailer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "votes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          }
+        }
+      },
       "Track": {
         "type": "object",
         "required": [
           "index",
           "kind",
           "codec",
+          "dolby_vision",
           "default",
           "forced",
           "hearing_impaired",
@@ -19225,6 +19448,9 @@
             "type": "boolean"
           },
           "default": {
+            "type": "boolean"
+          },
+          "dolby_vision": {
             "type": "boolean"
           },
           "forced": {
@@ -19263,6 +19489,12 @@
             ]
           },
           "pixel_format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
             "type": [
               "string",
               "null"

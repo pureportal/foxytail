@@ -1,5 +1,6 @@
 pub(crate) mod adapters;
 pub(crate) mod artwork;
+pub mod details;
 pub mod discover;
 pub(crate) mod filename;
 pub mod local;

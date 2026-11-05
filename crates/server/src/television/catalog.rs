@@ -89,7 +89,8 @@ const STARTED: &str = "EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items 
 
 fn series_metadata() -> String {
     format!(
-        "(SELECT i.metadata FROM items i WHERE i.id IN {SERIES_ITEMS} ORDER BY i.updated_at DESC,i.id LIMIT 1)"
+        "(coalesce({},'{{}}') || coalesce((SELECT i.metadata FROM items i WHERE i.id IN {SERIES_ITEMS} ORDER BY i.updated_at DESC,i.id LIMIT 1),'{{}}'))",
+        crate::metadata::details::genres_sql("tv", "s.external_ids")
     )
 }
 impl SeriesSort {
@@ -383,8 +384,9 @@ pub async fn detail(
         .await?;
     let metadata: Option<Value> = sqlx::query_scalar("SELECT i.metadata FROM items i WHERE i.id IN (SELECT item_id FROM catalog_imports WHERE series_id=$1 UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=$1) ORDER BY i.updated_at DESC,i.id LIMIT 1")
         .bind(id).fetch_optional(&state.db).await?;
+    let details = crate::metadata::details::load(&state, "tv", &series).await?;
     crate::api::response(
-        json!({"series":series,"metadata":metadata.unwrap_or(json!({})),"seasons":seasons,"selected_order":{"basis":selected.order_id.is_none().then_some(selected.basis),"order_id":selected.order_id}}),
+        json!({"series":series,"metadata":metadata.unwrap_or(json!({})),"details":details,"seasons":seasons,"selected_order":{"basis":selected.order_id.is_none().then_some(selected.basis),"order_id":selected.order_id}}),
     )
 }
 

@@ -1,0 +1,161 @@
+mod decode;
+
+use crate::{
+    AppState,
+    error::{ApiError, ApiResult},
+    integrations::Integration,
+};
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::time::Duration;
+use uuid::Uuid;
+
+const BATCH: i64 = 25;
+const REFRESH_DAYS: i32 = 30;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct Person {
+    pub name: String,
+    pub role: Option<String>,
+    pub profile: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct TitleDetails {
+    pub overview: Option<String>,
+    pub tagline: Option<String>,
+    pub genres: Vec<String>,
+    pub keywords: Vec<String>,
+    pub release_date: Option<String>,
+    pub runtime: Option<u32>,
+    pub certification: Option<String>,
+    pub rating: Option<f64>,
+    pub votes: Option<u32>,
+    pub status: Option<String>,
+    pub original_title: Option<String>,
+    pub original_language: Option<String>,
+    pub studios: Vec<String>,
+    pub networks: Vec<String>,
+    pub countries: Vec<String>,
+    pub collection: Option<String>,
+    pub seasons: Option<u32>,
+    pub episodes: Option<u32>,
+    pub trailer: Option<String>,
+    pub cast: Vec<Person>,
+    pub crew: Vec<Person>,
+}
+
+pub(crate) fn genres_sql(entity: &str, external_ids: &str) -> String {
+    format!(
+        "(SELECT jsonb_build_object('genres',d.details->'genres') FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND d.details IS NOT NULL AND NOT l.protected)"
+    )
+}
+
+pub(crate) async fn load(
+    state: &AppState,
+    entity: &str,
+    title: &Value,
+) -> ApiResult<Option<TitleDetails>> {
+    if title["protected"] == true {
+        return Ok(None);
+    }
+    let Some(id) = title["external_ids"][format!("tmdb:{entity}")]["id"].as_str() else {
+        return Ok(None);
+    };
+    let stored: Option<Option<sqlx::types::Json<TitleDetails>>> = sqlx::query_scalar(
+        "SELECT details FROM title_details WHERE provider='tmdb' AND entity=$1 AND provider_id=$2",
+    )
+    .bind(entity)
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(stored.flatten().map(|details| details.0))
+}
+
+async fn integration(state: &AppState) -> Result<Option<Integration>> {
+    Ok(sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE kind='tmdb' AND enabled ORDER BY name,id LIMIT 1")
+        .fetch_optional(&state.db)
+        .await?)
+}
+
+async fn fetch(
+    state: &AppState,
+    integration: &Integration,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Option<TitleDetails>> {
+    let append = if entity == "movie" {
+        "credits,keywords,release_dates,videos"
+    } else {
+        "aggregate_credits,keywords,content_ratings,videos"
+    };
+    let value = super::discover::tmdb_get(
+        state,
+        integration,
+        &format!("/3/{entity}/{id}"),
+        &[
+            ("language", "en-US".to_owned()),
+            ("append_to_response", append.to_owned()),
+        ],
+    )
+    .await?;
+    Ok(decode::decode(entity, id, &value))
+}
+
+async fn store(
+    state: &AppState,
+    entity: &str,
+    id: &str,
+    details: Option<TitleDetails>,
+) -> Result<()> {
+    sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details,fetched_at) VALUES('tmdb',$1,$2,$3,now()) ON CONFLICT(provider,entity,provider_id) DO UPDATE SET details=excluded.details,fetched_at=excluded.fetched_at")
+        .bind(entity)
+        .bind(id)
+        .bind(details.map(sqlx::types::Json))
+        .execute(&state.db)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<Option<Duration>> {
+    let ordinary: Option<bool> =
+        sqlx::query_scalar("SELECT available AND NOT protected FROM libraries WHERE id=$1")
+            .bind(library)
+            .fetch_optional(&state.db)
+            .await?;
+    if ordinary != Some(true) {
+        return Ok(None);
+    }
+    let Some(integration) = integration(state).await? else {
+        return Ok(None);
+    };
+    let pending: Vec<(String, String)> = sqlx::query_as(
+        "SELECT DISTINCT t.entity,t.provider_id FROM (
+            SELECT 'movie' AS entity,w.external_ids->'tmdb:movie'->>'id' AS provider_id FROM movie_works w WHERE w.library_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)
+            UNION ALL
+            SELECT 'tv',s.external_ids->'tmdb:tv'->>'id' FROM tv_series s WHERE s.library_id=$1
+        ) t
+        WHERE t.provider_id ~ '^[1-9][0-9]{0,9}$' AND NOT EXISTS(SELECT 1 FROM title_details d WHERE d.provider='tmdb' AND d.entity=t.entity AND d.provider_id=t.provider_id AND d.fetched_at>now()-make_interval(days=>$2))
+        ORDER BY t.entity,t.provider_id LIMIT $3",
+    )
+    .bind(library)
+    .bind(REFRESH_DAYS)
+    .bind(BATCH)
+    .fetch_all(&state.db)
+    .await?;
+    for (entity, id) in &pending {
+        match fetch(state, &integration, entity, id).await {
+            Ok(details) => store(state, entity, id, details).await?,
+            Err(ApiError(_, "provider_entity_unavailable" | "invalid_provider_response")) => {
+                store(state, entity, id, None).await?
+            }
+            Err(ApiError(_, "provider_rate_limited" | "provider_cooling_down")) => {
+                return Ok(Some(Duration::from_secs(30)));
+            }
+            Err(error) => anyhow::bail!(error.1),
+        }
+    }
+    Ok((pending.len() as i64 == BATCH).then_some(Duration::from_secs(1)))
+}
