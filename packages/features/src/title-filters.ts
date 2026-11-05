@@ -1,6 +1,8 @@
 import type { MovieSort, SeriesSort, WatchStatus } from "@foxytail/contracts";
+import type { RelatedTitleFilter } from "./related-titles.ts";
 
 export type MovieFilters = {
+  related: RelatedTitleFilter | null;
   library: string;
   genres: readonly string[];
   tags: readonly string[];
@@ -12,6 +14,7 @@ export type MovieFilters = {
 };
 
 export type SeriesFilters = {
+  related: RelatedTitleFilter | null;
   library: string;
   genres: readonly string[];
   tags: readonly string[];
@@ -22,6 +25,7 @@ export type SeriesFilters = {
 };
 
 export const defaultMovieFilters: MovieFilters = {
+  related: null,
   library: "",
   genres: [],
   tags: [],
@@ -33,6 +37,7 @@ export const defaultMovieFilters: MovieFilters = {
 };
 
 export const defaultSeriesFilters: SeriesFilters = {
+  related: null,
   library: "",
   genres: [],
   tags: [],
@@ -77,6 +82,7 @@ export function decades(years: readonly number[]) {
 
 export function activeFilterCount(filters: MovieFilters | SeriesFilters) {
   return [
+    filters.related,
     ...filters.genres,
     ...filters.tags,
     "decade" in filters ? filters.decade !== null : false,
@@ -95,6 +101,7 @@ function filterQuery(values: Record<string, string | number | boolean | null | u
 
 export function movieFilterQuery(filters: MovieFilters) {
   return filterQuery({
+    related: filters.related ? JSON.stringify(filters.related) : null,
     library_id: filters.library,
     genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
     tags: filters.tags.length ? JSON.stringify(filters.tags) : null,
@@ -109,6 +116,7 @@ export function movieFilterQuery(filters: MovieFilters) {
 
 export function seriesFilterQuery(filters: SeriesFilters) {
   return filterQuery({
+    related: filters.related ? JSON.stringify(filters.related) : null,
     library_id: filters.library,
     genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
     tags: filters.tags.length ? JSON.stringify(filters.tags) : null,

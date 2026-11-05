@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   defaultMovieFilters,
+  readRelatedTitleFilter,
   filterValues,
   defaultSeriesFilters,
   movieSortLabels,
@@ -126,6 +127,7 @@ export function movieFilters(search: string): MovieFilters {
   const params = new URLSearchParams(search);
   const decade = Number(params.get("decade"));
   return {
+    related: readRelatedTitleFilter(params.get("related")),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
     tags: filterValues(params.getAll("tag")),
@@ -142,6 +144,7 @@ export function movieFilters(search: string): MovieFilters {
 
 export function movieSearch(query: string, filters: MovieFilters) {
   return searchString({
+    related: filters.related ? JSON.stringify(filters.related) : null,
     q: query.trim(),
     library: filters.library,
     genre: filters.genres,
@@ -157,6 +160,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
 export function seriesFilters(search: string): SeriesFilters {
   const params = new URLSearchParams(search);
   return {
+    related: readRelatedTitleFilter(params.get("related")),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
     tags: filterValues(params.getAll("tag")),
@@ -169,6 +173,7 @@ export function seriesFilters(search: string): SeriesFilters {
 
 export function seriesSearch(query: string, filters: SeriesFilters) {
   return searchString({
+    related: filters.related ? JSON.stringify(filters.related) : null,
     q: query.trim(),
     library: filters.library,
     genre: filters.genres,

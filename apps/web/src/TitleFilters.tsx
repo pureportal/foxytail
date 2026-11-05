@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { resolutionLabel } from "@foxytail/features";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { SearchField } from "./SearchField";
 import { OrderMenu } from "./OrderMenu";
 import "./title-filters.css";
@@ -14,6 +14,7 @@ export function TitleFilters({
   onSearch,
   sort,
   active,
+  initiallyExpanded = active > 0,
   onClear,
   actions,
   selections,
@@ -27,14 +28,21 @@ export function TitleFilters({
   onSearch: () => void;
   sort?: { value: string; options: Record<string, string>; onChange: (sort: string) => void };
   active: number;
+  initiallyExpanded?: boolean;
   onClear: () => void;
   actions?: ReactNode;
-  selections?: { kind: "tag" | "genre"; value: string; onRemove: () => void }[];
+  selections?: {
+    kind: string;
+    value: string;
+    label?: string;
+    icon?: IconName;
+    onRemove: () => void;
+  }[];
   children: ReactNode;
 }) {
   const panel = useId();
   const form = useRef<HTMLFormElement>(null);
-  const [open, setOpen] = useState(active > 0);
+  const [open, setOpen] = useState(initiallyExpanded);
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -114,8 +122,8 @@ export function TitleFilters({
                 else form.current?.querySelector("input")?.focus();
               }}
             >
-              <Icon name={selection.kind === "tag" ? "tag" : "movies"} />
-              <span>{selection.value}</span>
+              <Icon name={selection.icon ?? (selection.kind === "tag" ? "tag" : "movies")} />
+              <span>{selection.label ?? selection.value}</span>
               <Icon name="close" />
             </button>
           ))}

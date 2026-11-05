@@ -30,6 +30,35 @@ test("default filters add no query parameters", () => {
   assert.equal(activeFilterCount(defaultSeriesFilters), 0);
 });
 
+test("related filters are included in movie and series pagination", async () => {
+  const related = { field: "crew", value: "A & B, 日本語", role: "Director" } as const;
+  for (const kind of ["movie", "series"]) {
+    const paths: string[] = [];
+    const client = api(async (path) => {
+      paths.push(path);
+      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+    });
+    if (kind === "movie") {
+      const model = new Movies(client);
+      await model.refresh("", { ...defaultMovieFilters, related });
+      await model.more("movies");
+    } else {
+      const model = new TelevisionLibrary(client, false);
+      await model.refresh("", { ...defaultSeriesFilters, related });
+      await model.moreSeries();
+    }
+    assert.equal(paths.length, 2);
+    for (const path of paths) {
+      assert.deepEqual(
+        JSON.parse(new URL(path, "http://localhost").searchParams.get("related")!),
+        related,
+      );
+    }
+    assert.equal(new URL(paths[1]!, "http://localhost").searchParams.get("cursor"), "next");
+  }
+  assert.equal(activeFilterCount({ ...defaultMovieFilters, related }), 1);
+});
+
 test("multiple tags and genres stay separate in API queries", () => {
   const values = { genres: ["Drama", "Romance"], tags: ["a,b", "space & time"] };
   for (const query of [
@@ -45,6 +74,7 @@ test("multiple tags and genres stay separate in API queries", () => {
 
 test("movie filters translate decades into an inclusive year range and encode values", () => {
   const filters = {
+    related: null,
     library: "",
     genres: ["Science & Fiction"],
     tags: ["space & time"],

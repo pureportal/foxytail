@@ -11,6 +11,36 @@ import {
   seriesSearch,
 } from "../apps/web/src/routes.ts";
 
+test("related title filters survive navigation and reject malformed values", () => {
+  for (const [read, roundTrip] of [
+    [movieFilters, (search: string) => movieSearch("", movieFilters(search))],
+    [seriesFilters, (search: string) => seriesSearch("", seriesFilters(search))],
+  ] as const) {
+    for (const related of [
+      { field: "cast", value: "Lupita Nyong'o" },
+      { field: "crew", value: "A & B, 日本語", role: "Director" },
+      { field: "studios", value: "Studio 100%" },
+      { field: "collection", value: "Collection ".repeat(27).trim() },
+    ]) {
+      const search = `?related=${encodeURIComponent(JSON.stringify(related))}`;
+      const filters = read(search);
+      assert.deepEqual(filters.related, related);
+      assert.deepEqual(read(roundTrip(search)), filters);
+    }
+    for (const related of [
+      null,
+      [],
+      { field: "__proto__", value: "name" },
+      { field: "cast", value: " " },
+      { field: "cast", value: "bad\nname" },
+      { field: "cast", value: "a".repeat(301) },
+      { field: "crew", value: "name" },
+      { field: "studios", value: "name", role: "Director" },
+    ])
+      assert.equal(read(`?related=${encodeURIComponent(JSON.stringify(related))}`).related, null);
+  }
+});
+
 test("paths map to screens, details and settings pages", () => {
   assert.deepEqual(readRoute({ pathname: "/", search: "" }), {
     screen: "Library",
@@ -53,6 +83,7 @@ test("movie filters round-trip and reject invalid values", () => {
     "?genre=Science%20Fiction&decade=1990&status=watched&available=1&resolution=2160",
   );
   assert.deepEqual(filters, {
+    related: null,
     library: "",
     genres: ["Science Fiction"],
     tags: [],
@@ -69,6 +100,7 @@ test("movie filters round-trip and reject invalid values", () => {
   assert.deepEqual(
     movieFilters("?decade=1995&status=bogus&sort=__proto__&available=true&resolution=1000"),
     {
+      related: null,
       library: "",
       genres: [],
       tags: [],
@@ -85,6 +117,7 @@ test("movie filters round-trip and reject invalid values", () => {
 
 test("series filters ignore the removed kind filter and accept only known sorts", () => {
   assert.deepEqual(seriesFilters("?kind=anime&sort=added"), {
+    related: null,
     library: "",
     genres: [],
     tags: [],

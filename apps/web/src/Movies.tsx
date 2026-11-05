@@ -15,12 +15,16 @@ import {
   filterValues,
   decades,
   defaultMovieFilters,
+  relatedTitleLabels,
+  languageName,
+  type RelatedTitleFilter,
   movieSortLabels,
   watchStatusLabels,
   type MovieFilters,
 } from "@foxytail/features";
 import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
+import { TitleCast } from "./TitleCast";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
@@ -39,14 +43,7 @@ import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./Ti
 import { MultiValueFilter } from "./MultiValueFilter";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
-import {
-  KeyCrew,
-  TitleAbout,
-  TitleCast,
-  TitleFacts,
-  TitleTagline,
-  TrailerLink,
-} from "./TitleDetails";
+import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
 import { movieFilters, movieSearch, searchQuery } from "./routes";
 
 type MovieRoute = { detail: string | null; search: string };
@@ -146,6 +143,11 @@ export function Movies({
   }, [query, listKey]);
   const applyFilters = (change: Partial<MovieFilters>) =>
     onRoute({ detail: null, search: movieSearch(query, { ...filters, ...change }) }, true);
+  const browseRelated = (related: RelatedTitleFilter) => {
+    setQuery("");
+    onRoute({ detail: null, search: movieSearch("", { ...defaultMovieFilters, related }) });
+    window.scrollTo({ top: 0 });
+  };
   const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
   const selectedTitle = state.selected?.movie.title;
   useEffect(() => {
@@ -248,7 +250,7 @@ export function Movies({
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
-            <KeyCrew details={details} />
+            <KeyCrew details={details} onBrowse={browseRelated} />
             {state.selected.movie.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
@@ -290,7 +292,7 @@ export function Movies({
               </div>
             )}
           </MediaHero>
-          <TitleCast api={api} details={details} />
+          <TitleCast api={api} details={details} onBrowse={browseRelated} />
           {state.versions.length > 0 && (
             <section className="title-section" aria-labelledby="movie-versions">
               <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
@@ -315,6 +317,7 @@ export function Movies({
           )}
           <TitleAbout
             details={details}
+            onBrowse={browseRelated}
             selectedTags={filters.tags}
             onTag={(tag) => {
               setQuery("");
@@ -380,7 +383,24 @@ export function Movies({
               onChange: (sort) => applyFilters({ sort: sort as MovieFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
+            initiallyExpanded={activeFilterCount(filters) > (filters.related ? 1 : 0)}
             selections={[
+              ...(filters.related
+                ? [
+                    {
+                      kind: (
+                        filters.related.role ?? relatedTitleLabels[filters.related.field]
+                      ).toLowerCase(),
+                      value: filters.related.value,
+                      icon:
+                        filters.related.field === "cast" || filters.related.field === "crew"
+                          ? ("user" as const)
+                          : ("movies" as const),
+                      label: `${filters.related.role ?? relatedTitleLabels[filters.related.field]}: ${filters.related.field === "original_language" ? languageName(filters.related.value) : filters.related.value}`,
+                      onRemove: () => applyFilters({ related: null }),
+                    },
+                  ]
+                : []),
               ...filters.tags.map((value) => ({
                 kind: "tag" as const,
                 value,

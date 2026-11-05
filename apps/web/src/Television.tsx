@@ -7,6 +7,9 @@ import {
   activeFilterCount,
   filterValues,
   defaultSeriesFilters,
+  relatedTitleLabels,
+  languageName,
+  type RelatedTitleFilter,
   seriesSortLabels,
   watchStatusLabels,
   type SeriesFilters,
@@ -15,6 +18,7 @@ import {
 } from "@foxytail/features";
 import { TelevisionEditor } from "./TelevisionEditor";
 import { MediaHero } from "./MediaHero";
+import { TitleCast } from "./TitleCast";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MediaPoster } from "./MediaPoster";
 import { Disclosure } from "./Disclosure";
@@ -30,14 +34,7 @@ import { EpisodeBrowser } from "./EpisodeBrowser";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
-import {
-  KeyCrew,
-  TitleAbout,
-  TitleCast,
-  TitleFacts,
-  TitleTagline,
-  TrailerLink,
-} from "./TitleDetails";
+import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
 import { MultiValueFilter } from "./MultiValueFilter";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
@@ -142,6 +139,11 @@ export function Television({
   }, [query, listKey]);
   const applyFilters = (change: Partial<SeriesFilters>) =>
     onRoute({ detail: null, search: seriesSearch(query, { ...filters, ...change }) }, true);
+  const browseRelated = (related: RelatedTitleFilter) => {
+    setQuery("");
+    onRoute({ detail: null, search: seriesSearch("", { ...defaultSeriesFilters, related }) });
+    window.scrollTo({ top: 0 });
+  };
   const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
   const selectedTitle = state.selected?.series.title;
   useEffect(() => {
@@ -214,7 +216,7 @@ export function Television({
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
-            <KeyCrew details={details} />
+            <KeyCrew details={details} onBrowse={browseRelated} />
             {state.selected.series.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
@@ -283,9 +285,10 @@ export function Television({
             }
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
           />
-          <TitleCast api={api} details={details} />
+          <TitleCast api={api} details={details} onBrowse={browseRelated} />
           <TitleAbout
             details={details}
+            onBrowse={browseRelated}
             selectedTags={filters.tags}
             onTag={(tag) => {
               setQuery("");
@@ -348,7 +351,24 @@ export function Television({
               onChange: (sort) => applyFilters({ sort: sort as SeriesFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
+            initiallyExpanded={activeFilterCount(filters) > (filters.related ? 1 : 0)}
             selections={[
+              ...(filters.related
+                ? [
+                    {
+                      kind: (
+                        filters.related.role ?? relatedTitleLabels[filters.related.field]
+                      ).toLowerCase(),
+                      value: filters.related.value,
+                      icon:
+                        filters.related.field === "cast" || filters.related.field === "crew"
+                          ? ("user" as const)
+                          : ("movies" as const),
+                      label: `${filters.related.role ?? relatedTitleLabels[filters.related.field]}: ${filters.related.field === "original_language" ? languageName(filters.related.value) : filters.related.value}`,
+                      onRemove: () => applyFilters({ related: null }),
+                    },
+                  ]
+                : []),
               ...filters.tags.map((value) => ({
                 kind: "tag" as const,
                 value,

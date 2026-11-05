@@ -1,12 +1,45 @@
 import type { ReactNode } from "react";
-import type { Api } from "@foxytail/sdk";
-import type { Person, TitleDetails } from "@foxytail/contracts";
-import { crewByRole, languageName, releaseDateLabel, runtimeLabel } from "@foxytail/features";
-import { DiscoverImageView } from "./DiscoverPoster";
+import type { TitleDetails } from "@foxytail/contracts";
+import {
+  crewByRole,
+  languageName,
+  releaseDateLabel,
+  runtimeLabel,
+  type RelatedTitleFilter,
+} from "@foxytail/features";
 import { Icon } from "./Icon";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
+type BrowseTitles = (filter: RelatedTitleFilter) => void;
+
+function DetailValues({
+  values,
+  field,
+  role,
+  onBrowse,
+}: {
+  values: string[];
+  field: RelatedTitleFilter["field"];
+  role?: string;
+  onBrowse: BrowseTitles;
+}) {
+  return (
+    <span className="title-detail-values">
+      {values.map((value, index) => (
+        <button
+          type="button"
+          className="title-detail-link"
+          key={`${value}:${index}`}
+          onClick={() => onBrowse({ field, value, ...(role ? { role } : {}) })}
+        >
+          <span>{field === "original_language" ? languageName(value) : value}</span>
+          <Icon name="chevronRight" />
+        </button>
+      ))}
+    </span>
+  );
+}
 const ratingSources: Record<string, string> = {
   tmdb: "TMDB",
   imdb: "IMDb",
@@ -59,7 +92,13 @@ export function TitleTagline({ details }: { details?: TitleDetails | null }) {
   return details?.tagline ? <p className="media-tagline">{details.tagline}</p> : null;
 }
 
-export function KeyCrew({ details }: { details?: TitleDetails | null }) {
+export function KeyCrew({
+  details,
+  onBrowse,
+}: {
+  details?: TitleDetails | null;
+  onBrowse: BrowseTitles;
+}) {
   const roles = crewByRole(details?.crew ?? []).filter(([role]) => keyRoles.includes(role));
   if (!roles.length) return null;
   return (
@@ -67,7 +106,9 @@ export function KeyCrew({ details }: { details?: TitleDetails | null }) {
       {roles.map(([role, names]) => (
         <div key={role}>
           <dt>{role}</dt>
-          <dd>{names.slice(0, 3).join(", ")}</dd>
+          <dd>
+            <DetailValues values={names} field="crew" role={role} onBrowse={onBrowse} />
+          </dd>
         </div>
       ))}
     </dl>
@@ -89,72 +130,38 @@ export function TrailerLink({ details }: { details?: TitleDetails | null }) {
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join("");
-}
-
-function PersonCard({ api, person }: { api: Api; person: Person }) {
-  return (
-    <li className="title-person">
-      <span className="title-person-photo">
-        <span aria-hidden="true">{initials(person.name)}</span>
-        {person.profile && (
-          <DiscoverImageView
-            api={api}
-            file={person.profile}
-            size="w185"
-            className="title-person-image"
-          />
-        )}
-      </span>
-      <span className="title-person-name">{person.name}</span>
-      {person.role && <span className="title-person-role">{person.role}</span>}
-    </li>
-  );
-}
-
-export function TitleCast({ api, details }: { api: Api; details?: TitleDetails | null }) {
-  if (!details?.cast.length) return null;
-  return (
-    <section className="title-section" aria-labelledby="title-cast">
-      <h2 id="title-cast">Cast</h2>
-      <ul className="title-cast">
-        {details.cast.map((person, index) => (
-          <PersonCard key={`${person.name}:${index}`} api={api} person={person} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function TitleAbout({
   details,
   onTag,
   selectedTags,
+  onBrowse,
 }: {
   details?: TitleDetails | null;
   onTag: (tag: string) => void;
   selectedTags: readonly string[];
+  onBrowse: BrowseTitles;
 }) {
   if (!details) return null;
   const crew = crewByRole(details.crew).filter(([role]) => !keyRoles.includes(role));
-  const facts: [string, string][] = [
+  const values = (field: RelatedTitleFilter["field"], entries: string[], role?: string) =>
+    entries.length ? (
+      <DetailValues values={entries} field={field} role={role} onBrowse={onBrowse} />
+    ) : null;
+  const facts: [string, ReactNode][] = [
     ["Released", releaseDateLabel(details.release_date)],
     ["Original title", details.original_title ?? ""],
-    ["Original language", languageName(details.original_language)],
+    [
+      "Original language",
+      values("original_language", details.original_language ? [details.original_language] : []),
+    ],
     ["Seasons", details.seasons ? String(details.seasons) : ""],
     ["Episodes", details.episodes ? String(details.episodes) : ""],
     ["Status", details.status && details.status !== "Released" ? details.status : ""],
-    ["Networks", details.networks.join(", ")],
-    ["Studios", details.studios.join(", ")],
-    ["Countries", details.countries.join(", ")],
-    ["Collection", details.collection ?? ""],
-    ...crew.map(([role, names]): [string, string] => [role, names.slice(0, 4).join(", ")]),
+    ["Networks", values("networks", details.networks)],
+    ["Studios", values("studios", details.studios)],
+    ["Countries", values("countries", details.countries)],
+    ["Collection", values("collection", details.collection ? [details.collection] : [])],
+    ...crew.map(([role, names]): [string, ReactNode] => [role, values("crew", names, role)]),
   ];
   const shown = facts.filter(([, value]) => value);
   if (!shown.length && !details.keywords.length) return null;
