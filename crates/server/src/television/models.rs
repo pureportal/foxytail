@@ -26,6 +26,7 @@ pub struct TelevisionSeriesPage {
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct TelevisionFacets {
+    pub tags: Vec<String>,
     pub genres: Vec<String>,
     pub kinds: Vec<String>,
     pub unavailable: bool,

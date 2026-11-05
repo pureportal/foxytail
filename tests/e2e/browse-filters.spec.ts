@@ -100,7 +100,15 @@ test.describe.serial("Title filters and navigation", () => {
     const region = page.getByRole("region", { name: "Movie library" });
     const posters = region.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem");
     await expect(posters).toHaveCount(4);
-    await region.getByRole("combobox", { name: "Genre", exact: true }).selectOption("Drama");
+    await region.getByRole("button", { name: "Genres", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("checkbox", { name: "Drama", exact: true })
+      .check();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("button", { name: "Done", exact: true })
+      .click();
     await expect(posters).toHaveCount(2);
     await expect(page).toHaveURL(/genre=Drama/);
     await region.getByRole("combobox", { name: "Decade", exact: true }).selectOption("1990");
@@ -113,14 +121,15 @@ test.describe.serial("Title filters and navigation", () => {
     await region.getByRole("combobox", { name: "Status", exact: true }).selectOption("unwatched");
     await expect(posters).toHaveCount(3);
     await region.getByRole("combobox", { name: "Status", exact: true }).selectOption("");
-    await region.getByRole("combobox", { name: "Sort", exact: true }).selectOption("year_desc");
+    await region.getByRole("button", { name: /^Order by:/ }).click();
+    await page.getByRole("menuitemradio", { name: "Year: newest", exact: true }).click();
     await expect(posters.locator(".media-poster-title")).toHaveText(
       ["Gamma", "Beta", "Delta", "Alpha"].map((name) => `${token} ${name}`),
     );
     await page.reload();
-    await expect(region.getByRole("combobox", { name: "Sort", exact: true })).toHaveValue(
-      "year_desc",
-    );
+    await expect(
+      region.getByRole("button", { name: "Order by: Year: newest", exact: true }),
+    ).toBeVisible();
     await expect(posters.first()).toContainText(`${token} Gamma`);
     const search = region.getByRole("searchbox", { name: "Search movies", exact: true });
     await search.fill(`${token} Bet`);
@@ -144,9 +153,9 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(page).toHaveURL(/\/movies\/[0-9a-f-]{36}\?q=.*genre=Comedy/);
     await page.goBack();
     await expect(poster).toBeFocused();
-    await expect(region.getByRole("combobox", { name: "Genre", exact: true })).toHaveValue(
-      "Comedy",
-    );
+    await expect(
+      region.getByRole("button", { name: "Remove genre Comedy", exact: true }),
+    ).toBeVisible();
     await page.goForward();
     await expect(heading).toBeVisible();
     await page.reload();
@@ -173,7 +182,15 @@ test.describe.serial("Title filters and navigation", () => {
   test("series use local genres and remember filters between screens", async ({ page }) => {
     await signIn(page, `/series?q=${token}`);
     const region = page.getByRole("region", { name: "Series library" });
-    await region.getByRole("combobox", { name: "Genre", exact: true }).selectOption("Mystery");
+    await region.getByRole("button", { name: "Genres", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("checkbox", { name: "Mystery", exact: true })
+      .check();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("button", { name: "Done", exact: true })
+      .click();
     const show = region.getByRole("button", { name: `${token} Show`, exact: true });
     await expect(show).toBeVisible();
     await openScreen(page, "Library");
@@ -202,10 +219,18 @@ test.describe.serial("Title filters and navigation", () => {
     await page.keyboard.press("Escape");
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await expect(more).toBeFocused();
-    const genre = page.getByRole("combobox", { name: "Genre", exact: true });
+    const genre = page.getByRole("button", { name: "Genres", exact: true });
     await expect(genre).toBeHidden();
     await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await genre.selectOption("Thriller");
+    await genre.click();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("checkbox", { name: "Thriller", exact: true })
+      .check();
+    await page
+      .getByRole("dialog", { name: "Genres", exact: true })
+      .getByRole("button", { name: "Done", exact: true })
+      .click();
     await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
     await expect(
       page.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem"),

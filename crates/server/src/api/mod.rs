@@ -58,6 +58,7 @@ impl Modify for Security {
     components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus)),
     paths(
         crate::live, crate::ready, crate::discovery, crate::connections, crate::capabilities, schema,
+        crate::metadata::ratings::links::inspect, crate::metadata::ratings::links::update, crate::metadata::ratings::links::automatic,
         crate::playback::cache::settings::inspect, crate::playback::cache::settings::update,
         crate::collections::api::list,crate::collections::api::create,crate::collections::api::rename,crate::collections::api::delete,crate::collections::api::choices,
         crate::collections::entries::get,crate::collections::entries::edit,crate::collections::watchlist::list,crate::collections::watchlist::save,
@@ -102,6 +103,8 @@ impl Modify for Security {
         crate::naming::inspect, crate::naming::update, crate::naming::preview,
         crate::acquisition_import::review::inspect,
         crate::integrations::downloads::queue, crate::integrations::downloads::action,
+        crate::integrations::native::settings, crate::integrations::native::update,
+        crate::integrations::native::submission_key,
         crate::integrations::submissions::review::inspect, crate::integrations::submissions::review::cancel,
         crate::metadata::search::start, crate::metadata::search::providers, crate::metadata::search::request,
         crate::provider_operations::inspect, crate::provider_operations::cancel,

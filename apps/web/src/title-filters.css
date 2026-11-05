@@ -11,6 +11,7 @@
 .title-filters-bar {
   display: flex;
   flex: 1 1 18rem;
+  min-width: 0;
   align-items: center;
   gap: 0.75rem;
   max-width: 31.5rem;
@@ -19,6 +20,7 @@
 .title-filters-bar form {
   display: block;
   flex: 1;
+  min-width: 0;
   margin: 0;
 }
 .title-filters-toggle {
@@ -84,19 +86,6 @@
 .title-sort {
   margin-inline-start: auto;
 }
-.title-sort > .app-icon {
-  position: absolute;
-  inset-inline-start: 0.85rem;
-  top: 50%;
-  width: 1rem;
-  height: 1rem;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
-}
-.title-sort select {
-  padding-inline-start: 2.25rem;
-}
 .title-filter-toggle {
   display: inline-flex;
   align-items: center;
@@ -143,9 +132,39 @@
 .title-filters-clear:hover:enabled {
   color: var(--text);
 }
+.title-filter-selections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+.title-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border-color: var(--accent-border);
+  border-radius: var(--pill);
+  background: var(--accent-tint);
+  font-size: 0.8125rem;
+  text-align: start;
+}
+.title-filter-chip span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.title-filter-chip .app-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
 @container (max-width: 640px) {
   .title-filters-row {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   .title-filters-bar {

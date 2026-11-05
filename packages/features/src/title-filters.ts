@@ -2,7 +2,8 @@ import type { MovieSort, SeriesSort, WatchStatus } from "@foxytail/contracts";
 
 export type MovieFilters = {
   library: string;
-  genre: string;
+  genres: readonly string[];
+  tags: readonly string[];
   decade: number | null;
   status: WatchStatus | "";
   available: boolean;
@@ -12,8 +13,8 @@ export type MovieFilters = {
 
 export type SeriesFilters = {
   library: string;
-  genre: string;
-  kind: "series" | "anime" | "";
+  genres: readonly string[];
+  tags: readonly string[];
   status: WatchStatus | "";
   available: boolean;
   resolution: number | null;
@@ -22,7 +23,8 @@ export type SeriesFilters = {
 
 export const defaultMovieFilters: MovieFilters = {
   library: "",
-  genre: "",
+  genres: [],
+  tags: [],
   decade: null,
   status: "",
   available: false,
@@ -32,8 +34,8 @@ export const defaultMovieFilters: MovieFilters = {
 
 export const defaultSeriesFilters: SeriesFilters = {
   library: "",
-  genre: "",
-  kind: "",
+  genres: [],
+  tags: [],
   status: "",
   available: false,
   resolution: null,
@@ -48,15 +50,18 @@ export const watchStatusLabels: Record<WatchStatus, string> = {
 
 export const movieSortLabels: Record<MovieSort, string> = {
   title: "A–Z",
-  year_desc: "Newest",
-  year_asc: "Oldest",
   added: "Recently added",
+  year_desc: "Year: newest",
+  year_asc: "Year: oldest",
+  runtime_asc: "Playtime: shortest",
+  runtime_desc: "Playtime: longest",
+  rating_tmdb: "TMDB rating",
+  rating_imdb: "IMDb rating",
+  rating_rotten_tomatoes: "Rotten Tomatoes",
+  rating_metacritic: "Metacritic",
 };
 
-export const seriesSortLabels: Record<SeriesSort, string> = {
-  title: "A–Z",
-  added: "Recently added",
-};
+export const seriesSortLabels: Record<SeriesSort, string> = { ...movieSortLabels };
 
 export const resolutions = [4320, 2160, 1440, 1080, 720, 576, 480, 360] as const;
 
@@ -72,9 +77,9 @@ export function decades(years: readonly number[]) {
 
 export function activeFilterCount(filters: MovieFilters | SeriesFilters) {
   return [
-    filters.genre,
+    ...filters.genres,
+    ...filters.tags,
     "decade" in filters ? filters.decade !== null : false,
-    "kind" in filters ? filters.kind : "",
     filters.status,
     filters.available,
     filters.resolution !== null,
@@ -91,7 +96,8 @@ function filterQuery(values: Record<string, string | number | boolean | null | u
 export function movieFilterQuery(filters: MovieFilters) {
   return filterQuery({
     library_id: filters.library,
-    genre: filters.genre,
+    genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
+    tags: filters.tags.length ? JSON.stringify(filters.tags) : null,
     year_min: filters.decade,
     year_max: filters.decade === null ? null : filters.decade + 9,
     status: filters.status,
@@ -104,11 +110,25 @@ export function movieFilterQuery(filters: MovieFilters) {
 export function seriesFilterQuery(filters: SeriesFilters) {
   return filterQuery({
     library_id: filters.library,
-    genre: filters.genre,
-    kind: filters.kind,
+    genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
+    tags: filters.tags.length ? JSON.stringify(filters.tags) : null,
     status: filters.status,
     available: filters.available,
     resolution: filters.resolution,
     sort: filters.sort === "title" ? null : filters.sort,
   });
+}
+
+export function filterValues(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return values
+    .filter((value) => !/\p{Cc}/u.test(value))
+    .map((value) => value.trim())
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (!value || value.length > 200 || /\p{Cc}/u.test(value) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 10);
 }

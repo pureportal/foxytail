@@ -1,0 +1,450 @@
+use axum::{
+    body::{Body, to_bytes},
+    http::Request,
+};
+use foxytail_downloader::{
+    api,
+    config::{Config, NewsServer},
+    manifest,
+    queue::Store,
+    yenc,
+};
+use serde_json::Value;
+use std::{collections::HashMap, sync::Arc, time::Duration};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpListener,
+};
+use tower::ServiceExt;
+
+fn config(directory: &std::path::Path, port: u16) -> Config {
+    Config {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        data_directory: directory.into(),
+        api_key: "a".repeat(32),
+        submission_key: "b".repeat(32),
+        server: NewsServer {
+            host: "127.0.0.1".into(),
+            port,
+            username: "fixture".into(),
+            password: "test-password".into(),
+            connections: 3,
+            tls: false,
+        },
+        indexer_hosts: vec!["sabnzbd.org".into()],
+        max_file_bytes: 2_000_000,
+        max_unpacked_bytes: 10_000_000,
+        archive_tool: "7zz".into(),
+        par2_tool: "par2".into(),
+        vpn_health: None,
+    }
+}
+
+fn article(bytes: &[u8], begin: usize, total: usize, number: usize) -> Vec<u8> {
+    let mut output = format!("=ybegin part={number} total=4 line=128 size={total} name=payload.bin\r\n=ypart begin={} end={}\r\n",begin+1,begin+bytes.len()).into_bytes();
+    for line in bytes.chunks(64) {
+        for byte in line {
+            let encoded = byte.wrapping_add(42);
+            if [0, 9, 10, 13, 61].contains(&encoded) {
+                output.extend([b'=', encoded.wrapping_add(64)]);
+            } else {
+                output.push(encoded);
+            }
+        }
+        output.extend(b"\r\n");
+    }
+    output.extend(
+        format!(
+            "=yend size={} pcrc32={:08x}\r\n",
+            bytes.len(),
+            crc32fast::hash(bytes)
+        )
+        .as_bytes(),
+    );
+    output
+}
+
+fn nzb(parts: usize) -> String {
+    let segments = (1..=parts)
+        .map(|number| {
+            format!(
+                "<segment bytes='256000' number='{number}'>part{number}@fixture.invalid</segment>"
+            )
+        })
+        .collect::<String>();
+    format!(
+        "<?xml version='1.0'?><!DOCTYPE nzb PUBLIC '-//newzBin//DTD NZB 1.1//EN' 'http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd'><nzb xmlns='http://www.newzbin.com/DTD/2003/nzb'><file subject='payload.bin'><groups><group>alt.binaries.test</group></groups><segments>{segments}</segments></file></nzb>"
+    )
+}
+
+async fn request(store: &Arc<Store>, query: &str) -> Value {
+    let response = api::router(store.clone())
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api?{query}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap()).unwrap()
+}
+
+#[test]
+fn real_sabnzbd_manifest_and_hostile_inputs() {
+    let official = manifest::parse(include_str!("fixtures/sab-100MB.nzb")).unwrap();
+    assert!(official.files.len() > 5);
+    assert!(
+        official
+            .files
+            .iter()
+            .map(|file| file.segments.len())
+            .sum::<usize>()
+            > 100
+    );
+    assert!(
+        manifest::parse(&nzb(2).replace("part1@fixture.invalid", "part1&#13;&#10;QUIT")).is_err()
+    );
+    assert!(
+        manifest::parse(&nzb(2).replace(
+            "<!DOCTYPE",
+            "<!ENTITY secret SYSTEM 'file:///etc/passwd'><!DOCTYPE"
+        ))
+        .is_err()
+    );
+    assert!(manifest::parse(&nzb(2).replace("number='2'", "number='1'")).is_err());
+    for name in [
+        "../escape",
+        "C:\\escape",
+        "CON",
+        "nested/file",
+        "file.",
+        ".queue",
+    ] {
+        assert!(manifest::safe_filename(name).is_err());
+    }
+}
+
+#[test]
+fn crc_ranges_and_sizes_are_enforced() {
+    let bytes: Vec<u8> = (0..=255).collect();
+    let encoded = article(&bytes, 0, bytes.len(), 1);
+    assert_eq!(yenc::decode(&encoded, 1024).unwrap().data, bytes);
+    assert!(yenc::decode(&encoded, 128).is_err());
+    let mut damaged = encoded.clone();
+    let index = damaged
+        .iter()
+        .enumerate()
+        .filter(|(_, byte)| **byte == b'\n')
+        .nth(1)
+        .unwrap()
+        .0
+        + 1;
+    damaged[index] = damaged[index].wrapping_add(1);
+    assert!(
+        yenc::decode(&damaged, 1024)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("CRC32")
+    );
+    let text = String::from_utf8_lossy(&encoded);
+    assert!(
+        yenc::decode(
+            text.replace("name=payload.bin", "name=../bad.bin")
+                .as_bytes(),
+            1024
+        )
+        .is_err()
+    );
+}
+
+#[tokio::test]
+async fn sab_upload_download_pause_history_and_restart() {
+    let content: Vec<u8> = (0..1_000_000).map(|index| (index % 256) as u8).collect();
+    let articles: Arc<HashMap<String, Vec<u8>>> = Arc::new(
+        content
+            .chunks(250000)
+            .enumerate()
+            .map(|(index, part)| {
+                (
+                    format!("part{}@fixture.invalid", index + 1),
+                    article(part, index * 250000, content.len(), index + 1),
+                )
+            })
+            .collect(),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let articles = articles.clone();
+            tokio::spawn(async move {
+                let (read, mut write) = socket.into_split();
+                let mut lines = BufReader::new(read).lines();
+                let mut authenticated = false;
+                write.write_all(b"200 fixture\r\n").await.unwrap();
+                while let Ok(Some(command)) = lines.next_line().await {
+                    let response = if command == "AUTHINFO USER fixture" {
+                        b"381 password\r\n".to_vec()
+                    } else if command == "AUTHINFO PASS test-password" {
+                        authenticated = true;
+                        b"281 authenticated\r\n".to_vec()
+                    } else if authenticated && command.starts_with("BODY <") {
+                        let id = command.trim_start_matches("BODY <").trim_end_matches('>');
+                        let mut response = b"222 article\r\n".to_vec();
+                        for line in articles[id].split_inclusive(|byte| *byte == b'\n') {
+                            if line.starts_with(b".") {
+                                response.push(b'.');
+                            }
+                            response.extend(line);
+                        }
+                        response.extend(b".\r\n");
+                        response
+                    } else {
+                        b"480 authentication required\r\n".to_vec()
+                    };
+                    if write.write_all(&response).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let directory = tempfile::tempdir().unwrap();
+    let config = config(directory.path(), port);
+    let store = Store::open(config.clone()).await.unwrap();
+    assert!(Store::open(config.clone()).await.is_err());
+    let boundary = "foxytail-fixture-boundary";
+    let upload = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"nzbfile\"; filename=\"payload.nzb\"\r\nContent-Type: application/x-nzb\r\n\r\n{}\r\n--{boundary}--\r\n",
+        nzb(4)
+    );
+    let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = http.local_addr().unwrap();
+    let app = api::router(store.clone());
+    let http_task = tokio::spawn(async move {
+        axum::serve(http, app).await.unwrap();
+    });
+    let response = reqwest::Client::new()
+        .post(format!(
+            "http://{address}/api?mode=addfile&priority=-2&apikey={}",
+            config.submission_key
+        ))
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(upload)
+        .send()
+        .await
+        .unwrap();
+    let result: Value = serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
+    assert_eq!(result["status"], true, "{result}");
+    let id = result["nzo_ids"][0].as_str().unwrap();
+    assert_eq!(
+        request(
+            &store,
+            &format!("mode=queue&apikey={}", config.submission_key)
+        )
+        .await["status"],
+        false
+    );
+    assert_eq!(
+        request(&store, &format!("mode=queue&apikey={}", config.api_key)).await["queue"]["slots"]
+            [0]["status"],
+        "Paused"
+    );
+    assert_eq!(
+        request(
+            &store,
+            &format!(
+                "mode=queue&name=resume&value={id}&apikey={}",
+                config.api_key
+            )
+        )
+        .await["status"],
+        true
+    );
+    let worker = tokio::spawn(store.clone().work());
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let status = store.state.lock().await.jobs[&id.parse().unwrap()]
+                .status
+                .clone();
+            assert_ne!(
+                status,
+                "Failed",
+                "{}",
+                store.state.lock().await.jobs[&id.parse().unwrap()]
+                    .error
+                    .as_deref()
+                    .unwrap_or("")
+            );
+            if status == "Completed" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        tokio::fs::read(
+            directory
+                .path()
+                .join("complete")
+                .join(id)
+                .join("payload.bin")
+        )
+        .await
+        .unwrap(),
+        content
+    );
+    let history = request(&store, &format!("mode=history&apikey={}", config.api_key)).await;
+    assert_eq!(history["history"]["slots"][0]["status"], "Completed");
+    worker.abort();
+    let _ = worker.await;
+    server.abort();
+    let _ = server.await;
+    let manifest = store.state.lock().await.jobs[&id.parse().unwrap()]
+        .manifest
+        .clone();
+    let folder = directory.path().join("complete").join(id);
+    let (progress, _) = tokio::sync::watch::channel(foxytail_downloader::engine::Progress {
+        downloaded_bytes: 0,
+        received_bytes: 0,
+        total_bytes: 1_024_000,
+        stage: "Downloading",
+    });
+    foxytail_downloader::engine::download(&manifest, &config, &folder, progress.clone(), None)
+        .await
+        .unwrap();
+    assert_eq!(progress.borrow().received_bytes, 0);
+    assert_eq!(progress.borrow().downloaded_bytes, content.len() as u64);
+    assert_eq!(
+        tokio::fs::read(folder.join("payload.bin")).await.unwrap(),
+        content
+    );
+    tokio::fs::write(
+        folder.with_extension("articles").join("0/1.article"),
+        b"corrupt cache",
+    )
+    .await
+    .unwrap();
+    assert!(
+        foxytail_downloader::engine::download(&manifest, &config, &folder, progress, None)
+            .await
+            .is_err()
+    );
+    http_task.abort();
+    let _ = http_task.await;
+    drop(store);
+    let restored = Store::open(config).await.unwrap();
+    assert_eq!(restored.state.lock().await.jobs.len(), 1);
+}
+
+#[tokio::test]
+#[ignore = "Fetches the official SABnzbd test NZB over HTTPS; does not download Usenet articles"]
+async fn real_addurl_submission_uses_sab_compatible_api() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = config(directory.path(), 8119);
+    let store = Store::open(config.clone()).await.unwrap();
+    let body = format!(
+        "mode=addurl&name=https%3A%2F%2Fsabnzbd.org%2Ftests%2Ftest_download_100MB.nzb&priority=-2&apikey={}",
+        config.submission_key
+    );
+    let response = api::router(store.clone())
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/sabnzbd/api")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let result: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(result["status"], true, "{result}");
+    assert!(
+        store
+            .state
+            .lock()
+            .await
+            .jobs
+            .values()
+            .next()
+            .unwrap()
+            .manifest
+            .files
+            .len()
+            > 5
+    );
+}
+
+#[tokio::test]
+async fn url_submissions_cannot_access_private_services_or_unauthorized_hosts() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut config = config(directory.path(), 8119);
+    config.indexer_hosts.push("127.0.0.1".into());
+    let store = Store::open(config.clone()).await.unwrap();
+    for url in [
+        "https://127.0.0.1/private",
+        "file:///etc/passwd",
+        "https://unapproved.invalid/nzb",
+        "http://sabnzbd.org/tests/test_download_100MB.nzb",
+    ] {
+        let mut query = reqwest::Url::parse("http://localhost/api").unwrap();
+        query
+            .query_pairs_mut()
+            .append_pair("mode", "addurl")
+            .append_pair("name", url)
+            .append_pair("apikey", &config.submission_key);
+        assert_eq!(
+            request(&store, query.query().unwrap()).await["status"],
+            false
+        );
+    }
+    for query in [
+        "mode=queue",
+        "mode=history&apikey=wrong",
+        "mode=get_config&apikey=wrong",
+    ] {
+        assert_eq!(request(&store, query).await["status"], false);
+    }
+    assert!(store.state.lock().await.jobs.is_empty());
+}
+
+#[tokio::test]
+async fn tracked_jobs_keep_import_identity_and_isolate_duplicate_titles() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::open(config(directory.path(), 8119)).await.unwrap();
+    let title = format!("foxytail-{}", uuid::Uuid::new_v4());
+    let first = store
+        .submit(&nzb(1), Some(title.clone()), String::new(), true, None)
+        .await
+        .unwrap();
+    let second = store
+        .submit(&nzb(1), Some(title.clone()), String::new(), true, None)
+        .await
+        .unwrap();
+    let mut state = store.state.lock().await;
+    let folder = state.jobs[&first].folder(directory.path());
+    assert_eq!(folder.file_name().unwrap(), title.as_str());
+    assert_ne!(folder, state.jobs[&second].folder(directory.path()));
+    state.jobs.get_mut(&first).unwrap().status = "Completed".into();
+    drop(state);
+    let response = request(
+        &store,
+        &format!("mode=history&apikey={}", store.config.api_key),
+    )
+    .await;
+    assert_eq!(
+        response["history"]["slots"][0]["storage"],
+        folder.to_string_lossy().as_ref()
+    );
+}

@@ -54,7 +54,8 @@ test("movie filters round-trip and reject invalid values", () => {
   );
   assert.deepEqual(filters, {
     library: "",
-    genre: "Science Fiction",
+    genres: ["Science Fiction"],
+    tags: [],
     decade: 1990,
     status: "watched",
     available: true,
@@ -69,7 +70,8 @@ test("movie filters round-trip and reject invalid values", () => {
     movieFilters("?decade=1995&status=bogus&sort=__proto__&available=true&resolution=1000"),
     {
       library: "",
-      genre: "",
+      genres: [],
+      tags: [],
       decade: null,
       status: "",
       available: false,
@@ -81,18 +83,58 @@ test("movie filters round-trip and reject invalid values", () => {
   assert.equal(searchQuery(`?q=${"x".repeat(201)}`), "");
 });
 
-test("series filters accept only known kinds and sorts", () => {
+test("series filters ignore the removed kind filter and accept only known sorts", () => {
   assert.deepEqual(seriesFilters("?kind=anime&sort=added"), {
     library: "",
-    genre: "",
-    kind: "anime",
+    genres: [],
+    tags: [],
     status: "",
     available: false,
     resolution: null,
     sort: "added",
   });
-  assert.equal(seriesFilters("?kind=movie").kind, "");
-  assert.equal(seriesSearch("", seriesFilters("?kind=anime")), "?kind=anime");
+  assert.equal(seriesFilters("?sort=unknown").sort, "title");
+  assert.equal(seriesSearch("", seriesFilters("?kind=anime")), "");
+});
+
+test("tag searches survive movie and series URLs and reject invalid tags", () => {
+  const search = "?tag=space+%26+time&genre=Drama";
+  const expected = "?q=night&genre=Drama&tag=space+%26+time";
+  assert.equal(movieSearch("night", movieFilters(search)), expected);
+  assert.equal(seriesSearch("night", seriesFilters(search)), expected);
+  for (const read of [movieFilters, seriesFilters]) {
+    const filters = read(search);
+    assert.deepEqual(filters.tags, ["space & time"]);
+    assert.deepEqual(read("?tag=%07bell").tags, []);
+    assert.deepEqual(read(`?tag=${"x".repeat(201)}`).tags, []);
+    assert.deepEqual(read("?tag=%20%20").tags, []);
+  }
+});
+
+test("multiple selections round-trip punctuation and deduplicate case-insensitively", () => {
+  const params = new URLSearchParams();
+  for (const value of [
+    "Space & Time",
+    "space & time",
+    "a,b",
+    "日本語",
+    "  ",
+    "bad\n",
+    "x".repeat(201),
+  ])
+    params.append("tag", value);
+  for (const value of ["Drama", "Romance", "drama"]) params.append("genre", value);
+  for (const read of [movieFilters, seriesFilters]) {
+    const filters = read(params.toString());
+    assert.deepEqual(filters.tags, ["Space & Time", "a,b", "日本語"]);
+    assert.deepEqual(filters.genres, ["Drama", "Romance"]);
+  }
+  const filters = movieFilters(params.toString());
+  assert.deepEqual(movieFilters(movieSearch("", filters)), filters);
+  assert.equal(
+    movieFilters(Array.from({ length: 11 }, (_, i) => `tag=t${i}`).join("&")).tags.length,
+    10,
+  );
 });
 
 test("library search state ignores invalid identifiers and views", () => {

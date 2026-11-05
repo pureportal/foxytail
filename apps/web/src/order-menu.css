@@ -1,0 +1,105 @@
+.order-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--pill);
+  background: var(--field);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.order-menu-trigger:hover,
+.order-menu-trigger[aria-expanded="true"] {
+  background: var(--field-hover);
+  border-color: var(--accent-border);
+}
+.order-menu-trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.order-menu-trigger > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-menu-trigger > .app-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+.order-menu {
+  position: fixed;
+  z-index: 1200;
+  box-sizing: border-box;
+  width: min(17.5rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 48px #0006;
+}
+.order-menu-heading {
+  padding: 0.55rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.order-menu > button {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.order-menu > button > span {
+  overflow-wrap: anywhere;
+}
+.order-menu > button > .app-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+.order-menu > button[data-divider] {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--hairline-strong);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.order-menu > button:hover,
+.order-menu > button:focus-visible {
+  outline: none;
+  background: var(--field-hover);
+}
+.order-menu > button[aria-checked="true"] {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.order-menu > button[aria-checked="true"] > .app-icon:last-child {
+  color: var(--color-accent);
+}
+.order-menu > button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}

@@ -2664,6 +2664,101 @@
         ]
       }
     },
+    "/api/v1/integrations/{id}/native-settings": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "native_downloader_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeDownloaderSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "native_downloader_update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeDownloaderUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/integrations/{id}/queue": {
       "get": {
         "tags": [
@@ -2687,6 +2782,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Downloads"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/integrations/{id}/submission-key": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "native_downloader_submission_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionKey"
                 }
               }
             }
@@ -4289,7 +4431,15 @@
             }
           },
           {
-            "name": "genre",
+            "name": "genres",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tags",
             "in": "query",
             "required": false,
             "schema": {
@@ -4598,6 +4748,139 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movies/{id}/metadata-links": {
+      "get": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "movie_metadata_links",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovieMetadataLinks"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "movie_metadata_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieMetadataLinkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "movie_metadata_automatic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -9303,7 +9586,15 @@
             }
           },
           {
-            "name": "genre",
+            "name": "genres",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tags",
             "in": "query",
             "required": false,
             "schema": {
@@ -11967,6 +12258,31 @@
           {
             "type": "object",
             "required": [
+              "version",
+              "categories",
+              "provider"
+            ],
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "foxytail"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
               "provider"
             ],
             "properties": {
@@ -11974,6 +12290,20 @@
                 "type": "string",
                 "enum": [
                   "tmdb"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "provider"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "omdb"
                 ]
               }
             }
@@ -14189,6 +14519,7 @@
       "MovieFacets": {
         "type": "object",
         "required": [
+          "tags",
           "genres",
           "years",
           "unavailable",
@@ -14206,6 +14537,12 @@
             "items": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "unavailable": {
@@ -14248,6 +14585,47 @@
           }
         },
         "additionalProperties": false
+      },
+      "MovieMetadataLinkInput": {
+        "type": "object",
+        "properties": {
+          "imdb_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tmdb_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "MovieMetadataLinks": {
+        "type": "object",
+        "required": [
+          "manual"
+        ],
+        "properties": {
+          "imdb_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "tmdb_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "MoviePage": {
         "type": "object",
@@ -14408,7 +14786,13 @@
           "title",
           "year_desc",
           "year_asc",
-          "added"
+          "added",
+          "runtime_desc",
+          "runtime_asc",
+          "rating_tmdb",
+          "rating_imdb",
+          "rating_rotten_tomatoes",
+          "rating_metacritic"
         ]
       },
       "MovieVersion": {
@@ -15220,6 +15604,103 @@
             "type": "string"
           }
         }
+      },
+      "NativeDownloaderSettings": {
+        "type": "object",
+        "required": [
+          "host",
+          "port",
+          "username",
+          "has_password",
+          "connections",
+          "tls",
+          "indexer_hosts",
+          "editable",
+          "vpn_required",
+          "vpn_connected"
+        ],
+        "properties": {
+          "connections": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "indexer_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          },
+          "vpn_connected": {
+            "type": "boolean"
+          },
+          "vpn_required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NativeDownloaderUpdate": {
+        "type": "object",
+        "required": [
+          "host",
+          "port",
+          "username",
+          "connections",
+          "tls",
+          "indexer_hosts"
+        ],
+        "properties": {
+          "connections": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "host": {
+            "type": "string"
+          },
+          "indexer_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "NavigateInput": {
         "type": "object",
@@ -18483,7 +18964,15 @@
         "type": "string",
         "enum": [
           "title",
-          "added"
+          "added",
+          "year_desc",
+          "year_asc",
+          "runtime_desc",
+          "runtime_asc",
+          "rating_tmdb",
+          "rating_imdb",
+          "rating_rotten_tomatoes",
+          "rating_metacritic"
         ]
       },
       "ServerCapabilities": {
@@ -18681,6 +19170,17 @@
           },
           "settings": {
             "$ref": "#/components/schemas/BalanceSettings"
+          }
+        }
+      },
+      "SubmissionKey": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
           }
         }
       },
@@ -18909,6 +19409,7 @@
       "TelevisionFacets": {
         "type": "object",
         "required": [
+          "tags",
           "genres",
           "kinds",
           "unavailable",
@@ -18932,6 +19433,12 @@
             "items": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "unavailable": {
@@ -19348,6 +19855,13 @@
             "format": "double",
             "default": null
           },
+          "ratings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleRating"
+            },
+            "default": []
+          },
           "release_date": {
             "type": [
               "string",
@@ -19408,6 +19922,36 @@
             ],
             "format": "int32",
             "default": null,
+            "minimum": 0
+          }
+        }
+      },
+      "TitleRating": {
+        "type": "object",
+        "required": [
+          "source",
+          "value",
+          "scale"
+        ],
+        "properties": {
+          "scale": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "votes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
             "minimum": 0
           }
         }

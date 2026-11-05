@@ -39,7 +39,14 @@ for (const width of [1440, 768, 390, 320]) {
       });
       await openScreen(page, screen);
       await expect(button).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("heading", { name: screen, exact: true }).first()).toBeVisible();
+      await expect(
+        page
+          .getByRole("heading", { name: screen === "Series" ? "TV & Anime" : screen, exact: true })
+          .first(),
+      ).toBeVisible();
+      if (screen === "Series") {
+        await expect(page.getByRole("combobox", { name: "Type", exact: true })).toHaveCount(0);
+      }
       await fitsViewport(page);
       if (["Movies", "Music", "Settings"].includes(screen)) {
         await page.screenshot({

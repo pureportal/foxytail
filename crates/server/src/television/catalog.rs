@@ -21,6 +21,14 @@ pub enum SeriesSort {
     #[default]
     Title,
     Added,
+    YearDesc,
+    YearAsc,
+    RuntimeDesc,
+    RuntimeAsc,
+    RatingTmdb,
+    RatingImdb,
+    RatingRottenTomatoes,
+    RatingMetacritic,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in=Query)]
@@ -31,7 +39,12 @@ pub struct SeriesQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
     pub sort: Option<SeriesSort>,
-    pub genre: Option<String>,
+    #[serde(default, deserialize_with = "catalog::filters::selection")]
+    #[param(value_type = String)]
+    pub genres: Vec<String>,
+    #[serde(default, deserialize_with = "catalog::filters::selection")]
+    #[param(value_type = String)]
+    pub tags: Vec<String>,
     pub kind: Option<String>,
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
@@ -95,15 +108,48 @@ fn series_metadata() -> String {
 }
 impl SeriesSort {
     fn keys(self) -> (String, &'static str) {
-        match self {
-            Self::Title => ("0::float8".into(), "s.sort_title"),
-            Self::Added => (
-                format!(
-                    "(-extract(epoch FROM coalesce((SELECT max(i.created_at) FROM items i WHERE i.id IN {SERIES_ITEMS}),'epoch')))::float8"
-                ),
-                "''::text",
+        let number = match self {
+            Self::Title => "0::float8".into(),
+            Self::Added => format!(
+                "(-extract(epoch FROM coalesce((SELECT max(i.created_at) FROM items i WHERE i.id IN {SERIES_ITEMS}),'epoch')))::float8"
             ),
-        }
+            Self::YearDesc | Self::YearAsc => {
+                let direction = if matches!(self, Self::YearDesc) {
+                    "-"
+                } else {
+                    ""
+                };
+                format!(
+                    "coalesce({direction}(SELECT substring(d.details->>'release_date' FROM '^[0-9]{{4}}')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),'Infinity'::float8)"
+                )
+            }
+            Self::RuntimeDesc | Self::RuntimeAsc => {
+                let direction = if matches!(self, Self::RuntimeDesc) {
+                    "-"
+                } else {
+                    ""
+                };
+                format!(
+                    "coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),(SELECT avg(nullif(f.duration,0))/60 FROM media_files f WHERE f.item_id IN {SERIES_ITEMS}))),'Infinity'::float8)"
+                )
+            }
+            Self::RatingTmdb
+            | Self::RatingImdb
+            | Self::RatingRottenTomatoes
+            | Self::RatingMetacritic => {
+                let source = match self {
+                    Self::RatingTmdb => "tmdb",
+                    Self::RatingImdb => "imdb",
+                    Self::RatingRottenTomatoes => "rotten_tomatoes",
+                    Self::RatingMetacritic => "metacritic",
+                    _ => unreachable!(),
+                };
+                let score =
+                    crate::metadata::ratings::score_sql("tv", "s.external_ids", "s.id", source);
+                format!("coalesce(-({score}),'Infinity'::float8)")
+            }
+        };
+        (number, "s.sort_title")
     }
 }
 fn series_value() -> String {
@@ -234,7 +280,7 @@ pub async fn series(
 ) -> ApiResult<Json<TelevisionSeriesPage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
-    catalog::filters::validate(&input.query, input.genre.as_deref(), input.resolution)?;
+    catalog::filters::validate(&input.query, input.resolution)?;
     if input
         .kind
         .as_deref()
@@ -248,7 +294,12 @@ pub async fn series(
     let filter = format!(
         "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION}",
         series_filter(),
-        catalog::filters::contains("s.title", "$4"),
+        catalog::filters::title_condition(
+            "s.title",
+            &crate::metadata::details::keywords_sql("tv", "s.external_ids"),
+            "$4",
+            "$11"
+        ),
         catalog::filters::genre_condition(&series_metadata(), "$6"),
         catalog::filters::status_condition("$8", STARTED, &finished),
     );
@@ -256,7 +307,7 @@ pub async fn series(
     let status = input.status.map(|status| status.value());
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$11"
+            "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$12"
         );
         Some(
             sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
@@ -265,11 +316,12 @@ pub async fn series(
                 .bind(identity.unlocked)
                 .bind(&input.query)
                 .bind(input.library_id)
-                .bind(&input.genre)
+                .bind(&input.genres)
                 .bind(&input.kind)
                 .bind(status)
                 .bind(input.available)
                 .bind(input.resolution)
+                .bind(&input.tags)
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -279,7 +331,7 @@ pub async fn series(
         None
     };
     let sql = format!(
-        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($13::uuid IS NULL OR ({number},{text},s.id)>($11::float8,$12::text,$13::uuid)) ORDER BY {number},{text},s.id LIMIT $14",
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($14::uuid IS NULL OR ({number},{text},s.id)>($12::float8,$13::text,$14::uuid)) ORDER BY {number},{text},s.id LIMIT $15",
         series_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -288,11 +340,12 @@ pub async fn series(
         .bind(identity.unlocked)
         .bind(&input.query)
         .bind(input.library_id)
-        .bind(&input.genre)
+        .bind(&input.genres)
         .bind(&input.kind)
         .bind(status)
         .bind(input.available)
         .bind(input.resolution)
+        .bind(&input.tags)
         .bind(anchor.as_ref().map(|a| a.0))
         .bind(anchor.as_ref().map(|a| &a.1))
         .bind(anchor.as_ref().map(|a| a.2))
@@ -317,6 +370,12 @@ pub async fn facets(
         "{} AND ($4::uuid IS NULL OR s.library_id=$4)",
         series_filter()
     );
+    let tags: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT tag FROM tv_series s JOIN libraries l ON l.id=s.library_id CROSS JOIN LATERAL jsonb_array_elements_text(coalesce({},'[]')) AS t(tag) WHERE {scope} ORDER BY tag LIMIT 2000",
+        crate::metadata::details::keywords_sql("tv", "s.external_ids")
+    )))
+    .bind(identity.admin).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
+    .fetch_all(&state.db).await?;
     let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT genre FROM tv_series s JOIN libraries l ON l.id=s.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
         catalog::filters::genre_values(&series_metadata())
@@ -355,6 +414,7 @@ pub async fn facets(
     .fetch_all(&state.db)
     .await?;
     Ok(Json(TelevisionFacets {
+        tags,
         genres,
         kinds,
         unavailable,

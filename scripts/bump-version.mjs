@@ -30,10 +30,11 @@ const jsonFiles = [
 const crateFiles = [
   "crates/server/Cargo.toml",
   "crates/discovery/Cargo.toml",
+  "crates/downloader/Cargo.toml",
   "apps/windows/src-tauri/Cargo.toml",
 ];
 const lockFiles = {
-  "Cargo.lock": ["media-server", "foxytail-discovery"],
+  "Cargo.lock": ["media-server", "foxytail-discovery", "foxytail-downloader"],
   "apps/windows/src-tauri/Cargo.lock": ["foxytail-windows", "foxytail-discovery"],
 };
 

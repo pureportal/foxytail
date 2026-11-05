@@ -104,7 +104,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await releaseDialog.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Library", exact: true }).click();
     await openScreen(page, "Requests");
-    await expect(row.getByText("Sending to SABnzbd", { exact: true })).toBeVisible();
+    await expect(row.getByText("Sending to downloader", { exact: true })).toBeVisible();
     await row.getByRole("button", { name: "Find releases", exact: true }).click();
     await review.getByRole("button", { name: "Cancel submission", exact: true }).click();
     await expect

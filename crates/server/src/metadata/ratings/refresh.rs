@@ -1,0 +1,161 @@
+use super::{TitleRating, decode, imdb_sql, valid_imdb};
+use crate::{
+    AppState,
+    error::{ApiError, ApiResult},
+    integrations::{self, Integration},
+    metadata::{adapters, providers::Reference, transport},
+};
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use std::time::Duration;
+use uuid::Uuid;
+
+pub(super) async fn integration(
+    state: &AppState,
+    kind: &str,
+) -> Result<Option<Integration>, sqlx::Error> {
+    sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE kind=$1 AND enabled ORDER BY name,id LIMIT 1")
+        .bind(kind).fetch_optional(&state.db).await
+}
+
+pub(super) async fn fetch(
+    state: &AppState,
+    integration: &Integration,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Option<Vec<TitleRating>>> {
+    transport::wait_for_slot(state, integration).await?;
+    let (client, url) = integrations::client(&integration.base_url, false)
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
+    let provider = adapters::resolve("omdb").unwrap();
+    let credential = adapters::credential(state, integration, provider)?;
+    let request = provider.fetch(
+        adapters::RequestContext {
+            client: &client,
+            url,
+            credential: &credential,
+            options: &integration.options,
+        },
+        &Reference {
+            entity: entity.into(),
+            id: id.into(),
+            locale: "en".into(),
+        },
+    )?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
+    transport::check_response(state, integration, &response).await?;
+    let value = integrations::response_json(response)
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "invalid_provider_response"))?;
+    if value["Response"] == "False" {
+        return match value["Error"].as_str() {
+            Some("Movie not found!" | "Series not found!") => Ok(None),
+            Some("Invalid API key!" | "No API key provided.") => Err(ApiError(
+                StatusCode::BAD_GATEWAY,
+                "provider_credentials_rejected",
+            )),
+            Some("Request limit reached!") => Err(ApiError(
+                StatusCode::TOO_MANY_REQUESTS,
+                "provider_rate_limited",
+            )),
+            _ => Err(ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable")),
+        };
+    }
+    if value["Response"] != "True"
+        || value["imdbID"] != id
+        || value["Type"] != if entity == "movie" { "movie" } else { "series" }
+    {
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "invalid_provider_response",
+        ));
+    }
+    transport::success(state, integration).await?;
+    Ok(Some(decode(&value)))
+}
+
+pub(super) async fn store(
+    state: &AppState,
+    entity: &str,
+    id: &str,
+    ratings: &[TitleRating],
+) -> ApiResult<()> {
+    sqlx::query("INSERT INTO title_ratings(entity,imdb_id,ratings) VALUES($1,$2,$3) ON CONFLICT(entity,imdb_id) DO UPDATE SET ratings=excluded.ratings,fetched_at=now()")
+        .bind(entity).bind(id).bind(json!(ratings)).execute(&state.db).await?;
+    Ok(())
+}
+
+pub(crate) async fn refresh_library(
+    state: &AppState,
+    library: Uuid,
+) -> anyhow::Result<Option<Duration>> {
+    let Some(omdb) = integration(state, "omdb").await? else {
+        return Ok(None);
+    };
+    let tmdb = integration(state, "tmdb").await?;
+    let movie_imdb = imdb_sql("movie", "t.external_ids", "t.id");
+    let series_imdb = imdb_sql("tv", "t.external_ids", "t.id");
+    let sql = format!("SELECT t.entity,t.external_ids,CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END AS imdb_id FROM (
+        SELECT 'movie' AS entity,w.id,w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.library_id=$1 AND NOT l.protected AND l.available
+        UNION ALL SELECT 'tv',s.id,s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.library_id=$1 AND NOT l.protected AND l.available
+    ) t WHERE
+    (CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END ~ '^tt[0-9]{{7,10}}$' AND NOT EXISTS(SELECT 1 FROM title_ratings r WHERE r.entity=t.entity AND r.imdb_id=CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END AND r.fetched_at>now()-interval '30 days'))
+    OR ($2 AND CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END IS NULL AND t.external_ids->('tmdb:' || t.entity)->>'id' ~ '^[1-9][0-9]{{0,9}}$' AND NOT EXISTS(SELECT 1 FROM title_imdb_ids x WHERE x.entity=t.entity AND x.tmdb_id=t.external_ids->('tmdb:' || t.entity)->>'id' AND x.fetched_at>now()-interval '30 days'))
+    ORDER BY t.entity,t.id LIMIT 25");
+    let pending: Vec<(String, Value, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(library)
+        .bind(tmdb.is_some())
+        .fetch_all(&state.db)
+        .await?;
+    for (entity, ids, imdb) in &pending {
+        let result: ApiResult<()> = async {
+            let mut imdb = imdb.clone();
+            if imdb.is_none()
+                && let (Some(tmdb),Some(id)) = (&tmdb,ids[format!("tmdb:{entity}")]["id"].as_str()) {
+                    let value = match crate::metadata::discover::tmdb_get(state,tmdb,&format!("/3/{entity}/{id}/external_ids"),&[]).await {
+                        Ok(value) => value,
+                        Err(ApiError(_, "provider_entity_unavailable")) => Value::Null,
+                        Err(error) => return Err(error),
+                    };
+                    imdb = value["imdb_id"].as_str().filter(|id|valid_imdb(id)).map(str::to_owned);
+                    sqlx::query("INSERT INTO title_imdb_ids(entity,tmdb_id,imdb_id) VALUES($1,$2,$3) ON CONFLICT(entity,tmdb_id) DO UPDATE SET imdb_id=excluded.imdb_id,fetched_at=now()")
+                        .bind(entity).bind(id).bind(&imdb).execute(&state.db).await?;
+            }
+            if let Some(id) = imdb.filter(|id|valid_imdb(id)) {
+                let ratings = fetch(state,&omdb,entity,&id).await?.unwrap_or_default();
+                store(state,entity,&id,&ratings).await?;
+            }
+            Ok(())
+        }.await;
+        match result {
+            Ok(()) => {}
+            Err(ApiError(_, "provider_rate_limited" | "provider_cooling_down")) => {
+                return Ok(Some(Duration::from_secs(60)));
+            }
+            Err(error) => anyhow::bail!(error.1),
+        }
+    }
+    Ok((pending.len() == 25).then_some(Duration::from_secs(1)))
+}
+
+pub(crate) async fn enqueue_libraries(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> ApiResult<()> {
+    let libraries: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM libraries WHERE NOT protected")
+        .fetch_all(&mut **tx)
+        .await?;
+    for library in libraries {
+        crate::jobs::enqueue_in(
+            tx,
+            "title_details",
+            json!({"library_id":library}),
+            format!("title-details:{library}"),
+        )
+        .await?;
+    }
+    Ok(())
+}

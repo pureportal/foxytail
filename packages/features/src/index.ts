@@ -104,4 +104,4 @@ export { DeviceInvitations } from "./device-invitations.ts";
 export { MusicMetadata, musicMetadataFields } from "./music-metadata.ts";
 export * from "./library-folders.ts";
 export * from "./storage-balance.ts";
-export { integrationUrl } from "./integration-address.ts";
+export { integrationUrl, isDownloader } from "./integration-address.ts";

@@ -121,15 +121,20 @@ export function ManageLibrariesButton({
   kinds,
   library,
   management,
+  actions = [],
 }: {
   api: Api;
   kinds?: readonly string[];
   library?: string;
   management: LibraryManagement;
+  actions?: MenuAction[];
 }) {
   const libraries = useLibraries(api, kinds);
   const scoped = library ? libraries.filter((entry) => entry.id === library) : libraries;
-  const context = useContextMenu("Manage libraries", () => libraryActions(api, scoped, management));
+  const context = useContextMenu("Manage libraries", () => [
+    ...actions,
+    ...libraryActions(api, scoped, management),
+  ]);
   if (!management.admin) return null;
   return (
     <>

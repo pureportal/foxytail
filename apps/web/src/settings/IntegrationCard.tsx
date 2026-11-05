@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
@@ -6,7 +7,9 @@ import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 
 function connectedLabel(diagnostic: IntegrationDiagnostic) {
-  return diagnostic.provider === "sabnzbd" ? `Connected · ${diagnostic.version}` : "Connected";
+  return diagnostic.provider === "sabnzbd" || diagnostic.provider === "foxytail"
+    ? `Connected · ${diagnostic.version}`
+    : "Connected";
 }
 
 export function IntegrationCard({
@@ -58,7 +61,7 @@ export function IntegrationCard({
   const toggle = async (enabled: boolean) => {
     if (
       !enabled &&
-      integration.kind === "sabnzbd" &&
+      isDownloader(integration.kind) &&
       !(await confirm("Downloads already submitted will continue.", "Disable integration"))
     )
       return;

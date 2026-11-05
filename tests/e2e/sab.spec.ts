@@ -63,7 +63,7 @@ test("real SABnzbd submission, controls, and protected download isolation", asyn
     await integrationForm
       .getByLabel("API key", { exact: true })
       .fill(process.env.SAB_TEST_API_KEY!);
-    await integrationForm.getByRole("button", { name: "Connect SABnzbd", exact: true }).click();
+    await integrationForm.getByRole("button", { name: "Connect downloader", exact: true }).click();
     const integrationRow = page.locator("li").filter({ hasText: "Verification SABnzbd" });
     await expect(integrationRow).toBeVisible();
     const configured = await (await page.request.get("/api/v1/integrations")).json();

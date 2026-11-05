@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { ImportReview } from "./ImportReview";
 import { useConfirm } from "./Confirmation";
@@ -70,7 +71,7 @@ export function Downloads({
           catalog_libraries(api),
         ]);
         if (!active) return;
-        const enabled = services.filter((service) => service.enabled && service.kind === "sabnzbd");
+        const enabled = services.filter((service) => service.enabled && isDownloader(service.kind));
         setIntegrations(enabled);
         setRequests(requests);
         setLibraries(libraries.filter((library) => library.managed));
@@ -389,7 +390,7 @@ export function Downloads({
           <h2>No download service</h2>
           <button className="primary button-with-icon" onClick={configure}>
             <Icon name="plus" />
-            Connect SABnzbd
+            Connect downloader
           </button>
         </div>
       ) : (

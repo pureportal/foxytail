@@ -15,7 +15,7 @@ import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
 import { PlaybackCacheSettings } from "./PlaybackCache";
 import { ProfileSettings } from "./Profiles";
-import { SabnzbdSettings } from "./Sabnzbd";
+import { DownloaderSettings } from "./Downloaders";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
 import type { SettingsPageName } from "./pages";
@@ -97,8 +97,8 @@ export function SettingsPanel({
       return <StorageSettings api={api} run={run} refreshLibraries={refresh} />;
     case "Metadata":
       return <MetadataSettings api={api} run={run} />;
-    case "SABnzbd":
-      return <SabnzbdSettings api={api} run={run} />;
+    case "Downloaders":
+      return <DownloaderSettings api={api} run={run} />;
     case "Indexers":
       return <IndexerSettings api={api} run={run} />;
     case "Requests":

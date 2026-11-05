@@ -1,5 +1,6 @@
 @import "tailwindcss";
 :root {
+  scrollbar-gutter: stable;
   --font-sans:
     "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
     BlinkMacSystemFont, sans-serif;

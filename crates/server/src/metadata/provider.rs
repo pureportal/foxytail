@@ -30,7 +30,7 @@ pub async fn credits(
 ) -> ApiResult<Json<Vec<Manifest>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let query = format!(
-        "SELECT kind FROM integrations WHERE enabled UNION SELECT payload->'provenance'->>'provider' FROM metadata_sources WHERE source='provider' AND payload->'provenance'->>'provider' IS NOT NULL UNION SELECT a.credit->>'provider' FROM artwork_links a JOIN libraries l ON l.id=a.library_id WHERE a.credit IS NOT NULL AND NOT l.protected AND {}",
+        "SELECT kind FROM integrations WHERE enabled UNION SELECT 'omdb' WHERE EXISTS(SELECT 1 FROM title_ratings) UNION SELECT payload->'provenance'->>'provider' FROM metadata_sources WHERE source='provider' AND payload->'provenance'->>'provider' IS NOT NULL UNION SELECT a.credit->>'provider' FROM artwork_links a JOIN libraries l ON l.id=a.library_id WHERE a.credit IS NOT NULL AND NOT l.protected AND {}",
         crate::catalog::ACCESS
     );
     let providers: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))

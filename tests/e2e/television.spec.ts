@@ -261,8 +261,10 @@ test("series seasons combined episodes next-up matching and actual playback", as
     await catalog.getByRole("combobox", { name: "Order", exact: true }).selectOption("absolute");
     await expect(catalog.locator("ol > li")).toHaveCount(4);
     await catalog.getByRole("button", { name: "Back to series", exact: true }).click();
-    await catalog.getByRole("button", { name: /^Unmatched files/ }).click();
-    await catalog.getByRole("button", { name: "Match", exact: true }).click();
+    await catalog.getByRole("button", { name: "Manage", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Unmatched files", exact: true }).click();
+    const reviews = page.getByRole("dialog", { name: "Unmatched files", exact: true });
+    await reviews.getByRole("button", { name: "Match", exact: true }).click();
     const match = catalog.getByRole("form", { name: "Match file" });
     const list = await (
       await page.request.get(`/api/v1/television/series?library_id=${library.id}`)
@@ -273,6 +275,8 @@ test("series seasons combined episodes next-up matching and actual playback", as
     await match.getByLabel("Absolute episodes", { exact: true }).fill("6,7");
     await match.getByRole("button", { name: "Save match", exact: true }).click();
     await expect(match).toHaveCount(0);
+    await reviews.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(reviews).toHaveCount(0);
     await catalog.getByRole("button", { name: "Synthetic Series", exact: true }).click();
     await expect(catalog.getByRole("combobox", { name: "Order", exact: true })).toHaveValue(
       "absolute",

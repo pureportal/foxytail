@@ -127,8 +127,14 @@ export async function layoutFixture(
       reserved_bytes: 0,
       free_bytes: 64 * 1024 ** 3,
     },
-    "/movies/facets": { genres: [], years: [], unavailable: false },
-    "/television/series/facets": { genres: [], kinds: ["series"], unavailable: false },
+    "/movies/facets": { genres: [], tags: [], years: [], resolutions: [], unavailable: false },
+    "/television/series/facets": {
+      genres: [],
+      tags: [],
+      kinds: ["series"],
+      resolutions: [],
+      unavailable: false,
+    },
     "/television/reviews": emptyPage,
     "/television/series": {
       items: [

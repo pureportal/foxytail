@@ -120,11 +120,9 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
     await integrationForm
       .getByLabel("API key", { exact: true })
       .fill(process.env.SAB_DOWNLOAD_TEST_API_KEY!);
-    await integrationForm
-      .getByLabel("SABnzbd completed folder", { exact: true })
-      .fill("/downloads");
+    await integrationForm.getByLabel("Completed folder", { exact: true }).fill("/downloads");
     await integrationForm.getByLabel("Same folder on this server", { exact: true }).fill(incoming);
-    await integrationForm.getByRole("button", { name: "Connect SABnzbd", exact: true }).click();
+    await integrationForm.getByRole("button", { name: "Connect downloader", exact: true }).click();
     await expect(
       page.locator("li").filter({ hasText: "NNTP download verification" }),
     ).toBeVisible();
@@ -462,7 +460,7 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
       await page.getByRole("button", { name: "Close player", exact: true }).click();
     }
     await openScreen(page, "Settings");
-    await openSettingsPage(page, "SABnzbd");
+    await openSettingsPage(page, "Downloaders");
     const integrationRow = page.locator("li").filter({ hasText: "NNTP download verification" });
     const enabled = integrationRow.getByRole("switch", { name: "Enabled", exact: true });
     await enabled.click();

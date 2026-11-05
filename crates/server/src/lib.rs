@@ -236,6 +236,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/movies/reviews",get(movies::matching::reviews))
         .route("/api/v1/movies/items/{id}/match",put(movies::matching::assign))
         .route("/api/v1/movies/{id}",get(movies::catalog::detail))
+        .route("/api/v1/movies/{id}/metadata-links",get(metadata::ratings::links::inspect).put(metadata::ratings::links::update).delete(metadata::ratings::links::automatic))
         .route("/api/v1/movies/{id}/versions",get(movies::catalog::versions))
         .route("/api/v1/movies/{id}/edition",put(movies::catalog::select_edition))
         .route("/api/v1/movies/{id}/playback",post(movies::playback::resolve))
@@ -264,6 +265,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
         .route("/api/v1/integrations/{id}/downloads/{nzo_id}/import-review",get(acquisition_import::review::inspect))
         .route("/api/v1/integrations/{id}/queue",get(integrations::downloads::queue))
+        .route("/api/v1/integrations/{id}/native-settings",get(integrations::native::settings).put(integrations::native::update))
+        .route("/api/v1/integrations/{id}/submission-key",get(integrations::native::submission_key))
         .route("/api/v1/integrations/{id}/action",post(integrations::downloads::action))
         .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
         .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
@@ -326,5 +329,6 @@ pub fn router(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
+        .merge(integrations::gateway::router())
         .with_state(state)
 }

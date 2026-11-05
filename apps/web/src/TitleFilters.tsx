@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { resolutionLabel } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { SearchField } from "./SearchField";
+import { OrderMenu } from "./OrderMenu";
 import "./title-filters.css";
 
 export function TitleFilters({
@@ -15,6 +16,7 @@ export function TitleFilters({
   active,
   onClear,
   actions,
+  selections,
   children,
 }: {
   label: string;
@@ -27,6 +29,7 @@ export function TitleFilters({
   active: number;
   onClear: () => void;
   actions?: ReactNode;
+  selections?: { kind: "tag" | "genre"; value: string; onRemove: () => void }[];
   children: ReactNode;
 }) {
   const panel = useId();
@@ -85,22 +88,7 @@ export function TitleFilters({
         </div>
         <div id={panel} className="title-filters-panel" data-open={open || undefined}>
           {children}
-          {sort && (
-            <label className="title-filter title-sort">
-              <Icon name="sort" />
-              <select
-                aria-label="Sort"
-                value={sort.value}
-                onChange={(event) => sort.onChange(event.target.value)}
-              >
-                {Object.entries(sort.options).map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {sort && <OrderMenu {...sort} />}
           {active > 0 && (
             <button type="button" className="title-filters-clear" onClick={onClear}>
               <Icon name="close" />
@@ -109,6 +97,30 @@ export function TitleFilters({
           )}
         </div>
       </div>
+      {selections && selections.length > 0 && (
+        <div className="title-filter-selections" role="group" aria-label="Selected filters">
+          {selections.map((selection) => (
+            <button
+              key={`${selection.kind}:${selection.value}`}
+              type="button"
+              className="title-filter-chip"
+              aria-label={`Remove ${selection.kind} ${selection.value}`}
+              onClick={(event) => {
+                const next =
+                  event.currentTarget.previousElementSibling ??
+                  event.currentTarget.nextElementSibling;
+                selection.onRemove();
+                if (next instanceof HTMLElement) next.focus();
+                else form.current?.querySelector("input")?.focus();
+              }}
+            >
+              <Icon name={selection.kind === "tag" ? "tag" : "movies"} />
+              <span>{selection.value}</span>
+              <Icon name="close" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -149,7 +149,7 @@ async fn persist(
     if active {
         return Err(ApiError(StatusCode::CONFLICT, "request_acquisition_active"));
     }
-    if integration.kind != "sabnzbd" {
+    if !crate::integrations::is_downloader(&integration.kind) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
     }
     integration.verify_configuration(tx).await?;

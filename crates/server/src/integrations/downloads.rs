@@ -33,8 +33,8 @@ pub struct Downloads {
 
 async fn sab_integration(state: &AppState, id: Uuid) -> ApiResult<Integration> {
     let integration = get(state, id).await?;
-    if integration.kind != "sabnzbd" {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "sabnzbd_required"));
+    if !crate::integrations::is_downloader(&integration.kind) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
     }
     Ok(integration)
 }

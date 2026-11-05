@@ -59,7 +59,7 @@ pub(crate) async fn configuration(
 ) -> ApiResult<()> {
     crate::integrations::submissions::validate_category(&target.category)?;
     self::target(connection, target.library_id, kind).await?;
-    let configured:bool=sqlx::query_scalar("SELECT kind='sabnzbd' AND enabled AND options ? 'download_path' FROM integrations WHERE id=$1 FOR SHARE")
+    let configured:bool=sqlx::query_scalar("SELECT kind IN ('foxytail','sabnzbd') AND enabled AND options ? 'download_path' FROM integrations WHERE id=$1 FOR SHARE")
         .bind(target.downloader_id).fetch_one(connection).await?;
     if !configured {
         return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));

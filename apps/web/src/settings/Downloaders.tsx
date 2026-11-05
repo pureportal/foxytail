@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { integrations_list, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
-import { integrationUrl } from "@foxytail/features";
+import { integrationUrl, isDownloader } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
+import { NativeDownloader } from "./NativeDownloader";
+import { DownloaderAccess } from "./DownloaderAccess";
 
 function folders(data: FormData) {
   if (!data.has("remote_root")) return undefined;
@@ -14,7 +16,7 @@ function folders(data: FormData) {
   return remote || local ? { remote_root: remote, local_root: local } : null;
 }
 
-function SabnzbdForm({
+function DownloaderForm({
   api,
   integration,
   refresh,
@@ -26,15 +28,18 @@ function SabnzbdForm({
   onSaved?: () => void;
 }) {
   const advanced = useAdvanced();
+  const [kind, setKind] = useState(integration?.kind ?? "foxytail");
   const showFolders = advanced || integration?.can_import === false;
   return (
     <ActionForm
-      label={integration ? "Save SABnzbd" : "Connect SABnzbd"}
+      label={integration ? "Save downloader" : "Connect downloader"}
       success={integration ? "Saved." : "Connected."}
       onSaved={onSaved}
       action={async (data) => {
-        const name = String(data.get("name") ?? integration?.name ?? "SABnzbd");
-        const base_url = integrationUrl(String(data.get("url") ?? ""), "sabnzbd");
+        const name = String(
+          data.get("name") ?? integration?.name ?? (kind === "foxytail" ? "Foxytail" : "SABnzbd"),
+        );
+        const base_url = integrationUrl(String(data.get("url") ?? ""), kind);
         const secret = String(data.get("secret") ?? "");
         const download_path = folders(data);
         const options = download_path === undefined ? {} : { download_path };
@@ -47,7 +52,7 @@ function SabnzbdForm({
           });
         else
           await api.request("/api/v1/integrations", "POST", {
-            kind: "sabnzbd",
+            kind,
             name,
             base_url,
             secret,
@@ -56,6 +61,19 @@ function SabnzbdForm({
         await refresh();
       }}
     >
+      {!integration && (
+        <label>
+          Downloader
+          <select
+            aria-label="Downloader"
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
+          >
+            <option value="foxytail">Foxytail</option>
+            <option value="sabnzbd">SABnzbd</option>
+          </select>
+        </label>
+      )}
       <label>
         Address
         <input
@@ -65,7 +83,7 @@ function SabnzbdForm({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          placeholder="http://192.168.1.10:8080"
+          placeholder="http://192.168.1.10:43996"
           defaultValue={integration?.base_url}
         />
       </label>
@@ -87,14 +105,14 @@ function SabnzbdForm({
             name="name"
             required
             maxLength={80}
-            defaultValue={integration?.name ?? "SABnzbd"}
+            defaultValue={integration?.name ?? (kind === "foxytail" ? "Foxytail" : "SABnzbd")}
           />
         </label>
       )}
       {showFolders && (
         <>
           <label>
-            SABnzbd completed folder
+            Completed folder
             <input
               name="remote_root"
               maxLength={4096}
@@ -161,7 +179,7 @@ function CategoryField({
           });
         }}
       >
-        <option value="">SABnzbd default</option>
+        <option value="">Downloader default</option>
         {choices.map((category) => (
           <option key={category} value={category}>
             {category}
@@ -172,7 +190,7 @@ function CategoryField({
   );
 }
 
-export function SabnzbdSettings({
+export function DownloaderSettings({
   api,
   run,
 }: {
@@ -183,7 +201,7 @@ export function SabnzbdSettings({
   const [services, setServices] = useState<Integration[] | null>(null);
   const refresh = useCallback(async () => {
     const integrations = await integrations_list(api);
-    setServices(integrations.filter((integration) => integration.kind === "sabnzbd"));
+    setServices(integrations.filter((integration) => isDownloader(integration.kind)));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -194,14 +212,14 @@ export function SabnzbdSettings({
       aria-busy={!services}
     >
       <div className="section-heading">
-        <h2 className="settings-page-title">SABnzbd</h2>
+        <h2 className="settings-page-title">Downloaders</h2>
         {advanced && Boolean(services?.length) && (
-          <ActionDialog label="Add SABnzbd" icon="plus">
-            {(close) => <SabnzbdForm api={api} refresh={refresh} onSaved={close} />}
+          <ActionDialog label="Add downloader" icon="plus">
+            {(close) => <DownloaderForm api={api} refresh={refresh} onSaved={close} />}
           </ActionDialog>
         )}
       </div>
-      {services?.length === 0 && <SabnzbdForm api={api} refresh={refresh} />}
+      {services?.length === 0 && <DownloaderForm api={api} refresh={refresh} />}
       {Boolean(services?.length) && (
         <ul className="integration-list">
           {services!.map((integration) => (
@@ -216,7 +234,7 @@ export function SabnzbdSettings({
               actions={
                 <ActionDialog label="Edit" icon="edit" title={`Edit ${integration.name}`}>
                   {(close) => (
-                    <SabnzbdForm
+                    <DownloaderForm
                       api={api}
                       integration={integration}
                       refresh={refresh}
@@ -228,6 +246,23 @@ export function SabnzbdSettings({
             >
               {(diagnostic) => (
                 <>
+                  {integration.kind === "foxytail" && (
+                    <div className="actions">
+                      <ActionDialog label="Usenet server" icon="server">
+                        {(close) => (
+                          <NativeDownloader
+                            api={api}
+                            id={integration.id}
+                            run={run}
+                            onSaved={close}
+                          />
+                        )}
+                      </ActionDialog>
+                      <ActionDialog label="Indexer access" icon="key">
+                        {() => <DownloaderAccess api={api} id={integration.id} run={run} />}
+                      </ActionDialog>
+                    </div>
+                  )}
                   {!integration.can_import && (
                     <p className="warning-text">
                       Completed downloads are not reachable from this server. Edit the folders.
@@ -237,14 +272,19 @@ export function SabnzbdSettings({
                     <CategoryField
                       api={api}
                       integration={integration}
-                      categories={diagnostic?.provider === "sabnzbd" ? diagnostic.categories : []}
+                      categories={
+                        diagnostic &&
+                        (diagnostic.provider === "sabnzbd" || diagnostic.provider === "foxytail")
+                          ? diagnostic.categories
+                          : []
+                      }
                       run={run}
                       refresh={refresh}
                     />
                   </div>
                   {advanced && integration.download_path && (
                     <dl className="integration-facts">
-                      <dt>SABnzbd folder</dt>
+                      <dt>Downloader folder</dt>
                       <dd>{integration.download_path.remote_root}</dd>
                       <dt>On this server</dt>
                       <dd>{integration.download_path.local_root}</dd>

@@ -1,5 +1,6 @@
 mod anilist;
 mod musicbrainz;
+mod omdb;
 mod tmdb;
 
 #[cfg(test)]
@@ -55,7 +56,8 @@ pub(crate) trait Provider: Sync {
     fn healthy_response(&self, value: &Value) -> bool;
 }
 
-static PROVIDERS: [(&str, &dyn Provider); 3] = [
+static PROVIDERS: [(&str, &dyn Provider); 4] = [
+    ("omdb", &omdb::Omdb),
     ("tmdb", &tmdb::Tmdb),
     ("musicbrainz", &musicbrainz::MusicBrainz),
     ("anilist", &anilist::AniList),

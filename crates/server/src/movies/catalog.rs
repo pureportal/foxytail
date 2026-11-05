@@ -24,18 +24,37 @@ pub enum MovieSort {
     YearDesc,
     YearAsc,
     Added,
+    RuntimeDesc,
+    RuntimeAsc,
+    RatingTmdb,
+    RatingImdb,
+    RatingRottenTomatoes,
+    RatingMetacritic,
 }
 impl MovieSort {
-    fn keys(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Title => ("0::float8", "w.sort_title"),
-            Self::YearDesc => ("(-coalesce(w.year,0))::float8", "w.sort_title"),
-            Self::YearAsc => ("coalesce(w.year,10000)::float8", "w.sort_title"),
-            Self::Added => (
-                "(-extract(epoch FROM (SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)))::float8",
-                "''::text",
-            ),
-        }
+    fn keys(self) -> (String, &'static str) {
+        let number = match self {
+            Self::Title => "0::float8".into(),
+            Self::YearDesc => "coalesce(-w.year::float8,'Infinity'::float8)".into(),
+            Self::YearAsc => "coalesce(w.year::float8,'Infinity'::float8)".into(),
+            Self::Added => "(-extract(epoch FROM (SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)))::float8".into(),
+            Self::RuntimeDesc | Self::RuntimeAsc => {
+                let direction = if matches!(self, Self::RuntimeDesc) { "-" } else { "" };
+                format!("coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(nullif(f.duration,0))/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL))),'Infinity'::float8)")
+            }
+            Self::RatingTmdb | Self::RatingImdb | Self::RatingRottenTomatoes | Self::RatingMetacritic => {
+                let source = match self {
+                    Self::RatingTmdb => "tmdb",
+                    Self::RatingImdb => "imdb",
+                    Self::RatingRottenTomatoes => "rotten_tomatoes",
+                    Self::RatingMetacritic => "metacritic",
+                    _ => unreachable!(),
+                };
+                let score = crate::metadata::ratings::score_sql("movie", "w.external_ids", "w.id", source);
+                format!("coalesce(-({score}),'Infinity'::float8)")
+            }
+        };
+        (number, "w.sort_title")
     }
 }
 #[derive(Deserialize, utoipa::IntoParams)]
@@ -48,7 +67,12 @@ pub struct MovieQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
     pub sort: Option<MovieSort>,
-    pub genre: Option<String>,
+    #[serde(default, deserialize_with = "catalog::filters::selection")]
+    #[param(value_type = String)]
+    pub genres: Vec<String>,
+    #[serde(default, deserialize_with = "catalog::filters::selection")]
+    #[param(value_type = String)]
+    pub tags: Vec<String>,
     pub year_min: Option<i32>,
     pub year_max: Option<i32>,
     pub status: Option<catalog::filters::WatchStatus>,
@@ -104,7 +128,7 @@ pub(super) fn movie_value() -> String {
         catalog::filters::genre_values(&metadata())
     )
 }
-pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
+pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(
         "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND {PRESENT} AND w.id=$4",
         movie_value(),
@@ -128,7 +152,7 @@ pub async fn list(
 ) -> ApiResult<Json<MoviePage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
-    catalog::filters::validate(&input.query, input.genre.as_deref(), input.resolution)?;
+    catalog::filters::validate(&input.query, input.resolution)?;
     let year = |value: Option<i32>| value.is_none_or(|year| (1..=9999).contains(&year));
     if !year(input.year_min)
         || !year(input.year_max)
@@ -142,7 +166,12 @@ pub async fn list(
     let filter = format!(
         "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION}",
         catalog::ACCESS,
-        catalog::filters::contains("w.title", "$5"),
+        catalog::filters::title_condition(
+            "w.title",
+            &crate::metadata::details::keywords_sql("movie", "w.external_ids"),
+            "$5",
+            "$12"
+        ),
         catalog::filters::genre_condition(&metadata(), "$6"),
         catalog::filters::status_condition("$9", STARTED, WATCHED),
     );
@@ -150,7 +179,7 @@ pub async fn list(
     let status = input.status.map(|status| status.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$12"
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$13"
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -159,12 +188,13 @@ pub async fn list(
                 .bind(identity.unlocked)
                 .bind(input.library_id)
                 .bind(&input.query)
-                .bind(&input.genre)
+                .bind(&input.genres)
                 .bind(input.year_min)
                 .bind(input.year_max)
                 .bind(status)
                 .bind(input.available)
                 .bind(input.resolution)
+                .bind(&input.tags)
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -174,7 +204,7 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($14::uuid IS NULL OR ({number},{text},w.id)>($12::float8,$13::text,$14::uuid)) ORDER BY {number},{text},w.id LIMIT $15",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($15::uuid IS NULL OR ({number},{text},w.id)>($13::float8,$14::text,$15::uuid)) ORDER BY {number},{text},w.id LIMIT $16",
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -183,12 +213,13 @@ pub async fn list(
         .bind(identity.unlocked)
         .bind(input.library_id)
         .bind(&input.query)
-        .bind(&input.genre)
+        .bind(&input.genres)
         .bind(input.year_min)
         .bind(input.year_max)
         .bind(status)
         .bind(input.available)
         .bind(input.resolution)
+        .bind(&input.tags)
         .bind(anchor.as_ref().map(|row| row.0))
         .bind(anchor.as_ref().map(|row| &row.1))
         .bind(anchor.as_ref().map(|row| row.2))
@@ -213,6 +244,12 @@ pub async fn facets(
         "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4)",
         catalog::ACCESS
     );
+    let tags: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT tag FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL jsonb_array_elements_text(coalesce({},'[]')) AS t(tag) WHERE {scope} ORDER BY tag LIMIT 2000",
+        crate::metadata::details::keywords_sql("movie", "w.external_ids")
+    )))
+    .bind(identity.admin).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
+    .fetch_all(&state.db).await?;
     let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT genre FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
         catalog::filters::genre_values(&metadata())
@@ -251,6 +288,7 @@ pub async fn facets(
     .fetch_all(&state.db)
     .await?;
     Ok(Json(MovieFacets {
+        tags,
         genres,
         years,
         unavailable,

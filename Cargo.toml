@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/server", "crates/discovery"]
+members = ["crates/server", "crates/discovery", "crates/downloader"]
 exclude = ["vendor/sqlx-postgres"]
 resolver = "3"
 

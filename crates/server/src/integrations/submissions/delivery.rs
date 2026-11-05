@@ -87,7 +87,7 @@ async fn authorize(
     if !active {
         return Err(ApiError(StatusCode::CONFLICT, "submission_expired"));
     }
-    if integration.kind != "sabnzbd"
+    if !crate::integrations::is_downloader(&integration.kind)
         || integration.configuration_signature() != pending.configuration_signature
     {
         return Err(ApiError(

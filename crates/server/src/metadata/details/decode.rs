@@ -249,6 +249,7 @@ pub(super) fn decode(entity: &str, id: &str, value: &Value) -> Option<TitleDetai
         .filter(|minutes| *minutes <= 1000),
         certification: certification(value, movie),
         rating,
+        ratings: Vec::new(),
         votes,
         status: text(&value["status"], 50),
         original_title: text(

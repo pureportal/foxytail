@@ -32,7 +32,7 @@ pub(crate) async fn prepare(
     input: Input,
 ) -> ApiResult<Prepared> {
     let downloader = integrations::get(state, input.target.downloader_id).await?;
-    if downloader.kind != "sabnzbd"
+    if !crate::integrations::is_downloader(&downloader.kind)
         || downloader.configuration_signature() != input.downloader_signature
     {
         return Err(ApiError(

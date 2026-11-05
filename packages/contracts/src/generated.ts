@@ -671,6 +671,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/integrations/{id}/native-settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["native_downloader_settings"];
+    put: operations["native_downloader_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/integrations/{id}/queue": {
     parameters: {
       query?: never;
@@ -679,6 +695,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations["integrations_queue"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/integrations/{id}/submission-key": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["native_downloader_submission_key"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1194,6 +1226,22 @@ export interface paths {
     put: operations["movies_select_edition"];
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/movies/{id}/metadata-links": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["movie_metadata_links"];
+    put: operations["movie_metadata_link"];
+    post?: never;
+    delete: operations["movie_metadata_automatic"];
     options?: never;
     head?: never;
     patch?: never;
@@ -2848,7 +2896,15 @@ export interface components {
           version: string;
         }
       | {
+          categories: string[];
+          provider: "foxytail";
+          version: string;
+        }
+      | {
           provider: "tmdb";
+        }
+      | {
+          provider: "omdb";
         }
       | {
           provider: "musicbrainz";
@@ -3319,6 +3375,7 @@ export interface components {
     MovieFacets: {
       genres: string[];
       resolutions: number[];
+      tags: string[];
       unavailable: boolean;
       years: number[];
     };
@@ -3326,6 +3383,15 @@ export interface components {
       edition?: string | null;
       extra_type?: components["schemas"]["ExtraType"] | null;
       movie_id: string;
+    };
+    MovieMetadataLinkInput: {
+      imdb_id?: string | null;
+      tmdb_id?: string | null;
+    };
+    MovieMetadataLinks: {
+      imdb_id?: string | null;
+      manual: boolean;
+      tmdb_id?: string | null;
     };
     MoviePage: {
       items: components["schemas"]["Movie"][];
@@ -3359,7 +3425,17 @@ export interface components {
       items: components["schemas"]["MovieReview"][];
       next_cursor?: string | null;
     };
-    MovieSort: "title" | "year_desc" | "year_asc" | "added";
+    MovieSort:
+      | "title"
+      | "year_desc"
+      | "year_asc"
+      | "added"
+      | "runtime_desc"
+      | "runtime_asc"
+      | "rating_tmdb"
+      | "rating_imdb"
+      | "rating_rotten_tomatoes"
+      | "rating_metacritic";
     MovieVersion: {
       available: boolean;
       bitrate: number;
@@ -3526,6 +3602,27 @@ export interface components {
     NamingToken: {
       episodic: boolean;
       name: string;
+    };
+    NativeDownloaderSettings: {
+      connections: number;
+      editable: boolean;
+      has_password: boolean;
+      host: string;
+      indexer_hosts: string[];
+      port: number;
+      tls: boolean;
+      username: string;
+      vpn_connected: boolean;
+      vpn_required: boolean;
+    };
+    NativeDownloaderUpdate: {
+      connections: number;
+      host: string;
+      indexer_hosts: string[];
+      password?: string | null;
+      port: number;
+      tls: boolean;
+      username: string;
     };
     NavigateInput: {
       action: components["schemas"]["Navigation"];
@@ -4223,7 +4320,17 @@ export interface components {
       folder_id?: string | null;
       library_id: string;
     };
-    SeriesSort: "title" | "added";
+    SeriesSort:
+      | "title"
+      | "added"
+      | "year_desc"
+      | "year_asc"
+      | "runtime_desc"
+      | "runtime_asc"
+      | "rating_tmdb"
+      | "rating_imdb"
+      | "rating_rotten_tomatoes"
+      | "rating_metacritic";
     ServerCapabilities: {
       api_version: string;
       delivery: string[];
@@ -4266,6 +4373,9 @@ export interface components {
       next_run_at?: string | null;
       run?: components["schemas"]["BalanceRun"] | null;
       settings: components["schemas"]["BalanceSettings"];
+    };
+    SubmissionKey: {
+      key: string;
     };
     SubmissionStarted: {
       acquisition_id: string;
@@ -4313,6 +4423,7 @@ export interface components {
       genres: string[];
       kinds: string[];
       resolutions: number[];
+      tags: string[];
       unavailable: boolean;
     };
     TelevisionHistoryPage: {
@@ -4393,6 +4504,7 @@ export interface components {
       original_title: string | null;
       overview: string | null;
       rating: number | null;
+      ratings: components["schemas"]["TitleRating"][];
       release_date: string | null;
       runtime: number | null;
       seasons: number | null;
@@ -4401,6 +4513,12 @@ export interface components {
       tagline: string | null;
       trailer: string | null;
       votes: number | null;
+    };
+    TitleRating: {
+      scale: number;
+      source: string;
+      value: number;
+      votes?: number | null;
     };
     Track: {
       channels?: number | null;
@@ -6168,6 +6286,66 @@ export interface operations {
       };
     };
   };
+  native_downloader_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NativeDownloaderSettings"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  native_downloader_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NativeDownloaderUpdate"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   integrations_queue: {
     parameters: {
       query?: never;
@@ -6185,6 +6363,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Downloads"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  native_downloader_submission_key: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubmissionKey"];
         };
       };
       default: {
@@ -7126,7 +7333,8 @@ export interface operations {
         cursor?: string;
         limit?: number;
         sort?: components["schemas"]["MovieSort"];
-        genre?: string;
+        genres?: string;
+        tags?: string;
         year_min?: number;
         year_max?: number;
         status?: components["schemas"]["WatchStatus"];
@@ -7290,6 +7498,93 @@ export interface operations {
         "application/json": components["schemas"]["EditionPreference"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movie_metadata_links: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MovieMetadataLinks"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movie_metadata_link: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MovieMetadataLinkInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movie_metadata_automatic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {
@@ -10106,7 +10401,8 @@ export interface operations {
         cursor?: string;
         limit?: number;
         sort?: components["schemas"]["SeriesSort"];
-        genre?: string;
+        genres?: string;
+        tags?: string;
         kind?: string;
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;

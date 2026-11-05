@@ -1,0 +1,30 @@
+.native-downloader-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.native-downloader-fields label {
+  min-width: 0;
+}
+.native-downloader-tls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.native-downloader-tls input {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (max-width: 480px) {
+  .native-downloader-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.native-download-access {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.native-download-access label {
+  min-width: 0;
+}

@@ -352,31 +352,56 @@ export function Requests({
                   </button>
                 )}
               {(request.status === "available" ||
-                ["episodes_pending", "media_pending"].includes(request.reason ?? "")) && (
-                <button
-                  onClick={() => {
-                    setSelected({ id: request.id, items: null });
-                    void run(async () => {
-                      const detail = await requests_detail(api, { id: request.id });
-                      setSelected((selected) =>
-                        selected?.id === request.id
-                          ? { ...selected, items: detail.items }
-                          : selected,
-                      );
-                    });
-                  }}
-                >
-                  View media
-                </button>
-              )}
+                ["episodes_pending", "media_pending"].includes(request.reason ?? "")) &&
+                !(
+                  selected?.id === request.id &&
+                  selected.items?.length === 1 &&
+                  (request.kind === "movie" || request.kind === "adult")
+                ) && (
+                  <button
+                    className="button-with-icon"
+                    onClick={() => {
+                      setSelected({ id: request.id, items: null });
+                      void run(async () => {
+                        const detail = await requests_detail(api, { id: request.id });
+                        setSelected((selected) =>
+                          selected?.id === request.id
+                            ? { ...selected, items: detail.items }
+                            : selected,
+                        );
+                      });
+                    }}
+                  >
+                    <Icon name="movies" />
+                    View media
+                  </button>
+                )}
               {selected?.id === request.id &&
                 selected.items &&
-                (selected.items.length ? (
-                  <ul>
+                (selected.items.length === 1 &&
+                (request.kind === "movie" || request.kind === "adult") ? (
+                  <button
+                    type="button"
+                    autoFocus
+                    className="primary button-with-icon request-play-button"
+                    onClick={() => play(selected.items![0]!)}
+                  >
+                    <Icon name="play" filled />
+                    Play
+                  </button>
+                ) : selected.items.length ? (
+                  <ul className="request-media-list" aria-label="Available media">
                     {selected.items.map((item) => (
                       <li key={item.id}>
-                        <span>{item.title}</span>
-                        <button onClick={() => play(item)}>Play</button>
+                        <span className="request-media-title">{item.title}</span>
+                        <button
+                          type="button"
+                          className="primary button-with-icon request-play-button"
+                          onClick={() => play(item)}
+                        >
+                          <Icon name="play" filled />
+                          Play
+                        </button>
                       </li>
                     ))}
                   </ul>

@@ -1,0 +1,20 @@
+{
+  "listen": "0.0.0.0:43996",
+  "data_directory": "/downloads/foxytail",
+  "api_key": "",
+  "submission_key": "",
+  "server": {
+    "host": "news.example.invalid",
+    "port": 563,
+    "username": "",
+    "password": "",
+    "connections": 8,
+    "tls": true
+  },
+  "indexer_hosts": [],
+  "max_file_bytes": 107374182400,
+  "max_unpacked_bytes": 214748364800,
+  "archive_tool": "7zz",
+  "par2_tool": "par2",
+  "vpn_health": "127.0.0.1:9999"
+}

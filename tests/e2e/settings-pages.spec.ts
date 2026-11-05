@@ -59,18 +59,19 @@ test("SABnzbd connects from its own page and remembers the default category", as
     ))
       await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
     await openScreen(page, "Settings");
-    await openSettingsPage(page, "SABnzbd");
-    const form = page.getByRole("form", { name: "Connect SABnzbd", exact: true });
+    await openSettingsPage(page, "Downloaders");
+    const form = page.getByRole("form", { name: "Connect downloader", exact: true });
+    await form.getByRole("combobox", { name: "Downloader", exact: true }).selectOption("sabnzbd");
     await expect(form.getByLabel("Name", { exact: true })).toHaveCount(0);
     await form.getByLabel("Address", { exact: true }).fill(address(sab));
     await form.getByLabel("API key", { exact: true }).fill(randomUUID().replaceAll("-", ""));
-    await form.getByRole("button", { name: "Connect SABnzbd", exact: true }).click();
+    await form.getByRole("button", { name: "Connect downloader", exact: true }).click();
     const card = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "SABnzbd", exact: true }) });
     await expect(card.getByRole("status")).toHaveText("Connected · 4.3.2", { timeout: 30000 });
     const category = card.getByRole("combobox", { name: "Default category", exact: true });
-    await expect(category.locator("option")).toHaveText(["SABnzbd default", "movies", "tv"]);
+    await expect(category.locator("option")).toHaveText(["Downloader default", "movies", "tv"]);
     await category.selectOption("tv");
     await expect
       .poll(async () => {
@@ -78,16 +79,16 @@ test("SABnzbd connects from its own page and remembers the default category", as
         return integrations.find((entry: { kind: string }) => entry.kind === "sabnzbd")?.category;
       })
       .toBe("tv");
-    await expect(page.getByRole("button", { name: "Add SABnzbd", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add downloader", exact: true })).toHaveCount(0);
     await showAdvancedSettings(page);
-    await openSettingsPage(page, "SABnzbd");
-    await expect(page.getByRole("button", { name: "Add SABnzbd", exact: true })).toBeVisible();
+    await openSettingsPage(page, "Downloaders");
+    await expect(page.getByRole("button", { name: "Add downloader", exact: true })).toBeVisible();
     await card.getByRole("switch", { name: "Enabled", exact: true }).click();
     await respondToConfirmation(page, true);
     await expect(card.getByRole("switch", { name: "Enabled", exact: true })).not.toBeChecked();
     await card.getByRole("button", { name: "Remove SABnzbd", exact: true }).click();
     await respondToConfirmation(page, true);
-    await expect(page.getByRole("form", { name: "Connect SABnzbd", exact: true })).toBeVisible();
+    await expect(page.getByRole("form", { name: "Connect downloader", exact: true })).toBeVisible();
   } finally {
     sab.close();
   }

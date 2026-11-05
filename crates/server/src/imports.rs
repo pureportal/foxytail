@@ -155,7 +155,7 @@ pub async fn create(
     .ok_or(ApiError(StatusCode::BAD_REQUEST, "library_folder_required"))?
     .path
     .clone();
-    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders UNION ALL SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind='sabnzbd' AND options->'download_path'->>'local_root' IS NOT NULL")
+    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders UNION ALL SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL")
         .fetch_all(&mut *tx).await?;
     if roots.iter().any(|root| source.starts_with(root)) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_import_path"));

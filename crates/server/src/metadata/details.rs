@@ -32,6 +32,7 @@ pub struct TitleDetails {
     pub runtime: Option<u32>,
     pub certification: Option<String>,
     pub rating: Option<f64>,
+    pub ratings: Vec<super::ratings::TitleRating>,
     pub votes: Option<u32>,
     pub status: Option<String>,
     pub original_title: Option<String>,
@@ -53,6 +54,12 @@ pub(crate) fn genres_sql(entity: &str, external_ids: &str) -> String {
     )
 }
 
+pub(crate) fn keywords_sql(entity: &str, external_ids: &str) -> String {
+    format!(
+        "(SELECT d.details->'keywords' FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND NOT l.protected)"
+    )
+}
+
 pub(crate) async fn load(
     state: &AppState,
     entity: &str,
@@ -61,9 +68,7 @@ pub(crate) async fn load(
     if title["protected"] == true {
         return Ok(None);
     }
-    let Some(id) = title["external_ids"][format!("tmdb:{entity}")]["id"].as_str() else {
-        return Ok(None);
-    };
+    let id = title["external_ids"][format!("tmdb:{entity}")]["id"].as_str();
     let stored: Option<Option<sqlx::types::Json<TitleDetails>>> = sqlx::query_scalar(
         "SELECT details FROM title_details WHERE provider='tmdb' AND entity=$1 AND provider_id=$2",
     )
@@ -71,7 +76,25 @@ pub(crate) async fn load(
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    Ok(stored.flatten().map(|details| details.0))
+    let ratings = super::ratings::load(state, entity, title).await?;
+    let stored = stored.flatten().map(|details| details.0);
+    if stored.is_none() && ratings.is_empty() {
+        return Ok(None);
+    }
+    let mut details = stored.unwrap_or_default();
+    details.ratings = ratings;
+    if let Some(value) = details.rating {
+        details.ratings.insert(
+            0,
+            super::ratings::TitleRating {
+                source: "tmdb".into(),
+                value,
+                scale: 10,
+                votes: details.votes,
+            },
+        );
+    }
+    Ok(Some(details))
 }
 
 async fn integration(state: &AppState) -> Result<Option<Integration>> {
@@ -128,8 +151,10 @@ pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<O
     if ordinary != Some(true) {
         return Ok(None);
     }
+    let matching = super::matching::refresh_library(state, library).await?;
     let Some(integration) = integration(state).await? else {
-        return Ok(None);
+        let ratings = super::ratings::refresh_library(state, library).await?;
+        return Ok(matching.or(ratings).or(Some(Duration::from_secs(86400))));
     };
     let pending: Vec<(String, String)> = sqlx::query_as(
         "SELECT DISTINCT t.entity,t.provider_id FROM (
@@ -157,5 +182,10 @@ pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<O
             Err(error) => anyhow::bail!(error.1),
         }
     }
-    Ok((pending.len() as i64 == BATCH).then_some(Duration::from_secs(1)))
+    let ratings = super::ratings::refresh_library(state, library).await?;
+    Ok((pending.len() as i64 == BATCH)
+        .then_some(Duration::from_secs(1))
+        .or(matching)
+        .or(ratings)
+        .or(Some(Duration::from_secs(86400))))
 }

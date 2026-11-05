@@ -8,13 +8,13 @@ const NAMESPACE: &str = "http://www.newzbin.com/DTD/2003/nzb";
 
 pub(super) fn validate(input: &str) -> Result<()> {
     ensure!(
-        input.len() <= MAX_BYTES && !input.contains("<!DOCTYPE"),
+        input.len() <= MAX_BYTES && !input.contains("<!ENTITY"),
         "Invalid NZB"
     );
     let document = Document::parse_with_options(
         input,
         ParsingOptions {
-            allow_dtd: false,
+            allow_dtd: true,
             nodes_limit: MAX_NODES,
             entity_resolver: None,
         },
@@ -105,6 +105,10 @@ mod tests {
     #[test]
     fn validates_files_segments_and_xml_entities() {
         validate(VALID).unwrap();
+        validate(include_str!(
+            "../../../downloader/tests/fixtures/sab-100MB.nzb"
+        ))
+        .unwrap();
         validate(&VALID.replace("Synthetic", "Music &amp; video")).unwrap();
         for input in [
             "<nzb/>",
@@ -119,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn forbids_dtd_external_entities_and_oversized_documents() {
+    fn forbids_external_entities_and_oversized_documents() {
         assert!(
             validate(&format!(
                 "<!DOCTYPE nzb SYSTEM 'http://127.0.0.1/private'>{VALID}"

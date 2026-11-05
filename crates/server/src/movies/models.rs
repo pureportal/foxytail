@@ -56,6 +56,7 @@ pub struct MoviePage {
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct MovieFacets {
+    pub tags: Vec<String>,
     pub genres: Vec<String>,
     pub years: Vec<i32>,
     pub unavailable: bool,

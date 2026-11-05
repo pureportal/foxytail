@@ -5,6 +5,7 @@ import {
   TelevisionLibrary,
   seriesOverview,
   activeFilterCount,
+  filterValues,
   defaultSeriesFilters,
   seriesSortLabels,
   watchStatusLabels,
@@ -37,11 +38,11 @@ import {
   TitleTagline,
   TrailerLink,
 } from "./TitleDetails";
+import { MultiValueFilter } from "./MultiValueFilter";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
 
 type SeriesRoute = { detail: string | null; search: string };
-const kindLabels = { series: "Series", anime: "Anime" } as const;
 
 const seriesKinds = ["series", "anime"] as const;
 
@@ -81,6 +82,7 @@ export function Television({
   const [artworkTarget, setArtworkTarget] = useState<ArtworkTarget | null>(null);
   const opening = useRef<string | null>(null);
   const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [series, setSeries] = useState("");
   const [title, setTitle] = useState("");
   const [season, setSeason] = useState("");
@@ -146,7 +148,7 @@ export function Television({
     if (!selectedTitle) return;
     document.title = `${selectedTitle} · Foxytail`;
     return () => {
-      document.title = "Series · Foxytail";
+      document.title = "TV & Anime · Foxytail";
     };
   }, [selectedTitle]);
   const details = state.selected?.details;
@@ -282,12 +284,26 @@ export function Television({
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
           />
           <TitleCast api={api} details={details} />
-          <TitleAbout details={details} />
+          <TitleAbout
+            details={details}
+            selectedTags={filters.tags}
+            onTag={(tag) => {
+              setQuery("");
+              onRoute({
+                detail: null,
+                search: seriesSearch("", {
+                  ...filters,
+                  tags: filterValues([...filters.tags, tag]),
+                }),
+              });
+              window.scrollTo({ top: 0 });
+            }}
+          />
         </>
       ) : (
         <>
           <div className="page-heading">
-            <h1>Series</h1>
+            <h1>TV &amp; Anime</h1>
             {admin && (
               <div className="actions">
                 <ManageLibrariesButton
@@ -295,6 +311,10 @@ export function Television({
                   kinds={seriesKinds}
                   library={filters.library}
                   management={{ admin, run, manage }}
+                  actions={[
+                    { label: "Unmatched files", onSelect: () => setFilesOpen(true) },
+                    "separator",
+                  ]}
                 />
                 <AddCatalogTitle
                   api={api}
@@ -318,6 +338,7 @@ export function Television({
           <TitleFilters
             label="Series"
             searchLabel="Search series"
+            placeholder="Titles or tags"
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: seriesSearch(query, filters) }, true)}
@@ -327,31 +348,34 @@ export function Television({
               onChange: (sort) => applyFilters({ sort: sort as SeriesFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
+            selections={[
+              ...filters.tags.map((value) => ({
+                kind: "tag" as const,
+                value,
+                onRemove: () => applyFilters({ tags: filters.tags.filter((tag) => tag !== value) }),
+              })),
+              ...filters.genres.map((value) => ({
+                kind: "genre" as const,
+                value,
+                onRemove: () =>
+                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
+              })),
+            ]}
             onClear={() => applyFilters({ ...defaultSeriesFilters, library: filters.library })}
           >
-            {state.facets.genres.length > 0 && (
-              <FilterSelect
-                label="Genre"
-                value={filters.genre}
-                options={[
-                  ["", "All genres"],
-                  ...(filters.genre && !state.facets.genres.includes(filters.genre)
-                    ? [filters.genre]
-                    : []
-                  ).map((genre) => [genre, genre] as const),
-                  ...state.facets.genres.map((genre) => [genre, genre] as const),
-                ]}
-                onChange={(genre) => applyFilters({ genre })}
-              />
-            )}
-            {(state.facets.kinds.length > 1 || filters.kind) && (
-              <FilterSelect
-                label="Type"
-                value={filters.kind}
-                options={[["", "All types"], ...Object.entries(kindLabels)]}
-                onChange={(kind) => applyFilters({ kind: kind as SeriesFilters["kind"] })}
-              />
-            )}
+            <MultiValueFilter
+              label="Genres"
+              values={filters.genres}
+              options={state.facets.genres}
+              onChange={(genres) => applyFilters({ genres })}
+            />
+            <MultiValueFilter
+              label="Tags"
+              values={filters.tags}
+              options={state.facets.tags}
+              onChange={(tags) => applyFilters({ tags })}
+              allowCustom
+            />
             <FilterSelect
               label="Status"
               value={filters.status}
@@ -388,7 +412,7 @@ export function Television({
                   title={series.title}
                   artwork={series.artwork}
                   icon="series"
-                  disabled={state.loading}
+                  disabled={false}
                   watched={
                     series.episode_count > 0 && series.watched_count === series.episode_count
                   }
@@ -439,7 +463,7 @@ export function Television({
               }}
             />
           )}
-          {state.seriesCursor && (
+          {state.seriesCursor && !filesOpen && !review && (
             <InfiniteScroll
               cursor={state.seriesCursor}
               loading={state.loading}
@@ -464,12 +488,11 @@ export function Television({
               )}
             </div>
           )}
-          {state.reviews.length > 0 && (
-            <Disclosure
-              label={`Unmatched files (${state.reviews.length})`}
-              expandedLabel="Unmatched files"
-            >
-              <ul className="rows">
+          {admin && filesOpen && !review && (
+            <Modal title="Unmatched files" busy={state.loading} onClose={() => setFilesOpen(false)}>
+              {state.loading && <Spinner label="Loading unmatched files" />}
+              {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
+              <ul className="rows" aria-label="Unmatched files">
                 {state.reviews.map((entry) => (
                   <li key={entry.item.id}>
                     <span>{entry.item.title}</span>
@@ -488,12 +511,15 @@ export function Television({
                   </li>
                 ))}
               </ul>
-            </Disclosure>
-          )}
-          {state.reviewCursor && (
-            <button disabled={state.loading} onClick={() => void run(() => model.moreReviews())}>
-              More files
-            </button>
+              {state.reviewCursor && (
+                <button
+                  disabled={state.loading}
+                  onClick={() => void run(() => model.moreReviews())}
+                >
+                  More files
+                </button>
+              )}
+            </Modal>
           )}
           {review && (
             <Modal

@@ -8,10 +8,16 @@ import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
 
-type ProviderKind = "tmdb" | "anilist" | "musicbrainz";
+type ProviderKind = "tmdb" | "omdb" | "anilist" | "musicbrainz";
 type Provider = { kind: ProviderKind; name: string; detail: string; url: string };
 
 const providers: Provider[] = [
+  {
+    kind: "omdb",
+    name: "OMDb",
+    detail: "IMDb, Rotten Tomatoes, Metacritic",
+    url: "https://www.omdbapi.com",
+  },
   { kind: "tmdb", name: "TMDB", detail: "Movies and series", url: "https://api.themoviedb.org" },
   { kind: "anilist", name: "AniList", detail: "Anime", url: "https://graphql.anilist.co" },
   { kind: "musicbrainz", name: "MusicBrainz", detail: "Music", url: "https://musicbrainz.org" },
@@ -33,13 +39,22 @@ function ContactField({ defaultValue }: { defaultValue?: string | null }) {
   );
 }
 
-function createProvider(api: Api, provider: Provider, base_url: string, options: object) {
+function createProvider(
+  api: Api,
+  provider: Provider,
+  base_url: string,
+  options: object,
+  secret = "",
+) {
   return api.request<{ id: string }>("/api/v1/integrations", "POST", {
     kind: provider.kind,
     name: provider.name,
     base_url,
-    secret: "",
-    options: { cache_ttl_seconds: defaultCacheSeconds, ...options },
+    secret,
+    options: {
+      ...(provider.kind === "omdb" ? {} : { cache_ttl_seconds: defaultCacheSeconds }),
+      ...options,
+    },
   });
 }
 
@@ -65,7 +80,9 @@ function ProviderEdit({
             const secret = String(data.get("secret") ?? "");
             const base_url = integrationUrl(String(data.get("url") ?? ""), provider.kind);
             const options = {
-              cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600),
+              ...(provider.kind === "omdb"
+                ? {}
+                : { cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600) }),
               ...(provider.kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
             };
             if (integration)
@@ -76,7 +93,7 @@ function ProviderEdit({
                 options,
               });
             else {
-              const { id } = await createProvider(api, provider, base_url, options);
+              const { id } = await createProvider(api, provider, base_url, options, secret);
               await api.request(`/api/v1/integrations/${id}`, "PATCH", { enabled: false });
             }
             await refresh();
@@ -94,12 +111,13 @@ function ProviderEdit({
               defaultValue={integration?.base_url ?? provider.url}
             />
           </label>
-          {provider.kind === "tmdb" && (
+          {(provider.kind === "tmdb" || provider.kind === "omdb") && (
             <label className="full-width">
               API key
               <input
                 name="secret"
                 type="password"
+                required={provider.kind === "omdb" && !integration}
                 maxLength={4096}
                 autoComplete="new-password"
                 placeholder="Unchanged"
@@ -107,18 +125,20 @@ function ProviderEdit({
             </label>
           )}
           {provider.kind === "musicbrainz" && <ContactField defaultValue={integration?.contact} />}
-          <label className="full-width">
-            Cache duration (hours)
-            <input
-              name="cache_hours"
-              type="number"
-              min={0}
-              max={24}
-              step="any"
-              required
-              defaultValue={(integration?.cache_ttl_seconds ?? defaultCacheSeconds) / 3600}
-            />
-          </label>
+          {provider.kind !== "omdb" && (
+            <label className="full-width">
+              Cache duration (hours)
+              <input
+                name="cache_hours"
+                type="number"
+                min={0}
+                max={24}
+                step="any"
+                required
+                defaultValue={(integration?.cache_ttl_seconds ?? defaultCacheSeconds) / 3600}
+              />
+            </label>
+          )}
         </ActionForm>
       )}
     </ActionDialog>
@@ -139,12 +159,12 @@ function UnconfiguredProvider({
   const advanced = useAdvanced();
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const create = async (options: object) => {
-    await createProvider(api, provider, provider.url, options);
+  const create = async (options: object, secret = "") => {
+    await createProvider(api, provider, provider.url, options, secret);
     await refresh();
   };
   const enable = () => {
-    if (provider.kind === "musicbrainz") {
+    if (provider.kind === "musicbrainz" || provider.kind === "omdb") {
       setAsking(true);
       return;
     }
@@ -186,9 +206,31 @@ function UnconfiguredProvider({
             label={`Enable ${provider.name}`}
             success="Enabled."
             onSaved={() => setAsking(false)}
-            action={(data) => create({ contact: data.get("contact") })}
+            action={(data) =>
+              provider.kind === "omdb"
+                ? create({}, String(data.get("secret") ?? "").trim())
+                : create({ contact: data.get("contact") })
+            }
           >
-            <ContactField />
+            {provider.kind === "omdb" ? (
+              <>
+                <label className="full-width">
+                  API key
+                  <input
+                    name="secret"
+                    type="password"
+                    required
+                    maxLength={4096}
+                    autoComplete="new-password"
+                  />
+                </label>
+                <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noreferrer">
+                  Get an OMDb API key
+                </a>
+              </>
+            ) : (
+              <ContactField />
+            )}
           </ActionForm>
         </Modal>
       )}
@@ -236,7 +278,7 @@ export function MetadataSettings({
                   detail={provider.detail}
                   removable={false}
                   actions={
-                    advanced && (
+                    (advanced || provider.kind === "omdb") && (
                       <ProviderEdit
                         api={api}
                         provider={provider}

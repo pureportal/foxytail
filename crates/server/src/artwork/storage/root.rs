@@ -12,7 +12,7 @@ pub(crate) async fn validate_root(state: &AppState) -> Result<PathBuf> {
     }
     let parent = jobs::safe_path(ancestor, ancestor).await?;
     let directory = parent.join(configured.strip_prefix(ancestor)?);
-    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders UNION ALL SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind='sabnzbd' AND options->'download_path'->>'local_root' IS NOT NULL")
+    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders UNION ALL SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL")
         .fetch_all(&state.db)
         .await?;
     ensure!(

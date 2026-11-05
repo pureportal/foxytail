@@ -12,6 +12,7 @@ import {
   movieEditionLabel,
   extraTypes,
   activeFilterCount,
+  filterValues,
   decades,
   defaultMovieFilters,
   movieSortLabels,
@@ -26,7 +27,7 @@ import { ArtworkDialog } from "./ArtworkDialog";
 import { movieActions, type ArtworkTarget } from "./catalogActions";
 import { MediaPoster } from "./MediaPoster";
 import { MovieVersions } from "./MovieVersions";
-import { Disclosure } from "./Disclosure";
+import { MovieMetadataLinks } from "./MovieMetadataLinks";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
@@ -35,6 +36,7 @@ import { Icon } from "./Icon";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
+import { MultiValueFilter } from "./MultiValueFilter";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
 import {
@@ -82,6 +84,7 @@ export function Movies({
   const loaded = useRef<string | null>(null);
   const opening = useRef<string | null>(null);
   const [review, setReview] = useState<MovieReview | null>(null);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [artworkTarget, setArtworkTarget] = useState<ArtworkTarget | null>(null);
   const [choices, setChoices] = useState<Movie[]>([]);
   const [movie, setMovie] = useState("");
@@ -211,17 +214,27 @@ export function Movies({
             {admin && (
               <ActionDialog label="Edit" title={`Edit ${state.selected.movie.title}`} icon="edit">
                 {() => (
-                  <ArtworkEditor
-                    api={api}
-                    kind="movie"
-                    id={state.selected!.movie.id}
-                    title={state.selected!.movie.title}
-                    run={run}
-                    expanded
-                    onChange={async (artwork) =>
-                      model.updateArtwork(state.selected!.movie.id, artwork)
-                    }
-                  />
+                  <>
+                    {!state.selected!.movie.protected && (
+                      <MovieMetadataLinks
+                        api={api}
+                        id={state.selected!.movie.id}
+                        run={run}
+                        onRefresh={() => model.select(state.selected!.movie.id)}
+                      />
+                    )}
+                    <ArtworkEditor
+                      api={api}
+                      kind="movie"
+                      id={state.selected!.movie.id}
+                      title={state.selected!.movie.title}
+                      run={run}
+                      expanded
+                      onChange={async (artwork) =>
+                        model.updateArtwork(state.selected!.movie.id, artwork)
+                      }
+                    />
+                  </>
                 )}
               </ActionDialog>
             )}
@@ -300,7 +313,18 @@ export function Movies({
               )}
             </section>
           )}
-          <TitleAbout details={details} />
+          <TitleAbout
+            details={details}
+            selectedTags={filters.tags}
+            onTag={(tag) => {
+              setQuery("");
+              onRoute({
+                detail: null,
+                search: movieSearch("", { ...filters, tags: filterValues([...filters.tags, tag]) }),
+              });
+              window.scrollTo({ top: 0 });
+            }}
+          />
         </>
       ) : (
         <>
@@ -313,6 +337,16 @@ export function Movies({
                   kinds={movieKinds}
                   library={filters.library}
                   management={{ admin, run, manage }}
+                  actions={[
+                    {
+                      label: "Review movie matches",
+                      onSelect: () => {
+                        setFilesOpen(true);
+                        void run(() => model.reviews());
+                      },
+                    },
+                    "separator",
+                  ]}
                 />
                 <AddCatalogTitle
                   api={api}
@@ -336,6 +370,7 @@ export function Movies({
           <TitleFilters
             label="Movies"
             searchLabel="Search movies"
+            placeholder="Titles or tags"
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: movieSearch(query, filters) }, true)}
@@ -345,23 +380,34 @@ export function Movies({
               onChange: (sort) => applyFilters({ sort: sort as MovieFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
+            selections={[
+              ...filters.tags.map((value) => ({
+                kind: "tag" as const,
+                value,
+                onRemove: () => applyFilters({ tags: filters.tags.filter((tag) => tag !== value) }),
+              })),
+              ...filters.genres.map((value) => ({
+                kind: "genre" as const,
+                value,
+                onRemove: () =>
+                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
+              })),
+            ]}
             onClear={() => applyFilters({ ...defaultMovieFilters, library: filters.library })}
           >
-            {state.facets.genres.length > 0 && (
-              <FilterSelect
-                label="Genre"
-                value={filters.genre}
-                options={[
-                  ["", "All genres"],
-                  ...(filters.genre && !state.facets.genres.includes(filters.genre)
-                    ? [filters.genre]
-                    : []
-                  ).map((genre) => [genre, genre] as const),
-                  ...state.facets.genres.map((genre) => [genre, genre] as const),
-                ]}
-                onChange={(genre) => applyFilters({ genre })}
-              />
-            )}
+            <MultiValueFilter
+              label="Genres"
+              values={filters.genres}
+              options={state.facets.genres}
+              onChange={(genres) => applyFilters({ genres })}
+            />
+            <MultiValueFilter
+              label="Tags"
+              values={filters.tags}
+              options={state.facets.tags}
+              onChange={(tags) => applyFilters({ tags })}
+              allowCustom
+            />
             {state.facets.years.length > 0 && (
               <FilterSelect
                 label="Decade"
@@ -413,7 +459,7 @@ export function Movies({
                   title={movie.title}
                   label={`${movie.title}${movie.year ? ` (${movie.year})` : ""}`}
                   artwork={movie.artwork}
-                  disabled={disabled}
+                  disabled={state.busy}
                   watched={movie.watched}
                   unavailable={movie.available_count === 0}
                   onOpen={() => onRoute({ detail: movie.id, search: route.search })}
@@ -487,7 +533,7 @@ export function Movies({
               }}
             />
           )}
-          {state.movieCursor && (
+          {state.movieCursor && !filesOpen && !review && (
             <InfiniteScroll
               cursor={state.movieCursor}
               loading={disabled}
@@ -495,43 +541,40 @@ export function Movies({
               onMore={() => void run(() => model.more("movies"))}
             />
           )}
-          {admin && (
-            <div className="media-secondary">
-              <Disclosure label="Manage files" expandedLabel="Manage files">
-                <button disabled={disabled} onClick={() => void run(() => model.reviews())}>
-                  Review movie matches
+          {admin && filesOpen && !review && (
+            <Modal title="Review movie matches" busy={disabled} onClose={() => setFilesOpen(false)}>
+              {state.loading && <Spinner label="Loading movie matches" />}
+              {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
+              {state.reviews.length > 0 && (
+                <ul className="rows" aria-label="Movie match reviews">
+                  {state.reviews.map((item) => (
+                    <li key={item.item.id}>
+                      <span>{item.item.title}</span>
+                      <button
+                        disabled={disabled}
+                        onClick={() => {
+                          setReview(item);
+                          setMovie("");
+                          setEdition("");
+                          setExtra("");
+                          setChoices([]);
+                          void run(async () =>
+                            setChoices(await model.movieChoices(item.item.library_id)),
+                          );
+                        }}
+                      >
+                        Match movie
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {state.reviewCursor && (
+                <button disabled={disabled} onClick={() => void run(() => model.more("reviews"))}>
+                  More reviews
                 </button>
-                {state.reviews.length > 0 && (
-                  <ul className="rows" aria-label="Movie match reviews">
-                    {state.reviews.map((item) => (
-                      <li key={item.item.id}>
-                        <span>{item.item.title}</span>
-                        <button
-                          disabled={disabled}
-                          onClick={() => {
-                            setReview(item);
-                            setMovie("");
-                            setEdition("");
-                            setExtra("");
-                            setChoices([]);
-                            void run(async () =>
-                              setChoices(await model.movieChoices(item.item.library_id)),
-                            );
-                          }}
-                        >
-                          Match movie
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {state.reviewCursor && (
-                  <button disabled={disabled} onClick={() => void run(() => model.more("reviews"))}>
-                    More reviews
-                  </button>
-                )}
-              </Disclosure>
-            </div>
+              )}
+            </Modal>
           )}
           {review && (
             <Modal

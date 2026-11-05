@@ -58,7 +58,7 @@ pub(crate) async fn validate_library(
     let libraries: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders")
         .fetch_all(&mut **tx)
         .await?;
-    let downloads:Vec<String>=sqlx::query_scalar("SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind='sabnzbd' AND options->'download_path'->>'local_root' IS NOT NULL").fetch_all(&mut **tx).await?;
+    let downloads:Vec<String>=sqlx::query_scalar("SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL").fetch_all(&mut **tx).await?;
     if libraries
         .iter()
         .chain(downloads.iter())

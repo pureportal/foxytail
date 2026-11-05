@@ -16,9 +16,9 @@ const attentionText: Record<string, string> = {
   invalid_indexer_response: "The indexer sent an unreadable answer. Resume to try again.",
   invalid_indexer_nzb: "The indexer sent an unusable file. Resume to try another release.",
   indexer_rate_limited: "The indexer limit was reached. Resume later.",
-  download_failed: "SABnzbd could not finish this download. Resume to try another release.",
-  download_missing: "The download disappeared from SABnzbd. Resume to try again.",
-  download_submission_failed: "SABnzbd did not accept the download. Resume to try again.",
+  download_failed: "The downloader could not finish this download. Resume to try another release.",
+  download_missing: "The download disappeared from the downloader. Resume to try again.",
+  download_submission_failed: "The downloader did not accept the download. Resume to try again.",
   import_failed: "The files could not be moved to the library. Resume to try again.",
   import_identity_review: "Confirm these files belong to this title.",
   import_identity_mismatch: "The files belong to a different title. Resume to try another release.",
@@ -82,7 +82,7 @@ export function requestProgress(request: MediaRequest): RequestProgress {
     case "awaiting_approval":
       return { ...base, step: 0, label: "Waiting for approval" };
     case "monitoring": {
-      if (request.submission_pending) return { ...base, step: 1, label: "Sending to SABnzbd" };
+      if (request.submission_pending) return { ...base, step: 1, label: "Sending to downloader" };
       const error = request.activity?.monitor_error;
       if (error) return { ...base, step: 0, label: "Searching", detail: searchText[error] ?? null };
       const next = time(request.activity?.next_search_at);
@@ -97,9 +97,9 @@ export function requestProgress(request: MediaRequest): RequestProgress {
       return { ...base, step: 0, label: "Ready for a release" };
     }
     case "selected":
-      return { ...base, step: 1, label: "Sending to SABnzbd" };
+      return { ...base, step: 1, label: "Sending to downloader" };
     case "submitted":
-      return { ...base, step: 1, label: "Queued in SABnzbd" };
+      return { ...base, step: 1, label: "Queued" };
     case "downloading": {
       if (request.reason === "download_post_processing")
         return { ...base, step: 1, label: "Unpacking", percentage: 100 };

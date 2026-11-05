@@ -4,12 +4,18 @@ pub mod diagnostics;
 mod download_controls;
 pub(crate) mod download_paths;
 pub mod downloads;
+pub mod gateway;
 pub mod indexer;
+pub mod native;
 mod nzb;
 mod reconciliation;
 mod slots;
 pub(crate) mod submissions;
 pub use reconciliation::reconcile;
+
+pub(crate) fn is_downloader(kind: &str) -> bool {
+    matches!(kind, "foxytail" | "sabnzbd")
+}
 
 use crate::{
     AppState,
@@ -95,7 +101,11 @@ fn safe_ip(ip: IpAddr, private: bool) -> bool {
         }
     }
 }
-pub(crate) async fn response_json(mut response: reqwest::Response) -> Result<Value> {
+pub(crate) async fn response_json(response: reqwest::Response) -> Result<Value> {
+    Ok(serde_json::from_slice(&response_bytes(response).await?)?)
+}
+
+pub(crate) async fn response_bytes(mut response: reqwest::Response) -> Result<Vec<u8>> {
     ensure!(
         response
             .content_length()
@@ -110,7 +120,7 @@ pub(crate) async fn response_json(mut response: reqwest::Response) -> Result<Val
         );
         bytes.extend_from_slice(&chunk);
     }
-    Ok(serde_json::from_slice(&bytes)?)
+    Ok(bytes)
 }
 pub(crate) async fn client(base: &str, private: bool) -> Result<(reqwest::Client, url::Url)> {
     let url = url::Url::parse(base)?;
@@ -152,7 +162,10 @@ async fn sab(
     integration: &Integration,
     params: Vec<(&str, String)>,
 ) -> Result<Value> {
-    ensure!(integration.kind == "sabnzbd", "Not a SABnzbd integration");
+    ensure!(
+        crate::integrations::is_downloader(&integration.kind),
+        "Not a downloader integration"
+    );
     let (client, mut url) = client(&integration.base_url, true).await?;
     url.set_path(&format!("{}/api", url.path().trim_end_matches('/')));
     let key = security::decrypt(&integration.encrypted_secret, &state.config.master_key)?;

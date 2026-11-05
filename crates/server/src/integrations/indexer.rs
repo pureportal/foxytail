@@ -130,7 +130,7 @@ pub async fn submit(
     request(&state, &headers, id).await?;
     submissions::validate_category(&input.category)?;
     let downloader = get(&state, input.downloader_id).await?;
-    if downloader.kind != "sabnzbd" {
+    if !crate::integrations::is_downloader(&downloader.kind) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
     }
     let identity = auth::authenticate(&state, &headers).await?;

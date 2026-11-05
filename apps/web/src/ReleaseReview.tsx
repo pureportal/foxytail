@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ReleaseCandidates } from "./ReleaseCandidates";
 import {
@@ -110,7 +111,7 @@ export function ReleaseReview({
   }, [api, request.id, request.kind, run, search, catalog, schedule, attempt]);
   const indexers = integrations.filter((integration) => integration.kind === "newznab");
   const downloaders = integrations.filter(
-    (integration) => integration.kind === "sabnzbd" && integration.can_import,
+    (integration) => isDownloader(integration.kind) && integration.can_import,
   );
   return (
     <section className="release-review" aria-label={`Releases for ${request.title}`}>

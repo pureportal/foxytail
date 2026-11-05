@@ -5,7 +5,7 @@ ARG CARGO_BUILD_JOBS=2
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY vendor ./vendor
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/media-server
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server -p foxytail-downloader && mkdir /out && cp target/release/media-server target/release/foxytail-downloader /out/
 
 FROM node:24.14.1-bookworm-slim AS web
 RUN npm install -g pnpm@11.25.0
@@ -24,11 +24,21 @@ RUN curl -fsSLO https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz && echo "8c38502
 WORKDIR /build/ffmpeg-9.0.2
 RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl --enable-libopenh264 --enable-libzimg && make -j2 && make install
 
+FROM debian:bookworm-slim AS download-tools
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip xz-utils && rm -rf /var/lib/apt/lists/*
+WORKDIR /tools
+RUN mkdir -p 7zip par2 licenses/7zip licenses/par2 && curl -fsSL https://github.com/ip7z/7zip/releases/download/26.05/7z2605-linux-x64.tar.xz -o 7zip.tar.xz && echo "22cf82fcc6eb7474f1d5bb4f02c0f8ebd573a718089d6833dc30f8350a3b232e  7zip.tar.xz" | sha256sum -c - && tar -xJf 7zip.tar.xz -C 7zip && cp 7zip/License.txt licenses/7zip/ && curl -fsSL https://github.com/ip7z/7zip/releases/download/26.05/7z2605-src.tar.xz -o licenses/7zip/source.tar.xz && echo "0b6080b8c3e7a579161d2d495224c0e51c467576cb4c7048b0ab485ef44cc22e  licenses/7zip/source.tar.xz" | sha256sum -c -
+RUN curl -fsSL https://github.com/animetosho/par2cmdline-turbo/releases/download/v1.5.0/par2cmdline-turbo-1.5.0-linux-amd64.zip -o par2.zip && echo "5a9f64386813456693c2ea1fb7649436fe7544bbdf97fd73b3483dfcc8aca464  par2.zip" | sha256sum -c - && unzip par2.zip -d par2 && chmod 755 par2/par2 && curl -fsSL https://github.com/animetosho/par2cmdline-turbo/releases/download/v1.5.0/par2cmdline-turbo-1.5.0.tar.xz -o licenses/par2/source.tar.xz && echo "035584144d3ac3b08fb5d7d4b844f60cf97404b6469f6aed7d9b9430a25bef0e  licenses/par2/source.tar.xz" | sha256sum -c - && tar -xJOf licenses/par2/source.tar.xz par2cmdline-turbo-1.5.0/COPYING > licenses/par2/COPYING
+
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 libopenh264-7 libzimg2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
 COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffprobe /usr/local/bin/
 COPY --from=ffmpeg /build/ffmpeg-9.0.2/COPYING.LGPLv2.1 /build/ffmpeg-9.0.2/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/
 COPY --from=build /out/media-server /usr/local/bin/media-server
+COPY --from=build /out/foxytail-downloader /usr/local/bin/foxytail-downloader
+COPY --from=download-tools /tools/7zip/7zzs /usr/local/bin/7zz
+COPY --from=download-tools /tools/par2/par2 /usr/local/bin/par2
+COPY --from=download-tools /tools/licenses/ /usr/share/licenses/download-tools/
 COPY --from=web /build/apps/web/dist /app/web
 COPY LICENSE /usr/share/licenses/foxytail/LICENSE
 COPY docs/licenses/notify-CC0.txt docs/licenses/notify-types-MIT.txt docs/licenses/notify-types-APACHE.txt /usr/share/licenses/notify/

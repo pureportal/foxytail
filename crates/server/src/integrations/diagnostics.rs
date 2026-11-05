@@ -20,7 +20,12 @@ pub enum Diagnostic {
         version: String,
         categories: Vec<String>,
     },
+    Foxytail {
+        version: String,
+        categories: Vec<String>,
+    },
     Tmdb,
+    Omdb,
     Musicbrainz,
     Anilist,
     Newznab {
@@ -29,13 +34,19 @@ pub enum Diagnostic {
 }
 
 pub(crate) async fn inspect(state: &AppState, integration: &Integration) -> ApiResult<Diagnostic> {
-    if integration.kind == "sabnzbd" {
+    if super::is_downloader(&integration.kind) {
         let version = sab(state, integration, vec![("mode", "version".into())])
             .await
             .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "integration_unavailable"))?;
         let categories = sab(state, integration, vec![("mode", "get_cats".into())])
             .await
             .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "integration_unavailable"))?;
+        if integration.kind == "foxytail" && version["implementation"] != "foxytail" {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "native_downloader_required",
+            ));
+        }
         let version = version["version"]
             .as_str()
             .filter(|value| {
@@ -59,12 +70,20 @@ pub(crate) async fn inspect(state: &AppState, integration: &Integration) -> ApiR
                 StatusCode::BAD_GATEWAY,
                 "invalid_provider_response",
             ))?;
-        Ok(Diagnostic::Sabnzbd {
-            version: version.to_owned(),
-            categories: categories
-                .iter()
-                .map(|value| value.as_str().unwrap().to_owned())
-                .collect(),
+        let categories = categories
+            .iter()
+            .map(|value| value.as_str().unwrap().to_owned())
+            .collect();
+        Ok(if integration.kind == "foxytail" {
+            Diagnostic::Foxytail {
+                version: version.to_owned(),
+                categories,
+            }
+        } else {
+            Diagnostic::Sabnzbd {
+                version: version.to_owned(),
+                categories,
+            }
         })
     } else if integration.kind == "newznab" {
         Ok(Diagnostic::Newznab {
@@ -74,6 +93,7 @@ pub(crate) async fn inspect(state: &AppState, integration: &Integration) -> ApiR
         crate::metadata::transport::health(state, integration).await?;
         match integration.kind.as_str() {
             "tmdb" => Ok(Diagnostic::Tmdb),
+            "omdb" => Ok(Diagnostic::Omdb),
             "musicbrainz" => Ok(Diagnostic::Musicbrainz),
             "anilist" => Ok(Diagnostic::Anilist),
             _ => Err(ApiError(

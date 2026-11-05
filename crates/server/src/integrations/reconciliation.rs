@@ -149,7 +149,10 @@ pub async fn reconcile(state: &AppState, id: Uuid) -> Result<Option<Duration>> {
     let Some(integration) = integration else {
         return Ok(None);
     };
-    ensure!(integration.kind == "sabnzbd", "Not a SABnzbd integration");
+    ensure!(
+        crate::integrations::is_downloader(&integration.kind),
+        "Not a downloader integration"
+    );
     let pending: Vec<Acquisition> = sqlx::query_as("SELECT id,request_id,nzo_id,details->>'previous_nzo_id' AS previous_nzo_id FROM acquisitions WHERE integration_id=$1 AND status IN ('submitting','submission_unknown','submitted','queued','paused','downloading','post_processing','retry_unknown') ORDER BY submitted_at,id")
         .bind(id).fetch_all(&state.db).await?;
     let known: Vec<_> = pending

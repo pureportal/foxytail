@@ -128,8 +128,11 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let identity:Value=login.json().await.unwrap();
         let call=|method,path:String,body:Value| client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).json(&body).send();
         let manifests:Value=call(Method::GET,"/api/v1/metadata/providers".into(),Value::Null).await.unwrap().json().await.unwrap();
-        assert_eq!(manifests.as_array().unwrap().len(),3);
-        assert!(manifests.as_array().unwrap().iter().all(|m| m["episode_orders"]==false && m["artwork"]==true && !m["artwork_entities"].as_array().unwrap().is_empty()));
+        assert_eq!(manifests.as_array().unwrap().len(),4);
+        let omdb = manifests.as_array().unwrap().iter().find(|m|m["provider"]=="omdb").unwrap();
+        assert_eq!(omdb["search"],false);
+        assert_eq!(omdb["artwork"],false);
+        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb").all(|m| m["episode_orders"]==false && m["artwork"]==true && !m["artwork_entities"].as_array().unwrap().is_empty()));
         assert!(manifests.as_array().unwrap().iter().all(|m| !m["artwork_entities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
         let library=Uuid::new_v4();
         let item=Uuid::new_v4();

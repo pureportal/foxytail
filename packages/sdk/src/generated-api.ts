@@ -1078,6 +1078,47 @@ export function metadata_set_policy(
   return api.request<void>(route, "PUT", body, options);
 }
 
+export function movie_metadata_automatic(
+  api: Api,
+  parameters: operations["movie_metadata_automatic"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function movie_metadata_link(
+  api: Api,
+  parameters: operations["movie_metadata_link"]["parameters"]["path"],
+  body: NonNullable<
+    operations["movie_metadata_link"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
+export function movie_metadata_links(
+  api: Api,
+  parameters: operations["movie_metadata_links"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["movie_metadata_links"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["movie_metadata_links"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
 export function movies_detail(
   api: Api,
   parameters: operations["movies_detail"]["parameters"]["path"],
@@ -1520,6 +1561,53 @@ export function naming_update(
   const route = "/api/v1/naming/{kind}".replace(
     "{kind}",
     encodeURIComponent(String(parameters["kind"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
+export function native_downloader_settings(
+  api: Api,
+  parameters: operations["native_downloader_settings"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["native_downloader_settings"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/integrations/{id}/native-settings".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["native_downloader_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function native_downloader_submission_key(
+  api: Api,
+  parameters: operations["native_downloader_submission_key"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["native_downloader_submission_key"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/integrations/{id}/submission-key".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["native_downloader_submission_key"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function native_downloader_update(
+  api: Api,
+  parameters: operations["native_downloader_update"]["parameters"]["path"],
+  body: NonNullable<
+    operations["native_downloader_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/integrations/{id}/native-settings".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "PUT", body, options);
 }

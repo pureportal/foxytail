@@ -21,7 +21,7 @@ pub async fn list(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind='sabnzbd' AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'sabnzbd' THEN 0 WHEN 'newznab' THEN 1 ELSE 2 END,name").fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind IN ('foxytail','sabnzbd') AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'foxytail' THEN 0 WHEN 'sabnzbd' THEN 1 WHEN 'newznab' THEN 2 ELSE 3 END,name").fetch_all(&state.db).await?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -51,6 +51,12 @@ pub async fn create(
         &input.options,
     )
     .await?;
+    if input.kind == "omdb" && input.secret.trim().is_empty() {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "provider_credentials_required",
+        ));
+    }
     let secret = encrypt(&state, &input.secret)?;
     let id = Uuid::new_v4();
     let download_root = download_options(
@@ -68,8 +74,11 @@ pub async fn create(
         crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
     }
     sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,$3,$4,$5,$6)").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
-    if input.kind == "sabnzbd" {
+    if crate::integrations::is_downloader(&input.kind) {
         reconcile(&mut tx, id).await?;
+    }
+    if matches!(input.kind.as_str(), "tmdb" | "omdb") {
+        crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
     crate::api::response(json!({"id":id}))
@@ -141,8 +150,11 @@ pub async fn update(
     .bind(options)
     .execute(&mut *tx)
     .await?;
-    if kind == "sabnzbd" {
+    if crate::integrations::is_downloader(&kind) {
         reconcile(&mut tx, id).await?;
+    }
+    if matches!(kind.as_str(), "tmdb" | "omdb") {
+        crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
@@ -161,7 +173,7 @@ async fn validate(
         || base_url.len() > 2048
         || !matches!(
             kind,
-            "sabnzbd" | "tmdb" | "musicbrainz" | "anilist" | "newznab"
+            "foxytail" | "sabnzbd" | "tmdb" | "omdb" | "musicbrainz" | "anilist" | "newznab"
         )
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
@@ -181,14 +193,14 @@ async fn validate(
     if let Some(category) = options.get("category") {
         let category = category
             .as_str()
-            .filter(|_| kind == "sabnzbd")
+            .filter(|_| crate::integrations::is_downloader(kind))
             .ok_or(ApiError(
                 StatusCode::BAD_REQUEST,
                 "invalid_download_category",
             ))?;
         super::submissions::validate_category(category)?;
     }
-    client(base_url, matches!(kind, "sabnzbd" | "newznab"))
+    client(base_url, matches!(kind, "foxytail" | "sabnzbd" | "newznab"))
         .await
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_integration_url"))?;
     Ok(())
@@ -207,7 +219,7 @@ async fn download_options(
     encrypted_secret: &str,
     options: &mut Value,
 ) -> ApiResult<Option<std::path::PathBuf>> {
-    if kind != "sabnzbd" {
+    if !crate::integrations::is_downloader(kind) {
         return Ok(None);
     }
     if options.get("download_path").is_none() {
@@ -271,8 +283,11 @@ pub async fn set_enabled(
             .bind(input.enabled)
             .fetch_one(&mut *tx)
             .await?;
-    if kind == "sabnzbd" {
+    if crate::integrations::is_downloader(&kind) {
         reconcile(&mut tx, id).await?;
+    }
+    if matches!(kind.as_str(), "tmdb" | "omdb") {
+        crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

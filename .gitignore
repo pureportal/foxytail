@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 secrets/
+/deploy/downloader.json
+/deploy/downloader/
+/deploy/vpn.env
 target/
 node_modules/
 dist/

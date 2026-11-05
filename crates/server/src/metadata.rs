@@ -4,9 +4,11 @@ pub mod details;
 pub mod discover;
 pub(crate) mod filename;
 pub mod local;
+pub(crate) mod matching;
 pub mod policy;
 pub mod provider;
 pub mod providers;
+pub mod ratings;
 pub mod search;
 pub mod transport;
 
@@ -158,6 +160,15 @@ async fn save(
     }
     if kind == "movie" {
         crate::movies::index::sync(tx, id).await?;
+    }
+    if matches!(kind.as_str(), "movie" | "series" | "anime") {
+        crate::jobs::enqueue_in(
+            tx,
+            "title_details",
+            json!({"library_id":library}),
+            format!("title-details:{library}"),
+        )
+        .await?;
     }
     crate::jobs::enqueue_in(
         tx,

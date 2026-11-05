@@ -7,6 +7,12 @@ import { Icon } from "./Icon";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
+const ratingSources: Record<string, string> = {
+  tmdb: "TMDB",
+  imdb: "IMDb",
+  rotten_tomatoes: "Rotten Tomatoes",
+  metacritic: "Metacritic",
+};
 
 export function TitleFacts({
   details,
@@ -26,12 +32,23 @@ export function TitleFacts({
         <span className="media-certification">{details.certification}</span>
       )}
       {details?.runtime && <span>{runtimeLabel(details.runtime)}</span>}
-      {details?.rating && (
-        <span className="media-rating" aria-label={`Rated ${details.rating} out of 10`}>
-          <Icon name="favorite" filled />
-          {details.rating.toFixed(1)}
+      {details?.ratings?.map((rating) => (
+        <span
+          key={rating.source}
+          className="media-rating"
+          aria-label={`${ratingSources[rating.source] ?? rating.source}: ${rating.value} out of ${rating.scale}`}
+        >
+          <span className="media-rating-source">
+            {ratingSources[rating.source] ?? rating.source}
+          </span>
+          <strong>
+            {rating.scale === 10 ? rating.value.toFixed(1) : rating.value}
+            <span className="media-rating-scale">
+              {rating.source === "rotten_tomatoes" ? "%" : `/${rating.scale}`}
+            </span>
+          </strong>
         </span>
-      )}
+      ))}
       {genres.length > 0 && <span>{genres.join(" · ")}</span>}
       {children}
     </div>
@@ -115,7 +132,15 @@ export function TitleCast({ api, details }: { api: Api; details?: TitleDetails |
   );
 }
 
-export function TitleAbout({ details }: { details?: TitleDetails | null }) {
+export function TitleAbout({
+  details,
+  onTag,
+  selectedTags,
+}: {
+  details?: TitleDetails | null;
+  onTag: (tag: string) => void;
+  selectedTags: readonly string[];
+}) {
   if (!details) return null;
   const crew = crewByRole(details.crew).filter(([role]) => !keyRoles.includes(role));
   const facts: [string, string][] = [
@@ -149,7 +174,19 @@ export function TitleAbout({ details }: { details?: TitleDetails | null }) {
       {details.keywords.length > 0 && (
         <ul className="title-tags" aria-label="Tags">
           {details.keywords.map((keyword) => (
-            <li key={keyword}>{keyword}</li>
+            <li key={keyword}>
+              <button
+                type="button"
+                onClick={() => onTag(keyword)}
+                disabled={
+                  selectedTags.length >= 10 &&
+                  !selectedTags.some((tag) => tag.toLowerCase() === keyword.toLowerCase())
+                }
+                title={selectedTags.length >= 10 ? "You can select up to 10 tags." : undefined}
+              >
+                {keyword}
+              </button>
+            </li>
           ))}
         </ul>
       )}

@@ -166,10 +166,11 @@ pub use worker::{Workload, run_one};
 
 pub async fn run(state: AppState) -> Result<()> {
     crate::integrations::indexer::maintenance::schedule(&state).await?;
-    let integrations: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM integrations WHERE kind='sabnzbd' AND enabled")
-            .fetch_all(&state.db)
-            .await?;
+    let integrations: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND enabled",
+    )
+    .fetch_all(&state.db)
+    .await?;
     for id in integrations {
         enqueue(
             &state,

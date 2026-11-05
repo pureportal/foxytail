@@ -80,6 +80,17 @@ pub fn manifests() -> Vec<Manifest> {
         terms_url: terms.into(),
         attribution: attribution.into(),
     })
+    .chain(std::iter::once(Manifest {
+        provider: "omdb".into(),
+        version: "1".into(),
+        search: false,
+        fetch_entities: vec![],
+        artwork: false,
+        artwork_entities: vec![],
+        episode_orders: false,
+        terms_url: "https://www.omdbapi.com/legal.htm".into(),
+        attribution: "Ratings supplied by OMDb (CC BY-NC 4.0). OMDb is not affiliated with IMDb.".into(),
+    }))
     .collect()
 }
 

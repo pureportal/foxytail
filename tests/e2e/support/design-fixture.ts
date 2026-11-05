@@ -115,12 +115,22 @@ export async function designFixture(
       await route.fulfill({
         json: {
           genres: ["Adventure", "Drama"],
+          tags: [],
+          resolutions: [],
           years: movies.map((movie) => movie.year),
           unavailable: false,
         },
       });
     else if (path === "/television/series/facets")
-      await route.fulfill({ json: { genres: ["Drama"], kinds: ["series"], unavailable: false } });
+      await route.fulfill({
+        json: {
+          genres: ["Drama"],
+          tags: [],
+          resolutions: [],
+          kinds: ["series"],
+          unavailable: false,
+        },
+      });
     else if (/^\/movies\/design-\d+$/.test(path)) {
       const movie = movies.find((movie) => path.endsWith(movie.id))!;
       await route.fulfill({

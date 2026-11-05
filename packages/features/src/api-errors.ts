@@ -1,6 +1,10 @@
 import { ApiError } from "@foxytail/sdk";
 
 const errorText: Record<string, string> = {
+  native_downloader_required:
+    "This is not a Foxytail downloader. Check the address or choose SABnzbd.",
+  invalid_downloader_configuration:
+    "Downloader settings could not be saved. Check the server, credentials, TLS and indexer hosts.",
   invalid_decision_profile:
     "Check the profile: a name is required and every rule must be complete.",
   decision_profile_name_taken: "Another profile already uses this name.",
@@ -40,7 +44,7 @@ const errorText: Record<string, string> = {
   submission_started: "Submission has started. Refresh downloads to manage it.",
   submission_expired: "The queued submission expired. Resume the request to try again.",
   submission_unconfirmed:
-    "The download could not be confirmed. Check SABnzbd before submitting again.",
+    "The download could not be confirmed. Check the downloader before submitting again.",
   submission_authorization_expired: "Submission access expired. Resume the request to try again.",
   download_submission_failed:
     "The download could not be submitted. Resume the request to try again.",
@@ -50,7 +54,7 @@ const errorText: Record<string, string> = {
   provider_configuration_changed: "The integration changed. Try again.",
   invalid_integration: "Check the name and API key.",
   invalid_integration_url: "Enter a reachable address, for example http://192.168.1.10:8080.",
-  invalid_download_category: "Choose a category from SABnzbd.",
+  invalid_download_category: "Choose a category from the downloader.",
   integration_in_use: "Requests or downloads still use this service. Disable it instead.",
   account_not_found: "This account no longer exists.",
   provider_operation_failed: "The provider operation failed. Try again.",
@@ -196,6 +200,9 @@ const errorText: Record<string, string> = {
   indexer_rate_limited: "The indexer has reached its limit. Wait before trying again.",
   provider_rate_limited: "The provider is busy. Wait before trying again.",
   provider_entity_unavailable: "The provider could not find this ID. Check the ID and try again.",
+  ratings_provider_required: "Enable OMDb in Metadata providers, then try again.",
+  provider_credentials_rejected:
+    "The provider rejected the API key. Update it in Metadata providers.",
   provider_scope_unavailable:
     "The provider does not list this scope. Choose another title or scope.",
   provider_episode_unavailable:
@@ -243,13 +250,13 @@ const errorText: Record<string, string> = {
   password_too_short: "Use a longer password.",
   invalid_nzb: "Choose an NZB file with download segments and no DTD.",
   submission_pending_reconciliation:
-    "SABnzbd did not confirm the submission. Refresh downloads before submitting again.",
+    "The downloader did not confirm the submission. Refresh downloads before submitting again.",
   download_submission_rejected:
-    "SABnzbd rejected the download. Check its settings, then resume the request.",
+    "The downloader rejected the download. Check its settings, then resume the request.",
   retry_pending_reconciliation:
-    "SABnzbd did not confirm the retry. Checking whether the download restarted.",
+    "The downloader did not confirm the retry. Checking whether the download restarted.",
   download_retry_rejected:
-    "SABnzbd could not restart this job. Check the failed download in SABnzbd.",
+    "The downloader could not restart this job. Check the failed download in the downloader.",
   download_not_ready: "This download changed. Refresh downloads before trying again.",
   integration_unavailable: "The download service is unavailable. Try again later.",
 };

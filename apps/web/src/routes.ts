@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   defaultMovieFilters,
+  filterValues,
   defaultSeriesFilters,
   movieSortLabels,
   resolutions,
@@ -62,10 +63,17 @@ export function routeUrl({ screen, detail, search }: Route) {
   return `${path}${query ? `?${query}` : ""}`;
 }
 
-export function searchString(values: Record<string, string | number | boolean | null>) {
+export function searchString(
+  values: Record<string, string | number | boolean | null | readonly string[]>,
+) {
   const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(values))
+  for (const [name, value] of Object.entries(values)) {
+    if (Array.isArray(value)) {
+      for (const entry of filterValues(value)) params.append(name, entry);
+      continue;
+    }
     if (value !== "" && value !== null && value !== false) params.set(name, String(value));
+  }
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -119,7 +127,8 @@ export function movieFilters(search: string): MovieFilters {
   const decade = Number(params.get("decade"));
   return {
     library: libraryId(params),
-    genre: text(params, "genre"),
+    genres: filterValues(params.getAll("genre")),
+    tags: filterValues(params.getAll("tag")),
     decade:
       Number.isInteger(decade) && decade >= 1000 && decade <= 9990 && decade % 10 === 0
         ? decade
@@ -135,7 +144,8 @@ export function movieSearch(query: string, filters: MovieFilters) {
   return searchString({
     q: query.trim(),
     library: filters.library,
-    genre: filters.genre,
+    genre: filters.genres,
+    tag: filters.tags,
     decade: filters.decade,
     status: filters.status,
     available: filters.available ? 1 : null,
@@ -148,8 +158,8 @@ export function seriesFilters(search: string): SeriesFilters {
   const params = new URLSearchParams(search);
   return {
     library: libraryId(params),
-    genre: text(params, "genre"),
-    kind: choice<SeriesFilters["kind"]>(params.get("kind"), { series: "", anime: "", "": "" }, ""),
+    genres: filterValues(params.getAll("genre")),
+    tags: filterValues(params.getAll("tag")),
     status: status(params),
     available: params.get("available") === "1",
     resolution: resolution(params),
@@ -161,8 +171,8 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
   return searchString({
     q: query.trim(),
     library: filters.library,
-    genre: filters.genre,
-    kind: filters.kind,
+    genre: filters.genres,
+    tag: filters.tags,
     status: filters.status,
     available: filters.available ? 1 : null,
     resolution: filters.resolution,

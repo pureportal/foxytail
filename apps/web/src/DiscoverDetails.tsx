@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { useEffect, useMemo, useState } from "react";
 import { audioLanguages, destinationLibraries, message } from "@foxytail/features";
 import { metadata_search_providers, type Api } from "@foxytail/sdk";
@@ -115,7 +116,7 @@ export function DiscoverDetails({
   }, [api, identity.admin, item.id, kind, run]);
   const seasons = details?.seasons ?? [];
   const indexer = integrations?.find((entry) => entry.kind === "newznab");
-  const downloader = integrations?.find((entry) => entry.kind === "sabnzbd" && entry.can_import);
+  const downloader = integrations?.find((entry) => isDownloader(entry.kind) && entry.can_import);
   const target = libraries.find((entry) => entry.id === library);
   const automatic = Boolean(indexer && downloader && target && !target.protected);
   const missing = !identity.admin

@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FlatList, View } from "react-native";
@@ -72,7 +73,7 @@ export function ReleaseReview({
   const indexers = services.filter((service) => service.kind === "newznab");
   const selectedIndexer = indexers.some((service) => service.id === indexer) ? indexer : "";
   const downloaders = services.filter(
-    (service) => service.kind === "sabnzbd" && service.can_import,
+    (service) => isDownloader(service.kind) && service.can_import,
   );
   useEffect(() => {
     const current = ++generation.current;

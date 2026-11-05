@@ -70,7 +70,7 @@ test("walks through every stage of an automatic request", () => {
   );
   assert.equal(requestProgress(request({ activity })).label, "Searching");
   assert.equal(requestProgress(request({ status: "selected" })).step, 1);
-  assert.equal(requestProgress(request({ status: "submitted" })).label, "Queued in SABnzbd");
+  assert.equal(requestProgress(request({ status: "submitted" })).label, "Queued");
   const downloading = requestProgress(request({ status: "downloading", download }));
   assert.equal(downloading.label, "Downloading");
   assert.equal(downloading.percentage, 42);

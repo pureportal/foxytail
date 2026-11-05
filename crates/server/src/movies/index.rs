@@ -161,5 +161,6 @@ pub async fn sync(tx: &mut Transaction<'_, Postgres>, item: Uuid) -> Result<()> 
         .bind(item)
         .execute(&mut **tx)
         .await?;
+    crate::metadata::matching::restore_movie_links(tx, movie).await?;
     Ok(())
 }

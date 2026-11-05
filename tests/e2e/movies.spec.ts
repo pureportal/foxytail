@@ -161,6 +161,29 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await expect(
       about.getByRole("list", { name: "Tags", exact: true }).getByText("fixture tag"),
     ).toBeVisible();
+    const detailUrl = page.url();
+    await about.getByRole("button", { name: "fixture tag", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/movies\?tag=fixture\+tag$/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(catalog.getByRole("button", { name: "Remove tag fixture tag" })).toBeVisible();
+    await expect(
+      catalog.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem"),
+    ).toHaveCount(1);
+    await page.reload();
+    await expect(catalog.getByRole("button", { name: "Remove tag fixture tag" })).toBeVisible();
+    await catalog.getByRole("button", { name: "Remove tag fixture tag" }).click();
+    await expect(page).toHaveURL(/\/movies$/);
+    await catalog.getByLabel("Search movies", { exact: true }).fill("fixture tag");
+    await expect(page).toHaveURL(/\/movies\?q=fixture\+tag$/);
+    await expect(
+      catalog.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem"),
+    ).toHaveCount(1);
+    await page.goBack();
+    await expect(page).toHaveURL(detailUrl);
+    await expect(
+      catalog.getByRole("heading", { name: "Catalog Movie", exact: true }),
+    ).toBeVisible();
     await expect(catalog.getByRole("combobox", { name: "Edition", exact: true })).toHaveValue(
       (await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).selected_edition_id,
     );
@@ -247,9 +270,10 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       .toBeGreaterThan(0);
     await extraPlayer.getByRole("button", { name: "Close player", exact: true }).click();
     await catalog.getByRole("button", { name: "Back to movies" }).click();
-    await catalog.getByRole("button", { name: "Manage files", exact: true }).click();
-    await catalog.getByRole("button", { name: "Review movie matches" }).click();
-    await catalog
+    await catalog.getByRole("button", { name: "Manage", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Review movie matches", exact: true }).click();
+    const reviews = page.getByRole("dialog", { name: "Review movie matches", exact: true });
+    await reviews
       .getByRole("list", { name: "Movie match reviews" })
       .getByRole("listitem")
       .filter({ has: page.getByText("Lost", { exact: true }) })
@@ -260,6 +284,8 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await match.getByRole("combobox", { name: "Type", exact: true }).selectOption("featurette");
     await match.getByRole("button", { name: "Save movie match" }).click();
     await expect(match).toHaveCount(0);
+    await reviews.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(reviews).toHaveCount(0);
     expect((await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).extra_count).toBe(
       2,
     );

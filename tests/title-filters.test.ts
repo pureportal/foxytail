@@ -30,10 +30,24 @@ test("default filters add no query parameters", () => {
   assert.equal(activeFilterCount(defaultSeriesFilters), 0);
 });
 
+test("multiple tags and genres stay separate in API queries", () => {
+  const values = { genres: ["Drama", "Romance"], tags: ["a,b", "space & time"] };
+  for (const query of [
+    movieFilterQuery({ ...defaultMovieFilters, ...values }),
+    seriesFilterQuery({ ...defaultSeriesFilters, ...values }),
+  ]) {
+    const params = new URLSearchParams(query);
+    assert.deepEqual(JSON.parse(params.get("genres")!), values.genres);
+    assert.deepEqual(JSON.parse(params.get("tags")!), values.tags);
+  }
+  assert.equal(activeFilterCount({ ...defaultMovieFilters, ...values }), 4);
+});
+
 test("movie filters translate decades into an inclusive year range and encode values", () => {
   const filters = {
     library: "",
-    genre: "Science & Fiction",
+    genres: ["Science & Fiction"],
+    tags: ["space & time"],
     decade: 1990,
     status: "in_progress",
     available: true,
@@ -42,9 +56,9 @@ test("movie filters translate decades into an inclusive year range and encode va
   } as const;
   assert.equal(
     movieFilterQuery(filters),
-    "&genre=Science%20%26%20Fiction&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year_desc",
+    "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year_desc",
   );
-  assert.equal(activeFilterCount(filters), 5);
+  assert.equal(activeFilterCount(filters), 6);
 });
 
 test("resolution buckets have short labels", () => {
@@ -60,15 +74,18 @@ test("resolution buckets have short labels", () => {
   ]);
 });
 
-test("series filters include kind and ignore the default sort", () => {
+test("series filters scope by library and ignore the default sort", () => {
   const filters = {
     ...defaultSeriesFilters,
-    kind: "anime",
+    library: "series-library",
     status: "watched",
     resolution: 720,
   } as const;
-  assert.equal(seriesFilterQuery(filters), "&kind=anime&status=watched&resolution=720");
-  assert.equal(activeFilterCount(filters), 3);
+  assert.equal(
+    seriesFilterQuery(filters),
+    "&library_id=series-library&status=watched&resolution=720",
+  );
+  assert.equal(activeFilterCount(filters), 2);
 });
 
 test("movie paging keeps the active filters", async () => {
@@ -81,17 +98,42 @@ test("movie paging keeps the active filters", async () => {
         : { items: [], next_cursor: "next" };
     }),
   );
-  await model.refresh("night", { ...defaultMovieFilters, genre: "Drama", sort: "added" });
+  await model.refresh("night", {
+    ...defaultMovieFilters,
+    genres: ["Drama", "Romance"],
+    tags: ["space & time", "dance"],
+    sort: "added",
+  });
   await model.more("movies");
   assert.deepEqual(paths, [
-    "/api/v1/movies?query=night&genre=Drama&sort=added",
-    "/api/v1/movies?query=night&genre=Drama&sort=added&cursor=next",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&cursor=next",
   ]);
   assert.deepEqual(model.getSnapshot().filters, {
     ...defaultMovieFilters,
-    genre: "Drama",
+    genres: ["Drama", "Romance"],
+    tags: ["space & time", "dance"],
     sort: "added",
   });
+});
+
+test("series paging keeps the selected tag and clearing it resets the cursor", async () => {
+  const paths: string[] = [];
+  const model = new TelevisionLibrary(
+    api(async (path) => {
+      paths.push(path);
+      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+    }),
+    false,
+  );
+  await model.refresh("", { ...defaultSeriesFilters, tags: ["space & time", "dance"] });
+  await model.moreSeries();
+  await model.refresh("", defaultSeriesFilters);
+  assert.deepEqual(paths, [
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D",
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&cursor=next",
+    "/api/v1/television/series?query=",
+  ]);
 });
 
 test("series refresh keeps loaded facets and applies filters", async () => {

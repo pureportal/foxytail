@@ -1,3 +1,4 @@
+import { isDownloader } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, FlatList, View } from "react-native";
@@ -66,7 +67,7 @@ export function Downloads({
         const integrations = await integrations_list(api);
         if (!active) return;
         const services = integrations.filter(
-          (service) => service.kind === "sabnzbd" && service.enabled,
+          (service) => isDownloader(service.kind) && service.enabled,
         );
         setServices(services);
         setSelected((id) =>

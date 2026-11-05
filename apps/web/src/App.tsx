@@ -312,7 +312,8 @@ export function App() {
     if (identity && !identity.admin && screen === "Downloads") show("Library", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
-    document.title = screen === "Library" ? "Foxytail" : `${screen} · Foxytail`;
+    const title = screen === "Series" ? "TV & Anime" : screen;
+    document.title = screen === "Library" ? "Foxytail" : `${title} · Foxytail`;
   }, [screen]);
   useEffect(() => {
     if (!playing) setPlayingFile(null);
@@ -1193,7 +1194,7 @@ export function App() {
                     key={`${identity.profile_id}:${identity.unlocked}`}
                     api={api}
                     run={run}
-                    configure={() => show("Settings", "sabnzbd")}
+                    configure={() => show("Settings", "downloaders")}
                     onError={playbackError}
                   />
                 )}
