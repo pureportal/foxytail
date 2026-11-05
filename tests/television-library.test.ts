@@ -137,6 +137,7 @@ test("viewing scope omits match reviews and discards an obsolete watched mutatio
     false,
   );
   await model.refresh();
+  await model.reviews();
   assert.ok(!paths.some((path) => path.includes("reviews")));
   await model.select("series");
   const marking = model.watched("episode", true);
@@ -145,6 +146,74 @@ test("viewing scope omits match reviews and discards an obsolete watched mutatio
   await marking;
   assert.equal(model.getSnapshot().loading, false);
   assert.equal(model.getSnapshot().selected, null);
+});
+
+test("administrators load series without waiting for unmatched files", async () => {
+  const pending = deferred<unknown>();
+  const paths: string[] = [];
+  const entry = { item: { id: "unmatched", title: "Unmatched" }, reason: "missing_series" };
+  const model = new TelevisionLibrary(
+    {
+      request: async (path: string) => {
+        paths.push(path);
+        if (path.endsWith("/reviews")) return pending.promise;
+        if (path.includes("/reviews?")) return { items: [], next_cursor: null };
+        return { items: [detail("series").series], next_cursor: null };
+      },
+    } as unknown as Api,
+    true,
+  );
+  await model.refresh();
+  assert.equal(paths.length, 1);
+  assert.equal(model.getSnapshot().series[0].id, "series");
+  assert.equal(model.getSnapshot().loading, false);
+  const loading = model.reviews();
+  assert.equal(model.getSnapshot().series[0].id, "series");
+  pending.resolve({ items: [entry], next_cursor: "next" });
+  await loading;
+  assert.deepEqual(model.getSnapshot().reviews, [entry]);
+  await model.moreReviews();
+  assert.equal(paths.at(-1), "/api/v1/television/reviews?cursor=next");
+  assert.equal(model.getSnapshot().reviewCursor, null);
+});
+
+test("on-demand reviews discard responses and errors after a scope clear", async () => {
+  for (const fail of [false, true]) {
+    const pending = deferred<unknown>();
+    const model = new TelevisionLibrary({ request: () => pending.promise } as unknown as Api, true);
+    const loading = model.reviews();
+    model.clear();
+    if (fail) pending.reject(new Error("obsolete review error"));
+    else pending.resolve({ items: [{ item: { id: "old" } }], next_cursor: "old" });
+    await loading;
+    assert.deepEqual(model.getSnapshot().reviews, []);
+    assert.equal(model.getSnapshot().reviewCursor, null);
+    assert.equal(model.getSnapshot().loading, false);
+  }
+});
+
+test("matching a file refreshes the series and the open review list", async () => {
+  const paths: string[] = [];
+  const model = new TelevisionLibrary(
+    {
+      request: async (path: string) => {
+        paths.push(path);
+        return { items: [], next_cursor: null };
+      },
+    } as unknown as Api,
+    true,
+  );
+  await model.assign("item", {
+    series_id: "series",
+    series_title: null,
+    season: 1,
+    episode_numbers: [1],
+    absolute_episode_numbers: [],
+  });
+  assert.equal(paths.length, 3);
+  assert.equal(paths[0], "/api/v1/television/items/item/match");
+  assert(paths[1].startsWith("/api/v1/television/series?"));
+  assert.equal(paths[2], "/api/v1/television/reviews");
 });
 
 test("custom order pagination keeps repeated canonical episodes and binds its revision", async () => {

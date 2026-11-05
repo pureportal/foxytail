@@ -315,7 +315,13 @@ export function Television({
                   library={filters.library}
                   management={{ admin, run, manage }}
                   actions={[
-                    { label: "Unmatched files", onSelect: () => setFilesOpen(true) },
+                    {
+                      label: "Unmatched files",
+                      onSelect: () => {
+                        setFilesOpen(true);
+                        void run(() => model.reviews());
+                      },
+                    },
                     "separator",
                   ]}
                 />
@@ -381,7 +387,13 @@ export function Television({
                   applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
               })),
             ]}
-            onClear={() => applyFilters({ ...defaultSeriesFilters, library: filters.library })}
+            onClear={() =>
+              applyFilters({
+                ...defaultSeriesFilters,
+                library: filters.library,
+                sort: filters.sort,
+              })
+            }
           >
             <MultiValueFilter
               label="Genres"
@@ -498,7 +510,13 @@ export function Television({
                 <button
                   onClick={() => {
                     setQuery("");
-                    onRoute({ detail: null, search: "" }, true);
+                    onRoute(
+                      {
+                        detail: null,
+                        search: seriesSearch("", { ...defaultSeriesFilters, sort: filters.sort }),
+                      },
+                      true,
+                    );
                   }}
                 >
                   Clear filters

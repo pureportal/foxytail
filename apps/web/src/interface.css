@@ -95,6 +95,25 @@
   .view-tabs {
     flex-basis: auto;
   }
+  .view-tabs button {
+    min-height: 2.75rem;
+  }
+  .app
+    .app-content
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+      select,
+      textarea
+    ),
+  .modal
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+      select,
+      textarea
+    ) {
+    font-size: 1rem;
+    min-height: 2.75rem;
+  }
 }
 .category-tabs {
   margin-bottom: 1rem;

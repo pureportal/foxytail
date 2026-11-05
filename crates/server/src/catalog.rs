@@ -24,7 +24,30 @@ pub mod schedule;
 pub mod watch;
 
 pub const ACCESS: &str = "((NOT l.protected AND ($1 OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2))) OR (l.protected AND $3 AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2)))";
-pub(crate) const ITEM_VALUE: &str = "jsonb_build_object('id',i.id,'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),'title',i.title,'kind',i.kind,'library_id',l.id,'protected',l.protected,'metadata',i.metadata-'episode_details'-'episode_members','external_ids',i.external_ids,'available',l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available),'position',coalesce(p.position,0),'duration',coalesce(p.duration,0),'watched',coalesce(p.watched,false),'revision',coalesce(p.revision,0),'favorite',EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2),'artwork',(SELECT jsonb_build_object('kind',a.target_kind,'id',a.target_id,'fingerprint',a.fingerprint,'backdrop_fingerprint',a.backdrop_fingerprint) FROM artwork_links a JOIN artwork_blobs b USING(library_id,fingerprint) WHERE a.library_id=l.id AND b.ready AND (a.credit IS NULL OR NOT l.protected) AND ((a.target_kind='item' AND a.target_id=i.id) OR (a.target_kind='series' AND EXISTS(SELECT 1 FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id AND e.series_id=a.target_id)) OR (a.target_kind='movie' AND EXISTS(SELECT 1 FROM movie_items m WHERE m.item_id=i.id AND m.movie_id=a.target_id)) OR EXISTS(SELECT 1 FROM catalog_imports c LEFT JOIN movie_items m ON m.item_id=c.item_id WHERE c.item_id=i.id AND a.target_kind=CASE WHEN c.series_id IS NULL THEN 'movie' ELSE 'series' END AND a.target_id=coalesce(c.series_id,m.movie_id))) ORDER BY (a.target_kind='item') DESC LIMIT 1))";
+pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
+    'id',i.id,
+    'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),
+    'title',i.title,'kind',i.kind,'library_id',l.id,'protected',l.protected,
+    'metadata',i.metadata-'episode_details'-'episode_members','external_ids',i.external_ids,
+    'available',l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available),
+    'position',coalesce(p.position,0),'duration',coalesce(p.duration,0),
+    'watched',coalesce(p.watched,false),'revision',coalesce(p.revision,0),
+    'favorite',EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2),
+    'artwork',(SELECT jsonb_build_object('kind',a.target_kind,'id',a.target_id,
+        'fingerprint',a.fingerprint,'backdrop_fingerprint',a.backdrop_fingerprint)
+        FROM (
+            SELECT 'item' AS target_kind,i.id AS target_id
+            UNION SELECT 'series',e.series_id FROM tv_episode_items m
+                JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id
+            UNION SELECT 'movie',m.movie_id FROM movie_items m WHERE m.item_id=i.id
+            UNION SELECT CASE WHEN c.series_id IS NULL THEN 'movie' ELSE 'series' END,
+                coalesce(c.series_id,m.movie_id) FROM catalog_imports c
+                LEFT JOIN movie_items m ON m.item_id=c.item_id WHERE c.item_id=i.id
+        ) targets
+        JOIN artwork_links a ON a.target_kind=targets.target_kind AND a.target_id=targets.target_id
+        JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint
+        WHERE a.library_id=l.id AND b.ready AND (a.credit IS NULL OR NOT l.protected)
+        ORDER BY (a.target_kind='item') DESC LIMIT 1))";
 pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(
         "SELECT {ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND i.id=$4"

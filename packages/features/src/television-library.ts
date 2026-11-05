@@ -112,19 +112,20 @@ export class TelevisionLibrary {
     this.clear();
     this.publish({ query, filters, facets });
     return this.load(async (generation) => {
-      const [series, reviews] = await Promise.all([
-        this.api.request<TelevisionSeriesPage>(this.seriesPath()),
-        this.admin
-          ? this.api.request<TelevisionReviewPage>("/api/v1/television/reviews")
-          : Promise.resolve({ items: [], next_cursor: null }),
-      ]);
+      const series = await this.api.request<TelevisionSeriesPage>(this.seriesPath());
       if (generation === this.generation)
         this.publish({
           series: series.items,
-          reviews: reviews.items,
           seriesCursor: series.next_cursor ?? null,
-          reviewCursor: reviews.next_cursor ?? null,
         });
+    });
+  }
+  reviews() {
+    if (!this.admin) return Promise.resolve();
+    return this.load(async (generation) => {
+      const page = await this.api.request<TelevisionReviewPage>("/api/v1/television/reviews");
+      if (generation === this.generation)
+        this.publish({ reviews: page.items, reviewCursor: page.next_cursor ?? null });
     });
   }
   moreSeries() {
@@ -281,7 +282,10 @@ export class TelevisionLibrary {
         "PUT",
         match,
       );
-      if (generation === this.generation) await this.refresh();
+      if (generation !== this.generation) return;
+      const refreshGeneration = this.generation + 1;
+      await this.refresh();
+      if (this.generation === refreshGeneration) await this.reviews();
     });
   }
   async watched(id: string, watched: boolean) {

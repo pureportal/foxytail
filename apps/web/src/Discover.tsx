@@ -65,7 +65,7 @@ function readFilters(search: string) {
     query: params.get("q") ?? "",
     genre: params.get("genre") ?? "",
     year: params.get("year") ?? "",
-    sort: params.get("sort") ?? "",
+    sort: sorts.find(([value]) => value === params.get("sort"))?.[0] ?? "",
     language: params.get("language") ?? "",
     hideOwned: params.get("owned") === "hide",
   };
@@ -345,10 +345,8 @@ export function Discover({
       active = false;
     };
   }, [api, run, filters.kind]);
-  const activeFilters = [filters.genre, filters.year, filters.sort, filters.language].filter(
-    Boolean,
-  ).length;
-  const browsing = !filters.list && !filters.query.trim() && !activeFilters;
+  const activeFilters = [filters.genre, filters.year, filters.language].filter(Boolean).length;
+  const browsing = !filters.list && !filters.query.trim() && !activeFilters && !filters.sort;
   const heading = filters.query.trim()
     ? "Search results"
     : (lists.find(([value]) => value === filters.list)?.[1] ?? (browsing ? null : "Results"));
@@ -378,7 +376,12 @@ export function Discover({
         onQuery={setQuery}
         onSearch={() => update({ query })}
         active={activeFilters}
-        onClear={() => update({ genre: "", year: "", sort: "", language: "" })}
+        sort={{
+          value: filters.sort,
+          options: Object.fromEntries(sorts),
+          onChange: (sort) => update({ sort: sort as Filters["sort"] }),
+        }}
+        onClear={() => update({ genre: "", year: "", language: "" })}
       >
         <FilterSelect
           label="Genre"
@@ -403,12 +406,6 @@ export function Discover({
             onChange={(language) => update({ language })}
           />
         )}
-        <FilterSelect
-          label="Order"
-          value={filters.sort}
-          options={sorts}
-          onChange={(sort) => update({ sort })}
-        />
         <FilterToggle
           label="Hide owned"
           pressed={filters.hideOwned}

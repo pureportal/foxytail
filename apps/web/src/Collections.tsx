@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
 import "./collections.css";
 import { TabIndicator } from "./TabIndicator";
+import { useBrowsingChoice } from "./useBrowsingPreferences";
 
 function coverHue(name: string) {
   return Array.from(name).reduce(
@@ -29,7 +30,12 @@ export function Collections({
   const confirm = useConfirm();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [mode, setMode] = useState<"collections" | "watchlist">("collections");
+  const [mode, setMode] = useBrowsingChoice(
+    api,
+    "collections-view",
+    ["collections", "watchlist"] as const,
+    "collections",
+  );
   const [editing, setEditing] = useState(false);
   const disabled = state.busy || state.loading;
   useEffect(() => {

@@ -413,7 +413,9 @@ export function Movies({
                   applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
               })),
             ]}
-            onClear={() => applyFilters({ ...defaultMovieFilters, library: filters.library })}
+            onClear={() =>
+              applyFilters({ ...defaultMovieFilters, library: filters.library, sort: filters.sort })
+            }
           >
             <MultiValueFilter
               label="Genres"
@@ -532,7 +534,13 @@ export function Movies({
                 <button
                   onClick={() => {
                     setQuery("");
-                    onRoute({ detail: null, search: "" }, true);
+                    onRoute(
+                      {
+                        detail: null,
+                        search: movieSearch("", { ...defaultMovieFilters, sort: filters.sort }),
+                      },
+                      true,
+                    );
                   }}
                 >
                   Clear filters

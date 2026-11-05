@@ -36,6 +36,7 @@ export function Television({
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const playback = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   const [query, setQuery] = useState("");
+  const [filesOpen, setFilesOpen] = useState(false);
   const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
   const [series, setSeries] = useState("");
   const [title, setTitle] = useState("");
@@ -212,39 +213,53 @@ export function Television({
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
-      data={state.series}
+      data={filesOpen ? [] : state.series}
       keyExtractor={(series) => series.id}
       onEndReachedThreshold={1.5}
       onEndReached={() => {
-        if (state.seriesCursor && !state.loading) void run(() => model.moreSeries());
+        if (!filesOpen && state.seriesCursor && !state.loading) void run(() => model.moreSeries());
       }}
       ListHeaderComponent={
-        <>
-          <View style={styles.row}>
-            <Input
-              style={{ flex: 1, minWidth: 120 }}
-              accessibilityLabel="Search series"
-              value={query}
-              onChangeText={setQuery}
-              maxLength={200}
-              returnKeyType="search"
-              onSubmitEditing={() => void run(() => model.refresh(query))}
+        filesOpen ? (
+          <Button title="Back to series" action={() => setFilesOpen(false)} />
+        ) : (
+          <>
+            {admin && (
+              <Button
+                title="Unmatched files"
+                disabled={state.loading}
+                action={() => {
+                  setFilesOpen(true);
+                  void run(() => model.reviews());
+                }}
+              />
+            )}
+            <View style={styles.row}>
+              <Input
+                style={{ flex: 1, minWidth: 120 }}
+                accessibilityLabel="Search series"
+                value={query}
+                onChangeText={setQuery}
+                maxLength={200}
+                returnKeyType="search"
+                onSubmitEditing={() => void run(() => model.refresh(query))}
+              />
+              <Button
+                title="Search series"
+                disabled={state.loading}
+                action={() => void run(() => model.refresh(query))}
+              />
+            </View>
+            <LibraryChips
+              api={api}
+              kinds={seriesKinds}
+              value={state.filters.library}
+              onChange={(library) =>
+                void run(() => model.refresh(query, { ...state.filters, library }))
+              }
             />
-            <Button
-              title="Search series"
-              disabled={state.loading}
-              action={() => void run(() => model.refresh(query))}
-            />
-          </View>
-          <LibraryChips
-            api={api}
-            kinds={seriesKinds}
-            value={state.filters.library}
-            onChange={(library) =>
-              void run(() => model.refresh(query, { ...state.filters, library }))
-            }
-          />
-        </>
+          </>
+        )
       }
       renderItem={({ item }) => (
         <MediaPoster
@@ -290,110 +305,117 @@ export function Television({
         />
       )}
       ListFooterComponent={
-        <>
-          {state.reviews.length > 0 && <Text style={styles.heading}>Match files</Text>}
-          {state.reviews.map((entry) => (
-            <View key={entry.item.id}>
-              <Text style={styles.text}>{entry.item.title}</Text>
+        filesOpen ? (
+          <>
+            {state.loading && <Text style={styles.text}>Loading unmatched files</Text>}
+            {!state.loading && state.reviews.length === 0 && (
+              <Text style={styles.text}>No files need matching.</Text>
+            )}
+            {state.reviews.length > 0 && <Text style={styles.heading}>Match files</Text>}
+            {state.reviews.map((entry) => (
+              <View key={entry.item.id}>
+                <Text style={styles.text}>{entry.item.title}</Text>
+                <Button
+                  title="Match"
+                  action={() => {
+                    setReview(entry);
+                    setSeries("");
+                    setTitle("");
+                    setSeason("");
+                    setEpisodes("");
+                    setAbsolute("");
+                  }}
+                />
+              </View>
+            ))}
+            {state.reviewCursor && (
               <Button
-                title="Match"
-                action={() => {
-                  setReview(entry);
-                  setSeries("");
-                  setTitle("");
-                  setSeason("");
-                  setEpisodes("");
-                  setAbsolute("");
-                }}
-              />
-            </View>
-          ))}
-          {state.reviewCursor && (
-            <Button
-              title="More files"
-              disabled={state.loading}
-              action={() => void run(() => model.moreReviews())}
-            />
-          )}
-          {review && (
-            <View style={styles.item}>
-              <Text style={styles.heading}>{review.item.title}</Text>
-              <Button title="New series" selected={!series} action={() => setSeries("")} />
-              {state.series
-                .filter(
-                  (entry) =>
-                    entry.library_id === review.item.library_id && entry.kind === review.item.kind,
-                )
-                .map((entry) => (
-                  <Button
-                    key={entry.id}
-                    title={entry.title}
-                    selected={series === entry.id}
-                    action={() => setSeries(entry.id)}
-                  />
-                ))}
-              {!series && (
-                <>
-                  <Text style={styles.text}>Series title</Text>
-                  <Input
-                    style={styles.input}
-                    accessibilityLabel="Series title"
-                    value={title}
-                    onChangeText={setTitle}
-                    maxLength={300}
-                  />
-                </>
-              )}
-              <Text style={styles.text}>Season</Text>
-              <Input
-                style={styles.input}
-                accessibilityLabel="Season"
-                value={season}
-                onChangeText={setSeason}
-                keyboardType="number-pad"
-              />
-              <Text style={styles.text}>Episodes</Text>
-              <Input
-                style={styles.input}
-                accessibilityLabel="Episodes"
-                value={episodes}
-                onChangeText={setEpisodes}
-              />
-              <Text style={styles.text}>Absolute episodes</Text>
-              <Input
-                style={styles.input}
-                accessibilityLabel="Absolute episodes"
-                value={absolute}
-                onChangeText={setAbsolute}
-              />
-              <Button
-                title="Save match"
+                title="More files"
                 disabled={state.loading}
-                action={() =>
-                  void run(async () => {
-                    const numbers = (value: string) => {
-                      if (!value.trim()) return [];
-                      if (!/^\d+(\s*,\s*\d+)*$/.test(value.trim()))
-                        throw new Error("Enter episode numbers separated by commas.");
-                      return value.split(",").map(Number);
-                    };
-                    if (season !== "" && !/^\d+$/.test(season))
-                      throw new Error("Enter a season number.");
-                    await model.assign(review.item.id, {
-                      series_id: series || null,
-                      series_title: series ? null : title,
-                      season: season === "" ? null : Number(season),
-                      episode_numbers: numbers(episodes),
-                      absolute_episode_numbers: numbers(absolute),
-                    });
-                    setReview(null);
-                  })
-                }
+                action={() => void run(() => model.moreReviews())}
               />
-              <Button title="Cancel" action={() => setReview(null)} />
-            </View>
-          )}
-        </>
+            )}
+            {review && (
+              <View style={styles.item}>
+                <Text style={styles.heading}>{review.item.title}</Text>
+                <Button title="New series" selected={!series} action={() => setSeries("")} />
+                {state.series
+                  .filter(
+                    (entry) =>
+                      entry.library_id === review.item.library_id &&
+                      entry.kind === review.item.kind,
+                  )
+                  .map((entry) => (
+                    <Button
+                      key={entry.id}
+                      title={entry.title}
+                      selected={series === entry.id}
+                      action={() => setSeries(entry.id)}
+                    />
+                  ))}
+                {!series && (
+                  <>
+                    <Text style={styles.text}>Series title</Text>
+                    <Input
+                      style={styles.input}
+                      accessibilityLabel="Series title"
+                      value={title}
+                      onChangeText={setTitle}
+                      maxLength={300}
+                    />
+                  </>
+                )}
+                <Text style={styles.text}>Season</Text>
+                <Input
+                  style={styles.input}
+                  accessibilityLabel="Season"
+                  value={season}
+                  onChangeText={setSeason}
+                  keyboardType="number-pad"
+                />
+                <Text style={styles.text}>Episodes</Text>
+                <Input
+                  style={styles.input}
+                  accessibilityLabel="Episodes"
+                  value={episodes}
+                  onChangeText={setEpisodes}
+                />
+                <Text style={styles.text}>Absolute episodes</Text>
+                <Input
+                  style={styles.input}
+                  accessibilityLabel="Absolute episodes"
+                  value={absolute}
+                  onChangeText={setAbsolute}
+                />
+                <Button
+                  title="Save match"
+                  disabled={state.loading}
+                  action={() =>
+                    void run(async () => {
+                      const numbers = (value: string) => {
+                        if (!value.trim()) return [];
+                        if (!/^\d+(\s*,\s*\d+)*$/.test(value.trim()))
+                          throw new Error("Enter episode numbers separated by commas.");
+                        return value.split(",").map(Number);
+                      };
+                      if (season !== "" && !/^\d+$/.test(season))
+                        throw new Error("Enter a season number.");
+                      await model.assign(review.item.id, {
+                        series_id: series || null,
+                        series_title: series ? null : title,
+                        season: season === "" ? null : Number(season),
+                        episode_numbers: numbers(episodes),
+                        absolute_episode_numbers: numbers(absolute),
+                      });
+                      setReview(null);
+                    })
+                  }
+                />
+                <Button title="Cancel" action={() => setReview(null)} />
+              </View>
+            )}
+          </>
+        ) : undefined
       }
     />
   );

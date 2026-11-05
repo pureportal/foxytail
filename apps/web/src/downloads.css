@@ -94,6 +94,7 @@
   }
   .download-row > button {
     flex: 1;
+    min-height: 2.75rem;
   }
 }
 .downloads-page progress {

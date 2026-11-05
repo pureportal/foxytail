@@ -9,6 +9,9 @@ use serde_json::{Value, json};
 use std::{collections::HashSet, time::Instant};
 use uuid::Uuid;
 
+#[path = "catalog_search/grouping.rs"]
+mod grouping;
+
 struct CatalogClient {
     client: Client,
     origin: String,
@@ -175,6 +178,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         sqlx::query("UPDATE items SET metadata=jsonb_build_object('aliases',42) WHERE id=$1")
             .bind(scoped).execute(&state.db).await.unwrap();
         assert!(ids(&admin.page(&[("query","replacement".into())]).await).is_empty());
+        grouping::verify(&state, admin, &identities[0]).await;
     }).catch_unwind().await;
     server.abort();
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

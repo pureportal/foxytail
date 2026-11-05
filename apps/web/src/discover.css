@@ -596,6 +596,9 @@
   text-decoration: underline;
 }
 @media (max-width: 600px) {
+  .discover-kinds button {
+    min-height: 2.75rem;
+  }
   .discover-page {
     --discover-card: 8rem;
     gap: 1.5rem;

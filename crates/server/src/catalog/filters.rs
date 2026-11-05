@@ -45,7 +45,7 @@ pub fn title_condition(title: &str, keywords: &str, query: &str, tag: &str) -> S
 
 pub fn genre_condition(metadata: &str, parameter: &str) -> String {
     format!(
-        "NOT EXISTS(SELECT 1 FROM unnest({parameter}::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM {} AS genres(value) WHERE lower(genres.value)=lower(wanted.value)))",
+        "(cardinality({parameter}::text[])=0 OR NOT EXISTS(SELECT 1 FROM unnest({parameter}::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM {} AS genres(value) WHERE lower(genres.value)=lower(wanted.value))))",
         genre_values(metadata)
     )
 }

@@ -80,6 +80,9 @@ export function TitleFilters({
               shortcut="/"
             />
           </form>
+          {actions}
+        </div>
+        <div className="title-filters-tools">
           <button
             type="button"
             className="title-filters-toggle"
@@ -92,11 +95,10 @@ export function TitleFilters({
             <span className="title-filters-toggle-label">Filters</span>
             {active > 0 && <span className="title-filters-count">{active}</span>}
           </button>
-          {actions}
+          {sort && <OrderMenu {...sort} />}
         </div>
         <div id={panel} className="title-filters-panel" data-open={open || undefined}>
           {children}
-          {sort && <OrderMenu {...sort} />}
           {active > 0 && (
             <button type="button" className="title-filters-clear" onClick={onClear}>
               <Icon name="close" />

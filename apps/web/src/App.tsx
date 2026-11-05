@@ -65,6 +65,7 @@ import { Activation } from "./Activation";
 import { ScreenLoader } from "./ScreenLoader";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { useUnsavedChanges } from "./useUnsavedChanges";
+import { useRememberedBrowsing } from "./useBrowsingPreferences";
 
 const Settings = lazy(() => import("./Settings").then(({ Settings }) => ({ default: Settings })));
 const Requests = lazy(() => import("./Requests").then(({ Requests }) => ({ default: Requests })));
@@ -101,10 +102,13 @@ export function App() {
   const [error, setError] = useState("");
   const { route, navigate, back } = useRouter(!activation, mayLeave);
   const screen = route.screen;
-  const remembered = useRef<Partial<Record<Screen, string>>>({});
-  useEffect(() => {
-    remembered.current[route.screen] = route.search;
-  }, [route]);
+  const remembered = useRememberedBrowsing(
+    api.origin || window.location.origin,
+    identity,
+    route,
+    navigate,
+    !activation,
+  );
   const show = useCallback(
     (screen: Screen, detail: string | null = null, replace = false) =>
       navigate({ screen, detail, search: "" }, { replace }),

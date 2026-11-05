@@ -1,4 +1,4 @@
-use super::{ACCESS, ITEM_VALUE};
+mod query;
 use crate::{
     AppState,
     auth::{self, Identity},
@@ -110,9 +110,7 @@ pub async fn items(
     }
     let scope = query_scope(&state, &identity, &input);
     let continuation = anchor(&input, &scope, &state.config.master_key)?;
-    let sql = format!(
-        "WITH filtered AS (SELECT i.created_at,i.id,{ITEM_VALUE} AS item FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND ($4='' OR i.search_document @@ websearch_to_tsquery('simple',$4) OR i.title ILIKE $5 OR i.metadata->>'series_title' ILIKE $5 OR i.search_aliases ILIKE $5 OR i.id IN (SELECT item_id FROM tv_episode_metadata WHERE to_tsvector('simple',search_text) @@ websearch_to_tsquery('simple',$4) OR search_text ILIKE $5)) AND ($6::uuid IS NULL OR i.library_id=$6) AND ($7::text IS NULL OR i.kind=$7) AND (NOT $8 OR EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2)) AND (NOT $9 OR (p.position>0 AND NOT p.watched))), ranked AS (SELECT *,row_number() OVER(PARTITION BY coalesce(CASE WHEN $13 THEN item->>'series_id' END,id::text) ORDER BY created_at DESC,id DESC) AS rank FROM filtered) SELECT created_at,id,item FROM ranked WHERE rank=1 AND ($10::timestamptz IS NULL OR (created_at,id)<($10,$11)) ORDER BY created_at DESC,id DESC LIMIT $12"
-    );
+    let sql = query::page(input.group_series);
     let mut rows: Vec<(DateTime<Utc>, Uuid, Value)> =
         sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(identity.admin)
@@ -127,7 +125,6 @@ pub async fn items(
             .bind(continuation.as_ref().map(|value| value.created_at))
             .bind(continuation.as_ref().map(|value| value.id))
             .bind(i64::from(limit) + 1)
-            .bind(input.group_series)
             .fetch_all(&state.db)
             .await?;
     let has_more = rows.len() > limit as usize;

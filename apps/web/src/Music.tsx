@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
 import { MusicQueue, Playlists } from "@foxytail/features";
 import { MusicLibrary } from "./MusicLibrary";
@@ -7,9 +7,9 @@ import { MusicQueueView } from "./MusicQueueView";
 import { MusicTracks } from "./MusicTracks";
 import "./music.css";
 import { TabIndicator } from "./TabIndicator";
+import { useBrowsingChoice } from "./useBrowsingPreferences";
 
 const views = ["Albums", "Playlists", "Tracks", "Queue"] as const;
-type MusicView = (typeof views)[number];
 export function Music({
   api,
   admin,
@@ -32,7 +32,7 @@ export function Music({
   initialRelease?: string | null;
 }) {
   const model = useMemo(() => new Playlists(api), [api]);
-  const [view, setView] = useState<MusicView>("Albums");
+  const [view, setView] = useBrowsingChoice(api, "music-view", views, "Albums");
   const queueState = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   useEffect(() => {
     void run(() => model.refresh());
