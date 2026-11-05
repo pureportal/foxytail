@@ -8452,6 +8452,159 @@
         ]
       }
     },
+    "/api/v1/server/mimorii": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "operationId": "mimorii_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "monitoring"
+        ],
+        "operationId": "mimorii_enroll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enrollment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "monitoring"
+        ],
+        "operationId": "mimorii_disconnect",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "monitoring"
+        ],
+        "operationId": "mimorii_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportingPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/server/pairing-history": {
       "get": {
         "tags": [
@@ -11867,6 +12020,63 @@
           }
         }
       },
+      "ConnectionStatus": {
+        "type": "object",
+        "required": [
+          "connected",
+          "base_url",
+          "enabled",
+          "report_problems",
+          "metrics",
+          "available_metrics"
+        ],
+        "properties": {
+          "available_metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinition"
+            }
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "report_problems": {
+            "type": "boolean"
+          }
+        }
+      },
       "Conversion": {
         "type": "string",
         "enum": [
@@ -12770,6 +12980,27 @@
               "null"
             ],
             "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Enrollment": {
+        "type": "object",
+        "required": [
+          "enrollment_code"
+        ],
+        "properties": {
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enrollment_code": {
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ReportingPolicy"
           }
         },
         "additionalProperties": false
@@ -14379,6 +14610,25 @@
             }
           },
           "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MetricDefinition": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
             "type": "string"
           }
         }
@@ -17986,6 +18236,29 @@
             "minimum": 0
           }
         }
+      },
+      "ReportingPolicy": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "report_problems",
+          "metrics"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "report_problems": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "RequestActivity": {
         "type": "object",

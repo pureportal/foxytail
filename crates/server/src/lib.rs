@@ -17,6 +17,7 @@ pub mod jobs;
 pub mod logging;
 mod media;
 pub mod metadata;
+pub mod mimorii;
 pub mod movies;
 pub mod music;
 pub mod naming;
@@ -173,6 +174,7 @@ pub fn router(state: AppState) -> Router {
         .route("/.well-known/media-platform",get(discovery))
         .route("/api/v1/server/connection-options",get(connections))
         .route("/api/v1/server/capabilities",get(capabilities))
+        .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
         .route("/api/v1/auth/login",post(auth::login))
         .route("/api/v1/auth/logout",post(auth::logout))
         .route("/api/v1/auth/me",get(auth::me))

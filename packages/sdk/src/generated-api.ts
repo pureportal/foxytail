@@ -1078,6 +1078,51 @@ export function metadata_set_policy(
   return api.request<void>(route, "PUT", body, options);
 }
 
+export function mimorii_disconnect(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/server/mimorii";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function mimorii_enroll(
+  api: Api,
+  body: NonNullable<operations["mimorii_enroll"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["mimorii_enroll"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/server/mimorii";
+  return api.request<operations["mimorii_enroll"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PUT",
+    body,
+    options,
+  );
+}
+
+export function mimorii_preferences(
+  api: Api,
+  body: NonNullable<
+    operations["mimorii_preferences"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["mimorii_preferences"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/server/mimorii";
+  return api.request<
+    operations["mimorii_preferences"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function mimorii_status(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["mimorii_status"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/server/mimorii";
+  return api.request<operations["mimorii_status"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function movie_metadata_automatic(
   api: Api,
   parameters: operations["movie_metadata_automatic"]["parameters"]["path"],

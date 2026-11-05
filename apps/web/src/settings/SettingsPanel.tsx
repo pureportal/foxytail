@@ -11,6 +11,7 @@ import { DeviceSettings } from "./Devices";
 import { IndexerSettings } from "./Indexers";
 import { LibrarySettings } from "./Libraries";
 import { MetadataSettings } from "./Metadata";
+import { MimoriiSettings } from "./Mimorii";
 import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
 import { PlaybackCacheSettings } from "./PlaybackCache";
@@ -137,6 +138,8 @@ export function SettingsPanel({
           </Advanced>
         </>
       );
+    case "Monitoring":
+      return <MimoriiSettings api={api} />;
     case "About":
       return (
         <>

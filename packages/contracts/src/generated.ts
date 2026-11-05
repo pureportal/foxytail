@@ -2015,6 +2015,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/server/mimorii": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["mimorii_status"];
+    put: operations["mimorii_enroll"];
+    post?: never;
+    delete: operations["mimorii_disconnect"];
+    options?: never;
+    head?: never;
+    patch: operations["mimorii_preferences"];
+    trace?: never;
+  };
   "/api/v1/server/pairing-history": {
     parameters: {
       query?: never;
@@ -2809,6 +2825,17 @@ export interface components {
       public_url: string;
       server_id: string;
     };
+    ConnectionStatus: {
+      available_metrics: components["schemas"]["MetricDefinition"][];
+      base_url: string;
+      connected: boolean;
+      enabled: boolean;
+      last_attempt_at?: string | null;
+      last_error?: string | null;
+      last_sent_at?: string | null;
+      metrics: string[];
+      report_problems: boolean;
+    };
     Conversion: "auto" | "audio" | "video";
     Decision: {
       audio_codec: string;
@@ -2997,6 +3024,11 @@ export interface components {
     };
     EditionPreference: {
       edition_id?: string | null;
+    };
+    Enrollment: {
+      base_url?: string | null;
+      enrollment_code: string;
+      policy?: components["schemas"]["ReportingPolicy"];
     };
     EpisodeChoice: {
       absolute_number?: number | null;
@@ -3343,6 +3375,11 @@ export interface components {
         [key: string]: unknown;
       };
       title: string;
+    };
+    MetricDefinition: {
+      group: string;
+      key: string;
+      label: string;
     };
     MoveState: "copying" | "publishing" | "cleanup" | "done" | "failed" | "cancelled";
     Movie: {
@@ -4105,6 +4142,11 @@ export interface components {
       title: string;
       upscaled: boolean;
       year: number | null;
+    };
+    ReportingPolicy: {
+      enabled: boolean;
+      metrics: string[];
+      report_problems: boolean;
     };
     RequestActivity: {
       last_search?: components["schemas"]["RequestSearchSummary"] | null;
@@ -9659,6 +9701,120 @@ export interface operations {
         };
       };
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  mimorii_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ConnectionStatus"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  mimorii_enroll: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Enrollment"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ConnectionStatus"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  mimorii_disconnect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  mimorii_preferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReportingPolicy"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ConnectionStatus"];
+        };
+      };
+      default: {
         headers: {
           [name: string]: unknown;
         };
