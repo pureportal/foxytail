@@ -173,11 +173,16 @@ pub async fn download(
                 missing.reason
             )
         })?;
+        let recovered = recovery
+            .files
+            .iter()
+            .find(|path| path.file_name() == Some(std::ffi::OsStr::new(&name)));
+        let restored = match recovered {
+            Some(path) => tokio::fs::try_exists(directory.join(path)).await?,
+            None => false,
+        };
         ensure!(
-            recovery.available
-                && (name.to_lowercase().ends_with(".par2")
-                    || (recovery.files.contains(&name)
-                        && tokio::fs::try_exists(directory.join(&name)).await?)),
+            recovery.available && (name.to_lowercase().ends_with(".par2") || restored),
             "{}; missing articles were not recovered by PAR2",
             missing.reason
         );

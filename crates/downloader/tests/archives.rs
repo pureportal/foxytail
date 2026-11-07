@@ -1,5 +1,5 @@
 use foxytail_downloader::postprocess;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[tokio::test]
 #[ignore = "Uses FOXYTAIL_TEST_PAR2 to create and repair a real parity set"]
@@ -38,6 +38,64 @@ async fn repairs_corrupted_file_with_real_parity_data() {
             .available
     );
     assert_eq!(tokio::fs::read(file).await.unwrap(), original);
+}
+
+#[tokio::test]
+#[ignore = "Uses FOXYTAIL_TEST_PAR2 to restore downloaded files into parity subfolders"]
+async fn repair_moves_downloaded_files_into_parity_subfolders() {
+    let tool = std::env::var("FOXYTAIL_TEST_PAR2").expect("Set FOXYTAIL_TEST_PAR2");
+    let directory = tempfile::tempdir().unwrap();
+    let sample: Vec<u8> = (0..100_000).map(|index| (index % 251) as u8).collect();
+    let main: Vec<u8> = (0..50_000)
+        .map(|index| (index % 239) as u8 ^ 0x5a)
+        .collect();
+    tokio::fs::create_dir_all(directory.path().join("Sample"))
+        .await
+        .unwrap();
+    tokio::fs::write(directory.path().join("Sample/clip.bin"), &sample)
+        .await
+        .unwrap();
+    tokio::fs::write(directory.path().join("main.bin"), &main)
+        .await
+        .unwrap();
+    let mut command = tokio::process::Command::new(&tool);
+    command.current_dir(directory.path()).args([
+        "c",
+        "-q",
+        "-s4096",
+        "-r10",
+        "test.par2",
+        "main.bin",
+        "Sample/clip.bin",
+    ]);
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    assert!(command.output().await.unwrap().status.success());
+    tokio::fs::rename(
+        directory.path().join("Sample/clip.bin"),
+        directory.path().join("clip.bin"),
+    )
+    .await
+    .unwrap();
+    tokio::fs::remove_dir(directory.path().join("Sample"))
+        .await
+        .unwrap();
+    let recovery = foxytail_downloader::parity::repair(directory.path(), &tool, 1_000_000)
+        .await
+        .unwrap();
+    assert!(recovery.files.contains(Path::new("Sample/clip.bin")));
+    assert_eq!(
+        tokio::fs::read(directory.path().join("Sample/clip.bin"))
+            .await
+            .unwrap(),
+        sample
+    );
+    assert_eq!(
+        tokio::fs::read(directory.path().join("main.bin"))
+            .await
+            .unwrap(),
+        main
+    );
 }
 
 #[tokio::test]

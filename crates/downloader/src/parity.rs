@@ -13,13 +13,13 @@ use tokio::{
 
 struct Inspection {
     sets: HashSet<[u8; 16]>,
-    names: Vec<([u8; 16], String)>,
+    names: Vec<([u8; 16], PathBuf)>,
     recoverable: HashSet<[u8; 16]>,
 }
 
 pub struct Recovery {
     pub available: bool,
-    pub files: HashSet<String>,
+    pub files: HashSet<PathBuf>,
 }
 
 async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
@@ -68,8 +68,10 @@ async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
                     .trim_end_matches('\0')
                     .to_owned()
             };
-            crate::postprocess::relative_path(&name)?;
-            names.push((body[..16].try_into().unwrap(), name));
+            names.push((
+                body[..16].try_into().unwrap(),
+                crate::postprocess::relative_path(&name)?,
+            ));
         } else if kind == b"PAR 2.0\0Main\0\0\0\0" {
             ensure!(size <= 2 * 1024 * 1024, "PAR2 recovery list exceeds limit");
             let mut body = vec![0u8; (size - 64) as usize];
@@ -132,6 +134,11 @@ pub async fn repair(directory: &Path, tool: &str, maximum: u64) -> Result<Recove
             }
         }
         candidates.push(path);
+    }
+    for (_, name) in &names {
+        if let Some(parent) = name.parent() {
+            tokio::fs::create_dir_all(directory.join(parent)).await?;
+        }
     }
     for archive in sets.values() {
         let mut command = Command::new(tool);
