@@ -127,6 +127,35 @@ pub fn parse(input: &str) -> Result<Manifest> {
     })
 }
 
+pub fn subject_filename(subject: &str) -> Option<String> {
+    let name = match subject.split('"').nth(1) {
+        Some(quoted) => quoted.trim(),
+        None => {
+            let digits =
+                |value: &str| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
+            let subject = subject.trim_end();
+            let subject = subject
+                .rsplit_once(" (")
+                .filter(|(_, counter)| {
+                    counter
+                        .strip_suffix(')')
+                        .and_then(|counter| counter.split_once('/'))
+                        .is_some_and(|(part, total)| digits(part) && digits(total))
+                })
+                .map_or(subject, |(head, _)| head.trim_end());
+            let name = subject.strip_suffix(" yEnc").unwrap_or(subject).trim();
+            let (_, extension) = name.rsplit_once('.')?;
+            if !(2..=4).contains(&extension.len())
+                || !extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
+            {
+                return None;
+            }
+            name
+        }
+    };
+    safe_filename(name).is_ok().then(|| name.to_owned())
+}
+
 pub fn safe_filename(name: &str) -> Result<()> {
     ensure!(
         !name.is_empty()

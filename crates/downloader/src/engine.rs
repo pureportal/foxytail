@@ -82,20 +82,26 @@ pub async fn download(
         .buffer_unordered(config.server.connections)
         .try_collect::<Vec<_>>();
         drop(sender);
+        let subject_name = crate::manifest::subject_filename(&file.subject);
         let partial = directory.join(format!(".file-{index}.partial"));
         let writer = async {
             let mut output = File::create(&partial).await?;
-            let mut identity: Option<(String, u64)> = None;
+            let mut total = None;
+            let mut first_article: Option<(u64, String)> = None;
             let mut ranges = BTreeMap::new();
             while let Some(part) = receiver.recv().await {
-                if let Some((name, total)) = &identity {
-                    ensure!(
-                        name == &part.name && total == &part.total,
-                        "Article file identities disagree"
-                    );
-                } else {
-                    output.set_len(part.total).await?;
-                    identity = Some((part.name.clone(), part.total));
+                match total {
+                    Some(total) => ensure!(total == part.total, "Article file sizes disagree"),
+                    None => {
+                        output.set_len(part.total).await?;
+                        total = Some(part.total);
+                    }
+                }
+                if first_article
+                    .as_ref()
+                    .is_none_or(|(begin, _)| part.begin < *begin)
+                {
+                    first_article = Some((part.begin, part.name));
                 }
                 ensure!(
                     ranges.insert(part.begin, part.end).is_none(),
@@ -109,9 +115,11 @@ pub async fn download(
                 current.received_bytes += part.received_bytes;
                 progress.send_replace(current.clone());
             }
-            let Some((name, total)) = identity else {
+            let (Some(total), Some((_, article_name))) = (total, first_article) else {
                 return Ok::<_, anyhow::Error>(None);
             };
+            let name = subject_name.clone().unwrap_or(article_name);
+            crate::manifest::safe_filename(&name)?;
             let mut complete = ranges.len() == file.segments.len();
             let mut next = 1;
             for (begin, end) in ranges {
@@ -136,12 +144,7 @@ pub async fn download(
         );
         let Some((name, complete)) = result else {
             missing.push(MissingFile {
-                name: file
-                    .subject
-                    .split('"')
-                    .nth(1)
-                    .filter(|name| crate::manifest::safe_filename(name).is_ok())
-                    .map(str::to_owned),
+                name: subject_name,
                 reason,
             });
             continue;

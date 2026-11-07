@@ -40,8 +40,8 @@ fn config(directory: &std::path::Path, port: u16) -> Config {
     }
 }
 
-fn article(bytes: &[u8], begin: usize, total: usize, number: usize) -> Vec<u8> {
-    let mut output = format!("=ybegin part={number} total=4 line=128 size={total} name=payload.bin\r\n=ypart begin={} end={}\r\n",begin+1,begin+bytes.len()).into_bytes();
+fn article(bytes: &[u8], begin: usize, total: usize, number: usize, name: &str) -> Vec<u8> {
+    let mut output = format!("=ybegin part={number} total=4 line=128 size={total} name={name}\r\n=ypart begin={} end={}\r\n",begin+1,begin+bytes.len()).into_bytes();
     for line in bytes.chunks(64) {
         for byte in line {
             let encoded = byte.wrapping_add(42);
@@ -75,6 +75,65 @@ fn nzb(parts: usize) -> String {
     format!(
         "<?xml version='1.0'?><!DOCTYPE nzb PUBLIC '-//newzBin//DTD NZB 1.1//EN' 'http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd'><nzb xmlns='http://www.newzbin.com/DTD/2003/nzb'><file subject='payload.bin'><groups><group>alt.binaries.test</group></groups><segments>{segments}</segments></file></nzb>"
     )
+}
+
+fn nzb_files(files: &[(&str, usize)]) -> String {
+    let files = files
+        .iter()
+        .enumerate()
+        .map(|(file, (subject, parts))| {
+            let segments = (1..=*parts)
+                .map(|number| {
+                    format!("<segment bytes='256000' number='{number}'>f{file}p{number}@fixture.invalid</segment>")
+                })
+                .collect::<String>();
+            format!("<file subject='{subject}'><groups><group>alt.binaries.test</group></groups><segments>{segments}</segments></file>")
+        })
+        .collect::<String>();
+    format!("<?xml version='1.0'?><nzb xmlns='http://www.newzbin.com/DTD/2003/nzb'>{files}</nzb>")
+}
+
+async fn news_server(articles: HashMap<String, Vec<u8>>) -> (u16, tokio::task::JoinHandle<()>) {
+    let articles = Arc::new(articles);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let articles = articles.clone();
+            tokio::spawn(async move {
+                let (read, mut write) = socket.into_split();
+                let mut lines = BufReader::new(read).lines();
+                let mut authenticated = false;
+                write.write_all(b"200 fixture\r\n").await.unwrap();
+                while let Ok(Some(command)) = lines.next_line().await {
+                    let response = if command == "AUTHINFO USER fixture" {
+                        b"381 password\r\n".to_vec()
+                    } else if command == "AUTHINFO PASS test-password" {
+                        authenticated = true;
+                        b"281 authenticated\r\n".to_vec()
+                    } else if authenticated && command.starts_with("BODY <") {
+                        let id = command.trim_start_matches("BODY <").trim_end_matches('>');
+                        let mut response = b"222 article\r\n".to_vec();
+                        for line in articles[id].split_inclusive(|byte| *byte == b'\n') {
+                            if line.starts_with(b".") {
+                                response.push(b'.');
+                            }
+                            response.extend(line);
+                        }
+                        response.extend(b".\r\n");
+                        response
+                    } else {
+                        b"480 authentication required\r\n".to_vec()
+                    };
+                    if write.write_all(&response).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    (port, server)
 }
 
 async fn request(store: &Arc<Store>, query: &str) -> Value {
@@ -128,7 +187,7 @@ fn real_sabnzbd_manifest_and_hostile_inputs() {
 #[test]
 fn crc_ranges_and_sizes_are_enforced() {
     let bytes: Vec<u8> = (0..=255).collect();
-    let encoded = article(&bytes, 0, bytes.len(), 1);
+    let encoded = article(&bytes, 0, bytes.len(), 1, "payload.bin");
     assert_eq!(yenc::decode(&encoded, 1024).unwrap().data, bytes);
     assert!(yenc::decode(&encoded, 128).is_err());
     let mut damaged = encoded.clone();
@@ -148,70 +207,127 @@ fn crc_ranges_and_sizes_are_enforced() {
             .to_string()
             .contains("CRC32")
     );
-    let text = String::from_utf8_lossy(&encoded);
-    assert!(
-        yenc::decode(
-            text.replace("name=payload.bin", "name=../bad.bin")
-                .as_bytes(),
-            1024
-        )
-        .is_err()
+}
+
+#[test]
+fn subject_filenames_ignore_posting_decoration() {
+    for (subject, expected) in [
+        (
+            "Release.2026.1080p.WEB.H265-GROUP.mkv (1/0)",
+            Some("Release.2026.1080p.WEB.H265-GROUP.mkv"),
+        ),
+        (
+            "Release.2026.vol000+001.par2 yEnc (1/2)",
+            Some("Release.2026.vol000+001.par2"),
+        ),
+        (
+            "d2c91h [02/16] \"d2c91h.part1.rar\" yEnc (1/273)",
+            Some("d2c91h.part1.rar"),
+        ),
+        ("payload.bin", Some("payload.bin")),
+        ("[3/9] \"e8f1c2a9b7\" yEnc (1/5)", Some("e8f1c2a9b7")),
+        ("[01/16] - Release.mkv yEnc (1/50)", None),
+        ("Release 2026 1080p (1/50)", None),
+        ("\"../escape.mkv\" yEnc (1/1)", None),
+        ("\"\" yEnc (1/1)", None),
+    ] {
+        assert_eq!(
+            manifest::subject_filename(subject).as_deref(),
+            expected,
+            "{subject}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn per_article_obfuscated_names_use_the_nzb_subject() {
+    let content: Vec<u8> = (0..600_000).map(|index| (index % 251) as u8).collect();
+    let mut articles: HashMap<String, Vec<u8>> = content
+        .chunks(200_000)
+        .enumerate()
+        .map(|(index, part)| {
+            (
+                format!("f0p{}@fixture.invalid", index + 1),
+                article(
+                    part,
+                    index * 200_000,
+                    content.len(),
+                    index + 1,
+                    &format!("{:040x}", index * 7919 + 13),
+                ),
+            )
+        })
+        .collect();
+    articles.insert(
+        "f1p1@fixture.invalid".into(),
+        article(b"unsafe", 0, 6, 1, "../escape.bin"),
     );
+    let (port, server) = news_server(articles).await;
+    let directory = tempfile::tempdir().unwrap();
+    let config = config(directory.path(), port);
+    let (progress, _) = tokio::sync::watch::channel(foxytail_downloader::engine::Progress {
+        downloaded_bytes: 0,
+        received_bytes: 0,
+        total_bytes: 0,
+        stage: "Downloading",
+    });
+    let folder = directory.path().join("obfuscated");
+    let release =
+        manifest::parse(&nzb_files(&[("Release.2026.1080p.WEB-GROUP.mkv (1/0)", 3)])).unwrap();
+    foxytail_downloader::engine::download(&release, &config, &folder, progress.clone(), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::fs::read(folder.join("Release.2026.1080p.WEB-GROUP.mkv"))
+            .await
+            .unwrap(),
+        content
+    );
+    let unnamed = manifest::parse(&nzb_files(&[
+        ("Release.2026.1080p.WEB-GROUP.mkv (1/0)", 3),
+        ("[2/2] - unnamed yEnc (1/1)", 1),
+    ]))
+    .unwrap();
+    let error = foxytail_downloader::engine::download(
+        &unnamed,
+        &config,
+        &directory.path().join("unsafe"),
+        progress,
+        None,
+    )
+    .await
+    .err()
+    .unwrap();
+    assert!(
+        error.to_string().contains("Unsafe download filename"),
+        "{error}"
+    );
+    server.abort();
+    let _ = server.await;
 }
 
 #[tokio::test]
 async fn sab_upload_download_pause_history_and_restart() {
     let content: Vec<u8> = (0..1_000_000).map(|index| (index % 256) as u8).collect();
-    let articles: Arc<HashMap<String, Vec<u8>>> = Arc::new(
+    let (port, server) = news_server(
         content
             .chunks(250000)
             .enumerate()
             .map(|(index, part)| {
                 (
                     format!("part{}@fixture.invalid", index + 1),
-                    article(part, index * 250000, content.len(), index + 1),
+                    article(
+                        part,
+                        index * 250000,
+                        content.len(),
+                        index + 1,
+                        "payload.bin",
+                    ),
                 )
             })
             .collect(),
-    );
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let server = tokio::spawn(async move {
-        loop {
-            let (socket, _) = listener.accept().await.unwrap();
-            let articles = articles.clone();
-            tokio::spawn(async move {
-                let (read, mut write) = socket.into_split();
-                let mut lines = BufReader::new(read).lines();
-                let mut authenticated = false;
-                write.write_all(b"200 fixture\r\n").await.unwrap();
-                while let Ok(Some(command)) = lines.next_line().await {
-                    let response = if command == "AUTHINFO USER fixture" {
-                        b"381 password\r\n".to_vec()
-                    } else if command == "AUTHINFO PASS test-password" {
-                        authenticated = true;
-                        b"281 authenticated\r\n".to_vec()
-                    } else if authenticated && command.starts_with("BODY <") {
-                        let id = command.trim_start_matches("BODY <").trim_end_matches('>');
-                        let mut response = b"222 article\r\n".to_vec();
-                        for line in articles[id].split_inclusive(|byte| *byte == b'\n') {
-                            if line.starts_with(b".") {
-                                response.push(b'.');
-                            }
-                            response.extend(line);
-                        }
-                        response.extend(b".\r\n");
-                        response
-                    } else {
-                        b"480 authentication required\r\n".to_vec()
-                    };
-                    if write.write_all(&response).await.is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-    });
+    )
+    .await;
     let directory = tempfile::tempdir().unwrap();
     let config = config(directory.path(), port);
     let store = Store::open(config.clone()).await.unwrap();

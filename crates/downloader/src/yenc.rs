@@ -27,7 +27,6 @@ pub fn decode(body: &[u8], maximum: u64) -> Result<Part> {
         .context("Missing yEnc filename")?
         .1
         .to_owned();
-    crate::manifest::safe_filename(&name)?;
     let total: u64 = field(header, "size=")
         .context("Missing yEnc size")?
         .parse()?;
