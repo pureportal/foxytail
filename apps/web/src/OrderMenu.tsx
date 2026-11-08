@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 import "./order-menu.css";
+import { fromRemote } from "./remoteInput";
 
 export function OrderMenu({
   value,
@@ -87,6 +88,10 @@ export function OrderMenu({
       close(true);
       return;
     }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "ArrowDown") target = buttons[(index + 1) % buttons.length];
     if (event.key === "ArrowUp") target = buttons[(index - 1 + buttons.length) % buttons.length];
     if (event.key === "Home") target = buttons[0];
@@ -133,7 +138,7 @@ export function OrderMenu({
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((current) => !current)}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !fromRemote(event)) {
             event.preventDefault();
             setOpen(true);
           }
