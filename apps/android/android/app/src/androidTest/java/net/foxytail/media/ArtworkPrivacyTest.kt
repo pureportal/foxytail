@@ -56,6 +56,7 @@ class ArtworkPrivacyTest {
             openMusicAlbum(origin)
             acquisitionControl("Library")
             onElement(10000) { contentDescription == "Search" }.setText("Private Fixture")
+            acquisitionControl("Unlock protected libraries")
             onElement(10000) { contentDescription == "PIN" }.setText(requireNotNull(arguments.getString("pin")))
             hideAcquisitionKeyboard()
             acquisitionControl("Unlock")
@@ -96,7 +97,7 @@ class ArtworkPrivacyTest {
                     Exit.SWITCH_SERVER -> "Switch server"
                     else -> error("Invalid local transition")
                 })
-                onElement(15000) { contentDescription == if (exit == Exit.HIDE) "Unlock" else "Server URL" }
+                onElement(15000) { contentDescription == if (exit == Exit.HIDE) "Unlock protected libraries" else "Server URL" }
             }
             val clearDeadline = SystemClock.elapsedRealtime() + 10000
             while ((pipeline.isInBitmapMemoryCache(uri) || pipeline.isInEncodedMemoryCache(uri) || pipeline.isInDiskCacheSync(uri)) && SystemClock.elapsedRealtime() < clearDeadline)
@@ -123,7 +124,7 @@ class ArtworkPrivacyTest {
                 assertTrue("The residual server grant was not prepared", resume.exists())
                 acquisitionControl("Connect to $origin")
                 onElement(30000) { contentDescription == "Switch server" }
-                onElement(10000) { contentDescription == "Unlock" }
+                onElement(10000) { contentDescription == "Unlock protected libraries" }
                 onElement(10000) { contentDescription == "Search" }
                 instrumentation.runOnMainSync {
                     val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)

@@ -19,6 +19,7 @@ class PrivateNzbUploadWorkflowTest {
         try {
             openAcquisitionClient()
             acquisitionControl("Downloads")
+            acquisitionControl("Unlock protected libraries")
             onElement(10000) { contentDescription == "PIN" }.setText(pin)
             hideAcquisitionKeyboard()
             acquisitionControl("Unlock")
@@ -32,6 +33,7 @@ class PrivateNzbUploadWorkflowTest {
             assertNull(onElementOrNull(250) { textAsString() == filename })
             assertNull(onElementOrNull(250) { contentDescription == "Hide protected libraries" })
             assertNull(onElementOrNull(250) { textAsString() == title || contentDescription?.contains(title) == true })
+            acquisitionControl("Unlock protected libraries")
             onElement(10000) { contentDescription == "PIN" }.setText(pin)
             hideAcquisitionKeyboard()
             acquisitionControl("Unlock")
@@ -43,7 +45,7 @@ class PrivateNzbUploadWorkflowTest {
             acquisitionControl("Pause download")
             onElement(30000) { textAsString() == "Paused" }
             acquisitionControl("Hide protected libraries")
-            onElement(10000) { contentDescription == "PIN" }
+            onElement(10000) { contentDescription == "Unlock protected libraries" }
             assertNull(onElementOrNull(500) { textAsString() == title || contentDescription?.contains(title) == true })
             assertNull(onElementOrNull(250) { textAsString() == filename })
         } catch (error: Throwable) {

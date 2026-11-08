@@ -150,6 +150,7 @@ class SettingsTest {
             acquisitionControl("Set PIN")
             onElement(15000) { contentDescription == "Library" && isSelected }
             assertFalse(get("/api/v1/auth/me").getBoolean("unlocked"))
+            acquisitionControl("Unlock protected libraries", true)
             onElement(10000) { contentDescription == "PIN" }.setText(input.getString("pin"))
             hideAcquisitionKeyboard()
             acquisitionControl("Unlock")
@@ -157,7 +158,7 @@ class SettingsTest {
             assertTrue(get("/api/v1/auth/me").getBoolean("unlocked"))
             acquisitionText("Private Fixture")
             acquisitionControl("Hide protected libraries", true)
-            onElement(15000) { contentDescription == "Unlock" }
+            onElement(15000) { contentDescription == "Unlock protected libraries" }
             assertFalse(get("/api/v1/auth/me").getBoolean("unlocked"))
             acquisitionDiagnostics("settings-pin-locked")
         } catch (error: Throwable) {
