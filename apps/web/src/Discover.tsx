@@ -15,8 +15,11 @@ const kinds = [
   ["movie", "Movies"],
   ["series", "Series"],
   ["anime", "Anime"],
+  ["adult", "Adult"],
+  ["hentai", "Hentai"],
 ] as const;
 type Kind = (typeof kinds)[number][0];
+const restrictedKinds: readonly Kind[] = ["adult", "hentai"];
 
 const lists = [
   ["trending", "Trending"],
@@ -26,6 +29,16 @@ const lists = [
   ["top_rated", "Top rated"],
 ] as const;
 type List = (typeof lists)[number][0];
+
+const kindLists: Partial<Record<Kind, readonly List[]>> = {
+  adult: ["new"],
+  hentai: ["popular", "new", "top_rated"],
+};
+
+function listsFor(kind: Kind) {
+  const allowed = kindLists[kind];
+  return allowed ? lists.filter(([list]) => allowed.includes(list)) : lists;
+}
 
 const sorts = [
   ["", "Default order"],
@@ -56,12 +69,15 @@ const years = [
 
 type DiscoverRoute = { detail: string | null; search: string };
 
-function readFilters(search: string) {
+function readFilters(search: string, unlocked: boolean) {
   const params = new URLSearchParams(search);
-  const kind = kinds.find(([value]) => value === params.get("kind"))?.[0] ?? "movie";
+  const kind =
+    kinds.find(
+      ([value]) => value === params.get("kind") && (unlocked || !restrictedKinds.includes(value)),
+    )?.[0] ?? "movie";
   return {
     kind: kind as Kind,
-    list: lists.find(([value]) => value === params.get("list"))?.[0] ?? null,
+    list: listsFor(kind).find(([value]) => value === params.get("list"))?.[0] ?? null,
     query: params.get("q") ?? "",
     genre: params.get("genre") ?? "",
     year: params.get("year") ?? "",
@@ -97,9 +113,23 @@ function DiscoverCard({
         ? "attention"
         : "requested"
       : null;
+  const stateLabel =
+    state === "owned"
+      ? "In library"
+      : state === "attention"
+        ? "Needs attention"
+        : state && "Requested";
+  const label = [
+    item.title,
+    item.year ?? "TBA",
+    item.rating ? `rated ${item.rating.toFixed(1)} of 10` : null,
+    stateLabel,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <li className="discover-card" data-discover-id={`${item.entity}:${item.id}`}>
-      <button type="button" onClick={() => open(item)}>
+      <button type="button" aria-label={label} onClick={() => open(item)}>
         <span className="discover-card-art">
           <span className="discover-card-missing" aria-hidden="true">
             <Icon name={item.entity === "movie" ? "movies" : "series"} />
@@ -107,15 +137,8 @@ function DiscoverCard({
           <DiscoverImageView api={api} file={item.poster} size="w342" />
           {state && (
             <span className="discover-card-state" data-state={state}>
-              {state === "owned" ? (
-                <>
-                  <Icon name="check" /> In library
-                </>
-              ) : state === "attention" ? (
-                "Needs attention"
-              ) : (
-                "Requested"
-              )}
+              {state === "owned" && <Icon name="check" />}
+              {stateLabel}
             </span>
           )}
         </span>
@@ -124,14 +147,7 @@ function DiscoverCard({
         </span>
         <span className="discover-card-meta">
           {item.year ?? "TBA"}
-          {item.rating ? (
-            <>
-              <span aria-hidden="true"> · </span>
-              <span aria-label={`Rated ${item.rating.toFixed(1)} of 10`}>
-                ★ {item.rating.toFixed(1)}
-              </span>
-            </>
-          ) : null}
+          {item.rating ? ` · ★ ${item.rating.toFixed(1)}` : null}
         </span>
       </button>
     </li>
@@ -298,7 +314,10 @@ export function Discover({
   openRequests: () => void;
   openSettings: () => void;
 }) {
-  const filters = useMemo(() => readFilters(route.search), [route.search]);
+  const filters = useMemo(
+    () => readFilters(route.search, identity.unlocked),
+    [route.search, identity.unlocked],
+  );
   const [query, setQuery] = useState(filters.query);
   const [genres, setGenres] = useState<DiscoverGenre[]>([]);
   const [selected, setSelected] = useState<DiscoverItem | null>(null);
@@ -356,16 +375,18 @@ export function Discover({
         <h1>Discover</h1>
         <nav className="discover-kinds" aria-label="Media type">
           <TabIndicator />
-          {kinds.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-current={filters.kind === value ? "page" : undefined}
-              onClick={() => update({ kind: value, genre: "" })}
-            >
-              {label}
-            </button>
-          ))}
+          {kinds
+            .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
+            .map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-current={filters.kind === value ? "page" : undefined}
+                onClick={() => update({ kind: value, genre: "" })}
+              >
+                {label}
+              </button>
+            ))}
         </nav>
       </div>
       <TitleFilters
@@ -398,7 +419,7 @@ export function Discover({
           options={years}
           onChange={(year) => update({ year })}
         />
-        {filters.kind !== "anime" && (
+        {filters.kind !== "anime" && filters.kind !== "hentai" && (
           <FilterSelect
             label="Original language"
             value={filters.language}
@@ -428,7 +449,7 @@ export function Discover({
         </div>
       )}
       {browsing ? (
-        lists.map(([list, label]) => (
+        listsFor(filters.kind).map(([list, label], position) => (
           <DiscoverRow
             key={`${filters.kind}:${list}`}
             api={api}
@@ -439,7 +460,7 @@ export function Discover({
             open={setSelected}
             seeAll={() => update({ list })}
             version={version}
-            spotlight={list === "trending"}
+            spotlight={position === 0}
           />
         ))
       ) : (

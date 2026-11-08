@@ -80,7 +80,13 @@ pub async fn import(
         90,
     )
     .await?;
-    let patch = metadata::transport::fetch(&state, &integration, &input.reference).await?;
+    let patch = metadata::transport::fetch(
+        &state,
+        &integration,
+        &input.reference,
+        metadata::providers::ContentScope::General,
+    )
+    .await?;
     let mut tx = state.db.begin().await?;
     let identity =
         auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;

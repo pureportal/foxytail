@@ -184,8 +184,13 @@ pub(crate) async fn fetch(
                 None,
             )
             .await?;
-            let patch =
-                providers::decode("tmdb", reference, core.clone()).map_err(|_| unavailable())?;
+            let patch = providers::decode(
+                "tmdb",
+                reference,
+                core.clone(),
+                providers::ContentScope::General,
+            )
+            .map_err(|_| unavailable())?;
             let poster = core["poster_path"].as_str().ok_or(ApiError(
                 StatusCode::NOT_FOUND,
                 "provider_artwork_unavailable",
@@ -212,8 +217,13 @@ pub(crate) async fn fetch(
         }
         "anilist" if reference.entity == "media" => {
             let value=json_response(state,integration,None,None,Some(json!({"query":"query ($id: Int) { Media(id: $id, type: ANIME, isAdult: false) { id type isAdult title { english romaji native } coverImage { large } } }","variables":{"id":reference.id.parse::<i32>().map_err(|_|unavailable())?}}))).await?;
-            let patch = providers::decode("anilist", reference, value.clone())
-                .map_err(|_| unavailable())?;
+            let patch = providers::decode(
+                "anilist",
+                reference,
+                value.clone(),
+                providers::ContentScope::General,
+            )
+            .map_err(|_| unavailable())?;
             let url = value["data"]["Media"]["coverImage"]["large"]
                 .as_str()
                 .ok_or(ApiError(

@@ -5,7 +5,7 @@ use crate::{
         self, Integration, diagnostics::Diagnostic, indexer::models::IndexerCapabilities,
     },
     metadata::{
-        providers::{Patch, Reference},
+        providers::{ContentScope, Patch, Reference},
         search::{
             self,
             models::{ProviderRequestInput, ProviderSearchInput, SearchPage},
@@ -119,7 +119,13 @@ pub(super) async fn resolve(
                     "provider_entity_mismatch",
                 ));
             }
-            let source = provider_transport::fetch(state, integration, &input.reference).await?;
+            let scope = if input.protected {
+                ContentScope::Protected
+            } else {
+                ContentScope::General
+            };
+            let source =
+                provider_transport::fetch(state, integration, &input.reference, scope).await?;
             let title = source.fields["title"]
                 .as_str()
                 .filter(|title| {
@@ -145,7 +151,7 @@ pub(super) async fn resolve(
         "fetch" | "refresh" => {
             let reference: Reference = serde_json::from_value(payload)
                 .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_provider_reference"))?;
-            provider_transport::fetch(state, integration, &reference)
+            provider_transport::fetch(state, integration, &reference, ContentScope::General)
                 .await
                 .map(Resolved::Metadata)
         }

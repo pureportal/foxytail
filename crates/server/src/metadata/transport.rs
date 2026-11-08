@@ -1,6 +1,6 @@
 use super::{
     adapters,
-    providers::{Patch, Reference, decode},
+    providers::{ContentScope, Patch, Reference, adult, decode},
 };
 use crate::{
     AppState,
@@ -237,6 +237,7 @@ pub async fn fetch(
     state: &AppState,
     integration: &Integration,
     reference: &Reference,
+    scope: ContentScope,
 ) -> ApiResult<Patch> {
     reference
         .validate(&integration.kind)
@@ -301,7 +302,8 @@ pub async fn fetch(
             ));
         }
     };
-    let patch = match decode(&integration.kind, reference, response) {
+    let adult = adult(&integration.kind, &response);
+    let patch = match decode(&integration.kind, reference, response, scope) {
         Ok(patch) => patch,
         Err(_) => {
             failure(state, integration, None).await?;
@@ -317,7 +319,7 @@ pub async fn fetch(
         .await?;
     let mut tx = state.db.begin().await?;
     integration.verify_configuration(&mut tx).await?;
-    if lifetime > 0 {
+    if lifetime > 0 && !adult {
         sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,$2,$3,$4,$5,now()+$6*interval '1 second',$7) ON CONFLICT(integration_id,entity,external_id,locale) DO UPDATE SET patch=excluded.patch,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
             .bind(integration.id).bind(&reference.entity).bind(&reference.id).bind(&reference.locale).bind(json!(patch)).bind(lifetime as f64).bind(&signature).execute(&mut *tx).await?;
     }

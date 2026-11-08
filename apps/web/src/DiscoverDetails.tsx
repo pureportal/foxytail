@@ -44,7 +44,7 @@ function defaultAudio(saved: string | undefined) {
   return preferred !== "en" && known(preferred) ? preferred : "";
 }
 
-async function operationResult(api: Api, id: string) {
+export async function operationResult(api: Api, id: string) {
   for (;;) {
     const operation = await api.request<ProviderOperation>(`/api/v1/provider-operations/${id}`);
     if (operation.state === "ready") return operation;
@@ -75,6 +75,8 @@ export function DiscoverDetails({
   openRequests: () => void;
   openSettings: () => void;
 }) {
+  const restricted = kind === "adult" || kind === "hentai";
+  const requestKind = kind === "adult" ? "movie" : kind === "hentai" ? "anime" : kind;
   const remembered = useMemo(readLastChoice, []);
   const [details, setDetails] = useState<Details | null>(null);
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
@@ -104,7 +106,9 @@ export function DiscoverDetails({
       setDetails(details);
       setProfiles(profiles);
       setIntegrations(integrations.filter((integration) => integration.enabled));
-      const targets = destinationLibraries(libraries, kind);
+      const targets = destinationLibraries(libraries, requestKind).filter(
+        (entry) => !restricted || entry.protected,
+      );
       setLibraries(targets);
       setLibrary((current) =>
         targets.some((entry) => entry.id === current) ? current : (targets[0]?.id ?? ""),
@@ -113,7 +117,7 @@ export function DiscoverDetails({
     return () => {
       active = false;
     };
-  }, [api, identity.admin, item.id, kind, run]);
+  }, [api, identity.admin, item.id, kind, requestKind, restricted, run]);
   const seasons = details?.seasons ?? [];
   const indexer = integrations?.find((entry) => entry.kind === "newznab");
   const downloader = integrations?.find((entry) => isDownloader(entry.kind) && entry.can_import);
@@ -128,7 +132,7 @@ export function DiscoverDetails({
         : !downloader
           ? "Add SABnzbd to download automatically."
           : !libraries.length
-            ? `Allow downloads into a ${kind === "movie" ? "movie" : kind === "anime" ? "anime" : "series"} library first.`
+            ? `Allow downloads into a ${restricted ? "protected " : ""}${requestKind === "movie" ? "movie" : requestKind === "anime" ? "anime" : "series"} library first.`
             : null;
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
   const chosenProfile =
@@ -154,9 +158,9 @@ export function DiscoverDetails({
             {
               integration_id: integrationId,
               reference: { entity: item.entity, id: item.id, locale: "en-US" },
-              kind,
+              kind: requestKind,
               scope,
-              protected: identity.admin && Boolean(target?.protected),
+              protected: restricted || (identity.admin && Boolean(target?.protected)),
             },
           );
           const finished = await operationResult(api, started.id);
@@ -261,7 +265,7 @@ export function DiscoverDetails({
             {identity.admin && libraries.length > 0 && (
               <DestinationPicker
                 libraries={libraries}
-                kind={kind}
+                kind={requestKind}
                 library={library}
                 folder={folder}
                 onChange={(nextLibrary, nextFolder) => {

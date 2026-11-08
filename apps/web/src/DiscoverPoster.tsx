@@ -2,6 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { DiscoverImage } from "@foxytail/contracts";
 
+type DiscoverImageSize = "w185" | "w342" | "w500" | "w1280";
+
+export async function loadDiscoverImage(api: Api, size: DiscoverImageSize, file: string) {
+  const image = await api.request<DiscoverImage>(
+    `/api/v1/discover/images/${size}/${encodeURIComponent(file)}`,
+  );
+  return image.data_url;
+}
+
 export function DiscoverImageView({
   api,
   file,
@@ -10,7 +19,7 @@ export function DiscoverImageView({
 }: {
   api: Api;
   file: string | null | undefined;
-  size: "w185" | "w342" | "w500" | "w1280";
+  size: DiscoverImageSize;
   className?: string;
 }) {
   const element = useRef<HTMLSpanElement>(null);
@@ -23,10 +32,9 @@ export function DiscoverImageView({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        void api
-          .request<DiscoverImage>(`/api/v1/discover/images/${size}/${encodeURIComponent(file)}`)
+        void loadDiscoverImage(api, size, file)
           .then((image) => {
-            if (active) setSource(image.data_url);
+            if (active) setSource(image);
           })
           .catch(() => undefined);
       },
