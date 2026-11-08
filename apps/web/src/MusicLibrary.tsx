@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { MusicEntityKind } from "@foxytail/contracts";
+import type { MusicCredit, MusicEntityKind } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { MusicLibrary as Library } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
@@ -7,6 +7,17 @@ import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { MediaHero } from "./MediaHero";
 import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
+import { DownloadButton } from "./offline/DownloadButton";
+
+const creditNames = (credits: MusicCredit[]) =>
+  credits.map((credit) => `${credit.name}${credit.joinphrase}`).join("");
+
+function releaseArtists(credits: MusicCredit[]) {
+  const albumArtists = credits.filter((credit) => credit.role === "album_artist");
+  return creditNames(
+    albumArtists.length ? albumArtists : credits.filter((credit) => credit.role === "artist"),
+  );
+}
 
 export function MusicLibrary({
   api,
@@ -24,6 +35,7 @@ export function MusicLibrary({
   const model = useMemo(() => new Library(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [editor, setEditor] = useState<{ kind: MusicEntityKind; id: string } | null>(null);
+  const albumArtists = state.selected ? releaseArtists(state.selected.release.artists) : "";
   useEffect(() => {
     let disposed = false;
     void run(async () => {
@@ -68,33 +80,37 @@ export function MusicLibrary({
           <MediaHero api={api} artwork={state.selected.release.artwork} square>
             <h2>{state.selected.release.title}</h2>
             <div className="media-facts">
+              {albumArtists && <span>{albumArtists}</span>}
               {state.selected.release.edition && <span>{state.selected.release.edition}</span>}
               {state.selected.release.year && <span>{state.selected.release.year}</span>}
             </div>
-            <button
-              className="primary button-with-icon"
-              disabled={state.loading || !state.tracks.length}
-              onClick={() =>
-                void run(async () => {
-                  await play(await model.albumItems());
-                })
-              }
-            >
-              <Icon name="play" filled />
-              Play album
-            </button>
+            <div className="media-playback">
+              <button
+                className="primary button-with-icon"
+                disabled={state.loading || !state.tracks.length}
+                onClick={() =>
+                  void run(async () => {
+                    await play(await model.albumItems());
+                  })
+                }
+              >
+                <Icon name="play" filled />
+                Play album
+              </button>
+              <DownloadButton
+                items={state.tracks
+                  .filter((track) => track.item.available !== false)
+                  .map((track) => track.item.id)}
+                title={state.selected.release.title}
+                label="Download album"
+              />
+            </div>
           </MediaHero>
           <ol className="album-tracks">
             {state.tracks.map((track) => {
-              const credited = (role: string) =>
-                track.credits
-                  .filter((credit) => credit.role === role)
-                  .map((credit) => `${credit.name}${credit.joinphrase}`)
-                  .join("");
-              const albumArtists = state
-                .selected!.release.artists.map((credit) => `${credit.name}${credit.joinphrase}`)
-                .join("");
-              const artists = credited("artist");
+              const artists = creditNames(
+                track.credits.filter((credit) => credit.role === "artist"),
+              );
               const extra = track.credits
                 .filter((credit) => !["artist", "album_artist"].includes(credit.role))
                 .map((credit) => `${credit.role.replaceAll("_", " ")}: ${credit.name}`)
@@ -198,26 +214,30 @@ export function MusicLibrary({
             </div>
           )}
           <div className="album-grid">
-            {state.releases.map((release) => (
-              <article key={release.id}>
-                <button
-                  className="album-card"
-                  disabled={state.loading}
-                  aria-label={`Open ${release.title}`}
-                  onClick={() => void run(() => model.selectRelease(release.id))}
-                >
-                  {release.artwork && <ArtworkImage api={api} artwork={release.artwork} square />}
-                  {!release.artwork && (
-                    <span className="album-placeholder">
-                      <Icon name="music" />
-                    </span>
-                  )}
-                  <h3>{release.title}</h3>
-                  {release.edition && <p>{release.edition}</p>}
-                  {release.year && <p>{release.year}</p>}
-                </button>
-              </article>
-            ))}
+            {state.releases.map((release) => {
+              const artists = state.artist ? "" : releaseArtists(release.artists);
+              return (
+                <article key={release.id}>
+                  <button
+                    className="album-card"
+                    disabled={state.loading}
+                    aria-label={`Open ${release.title}`}
+                    onClick={() => void run(() => model.selectRelease(release.id))}
+                  >
+                    {release.artwork && <ArtworkImage api={api} artwork={release.artwork} square />}
+                    {!release.artwork && (
+                      <span className="album-placeholder">
+                        <Icon name="music" />
+                      </span>
+                    )}
+                    <h3>{release.title}</h3>
+                    {artists && <p>{artists}</p>}
+                    {release.edition && <p>{release.edition}</p>}
+                    {release.year && <p>{release.year}</p>}
+                  </button>
+                </article>
+              );
+            })}
           </div>
           {state.releaseCursor && (
             <button disabled={state.loading} onClick={() => void run(() => model.moreReleases())}>

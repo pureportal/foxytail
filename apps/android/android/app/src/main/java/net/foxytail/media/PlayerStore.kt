@@ -2,11 +2,13 @@ package net.foxytail.media
 
 import android.content.Context
 import androidx.media3.common.C
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import java.util.concurrent.CompletableFuture
 import okhttp3.OkHttpClient
 
@@ -21,6 +23,9 @@ object PlayerStore {
     internal var video: VideoController? = null
         private set
 
+    internal var offline: OfflineController? = null
+        private set
+
     var sensitive = false
         private set
 
@@ -31,7 +36,10 @@ object PlayerStore {
     private var sensitiveExit: (() -> Unit)? = null
     private var stopping = CompletableFuture.completedFuture<Void>(null)
 
-    private fun create(context: Context, http: OkHttpClient): ExoPlayer {
+    private fun create(context: Context, http: OkHttpClient): ExoPlayer =
+        create(context, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+
+    private fun create(context: Context, sources: MediaSource.Factory): ExoPlayer {
         val renderers =
             DefaultRenderersFactory(context)
                 .setEnableDecoderFallback(false)
@@ -41,7 +49,7 @@ object PlayerStore {
                     else codecs
                 }
         return ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+            .setMediaSourceFactory(sources)
             .build()
             .apply {
                 setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
@@ -80,7 +88,25 @@ object PlayerStore {
         music = MusicController(next, api, sessions, queue, first, resume) { sessionId = it }
     }
 
+    internal fun loadOffline(context: Context, items: List<OfflinePlayable>, start: Int) {
+        stop()
+        val downloads = OfflineDownloads.get(context)
+        val next =
+            create(context, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, downloads.source))).apply {
+                if (items[start].music) setWakeMode(C.WAKE_MODE_LOCAL)
+                setMediaItems(items.map { it.mediaItem }, start, items[start].startMs)
+                prepare()
+                playWhenReady = true
+            }
+        player = next
+        foreground = !items[start].music
+        offline = OfflineController(downloads, next)
+        sessionId = offline?.id
+    }
+
     fun stop(): CompletableFuture<Void> {
+        offline?.close()
+        offline = null
         val onExit = sensitiveExit
         sensitiveExit = null
         val musicCompletion = music?.close()
@@ -109,7 +135,7 @@ object PlayerStore {
     }
 
     internal fun stopPlayback(id: String): CompletableFuture<Void> {
-        return if (video?.id == id || music?.id == id) stop()
+        return if (video?.id == id || music?.id == id || offline?.id == id) stop()
         else CompletableFuture.completedFuture(null)
     }
 }

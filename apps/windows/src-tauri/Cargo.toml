@@ -11,7 +11,7 @@ tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
 foxytail-discovery = { path = "../../../crates/discovery" }
-tauri = { version = "2.12", features = [] }
+tauri = { version = "2.12", features = ["protocol-asset"] }
 tauri-plugin-opener = "2.7.2"
 tauri-plugin-updater = { version = "=2.13.1", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
@@ -25,3 +25,4 @@ tokio = { version = "1", features = ["full"] }
 axum = "0.8.9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 rfd = { version = "0.16.0", default-features = false, features = ["common-controls-v6"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

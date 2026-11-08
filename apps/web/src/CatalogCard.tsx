@@ -3,7 +3,9 @@ import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import { ArtworkImage } from "./ArtworkImage";
 import { Icon } from "./Icon";
+import { notify } from "./Toasts";
 import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
+import { useOffline } from "./offline/OfflineContext";
 import "./catalog-card.css";
 
 export function CatalogCard({
@@ -28,6 +30,10 @@ export function CatalogCard({
   manage: (page: string) => void;
 }) {
   const title = useId();
+  const offline = useOffline();
+  const saved = offline?.owner && offline.library.entry(offline.owner, item.id) !== undefined;
+  const downloadable =
+    !onOpenSeries && !item.protected && item.available !== false && offline?.owner && offline.api;
   const displayTitle =
     onOpenSeries && typeof item.metadata.series_title === "string"
       ? item.metadata.series_title
@@ -35,6 +41,7 @@ export function CatalogCard({
   const [pending, setPending] = useState<{ kind: "favorite" | "watched"; value: boolean } | null>(
     null,
   );
+  const unavailable = !onOpenSeries && item.available === false;
   const favorite = pending?.kind === "favorite" ? pending.value : item.favorite === true;
   const watched = pending?.kind === "watched" ? pending.value : item.watched === true;
   const completion = item.kind === "music" ? "Played" : "Watched";
@@ -82,6 +89,20 @@ export function CatalogCard({
             icon: "check",
             onSelect: () => void change("watched", !watched),
           },
+          ...(downloadable
+            ? [
+                saved
+                  ? ({ label: "Show in Offline", icon: "offline", onSelect: offline.open } as const)
+                  : ({
+                      label: "Download",
+                      icon: "offline",
+                      onSelect: () =>
+                        void offline.run(() =>
+                          offline.library.add(offline.api!, offline.owner!, [item.id]),
+                        ),
+                    } as const),
+              ]
+            : []),
         ] satisfies MenuAction[])),
     ...(admin
       ? ([
@@ -93,6 +114,7 @@ export function CatalogCard({
             onSelect: () =>
               void run(async () => {
                 await api.request(`/api/v1/libraries/${item.library_id}/scan`, "POST");
+                notify("Library scan started");
               }),
           },
           { label: "Library settings", icon: "library", onSelect: () => manage("libraries") },
@@ -104,8 +126,9 @@ export function CatalogCard({
       <div className="catalog-card-art" data-square={item.kind === "music" || undefined}>
         <button
           className="catalog-card-play"
-          disabled={!onOpenSeries && item.available === false}
-          onClick={onOpenSeries ?? onPlay}
+          aria-describedby={title}
+          aria-disabled={unavailable || undefined}
+          onClick={unavailable ? undefined : (onOpenSeries ?? onPlay)}
           {...context.triggerProps}
         >
           <span className="catalog-card-missing" aria-hidden="true">
@@ -133,6 +156,7 @@ export function CatalogCard({
                   : "Play"}
           </span>
         </button>
+        <MoreButton label={`More for ${displayTitle}`} onOpen={context.openFrom} />
         {!onOpenSeries && (
           <div className="catalog-card-actions">
             <button
@@ -156,13 +180,17 @@ export function CatalogCard({
               <Icon name="check" />
             </label>
             {admin && (
-              <button className="catalog-card-editor" aria-label="Edit metadata" onClick={onEdit}>
+              <button
+                className="catalog-card-editor"
+                aria-label="Edit metadata"
+                aria-describedby={title}
+                onClick={onEdit}
+              >
                 <Icon name="edit" />
               </button>
             )}
           </div>
         )}
-        <MoreButton label={`More for ${displayTitle}`} onOpen={context.openFrom} />
         {!onOpenSeries && Boolean(item.position) && (
           <progress
             aria-label={`${item.title} playback progress`}

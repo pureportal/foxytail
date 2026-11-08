@@ -23,6 +23,7 @@ import {
   extraTypes,
 } from "@foxytail/features";
 import { Button, Input, useStyles } from "./controls";
+import { DownloadAction } from "./offline/DownloadAction";
 
 type Row =
   | { type: "movie"; movie: Movie }
@@ -55,6 +56,9 @@ export function Movies({
   const [chapterVersion, setChapterVersion] = useState<MovieVersion | null>(null);
   useEffect(() => setChapterVersion(null), [state.selected?.movie.id, state.edition]);
   const disabled = state.loading || state.busy;
+  const offlineVersion = state.versions.find(
+    (version) => !version.extra_type && version.edition_id === state.edition && version.available,
+  );
   useEffect(() => {
     let disposed = false;
     void run(async () => {
@@ -163,6 +167,13 @@ export function Movies({
                         ?.available_count
                     }
                     action={() => void run(() => start())}
+                  />
+                )}
+                {offlineVersion && !state.selected.movie.protected && (
+                  <DownloadAction
+                    items={[offlineVersion.item.id]}
+                    fileId={offlineVersion.file_id}
+                    title={state.selected.movie.title}
                   />
                 )}
               </MediaHero>

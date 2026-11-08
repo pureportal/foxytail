@@ -3,6 +3,7 @@ mod activation;
 mod app_update;
 mod credentials;
 mod discovery;
+mod offline;
 mod player;
 mod server_url;
 mod theme_export;
@@ -68,9 +69,19 @@ fn main() {
             discovery::cancel_server_discovery,
             load_player,
             control_player,
-            player_snapshot
+            player_snapshot,
+            offline::offline_entries,
+            offline::offline_settings,
+            offline::offline_update_settings,
+            offline::offline_storage,
+            offline::offline_save,
+            offline::offline_pause,
+            offline::offline_remove,
+            offline::offline_update,
+            offline::offline_source
         ])
         .setup(|app| {
+            app.manage(offline::Offline::load(app.handle())?);
             let development_origin = if cfg!(debug_assertions) {
                 app.config().build.dev_url.as_ref().map(url::Url::origin)
             } else {

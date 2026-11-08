@@ -43,6 +43,7 @@ import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./Ti
 import { MultiValueFilter } from "./MultiValueFilter";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
+import { DownloadButton } from "./offline/DownloadButton";
 import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
 import { movieFilters, movieSearch, searchQuery } from "./routes";
 
@@ -172,6 +173,12 @@ export function Movies({
   const resolutions = selectedEdition?.resolutions ?? [];
   const chosenResolution =
     resolution !== null && resolutions.includes(resolution) ? resolution : (resolutions[0] ?? null);
+  const editionVersions = state.versions.filter(
+    (version) => !version.extra_type && version.edition_id === state.edition && version.available,
+  );
+  const offlineVersion =
+    editionVersions.find((version) => version.resolution === chosenResolution) ??
+    editionVersions[0];
   const start = (version?: MovieVersion, resume = true, position?: number) => {
     playbackTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -288,6 +295,13 @@ export function Movies({
                   {state.busy ? <Spinner /> : <Icon name="play" filled />}
                   {selectedEdition?.resume?.position ? "Resume movie" : "Play movie"}
                 </button>
+                {offlineVersion && !state.selected.movie.protected && (
+                  <DownloadButton
+                    items={[offlineVersion.item.id]}
+                    fileId={offlineVersion.file_id}
+                    title={state.selected.movie.title}
+                  />
+                )}
                 <TrailerLink details={details} />
               </div>
             )}
@@ -343,6 +357,7 @@ export function Movies({
                   actions={[
                     {
                       label: "Review movie matches",
+                      icon: "review",
                       onSelect: () => {
                         setFilesOpen(true);
                         void run(() => model.reviews());

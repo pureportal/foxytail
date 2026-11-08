@@ -113,6 +113,7 @@ class PlaybackActivity : Activity() {
         trackDialog = video?.let { VideoTrackDialog(this, it) }
         chapterDialog = video?.let { VideoChapterDialog(this, it) }
         view.player = PlayerStore.music?.controls ?: video?.controls ?: engine
+        view.setShowSubtitleButton(PlayerStore.offline != null)
         if (PlayerStore.sensitive || ProtectedScope.enabled)
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

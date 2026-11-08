@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Item, TelevisionEpisode } from "@foxytail/contracts";
 import { resolutionLabel } from "@foxytail/features";
 import { Icon } from "./Icon";
+import { DownloadButton } from "./offline/DownloadButton";
 import "./episode-list.css";
 
 type EpisodeActions = {
@@ -14,10 +15,12 @@ type EpisodeActions = {
 export function EpisodeList({
   episodes,
   absolute,
+  seasonSelected,
   ...actions
 }: EpisodeActions & {
   episodes: TelevisionEpisode[];
   absolute: boolean;
+  seasonSelected: boolean;
 }) {
   return (
     <ol className="episode-list" aria-label="Episodes">
@@ -26,6 +29,7 @@ export function EpisodeList({
           key={episode.occurrence_id}
           episode={episode}
           absolute={absolute}
+          seasonSelected={seasonSelected}
           {...actions}
         />
       ))}
@@ -44,6 +48,7 @@ function versionName(item: Item, versions: Item[]) {
 function EpisodeRow({
   episode,
   absolute,
+  seasonSelected,
   loading,
   play,
   playFrom,
@@ -51,6 +56,7 @@ function EpisodeRow({
 }: EpisodeActions & {
   episode: TelevisionEpisode;
   absolute: boolean;
+  seasonSelected: boolean;
 }) {
   const [version, setVersion] = useState("");
   const item =
@@ -88,7 +94,7 @@ function EpisodeRow({
         <span className="episode-copy">
           <span className="episode-title">{title}</span>
           <span className="episode-meta">
-            {season && <span>{season}</span>}
+            {season && !seasonSelected && <span>{season}</span>}
             {minutes && <span>{minutes} min</span>}
             {episode.air_date && <time dateTime={episode.air_date}>{episode.air_date}</time>}
             {!episode.available && <span>Unavailable</span>}
@@ -107,15 +113,20 @@ function EpisodeRow({
           <Icon name="play" filled />
         </span>
       </button>
-      <button
-        className="episode-watched icon-button"
-        aria-label={episode.watched ? "Mark unwatched" : "Mark watched"}
-        aria-pressed={episode.watched}
-        disabled={loading || !episode.versions.length}
-        onClick={() => onWatched(episode)}
-      >
-        <Icon name="check" />
-      </button>
+      <span className="episode-actions">
+        {item && playable && !item.protected && (
+          <DownloadButton items={[item.id]} title={title} compact />
+        )}
+        <button
+          className="episode-watched icon-button"
+          aria-label={episode.watched ? "Mark unwatched" : "Mark watched"}
+          aria-pressed={episode.watched}
+          disabled={loading || !episode.versions.length}
+          onClick={() => onWatched(episode)}
+        >
+          <Icon name="check" />
+        </button>
+      </span>
       {episode.versions.length > 1 && (
         <label className="episode-versions">
           Version

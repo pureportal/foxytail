@@ -1,5 +1,5 @@
 pub mod catalog;
-mod episode_metadata;
+pub(crate) mod episode_metadata;
 pub mod expected;
 pub mod filename;
 pub(crate) use episode_metadata::from_item as validate_episode_metadata;

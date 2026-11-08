@@ -29,6 +29,19 @@ use axum::{
 use base64::Engine;
 use uuid::Uuid;
 
+pub(crate) async fn stored(
+    state: &AppState,
+    library: Uuid,
+    kind: &str,
+    id: Uuid,
+) -> anyhow::Result<Option<Vec<u8>>> {
+    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint JOIN libraries l ON l.id=a.library_id WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready AND (a.credit IS NULL OR NOT l.protected)").bind(kind).bind(id).bind(library).fetch_optional(&state.db).await?;
+    match blob {
+        Some(blob) => Ok(Some(storage::read(state, &blob).await?)),
+        None => Ok(None),
+    }
+}
+
 #[utoipa::path(get, path = "/api/v1/artwork/{kind}/{id}", operation_id = "artwork_get", tag = "catalog", params(("kind" = models::ArtworkKind, Path), ("id" = Uuid, Path), models::ArtworkQuery), responses((status = 200, body = Option<models::Artwork>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn get(
     State(state): State<AppState>,

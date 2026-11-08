@@ -6,6 +6,7 @@ import type {
   TelevisionOrder,
 } from "@foxytail/contracts";
 import { EpisodeList } from "./EpisodeList";
+import { DownloadButton } from "./offline/DownloadButton";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { Spinner } from "./Spinner";
 import "./episode-browser.css";
@@ -39,26 +40,44 @@ export function EpisodeBrowser({
 }) {
   const id = useId();
   const seasons = [...detail.seasons].sort((a, b) => a.number - b.number);
+  const seasonItems =
+    season === null
+      ? []
+      : episodes.flatMap((episode) => {
+          const item = episode.available
+            ? episode.versions.find((version) => version.available !== false)
+            : undefined;
+          return item && !item.protected ? [item.id] : [];
+        });
   return (
     <section className="episode-browser" aria-labelledby={`${id}-heading`} aria-busy={loading}>
       <div className="episode-browser-heading">
         <h2 id={`${id}-heading`}>Episodes</h2>
-        <label className="episode-order">
-          Order
-          <select
-            value={order}
-            disabled={loading}
-            onChange={(event) => filter(event.target.value, null)}
-          >
-            <option value="aired">By season</option>
-            <option value="absolute">Absolute</option>
-            {orders.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="episode-browser-tools">
+          {seasonItems.length > 1 && (
+            <DownloadButton
+              items={seasonItems}
+              title={season === 0 ? "Specials" : `Season ${season}`}
+              label={season === 0 ? "Download specials" : `Download season ${season}`}
+            />
+          )}
+          <label className="episode-order">
+            Order
+            <select
+              value={order}
+              disabled={loading}
+              onChange={(event) => filter(event.target.value, null)}
+            >
+              <option value="aired">By season</option>
+              <option value="absolute">Absolute</option>
+              {orders.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
       {order !== "absolute" && seasons.length > 0 && (
         <div className="season-picker" role="group" aria-label="Season">
@@ -89,6 +108,7 @@ export function EpisodeBrowser({
       <EpisodeList
         episodes={episodes}
         absolute={order === "absolute"}
+        seasonSelected={season !== null}
         loading={loading}
         play={play}
         playFrom={playFrom}

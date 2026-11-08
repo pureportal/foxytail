@@ -173,7 +173,8 @@ for (const outcome of ["denied", "expired"] as const) {
   }) => {
     const calls: string[] = [];
     await page.exposeFunction("testNativePairing", async (command: string) => {
-      if (!command.startsWith("plugin:window|")) calls.push(command);
+      if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+        calls.push(command);
       return null;
     });
     await page.addInitScript(() => {
@@ -298,16 +299,18 @@ test("desktop activation uses the native browser action and recovers after an op
   );
   await link.click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(calls.filter((call) => call.command === "open_activation")).toEqual([
-    {
-      command: "open_activation",
-      args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
-    },
-    {
-      command: "open_activation",
-      args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
-    },
-  ]);
+  await expect
+    .poll(() => calls.filter((call) => call.command === "open_activation"))
+    .toEqual([
+      {
+        command: "open_activation",
+        args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
+      },
+      {
+        command: "open_activation",
+        args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
+      },
+    ]);
   expect(page.url()).toBe(`${baseURL}/`);
   await expect(page.getByText("ABCDEF12", { exact: true })).toBeVisible();
 });

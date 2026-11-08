@@ -12,5 +12,10 @@ class MainApplication : Application(), ReactApplication {
     override val reactHost: ReactHost by lazy {
         getDefaultReactHost(applicationContext, PackageList(this).packages.apply { add(MediaPackage()) }, useDevSupport = false)
     }
-    override fun onCreate() { super.onCreate(); ProtectedScope.install(this); loadReactNative(this) }
+    override fun onCreate() {
+        super.onCreate()
+        ProtectedScope.install(this)
+        OfflineDownloads.get(this)
+        loadReactNative(this)
+    }
 }

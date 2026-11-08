@@ -387,6 +387,12 @@
           "markdownDescription": "Load an approved playback URL"
         },
         {
+          "description": "Save titles for offline playback and manage them on this device",
+          "type": "string",
+          "const": "allow-offline-library",
+          "markdownDescription": "Save titles for offline playback and manage them on this device"
+        },
+        {
           "description": "Open the device activation page in the system browser",
           "type": "string",
           "const": "allow-open-activation",

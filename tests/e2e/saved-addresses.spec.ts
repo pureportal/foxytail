@@ -37,7 +37,8 @@ test("web saved-address corruption stays recoverable when storage initially deni
 test("desktop rejects invalid stored origins before using native credentials", async ({ page }) => {
   const calls: string[] = [];
   await page.exposeFunction("testNativeInvoke", async (command: string) => {
-    if (!command.startsWith("plugin:window|")) calls.push(command);
+    if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+      calls.push(command);
     return null;
   });
   await page.addInitScript(() => {
@@ -70,7 +71,8 @@ test("a full desktop address list retains its entries and offers a recovery acti
   const serverId = "00000000-0000-4000-8000-000000000004";
   const calls: string[] = [];
   await page.exposeFunction("testNativeInvoke", async (command: string) => {
-    if (!command.startsWith("plugin:window|")) calls.push(command);
+    if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+      calls.push(command);
     return null;
   });
   await page.addInitScript(

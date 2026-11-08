@@ -13,7 +13,8 @@ test("desktop discovery only fills the address until explicit HTTPS verification
       __TAURI_INTERNALS__: {
         invoke: async (command: string) => {
           if (!command.startsWith("plugin:window|"))
-            (window as unknown as { discoveryCalls: string[] }).discoveryCalls.push(command);
+            if (!command.startsWith("offline_"))
+              (window as unknown as { discoveryCalls: string[] }).discoveryCalls.push(command);
           return command === "discover_servers" ? [server] : null;
         },
       },
@@ -75,7 +76,8 @@ test("a forged discovery identity is rejected before credential lookup or saving
       __TAURI_INTERNALS__: {
         invoke: async (command: string) => {
           if (!command.startsWith("plugin:window|"))
-            (window as unknown as { discoveryCalls: string[] }).discoveryCalls.push(command);
+            if (!command.startsWith("offline_"))
+              (window as unknown as { discoveryCalls: string[] }).discoveryCalls.push(command);
           return command === "discover_servers" ? [server] : null;
         },
       },
@@ -168,5 +170,7 @@ test("cancelled desktop discovery cannot publish delayed results and can search 
   await expect(page.getByRole("list", { name: "Discovered servers" })).toHaveCount(0);
   await expect(page.getByLabel("Server address")).toHaveValue("");
   await page.getByRole("button", { name: "Find servers", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("No servers found. Enter a server URL.");
+  await expect(page.getByRole("status").filter({ hasText: "No servers found" })).toHaveText(
+    "No servers found. Enter a server URL.",
+  );
 });

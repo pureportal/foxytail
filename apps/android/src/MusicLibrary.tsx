@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore } from "react";
 import { FlatList, View } from "react-native";
 import type { MusicLibrary as Library } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
+import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
 import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { ArtworkEditor } from "./ArtworkEditor";
@@ -50,6 +51,13 @@ export function MusicLibrary({
                   title="Play album"
                   disabled={state.loading}
                   action={() => void run(async () => play(await model.albumItems()))}
+                />
+                <DownloadAction
+                  items={state.tracks
+                    .filter((track) => track.item.available !== false)
+                    .map((track) => track.item.id)}
+                  title={state.selected.release.title}
+                  label="Download album"
                 />
               </MediaHero>
               {admin && (

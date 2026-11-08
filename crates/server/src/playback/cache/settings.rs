@@ -84,7 +84,7 @@ pub async fn update(
     Json(input): Json<CachePolicy>,
 ) -> ApiResult<Json<CachePolicy>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if !(1_048_576..=10_995_116_277_760).contains(&input.max_bytes)
         || input.min_free_bytes > 10_995_116_277_760
         || !(60..=2_592_000).contains(&input.retention_seconds)
@@ -94,7 +94,7 @@ pub async fn update(
     let mut tx = state.db.begin().await?;
     super::admission::lock(&mut tx).await?;
     let current = auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    current.require_admin()?;
+    current.require_settings()?;
     if current.permissions_version != identity.permissions_version {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }

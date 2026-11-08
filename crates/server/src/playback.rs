@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 pub mod cache;
 pub mod lyrics;
+pub mod offline;
 pub mod planner;
 pub mod preview;
 mod seek;
@@ -40,7 +41,7 @@ struct Source {
 }
 
 const SESSION_JOINS: &str = "FROM playback_sessions ps JOIN sessions s ON s.id=ps.session_id JOIN profiles p ON p.id=s.profile_id JOIN accounts a ON a.id=s.account_id JOIN media_files f ON f.id=ps.file_id JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id";
-const SESSION_ACCESS: &str = "ps.source_fingerprint=f.fingerprint AND s.profile_id=ps.profile_id AND NOT ps.cancelled AND NOT s.revoked AND ps.expires_at>now() AND s.expires_at>now() AND f.available AND l.available AND (NOT ps.music_only OR (i.kind='music' AND NOT l.protected)) AND ((NOT l.protected AND ((s.administration AND a.admin AND a.adult AND p.adult) OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id))) OR (l.protected AND a.adult AND p.adult AND s.unlocked_until>now() AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id)))";
+const SESSION_ACCESS: &str = "ps.source_fingerprint=f.fingerprint AND s.profile_id=ps.profile_id AND NOT ps.cancelled AND NOT s.revoked AND ps.expires_at>now() AND s.expires_at>now() AND f.available AND l.available AND (NOT ps.music_only OR (i.kind='music' AND NOT l.protected)) AND ((NOT l.protected AND ((s.administration AND a.admin AND a.adult) OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id))) OR (l.protected AND a.adult AND s.unlocked_until>now() AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id)))";
 pub(crate) fn validate_capabilities(caps: &planner::Capabilities) -> ApiResult<()> {
     if caps.max_bitrate > 1_000_000_000
         || caps.max_width > 16_384
@@ -179,20 +180,29 @@ pub async fn plan(
     let identity = auth::authenticate(&state, &headers).await?;
     Ok(Json(source(&state, &identity, &input).await?.1))
 }
-#[utoipa::path(post, path = "/api/v1/playback/sessions", operation_id = "playback_create", tag = "playback", request_body = PlanInput, responses((status = 200, body = crate::api::models::PlaybackSession), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn create(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(input): Json<PlanInput>,
-) -> ApiResult<Json<crate::api::models::PlaybackSession>> {
-    let identity = auth::authenticate(&state, &headers).await?;
-    let origin = state
-        .config
-        .public_origin(&headers)
-        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
-    let (source, mut decision, subtitle_hash) = source(&state, &identity, &input).await?;
+pub(crate) enum SessionPurpose {
+    Playback,
+    Offline,
+}
+
+pub(crate) struct OpenedSession {
+    pub(crate) id: Uuid,
+    pub(crate) ticket: String,
+    pub(crate) source_id: Uuid,
+    pub(crate) source_fingerprint: String,
+    pub(crate) expires_at: DateTime<Utc>,
+    pub(crate) decision: Decision,
+}
+
+pub(crate) async fn open(
+    state: &AppState,
+    identity: &auth::Identity,
+    input: &PlanInput,
+    purpose: SessionPurpose,
+) -> ApiResult<OpenedSession> {
+    let (source, mut decision, subtitle_hash) = source(state, identity, input).await?;
     decision.start_position = seek::start_position(
-        &state,
+        state,
         &source,
         &decision,
         input.start_position.unwrap_or(0.),
@@ -232,7 +242,7 @@ pub async fn create(
         || decision.subtitle_track.is_some()
         || decision.subtitle_file_id.is_some();
     let cache_request = if preparation {
-        Some(cache::request(&state, &source, &decision, subtitle_hash.as_deref()).await?)
+        Some(cache::request(state, &source, &decision, subtitle_hash.as_deref()).await?)
     } else {
         None
     };
@@ -245,7 +255,7 @@ pub async fn create(
         }
     }
     let artifact = if let Some(request) = cache_request {
-        match cache::claim(&mut tx, &state, &source, request).await? {
+        match cache::claim(&mut tx, state, &source, request).await? {
             cache::Admission::Attached(id) => Some(id),
             cache::Admission::Blocked(code) => {
                 tx.commit().await?;
@@ -267,17 +277,50 @@ pub async fn create(
         return Err(ApiError(StatusCode::CONFLICT, "source_changed"));
     }
     let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO playback_sessions(id,session_id,file_id,ticket_hash,plan,expires_at,music_only,profile_id,subtitle_file_id,subtitle_fingerprint,source_fingerprint,artifact_id) VALUES($1,$2,$3,$4,$5,now()+interval '30 minutes',$6,$7,$8,$9,$10,$11) RETURNING expires_at").bind(id).bind(identity.session_id).bind(source.id).bind(security::digest(&ticket)).bind(json!(decision)).bind(input.music_only).bind(identity.profile_id).bind(decision.subtitle_file_id).bind(subtitle_hash).bind(&source.fingerprint).bind(artifact).fetch_one(&mut *tx).await?;
-    sqlx::query("DELETE FROM continue_watching_dismissed_items WHERE profile_id=$1 AND item_id=$2")
+    if matches!(purpose, SessionPurpose::Playback) {
+        sqlx::query(
+            "DELETE FROM continue_watching_dismissed_items WHERE profile_id=$1 AND item_id=$2",
+        )
         .bind(identity.profile_id)
         .bind(input.item_id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM continue_watching_dismissed_series WHERE profile_id=$1 AND series_id IN (SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=$2)")
-        .bind(identity.profile_id)
-        .bind(input.item_id)
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query("DELETE FROM continue_watching_dismissed_series WHERE profile_id=$1 AND series_id IN (SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=$2)")
+            .bind(identity.profile_id)
+            .bind(input.item_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
+    Ok(OpenedSession {
+        id,
+        ticket,
+        source_id: source.id,
+        source_fingerprint: source.fingerprint,
+        expires_at: expiry,
+        decision,
+    })
+}
+
+#[utoipa::path(post, path = "/api/v1/playback/sessions", operation_id = "playback_create", tag = "playback", request_body = PlanInput, responses((status = 200, body = crate::api::models::PlaybackSession), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<PlanInput>,
+) -> ApiResult<Json<crate::api::models::PlaybackSession>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let origin = state
+        .config
+        .public_origin(&headers)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
+    let OpenedSession {
+        id,
+        ticket,
+        source_id,
+        source_fingerprint,
+        expires_at: expiry,
+        decision,
+    } = open(&state, &identity, &input, SessionPurpose::Playback).await?;
     let resource = if decision.mode == "direct" {
         "original"
     } else {
@@ -305,7 +348,7 @@ pub async fn create(
             .unwrap()
     });
     crate::api::response(
-        json!({"session_id":id,"file_id":source.id,"source_fingerprint":source.fingerprint,"media_url":media_url,"subtitle_url":subtitle_url,"preview_url":preview_url,"expires_at":expiry,"plan":decision}),
+        json!({"session_id":id,"file_id":source_id,"source_fingerprint":source_fingerprint,"media_url":media_url,"subtitle_url":subtitle_url,"preview_url":preview_url,"expires_at":expiry,"plan":decision}),
     )
 }
 #[utoipa::path(delete, path = "/api/v1/playback/sessions/{id}", operation_id = "playback_cancel", tag = "playback", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -507,7 +550,7 @@ async fn file_response(
     expected: FileBinding<'_>,
     state: &AppState,
 ) -> ApiResult<Response> {
-    let (mut file, snapshot) = match expected {
+    let (file, snapshot) = match expected {
         FileBinding::Original(source) => match crate::media::file_revision::open(path).await {
             Ok((file, snapshot))
                 if snapshot.size == source.size && snapshot.revision == source.file_revision =>
@@ -521,6 +564,19 @@ async fn file_response(
         },
         FileBinding::Generated(asset) => cache::open(state, asset).await?,
     };
+    let content_type = mime_guess::from_path(path)
+        .first_or_octet_stream()
+        .to_string();
+    ranged_response(file, snapshot, &content_type, headers, method).await
+}
+
+pub(crate) async fn ranged_response(
+    mut file: tokio::fs::File,
+    snapshot: crate::media::file_revision::Snapshot,
+    content_type: &str,
+    headers: &HeaderMap,
+    method: Method,
+) -> ApiResult<Response> {
     let size = snapshot.size as u64;
     let modified = snapshot.modified;
     let etag = format!("\"{}\"", snapshot.revision);
@@ -534,11 +590,9 @@ async fn file_response(
     );
     response_headers.insert(
         header::CONTENT_TYPE,
-        mime_guess::from_path(path)
-            .first_or_octet_stream()
-            .to_string()
+        content_type
             .parse()
-            .unwrap(),
+            .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_content_type"))?,
     );
     if headers
         .get(header::IF_NONE_MATCH)
@@ -624,6 +678,38 @@ pub async fn original(
     )
     .await
 }
+fn manifest_response(manifest: &str, ticket: &str, method: &Method) -> Response {
+    let manifest = manifest
+        .lines()
+        .map(|line| {
+            if line.starts_with('#') {
+                line.replace(
+                    "URI=\"init.mp4\"",
+                    &format!("URI=\"init.mp4?ticket={ticket}\""),
+                )
+            } else if line.is_empty() {
+                String::new()
+            } else {
+                format!("{line}?ticket={ticket}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let size = manifest.len();
+    let mut response = (
+        [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")],
+        if *method == Method::HEAD {
+            String::new()
+        } else {
+            manifest
+        },
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CONTENT_LENGTH, size.to_string().parse().unwrap());
+    response
+}
 #[utoipa::path(method(get, head), path = "/api/v1/playback/sessions/{id}/hls/{asset}", operation_id = "playback_hls", tag = "playback", params(("id" = Uuid, Path), ("asset" = String, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header), ("If-Modified-Since" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = "default", body = crate::api::models::Error), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416)), security(("ticket" = [])))]
 pub async fn hls(
     State(state): State<AppState>,
@@ -646,36 +732,7 @@ pub async fn hls(
     };
     if asset.ends_with(".m3u8") {
         let manifest = cache::read_manifest(&state, &prepared).await?;
-        let manifest = manifest
-            .lines()
-            .map(|line| {
-                if line.starts_with('#') {
-                    line.replace(
-                        "URI=\"init.mp4\"",
-                        &format!("URI=\"init.mp4?ticket={}\"", ticket.ticket),
-                    )
-                } else if line.is_empty() {
-                    String::new()
-                } else {
-                    format!("{line}?ticket={}", ticket.ticket)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let size = manifest.len();
-        let mut response = (
-            [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")],
-            if method == Method::HEAD {
-                String::new()
-            } else {
-                manifest
-            },
-        )
-            .into_response();
-        response
-            .headers_mut()
-            .insert(header::CONTENT_LENGTH, size.to_string().parse().unwrap());
-        return Ok(response);
+        return Ok(manifest_response(&manifest, &ticket.ticket, &method));
     }
     file_response(
         &prepared.path,

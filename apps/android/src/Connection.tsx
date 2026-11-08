@@ -28,6 +28,7 @@ export function Connection({
   canScan,
   scan,
   run,
+  offline,
 }: {
   origin: string;
   changeOrigin: (value: string) => void;
@@ -47,6 +48,7 @@ export function Connection({
   canScan: boolean;
   scan: () => void;
   run: (work: () => Promise<void>) => Promise<void>;
+  offline?: () => void;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -103,6 +105,7 @@ export function Connection({
           {canScan && !challenge && (
             <Button title="Scan server QR" disabled={!loaded || failed || busy} action={scan} />
           )}
+          {offline && !challenge && <Button title="Play offline" action={offline} />}
           {!challenge && (
             <>
               <Button

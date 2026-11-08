@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { serverConnection, type SavedServer, type ServerConnection } from "@foxytail/sdk";
 import { message, ServerDiscovery } from "@foxytail/features";
 import { invoke, isWindows } from "./native";
+import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
   onForget: (server: SavedServer) => Promise<void>;
   onRename: (server: SavedServer, name: string) => void;
   onCancel?: () => void;
+  onOffline?: () => void;
 }
 
 export function ServerChooser({
@@ -34,6 +36,7 @@ export function ServerChooser({
   onForget,
   onRename,
   onCancel,
+  onOffline,
 }: Props) {
   const [address, setAddress] = useState(defaultOrigin);
   const [error, setError] = useState(initialError);
@@ -350,6 +353,12 @@ export function ServerChooser({
               </li>
             ))}
           </ul>
+        )}
+        {onOffline && (
+          <button type="button" className="button-with-icon" onClick={onOffline}>
+            <Icon name="offline" />
+            Play offline
+          </button>
         )}
       </section>
     </main>

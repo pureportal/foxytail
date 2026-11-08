@@ -21,6 +21,7 @@
     "allow-forget-credential",
     "allow-open-activation",
     "allow-discover-servers",
-    "allow-cancel-server-discovery"
+    "allow-cancel-server-discovery",
+    "allow-offline-library"
   ]
 }

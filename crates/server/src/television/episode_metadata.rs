@@ -4,7 +4,7 @@ use serde_json::Value;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-pub(super) const PROJECTION: &str = r#"
+pub(crate) const PROJECTION: &str = r#"
 WITH candidates AS (
     SELECT metadata->>'title' AS title,(metadata->>'air_date')::date AS air_date,source,item_id::text AS source_key,1 AS specificity
     FROM tv_episode_metadata WHERE episode_id=e.id

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-offline-library"
+description = "Save titles for offline playback and manage them on this device"
+commands.allow = ["offline_entries", "offline_settings", "offline_update_settings", "offline_storage", "offline_save", "offline_pause", "offline_remove", "offline_update", "offline_source"]

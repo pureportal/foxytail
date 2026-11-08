@@ -10,6 +10,7 @@ import { ArtworkEditor } from "./ArtworkEditor";
 import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
 import { TelevisionLibrary, seriesOverview, type VideoQueue } from "@foxytail/features";
 import { Button, Input, useStyles } from "./controls";
+import { DownloadAction } from "./offline/DownloadAction";
 import { TelevisionEditor } from "./TelevisionEditor";
 
 export function Television({
@@ -188,6 +189,12 @@ export function Television({
               <View key={item.id}>
                 <Text style={styles.text}>{item.title}</Text>
                 <Button title="Play" action={() => void run(() => play(item))} />
+                {!item.protected && item.available !== false && (
+                  <DownloadAction
+                    items={[item.id]}
+                    title={episode.display_title ?? episode.title ?? item.title}
+                  />
+                )}
               </View>
             ))}
             <Button
