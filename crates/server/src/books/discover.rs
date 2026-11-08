@@ -2,9 +2,8 @@ use super::models::BookCategory;
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    integrations::{self, Integration},
+    integrations::Integration,
     metadata::{discover::DiscoverRequest, transport},
-    security,
 };
 use axum::{
     Json,
@@ -148,52 +147,7 @@ fn anilist(value: &Value) -> Vec<BookDiscoverItem> {
         .collect()
 }
 
-async fn fetch(
-    state: &AppState,
-    integration: &Integration,
-    request: (&str, Vec<(&'static str, String)>, Option<Value>),
-) -> ApiResult<Value> {
-    let (path, parameters, body) = request;
-    let hash = security::digest(&json!(["books", path, parameters, body]).to_string());
-    let signature = integration.configuration_signature();
-    let cached: Option<Value> = sqlx::query_scalar("SELECT results FROM provider_search_cache WHERE integration_id=$1 AND query_hash=$2 AND configuration_signature=$3 AND expires_at>now()")
-        .bind(integration.id).bind(&hash).bind(&signature).fetch_optional(&state.db).await?;
-    if let Some(cached) = cached {
-        return Ok(cached);
-    }
-    transport::wait_for_slot(state, integration).await?;
-    let (client, mut url) = integrations::client(&integration.base_url, false)
-        .await
-        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
-    let builder = match body {
-        Some(body) => client.post(url).json(&body),
-        None => {
-            url.set_path(path);
-            client.get(url).query(&parameters)
-        }
-    };
-    let response = match builder.send().await {
-        Ok(response) => response,
-        Err(_) => {
-            transport::failure(state, integration, None).await?;
-            return Err(ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"));
-        }
-    };
-    transport::check_response(state, integration, &response).await?;
-    let value = integrations::response_json(response)
-        .await
-        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "invalid_provider_response"))?;
-    transport::success(state, integration).await?;
-    sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+$4*interval '1 second',$5) ON CONFLICT(integration_id,query_hash) DO UPDATE SET results=excluded.results,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
-        .bind(integration.id).bind(hash).bind(&value).bind(CACHE_SECONDS).bind(&signature).execute(&state.db).await?;
-    Ok(value)
-}
-
-fn lookup(
-    category: BookCategory,
-    query: &str,
-    page: u32,
-) -> (&'static str, Vec<(&'static str, String)>, Option<Value>) {
+fn lookup(category: BookCategory, query: &str, page: u32) -> transport::Feed<'static> {
     if category == BookCategory::Manga {
         let (sort, filter) = if query.is_empty() {
             ("TRENDING_DESC", "")
@@ -208,11 +162,13 @@ fn lookup(
         } else {
             json!({"page": page, "search": query})
         };
-        return (
-            "",
-            Vec::new(),
-            Some(json!({"query": document, "variables": variables})),
-        );
+        return transport::Feed {
+            namespace: "books",
+            origin: None,
+            path: "",
+            parameters: Vec::new(),
+            body: Some(json!({"query": document, "variables": variables})),
+        };
     }
     let subject = match category {
         BookCategory::Children => Some("subject_key:juvenile_fiction"),
@@ -220,11 +176,13 @@ fn lookup(
         _ => None,
     };
     if query.is_empty() && subject.is_none() {
-        return (
-            "/trending/weekly.json",
-            vec![("limit", PAGE_SIZE.to_string()), ("page", page.to_string())],
-            None,
-        );
+        return transport::Feed {
+            namespace: "books",
+            origin: None,
+            path: "/trending/weekly.json",
+            parameters: vec![("limit", PAGE_SIZE.to_string()), ("page", page.to_string())],
+            body: None,
+        };
     }
     let mut parameters = vec![
         (
@@ -242,7 +200,13 @@ fn lookup(
     if query.is_empty() {
         parameters.push(("sort", "trending".into()));
     }
-    ("/search.json", parameters, None)
+    transport::Feed {
+        namespace: "books",
+        origin: None,
+        path: "/search.json",
+        parameters,
+        body: None,
+    }
 }
 
 async fn annotate(
@@ -332,7 +296,13 @@ pub async fn discover(
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError(StatusCode::CONFLICT, "book_provider_required"))?;
-    let value = fetch(&state, &integration, lookup(input.category, query, page)).await?;
+    let value = transport::feed(
+        &state,
+        &integration,
+        lookup(input.category, query, page),
+        CACHE_SECONDS,
+    )
+    .await?;
     let (items, more) = if provider == "anilist" {
         (
             anilist(&value),
@@ -376,13 +346,20 @@ mod tests {
         );
         assert_eq!(manga.len(), 1);
         assert_eq!(manga[0].poster.as_deref(), Some("anilist-bx30664-abc.jpg"));
-        let (path, parameters, _) = lookup(BookCategory::Children, "", 2);
-        assert_eq!(path, "/search.json");
-        assert!(parameters.contains(&("sort", "trending".into())));
-        assert!(parameters.contains(&("q", "subject_key:juvenile_fiction".into())));
-        assert_eq!(lookup(BookCategory::Book, "", 1).0, "/trending/weekly.json");
+        let children = lookup(BookCategory::Children, "", 2);
+        assert_eq!(children.path, "/search.json");
+        assert!(children.parameters.contains(&("sort", "trending".into())));
         assert!(
-            lookup(BookCategory::Manga, "akira", 1).2.unwrap()["query"]
+            children
+                .parameters
+                .contains(&("q", "subject_key:juvenile_fiction".into()))
+        );
+        assert_eq!(
+            lookup(BookCategory::Book, "", 1).path,
+            "/trending/weekly.json"
+        );
+        assert!(
+            lookup(BookCategory::Manga, "akira", 1).body.unwrap()["query"]
                 .as_str()
                 .unwrap()
                 .contains("SEARCH_MATCH")

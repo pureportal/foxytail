@@ -250,6 +250,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/books/series",get(books::catalog::series))
         .route("/api/v1/books/facets",get(books::catalog::facets))
         .route("/api/v1/books/discover",get(books::discover::discover))
+        .route("/api/v1/music/discover",get(music::discover::discover))
         .route("/api/v1/books/{id}",get(books::catalog::detail))
         .route("/api/v1/books/{id}/progress",put(books::reading::save_progress).delete(books::reading::clear_progress))
         .route("/api/v1/books/{id}/files/{file}",get(books::reading::file))

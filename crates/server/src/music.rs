@@ -7,6 +7,7 @@ use axum::http::StatusCode;
 use std::collections::HashSet;
 use uuid::Uuid;
 pub mod catalog;
+pub mod discover;
 pub mod entities;
 pub mod index;
 pub mod metadata;

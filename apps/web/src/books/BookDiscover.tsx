@@ -6,18 +6,10 @@ import type {
   BookDiscoverItem,
   BookDiscoverPage,
   Identity,
-  Integration,
-  Library,
-  RequestCreated,
 } from "@foxytail/contracts";
-import {
-  bookCategoryLabels,
-  destinationLibraries,
-  isDownloader,
-  message,
-} from "@foxytail/features";
+import { bookCategoryLabels } from "@foxytail/features";
 import { DiscoverImageView } from "../DiscoverPoster";
-import { operationResult } from "../DiscoverDetails";
+import { useProviderRequest } from "../useProviderRequest";
 import { Icon } from "../Icon";
 import { InfiniteScroll } from "../InfiniteScroll";
 import { MediaGridSkeleton } from "../MediaGridSkeleton";
@@ -60,76 +52,19 @@ function RequestDialog({
   onRequested: (status: string, id: string) => void;
   onOpenLibrary: () => void;
 }) {
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
-  const [libraries, setLibraries] = useState<Library[]>([]);
-  const [library, setLibrary] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  useEffect(() => {
-    if (!identity.admin) return;
-    let active = true;
-    void Promise.all([
-      api.request<Integration[]>("/api/v1/integrations"),
-      api.request<Library[]>("/api/v1/libraries"),
-    ])
-      .then(([integrations, libraries]) => {
-        if (!active) return;
-        const targets = destinationLibraries(libraries, category).filter(
-          (entry) => !entry.protected,
-        );
-        setIntegrations(integrations.filter((integration) => integration.enabled));
-        setLibraries(targets);
-        setLibrary(targets[0]?.id ?? "");
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [api, identity.admin, category]);
-  const indexer = integrations.find((entry) => entry.kind === "newznab");
-  const downloader = integrations.find((entry) => isDownloader(entry.kind) && entry.can_import);
-  const automatic = Boolean(identity.admin && indexer && downloader && library);
+  const { libraries, library, setLibrary, automatic, busy, problem, submit } = useProviderRequest({
+    api,
+    identity,
+    kind: category,
+    integrationId: page.integration_id,
+    reference: { entity: item.entity, id: item.id },
+  });
   const state = itemState(item);
-  const submit = async () => {
-    setBusy(true);
-    setProblem("");
-    try {
-      const started = await api.request<{ id: string }>("/api/v1/requests/from-provider", "POST", {
-        integration_id: page.integration_id,
-        reference: { entity: item.entity, id: item.id, locale: "en" },
-        kind: category,
-        scope: { type: "title" },
-        protected: false,
-      });
-      const finished = await operationResult(api, started.id);
-      const created = (finished.result as { request: RequestCreated }).request;
-      if (automatic && created.status === "monitoring") {
-        const existing = await api.request<{ generation: string } | null>(
-          `/api/v1/requests/${created.id}/search-monitor`,
-        );
-        await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
-          generation: existing?.generation ?? null,
-          indexer_id: indexer!.id,
-          decision_profile_id: null,
-          policy: {},
-          enabled: true,
-          interval_seconds: 3600,
-          next_search_at: null,
-          automatic: {
-            downloader_id: downloader!.id,
-            library_id: library,
-            folder_id: null,
-            category: "",
-          },
-        });
-      }
-      notify(`Requested ${item.title}`);
-      onRequested(created.status, created.id);
-    } catch (error) {
-      setProblem(message(error));
-    } finally {
-      setBusy(false);
-    }
+  const request = async () => {
+    const created = await submit();
+    if (!created) return;
+    notify(`Requested ${item.title}`);
+    onRequested(created.status, created.id);
   };
   return (
     <Modal title={item.title} className="book-request-modal" onClose={onClose} busy={busy}>
@@ -177,7 +112,7 @@ function RequestDialog({
                 type="button"
                 className="primary button-with-icon"
                 disabled={busy}
-                onClick={() => void submit()}
+                onClick={() => void request()}
               >
                 {busy ? <Spinner /> : <Icon name={automatic ? "download" : "plus"} />}
                 {automatic ? "Request and download" : "Request"}

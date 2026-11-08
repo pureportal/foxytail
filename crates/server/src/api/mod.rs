@@ -55,7 +55,7 @@ impl Modify for Security {
 #[openapi(
     info(title = "Foxytail API", version = "1.0.0", license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")),
     modifiers(&Security),
-    components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory)),
+    components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::music::discover::MusicList)),
     paths(
         crate::app_updates::latest, crate::app_updates::download,
         crate::app_updates::windows::latest, crate::app_updates::windows::download,
@@ -80,7 +80,7 @@ impl Modify for Security {
         crate::metadata::discover::browse, crate::metadata::discover::details, crate::metadata::discover::genres, crate::metadata::discover::image,
         crate::catalog::schedule::inspect, crate::catalog::schedule::update,
         crate::balance::api::inspect, crate::balance::api::update, crate::balance::api::preview, crate::balance::api::start, crate::balance::api::stop,
-        crate::books::catalog::list, crate::books::catalog::series, crate::books::catalog::facets, crate::books::catalog::detail, crate::books::discover::discover,
+        crate::books::catalog::list, crate::books::catalog::series, crate::books::catalog::facets, crate::books::catalog::detail, crate::books::discover::discover, crate::music::discover::discover,
         crate::books::reading::file, crate::books::reading::page, crate::books::text::text, crate::books::reading::save_progress, crate::books::reading::clear_progress,
         crate::movies::catalog::list, crate::movies::catalog::facets, crate::movies::catalog::detail,
         crate::movies::catalog::versions, crate::movies::catalog::select_edition,

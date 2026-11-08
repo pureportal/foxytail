@@ -1599,6 +1599,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/music/discover": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["music_discover"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/music/metadata/{kind}/{id}": {
     parameters: {
       query?: never;
@@ -3985,6 +4001,8 @@ export interface components {
       | "year_desc"
       | "year_asc"
       | "added"
+      | "added_asc"
+      | "watched_recent"
       | "runtime_desc"
       | "runtime_asc"
       | "rating_tmdb"
@@ -4042,6 +4060,25 @@ export interface components {
       number?: number | null;
       track_count: number;
     };
+    MusicDiscoverItem: {
+      artists: string[];
+      entity: string;
+      id: string;
+      in_library: boolean;
+      listens?: number | null;
+      poster: string;
+      release_date?: string | null;
+      release_type?: string | null;
+      request?: components["schemas"]["DiscoverRequest"] | null;
+      title: string;
+      year?: number | null;
+    };
+    MusicDiscoverPage: {
+      integration_id: string;
+      items: components["schemas"]["MusicDiscoverItem"][];
+      next_page?: number | null;
+      page: number;
+    };
     MusicEntityEdit: {
       overrides: {
         [key: string]: unknown;
@@ -4077,6 +4114,7 @@ export interface components {
     MusicEntityRestore: {
       revision: number;
     };
+    MusicList: "trending" | "popular" | "new";
     MusicQueue: {
       items: string[];
       position: number;
@@ -4958,6 +4996,8 @@ export interface components {
     SeriesSort:
       | "title"
       | "added"
+      | "added_asc"
+      | "watched_recent"
       | "year_desc"
       | "year_asc"
       | "runtime_desc"
@@ -8691,6 +8731,7 @@ export interface operations {
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
         resolution?: number;
+        refine?: string;
       };
       header?: never;
       path?: never;
@@ -9069,6 +9110,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MusicArtist"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  music_discover: {
+    parameters: {
+      query?: {
+        list?: components["schemas"]["MusicList"];
+        query?: string;
+        page?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MusicDiscoverPage"];
         };
       };
       default: {
@@ -12199,6 +12271,7 @@ export interface operations {
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
         resolution?: number;
+        refine?: string;
       };
       header?: never;
       path?: never;

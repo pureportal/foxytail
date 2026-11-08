@@ -641,6 +641,13 @@ async fn download_image(size: &str, file: &str) -> anyhow::Result<Vec<u8>> {
         format!("https://covers.openlibrary.org/b/id/{cover}-{variant}.jpg")
     } else if let Some(name) = file.strip_prefix("anilist-") {
         format!("{}{name}", crate::metadata::providers::ANILIST_COVERS)
+    } else if let Some(group) = file
+        .strip_prefix("caa-")
+        .and_then(|name| name.strip_suffix(".jpg"))
+        .filter(|id| Uuid::parse_str(id).is_ok())
+    {
+        let variant = if size == "w185" { "250" } else { "500" };
+        format!("https://coverartarchive.org/release-group/{group}/front-{variant}")
     } else {
         format!("https://image.tmdb.org/t/p/{size}/{file}")
     };

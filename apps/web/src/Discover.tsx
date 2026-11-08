@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { DiscoverGenre, DiscoverItem, DiscoverPage, Identity } from "@foxytail/contracts";
+import type {
+  BookCategory,
+  DiscoverGenre,
+  DiscoverItem,
+  DiscoverPage,
+  Identity,
+  MusicList,
+} from "@foxytail/contracts";
+import { BookDiscover } from "./books/BookDiscover";
+import { MusicDiscover } from "./MusicDiscover";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { DiscoverDetails } from "./DiscoverDetails";
 import { DiscoverSpotlight } from "./DiscoverSpotlight";
@@ -15,11 +24,15 @@ const kinds = [
   ["movie", "Movies"],
   ["series", "Series"],
   ["anime", "Anime"],
+  ["books", "Books"],
+  ["music", "Music"],
   ["adult", "Adult"],
   ["hentai", "Hentai"],
 ] as const;
 type Kind = (typeof kinds)[number][0];
 const restrictedKinds: readonly Kind[] = ["adult", "hentai"];
+const bookCategories: readonly BookCategory[] = ["book", "children", "comic", "manga"];
+const musicLists: readonly MusicList[] = ["trending", "popular", "new"];
 
 const lists = [
   ["trending", "Trending"],
@@ -84,6 +97,8 @@ function readFilters(search: string, unlocked: boolean) {
     sort: sorts.find(([value]) => value === params.get("sort"))?.[0] ?? "",
     language: params.get("language") ?? "",
     hideOwned: params.get("owned") === "hide",
+    category: bookCategories.find((value) => value === params.get("category")) ?? "book",
+    musicList: musicLists.find((value) => value === params.get("list")) ?? "trending",
   };
 }
 type Filters = ReturnType<typeof readFilters>;
@@ -305,6 +320,7 @@ export function Discover({
   onRoute,
   openRequests,
   openSettings,
+  openLibrary,
 }: {
   api: Api;
   identity: Identity;
@@ -312,7 +328,8 @@ export function Discover({
   route: DiscoverRoute;
   onRoute: (route: DiscoverRoute, replace?: boolean) => void;
   openRequests: () => void;
-  openSettings: () => void;
+  openSettings: (page?: string) => void;
+  openLibrary: (screen: "Books" | "Music", query: string) => void;
 }) {
   const filters = useMemo(
     () => readFilters(route.search, identity.unlocked),
@@ -352,7 +369,9 @@ export function Discover({
     const timer = setTimeout(() => update({ query }, true), 350);
     return () => clearTimeout(timer);
   }, [query, filters.query, update]);
+  const external = filters.kind === "books" || filters.kind === "music";
   useEffect(() => {
+    if (external) return;
     let active = true;
     void run(async () => {
       const result = await api.request<DiscoverGenre[]>(
@@ -363,32 +382,79 @@ export function Discover({
     return () => {
       active = false;
     };
-  }, [api, run, filters.kind]);
+  }, [api, run, filters.kind, external]);
   const activeFilters = [filters.genre, filters.year, filters.language].filter(Boolean).length;
   const browsing = !filters.list && !filters.query.trim() && !activeFilters && !filters.sort;
   const heading = filters.query.trim()
     ? "Search results"
     : (lists.find(([value]) => value === filters.list)?.[1] ?? (browsing ? null : "Results"));
+  const replaceRoute = (values: Record<string, string | null>) =>
+    onRoute({ detail: null, search: searchString(values) }, true);
+  const kindNavigation = (
+    <div className="discover-heading">
+      <h1>Discover</h1>
+      <nav className="discover-kinds" aria-label="Media type">
+        <TabIndicator />
+        {kinds
+          .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
+          .map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={filters.kind === value ? "page" : undefined}
+              onClick={() => update({ kind: value, genre: "" })}
+            >
+              {label}
+            </button>
+          ))}
+      </nav>
+    </div>
+  );
+  if (filters.kind === "books")
+    return (
+      <section className="discover-page">
+        {kindNavigation}
+        <BookDiscover
+          api={api}
+          identity={identity}
+          category={filters.category}
+          query={filters.query}
+          onChange={(category, query) =>
+            replaceRoute({
+              kind: "books",
+              category: category === "book" ? null : category,
+              q: query || null,
+            })
+          }
+          onOpenLibrary={(title) => openLibrary("Books", title)}
+          onOpenSettings={() => openSettings("metadata")}
+        />
+      </section>
+    );
+  if (filters.kind === "music")
+    return (
+      <section className="discover-page">
+        {kindNavigation}
+        <MusicDiscover
+          api={api}
+          identity={identity}
+          list={filters.musicList}
+          query={filters.query}
+          onChange={(list, query) =>
+            replaceRoute({
+              kind: "music",
+              list: list === "trending" ? null : list,
+              q: query || null,
+            })
+          }
+          onOpenLibrary={(title) => openLibrary("Music", title)}
+          onOpenSettings={() => openSettings("metadata")}
+        />
+      </section>
+    );
   return (
     <section className="discover-page">
-      <div className="discover-heading">
-        <h1>Discover</h1>
-        <nav className="discover-kinds" aria-label="Media type">
-          <TabIndicator />
-          {kinds
-            .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
-            .map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-current={filters.kind === value ? "page" : undefined}
-                onClick={() => update({ kind: value, genre: "" })}
-              >
-                {label}
-              </button>
-            ))}
-        </nav>
-      </div>
+      {kindNavigation}
       <TitleFilters
         label="Discover"
         searchLabel="Search titles"

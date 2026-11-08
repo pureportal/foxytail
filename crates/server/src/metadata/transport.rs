@@ -327,6 +327,72 @@ pub async fn fetch(
     Ok(patch)
 }
 
+pub(crate) struct Feed<'a> {
+    pub namespace: &'static str,
+    pub origin: Option<&'a str>,
+    pub path: &'a str,
+    pub parameters: Vec<(&'static str, String)>,
+    pub body: Option<Value>,
+}
+
+pub(crate) async fn feed(
+    state: &AppState,
+    integration: &Integration,
+    feed: Feed<'_>,
+    lifetime_seconds: f64,
+) -> ApiResult<Value> {
+    let hash = security::digest(
+        &json!([
+            feed.namespace,
+            feed.origin,
+            feed.path,
+            feed.parameters,
+            feed.body
+        ])
+        .to_string(),
+    );
+    let signature = integration.configuration_signature();
+    let cached: Option<Value> = sqlx::query_scalar("SELECT results FROM provider_search_cache WHERE integration_id=$1 AND query_hash=$2 AND configuration_signature=$3 AND expires_at>now()")
+        .bind(integration.id).bind(&hash).bind(&signature).fetch_optional(&state.db).await?;
+    if let Some(cached) = cached {
+        return Ok(cached);
+    }
+    wait_for_slot(state, integration).await?;
+    let (client, mut url) =
+        integrations::client(feed.origin.unwrap_or(&integration.base_url), false)
+            .await
+            .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
+    let mut builder = match feed.body {
+        Some(body) => client.post(url).json(&body),
+        None => {
+            url.set_path(feed.path);
+            client.get(url).query(&feed.parameters)
+        }
+    };
+    if integration.kind == "musicbrainz" {
+        builder = builder.header(
+            "User-Agent",
+            super::providers::user_agent(&integration.options)
+                .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "provider_contact_required"))?,
+        );
+    }
+    let response = match builder.send().await {
+        Ok(response) => response,
+        Err(_) => {
+            failure(state, integration, None).await?;
+            return Err(ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"));
+        }
+    };
+    check_response(state, integration, &response).await?;
+    let value = integrations::response_json(response)
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "invalid_provider_response"))?;
+    success(state, integration).await?;
+    sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+$4*interval '1 second',$5) ON CONFLICT(integration_id,query_hash) DO UPDATE SET results=excluded.results,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
+        .bind(integration.id).bind(hash).bind(&value).bind(lifetime_seconds).bind(&signature).execute(&state.db).await?;
+    Ok(value)
+}
+
 pub async fn health(state: &AppState, integration: &Integration) -> ApiResult<()> {
     acquire(state, integration).await?;
     let (client, url) = integrations::client(&integration.base_url, false)

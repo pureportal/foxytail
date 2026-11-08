@@ -1541,6 +1541,24 @@ export function music_delete_playlist(
   );
 }
 
+export function music_discover(
+  api: Api,
+  query?: operations["music_discover"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["music_discover"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music/discover";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["music_discover"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function music_metadata(
   api: Api,
   parameters: operations["music_metadata"]["parameters"]["path"],

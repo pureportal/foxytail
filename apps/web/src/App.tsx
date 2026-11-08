@@ -35,6 +35,7 @@ import {
   LyricsView,
   SleepTimer,
   DevicePairing,
+  defaultBookFilters,
   episodeLabel,
   message,
 } from "@foxytail/features";
@@ -53,7 +54,7 @@ import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
 import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
-import { readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
+import { bookSearch, readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
@@ -1250,8 +1251,15 @@ export function App() {
                       openRequests={() =>
                         navigate({ screen: "Requests", detail: null, search: "" })
                       }
-                      openSettings={() =>
-                        navigate({ screen: "Settings", detail: null, search: "" })
+                      openSettings={(page) =>
+                        navigate({ screen: "Settings", detail: page ?? null, search: "" })
+                      }
+                      openLibrary={(target, query) =>
+                        navigate({
+                          screen: target,
+                          detail: null,
+                          search: target === "Books" ? bookSearch(query, defaultBookFilters) : "",
+                        })
                       }
                     />
                   )}

@@ -5801,6 +5801,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "refine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6455,6 +6463,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MusicArtist"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/music/discover": {
+      "get": {
+        "tags": [
+          "music"
+        ],
+        "operationId": "music_discover",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MusicList"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicDiscoverPage"
                 }
               }
             }
@@ -11659,6 +11731,14 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "refine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -17600,6 +17680,8 @@
           "year_desc",
           "year_asc",
           "added",
+          "added_asc",
+          "watched_recent",
           "runtime_desc",
           "runtime_asc",
           "rating_tmdb",
@@ -17874,6 +17956,111 @@
           }
         }
       },
+      "MusicDiscoverItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "title",
+          "artists",
+          "poster",
+          "in_library"
+        ],
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "entity": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "in_library": {
+            "type": "boolean"
+          },
+          "listens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "poster": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "MusicDiscoverPage": {
+        "type": "object",
+        "required": [
+          "integration_id",
+          "items",
+          "page"
+        ],
+        "properties": {
+          "integration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MusicDiscoverItem"
+            }
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "MusicEntityEdit": {
         "type": "object",
         "required": [
@@ -18010,6 +18197,14 @@
           }
         },
         "additionalProperties": false
+      },
+      "MusicList": {
+        "type": "string",
+        "enum": [
+          "trending",
+          "popular",
+          "new"
+        ]
       },
       "MusicQueue": {
         "type": "object",
@@ -22191,6 +22386,8 @@
         "enum": [
           "title",
           "added",
+          "added_asc",
+          "watched_recent",
           "year_desc",
           "year_asc",
           "runtime_desc",
