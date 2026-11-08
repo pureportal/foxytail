@@ -41,6 +41,7 @@ import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MultiValueFilter } from "./MultiValueFilter";
+import { MoreFilters, QuickFilters, refinementSelections } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
 import { DownloadButton } from "./offline/DownloadButton";
@@ -427,23 +428,22 @@ export function Movies({
                 onRemove: () =>
                   applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
               })),
+              ...refinementSelections(filters, applyFilters),
             ]}
             onClear={() =>
               applyFilters({ ...defaultMovieFilters, library: filters.library, sort: filters.sort })
             }
           >
+            <QuickFilters
+              filters={filters}
+              fourK={state.facets.resolutions.includes(2160)}
+              apply={applyFilters}
+            />
             <MultiValueFilter
               label="Genres"
               values={filters.genres}
               options={state.facets.genres}
               onChange={(genres) => applyFilters({ genres })}
-            />
-            <MultiValueFilter
-              label="Tags"
-              values={filters.tags}
-              options={state.facets.tags}
-              onChange={(tags) => applyFilters({ tags })}
-              allowCustom
             />
             {state.facets.years.length > 0 && (
               <FilterSelect
@@ -466,18 +466,32 @@ export function Movies({
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
               onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
             />
-            <ResolutionFilter
-              available={state.facets.resolutions}
-              value={filters.resolution}
-              onChange={(resolution) => applyFilters({ resolution })}
-            />
-            {(state.facets.unavailable || filters.available) && (
-              <FilterToggle
-                label="On disk"
-                pressed={filters.available}
-                onChange={(available) => applyFilters({ available })}
+            <MoreFilters
+              filters={filters}
+              genres={state.facets.genres}
+              unit="movie"
+              apply={applyFilters}
+            >
+              <MultiValueFilter
+                label="Tags"
+                values={filters.tags}
+                options={state.facets.tags}
+                onChange={(tags) => applyFilters({ tags })}
+                allowCustom
               />
-            )}
+              <ResolutionFilter
+                available={state.facets.resolutions}
+                value={filters.resolution}
+                onChange={(resolution) => applyFilters({ resolution })}
+              />
+              {(state.facets.unavailable || filters.available) && (
+                <FilterToggle
+                  label="On disk"
+                  pressed={filters.available}
+                  onChange={(available) => applyFilters({ available })}
+                />
+              )}
+            </MoreFilters>
           </TitleFilters>
           {state.loading && (
             <p role="status" className="sr-only">

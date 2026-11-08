@@ -107,9 +107,15 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
                     })).execute(&state.db).await.unwrap();
             }
         }
+        sqlx::query("INSERT INTO progress(profile_id,item_id,position,duration) SELECT $1,id,10,100 FROM items WHERE library_id=$2 AND title='Gamma'")
+            .bind(profile).bind(library).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO favorites(profile_id,item_id) SELECT $1,id FROM items WHERE library_id=$2 AND title='Beta'")
+            .bind(profile).bind(library).execute(&state.db).await.unwrap();
         let app = media_server::router(state.clone());
         for route in ["/api/v1/movies", "/api/v1/television/series"] {
             for (sort, expected) in [
+                ("added_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("watched_recent", vec!["Gamma","Alpha","Beta","Missing A","Missing B"]),
                 ("year_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
                 ("year_desc", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
                 ("runtime_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
@@ -134,6 +140,25 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
                     }
                 }
                 assert_eq!(actual, expected, "pagination {route} {sort}");
+            }
+            for (refine, expected) in [
+                (json!({"rating_min":7}), vec!["Beta","Gamma"]),
+                (json!({"runtime_max":100}), vec!["Alpha"]),
+                (json!({"runtime_min":100,"favorites":true}), vec!["Beta"]),
+            ] {
+                let encoded: String = url::form_urlencoded::byte_serialize(refine.to_string().as_bytes()).collect();
+                let base = format!("{route}?library_id={library}&refine={encoded}");
+                let mut cursor = String::new();
+                let mut actual = Vec::new();
+                for _ in 0..4 {
+                    let next = page(&app, &token, &format!("{base}&limit=1{cursor}")).await;
+                    actual.extend(next["items"].as_array().unwrap().iter().map(|item|item["title"].as_str().unwrap().to_owned()));
+                    match next["next_cursor"].as_str() {
+                        Some(id) => cursor = format!("&cursor={id}"),
+                        None => break,
+                    }
+                }
+                assert_eq!(actual, expected, "refine {route} {refine}");
             }
             let result = app.clone().oneshot(Request::builder()
                 .uri(format!("{route}?sort=invalid")).header("Authorization", format!("Bearer {token}"))

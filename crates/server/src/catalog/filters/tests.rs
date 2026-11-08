@@ -119,6 +119,35 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
     transaction.rollback().await.unwrap();
 }
 
+#[derive(Debug, Deserialize)]
+struct Refined {
+    #[serde(default, deserialize_with = "refinement")]
+    refine: Option<Refinement>,
+}
+
+#[test]
+fn refinements_decode_and_reject_out_of_range_values() {
+    let decoded: Refined = serde_json::from_value(json!({"refine": r#"{"any_genre":true,"exclude_genres":["Horror"],"rating_min":7.5,"runtime_max":120,"favorites":true,"added_days":30}"#})).unwrap();
+    let refinement = decoded.refine.unwrap();
+    assert!(refinement.any_genre && refinement.favorites);
+    assert_eq!(refinement.exclude_genres, ["Horror"]);
+    assert_eq!(refinement.runtime_max, Some(120));
+    for invalid in [
+        r#"{"rating_min":11}"#,
+        r#"{"runtime_min":120,"runtime_max":90}"#,
+        r#"{"runtime_max":0}"#,
+        r#"{"added_days":0}"#,
+        r#"{"exclude_genres":[" "]}"#,
+        r#"{"unknown":true}"#,
+        "[]",
+    ] {
+        assert!(
+            serde_json::from_value::<Refined>(json!({ "refine": invalid })).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
 #[test]
 fn selections_decode_json_arrays_and_reject_invalid_values() {
     for value in [
@@ -188,7 +217,17 @@ async fn multiple_tags_and_genres_intersect_without_exposing_protected_metadata(
             "$1",
             "$2",
         );
-        let genres = genre_condition("l.metadata", "$5");
+        let genres = genre_condition("l.metadata", "$5", "$6::jsonb");
+        let refined = refinement_condition(
+            "$6::jsonb",
+            RefinementColumns {
+                metadata: "l.metadata",
+                rating: "(l.id*2)::float8",
+                runtime: "(l.id*30)::float8",
+                added: "now()",
+                favorite: "(l.id=2)",
+            },
+        );
         let sql = format!(
             "WITH l(id,title,external_ids,protected,metadata) AS (VALUES
             (1,'First',$3::jsonb,false,'{{\"genres\":[\"Drama\",\"Science Fiction\"]}}'::jsonb),
@@ -196,8 +235,9 @@ async fn multiple_tags_and_genres_intersect_without_exposing_protected_metadata(
             (3,'Space & Time','{{}}'::jsonb,false,'{{\"genres\":[\"Science Fiction\",\"Romance\"]}}'::jsonb),
             (4,'Protected',$3::jsonb,true,'{{\"genres\":[\"Drama\",\"Science Fiction\"]}}'::jsonb),
             (5,'Missing','{{}}'::jsonb,false,'{{}}'::jsonb))
-            SELECT l.id FROM l WHERE {condition} AND {genres} ORDER BY l.id"
+            SELECT l.id FROM l WHERE {condition} AND {genres} AND {refined} ORDER BY l.id"
         );
+        let none = serde_json::Value::Null;
         for (query, tags, genres, expected) in [
             ("", vec![], vec![], vec![1, 2, 3, 4, 5]),
             ("SPACE & TIME", vec![], vec![], vec![1, 2, 3]),
@@ -225,10 +265,44 @@ async fn multiple_tags_and_genres_intersect_without_exposing_protected_metadata(
                 .bind(json!({format!("tmdb:{entity}"): {"id":"42"}}))
                 .bind(json!({format!("tmdb:{entity}"): {"id":"43"}}))
                 .bind(&genres)
+                .bind(&none)
                 .fetch_all(&mut *transaction)
                 .await
                 .unwrap();
             assert_eq!(ids, expected, "{entity}: {query:?}, {tags:?}, {genres:?}");
+        }
+        for (genres, refinement, expected) in [
+            (
+                vec!["Romance", "Drama"],
+                json!({"any_genre":true}),
+                vec![1, 2, 3, 4],
+            ),
+            (vec![], json!({"exclude_genres":["drama"]}), vec![3, 5]),
+            (
+                vec!["Science Fiction"],
+                json!({"exclude_genres":["Romance"]}),
+                vec![1, 4],
+            ),
+            (vec![], json!({"rating_min":6.0}), vec![3, 4, 5]),
+            (
+                vec![],
+                json!({"runtime_min":60,"runtime_max":90}),
+                vec![2, 3],
+            ),
+            (vec![], json!({"favorites":true}), vec![2]),
+            (vec![], json!({"added_days":7}), vec![1, 2, 3, 4, 5]),
+        ] {
+            let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
+                .bind("")
+                .bind(Vec::<String>::new())
+                .bind(json!({format!("tmdb:{entity}"): {"id":"42"}}))
+                .bind(json!({format!("tmdb:{entity}"): {"id":"43"}}))
+                .bind(&genres)
+                .bind(&refinement)
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
+            assert_eq!(ids, expected, "{entity}: {genres:?}, {refinement}");
         }
     }
     transaction.rollback().await.unwrap();

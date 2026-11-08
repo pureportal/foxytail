@@ -143,6 +143,43 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
+  test("quick and advanced movie filters combine", async ({ page }) => {
+    await signIn(page, `/movies?q=${token}`);
+    const region = page.getByRole("region", { name: "Movie library" });
+    const posters = region.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem");
+    await expect(posters).toHaveCount(4);
+    await region.getByRole("button", { name: "Unwatched", exact: true }).click();
+    await expect(posters).toHaveCount(3);
+    await expect(page).toHaveURL(/status=unwatched/);
+    await region.getByRole("button", { name: "More filters", exact: true }).click();
+    await region.getByRole("button", { name: "Exclude genres", exact: true }).click();
+    const exclude = page.getByRole("dialog", { name: "Exclude genres", exact: true });
+    await exclude.getByRole("checkbox", { name: "Drama", exact: true }).check();
+    await exclude.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(posters.locator(".media-poster-title")).toHaveText(
+      ["Beta", "Delta"].map((name) => `${token} ${name}`),
+    );
+    await expect(page).toHaveURL(/without=Drama/);
+    await expect(region.getByRole("button", { name: "Remove excluded genre Drama" })).toBeVisible();
+    await region.getByRole("button", { name: "Genres", exact: true }).click();
+    const genres = page.getByRole("dialog", { name: "Genres", exact: true });
+    await genres.getByRole("checkbox", { name: "Comedy", exact: true }).check();
+    await genres.getByRole("checkbox", { name: "Mystery", exact: true }).check();
+    await genres.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(region.getByRole("heading", { name: "No matching movies" })).toBeVisible();
+    await region.getByRole("combobox", { name: "Genre match", exact: true }).selectOption("any");
+    await expect(posters).toHaveCount(2);
+    await expect(page).toHaveURL(/match=any/);
+    await page.reload();
+    await expect(posters).toHaveCount(2);
+    await expect(region.getByRole("combobox", { name: "Genre match", exact: true })).toHaveValue(
+      "any",
+    );
+    await accessible(page);
+    await region.getByRole("button", { name: "Clear filters", exact: true }).first().click();
+    await expect(posters).toHaveCount(4);
+  });
+
   test("details use the address so back, forward and reload keep the place", async ({ page }) => {
     await signIn(page, `/movies?q=${token}&genre=Comedy`);
     const region = page.getByRole("region", { name: "Movie library" });

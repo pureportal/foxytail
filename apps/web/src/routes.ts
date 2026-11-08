@@ -8,12 +8,15 @@ import {
   filterValues,
   defaultSeriesFilters,
   movieSortLabels,
+  addedWithinDays,
+  ratingThresholds,
   resolutions,
   seriesSortLabels,
   watchStatusLabels,
   type BookFilters,
   type MovieFilters,
   type SeriesFilters,
+  type TitleRefinement,
 } from "@foxytail/features";
 import type {
   BookCategory,
@@ -132,6 +135,31 @@ function resolution(params: URLSearchParams) {
   return (resolutions as readonly number[]).includes(value) ? value : null;
 }
 
+function refinement(params: URLSearchParams): TitleRefinement {
+  const rating = Number(params.get("rating"));
+  const added = Number(params.get("added"));
+  const runtime = params.get("runtime");
+  return {
+    anyGenre: params.get("match") === "any",
+    excludedGenres: filterValues(params.getAll("without")),
+    ratingMin: (ratingThresholds as readonly number[]).includes(rating) ? rating : null,
+    runtime: runtime === "short" || runtime === "medium" || runtime === "long" ? runtime : "",
+    favorites: params.get("favorites") === "1",
+    addedDays: Object.hasOwn(addedWithinDays, added) ? added : null,
+  };
+}
+
+function refinementSearch(filters: TitleRefinement) {
+  return {
+    match: filters.anyGenre ? "any" : null,
+    without: filters.excludedGenres,
+    rating: filters.ratingMin,
+    runtime: filters.runtime,
+    favorites: filters.favorites ? 1 : null,
+    added: filters.addedDays,
+  };
+}
+
 function libraryId(params: URLSearchParams) {
   const library = params.get("library") ?? "";
   return /^[0-9a-f-]{36}$/i.test(library) ? library : "";
@@ -141,6 +169,7 @@ export function movieFilters(search: string): MovieFilters {
   const params = new URLSearchParams(search);
   const decade = Number(params.get("decade"));
   return {
+    ...refinement(params),
     related: readRelatedTitleFilter(params.get("related")),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
@@ -167,6 +196,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
     status: filters.status,
     available: filters.available ? 1 : null,
     resolution: filters.resolution,
+    ...refinementSearch(filters),
     sort: filters.sort === defaultMovieFilters.sort ? null : filters.sort,
   });
 }
@@ -174,6 +204,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
 export function seriesFilters(search: string): SeriesFilters {
   const params = new URLSearchParams(search);
   return {
+    ...refinement(params),
     related: readRelatedTitleFilter(params.get("related")),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
@@ -195,6 +226,7 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
     status: filters.status,
     available: filters.available ? 1 : null,
     resolution: filters.resolution,
+    ...refinementSearch(filters),
     sort: filters.sort === defaultSeriesFilters.sort ? null : filters.sort,
   });
 }

@@ -74,6 +74,7 @@ test("multiple tags and genres stay separate in API queries", () => {
 
 test("movie filters translate decades into an inclusive year range and encode values", () => {
   const filters = {
+    ...defaultMovieFilters,
     related: null,
     library: "",
     genres: ["Science & Fiction"],
@@ -89,6 +90,34 @@ test("movie filters translate decades into an inclusive year range and encode va
     "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year_desc",
   );
   assert.equal(activeFilterCount(filters), 6);
+});
+
+test("refinements combine into one bounded request parameter", () => {
+  const movies = {
+    ...defaultMovieFilters,
+    genres: ["Drama", "Comedy"],
+    anyGenre: true,
+    excludedGenres: ["Horror"],
+    ratingMin: 7.5,
+    runtime: "short",
+    favorites: true,
+    addedDays: 30,
+  } as const;
+  const movieParams = new URLSearchParams(movieFilterQuery(movies));
+  assert.deepEqual(JSON.parse(movieParams.get("refine")!), {
+    any_genre: true,
+    exclude_genres: ["Horror"],
+    rating_min: 7.5,
+    runtime_max: 90,
+    favorites: true,
+    added_days: 30,
+  });
+  assert.equal(activeFilterCount(movies), 7);
+  const series = { ...defaultSeriesFilters, runtime: "long" } as const;
+  assert.deepEqual(JSON.parse(new URLSearchParams(seriesFilterQuery(series)).get("refine")!), {
+    runtime_min: 50,
+  });
+  assert.equal(new URLSearchParams(movieFilterQuery(defaultMovieFilters)).get("refine"), null);
 });
 
 test("resolution buckets have short labels", () => {

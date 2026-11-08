@@ -10,6 +10,7 @@ import {
   seriesFilters,
   seriesSearch,
 } from "../apps/web/src/routes.ts";
+import { defaultRefinement } from "../packages/features/src/title-filters.ts";
 
 test("related title filters survive navigation and reject malformed values", () => {
   for (const [read, roundTrip] of [
@@ -83,6 +84,7 @@ test("movie filters round-trip and reject invalid values", () => {
     "?genre=Science%20Fiction&decade=1990&status=watched&available=1&resolution=2160",
   );
   assert.deepEqual(filters, {
+    ...defaultRefinement,
     related: null,
     library: "",
     genres: ["Science Fiction"],
@@ -100,6 +102,7 @@ test("movie filters round-trip and reject invalid values", () => {
   assert.deepEqual(
     movieFilters("?decade=1995&status=bogus&sort=__proto__&available=true&resolution=1000"),
     {
+      ...defaultRefinement,
       related: null,
       library: "",
       genres: [],
@@ -117,6 +120,7 @@ test("movie filters round-trip and reject invalid values", () => {
 
 test("series filters ignore the removed kind filter and accept only known sorts", () => {
   assert.deepEqual(seriesFilters("?kind=anime&sort=added"), {
+    ...defaultRefinement,
     related: null,
     library: "",
     genres: [],
@@ -128,6 +132,42 @@ test("series filters ignore the removed kind filter and accept only known sorts"
   });
   assert.equal(seriesFilters("?sort=unknown").sort, "title");
   assert.equal(seriesSearch("", seriesFilters("?kind=anime")), "");
+});
+
+test("refinements round-trip through addresses and reject unknown values", () => {
+  const search =
+    "?genre=Drama&genre=Comedy&match=any&without=Horror&rating=7.5&runtime=long&favorites=1&added=30";
+  const filters = movieFilters(search);
+  assert.deepEqual(
+    {
+      anyGenre: filters.anyGenre,
+      excludedGenres: filters.excludedGenres,
+      ratingMin: filters.ratingMin,
+      runtime: filters.runtime,
+      favorites: filters.favorites,
+      addedDays: filters.addedDays,
+    },
+    {
+      anyGenre: true,
+      excludedGenres: ["Horror"],
+      ratingMin: 7.5,
+      runtime: "long",
+      favorites: true,
+      addedDays: 30,
+    },
+  );
+  assert.equal(movieSearch("", filters), search);
+  const rejected = seriesFilters("?match=some&rating=9.9&runtime=forever&added=2&favorites=yes");
+  assert.deepEqual(
+    {
+      anyGenre: rejected.anyGenre,
+      ratingMin: rejected.ratingMin,
+      runtime: rejected.runtime,
+      addedDays: rejected.addedDays,
+      favorites: rejected.favorites,
+    },
+    { anyGenre: false, ratingMin: null, runtime: "", addedDays: null, favorites: false },
+  );
 });
 
 test("tag searches survive movie and series URLs and reject invalid tags", () => {

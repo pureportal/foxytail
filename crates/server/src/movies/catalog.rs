@@ -24,6 +24,8 @@ pub enum MovieSort {
     YearDesc,
     YearAsc,
     Added,
+    AddedAsc,
+    WatchedRecent,
     RuntimeDesc,
     RuntimeAsc,
     RatingTmdb,
@@ -31,18 +33,35 @@ pub enum MovieSort {
     RatingRottenTomatoes,
     RatingMetacritic,
 }
+const ADDED: &str = "(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)";
+const LAST_WATCHED: &str = "(SELECT max(p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND (p.watched OR p.position>0))";
+const FAVORITE: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN favorites f ON f.item_id=m.item_id AND f.profile_id=$2 WHERE m.movie_id=w.id)";
+const RUNTIME: &str = "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL)))";
 impl MovieSort {
     fn keys(self) -> (String, &'static str) {
         let number = match self {
             Self::Title => "0::float8".into(),
             Self::YearDesc => "coalesce(-w.year::float8,'Infinity'::float8)".into(),
             Self::YearAsc => "coalesce(w.year::float8,'Infinity'::float8)".into(),
-            Self::Added => "(-extract(epoch FROM (SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)))::float8".into(),
-            Self::RuntimeDesc | Self::RuntimeAsc => {
-                let direction = if matches!(self, Self::RuntimeDesc) { "-" } else { "" };
-                format!("coalesce({direction}(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL))),'Infinity'::float8)")
+            Self::Added => format!("(-extract(epoch FROM {ADDED}))::float8"),
+            Self::AddedAsc => {
+                format!("coalesce(extract(epoch FROM {ADDED})::float8,'Infinity'::float8)")
             }
-            Self::RatingTmdb | Self::RatingImdb | Self::RatingRottenTomatoes | Self::RatingMetacritic => {
+            Self::WatchedRecent => {
+                format!("coalesce(-extract(epoch FROM {LAST_WATCHED})::float8,'Infinity'::float8)")
+            }
+            Self::RuntimeDesc | Self::RuntimeAsc => {
+                let direction = if matches!(self, Self::RuntimeDesc) {
+                    "-"
+                } else {
+                    ""
+                };
+                format!("coalesce({direction}{RUNTIME},'Infinity'::float8)")
+            }
+            Self::RatingTmdb
+            | Self::RatingImdb
+            | Self::RatingRottenTomatoes
+            | Self::RatingMetacritic => {
                 let source = match self {
                     Self::RatingTmdb => "tmdb",
                     Self::RatingImdb => "imdb",
@@ -50,7 +69,8 @@ impl MovieSort {
                     Self::RatingMetacritic => "metacritic",
                     _ => unreachable!(),
                 };
-                let score = crate::metadata::ratings::score_sql("movie", "w.external_ids", "w.id", source);
+                let score =
+                    crate::metadata::ratings::score_sql("movie", "w.external_ids", "w.id", source);
                 format!("coalesce(-({score}),'Infinity'::float8)")
             }
         };
@@ -82,6 +102,9 @@ pub struct MovieQuery {
     #[serde(default)]
     pub available: bool,
     pub resolution: Option<i16>,
+    #[serde(default, deserialize_with = "catalog::filters::refinement")]
+    #[param(value_type = String)]
+    pub refine: Option<catalog::filters::Refinement>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
@@ -167,7 +190,7 @@ pub async fn list(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {}",
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {} AND {}",
         catalog::ACCESS,
         catalog::filters::title_condition(
             "w.title",
@@ -175,15 +198,30 @@ pub async fn list(
             "$5",
             "$12"
         ),
-        catalog::filters::genre_condition(&metadata(), "$6"),
+        catalog::filters::genre_condition(&metadata(), "$6", "$14::jsonb"),
         catalog::filters::status_condition("$9", STARTED, WATCHED),
         catalog::filters::related::condition("movie", "w.external_ids", "$13"),
+        catalog::filters::refinement_condition(
+            "$14::jsonb",
+            catalog::filters::RefinementColumns {
+                metadata: &metadata(),
+                rating: &crate::metadata::ratings::score_sql(
+                    "movie",
+                    "w.external_ids",
+                    "w.id",
+                    "tmdb"
+                ),
+                runtime: RUNTIME,
+                added: ADDED,
+                favorite: FAVORITE,
+            },
+        ),
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
     let status = input.status.map(|status| status.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$14"
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$15"
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -200,6 +238,7 @@ pub async fn list(
                 .bind(input.resolution)
                 .bind(&input.tags)
                 .bind(input.related.as_ref().map(sqlx::types::Json))
+                .bind(input.refine.as_ref().map(sqlx::types::Json))
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -209,7 +248,7 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($16::uuid IS NULL OR ({number},{text},w.id)>($14::float8,$15::text,$16::uuid)) ORDER BY {number},{text},w.id LIMIT $17",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($17::uuid IS NULL OR ({number},{text},w.id)>($15::float8,$16::text,$17::uuid)) ORDER BY {number},{text},w.id LIMIT $18",
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -226,6 +265,7 @@ pub async fn list(
         .bind(input.resolution)
         .bind(&input.tags)
         .bind(input.related.as_ref().map(sqlx::types::Json))
+        .bind(input.refine.as_ref().map(sqlx::types::Json))
         .bind(anchor.as_ref().map(|row| row.0))
         .bind(anchor.as_ref().map(|row| &row.1))
         .bind(anchor.as_ref().map(|row| row.2))

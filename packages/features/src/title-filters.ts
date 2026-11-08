@@ -1,7 +1,18 @@
 import type { MovieSort, SeriesSort, WatchStatus } from "@foxytail/contracts";
 import type { RelatedTitleFilter } from "./related-titles.ts";
 
-export type MovieFilters = {
+export type RuntimeRange = "short" | "medium" | "long";
+
+export type TitleRefinement = {
+  anyGenre: boolean;
+  excludedGenres: readonly string[];
+  ratingMin: number | null;
+  runtime: RuntimeRange | "";
+  favorites: boolean;
+  addedDays: number | null;
+};
+
+export type MovieFilters = TitleRefinement & {
   related: RelatedTitleFilter | null;
   library: string;
   genres: readonly string[];
@@ -13,7 +24,7 @@ export type MovieFilters = {
   sort: MovieSort;
 };
 
-export type SeriesFilters = {
+export type SeriesFilters = TitleRefinement & {
   related: RelatedTitleFilter | null;
   library: string;
   genres: readonly string[];
@@ -24,7 +35,17 @@ export type SeriesFilters = {
   sort: SeriesSort;
 };
 
+export const defaultRefinement: TitleRefinement = {
+  anyGenre: false,
+  excludedGenres: [],
+  ratingMin: null,
+  runtime: "",
+  favorites: false,
+  addedDays: null,
+};
+
 export const defaultMovieFilters: MovieFilters = {
+  ...defaultRefinement,
   related: null,
   library: "",
   genres: [],
@@ -37,6 +58,7 @@ export const defaultMovieFilters: MovieFilters = {
 };
 
 export const defaultSeriesFilters: SeriesFilters = {
+  ...defaultRefinement,
   related: null,
   library: "",
   genres: [],
@@ -56,6 +78,8 @@ export const watchStatusLabels: Record<WatchStatus, string> = {
 export const movieSortLabels: Record<MovieSort, string> = {
   title: "A–Z",
   added: "Recently added",
+  added_asc: "Oldest added",
+  watched_recent: "Recently watched",
   year_desc: "Year: newest",
   year_asc: "Year: oldest",
   runtime_asc: "Playtime: shortest",
@@ -80,16 +104,65 @@ export function decades(years: readonly number[]) {
   return [...new Set(years.map((year) => Math.floor(year / 10) * 10))].sort((a, b) => b - a);
 }
 
+export const ratingThresholds = [5, 6, 7, 7.5, 8] as const;
+
+export const addedWithinDays: Record<number, string> = {
+  7: "Past week",
+  30: "Past month",
+  90: "Past 3 months",
+  365: "Past year",
+};
+
+const runtimeMinutes: Record<
+  "movie" | "episode",
+  Record<RuntimeRange, [number | null, number | null]>
+> = {
+  movie: { short: [null, 90], medium: [90, 150], long: [150, null] },
+  episode: { short: [null, 25], medium: [25, 50], long: [50, null] },
+};
+
+export const runtimeLabels: Record<"movie" | "episode", Record<RuntimeRange, string>> = {
+  movie: { short: "Under 90 min", medium: "90 min – 2½ h", long: "Over 2½ h" },
+  episode: {
+    short: "Episodes under 25 min",
+    medium: "Episodes 25–50 min",
+    long: "Episodes over 50 min",
+  },
+};
+
 export function activeFilterCount(filters: MovieFilters | SeriesFilters) {
   return [
     filters.related,
     ...filters.genres,
     ...filters.tags,
+    ...filters.excludedGenres,
     "decade" in filters ? filters.decade !== null : false,
     filters.status,
     filters.available,
     filters.resolution !== null,
+    filters.ratingMin !== null,
+    filters.runtime,
+    filters.favorites,
+    filters.addedDays !== null,
   ].filter(Boolean).length;
+}
+
+function refinementQuery(filters: TitleRefinement, unit: "movie" | "episode") {
+  const [runtimeMin, runtimeMax] = filters.runtime
+    ? runtimeMinutes[unit][filters.runtime]
+    : [null, null];
+  const refinement = Object.fromEntries(
+    Object.entries({
+      any_genre: filters.anyGenre || null,
+      exclude_genres: filters.excludedGenres.length ? filters.excludedGenres : null,
+      rating_min: filters.ratingMin,
+      runtime_min: runtimeMin,
+      runtime_max: runtimeMax,
+      favorites: filters.favorites || null,
+      added_days: filters.addedDays,
+    }).filter(([, value]) => value !== null),
+  );
+  return Object.keys(refinement).length ? JSON.stringify(refinement) : null;
 }
 
 function filterQuery(values: Record<string, string | number | boolean | null | undefined>): string {
@@ -110,6 +183,7 @@ export function movieFilterQuery(filters: MovieFilters) {
     status: filters.status,
     available: filters.available,
     resolution: filters.resolution,
+    refine: refinementQuery(filters, "movie"),
     sort: filters.sort === "title" ? null : filters.sort,
   });
 }
@@ -123,6 +197,7 @@ export function seriesFilterQuery(filters: SeriesFilters) {
     status: filters.status,
     available: filters.available,
     resolution: filters.resolution,
+    refine: refinementQuery(filters, "episode"),
     sort: filters.sort === "title" ? null : filters.sort,
   });
 }
