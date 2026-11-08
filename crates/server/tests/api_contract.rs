@@ -13,10 +13,15 @@ fn operations_use_unique_ids_and_scoped_security() {
             }
             let id = operation["operationId"].as_str().unwrap();
             assert!(ids.insert(id), "Duplicate operation ID: {id}");
+            let offline_delivery = path.starts_with("/api/v1/offline/downloads/{id}/")
+                && (path.ends_with("/media")
+                    || path.ends_with("/artwork")
+                    || path.contains("/subtitles/"));
             if path.ends_with("/original")
                 || path.contains("/hls/")
                 || path.ends_with("/subtitles.vtt")
                 || path.ends_with("/preview.jpg")
+                || offline_delivery
             {
                 assert_eq!(operation["security"], serde_json::json!([{"ticket":[]}]));
             } else if path.starts_with("/api/v1/")
