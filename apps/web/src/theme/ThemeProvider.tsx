@@ -13,10 +13,10 @@ import {
   serializeTheme,
   themeMetrics,
   themeStorageKey,
+  themeSurfaces,
   type Theme,
 } from "@foxytail/design";
 import { MotionConfig } from "motion/react";
-import { themeSurfaces } from "./surfaces";
 
 type ThemeContextValue = { theme: Theme; error: string; update: (theme: Theme) => boolean };
 const ThemeContext = createContext<ThemeContextValue | null>(null);

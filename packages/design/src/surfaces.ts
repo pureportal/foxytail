@@ -1,4 +1,4 @@
-import { accentText, contrastRatio, type Palette } from "@foxytail/design";
+import { accentText, contrastRatio, type Palette } from "./theme.ts";
 
 function tintedSurface(background: string, tint: string, amount: number, foregrounds: string[]) {
   for (let percentage = amount; percentage >= 0; percentage--) {
