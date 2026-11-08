@@ -83,6 +83,12 @@ export function requestProgress(request: MediaRequest): RequestProgress {
       return { ...base, step: 0, label: "Waiting for approval" };
     case "monitoring": {
       if (request.submission_pending) return { ...base, step: 1, label: "Sending to downloader" };
+      if (request.activity?.searching)
+        return {
+          ...base,
+          step: 0,
+          label: request.reason === "download_retry" ? "Trying another release" : "Searching",
+        };
       const error = request.activity?.monitor_error;
       if (error) return { ...base, step: 0, label: "Searching", detail: searchText[error] ?? null };
       const next = time(request.activity?.next_search_at);

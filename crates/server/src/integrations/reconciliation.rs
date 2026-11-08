@@ -102,8 +102,17 @@ async fn apply(state: &AppState, acquisition: &Acquisition, slot: Option<&Slot>)
         .bind(json!({"status":slot.status,"percentage":slot.percentage}))
         .execute(&mut *tx)
         .await?;
-        requests::record_change(&mut tx, acquisition.request_id, next_request, Some(reason))
+        let retried = slot.status == "Failed"
+            && super::indexer::automatic::after_download_failure(
+                &mut tx,
+                acquisition.request_id,
+                acquisition.id,
+            )
             .await?;
+        if !retried {
+            requests::record_change(&mut tx, acquisition.request_id, next_request, Some(reason))
+                .await?;
+        }
         if slot.status == "Completed" {
             let library: Option<Uuid> = sqlx::query_scalar(
                 "UPDATE acquisitions SET source_directory=$2 WHERE id=$1 RETURNING library_id",

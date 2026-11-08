@@ -2,7 +2,9 @@ pub(crate) mod authority;
 mod candidates;
 mod decision;
 mod delivery;
+mod retry;
 pub(crate) use delivery::{fail_exhausted, run};
+pub(crate) use retry::after_download_failure;
 
 use super::{SelectRelease, models::ReleaseSearchResult, search::snapshot};
 use crate::{
@@ -31,7 +33,7 @@ pub(crate) async fn queue(
     }
     let mut tx = state.db.begin().await?;
     let source = snapshot::read(&mut tx, request).await?;
-    let owner:Option<(Uuid,Uuid,Uuid,Option<Uuid>,String,serde_json::Value)>=sqlx::query_as("SELECT m.profile_id,m.automatic_downloader_id,m.automatic_library_id,m.automatic_folder_id,m.automatic_category,m.policy FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND m.automatic_downloader_id IS NOT NULL AND p.adult AND a.adult AND a.admin FOR SHARE OF m,p,a")
+    let owner:Option<(Uuid,Uuid,Uuid,Option<Uuid>,String,serde_json::Value)>=sqlx::query_as("SELECT m.profile_id,m.automatic_downloader_id,m.automatic_library_id,m.automatic_folder_id,m.automatic_category,m.policy FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND m.automatic_downloader_id IS NOT NULL AND a.adult AND a.admin FOR SHARE OF m,p,a")
         .bind(request).bind(generation).fetch_optional(&mut *tx).await?;
     let Some((profile, downloader_id, library, folder, category, policy)) = owner else {
         return Ok(None);

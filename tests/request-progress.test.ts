@@ -38,6 +38,7 @@ const activity = {
   monitor_error: null,
   last_search_at: null,
   next_search_at: null,
+  searching: false,
   target_library: "Movies",
   last_search: null,
   policy: {
@@ -86,6 +87,23 @@ test("walks through every stage of an automatic request", () => {
     "Moving to Movies",
   );
   assert.equal(requestProgress(request({ status: "available", download })).label, "Ready to watch");
+});
+
+test("shows a pending search instead of the previous result", () => {
+  const previous = {
+    ...activity,
+    last_search_at: "2026-11-01T00:00:00Z",
+    next_search_at: "2026-11-01T00:00:00Z",
+    last_search: { found: 1, rejected: 1, reason: "language_mismatch" },
+    searching: true,
+  };
+  const resumed = requestProgress(request({ activity: previous }));
+  assert.equal(resumed.label, "Searching");
+  assert.equal(resumed.detail, null);
+  assert.equal(
+    requestProgress(request({ reason: "download_retry", activity: previous })).label,
+    "Trying another release",
+  );
 });
 
 test("explains why nothing is downloading yet", () => {
