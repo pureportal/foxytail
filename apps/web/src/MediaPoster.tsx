@@ -16,6 +16,7 @@ export function MediaPoster({
   watched = false,
   progress,
   unavailable = false,
+  fallback,
   children,
   disabled,
   onOpen,
@@ -30,6 +31,7 @@ export function MediaPoster({
   watched?: boolean;
   progress?: number;
   unavailable?: boolean;
+  fallback?: ReactNode;
   children?: ReactNode;
   disabled: boolean;
   onOpen: () => void;
@@ -47,7 +49,7 @@ export function MediaPoster({
       >
         <span className="media-poster-art">
           <span className="media-poster-missing" aria-hidden="true">
-            <Icon name={icon} />
+            {fallback ?? <Icon name={icon} />}
           </span>
           {artwork && <ArtworkImage api={api} artwork={artwork} />}
           {watched && (

@@ -133,7 +133,11 @@ pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> R
             assessment.coverage = Some(covered);
         }
     }
-    request_identity::assess(&mut assessment, release, subject.source, subject.scope);
+    if crate::books::is_book_kind(subject.kind) {
+        crate::books::release::assess(&mut assessment, release, subject.source, subject.kind);
+    } else {
+        request_identity::assess(&mut assessment, release, subject.source, subject.scope);
+    }
     subject.rules.apply(&mut assessment, release, subject.now);
     if subject
         .policy

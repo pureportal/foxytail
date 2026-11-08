@@ -4,6 +4,7 @@ pub mod app_updates;
 pub mod artwork;
 pub mod auth;
 pub mod balance;
+pub mod books;
 pub mod catalog;
 pub mod collections;
 pub mod config;
@@ -186,11 +187,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
         .route("/api/v1/auth/login",post(auth::login))
         .route("/api/v1/auth/logout",post(auth::logout))
-        .route("/api/v1/auth/me",get(auth::me))
+        .route("/api/v1/auth/me",get(auth::me).patch(auth::access::update))
+        .route("/api/v1/auth/approve",post(auth::access::approve))
+        .route("/api/v1/auth/session/lock",post(auth::access::lock))
+        .route("/api/v1/auth/session/resume",post(auth::access::resume))
         .route("/api/v1/accounts",get(auth::accounts).post(auth::create_account))
+        .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account))
         .route("/api/v1/accounts/{id}/password",put(auth::accounts::reset_account_password))
-        .route("/api/v1/profiles",get(auth::profiles).post(auth::create_profile))
-        .route("/api/v1/profiles/{id}/activate",post(auth::activate_profile))
+        .route("/api/v1/accounts/{id}/pin",delete(auth::accounts::clear_pin))
         .route("/api/v1/protected/pin",put(auth::set_pin))
         .route("/api/v1/protected/unlock",post(auth::unlock))
         .route("/api/v1/protected/lock",post(auth::lock))
@@ -242,6 +246,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/storage-balance/run",post(balance::api::start))
         .route("/api/v1/storage-balance/stop",post(balance::api::stop))
         .route("/api/v1/libraries/{id}/scan-schedule",get(catalog::schedule::inspect).put(catalog::schedule::update))
+        .route("/api/v1/books",get(books::catalog::list))
+        .route("/api/v1/books/series",get(books::catalog::series))
+        .route("/api/v1/books/facets",get(books::catalog::facets))
+        .route("/api/v1/books/discover",get(books::discover::discover))
+        .route("/api/v1/books/{id}",get(books::catalog::detail))
+        .route("/api/v1/books/{id}/progress",put(books::reading::save_progress).delete(books::reading::clear_progress))
+        .route("/api/v1/books/{id}/files/{file}",get(books::reading::file))
+        .route("/api/v1/books/{id}/files/{file}/pages/{page}",get(books::reading::page))
+        .route("/api/v1/books/{id}/files/{file}/text",get(books::text::text))
         .route("/api/v1/movies",get(movies::catalog::list))
         .route("/api/v1/movies/facets",get(movies::catalog::facets))
         .route("/api/v1/movies/reviews",get(movies::matching::reviews))
@@ -306,6 +319,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/items/{id}/metadata/fields/{field}/override",delete(metadata::reset_override))
         .route("/api/v1/server/playback-cache",get(playback::cache::settings::inspect).put(playback::cache::settings::update))
         .route("/api/v1/playback/plans",post(playback::plan))
+        .route("/api/v1/offline/downloads",post(playback::offline::prepare))
+        .route("/api/v1/offline/downloads/{id}",delete(playback::offline::remove))
+        .route("/api/v1/offline/downloads/{id}/complete",post(playback::offline::complete))
+        .route("/api/v1/offline/downloads/{id}/media",get(playback::offline::delivery::media).head(playback::offline::delivery::media))
+        .route("/api/v1/offline/downloads/{id}/hls/{asset}",get(playback::offline::delivery::hls).head(playback::offline::delivery::hls))
+        .route("/api/v1/offline/downloads/{id}/subtitles/{subtitle}",get(playback::offline::delivery::subtitle))
+        .route("/api/v1/offline/downloads/{id}/artwork",get(playback::offline::delivery::artwork))
+        .route("/api/v1/offline/sync",post(playback::offline::sync::sync))
         .route("/api/v1/playback/sessions",post(playback::create))
         .route("/api/v1/playback/sessions/{id}",delete(playback::cancel))
         .route("/api/v1/playback/sessions/{id}/progress",post(playback::progress))
@@ -339,7 +360,7 @@ pub fn router(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::CACHE_CONTROL,HeaderValue::from_static("private, no-store")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
-        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
         .merge(integrations::gateway::router())
         .with_state(state)
 }

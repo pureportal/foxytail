@@ -17,10 +17,12 @@ const destinations = [
   ["library", "Library"],
   ["movies", "Movies"],
   ["collections", "Collections"],
+  ["offline", "Offline"],
   ["requests", "Requests"],
   ["downloads", "Downloads"],
   ["series", "Series"],
   ["music", "Music"],
+  ["books", "Books"],
   ["settings", "Settings"],
 ] as const;
 
@@ -67,21 +69,27 @@ export function Navigation({
   sidebar,
   tab,
   admin,
+  child,
   select,
+  switchAccount,
   switchServer,
   signOut,
 }: {
   sidebar: boolean;
   tab: NativeTab;
   admin: boolean;
+  child: boolean;
   select: (tab: NativeTab) => void;
+  switchAccount: () => void;
   switchServer: () => void;
   signOut: () => void;
 }) {
   const styles = useNavigationStyles();
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 48);
-  const visible = destinations.filter(([value]) => value !== "downloads" || admin);
+  const visible = destinations.filter(
+    ([value]) => (value !== "downloads" || admin) && (value !== "requests" || !child),
+  );
   const columns = sidebar
     ? 1
     : available >= 720 && Platform.isTV
@@ -99,6 +107,7 @@ export function Navigation({
           style={styles.brand}
         />
         <View style={styles.actions}>
+          <NavigationButton label="Switch account" action={switchAccount} />
           <NavigationButton label="Switch server" action={switchServer} />
           <NavigationButton label="Sign out" action={signOut} />
         </View>

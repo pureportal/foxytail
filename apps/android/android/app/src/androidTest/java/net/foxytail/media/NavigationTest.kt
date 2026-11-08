@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
-    private val destinations = listOf("Library", "Movies", "Collections", "Requests", "Downloads", "Series", "Music", "Settings")
+    private val destinations = listOf("Library", "Movies", "Collections", "Requests", "Downloads", "Series", "Music", "Books", "Settings")
 
     @Test
     fun navigationFitsAndOpensEveryDestination() = uiAutomator {
@@ -34,7 +34,7 @@ class NavigationTest {
                 assertTrue("$label extends outside the screen", Rect(0, 0, device.displayWidth, device.displayHeight).contains(area))
                 area
             }
-            assertTrue("Navigation takes more than two rows", bounds.map { it.top }.distinct().size <= 2)
+            assertTrue("Navigation takes more than three rows", bounds.map { it.top }.distinct().size <= 3)
             for (label in destinations) {
                 acquisitionControl(label)
                 assertTrue("$label is not selected", device.wait(Until.hasObject(By.desc(label).selected(true)), 10000))
@@ -46,7 +46,8 @@ class NavigationTest {
                     "Downloads" -> "Reload services"
                     "Series" -> "Search series"
                     "Music" -> "Albums"
-                    "Settings" -> "Profiles"
+                    "Books" -> "Search books"
+                    "Settings" -> "Password"
                     else -> error("Unknown destination")
                 }
                 assertTrue("$label did not render its content", device.wait(Until.hasObject(By.desc(content)), 10000))

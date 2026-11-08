@@ -2,7 +2,15 @@ import type { RequestScope } from "@foxytail/contracts";
 import { ApiError, requests_create, type Api } from "@foxytail/sdk";
 import { message } from "./api-errors.ts";
 
-export type ManualRequestKind = "movie" | "series" | "anime" | "music";
+export type ManualRequestKind =
+  | "movie"
+  | "series"
+  | "anime"
+  | "music"
+  | "book"
+  | "children"
+  | "comic"
+  | "manga";
 export type ManualEpisodeNumbering = "season" | "absolute";
 export type ManualRequestExtent = "episode" | "season";
 

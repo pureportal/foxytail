@@ -1,3 +1,4 @@
+mod books;
 pub(crate) mod identities;
 mod manual;
 mod movies;
@@ -57,6 +58,9 @@ async fn discover(
             television::discover(connection, request, &kind, &scope, &source).await
         }
         "music" => music::discover(connection, request, &source).await,
+        kind if crate::books::is_book_kind(kind) => {
+            books::discover(connection, kind, &source).await
+        }
         _ => Ok(None),
     }
 }

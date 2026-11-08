@@ -285,11 +285,18 @@ pub(crate) async fn copy_file(state: &AppState, id: Uuid) -> Result<Uuid> {
         assets::Asset::Metadata
     } else {
         ensure!(asset_kind == "media", "Unsupported import asset");
-        ensure!(
-            crate::media::supported_file(&source),
-            "Unsupported media file"
-        );
-        assets::Asset::Media
+        if crate::books::is_book_kind(&kind) {
+            assets::Asset::Book(
+                crate::books::format(&source)
+                    .ok_or_else(|| anyhow::anyhow!("Unsupported book file"))?,
+            )
+        } else {
+            ensure!(
+                crate::media::supported_file(&source),
+                "Unsupported media file"
+            );
+            assets::Asset::Media
+        }
     };
     assets::validate(state, &source, &kind, asset).await?;
     let fingerprint = jobs::fingerprint(&source).await?;

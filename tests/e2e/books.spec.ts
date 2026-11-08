@@ -1,0 +1,172 @@
+import path from "node:path";
+import { test, expect, openScreen, type Page } from "./fixtures";
+import { createBookLibrary } from "./support/book-files";
+
+async function bookText(page: Page, text: string) {
+  await expect
+    .poll(
+      async () => {
+        for (const frame of page.frames())
+          if (frame.url().startsWith("blob:") && (await frame.getByText(text).count()) > 0)
+            return true;
+        return false;
+      },
+      { timeout: 20000 },
+    )
+    .toBe(true);
+}
+
+async function shot(page: Page, name: string) {
+  await page.screenshot({ path: path.join("test-results", "books", `${name}.png`) });
+}
+
+test("books, comics and manga are browsed, read and resumed across formats", async ({ page }) => {
+  test.setTimeout(240000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "reading");
+  const folders = await createBookLibrary(root, process.env.MEDIA_FFMPEG ?? "ffmpeg");
+  const created = await page.request.post("/api/v1/libraries", {
+    headers: { "X-CSRF-Token": identity.csrf },
+    data: {
+      name: "Reading room",
+      folders: [
+        { kind: "book", path: folders.books },
+        { kind: "manga", path: folders.manga },
+      ],
+    },
+  });
+  expect(created.status()).toBe(200);
+  const library = (await created.json()) as { id: string };
+  const scan = await page.request.post(`/api/v1/libraries/${library.id}/scan`, {
+    headers: { "X-CSRF-Token": identity.csrf },
+  });
+  expect(scan.ok()).toBe(true);
+  await expect
+    .poll(
+      async () => ((await (await page.request.get("/api/v1/books")).json()).items ?? []).length,
+      {
+        timeout: 60000,
+      },
+    )
+    .toBe(5);
+
+  await openScreen(page, "Books");
+  await expect(page.getByRole("heading", { name: "Books", exact: true })).toBeVisible();
+  const categories = page.getByRole("navigation", { name: "Book categories" });
+  await expect(categories.getByRole("button", { name: "Manga", exact: true })).toBeVisible();
+  const grid = page.getByRole("list", { name: "Books", exact: true });
+  await expect(grid.getByRole("button", { name: "Dune by Frank Herbert" })).toBeVisible();
+  await expect(
+    grid.getByRole("button", { name: "A Wizard of Earthsea by Ursula K. Le Guin" }),
+  ).toBeVisible();
+  await expect(grid.locator(".artwork img").first()).toBeVisible();
+  await shot(page, "library");
+
+  await categories.getByRole("button", { name: "Manga", exact: true }).click();
+  await expect(grid.getByRole("listitem")).toHaveCount(2);
+  await page
+    .getByRole("group", { name: "Group by" })
+    .getByRole("button", { name: "Series", exact: true })
+    .click();
+  const series = page.getByRole("list", { name: "Series", exact: true });
+  await expect(series.getByText("2 volumes")).toBeVisible();
+  await series.getByRole("button", { name: "Akira" }).click();
+  await expect(page.getByRole("button", { name: "Remove series Akira" })).toBeVisible();
+  await expect(grid.getByRole("listitem")).toHaveCount(2);
+  await shot(page, "manga-series");
+
+  await categories.getByRole("button", { name: "All", exact: true }).click();
+  await grid.getByRole("button", { name: "Dune by Frank Herbert" }).click();
+  await expect(page.getByRole("heading", { name: "Dune", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Frank Herbert", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dune Chronicles · Vol. 1" })).toBeVisible();
+  await expect(page.getByText("Chilton Books")).toBeVisible();
+  await shot(page, "detail");
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  const reader = page.getByRole("dialog", { name: "Dune" });
+  await expect(reader).toBeVisible();
+  await bookText(page, "Chapter 1, paragraph 1.");
+  await expect(reader.locator(".reader-percent")).toHaveText(/^\d+%$/);
+  const percent = async () => parseInt(await reader.locator(".reader-percent").innerText(), 10);
+  const start = await percent();
+  await shot(page, "epub-reader");
+  for (let turn = 0; turn < 3; turn++) await page.keyboard.press("ArrowRight");
+  await expect.poll(percent).toBeGreaterThan(start);
+  await reader.getByRole("button", { name: "Contents", exact: true }).click();
+  await reader.getByRole("button", { name: "Chapter 2", exact: true }).click();
+  await expect(reader.locator(".reader-title span")).toHaveText("Chapter 2");
+  await bookText(page, "Chapter 2, paragraph 1.");
+  await reader.getByRole("button", { name: "Reading settings", exact: true }).click();
+  await reader.getByRole("button", { name: "Dark", exact: true }).click();
+  await reader.getByRole("button", { name: "Increase text size", exact: true }).click();
+  await expect(reader).toHaveAttribute("data-dark", "true");
+  await expect(reader.getByText("110%")).toBeVisible();
+  await shot(page, "epub-settings");
+  await page.keyboard.press("Escape");
+  await expect(reader.getByRole("complementary", { name: "Reading settings" })).toBeHidden();
+  const saved = page.waitForResponse(
+    (response) => response.url().includes("/progress") && response.request().method() === "PUT",
+  );
+  await page.keyboard.press("Escape");
+  await expect(reader).toBeHidden();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByRole("button", { name: "Continue reading", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to books", exact: true }).click();
+  const shelf = page.getByRole("region", { name: "Continue reading" });
+  await expect(shelf.getByRole("button", { name: /^Dune, \d+% read$/ })).toBeVisible();
+
+  await grid.getByRole("button", { name: "The Field Guide by Ada Example" }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  const pdf = page.getByRole("dialog", { name: "The Field Guide" });
+  await expect(pdf.getByRole("img", { name: "Page 1" })).toBeVisible();
+  await expect(pdf.locator(".reader-position")).toHaveText("Page 1 of 3");
+  await page.keyboard.press("ArrowRight");
+  await expect(pdf.locator(".reader-position")).toHaveText("Page 2 of 3");
+  await shot(page, "pdf-reader");
+  await pdf.getByRole("button", { name: "Close book", exact: true }).click();
+  await page.getByRole("button", { name: "Back to books", exact: true }).click();
+
+  await grid.getByRole("button", { name: "A Wizard of Earthsea by Ursula K. Le Guin" }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await bookText(page, "Ged walked along the shore of Gont");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Back to books", exact: true }).click();
+
+  await categories.getByRole("button", { name: "Manga", exact: true }).click();
+  await grid.getByRole("button", { name: /^Tetsuo by Katsuhiro Otomo/ }).click();
+  await expect(page.getByRole("list", { name: "Akira volumes" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  const comic = page.getByRole("dialog", { name: "Tetsuo" });
+  await expect(comic.getByRole("img", { name: "Page 1" })).toBeVisible();
+  await expect(comic.locator(".reader-position")).toHaveText("Page 1 of 5");
+  await page.keyboard.press("ArrowLeft");
+  await expect(comic.locator(".reader-position")).toHaveText("Pages 2–3 of 5");
+  await expect(comic.getByRole("img", { name: "Page 3" })).toBeVisible();
+  await shot(page, "manga-spread");
+  await comic.getByRole("button", { name: "Pages", exact: true }).click();
+  await comic.getByRole("button", { name: "Page 5", exact: true }).click();
+  await expect(comic.locator(".reader-position")).toHaveText("Page 5 of 5");
+  await comic.getByRole("button", { name: "Close book", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Read again", exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Back to books", exact: true }).click();
+  await expect(grid.getByRole("listitem").first()).toBeVisible();
+  await shot(page, "mobile-library");
+  await grid.getByRole("button", { name: /^Kaneda by Katsuhiro Otomo/ }).click();
+  await shot(page, "mobile-detail");
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  const mobile = page.getByRole("dialog", { name: "Kaneda" });
+  await expect(mobile.getByRole("img", { name: "Page 1" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(mobile.locator(".reader-position")).toHaveText("Page 2 of 5");
+  await shot(page, "mobile-manga");
+});

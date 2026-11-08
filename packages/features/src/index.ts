@@ -9,6 +9,7 @@ export { VideoQueue, type VideoQueuePlayer, type VideoQueueStart } from "./video
 export { MusicLibrary } from "./music-library.ts";
 export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes } from "./movies.ts";
 export { TelevisionLibrary, seriesOverview } from "./television-library.ts";
+export * from "./books.ts";
 export * from "./title-filters.ts";
 export * from "./title-details.ts";
 export * from "./playback-tracks.ts";
@@ -106,3 +107,27 @@ export * from "./library-folders.ts";
 export * from "./storage-balance.ts";
 export * from "./related-titles.ts";
 export { integrationUrl, isDownloader } from "./integration-address.ts";
+export {
+  OfflineLibrary,
+  defaultOfflineSettings,
+  offlineEntryDetail,
+  offlineEntryLabel,
+  offlineError,
+  offlineGroups,
+  offlineOwner,
+  offlineQualityLabels,
+  offlineStateLabels,
+  offlineStatus,
+  offlineStatusLabel,
+  offlineTransfer,
+  type OfflineChange,
+  type OfflineEntry,
+  type OfflineEntryState,
+  type OfflineGroup,
+  type OfflineQuality,
+  type OfflineSettings,
+  type OfflineSnapshot,
+  type OfflineStatus,
+  type OfflineStorage,
+  type OfflineStore,
+} from "./offline-library.ts";

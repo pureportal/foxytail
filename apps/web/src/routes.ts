@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  bookCategoryLabels,
+  bookSortLabels,
+  defaultBookFilters,
   defaultMovieFilters,
   readRelatedTitleFilter,
   filterValues,
@@ -8,10 +11,17 @@ import {
   resolutions,
   seriesSortLabels,
   watchStatusLabels,
+  type BookFilters,
   type MovieFilters,
   type SeriesFilters,
 } from "@foxytail/features";
-import type { MovieSort, SeriesSort, WatchStatus } from "@foxytail/contracts";
+import type {
+  BookCategory,
+  BookSort,
+  MovieSort,
+  SeriesSort,
+  WatchStatus,
+} from "@foxytail/contracts";
 
 export const screens = [
   "Library",
@@ -19,7 +29,9 @@ export const screens = [
   "Series",
   "Discover",
   "Music",
+  "Books",
   "Collections",
+  "Offline",
   "Requests",
   "Downloads",
   "Settings",
@@ -34,7 +46,9 @@ const segments: Record<Screen, string> = {
   Series: "series",
   Discover: "discover",
   Music: "music",
+  Books: "books",
   Collections: "collections",
+  Offline: "offline",
   Requests: "requests",
   Downloads: "downloads",
   Settings: "settings",
@@ -185,7 +199,52 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
   });
 }
 
+export function bookFilters(search: string): BookFilters {
+  const params = new URLSearchParams(search);
+  return {
+    category: choice<BookCategory | "">(
+      params.get("category"),
+      { ...bookCategoryLabels, "": "" },
+      "",
+    ),
+    library: libraryId(params),
+    author: text(params, "author"),
+    series: text(params, "series"),
+    genres: filterValues(params.getAll("genre")),
+    language: text(params, "language"),
+    status: status(params),
+    sort: choice<BookSort>(params.get("sort"), bookSortLabels, defaultBookFilters.sort),
+    view: params.get("view") === "series" ? "series" : "titles",
+  };
+}
+
+export function bookSearch(query: string, filters: BookFilters) {
+  return searchString({
+    q: query.trim(),
+    category: filters.category,
+    library: filters.library,
+    author: filters.author,
+    series: filters.series,
+    genre: filters.genres,
+    language: filters.language,
+    status: filters.status,
+    sort: filters.sort === defaultBookFilters.sort ? null : filters.sort,
+    view: filters.view === "series" ? "series" : null,
+  });
+}
+
+export function readerFile(search: string) {
+  const file = new URLSearchParams(search).get("read") ?? "";
+  return /^[0-9a-f-]{36}$/i.test(file) ? file : null;
+}
+
 export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
+
+export function returnToParentRoute() {
+  if (window.history.state?.parent == null) return false;
+  window.history.back();
+  return true;
+}
 
 export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
   const [route, setRoute] = useState<Route>(() =>

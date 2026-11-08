@@ -31,6 +31,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/accounts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations["auth_update_account"];
+    trace?: never;
+  };
   "/api/v1/accounts/{id}/password": {
     parameters: {
       query?: never;
@@ -42,6 +58,22 @@ export interface paths {
     put: operations["auth_reset_account_password"];
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/accounts/{id}/pin": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["auth_clear_account_pin"];
     options?: never;
     head?: never;
     patch?: never;
@@ -153,6 +185,22 @@ export interface paths {
     get: operations["artwork_selection"];
     put: operations["artwork_select"];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["auth_approve_settings"];
     delete?: never;
     options?: never;
     head?: never;
@@ -346,6 +394,182 @@ export interface paths {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations["auth_update_me"];
+    trace?: never;
+  };
+  "/api/v1/auth/session/lock": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["auth_lock_session"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/session/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["auth_resume_session"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_list"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/discover": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_discover"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/facets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_facets"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/series": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_series"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_detail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/files/{file}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_file"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head: operations["books_file_head"];
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/files/{file}/pages/{page}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_page"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/files/{file}/text": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_text"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["books_save_progress"];
+    post?: never;
+    delete: operations["books_clear_progress"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1583,6 +1807,134 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/offline/downloads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["offline_prepare"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["offline_remove"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}/artwork": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["offline_artwork"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}/complete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["offline_complete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}/hls/{asset}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["offline_hls"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head: operations["offline_hls_head"];
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}/media": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["offline_media"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head: operations["offline_media_head"];
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/downloads/{id}/subtitles/{subtitle}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["offline_subtitle"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/offline/sync": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["offline_sync"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/openapi.json": {
     parameters: {
       query?: never;
@@ -1756,38 +2108,6 @@ export interface paths {
     delete?: never;
     options?: never;
     head: operations["playback_subtitles_head"];
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/profiles": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["auth_profiles"];
-    put?: never;
-    post: operations["auth_create_profile"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/profiles/{id}/activate": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["auth_activate_profile"];
-    delete?: never;
-    options?: never;
-    head?: never;
     patch?: never;
     trace?: never;
   };
@@ -2614,21 +2934,26 @@ export interface components {
     Account: {
       admin: boolean;
       adult: boolean;
+      child: boolean;
       id: string;
-      profiles: components["schemas"]["AccountProfile"][];
+      libraries: string[];
+      name: string;
+      pin: boolean;
       username: string;
     };
     AccountInput: {
       admin?: boolean;
       adult: boolean;
+      child?: boolean;
+      name?: string | null;
       password: string;
       username: string;
     };
-    AccountProfile: {
-      adult: boolean;
-      id: string;
-      libraries: string[];
-      name: string;
+    AccountUpdate: {
+      admin?: boolean | null;
+      adult?: boolean | null;
+      child?: boolean | null;
+      name?: string | null;
     };
     Action: {
       action: string;
@@ -2758,6 +3083,112 @@ export interface components {
       tolerance_percent: number;
     };
     BalanceStrategy: "percentage" | "free_space";
+    Book: {
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      authors: string[];
+      available: boolean;
+      category: components["schemas"]["BookCategory"];
+      formats: string[];
+      genres: string[];
+      id: string;
+      language?: string | null;
+      library_id: string;
+      progress?: components["schemas"]["BookProgress"] | null;
+      protected: boolean;
+      series?: string | null;
+      title: string;
+      volume?: number | null;
+      year?: number | null;
+    };
+    BookCategory: "book" | "children" | "comic" | "manga";
+    BookCategoryCount: {
+      category: components["schemas"]["BookCategory"];
+      count: number;
+    };
+    BookDetail: {
+      book: components["schemas"]["Book"];
+      files: components["schemas"]["BookFile"][];
+      isbn?: string | null;
+      overview?: string | null;
+      pages?: number | null;
+      publisher?: string | null;
+      right_to_left: boolean;
+      volumes: components["schemas"]["Book"][];
+    };
+    BookDiscoverItem: {
+      authors: string[];
+      entity: string;
+      id: string;
+      in_library: boolean;
+      poster?: string | null;
+      request?: components["schemas"]["DiscoverRequest"] | null;
+      title: string;
+      year?: number | null;
+    };
+    BookDiscoverPage: {
+      integration_id: string;
+      items: components["schemas"]["BookDiscoverItem"][];
+      next_page?: number | null;
+      page: number;
+      provider: string;
+    };
+    BookFacets: {
+      authors: string[];
+      categories: components["schemas"]["BookCategoryCount"][];
+      genres: string[];
+      languages: string[];
+      years: number[];
+    };
+    BookFile: {
+      available: boolean;
+      format: string;
+      id: string;
+      pages?: number | null;
+      reader: components["schemas"]["BookReader"];
+      size: number;
+    };
+    BookPage: {
+      items: components["schemas"]["Book"][];
+      next_cursor?: string | null;
+    };
+    BookProgress: {
+      finished: boolean;
+      fraction: number;
+      locator: string;
+      updated_at: string;
+    };
+    BookProgressInput: {
+      finished: boolean;
+      fraction: number;
+      locator: string;
+    };
+    BookReader: "reflowable" | "pdf" | "pages" | "download";
+    BookSeries: {
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      authors: string[];
+      category: components["schemas"]["BookCategory"];
+      finished: number;
+      first_id: string;
+      name: string;
+      next_id?: string | null;
+      volumes: number;
+    };
+    BookSeriesPage: {
+      items: components["schemas"]["BookSeries"][];
+      next_cursor?: string | null;
+    };
+    BookSort: "title" | "author" | "series" | "added" | "recent" | "year_desc";
+    BookText: {
+      sections: components["schemas"]["BookTextSection"][];
+    };
+    BookTextBlock: {
+      heading: boolean;
+      text: string;
+    };
+    BookTextSection: {
+      blocks: components["schemas"]["BookTextBlock"][];
+      title?: string | null;
+    };
     CachePolicy: {
       max_bytes: number;
       min_free_bytes: number;
@@ -2976,6 +3407,7 @@ export interface components {
       name: string;
       profile_name: string;
       revoked: boolean;
+      temporary: boolean;
       user_agent?: string | null;
       username: string;
     };
@@ -3015,6 +3447,9 @@ export interface components {
         }
       | {
           provider: "anilist";
+        }
+      | {
+          provider: "open_library";
         }
       | {
           capabilities: components["schemas"]["IndexerCapabilities"];
@@ -3183,8 +3618,8 @@ export interface components {
       path: string;
     };
     GrantInput: {
+      account_id: string;
       allow: boolean;
-      profile_id: string;
     };
     HistoryEntry: {
       changed_at: string;
@@ -3197,12 +3632,18 @@ export interface components {
       account_id: string;
       admin: boolean;
       adult: boolean;
+      child: boolean;
       csrf: string;
       permissions_version: string;
+      pin: boolean;
       profile_id: string;
       profile_name: string;
       server_time: string;
       session_id: string;
+      settings_approved: boolean;
+      settings_until?: string | null;
+      temporary: boolean;
+      unlock_minutes: number;
       unlocked: boolean;
       unlocked_until?: string | null;
       username: string;
@@ -3772,6 +4213,81 @@ export interface components {
       episodes: number[];
       season?: number | null;
     };
+    OfflineCopy: {
+      file_id: string;
+      item_id: string;
+      source_fingerprint: string;
+    };
+    OfflineCopyState: {
+      item_id: string;
+      status: components["schemas"]["OfflineCopyStatus"];
+    };
+    OfflineCopyStatus: "active" | "changed" | "revoked";
+    OfflineDelivery: "original" | "converted";
+    OfflineDownload: {
+      artwork_url?: string | null;
+      delivery: components["schemas"]["OfflineDelivery"];
+      error?: string | null;
+      expires_at: string;
+      file_id: string;
+      id: string;
+      item_id: string;
+      media_url?: string | null;
+      metadata: components["schemas"]["OfflineMetadata"];
+      progress?: number | null;
+      size?: number | null;
+      source_fingerprint: string;
+      state: components["schemas"]["OfflineState"];
+      subtitles: components["schemas"]["OfflineSubtitle"][];
+    };
+    OfflineInput: {
+      capabilities: components["schemas"]["Capabilities"];
+      file_id?: string | null;
+      item_id: string;
+    };
+    OfflineMetadata: {
+      artist?: string | null;
+      disc?: number | null;
+      duration: number;
+      episode?: number | null;
+      kind: string;
+      movie_id?: string | null;
+      overview?: string | null;
+      release?: components["schemas"]["OfflineReference"] | null;
+      season?: number | null;
+      series?: components["schemas"]["OfflineReference"] | null;
+      title: string;
+      track?: number | null;
+      year?: number | null;
+    };
+    OfflineProgress: {
+      duration: number;
+      item_id: string;
+      position: number;
+      updated_at: string;
+      watched: boolean;
+    };
+    OfflineReference: {
+      id: string;
+      title: string;
+    };
+    OfflineState: "preparing" | "ready" | "failed";
+    OfflineSubtitle: {
+      codec: string;
+      forced: boolean;
+      id: string;
+      language?: string | null;
+      title?: string | null;
+      url: string;
+    };
+    OfflineSyncInput: {
+      copies: components["schemas"]["OfflineCopy"][];
+      progress: components["schemas"]["OfflineProgress"][];
+    };
+    OfflineSyncResult: {
+      copies: components["schemas"]["OfflineCopyState"][];
+      progress: components["schemas"]["OfflineProgress"][];
+    };
     OperationResult:
       | {
           id: string;
@@ -4028,14 +4544,9 @@ export interface components {
       device_code: string;
     };
     Preference: "block" | "avoid" | "neutral" | "prefer" | "require";
-    Profile: {
-      adult: boolean;
-      id: string;
-      name: string;
-    };
-    ProfileInput: {
-      adult: boolean;
-      name: string;
+    Preferences: {
+      name?: string | null;
+      unlock_minutes?: number | null;
     };
     ProgressInput: {
       duration: number;
@@ -4225,6 +4736,7 @@ export interface components {
       monitor_error?: string | null;
       next_search_at?: string | null;
       policy: components["schemas"]["ReleasePolicy"];
+      searching: boolean;
       target_library?: string | null;
     };
     RequestCreated: {
@@ -4311,6 +4823,9 @@ export interface components {
       reason?: string | null;
       rejected: number;
     };
+    Resume: {
+      pin?: string | null;
+    };
     ReviewFile: {
       claims: components["schemas"]["FileClaims"];
       episode_members?: components["schemas"]["EpisodeCoordinates"][] | null;
@@ -4391,6 +4906,7 @@ export interface components {
     };
     SearchHit: {
       artist?: string | null;
+      author?: string | null;
       disambiguation?: string | null;
       kind: string;
       original_title?: string | null;
@@ -4456,6 +4972,10 @@ export interface components {
       server_id: string;
       video_transcoding: boolean;
     };
+    SettingsApproval: {
+      password?: string | null;
+      pin?: string | null;
+    };
     SetupAccount: {
       password: string;
       username: string;
@@ -4485,6 +5005,7 @@ export interface components {
     Source: "file" | "provider" | "tags" | "nfo" | "user";
     Start: {
       device_name: string;
+      temporary?: boolean;
     };
     StorageBalance: {
       disks: components["schemas"]["BalanceDisk"][];
@@ -4849,6 +5370,37 @@ export interface operations {
       };
     };
   };
+  auth_update_account: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccountUpdate"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   auth_reset_account_password: {
     parameters: {
       query?: never;
@@ -4863,6 +5415,33 @@ export interface operations {
         "application/json": components["schemas"]["PasswordInput"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_clear_account_pin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {
@@ -5144,6 +5723,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ArtworkSelectionChanged"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_approve_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SettingsApproval"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Expiry"];
         };
       };
       default: {
@@ -5524,6 +6134,497 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Identity"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_update_me: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Preferences"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Identity"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_lock_session: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_resume_session: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Resume"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Identity"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_list: {
+    parameters: {
+      query?: {
+        query?: string;
+        library_id?: string;
+        category?: components["schemas"]["BookCategory"];
+        author?: string;
+        series?: string;
+        genres?: string;
+        language?: string;
+        status?: components["schemas"]["WatchStatus"];
+        available?: boolean;
+        sort?: components["schemas"]["BookSort"];
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_discover: {
+    parameters: {
+      query: {
+        category: components["schemas"]["BookCategory"];
+        query?: string;
+        page?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookDiscoverPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_facets: {
+    parameters: {
+      query?: {
+        library_id?: string;
+        category?: components["schemas"]["BookCategory"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookFacets"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_series: {
+    parameters: {
+      query?: {
+        query?: string;
+        library_id?: string;
+        category?: components["schemas"]["BookCategory"];
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookSeriesPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookDetail"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_file: {
+    parameters: {
+      query?: {
+        download?: boolean;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_file_head: {
+    parameters: {
+      query?: {
+        download?: boolean;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_page: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+        file: string;
+        page: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/jpeg": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_text: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookText"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_save_progress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BookProgressInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookProgress"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_clear_progress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {
@@ -8537,6 +9638,419 @@ export interface operations {
       };
     };
   };
+  offline_prepare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OfflineInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OfflineDownload"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_remove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_artwork: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/jpeg": string;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_complete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_hls: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+        asset: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_hls_head: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+        asset: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_media: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_media_head: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: {
+        Range?: string | null;
+        "If-Range"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      206: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      416: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_subtitle: {
+    parameters: {
+      query: {
+        ticket: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+        subtitle: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offline_sync: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OfflineSyncInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OfflineSyncResult"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   openapi: {
     parameters: {
       query?: never;
@@ -9112,93 +10626,6 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_profiles: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Profile"][];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_create_profile: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ProfileInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Id"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_activate_profile: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Identity"];
-        };
       };
       default: {
         headers: {

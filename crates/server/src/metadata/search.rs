@@ -29,6 +29,12 @@ pub(crate) fn matches_request(provider: &str, input: &ProviderRequestInput) -> b
             | ("tmdb", "series" | "anime", "tv")
             | ("musicbrainz", "music", "release-group" | "release")
             | ("anilist", "anime", "media")
+            | ("anilist", "manga" | "comic", "manga")
+            | (
+                "openlibrary",
+                "book" | "children" | "comic" | "manga",
+                "work"
+            )
     )
 }
 
@@ -38,14 +44,15 @@ pub async fn providers(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<SearchProvider>>> {
     auth::authenticate(&state, &headers).await?;
-    let rows: Vec<(Uuid,String,String)> = sqlx::query_as("SELECT id,kind,name FROM integrations WHERE enabled AND kind IN ('tmdb','musicbrainz','anilist') ORDER BY name,id").fetch_all(&state.db).await?;
+    let rows: Vec<(Uuid,String,String)> = sqlx::query_as("SELECT id,kind,name FROM integrations WHERE enabled AND kind IN ('tmdb','musicbrainz','anilist','openlibrary') ORDER BY name,id").fetch_all(&state.db).await?;
     Ok(Json(
         rows.into_iter()
             .map(|(id, provider, name)| {
                 let kinds = match provider.as_str() {
                     "tmdb" => vec!["movie", "series", "anime"],
                     "musicbrainz" => vec!["music"],
-                    "anilist" => vec!["anime"],
+                    "anilist" => vec!["anime", "manga"],
+                    "openlibrary" => vec!["book", "children", "comic"],
                     _ => unreachable!(),
                 }
                 .into_iter()
@@ -100,6 +107,7 @@ pub async fn request(
     Json(input): Json<ProviderRequestInput>,
 ) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
     let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_grown_up()?;
     auth::throttle(&state, &format!("request:{}", identity.profile_id), 20).await?;
     if input.kind == "adult" {
         return Err(ApiError(StatusCode::FORBIDDEN, "local_metadata_only"));

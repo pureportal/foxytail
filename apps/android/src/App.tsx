@@ -37,13 +37,25 @@ import { Television } from "./Television";
 import { Collections } from "./Collections";
 import { Movies } from "./Movies";
 import { Library } from "./Library";
-import { MusicQueue, VideoQueue, DevicePairing, message } from "@foxytail/features";
+import { Books } from "./Books";
+import {
+  MusicQueue,
+  VideoQueue,
+  DevicePairing,
+  OfflineLibrary,
+  message,
+  offlineOwner,
+} from "@foxytail/features";
+import { Offline } from "./Offline";
+import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
+import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
 import { Navigation, type NativeTab } from "./Navigation";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
+import { AccountPicker, storedAccounts, type StoredAccount } from "./AccountPicker";
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
@@ -67,6 +79,8 @@ export function App() {
   const [updatingSession, setUpdatingSession] = useState(false);
   const [api, setApi] = useState<Api | null>(null);
   const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
+  const [accounts, setAccounts] = useState<StoredAccount[] | null>(null);
+  const pairingTemporary = useRef(false);
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -75,6 +89,7 @@ export function App() {
   const privateLeaseRef = useRef("");
   const privateUnlocked = useRef(false);
   const activeProfile = useRef<string | null>(null);
+  const activeSession = useRef<string | null>(null);
   const [pickedNzb, setPickedNzb] = useState<{
     file: NzbFile;
     profile: string;
@@ -88,6 +103,19 @@ export function App() {
   const [pin, setPin] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("library");
+  const [offlineLibrary] = useState(
+    () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
+  );
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [storedOwner, setStoredOwner] = useState<string | null>(null);
+  const offlineSnapshot = useSyncExternalStore(
+    offlineLibrary.subscribe,
+    offlineLibrary.getSnapshot,
+  );
+  useEffect(() => offlineLibrary.watch(), [offlineLibrary]);
+  useEffect(() => {
+    void Media.offlineOwner().then(setStoredOwner);
+  }, []);
   const [seriesTarget, setSeriesTarget] = useState<string | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
@@ -128,6 +156,22 @@ export function App() {
       setError(message(error));
     }
   }, []);
+  useEffect(() => {
+    if (!identity || !serverId) return;
+    const owner = offlineOwner(serverId, identity.account_id);
+    setStoredOwner(owner);
+    void Media.setOfflineOwner(owner).catch((failure) => setError(message(failure)));
+  }, [identity?.account_id, serverId]);
+  useEffect(() => {
+    if (!identity || !api || !serverId) return;
+    return offlineLibrary.keepInSync(
+      api,
+      offlineOwner(serverId, identity.account_id),
+      (failure) => {
+        if (failure instanceof ApiError && failure.status !== 401) setError(message(failure));
+      },
+    );
+  }, [offlineLibrary, api, identity?.account_id, serverId]);
   const playbackError = useCallback(
     (error: unknown) =>
       setError(error instanceof Error ? error.message : "Playback progress failed"),
@@ -174,10 +218,12 @@ export function App() {
     if (!api) return;
     return api.subscribeSessionInvalidation((reason) => {
       if (activeProfile.current === null) return;
+      const session = activeSession.current;
       const generation = ++scope.current;
       playIntent.current++;
       privateUnlocked.current = false;
       activeProfile.current = null;
+      activeSession.current = null;
       clearBrowsing();
       setIdentity(null);
       setApi(null);
@@ -191,11 +237,13 @@ export function App() {
       const clearing = Media.setProtectedScope(false, 0, privateLeaseRef.current);
       privateLeaseRef.current = "";
       setPrivateLease("");
-      void Promise.all([clearing, Media.stop(), Media.forgetCredential(serverId)]).catch(
-        (error) => {
-          if (generation === scope.current) setError(message(error));
-        },
-      );
+      void Promise.all([
+        clearing,
+        Media.stop(),
+        session ? Media.forgetCredential(serverId, session) : undefined,
+      ]).catch((error) => {
+        if (generation === scope.current) setError(message(error));
+      });
     });
   }, [api, serverId, clearBrowsing]);
   useEffect(() => {
@@ -258,11 +306,18 @@ export function App() {
       }
       privateUnlocked.current = restored.unlocked;
       activeProfile.current = restored.profile_id;
+      activeSession.current = restored.session_id;
+      setAccounts(null);
       setIdentity(restored);
       return true;
     },
     [],
   );
+  const refreshIdentity = useCallback(async () => {
+    if (!api) return;
+    const generation = scope.current;
+    await acceptIdentity(await api.restore(), generation, api);
+  }, [api, acceptIdentity]);
   useEffect(() => {
     if (!identity?.unlocked)
       void Media.setProtectedScope(false, 0, privateLease).catch(playbackError);
@@ -285,7 +340,13 @@ export function App() {
         connectionBusy.current = true;
         setConnecting(true);
         try {
-          await Media.saveCredential(authorization.serverId, api.origin, authorization.token);
+          if (!pairingTemporary.current)
+            await Media.saveCredential(
+              authorization.serverId,
+              api.origin,
+              authorization.token,
+              restored.profile_name,
+            );
           if (!(await acceptIdentity(restored, generation, api))) return;
           setChallenge(null);
         } finally {
@@ -407,6 +468,7 @@ export function App() {
     api?.forgetSession();
     setApi(null);
     setChallenge(null);
+    setAccounts(null);
     setInvitation(undefined);
     setOrigin(value);
   }
@@ -446,8 +508,10 @@ export function App() {
     const generation = ++scope.current;
     privateUnlocked.current = false;
     activeProfile.current = null;
+    activeSession.current = null;
     clearBrowsing();
     setChallenge(null);
+    setAccounts(null);
     api?.forgetSession();
     try {
       await Media.disconnect();
@@ -479,37 +543,45 @@ export function App() {
       playIntent.current++;
       await Media.stop();
       setIdentity(null);
-      const storedCredential = await Media.readCredential(server.server_id, url);
-      const saved = proposed ? null : storedCredential;
+      const stored = proposed
+        ? []
+        : storedAccounts(await Media.listCredentials(server.server_id, url));
+      const latest = stored[0];
+      const saved = await Media.readCredential(server.server_id, url, latest?.session_id ?? null);
       if (generation !== scope.current) return;
       let connected = new Api(url, null, nativeTransport);
       setApi(connected);
-      if (saved) {
+      if (saved && latest) {
         try {
           const restored = await connected.useDeviceSession(
             parseDeviceCredential(saved, server.server_id).access_token,
           );
-          await acceptIdentity(restored, generation, connected);
+          if (await acceptIdentity(restored, generation, connected))
+            await labelAccount(server.server_id, url, latest, restored);
           return;
         } catch (error) {
-          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          if (
+            !(error instanceof ApiError) ||
+            !(error.status === 401 || error.code === "session_locked")
+          )
+            throw error;
           connected.forgetSession();
-          await Media.forgetCredential(server.server_id);
-          await Media.readCredential(server.server_id, url);
+          if (error.status === 401)
+            await Media.forgetCredential(server.server_id, latest.session_id);
+          await Media.readCredential(server.server_id, url, null);
           connected = new Api(url, null, nativeTransport);
           setApi(connected);
+          const remaining = storedAccounts(await Media.listCredentials(server.server_id, url));
+          if (generation !== scope.current) return;
+          if (remaining.length) {
+            setAccounts(remaining);
+            return;
+          }
         }
       }
-      const nextChallenge = await connected.request<PairingChallenge>(
-        proposed ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
-        "POST",
-        {
-          device_name: Platform.isTV ? "Android TV" : "Android",
-          ...(proposed ? { invitation_code: proposed.code, server_id: proposed.serverId } : {}),
-        },
-      );
-      const validated = pairingChallenge(nextChallenge, server.server_id);
+      const validated = await requestPairing(connected, server.server_id, false, proposed);
       if (generation === scope.current) {
+        pairingTemporary.current = false;
         setInvitation(undefined);
         setChallenge(validated);
       }
@@ -517,6 +589,115 @@ export function App() {
       connectionBusy.current = false;
       setConnecting(false);
     }
+  }
+  async function requestPairing(
+    client: Api,
+    server: string,
+    temporary: boolean,
+    proposed?: ServerConnection["invitation"],
+  ) {
+    const nextChallenge = await client.request<PairingChallenge>(
+      proposed ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
+      "POST",
+      {
+        device_name: Platform.isTV ? "Android TV" : "Android",
+        ...(temporary ? { temporary: true } : {}),
+        ...(proposed ? { invitation_code: proposed.code, server_id: proposed.serverId } : {}),
+      },
+    );
+    return pairingChallenge(nextChallenge, server);
+  }
+  async function labelAccount(
+    server: string,
+    url: string,
+    account: StoredAccount,
+    restored: Identity,
+  ) {
+    if (restored.profile_name !== account.name)
+      await Media.labelCredential(server, url, account.session_id, restored.profile_name);
+  }
+  async function addAccount(temporary: boolean) {
+    if (connectionBusy.current) return;
+    const generation = ++scope.current;
+    connectionBusy.current = true;
+    setConnecting(true);
+    try {
+      await Media.readCredential(serverId, origin, null);
+      const connected = new Api(origin, null, nativeTransport);
+      setApi(connected);
+      const validated = await requestPairing(connected, serverId, temporary);
+      if (generation === scope.current) {
+        pairingTemporary.current = temporary;
+        setChallenge(validated);
+      }
+    } finally {
+      connectionBusy.current = false;
+      setConnecting(false);
+    }
+  }
+  async function openAccount(account: StoredAccount, pin?: string) {
+    if (connectionBusy.current) return true;
+    const generation = ++scope.current;
+    connectionBusy.current = true;
+    setConnecting(true);
+    try {
+      const saved = await Media.readCredential(serverId, origin, account.session_id);
+      if (generation !== scope.current) return true;
+      const connected = new Api(origin, null, nativeTransport);
+      setApi(connected);
+      if (!saved) {
+        setAccounts(storedAccounts(await Media.listCredentials(serverId, origin)));
+        return true;
+      }
+      let restored: Identity;
+      try {
+        restored = await connected.resumeDeviceSession(
+          parseDeviceCredential(saved, serverId).access_token,
+          pin,
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "pin_required") return false;
+        if (error instanceof ApiError && error.status === 401) {
+          await Media.forgetCredential(serverId, account.session_id);
+          await Media.readCredential(serverId, origin, null);
+          const remaining = storedAccounts(await Media.listCredentials(serverId, origin));
+          if (generation === scope.current) setAccounts(remaining);
+        }
+        throw error;
+      }
+      if (await acceptIdentity(restored, generation, connected))
+        await labelAccount(serverId, origin, account, restored);
+      return true;
+    } finally {
+      connectionBusy.current = false;
+      setConnecting(false);
+    }
+  }
+  async function showAccounts(generation: number, includeEmpty: boolean) {
+    await Media.readCredential(serverId, origin, null);
+    const remaining = storedAccounts(await Media.listCredentials(serverId, origin));
+    if (generation !== scope.current || (!includeEmpty && !remaining.length)) return;
+    setApi(new Api(origin, null, nativeTransport));
+    setAccounts(remaining);
+  }
+  async function switchAccount() {
+    const generation = ++scope.current;
+    const previous = api;
+    privateUnlocked.current = false;
+    activeProfile.current = null;
+    activeSession.current = null;
+    clearBrowsing();
+    playIntent.current++;
+    const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
+    setIdentity(null);
+    try {
+      await previous?.lockSession();
+    } finally {
+      previous?.forgetSession();
+      await stopping;
+      setHiding(false);
+    }
+    if (generation === scope.current) await showAccounts(generation, true);
   }
   async function renameServer(server: SavedServer, name: string) {
     if (connectionBusy.current || signingOut) return;
@@ -572,6 +753,7 @@ export function App() {
                   scope.current++;
                   clearBrowsing();
                   setChallenge(null);
+                  setAccounts(null);
                   api?.forgetSession();
                   setApi(null);
                 }
@@ -605,6 +787,7 @@ export function App() {
                 scope.current++;
                 clearBrowsing();
                 setChallenge(null);
+                setAccounts(null);
                 api?.forgetSession();
                 setApi(null);
                 await Media.resetServers();
@@ -713,12 +896,14 @@ export function App() {
     const unlocked = identity?.unlocked;
     privateUnlocked.current = false;
     activeProfile.current = null;
+    activeSession.current = null;
     clearBrowsing();
     playIntent.current++;
     const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
     setIdentity(null);
     setApi(null);
     setChallenge(null);
+    setAccounts(null);
     try {
       if (previous && unlocked) await previous.lockProtected();
     } catch (error) {
@@ -731,10 +916,12 @@ export function App() {
     }
   }
   async function signOut() {
+    const session = identity?.session_id;
     const generation = ++scope.current;
     setSigningOut(true);
     privateUnlocked.current = false;
     activeProfile.current = null;
+    activeSession.current = null;
     clearBrowsing();
     playIntent.current++;
     const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
@@ -744,7 +931,8 @@ export function App() {
       await api?.signOut();
     } finally {
       try {
-        if (generation === scope.current) await Media.forgetCredential(serverId);
+        if (generation === scope.current && session)
+          await Media.forgetCredential(serverId, session);
       } finally {
         try {
           await stopping;
@@ -754,6 +942,7 @@ export function App() {
         }
       }
     }
+    if (generation === scope.current) await showAccounts(generation, false);
   }
   const scopedNzb =
     pickedNzb?.profile === identity?.profile_id &&
@@ -788,232 +977,275 @@ export function App() {
         <Button title="Sign out" action={() => void run(signOut)} />
       </SafeAreaView>
     );
+  const owner = identity && serverId ? offlineOwner(serverId, identity.account_id) : null;
+  const offlineValue = {
+    library: offlineLibrary,
+    owner,
+    api: identity ? api : null,
+    run,
+    open: () => setTab("offline"),
+  };
+  const storedDownloads = offlineSnapshot.entries.some((entry) => entry.owner === storedOwner);
   return (
-    <SafeAreaView style={styles.container}>
-      <AppUpdates connected={api !== null && identity !== null} />
-      {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
-      {!identity && (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 16,
-          }}
-        >
-          <Image
-            source={require("./assets/foxytail.png")}
-            accessibilityLabel="Foxytail"
-            accessible={!Platform.isTV}
+    <OfflineProvider value={offlineValue}>
+      <SafeAreaView style={styles.container}>
+        <AppUpdates connected={api !== null && identity !== null} />
+        {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
+        {!identity && (
+          <View
             style={{
-              width: 160,
-              height: 40,
-              tintColor: theme.mode === "light" ? theme.colors.text : undefined,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 8,
+              marginBottom: 16,
             }}
-            resizeMode="contain"
-          />
-          <Button title="Appearance" action={() => setAppearance(true)} />
-        </View>
-      )}
-      {error !== "" && (!challenge || pairingState.error === null) && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      {!identity ? (
-        <Connection
-          origin={origin}
-          changeOrigin={changeOrigin}
-          challenge={challenge}
-          pairing={pairingState}
-          retryPairing={() => void devicePairing.retry()}
-          cancelPairing={() => void run(cancelPairing)}
-          servers={servers}
-          loaded={serversLoaded}
-          failed={serverStoreFailed}
-          busy={connecting || scanning || ["saving", "cancelling"].includes(pairingState.phase)}
-          canScan={canScan}
-          scan={() => void run(scanServerCode)}
-          run={run}
-          connect={(url, expected) => void run(() => connect(url, expected))}
-          forget={forgetServer}
-          rename={renameServer}
-          reset={resetServers}
-          reload={() => void run(reloadServers)}
-        />
-      ) : (
-        <View
-          style={{
-            flex: 1,
-            minHeight: 0,
-            flexDirection: sidebar ? "row" : "column",
-            gap: themeMetrics(theme).gap,
-          }}
-        >
-          <Navigation
-            sidebar={sidebar}
-            tab={tab}
-            admin={identity.admin}
-            switchServer={() => void run(switchServer)}
-            signOut={() => void run(signOut)}
-            select={(value) => {
-              setSeriesTarget(null);
-              setReleaseTarget(null);
-              setMovieTarget(null);
-              setTab(value);
-            }}
-          />
-          <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-            {tab === "library" && (
-              <Input
-                style={styles.input}
-                value={query}
-                onChangeText={setQuery}
-                accessibilityLabel="Search"
-                placeholder="Search"
-                placeholderTextColor={theme.colors.muted}
-              />
-            )}
-            <View style={styles.row}>
-              {identity.adult &&
-                (identity.unlocked ? (
-                  <Button title="Hide protected libraries" action={() => void run(hide)} />
-                ) : (
-                  <>
-                    <Input
-                      style={[styles.input, { flex: 1, minWidth: 100, maxWidth: 200 }]}
-                      value={pin}
-                      onChangeText={setPin}
-                      secureTextEntry
-                      maxLength={128}
-                      accessibilityLabel="PIN"
-                      placeholder="PIN"
-                      placeholderTextColor={theme.colors.muted}
-                    />
-                    <Button
-                      title="Unlock"
-                      action={() =>
-                        void run(async () => {
-                          const generation = scope.current;
-                          await api!.request("/api/v1/protected/unlock", "POST", { pin });
-                          const restored = await api!.restore();
-                          setPin("");
-                          await acceptIdentity(restored, generation, api!);
-                        })
-                      }
-                    />
-                  </>
-                ))}
-              <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
-            </View>
-            {tab === "library" && (
-              <Library
-                admin={identity.admin}
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                query={query}
-                run={run}
-                play={play}
-              />
-            )}
-            {tab === "requests" && (
-              <Requests
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                identity={identity}
-                run={run}
-                play={play}
-              />
-            )}
-            {tab === "downloads" && identity.admin && (
-              <Downloads
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                run={run}
-                selection={{
-                  file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
-                  pendingUnlock: pendingNzbUnlock,
-                  choose: chooseNzb,
-                  unlocked: identity.unlocked,
-                  clear: (file) =>
-                    setPickedNzb((current) => (current?.file === file ? null : current)),
-                }}
-              />
-            )}
-            {tab === "movies" && (
-              <Movies
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                admin={identity.admin}
-                run={run}
-                play={playMovie}
-                initialMovie={movieTarget}
-              />
-            )}
-            {tab === "series" && (
-              <Television
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                admin={identity.admin}
-                run={run}
-                play={play}
-                queue={videoQueue!}
-                playNext={playSeries}
-                initialSeries={seriesTarget}
-              />
-            )}
-            {tab === "music" && (
-              <Music
-                admin={identity.admin}
-                key={identity.profile_id}
-                api={api!}
-                run={run}
-                play={startMusic}
-                queue={musicQueue!}
-                initialRelease={releaseTarget}
-              />
-            )}
-            {tab === "collections" && (
-              <Collections
-                key={`${identity.profile_id}:${identity.unlocked}`}
-                api={api!}
-                run={run}
-                open={openSaved}
-              />
-            )}
-            {tab === "settings" && (
-              <Settings
-                key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}`}
-                api={api!}
-                identity={identity}
-                run={run}
-                activateProfile={(id) => updateSession((client) => client.activateProfile(id))}
-                savePin={(pin, password) =>
-                  updateSession(async (client) => {
-                    await client.request("/api/v1/protected/pin", "PUT", { pin, password });
-                    return client.restore();
-                  })
-                }
-              />
-            )}
-            {video && (
-              <View style={styles.row}>
-                <Button
-                  title="Open player"
-                  action={() => void run(() => Media.showVideo(video.id))}
-                />
-                <Button
-                  title="Stop video"
-                  action={() => void run(() => Media.stopPlayback(video.id))}
-                />
-              </View>
-            )}
+          >
+            <Image
+              source={require("./assets/foxytail.png")}
+              accessibilityLabel="Foxytail"
+              accessible={!Platform.isTV}
+              style={{
+                width: 160,
+                height: 40,
+                tintColor: theme.mode === "light" ? theme.colors.text : undefined,
+              }}
+              resizeMode="contain"
+            />
+            <Button title="Appearance" action={() => setAppearance(true)} />
           </View>
-        </View>
-      )}
-    </SafeAreaView>
+        )}
+        {error !== "" && (!challenge || pairingState.error === null) && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        )}
+        {!identity && offlineMode && storedOwner ? (
+          <Offline
+            library={offlineLibrary}
+            owner={storedOwner}
+            api={null}
+            run={run}
+            connect={() => setOfflineMode(false)}
+          />
+        ) : !identity && accounts && !challenge ? (
+          <AccountPicker
+            accounts={accounts}
+            busy={connecting}
+            open={openAccount}
+            add={() => void run(() => addAccount(false))}
+            signInOnce={() => void run(() => addAccount(true))}
+            switchServer={() => void run(switchServer)}
+            run={run}
+          />
+        ) : !identity ? (
+          <Connection
+            origin={origin}
+            changeOrigin={changeOrigin}
+            challenge={challenge}
+            pairing={pairingState}
+            retryPairing={() => void devicePairing.retry()}
+            cancelPairing={() => void run(cancelPairing)}
+            servers={servers}
+            loaded={serversLoaded}
+            failed={serverStoreFailed}
+            busy={connecting || scanning || ["saving", "cancelling"].includes(pairingState.phase)}
+            canScan={canScan}
+            scan={() => void run(scanServerCode)}
+            run={run}
+            connect={(url, expected) => void run(() => connect(url, expected))}
+            forget={forgetServer}
+            rename={renameServer}
+            reset={resetServers}
+            reload={() => void run(reloadServers)}
+            offline={storedDownloads ? () => setOfflineMode(true) : undefined}
+          />
+        ) : (
+          <View
+            style={{
+              flex: 1,
+              minHeight: 0,
+              flexDirection: sidebar ? "row" : "column",
+              gap: themeMetrics(theme).gap,
+            }}
+          >
+            <Navigation
+              sidebar={sidebar}
+              tab={tab}
+              admin={identity.admin}
+              child={identity.child}
+              switchAccount={() => void run(switchAccount)}
+              switchServer={() => void run(switchServer)}
+              signOut={() => void run(signOut)}
+              select={(value) => {
+                setSeriesTarget(null);
+                setReleaseTarget(null);
+                setMovieTarget(null);
+                setTab(value);
+              }}
+            />
+            <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+              {tab === "library" && (
+                <Input
+                  style={styles.input}
+                  value={query}
+                  onChangeText={setQuery}
+                  accessibilityLabel="Search"
+                  placeholder="Search"
+                  placeholderTextColor={theme.colors.muted}
+                />
+              )}
+              <View style={styles.row}>
+                {identity.adult &&
+                  (identity.unlocked ? (
+                    <Button title="Hide protected libraries" action={() => void run(hide)} />
+                  ) : (
+                    <>
+                      <Input
+                        style={[styles.input, { flex: 1, minWidth: 100, maxWidth: 200 }]}
+                        value={pin}
+                        onChangeText={setPin}
+                        secureTextEntry
+                        keyboardType="number-pad"
+                        maxLength={12}
+                        accessibilityLabel="PIN"
+                        placeholder="PIN"
+                        placeholderTextColor={theme.colors.muted}
+                      />
+                      <Button
+                        title="Unlock"
+                        action={() =>
+                          void run(async () => {
+                            const generation = scope.current;
+                            await api!.request("/api/v1/protected/unlock", "POST", { pin });
+                            const restored = await api!.restore();
+                            setPin("");
+                            await acceptIdentity(restored, generation, api!);
+                          })
+                        }
+                      />
+                    </>
+                  ))}
+                <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+              </View>
+              {tab === "library" && (
+                <Library
+                  admin={identity.admin}
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  query={query}
+                  run={run}
+                  play={play}
+                />
+              )}
+              {tab === "requests" && !identity.child && (
+                <Requests
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  play={play}
+                />
+              )}
+              {tab === "downloads" && identity.admin && (
+                <Downloads
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  run={run}
+                  selection={{
+                    file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
+                    pendingUnlock: pendingNzbUnlock,
+                    choose: chooseNzb,
+                    unlocked: identity.unlocked,
+                    clear: (file) =>
+                      setPickedNzb((current) => (current?.file === file ? null : current)),
+                  }}
+                />
+              )}
+              {tab === "movies" && (
+                <Movies
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  admin={identity.admin}
+                  run={run}
+                  play={playMovie}
+                  initialMovie={movieTarget}
+                />
+              )}
+              {tab === "series" && (
+                <Television
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  admin={identity.admin}
+                  run={run}
+                  play={play}
+                  queue={videoQueue!}
+                  playNext={playSeries}
+                  initialSeries={seriesTarget}
+                />
+              )}
+              {tab === "music" && (
+                <Music
+                  admin={identity.admin}
+                  key={identity.profile_id}
+                  api={api!}
+                  run={run}
+                  play={startMusic}
+                  queue={musicQueue!}
+                  initialRelease={releaseTarget}
+                />
+              )}
+              {tab === "books" && (
+                <Books key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+              )}
+              {tab === "offline" && owner && (
+                <Offline library={offlineLibrary} owner={owner} api={api} run={run} />
+              )}
+              {tab === "collections" && (
+                <Collections
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  run={run}
+                  open={openSaved}
+                />
+              )}
+              {tab === "settings" && (
+                <Settings
+                  key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  approve={async (secret) => {
+                    const generation = scope.current;
+                    await acceptIdentity(await api!.approveSettings(secret), generation, api!);
+                  }}
+                  expire={refreshIdentity}
+                  savePin={(pin, password) =>
+                    updateSession(async (client) => {
+                      await client.request("/api/v1/protected/pin", "PUT", { pin, password });
+                      return client.restore();
+                    })
+                  }
+                />
+              )}
+              {video && (
+                <View style={styles.row}>
+                  <Button
+                    title="Open player"
+                    action={() => void run(() => Media.showVideo(video.id))}
+                  />
+                  <Button
+                    title="Stop video"
+                    action={() => void run(() => Media.stopPlayback(video.id))}
+                  />
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
+    </OfflineProvider>
   );
 }
 function useAppStyles() {

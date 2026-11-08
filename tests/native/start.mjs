@@ -1,5 +1,5 @@
 import { config } from "dotenv";
-import { randomBytes, X509Certificate } from "node:crypto";
+import { randomBytes, X509Certificate, randomInt } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
@@ -16,7 +16,7 @@ const connectionOnly = process.env.NATIVE_TEST_CONNECTION_ONLY === "true";
 const schema = process.env.NATIVE_TEST_SCHEMA ?? `e2e_${randomBytes(8).toString("hex")}`;
 if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid native test schema");
 const password = randomBytes(24).toString("hex");
-const pin = randomBytes(6).toString("hex");
+const pin = String(randomInt(10_000_000, 100_000_000));
 const origin = new URL(process.env.NATIVE_TEST_ORIGIN ?? "https://10.0.2.2:18496");
 if (
   origin.protocol !== "https:" ||
@@ -275,6 +275,7 @@ try {
       await api("/api/v1/libraries", "POST", {
         name,
         managed: false,
+        protected: kind === "adult",
         folders: [{ kind, path: path.resolve("data", schema, folder) }],
       });
     await api("/api/v1/protected/pin", "PUT", { password, pin });

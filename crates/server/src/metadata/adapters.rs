@@ -1,6 +1,7 @@
 mod anilist;
 mod musicbrainz;
 mod omdb;
+mod openlibrary;
 mod tmdb;
 
 #[cfg(test)]
@@ -56,11 +57,12 @@ pub(crate) trait Provider: Sync {
     fn healthy_response(&self, value: &Value) -> bool;
 }
 
-static PROVIDERS: [(&str, &dyn Provider); 4] = [
+static PROVIDERS: [(&str, &dyn Provider); 5] = [
     ("omdb", &omdb::Omdb),
     ("tmdb", &tmdb::Tmdb),
     ("musicbrainz", &musicbrainz::MusicBrainz),
     ("anilist", &anilist::AniList),
+    ("openlibrary", &openlibrary::OpenLibrary),
 ];
 
 pub(crate) fn resolve(kind: &str) -> Option<&'static dyn Provider> {

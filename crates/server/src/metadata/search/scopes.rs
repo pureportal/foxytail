@@ -176,7 +176,9 @@ pub(crate) async fn resolve(
             }
             Ok(episodes)
         }
-        ("anilist", RequestScope::Title | RequestScope::AbsoluteEpisode { .. }) => {
+        ("anilist", RequestScope::Title | RequestScope::AbsoluteEpisode { .. })
+            if input.kind == "anime" =>
+        {
             let count = source.fields["episode_count"]
                 .as_u64()
                 .filter(|n| (1..=10000).contains(n))

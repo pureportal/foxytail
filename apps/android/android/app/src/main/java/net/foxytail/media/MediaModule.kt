@@ -75,6 +75,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             .callTimeout(20, TimeUnit.SECONDS)
             .addInterceptor(DeviceAuthorizationInterceptor())
             .build()
+    private val books by lazy { BookResources(context, http) }
     @Volatile private var sessionOrigin: String? = null
     @Volatile private var sessionAuthorization: String? = null
     @Volatile private var selectedOrigin: String? = null
@@ -116,6 +117,86 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
     }
 
     override fun getName() = NAME
+
+    private val offline get() = OfflineDownloads.get(context)
+
+    private fun offlineTask(promise: Promise, work: () -> Any?) {
+        network.execute {
+            try {
+                promise.resolve(work().takeUnless { it == Unit })
+            } catch (error: Exception) {
+                promise.reject("offline_failed", "Offline downloads are unavailable. Try again.", error)
+            }
+        }
+    }
+
+    override fun offlineEntries(promise: Promise) = offlineTask(promise) { offline.entries() }
+
+    override fun offlineSettings(promise: Promise) = offlineTask(promise) { offline.settings() }
+
+    override fun offlineUpdateSettings(settings: String, promise: Promise) =
+        offlineTask(promise) { offline.updateSettings(settings) }
+
+    override fun offlineStorage(promise: Promise) = offlineTask(promise) { offline.storage() }
+
+    override fun offlineSave(owner: String, download: String, promise: Promise) {
+        val origin = selectedOrigin
+        if (origin == null) {
+            promise.reject("offline_failed", "Connect to a server to download.")
+            return
+        }
+        offlineTask(promise) { offline.save(origin, owner, download) }
+    }
+
+    override fun offlinePause(itemId: String, promise: Promise) = offlineTask(promise) { offline.pause(itemId) }
+
+    override fun offlineRemove(itemIds: String, promise: Promise) =
+        offlineTask(promise) {
+            val ids = org.json.JSONArray(itemIds)
+            offline.remove((0 until ids.length()).map(ids::getString))
+        }
+
+    override fun offlineUpdate(itemId: String, change: String, promise: Promise) =
+        offlineTask(promise) { offline.update(itemId, change) }
+
+    override fun offlineRevision(promise: Promise) = offlineTask(promise) { offline.revision().toDouble() }
+
+    override fun offlineOwner(promise: Promise) = offlineTask(promise) { offline.owner() }
+
+    override fun setOfflineOwner(owner: String, promise: Promise) = offlineTask(promise) { offline.setOwner(owner) }
+
+    override fun offlinePlay(itemIds: String, index: Double, promise: Promise) {
+        network.execute {
+            val ids = org.json.JSONArray(itemIds)
+            val items = (0 until ids.length()).mapNotNull { offline.playable(ids.getString(it)) }
+            val start = index.toInt()
+            if (items.size != ids.length() || start !in items.indices) {
+                promise.reject("offline_unavailable", "This download is unavailable. Download it again.")
+                return@execute
+            }
+            nextPlayback()
+            context.runOnUiQueueThread {
+                try {
+                    PlayerStore.loadOffline(context, items, start)
+                    context.startActivity(
+                        Intent(context, PlaybackActivity::class.java)
+                            .addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                    )
+                    val service = Intent(context, PlaybackService::class.java)
+                    if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service)
+                    else context.startService(service)
+                    promise.resolve(null)
+                } catch (_: Exception) {
+                    PlayerStore.stop()
+                    promise.reject("offline_unavailable", "This download could not start.")
+                }
+            }
+        }
+    }
 
     private val appUpdater get() = (context.applicationContext as MainApplication).appUpdater
     override fun appUpdateState(promise: Promise) { promise.resolve(appUpdater.snapshot()) }
@@ -205,6 +286,32 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 promise.reject("certificate_failed", "Server certificate could not be verified")
             } catch (_: Exception) {
                 promise.reject("network_failed", "Server request failed")
+            }
+        }
+    }
+
+    override fun bookResource(url: String, version: String, promise: Promise) {
+        val origin = selectedOrigin
+        val authorization = sessionAuthorization
+        if (origin == null || origin != sessionOrigin || authorization == null) {
+            promise.reject("session_changed", "Reconnect before reading")
+            return
+        }
+        network.execute {
+            try {
+                promise.resolve("file://${books.download(url, version, origin, authorization).absolutePath}")
+            } catch (_: Exception) {
+                promise.reject("book_unavailable", "This book could not be opened.")
+            }
+        }
+    }
+
+    override fun pdfPage(path: String, page: Double, width: Double, promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(books.pdfPage(path.removePrefix("file://"), page.toInt(), width.toInt()))
+            } catch (_: Exception) {
+                promise.reject("book_unavailable", "This page could not be shown.")
             }
         }
     }
@@ -575,11 +682,11 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
-    override fun saveCredential(serverId: String, origin: String, token: String, promise: Promise) {
+    override fun saveCredential(serverId: String, origin: String, token: String, name: String, promise: Promise) {
         network.execute {
             try {
                 require(origin == selectedOrigin && serverId == selectedServerId)
-                DeviceCredentialSessions.prepare(serverId, origin, token).persist(credentials)
+                DeviceCredentialSessions.prepare(serverId, origin, token).persist(credentials, name)
                 promise.resolve(null)
             } catch (_: Exception) {
                 promise.reject("credential_failed", "Credential could not be stored")
@@ -592,10 +699,27 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         promise.resolve(null)
     }
 
-    override fun readCredential(serverId: String, origin: String, promise: Promise) {
+    override fun listCredentials(serverId: String, origin: String, promise: Promise) {
+        try {
+            promise.resolve(credentials.accounts(serverId, origin))
+        } catch (_: Exception) {
+            promise.reject("credential_failed", "Saved accounts could not be read")
+        }
+    }
+
+    override fun labelCredential(serverId: String, origin: String, sessionId: String, name: String, promise: Promise) {
+        try {
+            credentials.label(serverId, origin, sessionId, name)
+            promise.resolve(null)
+        } catch (_: Exception) {
+            promise.reject("credential_failed", "Account name could not be saved")
+        }
+    }
+
+    override fun readCredential(serverId: String, origin: String, sessionId: String?, promise: Promise) {
         try {
             require(serverAddress(origin).toString().removeSuffix("/") == origin)
-            val saved = credentials.read(serverId, origin)
+            val saved = sessionId?.let { credentials.use(serverId, origin, it) }
             DeviceCredentialSessions.select(serverId, origin, saved, credentials)
             nextPlayback()
             context.runOnUiQueueThread { PlayerStore.stop() }
@@ -609,10 +733,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
-    override fun forgetCredential(serverId: String, promise: Promise) {
+    override fun forgetCredential(serverId: String, sessionId: String, promise: Promise) {
         try {
-            credentials.forget(serverId)
-            if (serverId == selectedServerId) clearConnection()
+            credentials.forget(serverId, sessionId)
+            if (DeviceCredentialSessions.selects(serverId, sessionId)) clearConnection()
             promise.resolve(null)
         } catch (_: Exception) {
             promise.reject("credential_failed", "Credential could not be removed")

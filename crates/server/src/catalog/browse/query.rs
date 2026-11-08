@@ -26,6 +26,7 @@ pub(super) fn page(group_series: bool) -> String {
                             OR search_text ILIKE $5))
                 AND ($6::uuid IS NULL OR i.library_id=$6)
                 AND ($7::text IS NULL OR i.kind=$7)
+                AND i.kind NOT IN ('book','children','comic','manga')
                 AND (NOT $8 OR EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2))
                 AND (NOT $9 OR (p.position>0 AND NOT p.watched))
         ), selected AS ({selection}), page AS MATERIALIZED (

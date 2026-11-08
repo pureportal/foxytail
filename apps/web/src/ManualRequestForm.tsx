@@ -54,6 +54,10 @@ export function ManualRequestForm({
             <option value="series">Series</option>
             <option value="anime">Anime</option>
             <option value="music">Album</option>
+            <option value="book">Book</option>
+            <option value="children">Children's book</option>
+            <option value="comic">Comic</option>
+            <option value="manga">Manga</option>
           </select>
         </label>
         {state.kind === "anime" && (

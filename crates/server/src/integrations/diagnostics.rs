@@ -28,6 +28,7 @@ pub enum Diagnostic {
     Omdb,
     Musicbrainz,
     Anilist,
+    OpenLibrary,
     Newznab {
         capabilities: indexer::models::IndexerCapabilities,
     },
@@ -96,6 +97,7 @@ pub(crate) async fn inspect(state: &AppState, integration: &Integration) -> ApiR
             "omdb" => Ok(Diagnostic::Omdb),
             "musicbrainz" => Ok(Diagnostic::Musicbrainz),
             "anilist" => Ok(Diagnostic::Anilist),
+            "openlibrary" => Ok(Diagnostic::OpenLibrary),
             _ => Err(ApiError(
                 StatusCode::BAD_REQUEST,
                 "provider_health_unsupported",

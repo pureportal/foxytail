@@ -17,6 +17,7 @@ pub(crate) struct Media<'a> {
 pub(super) enum Input {
     Image,
     Embedded { path: PathBuf, stream: u64 },
+    Book { format: &'static str },
 }
 
 pub(super) struct Source {
@@ -137,6 +138,9 @@ impl Images {
         if let Some(path) = self.sidecar(media.path) {
             return image(root, path).await.map(Some);
         }
+        if media.probe["book"].is_object() {
+            return book(media).await;
+        }
         let Some(stream) = media.probe["streams"].as_array().and_then(|streams| {
             streams
                 .iter()
@@ -183,6 +187,23 @@ impl Images {
     }
 }
 
+async fn book(media: Media<'_>) -> Result<Option<Source>> {
+    let Some(format) =
+        crate::books::format(media.path).filter(|_| media.probe["book"]["cover"] == true)
+    else {
+        return Ok(None);
+    };
+    let snapshot = file_revision::capture(media.path).await?;
+    ensure!(snapshot.revision == media.revision, "Artwork media changed");
+    Ok(Some(Source {
+        key: security::digest(&format!("book:{}", media.path.display())),
+        revision: snapshot.revision.clone(),
+        input: Input::Book { format },
+        path: media.path.to_owned(),
+        snapshot,
+    }))
+}
+
 pub(super) async fn image(root: &Path, path: &Path) -> Result<Source> {
     let path = jobs::safe_path(root, path).await?;
     let snapshot = file_revision::capture(&path).await?;
@@ -217,6 +238,30 @@ pub(super) fn image_header(bytes: &[u8]) -> Result<(&'static str, u64, u64)> {
             u32::from_be_bytes(bytes[16..20].try_into()?) as u64,
             u32::from_be_bytes(bytes[20..24].try_into()?) as u64,
         ));
+    }
+    if bytes.len() >= 30 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        let (width, height) = match &bytes[12..16] {
+            b"VP8 " => (
+                u64::from(u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3fff),
+                u64::from(u16::from_le_bytes([bytes[28], bytes[29]]) & 0x3fff),
+            ),
+            b"VP8L" => {
+                let bits = u32::from_le_bytes(bytes[21..25].try_into()?);
+                (
+                    u64::from(bits & 0x3fff) + 1,
+                    u64::from((bits >> 14) & 0x3fff) + 1,
+                )
+            }
+            b"VP8X" => {
+                ensure!(bytes[20] & 0x02 == 0, "Animated artwork unsupported");
+                (
+                    u64::from(u32::from_le_bytes([bytes[24], bytes[25], bytes[26], 0])) + 1,
+                    u64::from(u32::from_le_bytes([bytes[27], bytes[28], bytes[29], 0])) + 1,
+                )
+            }
+            _ => anyhow::bail!("Unsupported artwork image"),
+        };
+        return Ok(("webp", width, height));
     }
     ensure!(
         bytes.starts_with(&[0xff, 0xd8]),
@@ -289,6 +334,10 @@ mod tests {
         ] {
             assert!(image_header(bytes).is_err());
         }
+        let mut lossless = b"RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f".to_vec();
+        lossless.extend_from_slice(&(511u32 | (767 << 14)).to_le_bytes());
+        lossless.extend_from_slice(&[0; 8]);
+        assert_eq!(image_header(&lossless).unwrap(), ("webp", 512, 768));
         assert!(dimensions(0, 1).is_err());
         assert!(dimensions(8192, 8192).is_err());
         assert!(dimensions(512, 768).is_ok());

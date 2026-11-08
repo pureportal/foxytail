@@ -8,7 +8,7 @@ import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
 
-type ProviderKind = "tmdb" | "omdb" | "anilist" | "musicbrainz";
+type ProviderKind = "tmdb" | "omdb" | "anilist" | "musicbrainz" | "openlibrary";
 type Provider = { kind: ProviderKind; name: string; detail: string; url: string };
 
 const providers: Provider[] = [
@@ -19,8 +19,19 @@ const providers: Provider[] = [
     url: "https://www.omdbapi.com",
   },
   { kind: "tmdb", name: "TMDB", detail: "Movies and series", url: "https://api.themoviedb.org" },
-  { kind: "anilist", name: "AniList", detail: "Anime", url: "https://graphql.anilist.co" },
+  {
+    kind: "anilist",
+    name: "AniList",
+    detail: "Anime and manga",
+    url: "https://graphql.anilist.co",
+  },
   { kind: "musicbrainz", name: "MusicBrainz", detail: "Music", url: "https://musicbrainz.org" },
+  {
+    kind: "openlibrary",
+    name: "Open Library",
+    detail: "Books and comics",
+    url: "https://openlibrary.org",
+  },
 ];
 const defaultCacheSeconds = 86400;
 

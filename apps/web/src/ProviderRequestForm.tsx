@@ -106,6 +106,10 @@ export function ProviderRequestForm({
               ["series", "Series"],
               ["anime", "Anime"],
               ["music", "Album"],
+              ["book", "Book"],
+              ["children", "Children's book"],
+              ["comic", "Comic"],
+              ["manga", "Manga"],
             ]
               .filter(([kind]) => providers.some((provider) => provider.kinds.includes(kind!)))
               .map(([kind, label]) => (
@@ -251,7 +255,7 @@ export function ProviderRequestForm({
                 {hit.original_title && hit.original_title !== hit.title && (
                   <span>{hit.original_title}</span>
                 )}
-                {hit.artist && <span>{hit.artist}</span>}
+                {(hit.artist ?? hit.author) && <span>{hit.artist ?? hit.author}</span>}
                 {hit.disambiguation && <p>{hit.disambiguation}</p>}
                 <button disabled={busy || !validScope} onClick={() => void run(() => request(hit))}>
                   Request title

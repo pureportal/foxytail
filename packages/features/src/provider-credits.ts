@@ -14,6 +14,11 @@ export const providerCredits: Record<string, { name: string; url: string; terms:
     url: "https://anilist.co",
     terms: "https://docs.anilist.co/guide/terms-of-use",
   },
+  openlibrary: {
+    name: "Open Library",
+    url: "https://openlibrary.org",
+    terms: "https://openlibrary.org/developers/licensing",
+  },
   coverartarchive: {
     name: "Cover Art Archive",
     url: "https://coverartarchive.org",

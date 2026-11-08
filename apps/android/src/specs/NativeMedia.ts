@@ -8,6 +8,8 @@ export interface Spec extends TurboModule {
   readTheme(): Promise<string | null>;
   writeTheme(theme: string): Promise<void>;
   request(url: string, options: string): Promise<string>;
+  bookResource(url: string, version: string): Promise<string>;
+  pdfPage(path: string, page: number, width: number): Promise<string>;
   selectNzb(): Promise<string | null>;
   canScanServerCode(): Promise<boolean>;
   scanServerCode(): Promise<string | null>;
@@ -60,13 +62,31 @@ export interface Spec extends TurboModule {
   capabilities(): Promise<string>;
   prepareCredential(serverId: string, origin: string, token: string): Promise<string>;
   disconnect(): Promise<void>;
-  saveCredential(serverId: string, origin: string, token: string): Promise<void>;
-  readCredential(serverId: string, origin: string): Promise<string | null>;
-  forgetCredential(serverId: string): Promise<void>;
+  saveCredential(serverId: string, origin: string, token: string, name: string): Promise<void>;
+  listCredentials(serverId: string, origin: string): Promise<string>;
+  labelCredential(serverId: string, origin: string, sessionId: string, name: string): Promise<void>;
+  readCredential(
+    serverId: string,
+    origin: string,
+    sessionId: string | null,
+  ): Promise<string | null>;
+  forgetCredential(serverId: string, sessionId: string): Promise<void>;
   listServers(): Promise<string>;
   rememberServer(serverId: string, origin: string, name: string): Promise<void>;
   renameServer(serverId: string, origin: string, name: string): Promise<void>;
   forgetServer(serverId: string): Promise<void>;
   resetServers(): Promise<void>;
+  offlineEntries(): Promise<string>;
+  offlineSettings(): Promise<string | null>;
+  offlineUpdateSettings(settings: string): Promise<void>;
+  offlineStorage(): Promise<string>;
+  offlineSave(owner: string, download: string): Promise<void>;
+  offlinePause(itemId: string): Promise<void>;
+  offlineRemove(itemIds: string): Promise<void>;
+  offlineUpdate(itemId: string, change: string): Promise<void>;
+  offlineRevision(): Promise<number>;
+  offlinePlay(itemIds: string, index: number): Promise<void>;
+  offlineOwner(): Promise<string | null>;
+  setOfflineOwner(owner: string): Promise<void>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>("FoxytailMedia");

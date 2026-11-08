@@ -33,6 +33,8 @@ pub(super) fn entity(provider: &str, input: &ProviderSearchInput) -> Result<Stri
         ("tmdb", "series" | "anime") => "tv",
         ("musicbrainz", "music") => input.entity.as_deref().unwrap_or("release-group"),
         ("anilist", "anime") => "media",
+        ("anilist", "manga" | "comic") => "manga",
+        ("openlibrary", "book" | "children" | "comic" | "manga") => "work",
         _ => anyhow::bail!("Provider kind mismatch"),
     };
     ensure!(
@@ -100,6 +102,12 @@ pub(super) fn page(
                     .ok_or_else(|| anyhow::anyhow!("Missing pagination state"))?,
             )
         }
+        "openlibrary" => {
+            let total = value["numFound"]
+                .as_u64()
+                .ok_or_else(|| anyhow::anyhow!("Invalid result count"))?;
+            (&value["docs"], u64::from(input.page) * 25 < total)
+        }
         _ => anyhow::bail!("Unsupported search provider"),
     };
     let values = values
@@ -110,13 +118,22 @@ pub(super) fn page(
     let mut identities = HashSet::new();
     for value in values {
         ensure!(value.is_object(), "Invalid result");
+        let anilist_type = if entity == "manga" { "MANGA" } else { "ANIME" };
         if provider == "tmdb" && value["adult"] != false
-            || provider == "anilist" && (value["isAdult"] != false || value["type"] != "ANIME")
+            || provider == "anilist" && (value["isAdult"] != false || value["type"] != anilist_type)
         {
             continue;
         }
         let id = if provider == "musicbrainz" {
             text(&value["id"], 36)?.ok_or_else(|| anyhow::anyhow!("Missing identity"))?
+        } else if provider == "openlibrary" {
+            let Some(id) = value["key"]
+                .as_str()
+                .and_then(|key| key.strip_prefix("/works/"))
+            else {
+                continue;
+            };
+            id.to_owned()
         } else {
             value["id"]
                 .as_u64()
@@ -135,7 +152,7 @@ pub(super) fn page(
         );
         let title = match provider {
             "tmdb" => text(&value[if entity == "tv" { "name" } else { "title" }], 300)?,
-            "musicbrainz" => text(&value["title"], 300)?,
+            "musicbrainz" | "openlibrary" => text(&value["title"], 300)?,
             "anilist" => ["english", "romaji", "native"]
                 .into_iter()
                 .map(|key| text(&value["title"][key], 300))
@@ -173,13 +190,24 @@ pub(super) fn page(
                     "first-release-date"
                 }],
             )?,
-            "anilist" => value["seasonYear"]
+            "openlibrary" => value["first_publish_year"]
                 .as_u64()
                 .map(|year| {
                     ensure!((1..=9999).contains(&year), "Invalid provider year");
                     Ok(year as u16)
                 })
                 .transpose()?,
+            "anilist" => (if entity == "manga" {
+                &value["startDate"]["year"]
+            } else {
+                &value["seasonYear"]
+            })
+            .as_u64()
+            .map(|year| {
+                ensure!((1..=9999).contains(&year), "Invalid provider year");
+                Ok(year as u16)
+            })
+            .transpose()?,
             _ => None,
         };
         let artist = if provider == "musicbrainz" {
@@ -206,6 +234,27 @@ pub(super) fn page(
         } else {
             None
         };
+        let author = match provider {
+            "openlibrary" => value["author_name"]
+                .as_array()
+                .and_then(|names| names.first())
+                .map(|name| text(name, 300))
+                .transpose()?
+                .flatten(),
+            "anilist" if entity == "manga" => value["staff"]["edges"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|edge| {
+                    edge["role"]
+                        .as_str()
+                        .is_some_and(|role| role.to_ascii_lowercase().starts_with("story"))
+                })
+                .map(|edge| text(&edge["node"]["name"]["full"], 300))
+                .transpose()?
+                .flatten(),
+            _ => None,
+        };
         items.push(SearchHit {
             provider: provider.into(),
             reference,
@@ -214,6 +263,7 @@ pub(super) fn page(
             original_title,
             year,
             artist,
+            author,
             disambiguation: if provider == "musicbrainz" {
                 text(&value["disambiguation"], 1000)?
             } else {

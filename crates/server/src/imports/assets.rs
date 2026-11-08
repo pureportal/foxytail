@@ -1,11 +1,13 @@
 use crate::{AppState, imports, jobs, media::subtitles};
 use anyhow::{Result, ensure};
 use std::path::Path;
+use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
 pub(super) enum Asset {
     Media,
+    Book(&'static str),
     Subtitle(&'static str),
     Metadata,
 }
@@ -24,6 +26,18 @@ pub(super) async fn validate(
             ensure!(
                 imports::matches_kind(&jobs::probe(state, path).await?, kind),
                 "Media kind mismatch"
+            );
+        }
+        Asset::Book(format) => {
+            let mut head = Vec::with_capacity(128);
+            tokio::fs::File::open(path)
+                .await?
+                .take(128)
+                .read_to_end(&mut head)
+                .await?;
+            ensure!(
+                crate::books::is_book_kind(kind) && crate::books::signature_matches(format, &head),
+                "Book file mismatch"
             );
         }
         Asset::Metadata => {

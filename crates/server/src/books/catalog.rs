@@ -1,0 +1,372 @@
+use super::models::*;
+use crate::{
+    AppState,
+    auth::{self, Identity},
+    catalog::{self, filters},
+    error::{ApiError, ApiResult},
+};
+use axum::{
+    Json,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+pub(super) const FROM: &str = "FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id LEFT JOIN book_progress r ON r.item_id=b.item_id AND r.profile_id=$2";
+const PRESENT: &str = "EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id)";
+const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available))";
+const STARTED: &str = "coalesce(r.fraction>0 OR r.finished,false)";
+const FINISHED: &str = "coalesce(r.finished,false)";
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub struct BookQuery {
+    #[serde(default)]
+    pub query: String,
+    pub library_id: Option<Uuid>,
+    pub category: Option<BookCategory>,
+    pub author: Option<String>,
+    pub series: Option<String>,
+    #[serde(default, deserialize_with = "filters::selection")]
+    #[param(value_type = String)]
+    pub genres: Vec<String>,
+    pub language: Option<String>,
+    pub status: Option<filters::WatchStatus>,
+    #[serde(default)]
+    pub available: bool,
+    pub sort: Option<BookSort>,
+    pub cursor: Option<Uuid>,
+    pub limit: Option<u32>,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub struct SeriesQuery {
+    #[serde(default)]
+    pub query: String,
+    pub library_id: Option<Uuid>,
+    pub category: Option<BookCategory>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub struct BookFacetQuery {
+    pub library_id: Option<Uuid>,
+    pub category: Option<BookCategory>,
+}
+
+impl BookSort {
+    fn keys(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Title => ("''::text", "0::float8"),
+            Self::Author => ("b.sort_author", "0::float8"),
+            Self::Series => (
+                "coalesce(lower(b.series),b.sort_title)",
+                "coalesce(b.volume,0)",
+            ),
+            Self::Added => ("''::text", "(-extract(epoch FROM b.added_at))::float8"),
+            Self::Recent => (
+                "''::text",
+                "coalesce((-extract(epoch FROM r.updated_at))::float8,'Infinity'::float8)",
+            ),
+            Self::YearDesc => ("''::text", "coalesce(-b.year::float8,'Infinity'::float8)"),
+        }
+    }
+}
+
+fn limit(value: Option<u32>) -> ApiResult<i64> {
+    let limit = value.unwrap_or(60);
+    if !(1..=200).contains(&limit) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    Ok(limit.into())
+}
+
+fn text(value: Option<&str>) -> ApiResult<()> {
+    if value.is_some_and(|value| value.chars().count() > 200 || value.chars().any(char::is_control))
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
+    Ok(())
+}
+
+pub(super) fn book_value() -> String {
+    format!(
+        "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'language',b.language,'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at) END,'artwork',{})",
+        crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
+    )
+}
+
+fn search(parameter: &str) -> String {
+    format!(
+        "({} OR {} OR {} OR coalesce(i.metadata->>'isbn','')={parameter})",
+        filters::contains("b.title", parameter),
+        filters::contains("coalesce(b.series,'')", parameter),
+        filters::contains("array_to_string(b.authors,' ')", parameter),
+    )
+}
+
+fn scope() -> String {
+    format!("{} AND {PRESENT}", catalog::ACCESS)
+}
+
+#[utoipa::path(get, path = "/api/v1/books", operation_id = "books_list", tag = "books", params(BookQuery), responses((status = 200, body = BookPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<BookQuery>,
+) -> ApiResult<Json<BookPage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let limit = limit(input.limit)?;
+    filters::validate(&input.query, None)?;
+    text(input.author.as_deref())?;
+    text(input.series.as_deref())?;
+    text(input.language.as_deref())?;
+    let filter = format!(
+        "{} AND ($4::uuid IS NULL OR b.library_id=$4) AND {} AND ($6::text IS NULL OR b.category=$6) AND ($7::text IS NULL OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($7))) AND ($8::text IS NULL OR lower(b.series)=lower($8)) AND NOT EXISTS(SELECT 1 FROM unnest($9::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM unnest(b.genres) AS genre(value) WHERE lower(genre.value)=lower(wanted.value))) AND {} AND ($11::text IS NULL OR lower(b.language)=lower($11)) AND (NOT $12 OR {AVAILABLE})",
+        scope(),
+        search("$5"),
+        filters::status_condition("$10", STARTED, FINISHED),
+    );
+    let (primary, number) = input.sort.unwrap_or_default().keys();
+    let category = input.category.map(BookCategory::value);
+    let status = input.status.map(|status| status.value());
+    let anchor: Option<(String, f64, String, Uuid)> = match input.cursor {
+        Some(cursor) => Some(
+            sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT {primary},{number},b.sort_title,b.item_id {FROM} WHERE {filter} AND b.item_id=$13"
+            )))
+            .bind(identity.admin)
+            .bind(identity.profile_id)
+            .bind(identity.unlocked)
+            .bind(input.library_id)
+            .bind(&input.query)
+            .bind(category)
+            .bind(&input.author)
+            .bind(&input.series)
+            .bind(&input.genres)
+            .bind(status)
+            .bind(&input.language)
+            .bind(input.available)
+            .bind(cursor)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?,
+        ),
+        None => None,
+    };
+    let sql = format!(
+        "SELECT {} {FROM} WHERE {filter} AND ($16::uuid IS NULL OR ({primary},{number},b.sort_title,b.item_id)>($13::text,$14::float8,$15::text,$16::uuid)) ORDER BY {primary},{number},b.sort_title,b.item_id LIMIT $17",
+        book_value()
+    );
+    let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(input.library_id)
+        .bind(&input.query)
+        .bind(category)
+        .bind(&input.author)
+        .bind(&input.series)
+        .bind(&input.genres)
+        .bind(status)
+        .bind(&input.language)
+        .bind(input.available)
+        .bind(anchor.as_ref().map(|row| &row.0))
+        .bind(anchor.as_ref().map(|row| row.1))
+        .bind(anchor.as_ref().map(|row| &row.2))
+        .bind(anchor.as_ref().map(|row| row.3))
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    crate::api::response(
+        json!({"items":rows,"next_cursor":more.then(|| &rows.last().unwrap()["id"])}),
+    )
+}
+
+#[utoipa::path(get, path = "/api/v1/books/series", operation_id = "books_series", tag = "books", params(SeriesQuery), responses((status = 200, body = BookSeriesPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn series(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<SeriesQuery>,
+) -> ApiResult<Json<BookSeriesPage>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let limit = limit(input.limit)?;
+    filters::validate(&input.query, None)?;
+    text(input.cursor.as_deref())?;
+    let sql = format!(
+        "WITH scoped AS (SELECT b.item_id,b.series,b.category,b.authors,b.volume,b.sort_title,{FINISHED} AS finished {FROM} WHERE {} AND b.series IS NOT NULL AND ($4::uuid IS NULL OR b.library_id=$4) AND {} AND ($6::text IS NULL OR b.category=$6)),
+        grouped AS (SELECT lower(series) AS key,min(series) AS name,count(*) AS volumes,count(*) FILTER (WHERE finished) AS finished,(array_agg(item_id ORDER BY volume NULLS LAST,sort_title,item_id))[1] AS first_id,(array_agg(item_id ORDER BY volume NULLS LAST,sort_title,item_id) FILTER (WHERE NOT finished))[1] AS next_id FROM scoped GROUP BY lower(series))
+        SELECT g.key,jsonb_build_object('name',g.name,'category',b.category,'authors',to_jsonb(b.authors),'volumes',g.volumes,'finished',g.finished,'first_id',g.first_id,'next_id',g.next_id,'artwork',{}) FROM grouped g JOIN book_entries b ON b.item_id=g.first_id JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id WHERE ($7::text IS NULL OR g.key>$7) ORDER BY g.key LIMIT $8",
+        scope(),
+        search("$5"),
+        crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
+    );
+    let mut rows: Vec<(String, Value)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(input.library_id)
+        .bind(&input.query)
+        .bind(input.category.map(BookCategory::value))
+        .bind(&input.cursor)
+        .bind(limit + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    let next_cursor = rows.last().filter(|_| more).map(|row| row.0.clone());
+    crate::api::response(json!({
+        "items": rows.into_iter().map(|row| row.1).collect::<Vec<_>>(),
+        "next_cursor": next_cursor,
+    }))
+}
+
+#[utoipa::path(get, path = "/api/v1/books/facets", operation_id = "books_facets", tag = "books", params(BookFacetQuery), responses((status = 200, body = BookFacets), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn facets(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(input): Query<BookFacetQuery>,
+) -> ApiResult<Json<BookFacets>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let scoped = format!("{} AND ($4::uuid IS NULL OR b.library_id=$4)", scope());
+    let categories: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT jsonb_build_object('category',b.category,'count',count(*)) {FROM} WHERE {scoped} GROUP BY b.category ORDER BY array_position(ARRAY['book','children','comic','manga'],b.category)"
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
+    let filtered = format!("{scoped} AND ($5::text IS NULL OR b.category=$5)");
+    let category = input.category.map(BookCategory::value);
+    let values = |selection: &str, order: &str| {
+        format!(
+            "SELECT value FROM (SELECT DISTINCT {selection} AS value {FROM} WHERE {filtered}) found WHERE value IS NOT NULL AND length(value::text) BETWEEN 1 AND 200 ORDER BY {order} LIMIT 1000"
+        )
+    };
+    let mut lists = Vec::with_capacity(3);
+    for selection in ["unnest(b.authors)", "unnest(b.genres)", "b.language"] {
+        let found: Vec<String> =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(values(selection, "lower(value)")))
+                .bind(identity.admin)
+                .bind(identity.profile_id)
+                .bind(identity.unlocked)
+                .bind(input.library_id)
+                .bind(category)
+                .fetch_all(&state.db)
+                .await?;
+        lists.push(found);
+    }
+    let years: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(values("b.year", "value DESC")))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(input.library_id)
+        .bind(category)
+        .fetch_all(&state.db)
+        .await?;
+    let languages = lists.pop().unwrap_or_default();
+    let genres = lists.pop().unwrap_or_default();
+    let authors = lists.pop().unwrap_or_default();
+    crate::api::response(json!({
+        "categories": categories,
+        "authors": authors,
+        "genres": genres,
+        "languages": languages,
+        "years": years,
+    }))
+}
+
+pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {} {FROM} WHERE {} AND b.item_id=$4",
+        book_value(),
+        scope()
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
+}
+
+#[utoipa::path(get, path = "/api/v1/books/{id}", operation_id = "books_detail", tag = "books", params(("id" = Uuid, Path)), responses((status = 200, body = BookDetail), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<BookDetail>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let book = authorize(&state, &identity, id).await?;
+    let metadata: Value = sqlx::query_scalar("SELECT metadata FROM items WHERE id=$1")
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    let mut files: Vec<(Uuid, Value, i64, bool)> = sqlx::query_as("SELECT f.id,f.probe->'book',f.size,f.available AND l.available FROM media_files f JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id WHERE f.item_id=$1 AND f.probe->'book' ? 'format' ORDER BY f.path")
+        .bind(id)
+        .fetch_all(&state.db)
+        .await?;
+    files.sort_by_key(|(_, probe, _, available)| {
+        (
+            !available,
+            super::rank(probe["format"].as_str().unwrap_or_default()),
+        )
+    });
+    let files: Vec<Value> = files
+        .into_iter()
+        .map(|(file, probe, size, available)| {
+            let format = probe["format"].as_str().unwrap_or_default();
+            json!({
+                "id": file,
+                "format": format,
+                "reader": BookReader::from(super::reader(format)),
+                "size": size,
+                "pages": probe["pages"].as_i64(),
+                "available": available,
+            })
+        })
+        .collect();
+    let volumes: Vec<Value> = match book["series"].as_str() {
+        Some(series) => sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT {} {FROM} WHERE {} AND lower(b.series)=lower($4) ORDER BY b.volume NULLS LAST,b.sort_title,b.item_id LIMIT 500",
+            book_value(),
+            scope()
+        )))
+        .bind(identity.admin)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(series)
+        .fetch_all(&state.db)
+        .await?,
+        None => Vec::new(),
+    };
+    let pages = metadata["pages"].as_i64().or_else(|| {
+        files
+            .iter()
+            .find(|file| file["available"] == true)
+            .and_then(|file| file["pages"].as_i64())
+    });
+    crate::api::response(json!({
+        "book": book,
+        "overview": metadata["overview"],
+        "publisher": metadata["publisher"],
+        "isbn": metadata["isbn"],
+        "pages": pages,
+        "right_to_left": metadata["reading_direction"] == "rtl" || book["category"] == "manga",
+        "files": files,
+        "volumes": volumes,
+    }))
+}

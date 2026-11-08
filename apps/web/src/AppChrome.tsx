@@ -16,7 +16,9 @@ const primary = [
 
 const secondary = [
   ["Music", "music"],
+  ["Books", "book"],
   ["Collections", "collections"],
+  ["Offline", "offline"],
   ["Requests", "requests"],
   ["Downloads", "download"],
   ["Settings", "settings"],
@@ -30,6 +32,8 @@ export function AppChrome({
   navigate,
   connected,
   admin,
+  child,
+  offline,
   onSearch,
   children,
 }: {
@@ -37,6 +41,8 @@ export function AppChrome({
   navigate: (screen: Screen) => void;
   connected: boolean;
   admin: boolean;
+  child: boolean;
+  offline: boolean;
   onSearch: () => void;
   children: ReactNode;
 }) {
@@ -45,7 +51,12 @@ export function AppChrome({
   const sheet = useId();
   const [appearance, setAppearance] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const extras = secondary.filter(([name]) => name !== "Downloads" || admin);
+  const restricted = (name: Screen) =>
+    (name === "Downloads" && !admin) ||
+    (name === "Offline" && !offline) ||
+    (child && (name === "Discover" || name === "Requests"));
+  const destinations = primary.filter(([name]) => !restricted(name));
+  const extras = secondary.filter(([name]) => !restricted(name));
   const secondaryActive = extras.some(([name]) => name === screen);
   useEffect(() => {
     setExpanded(false);
@@ -58,6 +69,7 @@ export function AppChrome({
     const close = (event: KeyboardEvent | PointerEvent) => {
       if (event instanceof KeyboardEvent) {
         if (event.key !== "Escape") return;
+        event.preventDefault();
         setExpanded(false);
         more.current?.focus();
       } else if (!navigation.current?.contains(event.target as Node)) setExpanded(false);
@@ -155,7 +167,7 @@ export function AppChrome({
           aria-label="Main"
           data-expanded={expanded || undefined}
         >
-          {primary.map(destination)}
+          {destinations.map(destination)}
           <button
             ref={more}
             type="button"

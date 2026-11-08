@@ -59,6 +59,7 @@ pub(super) fn capabilities(input: &str) -> Result<IndexerCapabilities> {
             "tv-search" => "tvsearch",
             "movie-search" => "movie",
             "music-search" => "music",
+            "book-search" => "book",
             _ => continue,
         };
         let parameters = node

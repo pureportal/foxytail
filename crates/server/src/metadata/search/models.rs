@@ -35,6 +35,7 @@ pub struct SearchHit {
     pub original_title: Option<String>,
     pub year: Option<u16>,
     pub artist: Option<String>,
+    pub author: Option<String>,
     pub disambiguation: Option<String>,
 }
 

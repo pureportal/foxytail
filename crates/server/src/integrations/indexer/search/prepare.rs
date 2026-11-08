@@ -79,10 +79,15 @@ pub(super) async fn fetch_page(
             "indexer_capabilities_changed",
         ));
     }
+    let book_search = caps.searches.iter().any(|cap| {
+        cap.available && cap.function == "book" && cap.parameters.iter().any(|p| p == "title")
+    });
     let (function, parameter, category) = match kind.as_str() {
         "movie" => ("movie", "q", 2000),
         "series" | "anime" => ("tvsearch", "q", 5000),
         "music" => ("music", "album", 3000),
+        kind if crate::books::is_book_kind(kind) && book_search => ("book", "title", 7000),
+        kind if crate::books::is_book_kind(kind) => ("search", "q", 7000),
         _ => {
             return Err(ApiError(
                 StatusCode::BAD_REQUEST,
@@ -166,6 +171,12 @@ pub(super) async fn fetch_page(
             && let Some(artist) = source.fields["artist"].as_str()
         {
             parameters.push(("artist", artist.to_owned()));
+        }
+        if function == "book"
+            && capability.parameters.iter().any(|p| p == "author")
+            && let Some(author) = source.fields["author"].as_str()
+        {
+            parameters.push(("author", author.to_owned()));
         }
     }
     match scope {

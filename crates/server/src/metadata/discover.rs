@@ -21,6 +21,8 @@ use uuid::Uuid;
 const CACHE_SECONDS: f64 = 3600.0;
 const IMAGE_SIZES: [&str; 5] = ["w185", "w342", "w500", "w780", "w1280"];
 const IMAGE_LIMIT: u64 = 8 * 1024 * 1024;
+const ADULT_KEYWORDS: &str = "385955|155139|7344|445|320667|154986";
+const HENTAI_KEYWORDS: &str = "198385|384581";
 
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -79,10 +81,21 @@ pub struct DiscoverGenre {
 
 fn entity(kind: &str) -> Option<&'static str> {
     match kind {
-        "movie" => Some("movie"),
-        "series" | "anime" => Some("tv"),
+        "movie" | "adult" => Some("movie"),
+        "series" | "anime" | "hentai" => Some("tv"),
         _ => None,
     }
+}
+
+fn restricted(kind: &str) -> bool {
+    matches!(kind, "adult" | "hentai")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AdultTitles {
+    Exclude,
+    Include,
+    Only,
 }
 
 pub(crate) struct Lookup {
@@ -93,11 +106,12 @@ pub(crate) struct Lookup {
 pub(crate) fn lookup(input: &DiscoverQuery, today: &str) -> Result<Lookup, &'static str> {
     let entity = entity(&input.kind).ok_or("invalid_discover_kind")?;
     let movie = entity == "movie";
-    let anime = input.kind == "anime";
+    let restricted = restricted(&input.kind);
+    let anime = matches!(input.kind.as_str(), "anime" | "hentai");
     let page = input.page.unwrap_or(1).clamp(1, 500);
     let mut parameters = vec![
         ("language", "en-US".to_owned()),
-        ("include_adult", "false".to_owned()),
+        ("include_adult", restricted.to_string()),
         ("page", page.to_string()),
     ];
     let year_parameter = if movie {
@@ -133,7 +147,8 @@ pub(crate) fn lookup(input: &DiscoverQuery, today: &str) -> Result<Lookup, &'sta
         || input.year.is_some()
         || input.language.is_some()
         || input.sort.is_some()
-        || anime;
+        || anime
+        || restricted;
     if !filtered {
         let path = match (list, movie) {
             ("trending", _) => Some(format!("/3/trending/{entity}/week")),
@@ -156,7 +171,7 @@ pub(crate) fn lookup(input: &DiscoverQuery, today: &str) -> Result<Lookup, &'sta
     });
     let (order, minimum_votes) = match sort {
         "popular" => ("popularity.desc", 0),
-        "rating" => ("vote_average.desc", 300),
+        "rating" => ("vote_average.desc", if restricted { 10 } else { 300 }),
         "newest" => (
             if movie {
                 "primary_release_date.desc"
@@ -186,7 +201,7 @@ pub(crate) fn lookup(input: &DiscoverQuery, today: &str) -> Result<Lookup, &'sta
         }
         _ => return Err("invalid_discover_list"),
     }
-    if movie && list == "new" {
+    if movie && list == "new" && !restricted {
         parameters.push(("with_release_type", "4|5".to_owned()));
         parameters.push(("region", "US".to_owned()));
     }
@@ -205,6 +220,11 @@ pub(crate) fn lookup(input: &DiscoverQuery, today: &str) -> Result<Lookup, &'sta
     }
     if let Some(genres) = genres {
         parameters.push(("with_genres", genres));
+    }
+    match input.kind.as_str() {
+        "adult" => parameters.push(("with_keywords", ADULT_KEYWORDS.to_owned())),
+        "hentai" => parameters.push(("with_keywords", HENTAI_KEYWORDS.to_owned())),
+        _ => {}
     }
     if let Some(year) = input.year {
         parameters.push((year_parameter, year.to_string()));
@@ -237,6 +257,7 @@ pub(crate) fn decode_page(
     kind: &str,
     value: &Value,
     only_animation: bool,
+    adult: AdultTitles,
 ) -> Result<DiscoverPage, &'static str> {
     const INVALID: &str = "invalid_provider_response";
     let results = value["results"].as_array().ok_or(INVALID)?;
@@ -251,7 +272,12 @@ pub(crate) fn decode_page(
     };
     let mut items = Vec::with_capacity(results.len());
     for result in results {
-        if result["adult"] == true {
+        let flagged = result["adult"] == true;
+        if match adult {
+            AdultTitles::Exclude => flagged,
+            AdultTitles::Include => false,
+            AdultTitles::Only => !flagged,
+        } {
             continue;
         }
         let Some(id) = result["id"]
@@ -384,23 +410,33 @@ pub(crate) async fn tmdb_get(
     Ok(value)
 }
 
-async fn annotate(state: &AppState, page: &mut DiscoverPage, entity: &str) -> ApiResult<()> {
+async fn annotate(
+    state: &AppState,
+    identity: &auth::Identity,
+    page: &mut DiscoverPage,
+    entity: &str,
+    restricted: bool,
+) -> ApiResult<()> {
     let ids: Vec<String> = page.items.iter().map(|item| item.id.clone()).collect();
     let namespace = format!("tmdb:{entity}");
     let available: HashSet<String> = sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT i.external_ids->$1->>'id' FROM items i JOIN libraries l ON l.id=i.library_id WHERE NOT l.protected AND l.available AND i.external_ids->$1->>'id'=ANY($2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)",
+        "SELECT DISTINCT i.external_ids->$1->>'id' FROM items i JOIN libraries l ON l.id=i.library_id WHERE l.protected=$3 AND (NOT l.protected OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$4)) AND l.available AND i.external_ids->$1->>'id'=ANY($2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)",
     )
     .bind(&namespace)
     .bind(&ids)
+    .bind(restricted)
+    .bind(identity.profile_id)
     .fetch_all(&state.db)
     .await?
     .into_iter()
     .collect();
     let requests: HashMap<String, (Uuid, String)> = sqlx::query_as::<_, (String, Uuid, String)>(
-        "SELECT DISTINCT ON (external_id) external_id,id,status FROM requests WHERE provider=$1 AND external_id=ANY($2) AND NOT protected AND status NOT IN ('cancelled','rejected') ORDER BY external_id,created_at DESC",
+        "SELECT DISTINCT ON (external_id) external_id,id,status FROM requests WHERE provider=$1 AND external_id=ANY($2) AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,created_at DESC",
     )
     .bind(&namespace)
     .bind(&ids)
+    .bind(restricted)
+    .bind(identity.profile_id)
     .fetch_all(&state.db)
     .await?
     .into_iter()
@@ -422,19 +458,39 @@ pub async fn browse(
     headers: HeaderMap,
     Query(input): Query<DiscoverQuery>,
 ) -> ApiResult<Json<DiscoverPage>> {
-    auth::authenticate(&state, &headers).await?;
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_grown_up()?;
+    let restricted = restricted(&input.kind);
+    if restricted && !identity.unlocked {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
     let today = Utc::now().format("%Y-%m-%d").to_string();
     let lookup = lookup(&input, &today).map_err(|code| ApiError(StatusCode::BAD_REQUEST, code))?;
     let integration = tmdb_integration(&state).await?;
     let value = fetch_cached(&state, &integration, &lookup.path, &lookup.parameters).await?;
+    let search = lookup.path.starts_with("/3/search");
+    let adult = match input.kind.as_str() {
+        "adult" => AdultTitles::Only,
+        "hentai" if search => AdultTitles::Only,
+        "hentai" => AdultTitles::Include,
+        _ => AdultTitles::Exclude,
+    };
     let mut page = decode_page(
         integration.id,
         &input.kind,
         &value,
-        input.kind == "anime" && lookup.path.starts_with("/3/search"),
+        matches!(input.kind.as_str(), "anime" | "hentai") && search,
+        adult,
     )
     .map_err(|code| ApiError(StatusCode::BAD_GATEWAY, code))?;
-    annotate(&state, &mut page, entity(&input.kind).unwrap_or("movie")).await?;
+    annotate(
+        &state,
+        &identity,
+        &mut page,
+        entity(&input.kind).unwrap_or("movie"),
+        restricted,
+    )
+    .await?;
     Ok(Json(page))
 }
 
@@ -513,7 +569,11 @@ pub async fn details(
     headers: HeaderMap,
     Query(input): Query<DetailsQuery>,
 ) -> ApiResult<Json<DiscoverDetails>> {
-    auth::authenticate(&state, &headers).await?;
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_grown_up()?;
+    if restricted(&input.kind) && !identity.unlocked {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
     let entity =
         entity(&input.kind).ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_discover_kind"))?;
     let integration = tmdb_integration(&state).await?;
@@ -539,7 +599,11 @@ pub async fn genres(
     headers: HeaderMap,
     Query(input): Query<GenreQuery>,
 ) -> ApiResult<Json<Vec<DiscoverGenre>>> {
-    auth::authenticate(&state, &headers).await?;
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_grown_up()?;
+    if restricted(&input.kind) && !identity.unlocked {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
     let entity =
         entity(&input.kind).ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_discover_kind"))?;
     let integration = tmdb_integration(&state).await?;
@@ -568,9 +632,47 @@ pub async fn genres(
 }
 
 async fn download_image(size: &str, file: &str) -> anyhow::Result<Vec<u8>> {
-    let (client, mut url) = integrations::client("https://image.tmdb.org", false).await?;
-    url.set_path(&format!("/t/p/{size}/{file}"));
-    let mut response = client.get(url).send().await?;
+    let source = if let Some(cover) = file
+        .strip_prefix("openlibrary-")
+        .and_then(|name| name.strip_suffix(".jpg"))
+        .filter(|id| id.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        let variant = if size == "w185" { "M" } else { "L" };
+        format!("https://covers.openlibrary.org/b/id/{cover}-{variant}.jpg")
+    } else if let Some(name) = file.strip_prefix("anilist-") {
+        format!("{}{name}", crate::metadata::providers::ANILIST_COVERS)
+    } else {
+        format!("https://image.tmdb.org/t/p/{size}/{file}")
+    };
+    let mut source = url::Url::parse(&source)?;
+    let mut redirects = 0;
+    let mut response = loop {
+        let origin = source.origin().ascii_serialization();
+        let (client, mut url) = integrations::client(&origin, false).await?;
+        url.set_path(source.path());
+        url.set_query(source.query());
+        let response = client.get(url).send().await?;
+        if !response.status().is_redirection() {
+            break response;
+        }
+        redirects += 1;
+        anyhow::ensure!(redirects <= 3, "Too many artwork redirects");
+        let location = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .ok_or_else(|| anyhow::anyhow!("Artwork redirect without location"))?;
+        source = source.join(location)?;
+        anyhow::ensure!(
+            source.scheme() == "https"
+                && source.host_str().is_some_and(|host| {
+                    host == "archive.org"
+                        || host.ends_with(".archive.org")
+                        || host == "covers.openlibrary.org"
+                }),
+            "Artwork redirect rejected"
+        );
+    };
     anyhow::ensure!(response.status().is_success(), "Artwork unavailable");
     anyhow::ensure!(
         response
@@ -751,13 +853,64 @@ mod tests {
             {"id":3},
             {"id":4,"title":"Odd art","poster_path":"/../../secret.jpg"}
         ]});
-        let page = decode_page(Uuid::nil(), "movie", &value, false).unwrap();
+        let page = decode_page(Uuid::nil(), "movie", &value, false, AdultTitles::Exclude).unwrap();
         assert_eq!(page.total_pages, 3);
         assert_eq!(page.items.len(), 2);
         assert_eq!(page.items[0].year, Some(2026));
         assert_eq!(page.items[0].original_title.as_deref(), Some("Bon"));
         assert_eq!(page.items[0].poster.as_deref(), Some("abc_1.jpg"));
         assert_eq!(page.items[1].poster, None);
+    }
+
+    #[test]
+    fn restricted_kinds_browse_tagged_adult_titles() {
+        let today = "2026-11-01";
+        let adult = lookup(&query("adult", "new"), today).unwrap();
+        assert_eq!(adult.path, "/3/discover/movie");
+        for parameter in [
+            ("include_adult", "true".to_owned()),
+            ("with_keywords", ADULT_KEYWORDS.to_owned()),
+            ("sort_by", "primary_release_date.desc".to_owned()),
+            ("primary_release_date.lte", today.to_owned()),
+        ] {
+            assert!(adult.parameters.contains(&parameter), "{parameter:?}");
+        }
+        assert!(
+            !adult
+                .parameters
+                .iter()
+                .any(|(name, _)| *name == "with_release_type")
+        );
+        let hentai = lookup(&query("hentai", "popular"), today).unwrap();
+        assert_eq!(hentai.path, "/3/discover/tv");
+        for parameter in [
+            ("include_adult", "true".to_owned()),
+            ("with_keywords", HENTAI_KEYWORDS.to_owned()),
+            ("with_genres", "16".to_owned()),
+        ] {
+            assert!(hentai.parameters.contains(&parameter), "{parameter:?}");
+        }
+        assert!(
+            lookup(&query("movie", "new"), today)
+                .unwrap()
+                .parameters
+                .contains(&("include_adult", "false".to_owned()))
+        );
+        let value = json!({"results":[
+            {"id":1,"title":"General","adult":false},
+            {"id":2,"title":"Adult","adult":true}
+        ]});
+        let titles = |adult| {
+            decode_page(Uuid::nil(), "adult", &value, false, adult)
+                .unwrap()
+                .items
+                .into_iter()
+                .map(|item| item.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(AdultTitles::Exclude), ["General"]);
+        assert_eq!(titles(AdultTitles::Only), ["Adult"]);
+        assert_eq!(titles(AdultTitles::Include), ["General", "Adult"]);
     }
 
     #[test]

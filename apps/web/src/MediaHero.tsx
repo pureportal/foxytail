@@ -9,11 +9,13 @@ export function MediaHero({
   api,
   artwork,
   square = false,
+  fallback,
   children,
 }: {
   api: Api;
   artwork?: ArtworkRef | null;
   square?: boolean;
+  fallback?: ReactNode;
   children: ReactNode;
 }) {
   const { theme } = useTheme();
@@ -26,9 +28,9 @@ export function MediaHero({
         </div>
       )}
       <div className="entity-hero">
-        {artwork && (
+        {(artwork || fallback) && (
           <div className="entity-artwork">
-            <ArtworkImage api={api} artwork={artwork} square={square} />
+            {artwork ? <ArtworkImage api={api} artwork={artwork} square={square} /> : fallback}
           </div>
         )}
         <div className="entity-copy">{children}</div>

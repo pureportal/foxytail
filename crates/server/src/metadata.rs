@@ -161,6 +161,9 @@ async fn save(
     if kind == "movie" {
         crate::movies::index::sync(tx, id).await?;
     }
+    if crate::books::is_book_kind(&kind) {
+        crate::books::index::sync(tx, id).await?;
+    }
     if matches!(kind.as_str(), "movie" | "series" | "anime") {
         crate::jobs::enqueue_in(
             tx,

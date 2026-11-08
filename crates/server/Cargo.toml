@@ -14,6 +14,7 @@ chacha20poly1305 = "0.10"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
+encoding_rs = "0.8"
 futures-util = "0.3"
 foxytail-discovery = { path = "../discovery" }
 hex = "0.4"
@@ -40,6 +41,7 @@ url = { version = "2", features = ["serde"] }
 utoipa = { version = "6.0.0", features = ["uuid", "chrono", "url"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 walkdir = "2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import type { Api } from "@foxytail/sdk";
-import type { Movie, TelevisionSeries } from "@foxytail/contracts";
+import type { Book, Movie, TelevisionSeries } from "@foxytail/contracts";
 import { ArtworkImage } from "./ArtworkImage";
 import { Icon, type IconName } from "./Icon";
 import type { Screen } from "./routes";
@@ -14,6 +14,7 @@ const destinations: [Screen, IconName][] = [
   ["Series", "series"],
   ["Discover", "discover"],
   ["Music", "music"],
+  ["Books", "book"],
   ["Collections", "collections"],
   ["Requests", "requests"],
   ["Downloads", "download"],
@@ -22,7 +23,7 @@ const destinations: [Screen, IconName][] = [
 
 export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
-type Results = { query: string; movies: Movie[]; series: TelevisionSeries[] };
+type Results = { query: string; movies: Movie[]; series: TelevisionSeries[]; books: Book[] };
 
 export function CommandPalette({
   api,
@@ -40,10 +41,30 @@ export function CommandPalette({
   onNavigate: (screen: Screen, detail?: string) => void;
 }) {
   const [search, setSearch] = useState("");
-  const [results, setResults] = useState<Results>({ query: "", movies: [], series: [] });
+  const [results, setResults] = useState<Results>({
+    query: "",
+    movies: [],
+    series: [],
+    books: [],
+  });
   const query = search.trim();
+  const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
     if (!open) setSearch("");
+  }, [open]);
+  useLayoutEffect(() => {
+    if (open) {
+      returnFocus.current = document.activeElement;
+      return;
+    }
+    const target = returnFocus.current;
+    returnFocus.current = null;
+    if (!(target instanceof HTMLElement)) return;
+    const frame = requestAnimationFrame(() => {
+      if (target.isConnected && document.activeElement === document.body)
+        target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [open]);
   useEffect(() => {
     if (query.length < 2) return;
@@ -53,12 +74,14 @@ export function CommandPalette({
       void Promise.all([
         api.request<{ items: Movie[] }>(`/api/v1/movies?${parameters}`),
         api.request<{ items: TelevisionSeries[] }>(`/api/v1/television/series?${parameters}`),
+        api.request<{ items: Book[] }>(`/api/v1/books?${parameters}`),
       ])
-        .then(([movies, series]) => {
-          if (current) setResults({ query, movies: movies.items, series: series.items });
+        .then(([movies, series, books]) => {
+          if (current)
+            setResults({ query, movies: movies.items, series: series.items, books: books.items });
         })
         .catch(() => {
-          if (current) setResults({ query, movies: [], series: [] });
+          if (current) setResults({ query, movies: [], series: [], books: [] });
         });
     }, 160);
     return () => {
@@ -72,7 +95,7 @@ export function CommandPalette({
   };
   const advanced = localStorage.getItem("foxytail.settings.advanced") === "true";
   const titles = results.query === query && query.length >= 2 ? results : null;
-  const title = (kind: "Movies" | "Series", entry: Movie | TelevisionSeries) => (
+  const title = (kind: "Movies" | "Series" | "Books", entry: Movie | TelevisionSeries | Book) => (
     <Command.Item
       key={`${kind}:${entry.id}`}
       value={`${kind}:${entry.id}:${entry.title}`}
@@ -83,13 +106,20 @@ export function CommandPalette({
         {entry.artwork ? (
           <ArtworkImage api={api} artwork={entry.artwork} />
         ) : (
-          <Icon name={kind === "Movies" ? "movies" : "series"} />
+          <Icon name={kind === "Movies" ? "movies" : kind === "Books" ? "book" : "series"} />
         )}
       </span>
       <span className="command-title">
         <span>{entry.title}</span>
         <small>
-          {[kind === "Movies" ? "Movie" : "Series", "year" in entry ? entry.year : null]
+          {[
+            kind === "Books" && "authors" in entry
+              ? (entry.authors[0] ?? "Book")
+              : kind === "Movies"
+                ? "Movie"
+                : "Series",
+            "year" in entry ? entry.year : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </small>
@@ -124,6 +154,11 @@ export function CommandPalette({
         {titles && titles.series.length > 0 && (
           <Command.Group heading="Series">
             {titles.series.map((show) => title("Series", show))}
+          </Command.Group>
+        )}
+        {titles && titles.books.length > 0 && (
+          <Command.Group heading="Books">
+            {titles.books.map((book) => title("Books", book))}
           </Command.Group>
         )}
         <Command.Group heading="Go to">

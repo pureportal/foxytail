@@ -8,7 +8,9 @@ use sqlx::PgConnection;
 use std::{collections::HashMap, path::Path};
 use uuid::Uuid;
 
-pub const KINDS: [&str; 5] = ["movie", "series", "anime", "music", "adult"];
+pub const KINDS: [&str; 9] = [
+    "movie", "series", "anime", "music", "adult", "book", "children", "comic", "manga",
+];
 
 #[derive(Clone, sqlx::FromRow)]
 pub struct Folder {

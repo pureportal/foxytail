@@ -14,7 +14,7 @@ pub(crate) struct TitleIdentity {
     pub imdb: Option<String>,
 }
 
-fn clean(value: &str) -> String {
+pub(super) fn clean(value: &str) -> String {
     let mut output = String::with_capacity(value.len());
     let mut characters = value.chars().peekable();
     while let Some(character) = characters.next() {

@@ -94,18 +94,29 @@ export function auth_accounts(
   );
 }
 
-export function auth_activate_profile(
+export function auth_approve_settings(
   api: Api,
-  parameters: operations["auth_activate_profile"]["parameters"]["path"],
+  body: NonNullable<
+    operations["auth_approve_settings"]["requestBody"]
+  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["auth_activate_profile"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profiles/{id}/activate".replace(
+): Promise<operations["auth_approve_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/approve";
+  return api.request<
+    operations["auth_approve_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function auth_clear_account_pin(
+  api: Api,
+  parameters: operations["auth_clear_account_pin"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}/pin".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<
-    operations["auth_activate_profile"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", undefined, options);
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function auth_create_account(
@@ -121,21 +132,13 @@ export function auth_create_account(
   >(route, "POST", body, options);
 }
 
-export function auth_create_profile(
-  api: Api,
-  body: NonNullable<
-    operations["auth_create_profile"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_create_profile"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profiles";
-  return api.request<
-    operations["auth_create_profile"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
 export function auth_lock(api: Api, options?: RequestOptions): Promise<void> {
   const route = "/api/v1/protected/lock";
+  return api.request<void>(route, "POST", undefined, options);
+}
+
+export function auth_lock_session(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/auth/session/lock";
   return api.request<void>(route, "POST", undefined, options);
 }
 
@@ -171,19 +174,6 @@ export function auth_me(
   );
 }
 
-export function auth_profiles(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auth_profiles"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profiles";
-  return api.request<operations["auth_profiles"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
 export function auth_reset_account_password(
   api: Api,
   parameters: operations["auth_reset_account_password"]["parameters"]["path"],
@@ -197,6 +187,19 @@ export function auth_reset_account_password(
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "PUT", body, options);
+}
+
+export function auth_resume_session(
+  api: Api,
+  body: NonNullable<
+    operations["auth_resume_session"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["auth_resume_session"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/session/resume";
+  return api.request<
+    operations["auth_resume_session"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
 }
 
 export function auth_set_pin(
@@ -218,6 +221,166 @@ export function auth_unlock(
     route,
     "POST",
     body,
+    options,
+  );
+}
+
+export function auth_update_account(
+  api: Api,
+  parameters: operations["auth_update_account"]["parameters"]["path"],
+  body: NonNullable<
+    operations["auth_update_account"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PATCH", body, options);
+}
+
+export function auth_update_me(
+  api: Api,
+  body: NonNullable<operations["auth_update_me"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["auth_update_me"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/me";
+  return api.request<operations["auth_update_me"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PATCH",
+    body,
+    options,
+  );
+}
+
+export function books_clear_progress(
+  api: Api,
+  parameters: operations["books_clear_progress"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/books/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function books_detail(
+  api: Api,
+  parameters: operations["books_detail"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["books_detail"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["books_detail"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function books_discover(
+  api: Api,
+  query: operations["books_discover"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["books_discover"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/discover";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["books_discover"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function books_facets(
+  api: Api,
+  query?: operations["books_facets"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["books_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/facets";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["books_facets"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function books_list(
+  api: Api,
+  query?: operations["books_list"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["books_list"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["books_list"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function books_save_progress(
+  api: Api,
+  parameters: operations["books_save_progress"]["parameters"]["path"],
+  body: NonNullable<
+    operations["books_save_progress"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["books_save_progress"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["books_save_progress"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function books_series(
+  api: Api,
+  query?: operations["books_series"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["books_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/series";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["books_series"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function books_text(
+  api: Api,
+  parameters: operations["books_text"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["books_text"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/files/{file}/text"
+    .replace("{id}", encodeURIComponent(String(parameters["id"])))
+    .replace("{file}", encodeURIComponent(String(parameters["file"])));
+  return api.request<operations["books_text"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
     options,
   );
 }
@@ -1669,6 +1832,55 @@ export function native_downloader_update(
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "PUT", body, options);
+}
+
+export function offline_complete(
+  api: Api,
+  parameters: operations["offline_complete"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/offline/downloads/{id}/complete".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "POST", undefined, options);
+}
+
+export function offline_prepare(
+  api: Api,
+  body: NonNullable<operations["offline_prepare"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["offline_prepare"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/offline/downloads";
+  return api.request<
+    operations["offline_prepare"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function offline_remove(
+  api: Api,
+  parameters: operations["offline_remove"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/offline/downloads/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function offline_sync(
+  api: Api,
+  body: NonNullable<operations["offline_sync"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["offline_sync"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/offline/sync";
+  return api.request<operations["offline_sync"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
 }
 
 export function openapi(

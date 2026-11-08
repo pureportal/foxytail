@@ -30,6 +30,11 @@ pub(super) async fn render(state: &AppState, source: &Source) -> Result<Rendered
         image(state, bytes).await?
     } else if let Input::Embedded { path, stream } = &source.input {
         execute(state, DecodeInput::Embedded(path, *stream), 512).await?
+    } else if let Input::Book { format } = &source.input {
+        let bytes = crate::books::inspect::cover(state, &source.path, format)
+            .await?
+            .context("Book cover unavailable")?;
+        image(state, bytes).await?
     } else {
         anyhow::bail!("Artwork input unavailable")
     };

@@ -1,0 +1,50 @@
+use super::Coverage;
+use crate::{error::ApiResult, metadata::providers::Patch};
+
+pub(super) async fn discover(
+    connection: &mut sqlx::PgConnection,
+    kind: &str,
+    source: &Patch,
+) -> ApiResult<Option<Coverage>> {
+    let Some(title) = source.fields["title"].as_str() else {
+        return Ok(None);
+    };
+    let author = source.fields["author"].as_str();
+    let series = matches!(kind, "comic" | "manga");
+    let kinds = if series {
+        ["comic", "manga"]
+    } else {
+        ["book", "children"]
+    };
+    let found: Vec<(uuid::Uuid, Option<f64>)> = sqlx::query_as(r#"
+        SELECT b.item_id,b.volume FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
+        WHERE i.kind=ANY($1) AND l.available AND NOT l.protected
+          AND (CASE WHEN $4 THEN lower(coalesce(b.series,b.title))=lower($2) ELSE lower(b.title)=lower($2) END)
+          AND ($3::text IS NULL OR cardinality(b.authors)=0 OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($3)))
+          AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)
+        ORDER BY b.volume NULLS LAST,b.item_id LIMIT 1000 FOR SHARE OF l
+    "#)
+    .bind(&kinds[..])
+    .bind(title)
+    .bind(author)
+    .bind(series)
+    .fetch_all(connection)
+    .await?;
+    let volumes: std::collections::HashSet<u64> = found
+        .iter()
+        .filter_map(|(_, volume)| {
+            volume
+                .filter(|volume| volume.fract() == 0.0)
+                .map(|volume| volume as u64)
+        })
+        .collect();
+    let complete = match source.fields["volume_count"].as_u64().filter(|_| series) {
+        Some(count) => (1..=count).all(|volume| volumes.contains(&volume)),
+        None => !found.is_empty(),
+    };
+    Ok(Some(Coverage {
+        complete,
+        items: found.into_iter().map(|(item, _)| item).collect(),
+        episodes: Vec::new(),
+    }))
+}

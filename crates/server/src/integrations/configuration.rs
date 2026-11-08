@@ -42,7 +42,7 @@ pub async fn create(
 ) -> ApiResult<Json<crate::api::models::Id>> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     validate(
         &input.kind,
         &input.name,
@@ -104,7 +104,7 @@ pub async fn update(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let (kind, stored_secret, mut options): (String, String, Value) =
         sqlx::query_as("SELECT kind,encrypted_secret,options FROM integrations WHERE id=$1")
             .bind(id)
@@ -173,7 +173,14 @@ async fn validate(
         || base_url.len() > 2048
         || !matches!(
             kind,
-            "foxytail" | "sabnzbd" | "tmdb" | "omdb" | "musicbrainz" | "anilist" | "newznab"
+            "foxytail"
+                | "sabnzbd"
+                | "tmdb"
+                | "omdb"
+                | "musicbrainz"
+                | "anilist"
+                | "openlibrary"
+                | "newznab"
         )
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
@@ -275,7 +282,7 @@ pub async fn set_enabled(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let mut tx = state.db.begin().await?;
     let kind: String =
         sqlx::query_scalar("UPDATE integrations SET enabled=$2 WHERE id=$1 RETURNING kind")
@@ -301,7 +308,7 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let in_use = |error: sqlx::Error| match &error {
         sqlx::Error::Database(database) if database.is_foreign_key_violation() => {
             ApiError(StatusCode::CONFLICT, "integration_in_use")

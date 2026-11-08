@@ -59,9 +59,15 @@ pub fn manifests() -> Vec<Manifest> {
         ),
         (
             "anilist",
-            vec!["media"],
+            vec!["media", "manga"],
             "https://docs.anilist.co/guide/terms-of-use",
             "AniList",
+        ),
+        (
+            "openlibrary",
+            vec!["work"],
+            "https://openlibrary.org/developers/licensing",
+            "Open Library",
         ),
     ]
     .into_iter()
@@ -73,7 +79,8 @@ pub fn manifests() -> Vec<Manifest> {
         artwork: true,
         artwork_entities: match provider {
             "tmdb" => vec!["movie".into(), "tv".into()],
-            "anilist" => vec!["media".into()],
+            "anilist" => vec!["media".into(), "manga".into()],
+            "openlibrary" => vec!["work".into()],
             _ => vec!["release".into(), "release-group".into()],
         },
         episode_orders: false,
@@ -124,7 +131,18 @@ impl Reference {
             "Unsupported entity"
         );
         validate_locale(&self.locale)?;
-        if provider == "musicbrainz" {
+        if provider == "openlibrary" {
+            ensure!(
+                self.id.len() <= 14
+                    && self.id.starts_with("OL")
+                    && self.id.ends_with('W')
+                    && self.id.len() > 3
+                    && self.id[2..self.id.len() - 1]
+                        .bytes()
+                        .all(|b| b.is_ascii_digit()),
+                "Invalid identity"
+            );
+        } else if provider == "musicbrainz" {
             let id = Uuid::parse_str(&self.id)?;
             ensure!(
                 id.to_string() == self.id && !id.is_nil(),
@@ -150,6 +168,12 @@ impl Reference {
                 | ("tmdb", "tv", "series" | "anime")
                 | ("musicbrainz", "recording", "music")
                 | ("anilist", "media", "anime")
+                | ("anilist", "manga", "manga" | "comic")
+                | (
+                    "openlibrary",
+                    "work",
+                    "book" | "children" | "comic" | "manga"
+                )
         )
     }
 }
@@ -219,18 +243,74 @@ fn insert(fields: &mut Map<String, Value>, field: &str, value: &Value, max: usiz
     Ok(())
 }
 
-pub fn decode(provider: &str, reference: &Reference, response: Value) -> Result<Patch> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentScope {
+    General,
+    Protected,
+}
+
+pub(crate) const ANILIST_COVERS: &str =
+    "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/";
+
+fn anilist_authors(value: &Value) -> Result<Vec<String>> {
+    let mut authors = Vec::new();
+    for edge in value["staff"]["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(20)
+    {
+        let role = edge["role"]
+            .as_str()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !(role.starts_with("story") || role.starts_with("original creator")) {
+            continue;
+        }
+        if let Some(name) = text(&edge["node"]["name"]["full"], 300)?
+            && !authors.contains(&name)
+        {
+            authors.push(name);
+        }
+    }
+    Ok(authors)
+}
+
+pub fn adult(provider: &str, response: &Value) -> bool {
+    provider == "tmdb" && response["adult"] == true
+}
+
+pub fn decode(
+    provider: &str,
+    reference: &Reference,
+    response: Value,
+    scope: ContentScope,
+) -> Result<Patch> {
     reference.validate(provider)?;
     let mut fields = Map::new();
     let value = if provider == "anilist" {
         ensure!(response.get("errors").is_none(), "Provider errors");
         response["data"]["Media"].clone()
+    } else if provider == "openlibrary" {
+        response["docs"]
+            .as_array()
+            .and_then(|docs| {
+                docs.iter()
+                    .find(|doc| doc["key"] == format!("/works/{}", reference.id))
+            })
+            .cloned()
+            .unwrap_or(Value::Null)
     } else {
         response
     };
     ensure!(value.is_object(), "Invalid provider response");
     let response_id = if provider == "musicbrainz" {
         value["id"].as_str().map(str::to_owned)
+    } else if provider == "openlibrary" {
+        value["key"]
+            .as_str()
+            .and_then(|key| key.strip_prefix("/works/"))
+            .map(str::to_owned)
     } else {
         value["id"].as_i64().map(|id| id.to_string())
     };
@@ -241,7 +321,11 @@ pub fn decode(provider: &str, reference: &Reference, response: Value) -> Result<
     let mut ids = json!({format!("{provider}:{}", reference.entity):{"entity":reference.entity,"id":reference.id}});
     match provider {
         "tmdb" => {
-            ensure!(value["adult"] == false, "Restricted provider result");
+            ensure!(
+                value["adult"] == false
+                    || scope == ContentScope::Protected && value["adult"] == true,
+                "Restricted provider result"
+            );
             let tv = reference.entity == "tv";
             insert(
                 &mut fields,
@@ -421,6 +505,121 @@ pub fn decode(provider: &str, reference: &Reference, response: Value) -> Result<
                 1000,
             )?;
         }
+        "anilist" if reference.entity == "manga" => {
+            ensure!(
+                value["isAdult"] == false && value["type"] == "MANGA",
+                "Restricted provider result"
+            );
+            let title = [
+                &value["title"]["english"],
+                &value["title"]["romaji"],
+                &value["title"]["native"],
+            ]
+            .into_iter()
+            .find(|v| v.as_str().is_some_and(|s| !s.trim().is_empty()))
+            .ok_or_else(|| anyhow::anyhow!("Missing title"))?;
+            insert(&mut fields, "title", title, 300)?;
+            insert(
+                &mut fields,
+                "original_title",
+                &value["title"]["native"],
+                300,
+            )?;
+            if let Some(overview) = text(&value["description"], 16000)? {
+                fields.insert(
+                    "overview".into(),
+                    json!(crate::books::inspect::clean(&overview)),
+                );
+            }
+            if let Some(volumes) = value["volumes"].as_u64() {
+                ensure!((1..=10000).contains(&volumes), "Invalid volume count");
+                fields.insert("volume_count".into(), json!(volumes));
+            }
+            if let Some(year) = value["startDate"]["year"].as_u64() {
+                ensure!((1..=9999).contains(&year), "Invalid year");
+                fields.insert("year".into(), json!(year));
+            }
+            let authors = anilist_authors(&value)?;
+            if let Some(author) = authors.first() {
+                fields.insert("author".into(), json!(author));
+                fields.insert("authors".into(), json!(authors));
+            }
+            if let Some(file) = text(&value["coverImage"]["extraLarge"], 500)?
+                .as_deref()
+                .and_then(|url| url.strip_prefix(ANILIST_COVERS))
+                .map(|name| format!("anilist-{name}"))
+                .filter(|file| crate::metadata::discover::valid_image_file(file))
+            {
+                fields.insert("poster_file".into(), json!(file));
+            }
+        }
+        "openlibrary" => {
+            let title =
+                text(&value["title"], 300)?.ok_or_else(|| anyhow::anyhow!("Missing title"))?;
+            fields.insert("title".into(), json!(title));
+            insert(&mut fields, "subtitle", &value["subtitle"], 300)?;
+            let authors = value["author_name"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .take(10)
+                .map(|name| text(name, 300))
+                .collect::<Result<Vec<_>>>()?
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>();
+            if let Some(author) = authors.first() {
+                fields.insert("author".into(), json!(author));
+                fields.insert("authors".into(), json!(authors));
+            }
+            if let Some(year) = value["first_publish_year"].as_u64() {
+                ensure!((1..=9999).contains(&year), "Invalid year");
+                fields.insert("year".into(), json!(year));
+            }
+            if let Some(cover) = value["cover_i"].as_i64().filter(|id| *id > 0) {
+                fields.insert(
+                    "poster_file".into(),
+                    json!(format!("openlibrary-{cover}.jpg")),
+                );
+            }
+            if let Some(pages) = value["number_of_pages_median"]
+                .as_u64()
+                .filter(|pages| (1..=100000).contains(pages))
+            {
+                fields.insert("pages".into(), json!(pages));
+            }
+            if let Some(sentence) = value["first_sentence"]
+                .as_array()
+                .and_then(|sentences| sentences.first())
+            {
+                insert(&mut fields, "overview", sentence, 2000)?;
+            }
+            if let Some(isbn) = value["isbn"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .find(|isbn| isbn.len() == 13 && isbn.bytes().all(|b| b.is_ascii_digit()))
+            {
+                fields.insert("isbn".into(), json!(isbn));
+                ids["isbn:book"] = json!({"entity":"book","id":isbn});
+            }
+            if let Some(subjects) = value["subject"].as_array() {
+                let genres = subjects
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter(|subject| {
+                        subject.len() <= 60
+                            && !subject.contains(':')
+                            && !subject.chars().any(char::is_control)
+                    })
+                    .take(8)
+                    .collect::<Vec<_>>();
+                if !genres.is_empty() {
+                    fields.insert("genres".into(), json!(genres));
+                }
+            }
+        }
         "anilist" => {
             ensure!(
                 value["isAdult"] == false && value["type"] == "ANIME",
@@ -495,17 +694,34 @@ mod tests {
             id: "42".into(),
             locale: "en-US".into(),
         };
-        let patch = decode("tmdb", &reference, json!({"id":42,"adult":false,"title":"Movie","release_date":"2026-01-01","genres":[{"name":"Drama"}],"external_ids":{"imdb_id":"tt123"}})).unwrap();
+        let patch = decode("tmdb", &reference, json!({"id":42,"adult":false,"title":"Movie","release_date":"2026-01-01","genres":[{"name":"Drama"}],"external_ids":{"imdb_id":"tt123"}}), ContentScope::General).unwrap();
         assert_eq!(patch.fields["year"], 2026);
         assert_eq!(patch.external_ids["tmdb:movie"]["id"], "42");
-        assert!(decode("tmdb", &reference, json!({"id":43,"title":"Wrong"})).is_err());
         assert!(
             decode(
                 "tmdb",
                 &reference,
-                json!({"id":42,"adult":true,"title":"Restricted"})
+                json!({"id":43,"title":"Wrong"}),
+                ContentScope::General
             )
             .is_err()
+        );
+        assert!(
+            decode(
+                "tmdb",
+                &reference,
+                json!({"id":42,"adult":true,"title":"Restricted"}),
+                ContentScope::General
+            )
+            .is_err()
+        );
+        let restricted = json!({"id":42,"adult":true,"title":"Restricted"});
+        assert!(adult("tmdb", &restricted));
+        assert_eq!(
+            decode("tmdb", &reference, restricted, ContentScope::Protected)
+                .unwrap()
+                .fields["title"],
+            "Restricted"
         );
         for id in ["../42", "042", "0", "42?key=secret"] {
             assert!(
@@ -526,15 +742,69 @@ mod tests {
             id: Uuid::new_v4().to_string(),
             locale: "en".into(),
         };
-        let patch = decode("musicbrainz", &reference, json!({"id":reference.id,"title":"Song","artist-credit":[{"name":"Artist A","joinphrase":" & "},{"name":"Artist B"}],"genres":[{"name":"jazz"}]})).unwrap();
+        let patch = decode("musicbrainz", &reference, json!({"id":reference.id,"title":"Song","artist-credit":[{"name":"Artist A","joinphrase":" & "},{"name":"Artist B"}],"genres":[{"name":"jazz"}]}), ContentScope::General).unwrap();
         assert_eq!(patch.fields["artist"], "Artist A & Artist B");
         let anime = Reference {
             entity: "media".into(),
             id: "1".into(),
             locale: "ja".into(),
         };
-        assert!(decode("anilist", &anime, json!({"data":{"Media":{"id":1,"type":"ANIME","isAdult":false,"title":{"romaji":"Series"},"seasonYear":2020}}})).is_ok());
-        assert!(decode("anilist", &anime, json!({"data":{"Media":{"id":1,"type":"ANIME","isAdult":true,"title":{"romaji":"Series"}}}})).is_err());
+        assert!(decode("anilist", &anime, json!({"data":{"Media":{"id":1,"type":"ANIME","isAdult":false,"title":{"romaji":"Series"},"seasonYear":2020}}}), ContentScope::General).is_ok());
+        assert!(decode("anilist", &anime, json!({"data":{"Media":{"id":1,"type":"ANIME","isAdult":true,"title":{"romaji":"Series"}}}}), ContentScope::General).is_err());
         assert!(!reference.matches_item("musicbrainz", "adult"));
+    }
+
+    #[test]
+    fn book_works_and_manga_series_keep_authors_covers_and_volumes() {
+        let work = Reference {
+            entity: "work".into(),
+            id: "OL893415W".into(),
+            locale: "en".into(),
+        };
+        let patch = decode("openlibrary", &work, json!({"numFound":1,"docs":[{"key":"/works/OL893415W","title":"Dune","author_name":["Frank Herbert"],"first_publish_year":1965,"cover_i":11481354,"isbn":["0441172717","9780441172719"],"subject":["Science fiction","Fiction, science fiction, general","Dune (Imaginary place)"]}]}), ContentScope::General).unwrap();
+        assert_eq!(patch.fields["author"], "Frank Herbert");
+        assert_eq!(patch.fields["year"], 1965);
+        assert_eq!(patch.fields["poster_file"], "openlibrary-11481354.jpg");
+        assert_eq!(patch.fields["isbn"], "9780441172719");
+        assert_eq!(
+            patch.fields["genres"],
+            json!([
+                "Science fiction",
+                "Fiction, science fiction, general",
+                "Dune (Imaginary place)"
+            ])
+        );
+        assert!(
+            decode(
+                "openlibrary",
+                &work,
+                json!({"docs":[{"key":"/works/OL1W","title":"Other"}]}),
+                ContentScope::General
+            )
+            .is_err()
+        );
+        for id in ["OL893415M", "893415", "OLW", "OL12a4W"] {
+            assert!(
+                Reference {
+                    id: id.into(),
+                    ..work.clone()
+                }
+                .validate("openlibrary")
+                .is_err()
+            );
+        }
+        assert!(work.matches_item("openlibrary", "children"));
+        let manga = Reference {
+            entity: "manga".into(),
+            id: "30664".into(),
+            locale: "en".into(),
+        };
+        let patch = decode("anilist", &manga, json!({"data":{"Media":{"id":30664,"type":"MANGA","isAdult":false,"title":{"romaji":"AKIRA","native":"アキラ"},"description":"Neo-Tokyo<br>2019.","startDate":{"year":1982},"volumes":6,"coverImage":{"extraLarge":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30664-abc.jpg"},"staff":{"edges":[{"role":"Story & Art","node":{"name":{"full":"Katsuhiro Otomo"}}},{"role":"Translator (English)","node":{"name":{"full":"Someone Else"}}}]}}}}), ContentScope::General).unwrap();
+        assert_eq!(patch.fields["title"], "AKIRA");
+        assert_eq!(patch.fields["overview"], "Neo-Tokyo 2019.");
+        assert_eq!(patch.fields["volume_count"], 6);
+        assert_eq!(patch.fields["authors"], json!(["Katsuhiro Otomo"]));
+        assert_eq!(patch.fields["poster_file"], "anilist-bx30664-abc.jpg");
+        assert!(decode("anilist", &manga, json!({"data":{"Media":{"id":30664,"type":"ANIME","isAdult":false,"title":{"romaji":"AKIRA"}}}}), ContentScope::General).is_err());
     }
 }

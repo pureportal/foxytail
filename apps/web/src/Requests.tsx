@@ -34,6 +34,10 @@ const kindLabels: Record<string, string> = {
   series: "Series",
   anime: "Anime",
   music: "Music",
+  book: "Books",
+  children: "Children's books",
+  comic: "Comics",
+  manga: "Manga",
   adult: "Protected",
 };
 function RequestProgressView({ request }: { request: MediaRequest }) {

@@ -1,7 +1,17 @@
 import type { Library, LibraryFolder } from "@foxytail/contracts";
 import { formatBytes } from "./request-progress.ts";
 
-export const libraryKinds = ["movie", "series", "anime", "music", "adult"] as const;
+export const libraryKinds = [
+  "movie",
+  "series",
+  "anime",
+  "music",
+  "book",
+  "children",
+  "comic",
+  "manga",
+  "adult",
+] as const;
 export type LibraryKind = (typeof libraryKinds)[number];
 
 export const libraryKindLabels: Record<LibraryKind, string> = {
@@ -9,6 +19,10 @@ export const libraryKindLabels: Record<LibraryKind, string> = {
   series: "TV shows",
   anime: "Anime",
   music: "Music",
+  book: "Books",
+  children: "Children's books",
+  comic: "Comics",
+  manga: "Manga",
   adult: "Adult",
 };
 

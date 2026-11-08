@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+mod book;
 mod file;
 
 struct LibraryScan<'a> {
@@ -26,7 +27,8 @@ struct DiscoveredFiles {
     complete: bool,
 }
 
-fn discover_files(root: String) -> DiscoveredFiles {
+fn discover_files(root: String, kind: &str) -> DiscoveredFiles {
+    let reading = crate::books::is_book_kind(kind);
     let mut discovered = DiscoveredFiles {
         paths: Vec::new(),
         subtitles: Vec::new(),
@@ -55,14 +57,19 @@ fn discover_files(root: String) -> DiscoveredFiles {
                 continue;
             }
         };
-        if entry.file_type().is_file() && crate::media::supported_file(entry.path()) {
-            discovered.paths.push(entry.into_path());
-        } else if entry.file_type().is_file()
-            && crate::media::subtitles::codec(entry.path()).is_some()
-        {
-            discovered.subtitles.push(entry.into_path());
-        } else if entry.file_type().is_file() && crate::artwork::source::supported(entry.path()) {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        if crate::artwork::source::supported(entry.path()) {
             discovered.images.push(entry.into_path());
+        } else if reading {
+            if crate::books::format(entry.path()).is_some() {
+                discovered.paths.push(entry.into_path());
+            }
+        } else if crate::media::supported_file(entry.path()) {
+            discovered.paths.push(entry.into_path());
+        } else if crate::media::subtitles::codec(entry.path()).is_some() {
+            discovered.subtitles.push(entry.into_path());
         }
     }
     discovered
@@ -150,7 +157,8 @@ pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {
     let mut discoveries = Vec::with_capacity(folders.len());
     for folder in &folders {
         let root = folder.path.clone();
-        discoveries.push(tokio::task::spawn_blocking(move || discover_files(root)).await?);
+        let kind = folder.kind.clone();
+        discoveries.push(tokio::task::spawn_blocking(move || discover_files(root, &kind)).await?);
     }
     let complete = discoveries.iter().all(|discovered| discovered.complete);
     let images = crate::artwork::source::Images::new(
@@ -184,7 +192,11 @@ pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {
             indexed_subtitles: &indexed_subtitles,
             imported_checksums: &imported_checksums,
         };
-        failed += scan_folder(&scan, discovered, &mut seen).await;
+        failed += if crate::books::is_book_kind(&folder.kind) {
+            book::scan(&scan, discovered.paths, &mut seen).await
+        } else {
+            scan_folder(&scan, discovered, &mut seen).await
+        };
     }
     if complete && failed == 0 {
         crate::catalog::availability::reconcile(state, availability, &seen).await?;

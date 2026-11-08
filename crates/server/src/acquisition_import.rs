@@ -1,4 +1,5 @@
 mod album;
+mod book;
 mod claims;
 mod destination;
 mod episode_identity;
@@ -280,6 +281,18 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
             .await?;
     }
     let root = jobs::safe_path(Path::new(&destination.path), Path::new(&destination.path)).await?;
+    if crate::books::is_book_kind(&kind) {
+        return book::import(
+            state,
+            id,
+            &acquisition,
+            &source,
+            source_root,
+            &root,
+            inspect_only,
+        )
+        .await;
+    }
     let selected_release = selected_release(state, id).await?;
     let verified_release = selected_release.as_ref().filter(|release| release.verified);
     let inspected = files::media_files(

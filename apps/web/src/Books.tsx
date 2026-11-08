@@ -1,0 +1,507 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Api } from "@foxytail/sdk";
+import type { BookCategory, BookSeries, Identity } from "@foxytail/contracts";
+import {
+  Books as Model,
+  activeBookFilterCount,
+  bookCategoryLabels,
+  bookSortLabels,
+  defaultBookFilters,
+  languageName,
+  readingStatusLabels,
+  type BookFilters,
+} from "@foxytail/features";
+import { ManageLibrariesButton } from "./CategoryTabs";
+import { MediaPoster } from "./MediaPoster";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { InfiniteScroll } from "./InfiniteScroll";
+import { TabIndicator } from "./TabIndicator";
+import { FilterSelect, TitleFilters } from "./TitleFilters";
+import { MultiValueFilter } from "./MultiValueFilter";
+import { Spinner } from "./Spinner";
+import { useCatalogFocus } from "./useCatalogFocus";
+import { BookCover } from "./books/BookCover";
+import { BookCard } from "./books/BookCard";
+import { BookDetail } from "./books/BookDetail";
+import { BookDiscover } from "./books/BookDiscover";
+import { Icon } from "./Icon";
+import { ReadingShelf } from "./books/ReadingShelf";
+import { bookFilters, bookSearch, readerFile, searchQuery } from "./routes";
+import "./books/books.css";
+
+const Reader = lazy(() => import("./reader/Reader").then(({ Reader }) => ({ default: Reader })));
+
+const bookKinds = ["book", "children", "comic", "manga"] as const;
+
+type BookRoute = { detail: string | null; search: string };
+
+function SeriesCard({
+  api,
+  series,
+  disabled,
+  onOpen,
+}: {
+  api: Api;
+  series: BookSeries;
+  disabled: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <MediaPoster
+      api={api}
+      id={series.first_id}
+      title={series.name}
+      artwork={series.artwork}
+      icon="book"
+      fallback={<BookCover title={series.name} authors={series.authors} />}
+      watched={series.finished === series.volumes}
+      progress={series.finished > 0 ? series.finished / series.volumes : undefined}
+      disabled={disabled}
+      onOpen={onOpen}
+    >
+      <span>
+        {series.volumes === 1 ? "1 volume" : `${series.volumes} volumes`}
+        {series.finished > 0 && series.finished < series.volumes
+          ? ` · ${series.finished} read`
+          : ""}
+      </span>
+    </MediaPoster>
+  );
+}
+
+export function Books({
+  api,
+  identity,
+  run,
+  route,
+  onRoute,
+  onBack,
+  manage,
+}: {
+  api: Api;
+  identity: Identity;
+  run: (work: () => Promise<void>) => Promise<void>;
+  route: BookRoute;
+  onRoute: (route: BookRoute, replace?: boolean) => void;
+  onBack: () => void;
+  manage: (page: string) => void;
+}) {
+  const admin = identity.admin;
+  const discovering = route.detail === "discover";
+  const model = useMemo(() => new Model(api), [api]);
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const focus = useCatalogFocus(state.selected?.book.id);
+  const routeQuery = searchQuery(route.search);
+  const filters = useMemo(() => bookFilters(route.search), [route.search]);
+  const reading = readerFile(route.search);
+  const listKey = bookSearch(routeQuery, filters);
+  const [query, setQuery] = useState(routeQuery);
+  const loaded = useRef<string | null>(null);
+  const disabled = state.loading || state.busy;
+  useEffect(() => () => model.clear(), [model]);
+  useEffect(() => {
+    void run(() => model.loadFacets(filters.category, filters.library));
+  }, [model, run, filters.category, filters.library]);
+  useEffect(() => {
+    if (!route.detail) void run(() => model.loadReading(filters.category));
+  }, [model, run, filters.category, route.detail]);
+  useEffect(() => {
+    let disposed = false;
+    const detail = discovering ? null : route.detail;
+    if (discovering) return;
+    const reload = loaded.current !== listKey;
+    if (!detail) {
+      if (model.getSnapshot().selected) model.close();
+      if (!reload) return;
+    } else if (model.getSnapshot().selected?.book.id === detail) return;
+    void run(async () => {
+      if (!detail) {
+        await model.refresh(routeQuery, filters);
+        if (!disposed) loaded.current = listKey;
+        return;
+      }
+      try {
+        await model.select(detail);
+      } catch (error) {
+        if (!disposed) onRoute({ detail: null, search: route.search }, true);
+        throw error;
+      }
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [model, run, listKey, route.detail]);
+  useEffect(() => {
+    setQuery((current) => (current.trim() === routeQuery ? current : routeQuery));
+  }, [routeQuery]);
+  useEffect(() => {
+    if (query.trim() === routeQuery) return;
+    const timer = setTimeout(
+      () => onRoute({ detail: null, search: bookSearch(query, filters) }, true),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [query, listKey]);
+  const selectedTitle = state.selected?.book.title;
+  useEffect(() => {
+    if (!selectedTitle) return;
+    document.title = `${selectedTitle} · Foxytail`;
+    return () => {
+      document.title = "Books · Foxytail";
+    };
+  }, [selectedTitle]);
+  const applyFilters = (change: Partial<BookFilters>) =>
+    onRoute({ detail: null, search: bookSearch(query, { ...filters, ...change }) }, true);
+  const browse = (change: Partial<BookFilters>) => {
+    setQuery("");
+    onRoute({
+      detail: null,
+      search: bookSearch("", { ...defaultBookFilters, category: filters.category, ...change }),
+    });
+    window.scrollTo({ top: 0 });
+  };
+  const open = (book: string) => onRoute({ detail: book, search: listKey });
+  const openReader = (file: string) =>
+    onRoute({
+      detail: route.detail,
+      search: `${route.search ? `${route.search}&` : "?"}read=${encodeURIComponent(file)}`,
+    });
+  const closeReader = () => {
+    const params = new URLSearchParams(route.search);
+    params.delete("read");
+    const search = params.toString();
+    onRoute({ detail: route.detail, search: search ? `?${search}` : "" }, true);
+  };
+  const categories = state.facets.categories;
+  const filtered = Boolean(routeQuery) || activeBookFilterCount(filters) > 0;
+  const showSeries = filters.view === "series" && !filters.series;
+  const empty = showSeries ? state.series.length === 0 : state.books.length === 0;
+  const file = reading && state.selected?.files.find((entry) => entry.id === reading);
+  if (discovering)
+    return (
+      <section className="media-catalog books" aria-label="Find books">
+        <div className="detail-navigation">
+          <button className="media-back button-with-icon" onClick={onBack}>
+            <Icon name="back" />
+            Back to books
+          </button>
+        </div>
+        <div className="page-heading">
+          <h1>Find books</h1>
+        </div>
+        <BookDiscover
+          api={api}
+          identity={identity}
+          category={filters.category || "book"}
+          query={routeQuery}
+          onChange={(category, query) =>
+            onRoute(
+              {
+                detail: "discover",
+                search: bookSearch(query, { ...defaultBookFilters, category }),
+              },
+              true,
+            )
+          }
+          onOpenLibrary={(title) =>
+            onRoute({ detail: null, search: bookSearch(title, defaultBookFilters) })
+          }
+          onOpenSettings={() => manage("metadata")}
+        />
+      </section>
+    );
+  return (
+    <section className="media-catalog books" aria-label="Books" aria-busy={state.loading}>
+      {state.selected ? (
+        <>
+          <BookDetail
+            api={api}
+            detail={state.selected}
+            busy={disabled}
+            heading={focus.heading}
+            onBack={onBack}
+            onRead={openReader}
+            onOpen={open}
+            onBrowse={browse}
+            onFinished={(finished) =>
+              void run(() => model.markFinished(state.selected!.book, finished))
+            }
+          />
+          {file && (
+            <Suspense
+              fallback={
+                <div className="reader reader-loading">
+                  <Spinner label="Opening book" large />
+                </div>
+              }
+            >
+              <Reader
+                api={api}
+                book={state.selected.book}
+                file={file}
+                rightToLeft={state.selected.right_to_left}
+                onProgress={(progress) => model.updateProgress(state.selected!.book.id, progress)}
+                onClose={closeReader}
+              />
+            </Suspense>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="page-heading">
+            <h1>Books</h1>
+            {!identity.child && (
+              <div className="actions">
+                <button
+                  className="button-with-icon"
+                  onClick={() =>
+                    onRoute({
+                      detail: "discover",
+                      search: bookSearch("", {
+                        ...defaultBookFilters,
+                        category: filters.category,
+                      }),
+                    })
+                  }
+                >
+                  <Icon name="discover" />
+                  Find books
+                </button>
+                {admin && (
+                  <ManageLibrariesButton
+                    api={api}
+                    kinds={bookKinds}
+                    library={filters.library}
+                    management={{ admin, run, manage }}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+          {categories.length > 1 && (
+            <nav className="view-tabs category-tabs" aria-label="Book categories">
+              <TabIndicator />
+              <button
+                aria-current={filters.category ? undefined : "page"}
+                onClick={() => applyFilters({ category: "", author: "", series: "", genres: [] })}
+              >
+                All
+              </button>
+              {categories.map(({ category }) => (
+                <button
+                  key={category}
+                  aria-current={filters.category === category ? "page" : undefined}
+                  onClick={() =>
+                    applyFilters({
+                      category: category as BookCategory,
+                      author: "",
+                      series: "",
+                      genres: [],
+                    })
+                  }
+                >
+                  {bookCategoryLabels[category]}
+                </button>
+              ))}
+            </nav>
+          )}
+          {!filtered && state.reading.length > 0 && (
+            <ReadingShelf api={api} books={state.reading} onOpen={open} />
+          )}
+          <TitleFilters
+            label="Books"
+            searchLabel="Search books"
+            placeholder="Titles, authors or series"
+            query={query}
+            onQuery={setQuery}
+            onSearch={() => onRoute({ detail: null, search: bookSearch(query, filters) }, true)}
+            sort={
+              showSeries
+                ? undefined
+                : {
+                    value: filters.sort,
+                    options: bookSortLabels,
+                    onChange: (sort) => applyFilters({ sort: sort as BookFilters["sort"] }),
+                  }
+            }
+            active={activeBookFilterCount(filters)}
+            actions={
+              <div className="segmented" role="group" aria-label="Group by">
+                <button
+                  type="button"
+                  aria-pressed={!showSeries}
+                  onClick={() => applyFilters({ view: "titles", series: "" })}
+                >
+                  Titles
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showSeries}
+                  onClick={() => applyFilters({ view: "series", series: "" })}
+                >
+                  Series
+                </button>
+              </div>
+            }
+            selections={[
+              ...(filters.series
+                ? [
+                    {
+                      kind: "series",
+                      value: filters.series,
+                      icon: "book" as const,
+                      onRemove: () => applyFilters({ series: "" }),
+                    },
+                  ]
+                : []),
+              ...(filters.author
+                ? [
+                    {
+                      kind: "author",
+                      value: filters.author,
+                      icon: "user" as const,
+                      onRemove: () => applyFilters({ author: "" }),
+                    },
+                  ]
+                : []),
+              ...filters.genres.map((value) => ({
+                kind: "genre",
+                value,
+                icon: "tag" as const,
+                onRemove: () =>
+                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
+              })),
+            ]}
+            onClear={() =>
+              applyFilters({
+                ...defaultBookFilters,
+                category: filters.category,
+                library: filters.library,
+                sort: filters.sort,
+                view: filters.view,
+              })
+            }
+          >
+            {state.facets.authors.length > 0 && (
+              <FilterSelect
+                label="Author"
+                value={filters.author}
+                options={[
+                  ["", "Any author"],
+                  ...[
+                    ...new Set(
+                      [filters.author, ...state.facets.authors].filter((author) => author !== ""),
+                    ),
+                  ].map((author) => [author, author] as const),
+                ]}
+                onChange={(author) => applyFilters({ author })}
+              />
+            )}
+            {state.facets.genres.length > 0 && (
+              <MultiValueFilter
+                label="Genres"
+                values={filters.genres}
+                options={state.facets.genres}
+                onChange={(genres) => applyFilters({ genres })}
+              />
+            )}
+            {state.facets.languages.length > 1 && (
+              <FilterSelect
+                label="Language"
+                value={filters.language}
+                options={[
+                  ["", "Any language"],
+                  ...state.facets.languages.map(
+                    (language) => [language, languageName(language) || language] as const,
+                  ),
+                ]}
+                onChange={(language) => applyFilters({ language })}
+              />
+            )}
+            <FilterSelect
+              label="Status"
+              value={filters.status}
+              options={[["", "Any status"], ...Object.entries(readingStatusLabels)]}
+              onChange={(status) => applyFilters({ status: status as BookFilters["status"] })}
+            />
+          </TitleFilters>
+          {state.loading && (
+            <p role="status" className="sr-only">
+              Loading books
+            </p>
+          )}
+          {state.loading && empty ? (
+            <MediaGridSkeleton />
+          ) : showSeries ? (
+            <ul ref={focus.list} className="media-grid" aria-label="Series">
+              {state.series.map((series) => (
+                <SeriesCard
+                  key={series.name}
+                  api={api}
+                  series={series}
+                  disabled={state.busy}
+                  onOpen={() => applyFilters({ view: "titles", series: series.name })}
+                />
+              ))}
+            </ul>
+          ) : (
+            <ul ref={focus.list} className="media-grid" aria-label="Books">
+              {state.books.map((book) => (
+                <BookCard
+                  key={book.id}
+                  api={api}
+                  book={book}
+                  disabled={state.busy}
+                  onOpen={() => open(book.id)}
+                />
+              ))}
+            </ul>
+          )}
+          {!state.loading && empty && (
+            <div className="empty-state">
+              <h2>
+                {filtered ? "No matching books" : showSeries ? "No series yet" : "No books yet"}
+              </h2>
+              {filtered ? (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    onRoute(
+                      {
+                        detail: null,
+                        search: bookSearch("", {
+                          ...defaultBookFilters,
+                          category: filters.category,
+                          view: filters.view,
+                        }),
+                      },
+                      true,
+                    );
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : (
+                !showSeries && (
+                  <p>
+                    {admin
+                      ? "Add a folder of type Books, Comics or Manga to a library in Settings."
+                      : "Ask an administrator for library access."}
+                  </p>
+                )
+              )}
+            </div>
+          )}
+          {(state.cursor || state.seriesCursor) && (
+            <InfiniteScroll
+              cursor={state.cursor ?? state.seriesCursor!}
+              loading={disabled}
+              label="Loading more books"
+              onMore={() => void run(() => model.more())}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
