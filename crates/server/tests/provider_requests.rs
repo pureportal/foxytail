@@ -30,6 +30,8 @@ async fn typed_search_resolution_scope_deduplication_and_session_guards() {
         auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: username.into(),
                 password: "Provider requests password".into(),
                 adult: true,
@@ -117,7 +119,13 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         } else {
             json!({ "id":42,"adult":false,"name":title,"seasons":[{ "season_number":1} ]} )
         };
-        let patch = decode("tmdb", &reference, raw).unwrap();
+        let patch = decode(
+            "tmdb",
+            &reference,
+            raw,
+            media_server::metadata::providers::ContentScope::General,
+        )
+        .unwrap();
         sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,$2,$3,'en',$4,now()+interval '1 hour',$5)").bind(integration).bind(entity).bind(id).bind(json!(patch)).bind(&signature).execute(&state.db).await.unwrap();
     }
 

@@ -80,12 +80,12 @@ class ServerDiscoveryTest {
                 acquisitionControl("Use ${argument("serverUrl")}")
                 onElement(10000) { contentDescription == "Server URL" && textAsString() == argument("serverUrl") }
                 assertEquals("[]", ServerStore(context).list())
-                assertNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+                assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 File(context.filesDir, "discovery-selected").writeText("ready")
                 waitForHost("discovery-connect")
                 acquisitionControl("Connect", upward = true)
                 val code = requireNotNull(onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }.text)
-                assertNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+                assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 File(context.filesDir, "discovery-review.json").writeText(JSONObject().put("userCode", code).toString())
                 waitForHost("discovery-approved")
                 onElement(30000) { contentDescription == "Switch server" }
@@ -108,7 +108,7 @@ class ServerDiscoveryTest {
                 acquisitionControl("Connect", upward = true)
                 onElement(30000) { textAsString()?.contains("Server identity does not match the discovered server") == true }
                 assertEquals("[]", ServerStore(context).list())
-                assertNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+                assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
             }
         } catch (error: Throwable) { acquisitionDiagnostics("discovery-forgery-failure"); throw error }
     }
@@ -124,7 +124,7 @@ class ServerDiscoveryTest {
                     onElement(30000) { contentDescription == "Find servers" && isEnabled }
                     onElement(10000) { textAsString()?.let { value -> value.contains("Conflicting server identities") && value.contains(argument("serverUrl")) } == true }
                     assertEquals("[]", ServerStore(context).list())
-                    assertNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+                    assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 }
             }
         } catch (error: Throwable) { acquisitionDiagnostics("discovery-conflict-failure"); throw error }

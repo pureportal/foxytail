@@ -42,6 +42,8 @@ impl Fixture {
             let account = auth::insert_account(
                 &state,
                 AccountInput {
+                    name: None,
+                    child: false,
                     username: name.into(),
                     password: password.clone(),
                     admin,

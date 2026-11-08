@@ -83,6 +83,7 @@ export async function designFixture(
     artwork: { ...movies[4]!.artwork, id: "design-album", kind: "release" },
     library_id: "music",
     external_ids: {},
+    artists: [],
     track_count: 0,
   };
   const empty = { items: [], next_cursor: null };

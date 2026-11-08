@@ -102,6 +102,8 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         let account = auth::insert_account(
             &reconnected,
             AccountInput {
+                name: None,
+                child: false,
                 username: "bundled-provider-admin".into(),
                 password: Uuid::new_v4().to_string(),
                 admin: true,

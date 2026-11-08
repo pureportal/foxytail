@@ -24,8 +24,8 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let owner_id = auth::insert_account(&state, AccountInput { username: "policy-owner".into(), password: security::token(), admin: true, adult: true }).await.unwrap();
-        let viewer_id = auth::insert_account(&state, AccountInput { username: "policy-viewer".into(), password: security::token(), admin: false, adult: true }).await.unwrap();
+        let owner_id = auth::insert_account(&state, AccountInput { name: None, child: false, username: "policy-owner".into(), password: security::token(), admin: true, adult: true }).await.unwrap();
+        let viewer_id = auth::insert_account(&state, AccountInput { name: None, child: false, username: "policy-viewer".into(), password: security::token(), admin: false, adult: true }).await.unwrap();
         let mut actors = Vec::new();
         for account in [owner_id, viewer_id] {
             let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();

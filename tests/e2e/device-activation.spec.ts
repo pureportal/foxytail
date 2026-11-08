@@ -1,7 +1,14 @@
 import type { APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { test, expect, type Page, type BrowserContext } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  type BrowserContext,
+  createAccount,
+  accountPassword,
+} from "./fixtures";
 import type { Identity, PairingChallenge } from "@foxytail/contracts";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
@@ -13,6 +20,7 @@ async function openActivation(page: Page, code: string) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
   await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
@@ -63,7 +71,6 @@ test("activation preserves the code through sign-in and requires explicit viewin
     await expect(
       page.getByRole("button", { name: "Review device", exact: true }).locator(".spinner"),
     ).toHaveCount(0);
-    await expect(page.getByLabel("Profile", { exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Deny device", exact: true })).toBeDisabled();
     expect(approvals).toBe(1);
   } finally {
@@ -71,7 +78,6 @@ test("activation preserves the code through sign-in and requires explicit viewin
     await page.unrouteAll({ behavior: "wait" });
   }
   await expect(page.getByRole("status")).toHaveText("Device approved");
-  await expect(page.getByLabel("Profile", { exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Approve device", exact: true })).toHaveCount(0);
   const poll = await request.post("/api/v1/auth/device/poll", {
     data: { device_code: challenge.device_code },
@@ -162,26 +168,28 @@ test("expired and malformed activation codes recover without approving a device"
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("activation binds approval to the explicitly selected profile", async ({ page, request }) => {
-  const challenge = await start(request, `Profile television ${randomUUID()}`);
+test("activation binds approval to the signed-in account", async ({ page, browser, request }) => {
+  const challenge = await start(request, `Account television ${randomUUID()}`);
   await openActivation(page, challenge.user_code);
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const profileResponse = await page.request.post("/api/v1/profiles", {
-    headers: {
-      "X-CSRF-Token": identity.csrf,
-      "X-Foxytail-Profile": identity.profile_id,
-      "X-Foxytail-Permissions": identity.permissions_version,
-    },
-    data: { name: `Viewer ${randomUUID()}`, adult: false },
+  const viewer = await createAccount(page, identity.csrf, {
+    username: `viewer-${randomUUID().slice(0, 8)}`,
+    name: "Viewer",
   });
-  expect(profileResponse.status()).toBe(200);
-  const profile: { id: string } = await profileResponse.json();
-  await page.reload();
-  await page.getByLabel("Profile", { exact: true }).selectOption(profile.id);
-  await expect(page.getByRole("button", { name: "Approve device", exact: true })).toBeEnabled();
-  await expect(page.getByLabel("Profile", { exact: true })).toHaveValue(profile.id);
-  await page.getByRole("button", { name: "Approve device", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Device approved");
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await other.goto(`/activate?code=${encodeURIComponent(challenge.user_code)}`);
+    await other.getByLabel("Username", { exact: true }).fill(viewer.username);
+    await other.getByLabel("Password", { exact: true }).fill(accountPassword);
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(other.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
+    await expect(other.getByText("Viewer", { exact: true })).toBeVisible();
+    await other.getByRole("button", { name: "Approve device", exact: true }).click();
+    await expect(other.getByRole("status")).toHaveText("Device approved");
+  } finally {
+    await context.close();
+  }
   const poll = await request.post("/api/v1/auth/device/poll", {
     data: { device_code: challenge.device_code },
   });
@@ -192,7 +200,7 @@ test("activation binds approval to the explicitly selected profile", async ({ pa
       headers: { Authorization: `Bearer ${approved.access_token}` },
     })
   ).json();
-  expect(paired.profile_id).toBe(profile.id);
+  expect(paired.account_id).toBe(viewer.id);
   expect(paired.admin).toBe(false);
   expect(paired.adult).toBe(false);
 });
@@ -212,7 +220,6 @@ test("activation keeps its device and actions visible on phone and desktop width
     await page.setViewportSize(viewport);
     for (const control of [
       page.getByLabel("Device code", { exact: true }),
-      page.getByLabel("Profile", { exact: true }),
       approve,
       page.getByRole("button", { name: "Deny device", exact: true }),
     ]) {

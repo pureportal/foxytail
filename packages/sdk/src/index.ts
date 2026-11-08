@@ -7,11 +7,14 @@ export { ApiError } from "./errors.ts";
 export * from "./device-credentials.ts";
 export * from "./server-discovery.ts";
 import {
+  auth_approve_settings,
   auth_login,
-  auth_me,
-  auth_logout,
-  auth_activate_profile,
   auth_lock,
+  auth_lock_session,
+  auth_logout,
+  auth_me,
+  auth_resume_session,
+  auth_update_me,
   setup_create,
 } from "./generated-api.ts";
 export * from "./generated-api.ts";
@@ -47,7 +50,6 @@ export class Api {
   private transport: Transport;
   private invalidationListeners = new Set<(reason: SessionInvalidation) => void>();
   private invalidateParent: ((reason: SessionInvalidation) => void) | null = null;
-  private profileTransition = 0;
   private signingIn = false;
   constructor(
     origin: string = "",
@@ -132,30 +134,68 @@ export class Api {
       throw error;
     }
     if (generation !== this.generation) throw new ApiError("session_changed", 409);
-    if (!response.ok) {
-      const code =
-        value && typeof value === "object" && "error" in value
-          ? String(value.error)
-          : "request_failed";
-      if (
-        response.status === 401 &&
-        [
-          "sign_in_required",
-          "access_token_expired",
-          "refresh_credential_reused",
-          "invalid_device_credential",
-          "invalid_refresh_credential",
-        ].includes(code)
-      )
-        this.invalidateSession();
-      if (
-        response.status === 409 &&
-        ["session_changed", "server_mismatch", "device_credential_changed"].includes(code)
-      )
-        this.invalidateSession("changed");
-      throw new ApiError(code, response.status);
-    }
+    if (!response.ok) this.rejected(response.status, value);
     return value as T;
+  }
+  async binary(path: string, signal?: AbortSignal): Promise<Blob> {
+    const generation = this.generation;
+    if (!path.startsWith("/api/v1/") || /[\\#]/.test(path)) throw new Error("Invalid API path");
+    const headers: Record<string, string> = {};
+    if (this.identity) {
+      headers["X-Foxytail-Profile"] = this.identity.profile_id;
+      headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
+    }
+    const send = async (token: string | null) => {
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const options: FetchOptions = {
+        headers,
+        credentials: token ? "omit" : "include",
+        redirect: "error",
+        signal,
+      };
+      return fetch(`${this.origin}${path}`, options);
+    };
+    const deviceSession = this.deviceSession;
+    let response: Response;
+    try {
+      let token = deviceSession ? await deviceSession.authorization() : this.token;
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      response = await send(token);
+      if (deviceSession && response.status === 401) {
+        token = await deviceSession.authorization(token ?? undefined);
+        response = await send(token);
+      }
+    } catch (error) {
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      if (deviceSession) this.deviceCredentialFailure(error);
+      throw error;
+    }
+    if (generation !== this.generation) throw new ApiError("session_changed", 409);
+    if (!response.ok) this.rejected(response.status, await response.json().catch(() => null));
+    return response.blob();
+  }
+  private rejected(status: number, value: unknown): never {
+    const code =
+      value && typeof value === "object" && "error" in value
+        ? String(value.error)
+        : "request_failed";
+    if (
+      status === 401 &&
+      [
+        "sign_in_required",
+        "access_token_expired",
+        "refresh_credential_reused",
+        "invalid_device_credential",
+        "invalid_refresh_credential",
+      ].includes(code)
+    )
+      this.invalidateSession();
+    if (
+      status === 409 &&
+      ["session_changed", "server_mismatch", "device_credential_changed"].includes(code)
+    )
+      this.invalidateSession("changed");
+    throw new ApiError(code, status);
   }
   signIn(username: string, password: string) {
     return this.authenticateAccount(auth_login, username, password);
@@ -244,19 +284,39 @@ export class Api {
     }
     return restored;
   }
-  async activateProfile(id: string) {
-    const generation = ++this.generation;
-    this.profileTransition = generation;
+  async approveSettings(secret: { pin: string } | { password: string }) {
+    await auth_approve_settings(this, secret);
+    return this.restore();
+  }
+  async updateAccount(changes: { name?: string; unlock_minutes?: number }) {
+    const generation = this.generation;
+    const started = monotonicClock.now();
+    return this.acceptIdentity(await auth_update_me(this, changes), generation, started);
+  }
+  async resumeDeviceSession(token: string, pin?: string) {
+    this.forgetSession();
+    this.token = token;
+    const generation = this.generation;
     try {
-      const started = monotonicClock.now();
-      return this.acceptIdentity(await auth_activate_profile(this, { id }), generation, started);
-    } finally {
-      if (this.profileTransition === generation) this.profileTransition = 0;
+      await auth_resume_session(this, pin === undefined ? {} : { pin });
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      return await this.restoreDeviceIdentity(generation);
+    } catch (error) {
+      if (generation === this.generation) this.forgetSession();
+      throw error;
+    }
+  }
+  async lockSession() {
+    const generation = this.generation;
+    await auth_lock_session(this, { keepalive: true });
+    if (generation === this.generation) {
+      this.identity = null;
+      this.unlockDeadline = 0;
     }
   }
   async verifySession() {
     const expected = this.identity;
-    if (!expected || this.profileTransition) return;
+    if (!expected) return;
     const generation = this.generation;
     let current: Identity;
     try {
@@ -279,6 +339,7 @@ export class Api {
       current.permissions_version !== expected.permissions_version ||
       current.admin !== expected.admin ||
       current.adult !== expected.adult ||
+      current.child !== expected.child ||
       (expected.unlocked && !current.unlocked)
     ) {
       this.invalidateSession("changed");
@@ -292,7 +353,6 @@ export class Api {
     if (this.ownsDeviceSession) this.deviceSession?.clear();
     this.deviceSession = null;
     this.unlockDeadline = 0;
-    this.profileTransition = 0;
   }
   subscribeSessionInvalidation(listener: (reason: SessionInvalidation) => void) {
     this.invalidationListeners.add(listener);

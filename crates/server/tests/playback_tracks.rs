@@ -25,6 +25,8 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Track test password".into(),
             admin: true,

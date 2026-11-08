@@ -136,6 +136,8 @@ async fn create_account(fixture: &Fixture, username: &str, password: &str) -> Uu
     auth::insert_account(
         &fixture.state,
         auth::AccountInput {
+            name: None,
+            child: false,
             username: username.into(),
             password: password.into(),
             admin: true,

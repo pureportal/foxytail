@@ -11,6 +11,12 @@ const identity: Identity = {
   profile_name: "Fixture",
   admin: false,
   adult: true,
+  child: false,
+  pin: false,
+  settings_approved: true,
+  settings_until: new Date(Date.now() + 3_600_000).toISOString(),
+  temporary: false,
+  unlock_minutes: 15,
   unlocked: false,
   unlocked_until: null,
   permissions_version: "00000000-0000-4000-8000-000000000004",
@@ -302,51 +308,8 @@ test("session verification preserves the existing protected deadline", async (co
   assert.equal(api.unlockRemainingMillis(), 2000);
 });
 
-test("session verification waits for an explicit profile change to finish", async () => {
-  let finish!: (value: Awaited<ReturnType<Transport>>) => void;
-  const response = new Promise<Awaited<ReturnType<Transport>>>((resolve) => {
-    finish = resolve;
-  });
-  const paths: string[] = [];
-  const api = new Api("https://media.example", null, async (url) => {
-    paths.push(url);
-    return response;
-  });
-  api.identity = identity;
-  let events = 0;
-  api.subscribeSessionInvalidation(() => events++);
-  const changed = { ...identity, profile_id: "00000000-0000-4000-8000-000000000005" };
-  const pending = api.activateProfile(changed.profile_id);
-  await api.verifySession();
-  assert.equal(paths.length, 1);
-  finish(reply(changed));
-  await pending;
-  assert.equal(api.identity?.profile_id, changed.profile_id);
-  assert.equal(events, 0);
-});
-
-test("an old verification cannot invalidate a newly activated profile", async () => {
-  let finish!: (value: Awaited<ReturnType<Transport>>) => void;
-  const response = new Promise<Awaited<ReturnType<Transport>>>((resolve) => {
-    finish = resolve;
-  });
-  const changed = { ...identity, profile_id: "00000000-0000-4000-8000-000000000005" };
-  const api = new Api("https://media.example", null, async (url) =>
-    url.endsWith("/auth/me") ? response : reply(changed),
-  );
-  api.identity = identity;
-  let events = 0;
-  api.subscribeSessionInvalidation(() => events++);
-  const pending = api.verifySession();
-  await api.activateProfile(changed.profile_id);
-  finish(reply({ error: "session_changed" }, 409));
-  await assert.rejects(pending, { code: "session_changed" });
-  assert.equal(api.identity?.profile_id, changed.profile_id);
-  assert.equal(events, 0);
-});
-
 test("changed account capabilities require a fresh connection", async () => {
-  for (const change of [{ admin: true }, { adult: false }]) {
+  for (const change of [{ admin: true }, { adult: false }, { child: true }]) {
     const api = new Api("https://media.example", null, async () =>
       reply({ ...identity, ...change }),
     );
@@ -579,7 +542,7 @@ test("retiring a pending sign-in keeps authentication serialized until the respo
   assert.equal(api.identity, replacement);
 });
 
-for (const operation of ["signIn", "restore", "activateProfile"] as const) {
+for (const operation of ["signIn", "restore", "resumeDeviceSession"] as const) {
   test(`${operation} rejects an identity retired between request completion and adoption`, async () => {
     const api = new Api("https://media.example", null, async () => ({
       ok: true,
@@ -595,7 +558,7 @@ for (const operation of ["signIn", "restore", "activateProfile"] as const) {
         ? api.signIn("fixture", "password")
         : operation === "restore"
           ? api.restore()
-          : api.activateProfile(identity.profile_id);
+          : api.resumeDeviceSession("device-token", "2468");
     await assert.rejects(pending, { code: "session_changed", status: 409 });
     assert.equal(api.identity, null);
   });

@@ -22,15 +22,19 @@ internal object DeviceCredentialSessions {
     @Synchronized fun select(serverId: String, origin: String, value: String?, store: CredentialStore) {
         selected?.close()
         selected = value?.let {
+            val sessionId = DeviceCredential.parse(it, serverId).sessionId
             DeviceCredentialSession(
                 serverId,
                 origin,
                 it,
-                { store.read(serverId, origin) },
+                { store.read(serverId, origin, sessionId) },
                 { expected, replacement -> store.replace(serverId, origin, expected, replacement) },
             )
         }
     }
+
+    fun selects(serverId: String, sessionId: String): Boolean =
+        selected?.belongsTo(serverId, sessionId) == true
 
     @Synchronized fun clear() {
         selected?.close()
@@ -83,19 +87,23 @@ internal class DeviceCredentialSession(
     fun owns(serverId: String, origin: String, initial: String): Boolean =
         active && this.serverId == serverId && this.origin == origin && initial == initialCredential
 
+    fun belongsTo(serverId: String, sessionId: String): Boolean =
+        active && this.serverId == serverId && credential.sessionId == sessionId
+
     @Synchronized fun preparedCredential(): String {
         requireActive()
         bridgeAuthorization = "Bearer ${credential.accessToken}"
         return serialized
     }
 
-    @Synchronized fun persist(store: CredentialStore) {
+    @Synchronized fun persist(store: CredentialStore, name: String) {
         requireActive()
-        store.save(serverId, origin, serialized)
+        val sessionId = credential.sessionId
+        store.save(serverId, origin, serialized, name)
         requireActive()
-        val saved = store.read(serverId, origin) ?: throw DeviceCredentialFailure(401, "sign_in_required")
+        val saved = store.read(serverId, origin, sessionId) ?: throw DeviceCredentialFailure(401, "sign_in_required")
         accept(saved, false)
-        read = { store.read(serverId, origin) }
+        read = { store.read(serverId, origin, sessionId) }
         replace = { expected, value -> store.replace(serverId, origin, expected, value) }
     }
 

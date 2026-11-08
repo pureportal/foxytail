@@ -26,29 +26,30 @@ import javax.crypto.SecretKey
 
 @RunWith(AndroidJUnit4::class)
 class CredentialStoreTest {
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val preferences get() = context.getSharedPreferences("foxytail-accounts", Context.MODE_PRIVATE)
+
     @Test
     fun keystoreCiphertextIsBoundToServerIdentityAndOrigin() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = CredentialStore(context)
-        val preferences = context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE)
         val first = UUID.randomUUID().toString()
         val second = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val token = credential(first)
         try {
-            store.save(first, origin, token)
-            store.save(second, origin, credential(second))
-            assertEquals(token, store.read(first, origin))
+            store.save(first, origin, token, "Ada")
+            store.save(second, origin, credential(second), "Grace")
+            assertEquals(token, store.read(first, origin, session(token)))
             val ciphertext = requireNotNull(preferences.getString(first, null))
             assertFalse(ciphertext.contains(token))
             assertFalse(ciphertext.contains(JSONObject(token).getString("access_token")))
             assertFalse(ciphertext.contains(JSONObject(token).getString("refresh_token")))
-            assertNull(store.read(first, "https://other.example"))
+            assertNull(store.read(first, "https://other.example", session(token)))
             check(preferences.edit().putString(second, ciphertext).commit())
-            assertThrows(AEADBadTagException::class.java) { store.read(second, origin) }
-            assertEquals(token, store.read(first, origin))
+            assertThrows(AEADBadTagException::class.java) { store.accounts(second, origin) }
+            assertEquals(token, store.read(first, origin, session(token)))
             store.forget(first)
-            assertNull(store.read(first, origin))
+            assertNull(store.read(first, origin, session(token)))
         } finally {
             store.forget(first)
             store.forget(second)
@@ -57,23 +58,58 @@ class CredentialStoreTest {
 
     @Test
     fun distinctServerAddressesKeepSeparateEncryptedCredentials() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = CredentialStore(context)
         val id = UUID.randomUUID().toString()
         val first = credential(id)
         val second = credential(id)
         try {
-            store.save(id, "https://home.example", first)
-            store.save(id, "https://lan.example:8443", second)
-            assertEquals(first, store.read(id, "https://home.example"))
-            assertEquals(second, store.read(id, "https://lan.example:8443"))
-            assertNull(store.read(id, "https://unknown.example"))
-            val ciphertext = requireNotNull(context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE).getString(id, null))
+            store.save(id, "https://home.example", first, "Ada")
+            store.save(id, "https://lan.example:8443", second, "Ada")
+            assertEquals(first, store.read(id, "https://home.example", session(first)))
+            assertEquals(second, store.read(id, "https://lan.example:8443", session(second)))
+            assertNull(store.read(id, "https://home.example", session(second)))
+            assertEquals("[]", store.accounts(id, "https://unknown.example"))
+            val ciphertext = requireNotNull(preferences.getString(id, null))
             assertFalse(ciphertext.contains(first))
             assertFalse(ciphertext.contains(second))
             store.forget(id)
-            assertNull(store.read(id, "https://home.example"))
-            assertNull(store.read(id, "https://lan.example:8443"))
+            assertNull(store.read(id, "https://home.example", session(first)))
+            assertNull(store.read(id, "https://lan.example:8443", session(second)))
+        } finally {
+            store.forget(id)
+        }
+    }
+
+    @Test
+    fun accountsAreOrderedByUseRenamedAndForgottenIndividually() {
+        val store = CredentialStore(context)
+        val id = UUID.randomUUID().toString()
+        val origin = "https://media.example"
+        val ada = credential(id)
+        val grace = credential(id)
+        try {
+            store.save(id, origin, ada, "Ada")
+            store.save(id, origin, grace, "Grace")
+            assertEquals(listOf(session(grace) to "Grace", session(ada) to "Ada"), accounts(store, id, origin))
+            assertEquals(ada, store.use(id, origin, session(ada)))
+            assertEquals(listOf(session(ada) to "Ada", session(grace) to "Grace"), accounts(store, id, origin))
+            assertNull(store.use(id, origin, UUID.randomUUID().toString()))
+            store.label(id, origin, session(grace), "Grace Hopper")
+            assertEquals(listOf(session(ada) to "Ada", session(grace) to "Grace Hopper"), accounts(store, id, origin))
+            for (name in listOf("", " ", "a".repeat(65), "Line\nbreak"))
+                assertThrows(name, IllegalArgumentException::class.java) { store.label(id, origin, session(grace), name) }
+            val refreshed = JSONObject(ada).put("access_token", randomToken()).toString()
+            store.save(id, origin, refreshed, "Ada")
+            assertEquals(listOf(session(ada) to "Ada", session(grace) to "Grace Hopper"), accounts(store, id, origin))
+            assertEquals(refreshed, store.read(id, origin, session(ada)))
+            store.forget(id, session(ada))
+            assertEquals(listOf(session(grace) to "Grace Hopper"), accounts(store, id, origin))
+            assertNull(store.read(id, origin, session(ada)))
+            repeat(15) { store.save(id, origin, credential(id), "Member $it") }
+            assertEquals(16, accounts(store, id, origin).size)
+            val ciphertext = preferences.getString(id, null)
+            assertThrows(IllegalArgumentException::class.java) { store.save(id, origin, credential(id), "Overflow") }
+            assertEquals(ciphertext, preferences.getString(id, null))
         } finally {
             store.forget(id)
         }
@@ -104,7 +140,6 @@ class CredentialStoreTest {
 
     @Test
     fun saveNormalizesJsonAndTimestampOffsetsForExactReplacement() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = CredentialStore(context)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
@@ -120,14 +155,15 @@ class CredentialStoreTest {
             reordered.put(name, fields.get(name))
         }
         val formatted = reordered.toString(2)
+        val sessionId = fields.getString("session_id")
         try {
-            store.save(id, origin, formatted)
-            assertEquals(canonical, store.read(id, origin))
-            assertFalse(store.replace(id, origin, formatted, credential(id)))
-            assertEquals(canonical, store.read(id, origin))
-            val replacement = credential(id)
+            store.save(id, origin, formatted, "Ada")
+            assertEquals(canonical, store.read(id, origin, sessionId))
+            assertFalse(store.replace(id, origin, formatted, rotated(canonical)))
+            assertEquals(canonical, store.read(id, origin, sessionId))
+            val replacement = rotated(canonical)
             assertTrue(store.replace(id, origin, canonical, replacement))
-            assertEquals(replacement, store.read(id, origin))
+            assertEquals(replacement, store.read(id, origin, sessionId))
         } finally {
             store.forget(id)
         }
@@ -135,31 +171,26 @@ class CredentialStoreTest {
 
     @Test
     fun staleReplacementCannotOverwriteRotatedCredentialOrOtherOrigins() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val first = CredentialStore(context)
         val second = CredentialStore(context)
-        val preferences = context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val original = credential(id)
-        val rotated = JSONObject(original)
-            .put("access_token", randomToken())
-            .put("refresh_token", randomToken())
-            .toString()
+        val rotated = rotated(original)
         val pending = JSONObject(original).put("refresh_request_id", UUID.randomUUID().toString()).toString()
         val other = credential(id)
         try {
-            first.save(id, origin, original)
-            first.save(id, "https://other.example", other)
+            first.save(id, origin, original, "Ada")
+            first.save(id, "https://other.example", other, "Ada")
             assertTrue(second.replace(id, origin, original, pending))
-            assertEquals(pending, first.read(id, origin))
+            assertEquals(pending, first.read(id, origin, session(original)))
             assertTrue(first.replace(id, origin, pending, rotated))
             val ciphertext = preferences.getString(id, null)
             assertFalse(second.replace(id, origin, original, pending))
-            assertFalse(second.replace(id, origin, pending, credential(id)))
+            assertFalse(second.replace(id, origin, pending, rotated(original)))
             assertEquals(ciphertext, preferences.getString(id, null))
-            assertEquals(rotated, second.read(id, origin))
-            assertEquals(other, second.read(id, "https://other.example"))
+            assertEquals(rotated, second.read(id, origin, session(original)))
+            assertEquals(other, second.read(id, "https://other.example", session(other)))
         } finally {
             first.forget(id)
         }
@@ -167,27 +198,25 @@ class CredentialStoreTest {
 
     @Test
     fun replacementNeverCreatesMissingOriginsOrDeletedRecords() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val first = CredentialStore(context)
         val second = CredentialStore(context)
-        val preferences = context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val original = credential(id)
-        val replacement = credential(id)
+        val replacement = rotated(original)
         try {
             assertFalse(first.replace(id, origin, original, replacement))
             assertNull(preferences.getString(id, null))
-            first.save(id, "https://other.example", original)
+            first.save(id, "https://other.example", original, "Ada")
             val ciphertext = preferences.getString(id, null)
             assertFalse(second.replace(id, origin, original, replacement))
             assertEquals(ciphertext, preferences.getString(id, null))
-            assertEquals(original, first.read(id, "https://other.example"))
-            first.save(id, origin, original)
-            second.forget(id)
+            assertEquals(original, first.read(id, "https://other.example", session(original)))
+            first.save(id, origin, original, "Ada")
+            second.forget(id, session(original))
             assertFalse(first.replace(id, origin, original, replacement))
-            assertNull(preferences.getString(id, null))
-            assertNull(second.read(id, origin))
+            assertNull(second.read(id, origin, session(original)))
+            assertEquals("[]", second.accounts(id, "https://other.example"))
         } finally {
             first.forget(id)
         }
@@ -195,17 +224,16 @@ class CredentialStoreTest {
 
     @Test
     fun concurrentReplacementsAcrossInstancesHaveOnlyOneWinner() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = CredentialStore(context)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val original = credential(id)
-        val replacements = listOf(credential(id), credential(id))
+        val replacements = listOf(rotated(original), rotated(original))
         val ready = CountDownLatch(2)
         val start = CountDownLatch(1)
         val executor = Executors.newFixedThreadPool(2)
         try {
-            store.save(id, origin, original)
+            store.save(id, origin, original, "Ada")
             val attempts = replacements.map { replacement ->
                 executor.submit<Boolean> {
                     ready.countDown()
@@ -217,7 +245,7 @@ class CredentialStoreTest {
             start.countDown()
             val results = attempts.map { it.get(10, TimeUnit.SECONDS) }
             assertEquals(1, results.count { it })
-            assertEquals(replacements[results.indexOf(true)], store.read(id, origin))
+            assertEquals(replacements[results.indexOf(true)], store.read(id, origin, session(original)))
         } finally {
             start.countDown()
             executor.shutdownNow()
@@ -227,9 +255,7 @@ class CredentialStoreTest {
 
     @Test
     fun invalidSchemasCannotBeParsedSavedOrUsedForReplacement() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = CredentialStore(context)
-        val preferences = context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val original = credential(id)
@@ -295,52 +321,75 @@ class CredentialStoreTest {
         invalid += "access before server time" to JSONObject(original).put("access_expires_at", "2026-10-20T11:59:59Z").toString()
         invalid += "refresh before access" to JSONObject(original).put("refresh_expires_at", "2026-10-20T12:14:59Z").toString()
         try {
-            store.save(id, origin, original)
+            store.save(id, origin, original, "Ada")
             val ciphertext = preferences.getString(id, null)
             for ((label, value) in invalid) {
                 assertThrows(label, IllegalArgumentException::class.java) { DeviceCredential.parse(value, id) }
-                assertThrows(label, IllegalArgumentException::class.java) { store.save(id, origin, value) }
+                assertThrows(label, IllegalArgumentException::class.java) { store.save(id, origin, value, "Ada") }
                 assertThrows(label, IllegalArgumentException::class.java) { store.replace(id, origin, original, value) }
                 assertEquals(label, ciphertext, preferences.getString(id, null))
             }
+            for (name in listOf("", " ", "a".repeat(65), "Tab\tname"))
+                assertThrows(name, IllegalArgumentException::class.java) { store.save(id, origin, credential(id), name) }
+            assertEquals(ciphertext, preferences.getString(id, null))
             assertThrows(IllegalArgumentException::class.java) { DeviceCredential.parse(original, "1-1-1-1-1") }
-            assertEquals(original, store.read(id, origin))
+            assertEquals(original, store.read(id, origin, session(original)))
         } finally {
             store.forget(id)
         }
     }
 
     @Test
-    fun readRejectsEncryptedRecordsOutsideCanonicalCredentialSchema() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+    fun readRejectsEncryptedRecordsOutsideCanonicalAccountSchema() {
         val store = CredentialStore(context)
-        val preferences = context.getSharedPreferences("foxytail-credentials", Context.MODE_PRIVATE)
         val id = UUID.randomUUID().toString()
         val origin = "https://media.example"
         val original = credential(id)
         try {
-            store.save(id, origin, original)
+            store.save(id, origin, original, "Ada")
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             val key = keyStore.getKey("foxytail", null) as SecretKey
-            val invalidRecords = listOf(
-                JSONObject(original).getString("access_token"),
-                JSONObject(original).put("server_id", UUID.randomUUID().toString()).toString(),
-                JSONObject(original).put("refresh_token", true).toString(),
-                JSONObject(original).toString(2),
+            fun account(credential: Any, name: Any = "Ada") = JSONObject().put("credential", credential).put("name", name)
+            val invalidRecords = listOf<Any>(
+                original,
+                account(original),
+                JSONArray().put(account(JSONObject(original).getString("access_token"))),
+                JSONArray().put(account(JSONObject(original).put("server_id", UUID.randomUUID().toString()).toString())),
+                JSONArray().put(account(JSONObject(original).put("refresh_token", true).toString())),
+                JSONArray().put(account(JSONObject(original).toString(2))),
+                JSONArray().put(account(original, "")),
+                JSONArray().put(account(original, 42)),
+                JSONArray().put(JSONObject().put("credential", original)),
+                JSONArray().apply { repeat(17) { put(account(credential(id))) } },
                 42,
             )
             for (record in invalidRecords) {
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
-                cipher.updateAAD("Foxytail credentials|$id".toByteArray(Charsets.UTF_8))
+                cipher.updateAAD("Foxytail accounts|$id".toByteArray(Charsets.UTF_8))
                 val clear = JSONObject().put(origin, record).toString().toByteArray(Charsets.UTF_8)
                 val ciphertext = Base64.encodeToString(cipher.iv + cipher.doFinal(clear), Base64.NO_WRAP)
                 check(preferences.edit().putString(id, ciphertext).commit())
-                assertThrows(IllegalArgumentException::class.java) { store.read(id, origin) }
+                assertThrows(record.toString().take(64), Exception::class.java) { store.read(id, origin, session(original)) }
+                assertThrows(record.toString().take(64), Exception::class.java) { store.accounts(id, origin) }
             }
         } finally {
             store.forget(id)
         }
     }
+
+    private fun accounts(store: CredentialStore, serverId: String, origin: String): List<Pair<String, String>> {
+        val accounts = JSONArray(store.accounts(serverId, origin))
+        return (0 until accounts.length()).map {
+            accounts.getJSONObject(it).let { account -> account.getString("session_id") to account.getString("name") }
+        }
+    }
+
+    private fun session(credential: String): String = JSONObject(credential).getString("session_id")
+
+    private fun rotated(credential: String): String = JSONObject(credential)
+        .put("access_token", randomToken())
+        .put("refresh_token", randomToken())
+        .toString()
 
     private fun credential(serverId: String): String = JSONObject()
         .put("server_id", serverId)

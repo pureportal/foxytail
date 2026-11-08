@@ -1,8 +1,8 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID, randomInt } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 
 async function signIn(page: Page) {
@@ -58,7 +58,7 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
     if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid session test schema");
     const identity = await signIn(page);
     const headers = { "X-CSRF-Token": identity.csrf };
-    const pin = randomBytes(6).toString("hex");
+    const pin = String(randomInt(10_000_000, 100_000_000));
     expect(
       (
         await page.request.put("/api/v1/protected/pin", {
@@ -104,7 +104,7 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
             (
               await page.request.put(`/api/v1/libraries/${library.id}/grants`, {
                 headers,
-                data: { profile_id: identity.profile_id, allow: false },
+                data: { account_id: identity.account_id, allow: false },
               })
             ).status(),
           ).toBe(204);
@@ -171,17 +171,61 @@ test("a rejected PIN-change password preserves the signed-in session", async ({ 
   const identity = await signIn(page);
   await openScreen(page, "Settings");
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
-  await page.getByLabel("New PIN", { exact: true }).fill(randomBytes(6).toString("hex"));
+  await page
+    .getByLabel("New PIN", { exact: true })
+    .fill(String(randomInt(10_000_000, 100_000_000)));
   await page.getByLabel("Account password", { exact: true }).fill("incorrect-test-password");
   const rejected = page.waitForResponse(
     (response) =>
       response.url().endsWith("/protected/pin") && response.request().method() === "PUT",
   );
-  await page.getByRole("button", { name: "Set PIN", exact: true }).click();
+  await page.getByRole("button", { name: "Save PIN", exact: true }).click();
   expect((await rejected).status()).toBe(401);
   await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
     identity.session_id,
   );
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("a four-digit PIN set in settings unlocks protected libraries from the phone sheet", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await openScreen(page, "Settings");
+    await openSettingsPage(page, "Account");
+    await page.getByRole("button", { name: "Change PIN", exact: true }).click();
+    const pin = page.getByLabel("New PIN", { exact: true });
+    await pin.fill("12");
+    await page
+      .getByLabel("Account password", { exact: true })
+      .fill(process.env.E2E_ADMIN_PASSWORD!);
+    await page.getByRole("button", { name: "Save PIN", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Use 4 to 12 digits.");
+    await pin.fill("2468");
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/protected/pin") && response.request().method() === "PUT",
+    );
+    await page.getByRole("button", { name: "Save PIN", exact: true }).click();
+    expect((await saved).status()).toBe(204);
+    await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Unlock protected libraries", exact: true });
+    await expect(sheet).toBeVisible();
+    const width = await page.evaluate(() => window.innerWidth);
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return box && [Math.round(box.x), Math.round(box.width)];
+      })
+      .toEqual([0, width]);
+    await sheet.getByLabel("PIN", { exact: true }).fill("2468");
+    await sheet.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Hide protected libraries", exact: true }),
+    ).toBeVisible();
+    expect((await (await page.request.get("/api/v1/auth/me")).json()).unlocked).toBe(true);
+  });
 });

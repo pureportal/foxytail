@@ -119,7 +119,7 @@ export function RequestPolicyAdministration({
       {(state.nextCursor || state.hasPrevious || state.query) && (
         <>
           <Field
-            label="Profile search"
+            label="Account search"
             value={state.search}
             maxLength={200}
             onChangeText={(value) => directory.setSearch(value)}
@@ -128,17 +128,17 @@ export function RequestPolicyAdministration({
           />
           <View style={styles.row}>
             <Button
-              title="Search profiles"
+              title="Search accounts"
               disabled={state.loading}
               action={() => void run(() => directory.search())}
             />
             <Button
-              title="Previous profiles"
+              title="Previous accounts"
               disabled={state.loading || !state.hasPrevious}
               action={() => void run(() => directory.previous())}
             />
             <Button
-              title="Next profiles"
+              title="Next accounts"
               disabled={state.loading || !state.nextCursor}
               action={() => void run(() => directory.next())}
             />
@@ -147,19 +147,19 @@ export function RequestPolicyAdministration({
       )}
       {state.loading && (
         <Text accessibilityRole="progressbar" style={styles.text}>
-          Loading request profiles
+          Loading accounts
         </Text>
       )}
       {!state.loading && state.query && !state.items.length && (
-        <Text style={styles.text}>No profiles</Text>
+        <Text style={styles.text}>No accounts</Text>
       )}
       <Button
-        title="Refresh profiles"
+        title="Refresh accounts"
         disabled={state.loading}
         action={() => void run(() => directory.refresh())}
       />
       <Choice
-        label="Request profile"
+        label="Account"
         value={selectedProfile}
         disabled={state.loading}
         change={(id) => directory.select(id)}

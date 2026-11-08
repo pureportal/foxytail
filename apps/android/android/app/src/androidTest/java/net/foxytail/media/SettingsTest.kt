@@ -58,8 +58,9 @@ class SettingsTest {
     @Test
     fun enrollmentChangesRequireConsentAndKeepHistory() = uiAutomator {
         try {
+            val input = privateTestInput(context, "settings-test-input.json")
             openAcquisitionClient()
-            acquisitionControl("Settings")
+            openApprovedSettings(input.getString("password"))
             acquisitionControl("Device pairing")
             assertTrue(get("/api/v1/server/pairing-policy").getBoolean("enabled"))
             acquisitionControl("Selected accounts")
@@ -104,8 +105,9 @@ class SettingsTest {
     @Test
     fun deviceConsentAndRevocationUseTheNativeControls() = uiAutomator {
         try {
+            val input = privateTestInput(context, "settings-test-input.json")
             openAcquisitionClient()
-            acquisitionControl("Settings")
+            openApprovedSettings(input.getString("password"))
             acquisitionControl("Devices")
             onElement(10000) { contentDescription == "Device code" }.setText(argument("approvalCode"))
             hideAcquisitionKeyboard()
@@ -138,12 +140,10 @@ class SettingsTest {
     @Test
     fun changingThePinLocksBeforeRestoringProtectedAccess() = uiAutomator {
         try {
-            val inputFile = File(context.filesDir, "settings-test-input.json")
-            val input = JSONObject(inputFile.readText())
-            assertTrue(inputFile.delete())
+            val input = privateTestInput(context, "settings-test-input.json")
             openAcquisitionClient()
-            acquisitionControl("Settings")
-            acquisitionControl("Protected libraries")
+            openApprovedSettings(input.getString("password"))
+            acquisitionControl("PIN")
             onElement(10000) { contentDescription == "New PIN" }.setText(input.getString("pin"))
             onElement(10000) { contentDescription == "Account password" }.setText(input.getString("password"))
             hideAcquisitionKeyboard()
@@ -167,7 +167,7 @@ class SettingsTest {
     }
 
     @Test
-    fun profileCreationAndSwitchingApplyChildRestrictions() = uiAutomator {
+    fun switchingAccountsLocksTheSessionUntilItIsChosenAgain() = uiAutomator {
         try {
             openAcquisitionClient()
             acquisitionControl("Music")
@@ -182,40 +182,26 @@ class SettingsTest {
             assertTrue("Actual music playback did not start", playing)
             device.pressBack()
             onElement(10000) { contentDescription == "Settings" }
-            acquisitionControl("Queue")
-            acquisitionControl("Repeat all")
-            onElement(10000) { contentDescription == "Repeat all" && isSelected }
-            assertEquals("all", get("/api/v1/music/queue").getString("repeat_mode"))
-            acquisitionControl("Settings")
-            acquisitionControl("Profiles")
-            onElement(10000) { contentDescription == "Profile name" && isEnabled }.setText("Native child profile")
-            onElement(10000) { contentDescription == "Profile name" && textAsString() == "Native child profile" }
-            hideAcquisitionKeyboard()
-            acquisitionControl("Create profile")
-            onElement(10000) { contentDescription == "Profile name" && textAsString().isNullOrEmpty() }
+            val credential = storedDeviceCredential(context, argument("serverId"), argument("serverUrl"))
             val current = get("/api/v1/auth/me")
-            acquisitionControl("Profile: e2e-admin")
-            instrumentation.runOnMainSync {
-                assertTrue("Music was no longer playing before the profile switch", PlayerStore.player?.isPlaying == true && PlayerStore.sessionId != null)
+            acquisitionControl("Switch account", true)
+            onElement(15000) { contentDescription == "Add account" }
+            instrumentation.runOnMainSync { assertTrue("Music survived the account switch", PlayerStore.sessionId == null) }
+            http.newCall(Request.Builder().url(argument("serverUrl") + "/api/v1/auth/me")
+                .header("Authorization", "Bearer ${credential.accessToken}").build()).execute().use {
+                assertEquals(403, it.code)
             }
-            acquisitionOption("Profile", "Native child profile")
+            assertEquals(credential.sessionId, storedDeviceCredential(context, argument("serverId"), argument("serverUrl")).sessionId)
+            acquisitionDiagnostics("settings-account-picker")
+            acquisitionControl(current.getString("profile_name"))
             onElement(15000) { contentDescription == "Library" && isSelected }
-            val changed = get("/api/v1/auth/me")
-            assertTrue(current.getString("profile_id") != changed.getString("profile_id"))
-            assertFalse(changed.getBoolean("adult"))
-            assertFalse(changed.getBoolean("admin"))
-            assertFalse(changed.getBoolean("unlocked"))
-            instrumentation.runOnMainSync { assertTrue("The previous profile's native player survived", PlayerStore.sessionId == null) }
-            assertEquals(0, get("/api/v1/music/queue").getJSONArray("items").length())
-            assertTrue(device.wait(Until.gone(By.desc("Downloads")), 10000))
-            assertTrue(device.wait(Until.gone(By.desc("PIN")), 10000))
-            acquisitionControl("Settings")
-            onElement(10000) { contentDescription == "Profiles" }
-            assertTrue(device.wait(Until.gone(By.desc("Device pairing")), 10000))
-            assertTrue(device.wait(Until.gone(By.desc("Protected libraries")), 10000))
-            acquisitionDiagnostics("settings-child-profile")
+            val resumed = get("/api/v1/auth/me")
+            assertEquals(current.getString("session_id"), resumed.getString("session_id"))
+            assertFalse(resumed.getBoolean("settings_approved"))
+            assertFalse(resumed.getBoolean("unlocked"))
+            acquisitionDiagnostics("settings-account-resumed")
         } catch (error: Throwable) {
-            acquisitionDiagnostics("settings-profile-failure")
+            acquisitionDiagnostics("settings-account-failure")
             throw error
         }
     }

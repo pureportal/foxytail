@@ -6,7 +6,14 @@ import {
 } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 import type { Identity, PairingChallenge, components } from "@foxytail/contracts";
-import { test, expect, type Page, type BrowserContext } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  type BrowserContext,
+  createAccount,
+  switchAccount,
+} from "./fixtures";
 
 type Policy = components["schemas"]["PairingPolicy"];
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
@@ -144,14 +151,12 @@ test("pairing controls and lazy history fit a narrow viewport", async ({ page, r
     .screenshot({ path: "test-results/pairing-policy-mobile.png" });
 });
 
-test("a profile change clears pairing history and administration controls", async ({ page }) => {
+test("switching accounts clears pairing history and administration controls", async ({ page }) => {
   const identity = await settings(page);
-  const response = await page.request.post("/api/v1/profiles", {
-    headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Pairing history child", adult: false },
+  const account = await createAccount(page, identity.csrf, {
+    username: "pairing-history-child",
+    name: "Pairing history child",
   });
-  expect(response.status()).toBe(200);
-  const profile: { id: string } = await response.json();
   await page.reload();
   await openPairingPermissions(page);
   await expect(page.getByLabel("Allow new devices", { exact: true })).toBeVisible();
@@ -163,10 +168,6 @@ test("a profile change clears pairing history and administration controls", asyn
   const pending = new Promise<void>((resolve) => {
     received = resolve;
   });
-  const chooser = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) })
-    .getByRole("combobox", { name: "Profile", exact: true });
   await page.route("**/api/v1/server/pairing-history", async (route) => {
     received();
     await held;
@@ -175,9 +176,7 @@ test("a profile change clears pairing history and administration controls", asyn
   try {
     await page.getByRole("button", { name: "Pairing history", exact: true }).click();
     await pending;
-    await openSettingsPage(page, "Profiles");
-    await chooser.selectOption(profile.id);
-    await expect(chooser).toHaveValue(profile.id);
+    await switchAccount(page, account.username);
     await expect(page.getByRole("heading", { name: "Device pairing", exact: true })).toHaveCount(0);
   } finally {
     release();
@@ -188,6 +187,6 @@ test("a profile change clears pairing history and administration controls", asyn
   await expect(page.locator(".pairing-history")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(current.profile_id).toBe(profile.id);
+  expect(current.account_id).toBe(account.id);
   expect(current.admin).toBe(false);
 });

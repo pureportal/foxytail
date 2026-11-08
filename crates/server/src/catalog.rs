@@ -63,7 +63,7 @@ pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> 
 }
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct GrantInput {
-    profile_id: Uuid,
+    account_id: Uuid,
     allow: bool,
 }
 #[utoipa::path(put, path = "/api/v1/libraries/{id}/grants", operation_id = "catalog_grant", tag = "catalog", request_body = GrantInput, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -75,21 +75,21 @@ pub async fn grant(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     if input.allow {
-        let eligible:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM libraries l,profiles p JOIN accounts a ON a.id=p.account_id WHERE l.id=$1 AND p.id=$2 AND (NOT l.protected OR (p.adult AND a.adult)))").bind(id).bind(input.profile_id).fetch_one(&state.db).await?;
+        let eligible:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM libraries l,accounts a WHERE l.id=$1 AND a.id=$2 AND (NOT l.protected OR a.adult))").bind(id).bind(input.account_id).fetch_one(&state.db).await?;
         if !eligible {
             return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_grant"));
         }
-        sqlx::query("INSERT INTO library_grants VALUES($1,$2) ON CONFLICT DO NOTHING")
+        sqlx::query("INSERT INTO library_grants(library_id,profile_id) SELECT $1,id FROM profiles WHERE account_id=$2 ON CONFLICT DO NOTHING")
             .bind(id)
-            .bind(input.profile_id)
+            .bind(input.account_id)
             .execute(&state.db)
             .await?;
     } else {
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
+        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=(SELECT id FROM profiles WHERE account_id=$2)")
             .bind(id)
-            .bind(input.profile_id)
+            .bind(input.account_id)
             .execute(&state.db)
             .await?;
     }

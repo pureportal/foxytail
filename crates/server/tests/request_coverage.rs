@@ -23,6 +23,8 @@ async fn episode_coverage_requires_verified_files_and_manifest_bound_review() {
     let account = auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Coverage test password".into(),
             adult: true,
@@ -84,6 +86,7 @@ async fn verify_episode_imports(
             locale: "en".into(),
         },
         json!({ "id":42,"adult":false,"name":"Series"} ),
+        media_server::metadata::providers::ContentScope::General,
     )
     .unwrap();
 

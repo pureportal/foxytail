@@ -16,6 +16,8 @@ async fn user(state: &AppState, name: &str, admin: bool) -> (String, Identity) {
     let account = auth::insert_account(
         state,
         AccountInput {
+            name: None,
+            child: false,
             username: name.into(),
             password: security::token(),
             adult: true,

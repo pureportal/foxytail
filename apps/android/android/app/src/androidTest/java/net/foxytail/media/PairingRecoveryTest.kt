@@ -42,7 +42,7 @@ class PairingRecoveryTest {
     }
 
     private fun recordCancellation(code: String) {
-        assertTrue("A cancelled credential remains readable", CredentialStore(context).read(argument("serverId"), argument("serverUrl")) == null)
+        assertTrue("A cancelled credential remains readable", storedCredential(context, argument("serverId"), argument("serverUrl")) == null)
         File(context.filesDir, "pairing-cancelled.json").writeText(JSONObject().put("userCode", code).put("credentialAbsent", true).toString())
     }
 
@@ -76,7 +76,7 @@ class PairingRecoveryTest {
             onElement(30000) { textAsString() == "Credential could not be stored" }
             onElement(10000) { contentDescription == "Retry connection" && isEnabled }
             assertFalse(File(context.applicationInfo.dataDir, "shared_prefs/foxytail-credentials.xml").exists())
-            assertTrue("A failed credential write remains readable", CredentialStore(context).read(argument("serverId"), argument("serverUrl")) == null)
+            assertTrue("A failed credential write remains readable", storedCredential(context, argument("serverId"), argument("serverUrl")) == null)
             barrier("pairing-write-failed", "pairing-write-restored")
             acquisitionControl("Cancel pairing")
             onElement(30000) { contentDescription == "Connect" && isEnabled }
@@ -99,12 +99,12 @@ class PairingRecoveryTest {
             onElement(30000) { textAsString() == "Credential could not be stored" }
             onElement(10000) { contentDescription == "Retry connection" && isEnabled }
             assertFalse(File(context.applicationInfo.dataDir, "shared_prefs/foxytail-credentials.xml").exists())
-            assertTrue("A failed credential write remains readable", CredentialStore(context).read(argument("serverId"), argument("serverUrl")) == null)
+            assertTrue("A failed credential write remains readable", storedCredential(context, argument("serverId"), argument("serverUrl")) == null)
             barrier("pairing-write-failed", "pairing-write-restored")
             acquisitionControl("Retry connection")
             onElement(30000) { contentDescription == "Switch server" }
             assertTrue(File(context.applicationInfo.dataDir, "shared_prefs/foxytail-credentials.xml").isFile)
-            assertNotNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+            assertNotNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
             record("pairing-write-recovered.json")
         } catch (error: Throwable) {
             acquisitionDiagnostics("pairing-write-failure")

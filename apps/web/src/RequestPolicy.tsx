@@ -151,7 +151,7 @@ export function RequestPolicyAdministration({
         <h2>Request policy</h2>
         <button
           className="icon-button"
-          aria-label="Refresh profiles"
+          aria-label="Refresh accounts"
           disabled={state.loading}
           onClick={() => void run(() => directory.refresh())}
         >
@@ -161,14 +161,14 @@ export function RequestPolicyAdministration({
       {(state.nextCursor || state.hasPrevious || state.query) && (
         <>
           <form
-            aria-label="Find request profile"
+            aria-label="Find account"
             onSubmit={(event) => {
               event.preventDefault();
               void run(() => directory.search());
             }}
           >
             <label>
-              Profile search
+              Account search
               <input
                 type="search"
                 maxLength={200}
@@ -176,28 +176,28 @@ export function RequestPolicyAdministration({
                 onChange={(event) => directory.setSearch(event.target.value)}
               />
             </label>
-            <button disabled={state.loading}>Search profiles</button>
+            <button disabled={state.loading}>Search accounts</button>
           </form>
-          <nav className="actions" aria-label="Request profiles">
+          <nav className="actions" aria-label="Accounts">
             <button
               disabled={state.loading || !state.hasPrevious}
               onClick={() => void run(() => directory.previous())}
             >
-              Previous profiles
+              Previous accounts
             </button>
             <button
               disabled={state.loading || !state.nextCursor}
               onClick={() => void run(() => directory.next())}
             >
-              Next profiles
+              Next accounts
             </button>
           </nav>
         </>
       )}
-      {state.loading && <Spinner label="Loading request profiles" />}
-      {!state.loading && state.query && !state.items.length && <p role="status">No profiles</p>}
+      {state.loading && <Spinner label="Loading accounts" />}
+      {!state.loading && state.query && !state.items.length && <p role="status">No accounts</p>}
       <label>
-        Request profile
+        Account
         <select
           value={selectedProfile}
           disabled={state.loading || policyBusy}

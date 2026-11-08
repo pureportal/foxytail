@@ -208,7 +208,7 @@ pub async fn update(
     Json(input): Json<NamingInput>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     known_kind(&kind)?;
     Scheme::parse(&kind, &input.folder, &input.file)
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_naming_template"))?;

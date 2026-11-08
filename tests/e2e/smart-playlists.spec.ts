@@ -1,4 +1,10 @@
-import { respondToConfirmation, openScreen, nowPlaying } from "./fixtures";
+import {
+  respondToConfirmation,
+  openScreen,
+  nowPlaying,
+  createAccount,
+  switchAccount,
+} from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 import type { Identity, Library, Playlist, SmartPlaylistRules } from "@foxytail/contracts";
@@ -230,7 +236,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
   });
 });
 
-test("a late smart playlist response cannot restore another profile's tracks", async ({ page }) => {
+test("a late smart playlist response cannot restore another account's tracks", async ({ page }) => {
   const identity = await signIn(page);
   await withMusicLibrary(page, "Profile smart music", async () => {
     const library = await libraryId(page, "Profile smart music");
@@ -246,12 +252,10 @@ test("a late smart playlist response cannot restore another profile's tracks", a
     });
     expect(created.status()).toBe(200);
     const { id } = await created.json();
-    const profile = await page.request.post("/api/v1/profiles", {
-      headers: { "X-CSRF-Token": identity.csrf },
-      data: { name: "Playlist child", adult: false },
+    const child = await createAccount(page, identity.csrf, {
+      username: "smart-playlist-child",
+      name: "Playlist child",
     });
-    expect(profile.status()).toBe(200);
-    const child: { id: string } = await profile.json();
     let release!: () => void;
     let received!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -279,15 +283,9 @@ test("a late smart playlist response cannot restore another profile's tracks", a
     try {
       await panel.getByRole("button", { name: "Parent smart selection", exact: true }).click();
       await pending;
-      await openScreen(page, "Settings");
-      const chooser = page
-        .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) })
-        .getByRole("combobox", { name: "Profile", exact: true });
-      await chooser.selectOption(child.id);
-      await expect(chooser).toHaveValue(child.id);
+      await switchAccount(page, child.username);
       const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-      expect(current.profile_id).toBe(child.id);
+      expect(current.account_id).toBe(child.id);
       expect(current.admin).toBe(false);
     } finally {
       release();

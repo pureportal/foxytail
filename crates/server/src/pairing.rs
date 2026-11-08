@@ -61,6 +61,8 @@ fn validate_device_name(name: &str) -> ApiResult<()> {
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct Start {
     device_name: String,
+    #[serde(default)]
+    temporary: bool,
 }
 #[utoipa::path(post, path = "/api/v1/auth/device/start", operation_id = "pairing_start", tag = "pairing", request_body = Start, responses((status = 200, body = crate::api::models::PairingChallenge), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn start(
@@ -80,7 +82,7 @@ pub async fn start(
     let mut tx = state.db.begin().await?;
     let policy = policy::lock(&mut tx).await?;
     policy::require_enabled(&policy)?;
-    let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO pairing(id,secret_hash,user_code,device_name,expires_at) VALUES($1,$2,$3,$4,clock_timestamp()+interval '5 minutes') RETURNING expires_at").bind(id).bind(security::digest(&secret)).bind(&code).bind(input.device_name.trim()).fetch_one(&mut *tx).await?;
+    let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO pairing(id,secret_hash,user_code,device_name,temporary,expires_at) VALUES($1,$2,$3,$4,$5,clock_timestamp()+interval '5 minutes') RETURNING expires_at").bind(id).bind(security::digest(&secret)).bind(&code).bind(input.device_name.trim()).bind(input.temporary).fetch_one(&mut *tx).await?;
     tx.commit().await?;
     crate::api::response(
         json!({"device_code":secret,"user_code":code,"verification_uri":origin.join("activate").unwrap(),"expires_at":expiry,"interval":5,"server_id":state.server_id}),
@@ -187,6 +189,7 @@ struct Pending {
     expires_at: DateTime<Utc>,
     next_poll: DateTime<Utc>,
     administration: bool,
+    temporary: bool,
 }
 #[utoipa::path(post, path = "/api/v1/auth/device/poll", operation_id = "pairing_poll", tag = "pairing", request_body = Poll, responses((status = 200, body = crate::api::models::PairingPoll), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn poll(
@@ -198,7 +201,7 @@ pub async fn poll(
     let mut tx = state.db.begin().await?;
     let policy = policy::lock(&mut tx).await?;
     policy::require_enabled(&policy)?;
-    let row:Option<Pending>=sqlx::query_as("SELECT id,status,account_id,profile_id,device_name,expires_at,next_poll,administration FROM pairing WHERE secret_hash=$1 FOR UPDATE").bind(security::digest(&input.device_code)).fetch_optional(&mut *tx).await?;
+    let row:Option<Pending>=sqlx::query_as("SELECT id,status,account_id,profile_id,device_name,expires_at,next_poll,administration,temporary FROM pairing WHERE secret_hash=$1 FOR UPDATE").bind(security::digest(&input.device_code)).fetch_optional(&mut *tx).await?;
     let Pending {
         id,
         status,
@@ -208,6 +211,7 @@ pub async fn poll(
         expires_at,
         next_poll,
         administration,
+        temporary,
     } = row.ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_device_code"))?;
     if status == "cancelled" {
         tx.commit().await?;
@@ -244,7 +248,7 @@ pub async fn poll(
     .await?;
     let token = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,true,$7,clock_timestamp()+interval '90 days',clock_timestamp()+interval '15 minutes')").bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(administration).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,temporary,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,true,$7,$8,clock_timestamp()+CASE WHEN $8 THEN interval '12 hours' ELSE interval '90 days' END,clock_timestamp()+interval '15 minutes')").bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(administration).bind(temporary).execute(&mut *tx).await?;
     let credential = credentials::issue(&mut tx, state.server_id, session, token).await?;
     let consumed = sqlx::query(
         "UPDATE pairing SET status='consumed',session_id=$2,actor_profile_id=NULL WHERE id=$1 AND status='approved' AND expires_at>clock_timestamp()",
@@ -268,7 +272,7 @@ pub async fn devices(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Device>>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',LEAST(r.expires_at,s.expires_at),'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin AND a.adult AND p.adult) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE s.account_id=$1 AND NOT s.revoked AND s.expires_at>clock_timestamp() AND (NOT s.device OR r.expires_at>clock_timestamp()) ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',LEAST(r.expires_at,s.expires_at),'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'temporary',s.temporary) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE s.account_id=$1 AND NOT s.revoked AND s.expires_at>clock_timestamp() AND (NOT s.device OR r.expires_at>clock_timestamp()) ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).fetch_all(&state.db).await?))
 }
 #[utoipa::path(delete, path = "/api/v1/devices/{id}", operation_id = "pairing_revoke", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn revoke(

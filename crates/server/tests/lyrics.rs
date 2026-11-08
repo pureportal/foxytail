@@ -68,7 +68,7 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
     let outcome=std::panic::AssertUnwindSafe(async {
         let mut sessions=Vec::new();for(name,admin)in[("lyrics-owner",true),("lyrics-viewer",false)] {
-            let account=auth::insert_account(&state,AccountInput{username:name.into(),password:Uuid::new_v4().simple().to_string(),admin,adult:admin}).await.unwrap();
+            let account=auth::insert_account(&state,AccountInput{name:None,child:false,username:name.into(),password:Uuid::new_v4().simple().to_string(),admin,adult:admin}).await.unwrap();
             let profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
             sessions.push(auth::new_session(&state,account,profile,"Lyrics test",false).await.unwrap());
         }
@@ -125,9 +125,10 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);
         sqlx::query("UPDATE libraries SET protected=false WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
-        let second_profile=Uuid::new_v4();sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Second',true)").bind(second_profile).bind(sessions[0].1.account_id).execute(&state.db).await.unwrap();
-        let activated=call(&origin,token,Method::POST,&format!("/api/v1/profiles/{second_profile}/activate"),Value::Null).await;assert_eq!(activated.status(),200);
-        assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);
+        let second=auth::insert_account(&state,AccountInput{name:None,child:false,username:"lyrics-second".into(),password:"Long fixture password".into(),admin:true,adult:true}).await.unwrap();
+        let second_profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(second).fetch_one(&state.db).await.unwrap();
+        let (second_token,_)=auth::new_session(&state,second,second_profile,"Second lyrics test",false).await.unwrap();
+        assert_eq!(call(&origin,&second_token,Method::GET,&route,Value::Null).await.status(),404);
         assert_eq!(jobs::fingerprint(&audio).await.unwrap(),original);
     }).catch_unwind().await;
     server.abort();

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { withCacheContainers } from "./cache-fixture.mjs";
@@ -7,8 +7,8 @@ import { withCacheContainers } from "./cache-fixture.mjs";
 await withCacheContainers(async ({ image, schema, output, db, api, request }) => {
   const password = process.env.MEDIA_BOOTSTRAP_PASSWORD;
   assert(password);
-  const pin = randomBytes(16).toString("hex");
-  const replacement = randomBytes(16).toString("hex");
+  const pin = String(randomInt(10_000_000, 100_000_000));
+  const replacement = String(randomInt(10_000_000, 100_000_000));
   const change = (value, secret = password) =>
     request("/api/v1/protected/pin", "PUT", { pin: value, password: secret });
   const unlock = (value, headers = {}, authenticated = true) =>

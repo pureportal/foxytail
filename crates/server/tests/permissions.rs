@@ -34,15 +34,12 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput {
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false,
             username: "permission-owner".into(), password: security::token(), admin: true, adult: true,
         }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
-        let sibling = Uuid::new_v4();
-        sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Sibling',true)")
-            .bind(sibling).bind(account).execute(&state.db).await.unwrap();
-        let other = auth::insert_account(&state, AccountInput {
+        let other = auth::insert_account(&state, AccountInput { name: None, child: false,
             username: "permission-unrelated".into(), password: security::token(), admin: false, adult: true,
         }).await.unwrap();
         let unrelated: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
@@ -61,7 +58,6 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         sqlx::query("INSERT INTO media_files(id,item_id,path,size,file_revision,fingerprint,probe) VALUES($1,$2,$3,1,$4,$4,'{}')")
             .bind(file).bind(item).bind(directory.path().join("fixture.mp4").to_str().unwrap()).bind("a".repeat(64)).execute(&state.db).await.unwrap();
         let before = version(&state, profile).await;
-        let sibling_before = version(&state, sibling).await;
         let unrelated_before = version(&state, unrelated).await;
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
             .bind(library).bind(profile).execute(&state.db).await.unwrap();
@@ -127,7 +123,6 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             .bind(library).bind(profile).execute(&state.db).await.unwrap();
         let changed = version(&state, profile).await;
         assert_ne!(changed, before);
-        assert_eq!(version(&state, sibling).await, sibling_before);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
         for (index, id) in tickets.iter().enumerate() {
             let cancelled: bool = sqlx::query_scalar("SELECT cancelled FROM playback_sessions WHERE id=$1")
@@ -167,14 +162,11 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         sqlx::query("UPDATE accounts SET admin=false WHERE id=$1")
             .bind(account).execute(&state.db).await.unwrap();
         let role_changed = version(&state, profile).await;
-        let sibling_role_changed = version(&state, sibling).await;
         assert_ne!(role_changed, changed);
-        assert_ne!(sibling_role_changed, sibling_before);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
-        sqlx::query("UPDATE profiles SET adult=false WHERE id=$1")
-            .bind(profile).execute(&state.db).await.unwrap();
+        sqlx::query("UPDATE accounts SET adult=false,child=true WHERE id=$1")
+            .bind(account).execute(&state.db).await.unwrap();
         assert_ne!(version(&state, profile).await, role_changed);
-        assert_eq!(version(&state, sibling).await, sibling_role_changed);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
         sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1")
             .bind(login.session_id).execute(&state.db).await.unwrap();

@@ -88,7 +88,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
     let outcome=std::panic::AssertUnwindSafe(async {
         let mut profiles=Vec::new();
         for username in ["requester","interested"] {
-            let account=auth::insert_account(&state,AccountInput{username:username.into(),password:"Long fixture password".into(),adult:true,admin:username=="requester"}).await.unwrap();
+            let account=auth::insert_account(&state,AccountInput{name:None,child:false,username:username.into(),password:"Long fixture password".into(),adult:true,admin:username=="requester"}).await.unwrap();
             profiles.push(sqlx::query_scalar::<_,Uuid>("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap());
         }
         let integration=Uuid::new_v4();

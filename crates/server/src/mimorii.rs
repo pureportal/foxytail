@@ -110,7 +110,7 @@ pub async fn enroll(
 ) -> ApiResult<Json<ConnectionStatus>> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let base = server_url(input.base_url.as_deref().unwrap_or(DEFAULT_URL))?;
     input.policy.validate()?;
     let token = enrollment_token(&input.enrollment_code)?;
@@ -141,7 +141,7 @@ pub async fn preferences(
 ) -> ApiResult<Json<ConnectionStatus>> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     policy.validate()?;
     let mut tx = state.db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('mimorii:' || current_schema()))")
@@ -169,7 +169,7 @@ pub async fn disconnect(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let mut tx = state.db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('mimorii:' || current_schema()))")
         .execute(&mut *tx)

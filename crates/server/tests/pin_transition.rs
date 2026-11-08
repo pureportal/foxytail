@@ -27,8 +27,8 @@ async fn pin_changes_recheck_permissions_and_passwords_after_waiting_for_the_acc
     let outcome = std::panic::AssertUnwindSafe(async {
         for change_password in [false, true] {
             let password = security::token();
-            let pin = security::token();
-            let account = auth::insert_account(&state, AccountInput {
+            let pin = format!("{:08}", Uuid::new_v4().as_u128() % 100_000_000);
+            let account = auth::insert_account(&state, AccountInput { name: None, child: false,
                 username: format!("pin-transition-{change_password}"), password: password.clone(), admin: true, adult: true,
             }).await.unwrap();
             let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
@@ -52,7 +52,7 @@ async fn pin_changes_recheck_permissions_and_passwords_after_waiting_for_the_acc
             if change_password {
                 sqlx::query("UPDATE accounts SET password_hash=$1 WHERE id=$2").bind(replacement).bind(account).execute(&mut *hold).await.unwrap();
             } else {
-                sqlx::query("UPDATE profiles SET adult=false WHERE id=$1").bind(profile).execute(&mut *hold).await.unwrap();
+                sqlx::query("UPDATE accounts SET admin=false,adult=false WHERE id=$1").bind(account).execute(&mut *hold).await.unwrap();
             }
             hold.commit().await.unwrap();
             let response = changing.await.unwrap();

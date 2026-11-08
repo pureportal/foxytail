@@ -121,8 +121,7 @@ for (const width of [1440, 390, 320]) {
     await page.goto("/");
     await navigate(page, "Settings");
     for (const [tab, action] of [
-      ["Profiles", "Create profile"],
-      ["Profiles", "Change PIN"],
+      ["Account", "Change PIN"],
       ["Users", "Create account"],
       ["Libraries", "Add library"],
       ["Indexers", "Add indexer"],
@@ -145,11 +144,11 @@ for (const width of [1440, 390, 320]) {
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
-    for (const tab of ["SABnzbd", "Metadata", "Requests", "Appearance", "About"]) {
+    for (const tab of ["Downloaders", "Metadata", "Requests", "Appearance", "About"]) {
       await openSettingsPage(page, tab);
       await fits(page);
     }
-    await openSettingsPage(page, "Profiles");
+    await openSettingsPage(page, "Account");
     await page.getByRole("button", { name: "Change server", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Connect to server" })).toBeVisible();
     await fits(page);

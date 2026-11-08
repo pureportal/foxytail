@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
+import { test, expect, type Page, openScreen, openSettingsPage, createAccount } from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -10,16 +10,16 @@ async function openPolicy(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const created = await page.request.post("/api/v1/profiles", {
-    headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Policy draft profile", adult: true },
+  const account = await createAccount(page, identity.csrf, {
+    username: `policy-draft-${Date.now()}`,
+    name: "Policy draft account",
+    adult: true,
   });
-  expect(created.ok()).toBe(true);
-  const profile: { id: string } = await created.json();
+  const profile = { id: account.profile };
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
-  const picker = panel.getByRole("combobox", { name: "Request profile", exact: true });
+  const picker = panel.getByRole("combobox", { name: "Account", exact: true });
   await picker.selectOption(profile.id);
   await expect(panel.getByLabel("Unlimited", { exact: true })).toBeEnabled();
   return { identity, profile, panel, picker };
@@ -194,29 +194,21 @@ test("request policy saves prevent duplicate writes and keep the target fixed un
   }
 });
 
-test("switching the signed-in profile protects drafts across settings sections", async ({
-  page,
-}) => {
-  const { identity, profile, panel } = await openPolicy(page);
+test("signing out keeps unsaved policy drafts until discarded", async ({ page }) => {
+  const { identity, panel } = await openPolicy(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await panel.getByLabel("Unlimited", { exact: true }).uncheck();
-  await openSettingsPage(page, "Profiles");
-  const picker = page.getByRole("tabpanel").getByRole("combobox", { name: "Profile", exact: true });
-  await picker.selectOption(profile.id);
+  await openSettingsPage(page, "Account");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(picker).toHaveValue(identity.profile_id);
   const retained: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(retained.profile_id).toBe(identity.profile_id);
+  expect(retained.session_id).toBe(identity.session_id);
   await openSettingsPage(page, "Requests");
   await expect(panel.getByLabel("Unlimited", { exact: true })).not.toBeChecked();
   await expect(panel.getByLabel("Requests per 24 hours", { exact: true })).toHaveValue("");
-  await openSettingsPage(page, "Profiles");
-  await picker.selectOption(profile.id);
+  await openSettingsPage(page, "Account");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
-  await expect(picker).toHaveValue(profile.id);
-  const switched: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(switched.profile_id).toBe(profile.id);
-  await openSettingsPage(page, "Requests");
-  await expect(panel.getByLabel("Unlimited", { exact: true })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });

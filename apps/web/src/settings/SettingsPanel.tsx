@@ -1,11 +1,12 @@
 import type { Api } from "@foxytail/sdk";
-import type { Device, Identity, Library, Profile } from "@foxytail/contracts";
+import type { Device, Identity, Library, components } from "@foxytail/contracts";
 import { version } from "../../package.json";
 import { isWindows } from "../native";
 import { CHECK_WINDOWS_UPDATES } from "../WindowsUpdates";
 import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
+import { AccountSettings } from "./Account";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
 import { DecisionSettings } from "./Decisions";
@@ -17,7 +18,6 @@ import { MimoriiSettings } from "./Mimorii";
 import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
 import { PlaybackCacheSettings } from "./PlaybackCache";
-import { ProfileSettings } from "./Profiles";
 import { DownloaderSettings } from "./Downloaders";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
@@ -28,16 +28,14 @@ export function SettingsPanel({
   api,
   identity,
   run,
-  mayLeave,
-  onProfile,
+  onIdentity,
   changeServer,
   signOut,
   devices,
   libraries,
-  profiles,
+  accounts,
   publicUrl,
   passwordMinLength,
-  loaded,
   refresh,
   onBusy,
 }: {
@@ -45,31 +43,25 @@ export function SettingsPanel({
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
-  mayLeave: () => Promise<boolean>;
-  onProfile: (identity: Identity) => void;
+  onIdentity: (identity: Identity) => void;
   changeServer: () => void;
   signOut: () => void;
   devices: Device[];
   libraries: Library[];
-  profiles: Profile[];
+  accounts: components["schemas"]["Account"][];
   publicUrl: string;
   passwordMinLength: number | null;
-  loaded: boolean;
   refresh: () => Promise<void>;
   onBusy: (busy: boolean) => void;
 }) {
   switch (page) {
-    case "Profiles":
+    case "Account":
       return (
-        <ProfileSettings
+        <AccountSettings
           api={api}
           identity={identity}
-          profiles={profiles}
-          disabled={!loaded}
-          refresh={refresh}
-          onProfile={onProfile}
+          onIdentity={onIdentity}
           run={run}
-          mayLeave={mayLeave}
           changeServer={changeServer}
           signOut={signOut}
         />
@@ -116,7 +108,9 @@ export function SettingsPanel({
           api={api}
           identity={identity}
           libraries={libraries}
+          accounts={accounts}
           passwordMinLength={passwordMinLength}
+          refresh={refresh}
           run={run}
         />
       );

@@ -68,7 +68,7 @@ async fn cache_migration_retires_prepared_sessions_and_cleans_recorded_output_wi
         jobs::scan_library(&old,library).await.unwrap();
         let (file,item):(Uuid,Uuid)=sqlx::query_as("SELECT f.id,f.item_id FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1").bind(library).fetch_one(&old.db).await.unwrap();
         let subtitle:Uuid=sqlx::query_scalar("SELECT id FROM media_subtitles WHERE file_id=$1").bind(file).fetch_one(&old.db).await.unwrap();
-        let account=auth::insert_account(&old,AccountInput {username:"upgrade-owner".into(),password:Uuid::new_v4().simple().to_string(),admin:true,adult:true}).await.unwrap();
+        let account=auth::insert_account(&old,AccountInput { name: None, child: false,username:"upgrade-owner".into(),password:Uuid::new_v4().simple().to_string(),admin:true,adult:true}).await.unwrap();
         let profile=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&old.db).await.unwrap();
         let (token,login)=sessions::seed_session(&old.db,account,profile,"Upgrade client").await;
         let direct=Uuid::new_v4();let converted=Uuid::new_v4();let captions=Uuid::new_v4();

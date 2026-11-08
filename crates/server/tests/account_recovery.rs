@@ -27,10 +27,10 @@ async fn local_recovery_revokes_account_access_without_changing_its_permissions_
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
         let original = security::token();
-        let account = auth::insert_account(&state, AccountInput {
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false,
             username: "recovery-viewer".into(), password: original.clone(), admin: false, adult: false,
         }).await.unwrap();
-        let other = auth::insert_account(&state, AccountInput {
+        let other = auth::insert_account(&state, AccountInput { name: None, child: false,
             username: "other-owner".into(), password: security::token(), admin: true, adult: true,
         }).await.unwrap();
         let mut sessions = Vec::new();
@@ -145,6 +145,8 @@ async fn password_verified_before_recovery_cannot_create_a_session_after_recover
         let account = auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: "recovery-race".into(),
                 password: original.clone(),
                 admin: true,

@@ -138,6 +138,7 @@ pub struct RequestActivity {
     pub monitor_error: Option<String>,
     pub last_search_at: Option<DateTime<Utc>>,
     pub next_search_at: Option<DateTime<Utc>>,
+    pub searching: bool,
     pub target_library: Option<String>,
     pub last_search: Option<RequestSearchSummary>,
     pub policy: crate::integrations::indexer::models::ReleasePolicy,
@@ -221,6 +222,7 @@ pub struct Device {
     pub profile_name: String,
     pub device: bool,
     pub administration: bool,
+    pub temporary: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingChallenge {
@@ -285,22 +287,12 @@ pub struct DownloadFolders {
 pub struct Account {
     pub id: Uuid,
     pub username: String,
+    pub name: String,
     pub admin: bool,
     pub adult: bool,
-    pub profiles: Vec<AccountProfile>,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct AccountProfile {
-    pub id: Uuid,
-    pub name: String,
-    pub adult: bool,
+    pub child: bool,
+    pub pin: bool,
     pub libraries: Vec<Uuid>,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct Profile {
-    pub id: Uuid,
-    pub name: String,
-    pub adult: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Playlist {

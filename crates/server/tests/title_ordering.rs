@@ -42,7 +42,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
     config.local_http = true;
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput {
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false,
             username: "title-order-test".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,

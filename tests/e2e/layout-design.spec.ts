@@ -39,11 +39,7 @@ for (const width of [1440, 768, 390, 320]) {
       });
       await openScreen(page, screen);
       await expect(button).toHaveAttribute("aria-current", "page");
-      await expect(
-        page
-          .getByRole("heading", { name: screen === "Series" ? "TV & Anime" : screen, exact: true })
-          .first(),
-      ).toBeVisible();
+      await expect(page.getByRole("heading", { name: screen, exact: true }).first()).toBeVisible();
       if (screen === "Series") {
         await expect(page.getByRole("combobox", { name: "Type", exact: true })).toHaveCount(0);
       }
@@ -136,6 +132,10 @@ test("library posters and protected access fit the desktop window", async ({ pag
   await page.screenshot({ path: testInfo.outputPath("library-1280.png") });
   await first.getByRole("button", { name: "Resume", exact: true }).focus();
   await page.keyboard.press("Tab");
+  await expect(
+    first.getByRole("button", { name: "More for The Long Journey Home", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
   const favorite = first.getByRole("button", { name: "Add The Long Journey Home to favorites" });
   await expect(favorite).toBeFocused();
   await expect(first.locator(".catalog-card-actions")).toHaveCSS("opacity", "1");
@@ -214,7 +214,7 @@ test("settings tabs and add-title dialog support keyboard navigation on small sc
   const navigation = page.getByRole("navigation", { name: "Main", exact: true });
   await openScreen(page, "Settings");
   await showAdvancedSettings(page);
-  await page.getByRole("tab", { name: "Profiles", exact: true }).focus();
+  await page.getByRole("tab", { name: "Account", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");

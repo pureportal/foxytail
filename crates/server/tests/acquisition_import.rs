@@ -28,6 +28,8 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Import test password".into(),
             adult: true,
@@ -39,6 +41,8 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "viewer".into(),
             password: "Viewer test password".into(),
             adult: false,

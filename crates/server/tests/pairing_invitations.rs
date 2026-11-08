@@ -76,13 +76,9 @@ async fn invitations_require_owned_consent_and_single_use_and_cancel_issued_acce
 async fn invitation_issuer_changes_expiry_deletion_and_policy_fail_closed() {
     let fixture = Fixture::new().await;
     let outcome=std::panic::AssertUnwindSafe(async {
-        for mode in ["expired","revoked","deleted","profile","permissions","policy","password"] {
+        for mode in ["expired","revoked","deleted","permissions","policy","password"] {
             let name=format!("invitation-{mode}");
             let owner=fixture.actor(&name,true,true).await;
-            let alternate=Uuid::new_v4();
-            if mode=="profile" {
-                sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Other adult',true)").bind(alternate).bind(owner.account).execute(&fixture.state.db).await.unwrap();
-            }
             let invitation=fixture.invite(&owner).await;
             if mode=="expired" {
                 sqlx::query("UPDATE pairing_invitations SET expires_at=clock_timestamp()-interval '1 second'").execute(&fixture.state.db).await.unwrap();
@@ -94,11 +90,6 @@ async fn invitation_issuer_changes_expiry_deletion_and_policy_fail_closed() {
             match mode {
                 "revoked" => {sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1").bind(owner.session).execute(&fixture.state.db).await.unwrap();}
                 "deleted" => {sqlx::query("DELETE FROM sessions WHERE id=$1").bind(owner.session).execute(&fixture.state.db).await.unwrap();}
-                "profile" => {
-                    for profile in [alternate,owner.profile] {
-                        assert_eq!(fixture.request(Method::POST,&format!("/api/v1/profiles/{profile}/activate"),Some(&owner.token),Value::Null).await.status(),200);
-                    }
-                }
                 "permissions" => {
                     for admin in [false,true] {sqlx::query("UPDATE accounts SET admin=$1 WHERE id=$2").bind(admin).bind(owner.account).execute(&fixture.state.db).await.unwrap();}
                 }

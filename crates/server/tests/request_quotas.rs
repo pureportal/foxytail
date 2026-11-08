@@ -17,6 +17,8 @@ async fn create_user(state: &AppState, name: &str, admin: bool) -> (String, Iden
     let account = auth::insert_account(
         state,
         AccountInput {
+            name: None,
+            child: false,
             username: name.into(),
             password: security::token(),
             adult: true,
@@ -123,7 +125,6 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"New after cancellation"})).send().await.unwrap().status(),429);
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(usage["used"],3);
-        assert_eq!(client.post(format!("{origin}/api/v1/profiles")).bearer_auth(&viewer_token).json(&json!({"name":"Quota bypass","adult":false})).send().await.unwrap().status(),403);
         configure(&client,&origin,&admin_token,viewer.profile_id,false,Some(0)).await;
         assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"Blocked"})).send().await.unwrap().status(),429);
         configure(&client,&origin,&admin_token,viewer.profile_id,false,Some(2)).await;
@@ -165,12 +166,22 @@ async fn verify_profile_directory(
     identity: &Identity,
     viewer: &str,
 ) {
-    sqlx::query("INSERT INTO profiles(id,account_id,name,adult) SELECT gen_random_uuid(),$1,'Directory duplicate '||lpad((n/2)::text,4,'0'),false FROM generate_series(0,202) n")
-        .bind(identity.account_id).execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO accounts(id,username,password_hash) SELECT gen_random_uuid(),CASE WHEN n%2=0 THEN 'directory-' ELSE 'DIRECTORY-' END||(n/2),'unused' FROM generate_series(0,202) n")
+        .execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO profiles(id,account_id,name) SELECT gen_random_uuid(),a.id,'Directory duplicate '||lpad(substring(a.username from 11),4,'0') FROM accounts a WHERE lower(a.username) LIKE 'directory-%'")
+        .execute(&state.db).await.unwrap();
     let literal = Uuid::new_v4();
-    sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,$3,false)")
+    let literal_account = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO accounts(id,username,password_hash) VALUES($1,'literal-directory','unused')",
+    )
+    .bind(literal_account)
+    .execute(&state.db)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,$3)")
         .bind(literal)
-        .bind(identity.account_id)
+        .bind(literal_account)
         .bind("Directory literal %_\\ α")
         .execute(&state.db)
         .await

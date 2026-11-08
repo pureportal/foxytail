@@ -26,6 +26,8 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Television catalog password".into(),
             admin: true,
@@ -243,7 +245,7 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         assert_eq!(anime_next["episode"]["absolute_number"],8);
         assert!(anime_next["episode"]["season"].is_null());
         assert_eq!(call(Method::PATCH,format!("/api/v1/items/{ambiguous}"),json!({"title":"Bad","metadata":{"season":-1},"locked_fields":[]})).await.unwrap().status(),400);
-        auth::insert_account(&state,AccountInput {username:"viewer".into(),password:"Television viewer password".into(),admin:false,adult:false}).await.unwrap();
+        auth::insert_account(&state,AccountInput { name: None, child: false,username:"viewer".into(),password:"Television viewer password".into(),admin:false,adult:false}).await.unwrap();
         let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Television viewer password"})).send().await.unwrap();
         let viewer_cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let viewer: Value = login.json().await.unwrap();

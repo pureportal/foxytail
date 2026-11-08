@@ -220,7 +220,7 @@ pub async fn create(
     Json(input): Json<DecisionProfileInput>,
 ) -> ApiResult<Json<DecisionProfile>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let name = validated(&input)?;
     let id = Uuid::new_v4();
     let mut tx = state.db.begin().await?;
@@ -260,7 +260,7 @@ pub async fn update(
     Json(input): Json<DecisionProfileInput>,
 ) -> ApiResult<Json<DecisionProfile>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let name = validated(&input)?;
     let mut tx = state.db.begin().await?;
     let (revision, was_default): (i64, bool) =
@@ -305,7 +305,7 @@ pub async fn delete(
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let mut tx = state.db.begin().await?;
     let is_default: bool =
         sqlx::query_scalar("SELECT is_default FROM decision_profiles WHERE id=$1 FOR UPDATE")
@@ -337,7 +337,7 @@ pub async fn assign_library(
 ) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let updated = sqlx::query("UPDATE libraries SET decision_profile_id=$2 WHERE id=$1 AND NOT protected AND ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM decision_profiles WHERE id=$2))")
         .bind(id)
         .bind(input.decision_profile_id)

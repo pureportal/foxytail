@@ -6,9 +6,11 @@ import {
   openScreen,
   openSettingsPage,
   showAdvancedSettings,
+  createAccount,
+  accountPassword,
 } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import type { Identity, Profile } from "@foxytail/contracts";
+import type { Identity, components } from "@foxytail/contracts";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
@@ -26,7 +28,7 @@ async function openSettings(page: Page) {
     cookies = await page.context().cookies();
   }
   await openScreen(page, "Settings");
-  await openSettingsPage(page, "Profiles");
+  await openSettingsPage(page, "Users");
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
 }
 
@@ -34,14 +36,14 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   page,
 }) => {
   await openSettings(page);
-  await page.getByRole("button", { name: "Create profile", exact: true }).click();
-  const profile = page.getByRole("form", { name: "Create profile", exact: true });
-  await profile.getByLabel("Profile name", { exact: true }).fill("Reverted draft");
-  await profile.getByLabel("Profile name", { exact: true }).fill("");
-  await profile.getByLabel("Adult profile", { exact: true }).check();
-  await profile.getByLabel("Adult profile", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  const account = page.getByRole("form", { name: "Create account", exact: true });
+  await account.getByLabel("Name", { exact: true }).fill("Reverted draft");
+  await account.getByLabel("Name", { exact: true }).fill("");
+  await account.getByRole("combobox", { name: "Type", exact: true }).selectOption("child");
+  await account.getByRole("combobox", { name: "Type", exact: true }).selectOption("standard");
   await page.keyboard.press("Escape");
-  await expect(profile).toHaveCount(0);
+  await expect(account).toHaveCount(0);
   await openSettingsPage(page, "Libraries");
   await page.getByRole("button", { name: "Add library", exact: true }).click();
   const library = page.getByRole("form", { name: "Add library", exact: true });
@@ -109,17 +111,19 @@ test("metadata provider settings reject an invalid cache duration without saving
   expect(errors).toEqual([]);
 });
 
-test("failed profile saves retain drafts and successful retries reset without duplicate writes", async ({
+test("failed account saves retain drafts and successful retries reset without duplicate writes", async ({
   page,
 }) => {
   await openSettings(page);
-  await page.getByRole("button", { name: "Create profile", exact: true }).click();
-  const form = page.getByRole("form", { name: "Create profile", exact: true });
-  const name = form.getByLabel("Profile name", { exact: true });
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  const form = page.getByRole("form", { name: "Create account", exact: true });
+  const name = form.getByLabel("Name", { exact: true });
   const profileName = `Form retry ${randomUUID().slice(0, 8)}`;
   await name.fill(profileName);
-  const submit = form.getByRole("button", { name: "Create profile", exact: true });
-  await page.route("**/api/v1/profiles", async (route) => {
+  await form.getByLabel("Username", { exact: true }).fill(`retry-${randomUUID().slice(0, 8)}`);
+  await form.getByLabel("Password", { exact: true }).fill(accountPassword);
+  const submit = form.getByRole("button", { name: "Create account", exact: true });
+  await page.route("**/api/v1/accounts", async (route) => {
     if (route.request().method() === "POST")
       await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
     else await route.continue();
@@ -143,7 +147,7 @@ test("failed profile saves retain drafts and successful retries reset without du
     received = resolve;
   });
   let writes = 0;
-  await page.route("**/api/v1/profiles", async (route) => {
+  await page.route("**/api/v1/accounts", async (route) => {
     if (route.request().method() !== "POST") {
       await route.continue();
       return;
@@ -167,9 +171,11 @@ test("failed profile saves retain drafts and successful retries reset without du
     release();
     await expect(form).toHaveCount(0);
     expect(writes).toBe(1);
-    const profiles: Profile[] = await (await page.request.get("/api/v1/profiles")).json();
-    expect(profiles.filter((profile) => profile.name === profileName)).toHaveLength(1);
-    await page.getByRole("button", { name: "Create profile", exact: true }).click();
+    const accounts: components["schemas"]["Account"][] = await (
+      await page.request.get("/api/v1/accounts")
+    ).json();
+    expect(accounts.filter((account) => account.name === profileName)).toHaveLength(1);
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(name).toHaveValue("");
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
@@ -189,12 +195,10 @@ test("saved access selections become the new baseline and other form drafts stay
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const profileName = `Access form ${randomUUID().slice(0, 8)}`;
-  const profileResponse = await page.request.post("/api/v1/profiles", {
-    headers,
-    data: { name: profileName, adult: false },
+  const profile = await createAccount(page, identity.csrf, {
+    username: `access-${randomUUID().slice(0, 8)}`,
+    name: profileName,
   });
-  expect(profileResponse.ok()).toBe(true);
-  const profile: { id: string } = await profileResponse.json();
   const libraryName = `Access form ${randomUUID().slice(0, 8)}`;
   const libraryResponse = await page.request.post("/api/v1/libraries", {
     headers,
@@ -210,24 +214,26 @@ test("saved access selections become the new baseline and other form drafts stay
   await openSettingsPage(page, "Devices");
   await page.getByRole("button", { name: "Refresh devices", exact: true }).click();
   await openSettingsPage(page, "Users");
-  const access = page.getByRole("group", { name: profileName, exact: true });
+  const access = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: profileName, exact: true }) })
+    .getByRole("group", { name: "Libraries", exact: true });
   const option = access.getByRole("checkbox", { name: libraryName, exact: true });
   await expect(option).not.toBeChecked();
   await option.check();
   await expect(option).toBeEnabled();
   await expect
     .poll(async () => {
-      const accounts: { profiles: { id: string; libraries: string[] }[] }[] = await (
+      const accounts: components["schemas"]["Account"][] = await (
         await page.request.get("/api/v1/accounts")
       ).json();
       return accounts
-        .flatMap((account) => account.profiles)
         .find((entry) => entry.id === profile.id)
         ?.libraries.includes(createdLibrary.id);
     })
     .toBe(true);
-  await openSettingsPage(page, "Profiles");
-  await page.getByRole("button", { name: "Change PIN", exact: true }).click();
+  await openSettingsPage(page, "Account");
+  await page.getByRole("button", { name: /^(Set|Change) PIN$/ }).click();
   const pin = page.getByLabel("New PIN", { exact: true });
   await pin.fill("123456");
   await page.keyboard.press("Escape");

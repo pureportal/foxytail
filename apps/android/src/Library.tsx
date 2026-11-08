@@ -4,7 +4,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import { Catalog } from "@foxytail/features";
 import { Button } from "./controls";
-import { MediaPoster, usePosterColumns } from "./MediaPoster";
+import { MediaPoster, usePosterColumns, type PosterAction } from "./MediaPoster";
 import { ArtworkEditor } from "./ArtworkEditor";
 
 export function Library({
@@ -30,6 +30,46 @@ export function Library({
       catalog.clear();
     };
   }, [catalog, query, run]);
+  const change = (work: () => Promise<unknown>) =>
+    void run(async () => {
+      await work();
+      await catalog.refresh({ query });
+    });
+  const itemActions = (item: Item): PosterAction[] => {
+    const completion = item.kind === "music" ? "played" : "watched";
+    return [
+      {
+        title: item.position && !item.watched ? "Resume" : "Play",
+        disabled: item.available === false,
+        action: () => void run(() => play(item)),
+      },
+      {
+        title: item.favorite ? "Remove from favorites" : "Add to favorites",
+        action: () =>
+          change(() =>
+            api.request(`/api/v1/items/${item.id}/favorite`, item.favorite ? "DELETE" : "PUT"),
+          ),
+      },
+      {
+        title: item.watched ? `Mark as not ${completion}` : `Mark as ${completion}`,
+        action: () =>
+          change(() =>
+            api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched: !item.watched }),
+          ),
+      },
+      ...(admin
+        ? [
+            {
+              title: "Scan library",
+              action: () =>
+                void run(async () => {
+                  await api.request(`/api/v1/libraries/${item.library_id}/scan`, "POST");
+                }),
+            },
+          ]
+        : []),
+    ];
+  };
   return (
     <FlatList
       key={grid.columns}
@@ -56,6 +96,7 @@ export function Library({
           title={item.title}
           columns={grid.columns}
           open={() => void run(() => play(item))}
+          actions={() => itemActions(item)}
         >
           {admin && (
             <ArtworkEditor

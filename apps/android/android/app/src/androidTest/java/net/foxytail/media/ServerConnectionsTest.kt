@@ -73,11 +73,10 @@ class ServerConnectionsTest {
             val secondary = argument("secondaryUrl")
             val primaryId = argument("primaryId")
             val secondaryId = argument("secondaryId")
-            val credentials = CredentialStore(context)
             launch()
             connect(primary)
-            val first = requireNotNull(credentials.read(primaryId, primary))
-            assertNull(credentials.read(primaryId, alias))
+            val first = requireNotNull(storedCredential(context, primaryId, primary))
+            assertNull(storedCredential(context, primaryId, alias))
             acquisitionControl("Switch server")
             val invalidTls = argument("invalidTlsUrl")
             onElement(10000) { contentDescription == "Server URL" }.setText(invalidTls)
@@ -85,25 +84,25 @@ class ServerConnectionsTest {
             acquisitionControl("Connect")
             onElement(15000) { textAsString() == "Server certificate could not be verified" }
             assertEquals(1, entries().length())
-            assertEquals(first, credentials.read(primaryId, primary))
-            assertNull(credentials.read(primaryId, invalidTls))
+            assertEquals(first, storedCredential(context, primaryId, primary))
+            assertNull(storedCredential(context, primaryId, invalidTls))
             acquisitionControl("Change address for $primary")
             onElement(10000) { contentDescription == "New server URL" }.setText(secondary)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect at new address")
             onElement(15000) { textAsString()?.contains("Server identity changed") == true }
             assertEquals(1, entries().length())
-            assertNull(credentials.read(secondaryId, secondary))
-            assertEquals(first, credentials.read(primaryId, primary))
+            assertNull(storedCredential(context, secondaryId, secondary))
+            assertEquals(first, storedCredential(context, primaryId, primary))
             onElement(10000) { contentDescription == "New server URL" }.setText(alias)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect at new address")
             onElement(30000) { contentDescription == "Switch server" }
-            val second = requireNotNull(credentials.read(primaryId, alias))
+            val second = requireNotNull(storedCredential(context, primaryId, alias))
             assertNotEquals(first, second)
-            assertEquals(first, credentials.read(primaryId, primary))
+            assertEquals(first, storedCredential(context, primaryId, primary))
             connect(secondary)
-            val third = requireNotNull(credentials.read(secondaryId, secondary))
+            val third = requireNotNull(storedCredential(context, secondaryId, secondary))
             assertEquals(3, entries().length())
             assertEquals(200, status(primary, first))
             assertEquals(200, status(alias, second))
@@ -125,7 +124,7 @@ class ServerConnectionsTest {
     fun anOfflineChooserRetainsAddressesAndReconnectsWithoutPairingAgain() = uiAutomator {
         val primary = argument("serverUrl")
         val primaryId = argument("primaryId")
-        val credential = requireNotNull(CredentialStore(context).read(primaryId, primary))
+        val credential = requireNotNull(storedCredential(context, primaryId, primary))
         try {
             launch()
             onElement(30000) { contentDescription == "Server URL" }
@@ -133,7 +132,7 @@ class ServerConnectionsTest {
             acquisitionControl("Connect to $primary")
             onElement(15000) { textAsString() == "Server is unavailable" }
             assertEquals(3, entries().length())
-            assertEquals(credential, CredentialStore(context).read(primaryId, primary))
+            assertEquals(credential, storedCredential(context, primaryId, primary))
             acquisitionControl("Rename server $primary")
             onElement(10000) { contentDescription == "Server name" }.setText("Uncommitted")
             hideAcquisitionKeyboard()
@@ -152,11 +151,11 @@ class ServerConnectionsTest {
             assertEquals("Living room", (0 until entries().length()).map { entries().getJSONObject(it) }
                 .single { it.getString("origin") == primary }.getString("name"))
             assertEquals(3, entries().length())
-            assertEquals(credential, CredentialStore(context).read(primaryId, primary))
+            assertEquals(credential, storedCredential(context, primaryId, primary))
             barrier("servers-online-ready", "servers-online-active")
             acquisitionControl("Connect to $primary")
             onElement(30000) { contentDescription == "Switch server" }
-            assertEquals(credential, CredentialStore(context).read(primaryId, primary))
+            assertEquals(credential, storedCredential(context, primaryId, primary))
             acquisitionControl("Switch server")
             acquisitionControl("Rename server $primary")
             assertEquals("Living room", revealNativeControl("Server name").text)
@@ -179,26 +178,25 @@ class ServerConnectionsTest {
         val primaryId = argument("primaryId")
         val secondary = argument("secondaryUrl")
         val secondaryId = argument("secondaryId")
-        val credentials = CredentialStore(context)
-        val retained = requireNotNull(credentials.read(secondaryId, secondary))
+        val retained = requireNotNull(storedCredential(context, secondaryId, secondary))
         try {
             launch()
             onElement(30000) { contentDescription == "Server URL" }
             acquisitionControl("Forget server $primary")
             confirm("Cancel")
             assertEquals(3, entries().length())
-            assertNotNull(credentials.read(primaryId, primary))
+            assertNotNull(storedCredential(context, primaryId, primary))
             acquisitionControl("Forget server $primary")
             confirm("Forget server")
             val deadline = SystemClock.elapsedRealtime() + 10000
             while (entries().length() != 1 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
             assertEquals(1, entries().length())
-            assertNull(credentials.read(primaryId, primary))
-            assertNull(credentials.read(primaryId, argument("aliasUrl")))
-            assertEquals(retained, credentials.read(secondaryId, secondary))
+            assertNull(storedCredential(context, primaryId, primary))
+            assertNull(storedCredential(context, primaryId, argument("aliasUrl")))
+            assertEquals(retained, storedCredential(context, secondaryId, secondary))
             acquisitionControl("Connect to $secondary")
             onElement(30000) { contentDescription == "Switch server" }
-            assertEquals(retained, credentials.read(secondaryId, secondary))
+            assertEquals(retained, storedCredential(context, secondaryId, secondary))
             acquisitionControl("Switch server")
         } catch (error: Throwable) {
             acquisitionDiagnostics("server-forgetting-failure")
@@ -211,7 +209,7 @@ class ServerConnectionsTest {
         val secondaryId = argument("secondaryId")
         val secondary = argument("secondaryUrl")
         try {
-            assertNotNull(CredentialStore(context).read(secondaryId, secondary))
+            assertNotNull(storedCredential(context, secondaryId, secondary))
             check(context.getSharedPreferences("foxytail-servers", android.content.Context.MODE_PRIVATE)
                 .edit().putString("servers", "not json").commit())
             launch()
@@ -219,12 +217,12 @@ class ServerConnectionsTest {
             onElement { contentDescription == "Connect" && !isEnabled }
             acquisitionControl("Reset saved servers")
             confirm("Cancel")
-            assertNotNull(CredentialStore(context).read(secondaryId, secondary))
+            assertNotNull(storedCredential(context, secondaryId, secondary))
             acquisitionControl("Reset saved servers")
             confirm("Reset saved servers")
             onElement(15000) { contentDescription == "Connect" && isEnabled }
             assertEquals(0, entries().length())
-            assertNull(CredentialStore(context).read(secondaryId, secondary))
+            assertNull(storedCredential(context, secondaryId, secondary))
         } catch (error: Throwable) {
             acquisitionDiagnostics("server-reset-failure")
             throw error

@@ -5,7 +5,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Request, State},
+    extract::{Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
+pub mod access;
 pub mod accounts;
 mod browser;
 pub mod recovery;
@@ -34,8 +35,14 @@ pub struct Identity {
     pub profile_name: String,
     pub admin: bool,
     pub adult: bool,
+    pub child: bool,
+    pub pin: bool,
     pub unlocked: bool,
     pub unlocked_until: Option<DateTime<Utc>>,
+    pub settings_approved: bool,
+    pub settings_until: Option<DateTime<Utc>>,
+    pub temporary: bool,
+    pub unlock_minutes: i32,
     pub server_time: DateTime<Utc>,
     pub csrf: String,
 }
@@ -47,14 +54,30 @@ impl Identity {
             Err(ApiError(StatusCode::FORBIDDEN, "administrator_required"))
         }
     }
+    pub fn require_settings(&self) -> ApiResult<()> {
+        self.require_admin()?;
+        if self.settings_approved {
+            Ok(())
+        } else {
+            Err(ApiError(StatusCode::FORBIDDEN, "approval_required"))
+        }
+    }
+    pub fn require_grown_up(&self) -> ApiResult<()> {
+        if self.child {
+            Err(ApiError(StatusCode::FORBIDDEN, "unavailable"))
+        } else {
+            Ok(())
+        }
+    }
 }
-const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.device,s.access_expires_at,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND a.adult AND p.adult) admin,(a.adult AND p.adult) adult,(a.adult AND p.adult AND s.unlocked_until>now()) IS TRUE unlocked,CASE WHEN a.adult AND p.adult AND s.unlocked_until>now() THEN s.unlocked_until END unlocked_until,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
+const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.device,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now()) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() THEN s.unlocked_until END unlocked_until,(s.settings_until>now()) IS TRUE settings_approved,CASE WHEN s.settings_until>now() THEN s.settings_until END settings_until,s.temporary,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
 
 #[derive(FromRow)]
 struct AuthenticatedSession {
     #[sqlx(flatten)]
     identity: Identity,
     device: bool,
+    locked: bool,
     access_expires_at: Option<DateTime<Utc>>,
 }
 
@@ -74,6 +97,13 @@ fn session_token(headers: &HeaderMap) -> Option<&str> {
         })
 }
 pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> ApiResult<Identity> {
+    authenticate_session(state, headers, false).await
+}
+async fn authenticate_session(
+    state: &AppState,
+    headers: &HeaderMap,
+    allow_locked: bool,
+) -> ApiResult<Identity> {
     let token =
         session_token(headers).ok_or(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"))?;
     let query =
@@ -84,6 +114,9 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> ApiResult<Id
         .await?
         .ok_or(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"))?;
     let identity = session.identity;
+    if session.locked && !allow_locked {
+        return Err(ApiError(StatusCode::FORBIDDEN, "session_locked"));
+    }
     if session.device
         && session
             .access_expires_at
@@ -201,7 +234,7 @@ async fn insert_session(
     let token = security::token();
     let csrf = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()+CASE WHEN $7 THEN interval '90 days' ELSE interval '7 days' END,CASE WHEN $7 THEN clock_timestamp()+interval '15 minutes' END)")
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at,settings_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()+CASE WHEN $7 THEN interval '90 days' ELSE interval '7 days' END,CASE WHEN $7 THEN clock_timestamp()+interval '15 minutes' END,CASE WHEN $7 THEN NULL ELSE clock_timestamp()+interval '15 minutes' END)")
         .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(csrf).bind(name).bind(device).bind(!device).execute(connection).await?;
     Ok((token, session))
 }
@@ -256,12 +289,10 @@ pub async fn login(
     if current_hash.as_deref() != Some(verified_hash.as_str()) {
         return Err(ApiError(StatusCode::UNAUTHORIZED, "invalid_credentials"));
     }
-    let profile = sqlx::query_scalar(
-        "SELECT id FROM profiles WHERE account_id=$1 ORDER BY adult DESC,name LIMIT 1",
-    )
-    .bind(account)
-    .fetch_one(&mut *tx)
-    .await?;
+    let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
+        .bind(account)
+        .fetch_one(&mut *tx)
+        .await?;
     let browser_key = browser::browser_key(&headers);
     let (token, session) =
         browser::insert_browser_session(&mut tx, account, profile, &headers, &browser_key).await?;
@@ -307,7 +338,7 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<
 }
 #[utoipa::path(post, path = "/api/v1/auth/logout", operation_id = "auth_logout", tag = "auth", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
-    let identity = authenticate(&state, &headers).await?;
+    let identity = authenticate_session(&state, &headers, true).await?;
     sqlx::query("UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE id=$1")
         .bind(identity.session_id)
         .execute(&state.db)
@@ -327,7 +358,7 @@ pub async fn create_account(
     headers: HeaderMap,
     Json(input): Json<AccountInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
-    authenticate(&state, &headers).await?.require_admin()?;
+    authenticate(&state, &headers).await?.require_settings()?;
     let id = insert_account(&state, input).await?;
     crate::api::response(json!({"id":id}))
 }
@@ -337,124 +368,11 @@ pub async fn accounts(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Account>>> {
     authenticate(&state, &headers).await?.require_admin()?;
-    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'adult',a.adult,'admin',a.admin,'profiles',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'adult',p.adult,'libraries',COALESCE((SELECT jsonb_agg(g.library_id ORDER BY g.library_id) FROM library_grants g WHERE g.profile_id=p.id),'[]'::jsonb)) ORDER BY p.name) FROM profiles p WHERE p.account_id=a.id),'[]'::jsonb)) FROM accounts a ORDER BY a.username").fetch_all(&state.db).await?;
+    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'name',p.name,'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'libraries',COALESCE((SELECT jsonb_agg(g.library_id ORDER BY g.library_id) FROM library_grants g WHERE g.profile_id=p.id),'[]'::jsonb)) FROM accounts a JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.username").fetch_all(&state.db).await?;
     crate::api::response(json!(accounts))
 }
-#[utoipa::path(get, path = "/api/v1/profiles", operation_id = "auth_profiles", tag = "auth", responses((status = 200, body = Vec<crate::api::models::Profile>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
-pub async fn profiles(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Profile>>> {
-    let identity = authenticate(&state, &headers).await?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'name',name,'adult',adult) FROM profiles WHERE account_id=$1 ORDER BY name").bind(identity.account_id).fetch_all(&state.db).await?))
-}
-#[derive(Deserialize, utoipa::ToSchema)]
-pub struct ProfileInput {
-    name: String,
-    adult: bool,
-}
-#[utoipa::path(post, path = "/api/v1/profiles", operation_id = "auth_create_profile", tag = "auth", request_body = ProfileInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn create_profile(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(input): Json<ProfileInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
-    let identity = authenticate(&state, &headers).await?;
-    identity.require_admin()?;
-    if input.name.trim().is_empty() || input.name.len() > 64 || input.adult && !identity.adult {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_profile"));
-    }
-    let mut transaction = state.db.begin().await?;
-    let current =
-        session_identity(&mut transaction, identity.session_id, identity.profile_id).await?;
-    if current.permissions_version != identity.permissions_version
-        || current.admin != identity.admin
-    {
-        return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
-    }
-    current.require_admin()?;
-    let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,$3,$4)")
-        .bind(id)
-        .bind(identity.account_id)
-        .bind(input.name)
-        .bind(input.adult)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    crate::api::response(json!({"id":id}))
-}
-#[utoipa::path(post, path = "/api/v1/profiles/{id}/activate", operation_id = "auth_activate_profile", tag = "auth", params(("id" = Uuid, Path)), responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn activate_profile(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> ApiResult<Json<Identity>> {
-    let identity = authenticate(&state, &headers).await?;
-    let mut tx = state.db.begin().await?;
-    sqlx::query("SELECT id FROM pairing_policy WHERE id FOR UPDATE")
-        .execute(&mut *tx)
-        .await?;
-    let account: Option<Uuid> = sqlx::query_scalar("SELECT id FROM accounts WHERE id=$1 FOR SHARE")
-        .bind(identity.account_id)
-        .fetch_optional(&mut *tx)
-        .await?;
-    account.ok_or(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"))?;
-    let target: Option<bool> =
-        sqlx::query_scalar("SELECT adult FROM profiles WHERE id=$1 AND account_id=$2 FOR SHARE")
-            .bind(id)
-            .bind(identity.account_id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    let Some(target_adult) = target else {
-        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-    };
-    let profile: Option<Uuid> = sqlx::query_scalar(
-        "SELECT profile_id FROM sessions WHERE id=$1 AND NOT revoked FOR UPDATE",
-    )
-    .bind(identity.session_id)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let profile = profile.ok_or(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"))?;
-    if profile != identity.profile_id {
-        return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
-    }
-    let query = format!(
-        "{IDENTITY_SELECT} WHERE s.id=$1 AND p.id=$2 AND NOT s.revoked AND s.expires_at>clock_timestamp()"
-    );
-    let current: Identity = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(identity.session_id)
-        .bind(identity.profile_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"))?;
-    if current.permissions_version != identity.permissions_version {
-        return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
-    }
-    if target_adult && !current.adult {
-        return Err(ApiError(StatusCode::FORBIDDEN, "reauthentication_required"));
-    }
-    if id != identity.profile_id {
-        sqlx::query("UPDATE pairing_invitations i SET cancelled=true WHERE issuer_session_id=$1 AND NOT cancelled AND NOT EXISTS(SELECT 1 FROM pairing p WHERE p.invitation_id=i.id AND p.status='consumed')")
-            .bind(identity.session_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE pairing SET status='cancelled',actor_profile_id=NULL WHERE invitation_id IN (SELECT id FROM pairing_invitations WHERE issuer_session_id=$1 AND cancelled) AND status IN ('pending','approved')")
-            .bind(identity.session_id).execute(&mut *tx).await?;
-    }
-    sqlx::query("UPDATE playback_sessions SET cancelled=true WHERE session_id=$1")
-        .bind(identity.session_id)
-        .execute(&mut *tx)
-        .await?;
-    let changed = sqlx::query("UPDATE sessions SET profile_id=$1,unlocked_until=NULL WHERE id=$2 AND expires_at>clock_timestamp()")
-        .bind(id)
-        .bind(identity.session_id)
-        .execute(&mut *tx)
-        .await?.rows_affected();
-    if changed == 0 {
-        return Err(ApiError(StatusCode::UNAUTHORIZED, "sign_in_required"));
-    }
-    let current = session_identity(&mut tx, identity.session_id, id).await?;
-    tx.commit().await?;
-    Ok(Json(current))
+pub(crate) fn valid_pin(pin: &str) -> bool {
+    (4..=12).contains(&pin.len()) && pin.bytes().all(|byte| byte.is_ascii_digit())
 }
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct PinInput {
@@ -472,13 +390,11 @@ pub async fn set_pin(
     Json(input): Json<PinChange>,
 ) -> ApiResult<StatusCode> {
     let identity = authenticate(&state, &headers).await?;
-    if !identity.adult
-        || input.pin.len() < 6
-        || input.pin.len() > 128
-        || input.password.is_empty()
-        || input.password.len() > 1024
-    {
+    if input.password.is_empty() || input.password.len() > 1024 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_pin"));
+    }
+    if !valid_pin(&input.pin) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "pin_format"));
     }
     throttle(&state, &format!("pin_change:{}", identity.account_id), 5).await?;
     let password_hash: String =
@@ -522,8 +438,7 @@ pub async fn set_pin(
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }
     let current = session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    if !current.adult
-        || current.permissions_version != identity.permissions_version
+    if current.permissions_version != identity.permissions_version
         || password_hash != verified_password_hash
     {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
@@ -550,8 +465,11 @@ pub async fn unlock(
 ) -> ApiResult<Json<crate::api::models::Expiry>> {
     let identity = authenticate(&state, &headers).await?;
     throttle(&state, &format!("pin:{}", identity.account_id), 5).await?;
-    if !identity.adult || input.pin.len() < 6 || input.pin.len() > 128 {
+    if !identity.adult {
         return Err(ApiError(StatusCode::FORBIDDEN, "unavailable"));
+    }
+    if !valid_pin(&input.pin) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "invalid_pin"));
     }
     let hash: Option<String> = sqlx::query_scalar("SELECT pin_hash FROM accounts WHERE id=$1")
         .bind(identity.account_id)
@@ -564,7 +482,7 @@ pub async fn unlock(
     if !valid {
         return Err(ApiError(StatusCode::FORBIDDEN, "invalid_pin"));
     }
-    let expiry:DateTime<Utc>=sqlx::query_scalar("UPDATE sessions SET unlocked_until=now()+interval '15 minutes' WHERE id=$1 RETURNING unlocked_until").bind(identity.session_id).fetch_one(&state.db).await?;
+    let expiry:DateTime<Utc>=sqlx::query_scalar("UPDATE sessions s SET unlocked_until=now()+make_interval(mins=>a.unlock_minutes) FROM accounts a WHERE s.id=$1 AND a.id=s.account_id RETURNING s.unlocked_until").bind(identity.session_id).fetch_one(&state.db).await?;
     crate::api::response(json!({"expires_at":expiry}))
 }
 #[utoipa::path(post, path = "/api/v1/protected/lock", operation_id = "auth_lock", tag = "auth", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]

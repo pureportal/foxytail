@@ -127,6 +127,8 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Release test password".into(),
             adult: true,
@@ -138,6 +140,8 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "viewer".into(),
             password: "Release test password".into(),
             adult: true,

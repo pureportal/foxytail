@@ -94,6 +94,8 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: password.clone(),
             admin: true,

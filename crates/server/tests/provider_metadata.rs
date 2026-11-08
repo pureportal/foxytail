@@ -9,7 +9,7 @@ use media_server::{
     integrations::Integration,
     metadata::{
         self,
-        providers::{Reference, decode},
+        providers::{self, Reference, decode},
         transport,
     },
     security,
@@ -65,6 +65,8 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Provider test password".into(),
             adult: true,
@@ -143,7 +145,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         tx.commit().await.unwrap();
         let signature=integration.configuration_signature();
         let reference=Reference{ entity:"movie".into(),id:"42".into(),locale:"en".into() };
-        let patch=decode("tmdb",&reference,json!({"id":42,"adult":false,"title":"Provider title","overview":"Provider overview","release_date":"2026-03-01"})).unwrap();
+        let patch=decode("tmdb",&reference,json!({"id":42,"adult":false,"title":"Provider title","overview":"Provider overview","release_date":"2026-03-01"}),providers::ContentScope::General).unwrap();
         sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,'movie','42','en',$2,now()+interval '1 hour',$3)").bind(integration.id).bind(json!(patch)).bind(&signature).execute(&state.db).await.unwrap();
         let route=format!("/api/v1/items/{item}/metadata");
         let body=json!({"integration_id":integration.id,"reference":reference});
@@ -202,7 +204,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let limited=client.get(format!("{response_origin}/limited")).send().await.unwrap();
         assert_eq!(transport::check_response(&state,&integration,&limited).await.unwrap_err().0,StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(transport::acquire(&state,&integration).await.unwrap_err().0,StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(transport::fetch(&state,&integration,&reference).await.unwrap().fields["overview"],"Provider overview");
+        assert_eq!(transport::fetch(&state,&integration,&reference,providers::ContentScope::General).await.unwrap().fields["overview"],"Provider overview");
         let key=format!("foxytail:provider:{}",security::digest(&format!("tmdb:{}",url::Url::parse(&integration.base_url).unwrap().host_str().unwrap())));
         let mut redis=state.redis.clone();
         let ttl:i64=redis::cmd("TTL").arg(format!("{key}:cooldown")).query_async(&mut redis).await.unwrap();
@@ -224,7 +226,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let ttl:i64=redis::cmd("PTTL").arg(format!("{key}:gate")).query_async(&mut redis).await.unwrap();
         assert!((5500..=6100).contains(&ttl));
         sqlx::query("UPDATE provider_cache SET expires_at=now()-interval '1 second' WHERE integration_id=$1").bind(integration.id).execute(&state.db).await.unwrap();
-        assert_eq!(transport::fetch(&state,&integration,&reference).await.unwrap_err().0,StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(transport::fetch(&state,&integration,&reference,providers::ContentScope::General).await.unwrap_err().0,StatusCode::SERVICE_UNAVAILABLE);
     }).catch_unwind().await;
     server.abort();
     boundary.abort();

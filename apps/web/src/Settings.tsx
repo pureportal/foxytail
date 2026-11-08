@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { setup_status, type Api } from "@foxytail/sdk";
-import type { Identity, Device, Library, Profile } from "@foxytail/contracts";
+import { auth_accounts, setup_status, type Api } from "@foxytail/sdk";
+import type { Identity, Device, Library, components } from "@foxytail/contracts";
 import { Icon } from "./Icon";
 import { useMediaQuery } from "./useMediaQuery";
 import { AdvancedSettingsProvider, useAdvancedPreference } from "./settings/advanced";
 import { SettingsNav } from "./settings/SettingsNav";
+import { SettingsApproval } from "./settings/SettingsApproval";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { settingsGroups, settingsSlug, type SettingsPageName } from "./settings/pages";
 import "./settings.css";
@@ -13,8 +14,7 @@ export function Settings({
   api,
   identity,
   run,
-  mayLeave,
-  onProfile,
+  onIdentity,
   page: slug,
   onPage,
   changeServer,
@@ -23,8 +23,7 @@ export function Settings({
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
-  mayLeave: () => Promise<boolean>;
-  onProfile: (identity: Identity) => void;
+  onIdentity: (identity: Identity) => void;
   page: string | null;
   onPage: (page: string | null) => void;
   changeServer: () => void;
@@ -37,7 +36,7 @@ export function Settings({
   const page = pages.find((name) => settingsSlug(name) === slug) ?? (compact ? null : pages[0]!);
   const [devices, setDevices] = useState<Device[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [accounts, setAccounts] = useState<components["schemas"]["Account"][]>([]);
   const [busy, setBusy] = useState(false);
   const [publicUrl, setPublicUrl] = useState("");
   const [passwordMinLength, setPasswordMinLength] = useState<number | null>(null);
@@ -48,27 +47,38 @@ export function Settings({
   const open = (name: SettingsPageName) =>
     onPage(!compact && name === pages[0] ? null : settingsSlug(name));
   const refresh = useCallback(async () => {
-    const [devices, libraries, profiles] = await Promise.all([
+    const [devices, libraries] = await Promise.all([
       api.request<Device[]>("/api/v1/devices"),
       api.request<Library[]>("/api/v1/libraries"),
-      api.request<Profile[]>("/api/v1/profiles"),
     ]);
     setDevices(devices);
     setLibraries(libraries);
-    setProfiles(profiles);
     if (identity.admin) {
-      const [connection, setup] = await Promise.all([
+      const [connection, setup, accounts] = await Promise.all([
         api.request<{ public_url: string }>("/api/v1/server/connection-options"),
         setup_status(api),
+        auth_accounts(api),
       ]);
       setPublicUrl(connection.public_url);
       setPasswordMinLength(setup.password_min_length);
+      setAccounts(accounts);
     }
     setLoaded(true);
   }, [api, identity.admin]);
+  const approved = identity.settings_approved;
   useEffect(() => {
-    void run(refresh);
-  }, [run, refresh]);
+    if (approved) void run(refresh);
+  }, [run, refresh, approved]);
+  useEffect(() => {
+    if (!identity.settings_until) return;
+    const remaining = Date.parse(identity.settings_until) - Date.parse(identity.server_time);
+    const timer = window.setTimeout(
+      () => void run(async () => onIdentity(await api.restore())),
+      Math.max(0, remaining) + 500,
+    );
+    return () => window.clearTimeout(timer);
+  }, [api, run, onIdentity, identity.settings_until, identity.server_time]);
+  if (!approved) return <SettingsApproval api={api} identity={identity} onIdentity={onIdentity} />;
   return (
     <AdvancedSettingsProvider value={advanced}>
       <div className="settings-workspace">
@@ -119,16 +129,14 @@ export function Settings({
                   api={api}
                   identity={identity}
                   run={run}
-                  mayLeave={mayLeave}
-                  onProfile={onProfile}
+                  onIdentity={onIdentity}
                   changeServer={changeServer}
                   signOut={signOut}
                   devices={devices}
                   libraries={libraries}
-                  profiles={profiles}
+                  accounts={accounts}
                   publicUrl={publicUrl}
                   passwordMinLength={passwordMinLength}
-                  loaded={loaded}
                   refresh={refresh}
                   onBusy={setBusy}
                 />

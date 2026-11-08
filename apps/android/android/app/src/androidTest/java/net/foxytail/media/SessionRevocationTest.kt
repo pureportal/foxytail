@@ -33,7 +33,7 @@ class SessionRevocationTest {
                 assertTrue(it.isSuccessful)
                 JSONObject(requireNotNull(it.body).string()).getString("server_id")
             }
-            val credential = requireNotNull(CredentialStore(context).read(serverId, origin))
+            val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
             clickMusicControl("Play album")
             val deadline = SystemClock.elapsedRealtime() + 30000
@@ -56,7 +56,7 @@ class SessionRevocationTest {
                 if (!cleared) SystemClock.sleep(100)
             }
             assertTrue("Revocation retained native music state", cleared)
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             assertNull(onElementOrNull(250) { contentDescription == "Sign out" })
             http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
                 assertTrue("The old device credential was still accepted", it.code == 401)
@@ -93,7 +93,7 @@ class SessionRevocationTest {
                 assertTrue(it.isSuccessful)
                 JSONObject(requireNotNull(it.body).string()).getString("server_id")
             }
-            val credential = requireNotNull(CredentialStore(context).read(serverId, origin))
+            val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
             acquisitionControl("Library")
             onElement(10000) { contentDescription == "PIN" }.setText(requireNotNull(arguments.getString("pin")))
@@ -105,7 +105,7 @@ class SessionRevocationTest {
             marker.writeText("ready")
             onElement(35000) { contentDescription == "Server URL" }
             assertNull(onElementOrNull(250) { textAsString() == "Private Fixture" || contentDescription == "PIN" })
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
                 if (revoked) assertTrue(it.code == 401)
                 else {

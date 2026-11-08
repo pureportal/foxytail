@@ -2,7 +2,7 @@ use super::support::{Fixture, run_case};
 use media_server::{
     integrations::Integration,
     metadata::{
-        providers::{Reference, decode},
+        providers::{ContentScope, Reference, decode},
         transport,
     },
     security,
@@ -35,7 +35,7 @@ async fn cache_hits_require_the_current_credentials_origin_and_options() {
     run_case(|fixture|async move {
         let movie=Reference{entity:"movie".into(),id:"42".into(),locale:"en".into()};
         let series=Reference{entity:"tv".into(),..movie.clone()};
-        let source=decode("tmdb",&series,json!({"id":42,"adult":false,"name":"Cache series","seasons":[{"season_number":1}]})).unwrap();
+        let source=decode("tmdb",&series,json!({"id":42,"adult":false,"name":"Cache series","seasons":[{"season_number":1}]}),ContentScope::General).unwrap();
         let query=security::digest(&json!(["movie","movie","Cache search","en",1]).to_string());
         for mode in ["metadata","search","scope"] {
             let previous=configuration(&fixture).await;
@@ -56,7 +56,7 @@ async fn cache_hits_require_the_current_credentials_origin_and_options() {
             let current=configuration(&fixture).await;
             let signature=current.configuration_signature();
             assert_ne!(signature,old);
-            assert_eq!(transport::fetch(&fixture.state,&previous,&movie).await.unwrap_err().1,"provider_configuration_changed");
+            assert_eq!(transport::fetch(&fixture.state,&previous,&movie, ContentScope::General).await.unwrap_err().1,"provider_configuration_changed");
             if mode=="scope" {
                 sqlx::query("UPDATE provider_cache SET configuration_signature=$2 WHERE integration_id=$1 AND entity='tv'").bind(fixture.integration).bind(&signature).execute(&fixture.state.db).await.unwrap();
             }
@@ -85,7 +85,7 @@ async fn cache_hits_require_the_current_credentials_origin_and_options() {
         }
         let active=configuration(&fixture).await;
         sqlx::query("UPDATE integrations SET enabled=false WHERE id=$1").bind(fixture.integration).execute(&fixture.state.db).await.unwrap();
-        assert_eq!(transport::fetch(&fixture.state,&active,&movie).await.unwrap_err().1,"provider_disabled");
+        assert_eq!(transport::fetch(&fixture.state,&active,&movie, ContentScope::General).await.unwrap_err().1,"provider_disabled");
     }).await;
 }
 
@@ -112,7 +112,7 @@ async fn disabled_response_caching_ignores_previously_saved_entries() {
             locale: "en".into(),
         };
         assert_eq!(
-            transport::fetch(&fixture.state, &current, &reference)
+            transport::fetch(&fixture.state, &current, &reference, ContentScope::General)
                 .await
                 .unwrap_err()
                 .1,

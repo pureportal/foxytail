@@ -135,6 +135,8 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
     auth::insert_account(
         state,
         AccountInput {
+            name: None,
+            child: false,
             username: username.clone(),
             password: password.clone(),
             adult: true,

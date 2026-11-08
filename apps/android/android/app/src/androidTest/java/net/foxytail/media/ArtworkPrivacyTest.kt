@@ -65,7 +65,7 @@ class ArtworkPrivacyTest {
                 assertTrue(it.isSuccessful)
                 JSONObject(requireNotNull(it.body).string()).getString("server_id")
             }
-            val credential = requireNotNull(CredentialStore(context).read(serverId, origin))
+            val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
             val imageUrl = "$origin/api/v1/artwork/item/$item"
             val uri = http.newCall(Request.Builder().url(imageUrl).header("Authorization", "Bearer $access").build()).execute().use {
@@ -114,9 +114,9 @@ class ArtworkPrivacyTest {
                 if (status != expected) SystemClock.sleep(100)
             } while (status != expected && SystemClock.elapsedRealtime() < denialDeadline)
             assertEquals("The previous protected image URL remained authorized", expected, status)
-            if (exit == Exit.SIGN_OUT) assertNull(CredentialStore(context).read(serverId, origin))
+            if (exit == Exit.SIGN_OUT) assertNull(storedCredential(context, serverId, origin))
             if (exit == Exit.SWITCH_SERVER) {
-                assertEquals(credential, CredentialStore(context).read(serverId, origin))
+                assertEquals(credential, storedCredential(context, serverId, origin))
                 marker.writeText("ready")
                 val resumeDeadline = SystemClock.elapsedRealtime() + 30000
                 while (!resume.exists() && SystemClock.elapsedRealtime() < resumeDeadline) SystemClock.sleep(100)
@@ -134,7 +134,7 @@ class ArtworkPrivacyTest {
                         .single { it.contentDescription?.toString() == "Search" }
                     assertEquals("Saved-server reconnection retained the search query", "", search.text.toString())
                 }
-                assertEquals(credential, CredentialStore(context).read(serverId, origin))
+                assertEquals(credential, storedCredential(context, serverId, origin))
                 instrumentation.runOnMainSync { assertFalse(ProtectedScope.unlocked) }
                 http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
                     assertTrue(it.isSuccessful)

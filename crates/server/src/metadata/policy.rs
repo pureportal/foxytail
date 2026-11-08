@@ -152,6 +152,7 @@ pub async fn update(
     Json(policy): Json<Policy>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_settings()?;
     authorized(&state, &identity, id).await?;
     policy
         .validate()

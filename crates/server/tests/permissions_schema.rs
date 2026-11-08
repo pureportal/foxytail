@@ -27,7 +27,7 @@ async fn permission_triggers_bind_the_installation_schema_independently_of_the_c
         let ticket = Uuid::new_v4();
         sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'Schema owner','schema-fixture',true,true)")
             .bind(account).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Schema profile',true)")
+        sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,'Schema profile')")
             .bind(profile).bind(account).execute(&state.db).await.unwrap();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Schema private',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'adult',$2 FROM library")
             .bind(library).bind(directory.path().to_str().unwrap()).execute(&state.db).await.unwrap();
@@ -69,11 +69,11 @@ async fn permission_triggers_bind_the_installation_schema_independently_of_the_c
         let role_changed: Uuid = sqlx::query_scalar("SELECT permissions_version FROM profiles WHERE id=$1")
             .bind(profile).fetch_one(&state.db).await.unwrap();
         assert_ne!(role_changed, changed);
-        sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {schema}.profiles SET adult=false WHERE id=$1")))
-            .bind(profile).execute(&mut outside).await.unwrap();
-        let adult_changed: Uuid = sqlx::query_scalar("SELECT permissions_version FROM profiles WHERE id=$1")
+        sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {schema}.accounts SET adult=false,child=true WHERE id=$1")))
+            .bind(account).execute(&mut outside).await.unwrap();
+        let child_changed: Uuid = sqlx::query_scalar("SELECT permissions_version FROM profiles WHERE id=$1")
             .bind(profile).fetch_one(&state.db).await.unwrap();
-        assert_ne!(adult_changed, role_changed);
+        assert_ne!(child_changed, role_changed);
         assert_eq!(sqlx::query_scalar::<_,Uuid>("SELECT permissions_version FROM pg_temp.profiles WHERE id=$1").bind(profile).fetch_one(&mut outside).await.unwrap(),decoy);
         assert!(sqlx::query_scalar::<_,bool>("SELECT unlocked_until IS NOT NULL FROM pg_temp.sessions WHERE profile_id=$1").bind(profile).fetch_one(&mut outside).await.unwrap());
         assert!(!sqlx::query_scalar::<_,bool>("SELECT cancelled FROM pg_temp.playback_sessions WHERE profile_id=$1").bind(profile).fetch_one(&mut outside).await.unwrap());
@@ -83,7 +83,7 @@ async fn permission_triggers_bind_the_installation_schema_independently_of_the_c
             .bind(ticket).execute(&mut outside).await.unwrap();
         sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {schema}.libraries WHERE id=$1")))
             .bind(library).execute(&mut outside).await.unwrap();
-        assert_ne!(sqlx::query_scalar::<_,Uuid>("SELECT permissions_version FROM profiles WHERE id=$1").bind(profile).fetch_one(&state.db).await.unwrap(),adult_changed);
+        assert_ne!(sqlx::query_scalar::<_,Uuid>("SELECT permissions_version FROM profiles WHERE id=$1").bind(profile).fetch_one(&state.db).await.unwrap(),child_changed);
     }).catch_unwind().await;
     outside.close().await.unwrap();
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

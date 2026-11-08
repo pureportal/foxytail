@@ -56,6 +56,8 @@ async fn first_account(
     accounts::insert(
         connection,
         AccountInput {
+            name: None,
+            child: false,
             username: input.username,
             password: input.password,
             admin: true,

@@ -1,7 +1,15 @@
-import { test, expect, openScreen, openSettingsPage, openRequestForm } from "./fixtures";
+import {
+  test,
+  expect,
+  openScreen,
+  openSettingsPage,
+  openRequestForm,
+  createAccount,
+  switchAccount,
+} from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 
-test("a profile's saved auto-approval policy advances its requests to monitoring", async ({
+test("an account's saved auto-approval policy advances its requests to monitoring", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -16,18 +24,15 @@ test("a profile's saved auto-approval policy advances its requests to monitoring
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const created = await page.request.post("/api/v1/profiles", {
-    headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Auto-approved requests", adult: false },
+  const account = await createAccount(page, identity.csrf, {
+    username: "auto-approved",
+    name: "Auto-approved requests",
   });
-  expect(created.status()).toBe(200);
-  const profile: { id: string } = await created.json();
+  const profile = { id: account.profile };
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
-  await panel
-    .getByRole("combobox", { name: "Request profile", exact: true })
-    .selectOption(profile.id);
+  await panel.getByRole("combobox", { name: "Account", exact: true }).selectOption(profile.id);
   const automatic = panel.getByRole("checkbox", { name: "Auto-approve requests", exact: true });
   await expect(automatic).not.toBeChecked();
   await automatic.check();
@@ -52,12 +57,7 @@ test("a profile's saved auto-approval policy advances its requests to monitoring
     ).auto_approve,
   ).toBe(false);
   await panel.screenshot({ path: "test-results/request-approval-policy-mobile.png" });
-  await openSettingsPage(page, "Profiles");
-  const profiles = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) });
-  await profiles.getByRole("combobox", { name: "Profile", exact: true }).selectOption(profile.id);
-  await expect(panel).toHaveCount(0);
+  await switchAccount(page, account.username);
   await openScreen(page, "Requests");
   const form = await openRequestForm(page);
   await form.getByLabel("Title", { exact: true }).fill("Approved by profile policy");

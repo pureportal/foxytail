@@ -58,6 +58,8 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
         let account = auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: username.into(),
                 password: Uuid::new_v4().simple().to_string(),
                 admin,

@@ -26,6 +26,8 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: password.clone(),
             admin: true,

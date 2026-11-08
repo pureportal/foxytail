@@ -350,7 +350,7 @@ pub async fn update(
     let mut tx = state.db.begin().await?;
     auth::session_identity(&mut tx, identity.session_id, identity.profile_id)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let previous: (bool, i64) =
         sqlx::query_as("SELECT enabled,revision FROM storage_balance WHERE id FOR UPDATE")
             .fetch_one(&mut *tx)
@@ -385,7 +385,9 @@ pub async fn update(
 
 #[utoipa::path(post, path = "/api/v1/storage-balance/run", operation_id = "storage_balance_run", tag = "storage", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn start(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
-    administrator(&state, &headers).await?;
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_settings()?;
     let started: Option<bool> = sqlx::query_scalar("UPDATE storage_balance SET run_started_at=now(),run_until=NULL,run_finished_at=NULL,run_outcome=NULL,run_moved_bytes=0,run_moves=0 WHERE id AND (run_started_at IS NULL OR run_finished_at IS NOT NULL) RETURNING true")
         .fetch_optional(&state.db)
         .await?;
@@ -400,7 +402,9 @@ pub async fn start(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
 
 #[utoipa::path(post, path = "/api/v1/storage-balance/stop", operation_id = "storage_balance_stop", tag = "storage", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn stop(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
-    administrator(&state, &headers).await?;
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_settings()?;
     finish(&state, "stopped")
         .await
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "database_failure"))?;

@@ -61,6 +61,8 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Music catalog password".into(),
             admin: true,

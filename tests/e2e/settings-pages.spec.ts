@@ -167,12 +167,12 @@ test("users get library access on creation and administrators can reset password
     await access.uncheck();
     await expect(access).toBeEnabled();
     const granted = async () => {
-      const accounts: { username: string; profiles: { libraries: string[] }[] }[] = await (
+      const accounts: { username: string; libraries: string[] }[] = await (
         await page.request.get("/api/v1/accounts")
       ).json();
       return accounts
         .find((account) => account.username === username)!
-        .profiles[0]!.libraries.includes(libraryId);
+        .libraries.includes(libraryId);
     };
     await expect.poll(granted).toBe(false);
     await card.getByRole("button", { name: "Reset password", exact: true }).click();
@@ -210,7 +210,7 @@ test("advanced settings reveal expert pages and stay hidden by default", async (
   );
   await page.getByRole("switch", { name: "Advanced settings", exact: true }).uncheck();
   await expect(page.getByRole("tab", { name: "Decisions", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Profiles", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Account", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );

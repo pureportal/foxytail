@@ -45,12 +45,53 @@ export async function openSabnzbdForm(page: Page) {
 
 async function openAccountSettings(page: Page) {
   await openScreen(page, "Settings");
-  await openSettingsPage(page, "Profiles");
+  await openSettingsPage(page, "Account");
 }
 
 export async function signOut(page: Page) {
   await openAccountSettings(page);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+}
+
+export const accountPassword = "E2E household account password";
+
+export async function createAccount(
+  page: Page,
+  csrf: string,
+  account: { username: string; name?: string; adult?: boolean; child?: boolean },
+) {
+  const created = await page.request.post("/api/v1/accounts", {
+    headers: { "X-CSRF-Token": csrf },
+    data: {
+      username: account.username,
+      name: account.name ?? account.username,
+      password: accountPassword,
+      adult: account.adult ?? false,
+      child: account.child ?? false,
+    },
+  });
+  expect(created.status()).toBe(200);
+  const { id } = (await created.json()) as { id: string };
+  const directory = (await (
+    await page.request.get(
+      `/api/v1/request-policy-profiles?query=${encodeURIComponent(account.username)}`,
+    )
+  ).json()) as { items: { id: string; account_name: string }[] };
+  const profile = directory.items.find((item) => item.account_name === account.username)?.id;
+  expect(profile).toBeTruthy();
+  return { id, profile: profile!, username: account.username };
+}
+
+export async function signInAs(page: Page, username: string, password = accountPassword) {
+  await page.getByLabel("Username", { exact: true }).fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
+}
+
+export async function switchAccount(page: Page, username: string, password = accountPassword) {
+  await signOut(page);
+  await signInAs(page, username, password);
 }
 
 export async function changeServer(page: Page) {

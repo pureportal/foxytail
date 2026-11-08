@@ -5,7 +5,7 @@ use media_server::{
     AppState,
     auth::{self, AccountInput},
     config::Config,
-    metadata::providers::{Reference, decode},
+    metadata::providers::{ContentScope, Reference, decode},
     security,
 };
 use reqwest::{Client, Method, Response};
@@ -121,6 +121,8 @@ where
         let account = auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: name.into(),
                 password: "Metadata operation tests".into(),
                 adult: true,
@@ -190,6 +192,7 @@ where
             locale: "en".into(),
         },
         json!({"id":42,"adult":false,"title":"Provider film","overview":"Provider overview"}),
+        ContentScope::General,
     )
     .unwrap();
     sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,'movie','42','en',$2,now()+interval '1 hour',$3)")

@@ -78,7 +78,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let mut clients = Vec::new();
         let mut identities = Vec::new();
         for (username, admin) in [("catalog-admin", true), ("catalog-viewer", false)] {
-            let account = auth::insert_account(&state, AccountInput {
+            let account = auth::insert_account(&state, AccountInput { name: None, child: false,
                 username: username.into(),
                 password: Uuid::new_v4().simple().to_string(),
                 admin,
@@ -208,7 +208,7 @@ async fn hundred_thousand_item_catalog_query_probe() {
     let server =
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput {
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false,
             username:"catalog-probe".into(), password:Uuid::new_v4().simple().to_string(), admin:false, adult:false,
         }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();

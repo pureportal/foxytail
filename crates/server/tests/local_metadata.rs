@@ -26,6 +26,8 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Metadata test password".into(),
             adult: true,

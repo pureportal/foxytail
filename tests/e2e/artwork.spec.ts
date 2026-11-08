@@ -1,5 +1,14 @@
 import { poster } from "../fixtures/artwork-media";
-import { test, expect, type Page, changeServer, openScreen, signOut } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  changeServer,
+  openScreen,
+  signOut,
+  createAccount,
+  switchAccount,
+} from "./fixtures";
 import { copyFile, mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -51,7 +60,7 @@ async function library(page: Page, csrf: string, kind: "movie" | "adult") {
   await poster(path.join(root, "poster.jpg"), "teal");
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": csrf },
-    data: { name: `Artwork ${kind}`, folders: [{ kind, path: root }] },
+    data: { name: `Artwork ${kind}`, folders: [{ kind, path: root }], protected: kind === "adult" },
   });
   expect(created.status()).toBe(200);
   return { id: (await created.json()).id as string, root };
@@ -147,7 +156,7 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
   }
 });
 
-for (const transition of ["sign-out", "profile", "servers"] as const) {
+for (const transition of ["sign-out", "account", "servers"] as const) {
   test(`protected artwork and queries clear across ${transition}`, async ({ page }) => {
     const csrf = await signIn(page);
     const created = await library(page, csrf, "adult");
@@ -166,21 +175,12 @@ for (const transition of ["sign-out", "profile", "servers"] as const) {
         await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
         await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
         await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      } else if (transition === "profile") {
-        const profile = await page.request.post("/api/v1/profiles", {
-          headers: { "X-CSRF-Token": csrf },
-          data: { name: `zz Artwork scope ${randomUUID().slice(0, 8)}`, adult: true },
+      } else if (transition === "account") {
+        const account = await createAccount(page, csrf, {
+          username: `artwork-scope-${randomUUID().slice(0, 8)}`,
+          adult: true,
         });
-        expect(profile.status()).toBe(200);
-        const id = (await profile.json()).id as string;
-        await openScreen(page, "Settings");
-        const chooser = page
-          .locator("section")
-          .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) })
-          .getByRole("combobox", { name: "Profile", exact: true });
-        await chooser.selectOption(id);
-        await expect(chooser).toHaveValue(id);
-        await page.getByRole("button", { name: "Library", exact: true }).click();
+        await switchAccount(page, account.username);
       } else {
         await changeServer(page);
         await expect(

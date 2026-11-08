@@ -120,7 +120,7 @@ class DeviceRefreshTest {
             onElement(30000) { contentDescription == "Server URL" }
             acquisitionControl("Connect to $origin")
             onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             File(context.filesDir, "refresh-revoked.json").writeText(JSONObject().put("credentialAbsent", true).toString())
         } catch (error: Throwable) {
             acquisitionDiagnostics("device-refresh-replay-failure")

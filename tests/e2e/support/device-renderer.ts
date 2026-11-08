@@ -1,5 +1,5 @@
 import { expect } from "../fixtures";
-import type { Browser, PlaywrightWorkerArgs } from "@playwright/test";
+import type { Browser, Page, PlaywrightWorkerArgs } from "@playwright/test";
 import type { Identity, PairingChallenge, components } from "../../../packages/contracts/src/index";
 
 export interface RefreshAttempt {
@@ -19,6 +19,7 @@ export async function renderer(
     beforeReplace?: (value: string) => Promise<void>;
     dropRefreshReply?: (attempt: RefreshAttempt) => Promise<boolean>;
   },
+  prepare?: (client: Page) => Promise<void>,
 ) {
   const remote = "https://pairing.example";
   const context = await browser.newContext();
@@ -107,6 +108,7 @@ export async function renderer(
       identity = (await response.json()) as Identity;
     await route.fulfill({ status: response.status(), headers, body: await response.body() });
   });
+  await prepare?.(client);
   await client.goto(baseURL);
   await client.getByLabel("Server address").fill(remote);
   await client.getByRole("button", { name: "Connect", exact: true }).click();

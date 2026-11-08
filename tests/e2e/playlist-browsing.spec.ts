@@ -1,4 +1,4 @@
-import { test, expect, type Page, openScreen } from "./fixtures";
+import { test, expect, type Page, openScreen, createAccount, switchAccount } from "./fixtures";
 import type { Identity, PlaylistPage } from "@foxytail/contracts";
 import pg from "pg";
 
@@ -118,15 +118,13 @@ test("playlist browsing bounds options, preserves selection and searches literal
   });
 });
 
-test("a delayed playlist page cannot restore names after a profile switch", async ({ page }) => {
+test("a delayed playlist page cannot restore names after an account switch", async ({ page }) => {
   const identity = await signIn(page);
   await withPlaylists(identity, 101, async () => {
-    const created = await page.request.post("/api/v1/profiles", {
-      headers: { "X-CSRF-Token": identity.csrf },
-      data: { name: "Playlist browsing child", adult: false },
+    const child = await createAccount(page, identity.csrf, {
+      username: "playlist-browsing-child",
+      name: "Playlist browsing child",
     });
-    expect(created.status()).toBe(200);
-    const child: { id: string } = await created.json();
     await openScreen(page, "Music");
     await page
       .getByRole("navigation", { name: "Music views", exact: true })
@@ -155,15 +153,9 @@ test("a delayed playlist page cannot restore names after a profile switch", asyn
     try {
       await panel.getByRole("button", { name: "Next playlists", exact: true }).click();
       await pending;
-      await openScreen(page, "Settings");
-      const chooser = page
-        .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) })
-        .getByRole("combobox", { name: "Profile", exact: true });
-      await chooser.selectOption(child.id);
-      await expect(chooser).toHaveValue(child.id);
+      await switchAccount(page, child.username);
       expect(
-        ((await (await page.request.get("/api/v1/auth/me")).json()) as Identity).profile_id,
+        ((await (await page.request.get("/api/v1/auth/me")).json()) as Identity).account_id,
       ).toBe(child.id);
     } finally {
       release();

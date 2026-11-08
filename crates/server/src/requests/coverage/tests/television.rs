@@ -93,6 +93,8 @@ pub(super) async fn verify(
     let viewer = auth::insert_account(
         state,
         auth::AccountInput {
+            name: None,
+            child: false,
             username: "catalog-viewer".into(),
             password: "Catalog viewer password".into(),
             admin: false,

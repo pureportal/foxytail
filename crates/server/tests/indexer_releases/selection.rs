@@ -33,6 +33,8 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Release selection password".into(),
             adult: true,

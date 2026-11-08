@@ -1,7 +1,7 @@
 import type { IconName } from "../Icon";
 
 export type SettingsPageName =
-  | "Profiles"
+  | "Account"
   | "Appearance"
   | "Playback"
   | "Libraries"
@@ -26,7 +26,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
   {
     name: "Personal",
     pages: [
-      { name: "Profiles", icon: "user", audience: "everyone" },
+      { name: "Account", icon: "user", audience: "everyone" },
       { name: "Appearance", icon: "palette", audience: "everyone" },
       { name: "Playback", icon: "play", audience: "everyone" },
     ],
@@ -55,7 +55,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Users", icon: "users", audience: "admin" },
       { name: "Devices", icon: "devices", audience: "everyone" },
       { name: "Server", icon: "server", audience: "admin" },
-      { name: "Monitoring", icon: "server", audience: "admin" },
+      { name: "Monitoring", icon: "activity", audience: "admin" },
       { name: "About", icon: "info", audience: "everyone" },
     ],
   },

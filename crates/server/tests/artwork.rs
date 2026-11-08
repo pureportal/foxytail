@@ -106,7 +106,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         for (name, admin) in [("artwork-owner", true), ("artwork-viewer", false)] {
             let account = auth::insert_account(
                 &state,
-                AccountInput {
+                AccountInput { name: None, child: false,
                     username: name.into(),
                     password: password.clone(),
                     admin,

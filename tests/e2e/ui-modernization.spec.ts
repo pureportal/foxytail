@@ -120,7 +120,7 @@ test.describe.serial("Modernized interface", () => {
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
           .toBeTruthy();
         if (screen === "Settings") {
-          await openSettingsPage(page, "Profiles");
+          await openSettingsPage(page, "Account");
           await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
           if ([1440, 390].includes(width))
             await expect(page).toHaveScreenshot(`settings-${width}.png`, {
@@ -129,7 +129,7 @@ test.describe.serial("Modernized interface", () => {
           for (const name of [
             "Libraries",
             "Metadata",
-            "SABnzbd",
+            "Downloaders",
             "Indexers",
             "Requests",
             "Users",
@@ -176,11 +176,11 @@ test.describe.serial("Modernized interface", () => {
     await navigate(page, "Settings");
     await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
     for (const name of [
-      "Profiles",
+      "Account",
       "Libraries",
       "Storage",
       "Metadata",
-      "SABnzbd",
+      "Downloaders",
       "Indexers",
       "Requests",
       "Users",
@@ -193,43 +193,45 @@ test.describe.serial("Modernized interface", () => {
     }
   });
 
-  test("settings preserve drafts, validate input, save profiles and protect unsaved changes", async ({
+  test("settings preserve drafts, validate input, save accounts and protect unsaved changes", async ({
     page,
   }) => {
     await signIn(page);
     await navigate(page, "Settings");
-    const tab = page.getByRole("tab", { name: "Profiles", exact: true });
+    const tab = page.getByRole("tab", { name: "Account", exact: true });
     await tab.focus();
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tab).toBeFocused();
-    const disclosure = page.getByRole("button", { name: "Create profile", exact: true });
+    await openSettingsPage(page, "Users");
+    const disclosure = page.getByRole("button", { name: "Create account", exact: true });
     await disclosure.click();
-    const form = page.getByRole("form", { name: "Create profile", exact: true });
-    await form.getByRole("button", { name: "Create profile", exact: true }).click();
-    await expect(form.getByLabel("Profile name")).toBeFocused();
-    await form.getByLabel("Profile name").fill("UI profile");
+    const form = page.getByRole("form", { name: "Create account", exact: true });
+    await form.getByRole("button", { name: "Create account", exact: true }).click();
+    await expect(form.getByLabel("Username", { exact: true })).toBeFocused();
+    await form.getByLabel("Username", { exact: true }).fill("ui-account");
+    await form.getByLabel("Name", { exact: true }).fill("UI account");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Keep editing", exact: true }).click();
-    await expect(form.getByLabel("Profile name")).toHaveValue("UI profile");
-    await form.getByRole("button", { name: "Create profile", exact: true }).click();
+    await expect(form.getByLabel("Name", { exact: true })).toHaveValue("UI account");
+    await form.getByLabel("Password", { exact: true }).fill("UI account password 2026");
+    await form.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(form).toHaveCount(0);
-    const profiles = await (await page.request.get("/api/v1/profiles")).json();
+    const accounts = await (await page.request.get("/api/v1/accounts")).json();
     expect(
-      profiles.some((profile: { name: string }) => profile.name === "UI profile"),
+      accounts.some((account: { name: string }) => account.name === "UI account"),
     ).toBeTruthy();
-    await openSettingsPage(page, "Users");
     const movies = page
-      .getByRole("group", { name: "UI profile", exact: true })
-      .last()
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: "UI account", exact: true }) })
       .getByRole("checkbox", { name: "Movies", exact: true });
-    await movies.check();
-    await expect(movies).toBeEnabled();
     await expect(movies).toBeChecked();
-    await tab.click();
+    await movies.uncheck();
+    await expect(movies).toBeEnabled();
+    await expect(movies).not.toBeChecked();
     await disclosure.click();
-    await form.getByLabel("Profile name").fill("Unfinished profile");
+    await form.getByLabel("Name", { exact: true }).fill("Unfinished account");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Discard changes", exact: true }).click();
     await expect(form).toHaveCount(0);
@@ -445,6 +447,7 @@ test.describe.serial("Modernized interface", () => {
     await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
     await accessible(page);
     await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
     await expect(remove).toBeFocused();
     await remove.click();
     await dialog.getByRole("button", { name: "Delete collection", exact: true }).click();

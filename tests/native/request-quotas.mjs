@@ -59,7 +59,7 @@ assert.equal(
 await command(["shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
 await command(["shell", "input", "keyevent", "KEYCODE_HOME"]);
 process.env.NATIVE_TEST_ADMINISTRATION = "true";
-const { api, close, database, origin, schema, pin, observeApiRequests } =
+const { api, close, database, origin, schema, pin, password, observeApiRequests } =
   await import("./start.mjs");
 const directory = path.resolve("test-results", "native-request-quotas", schema);
 const id = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;
@@ -90,15 +90,9 @@ try {
   await mkdir(path.join(directory, flavor), { recursive: true });
   const descriptor = await api("/.well-known/media-platform");
   const identity = await api("/api/v1/auth/me");
-  const account = await api("/api/v1/accounts", "POST", {
-    username: "native-quota-account",
-    password: randomBytes(24).toString("hex"),
-    adult: false,
-    admin: false,
-  });
   const profiles = await database.query(
-    `INSERT INTO "${schema}".profiles(id,account_id,name,adult) SELECT gen_random_uuid(),$1,'Member'||lpad(n::text,4,'0'),false FROM generate_series(0,64) n RETURNING id,name`,
-    [account.id],
+    `WITH created AS (INSERT INTO "${schema}".accounts(id,username,password_hash,admin,adult) SELECT gen_random_uuid(),'native-quota-'||lpad(n::text,4,'0'),$1,false,false FROM generate_series(0,64) n RETURNING id,username) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,'Member'||right(username,4) FROM created RETURNING id,name`,
+    [randomBytes(24).toString("hex")],
   );
   const target = profiles.rows.find((profile) => profile.name === "Member0050");
   assert(target);
@@ -118,7 +112,7 @@ try {
     await api(route, "PUT", { revision: policy.revision, auto_approve: false, daily_limit: null });
     await command(["shell", "am", "force-stop", id]);
     assert.equal((await command(["shell", "pm", "clear", id])).trim(), "Success");
-    if (method === "protectedLimitKeepsAnotherProfileSelected") {
+    {
       await command(["shell", "run-as", id, "mkdir", "-p", "files"]);
       const input = spawn(
         adb,
@@ -129,7 +123,7 @@ try {
         },
       );
       const completed = once(input, "exit");
-      input.stdin.end(JSON.stringify({ pin }));
+      input.stdin.end(JSON.stringify({ pin, password }));
       const [code] = await completed;
       assert.equal(code, 0, "Could not deliver the private quota fixture");
       privateInputWritten = true;
@@ -158,10 +152,10 @@ try {
           descriptor.server_id,
           "-e",
           "firstLabel",
-          "native-quota-account / Member0000",
+          "native-quota-0000 / Member0000",
           "-e",
           "targetLabel",
-          "native-quota-account / Member0050",
+          "native-quota-0050 / Member0050",
           "-e",
           "targetProfile",
           target.id,

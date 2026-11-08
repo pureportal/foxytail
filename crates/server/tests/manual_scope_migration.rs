@@ -59,7 +59,7 @@ async fn manual_episode_migration_preserves_definitions_and_binds_only_explicit_
         sqlx::query("INSERT INTO accounts(id,username,password_hash) VALUES($1,'manual-upgrade',$2)").bind(account).bind(security::hash_password(&security::token()).unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,'Manual upgrade')").bind(profile).bind(account).execute(&prior).await.unwrap();
         let ordered=Uuid::new_v4();let absolute=Uuid::new_v4();let retained=Uuid::new_v4();let season=Uuid::new_v4();let provider=Uuid::new_v4();
-        let patch=decode("tmdb",&Reference{entity:"tv".into(),id:"42".into(),locale:"en".into()},json!({"id":42,"name":"Provider series","adult":false,"seasons":[{"season_number":2}]})).unwrap();
+        let patch=decode("tmdb",&Reference{entity:"tv".into(),id:"42".into(),locale:"en".into()},json!({"id":42,"name":"Provider series","adult":false,"seasons":[{"season_number":2}]}),media_server::metadata::providers::ContentScope::General).unwrap();
         for(id,kind,scope,source)in[
             (ordered,"series",json!({"type":"episode","season":2,"episode":3}),Some(Value::Null)),
             (absolute,"anime",json!({"type":"absolute_episode","episode":17}),None),

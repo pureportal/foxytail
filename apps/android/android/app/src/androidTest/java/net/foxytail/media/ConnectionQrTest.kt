@@ -78,7 +78,7 @@ class ConnectionQrTest {
             onElement(10000) { contentDescription == "Server URL" && textAsString() == previous && isEnabled }
             onElement { contentDescription == "Connect" && isEnabled }
             assertEquals(0, JSONArray(ServerStore(context).list()).length())
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             acquisitionDiagnostics("qr-camera-denied-and-closed")
         } catch (error: Throwable) {
             acquisitionDiagnostics("qr-camera-denied-failure")
@@ -96,7 +96,7 @@ class ConnectionQrTest {
             onElement(30000) { contentDescription == "Server URL" && textAsString() == origin && isEnabled }
             onElement { contentDescription == "Connect" && isEnabled }
             assertEquals(0, JSONArray(ServerStore(context).list()).length())
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             acquisitionDiagnostics("qr-camera-proposed-address")
             barrier("qr-proposal")
             acquisitionControl("Connect")
@@ -142,7 +142,7 @@ class ConnectionQrTest {
             assertTrue("The QR contains unexpected data", match != null)
             val code = requireNotNull(match).groupValues[1]
             onElement { textAsString() == code && isVisibleToUser }
-            assertNull(CredentialStore(context).read(serverId, origin))
+            assertNull(storedCredential(context, serverId, origin))
             File(external, "qr-television-code.json").writeText(JSONObject().put("activationUrl", url).put("publicCode", code).toString(2))
             barrier("qr-television-reviewed")
             onElement(30000) { contentDescription == "Switch server" }

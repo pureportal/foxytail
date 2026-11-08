@@ -182,7 +182,7 @@ pub async fn create(
     Json(input): Json<LibraryInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if !valid_name(&input.name) || input.folders.is_empty() || input.folders.len() > 32 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
     }
@@ -255,7 +255,7 @@ pub async fn update(
     Json(input): Json<LibraryUpdate>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if input.name.as_deref().is_some_and(|name| !valid_name(name)) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
     }
@@ -298,7 +298,7 @@ pub async fn add_folder(
     Json(input): Json<FolderInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
     let protected = editable(&identity, &mut tx, id).await?;
@@ -326,7 +326,7 @@ pub async fn remove_folder(
     Path((id, folder)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
     editable(&identity, &mut tx, id).await?;

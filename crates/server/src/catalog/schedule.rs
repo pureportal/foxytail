@@ -59,7 +59,7 @@ pub async fn update(
     Json(input): Json<ScanScheduleInput>,
 ) -> ApiResult<Json<ScanSchedule>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if input
         .interval_seconds
         .is_some_and(|value| !(300..=2592000).contains(&value) || value % 60 != 0)
@@ -69,7 +69,7 @@ pub async fn update(
     let mut tx = state.db.begin().await?;
     let identity =
         auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let sql = format!("SELECT {COLUMNS} FROM libraries l WHERE {ACCESS} AND l.id=$4 FOR UPDATE");
     let previous: ScanSchedule = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(identity.admin)

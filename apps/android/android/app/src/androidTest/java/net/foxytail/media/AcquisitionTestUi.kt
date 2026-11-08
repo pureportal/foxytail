@@ -51,6 +51,20 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
     onElement(30000) { isVisibleToUser && contentDescription == "Downloads" }
 }
 
+internal fun UiAutomatorTestScope.openApprovedSettings(password: String) {
+    acquisitionControl("Settings")
+    if (onElementOrNull(3000) { isVisibleToUser && contentDescription == "Appearance" } != null) return
+    onElement(10000) { contentDescription == "Password" }.setText(password)
+    hideAcquisitionKeyboard()
+    acquisitionControl("Continue")
+    onElement(15000) { isVisibleToUser && contentDescription == "Appearance" }
+}
+
+internal fun privateTestInput(context: Context, name: String): JSONObject {
+    val file = File(context.filesDir, name)
+    return JSONObject(file.readText()).also { check(file.delete()) { "Could not remove the private fixture $name" } }
+}
+
 internal fun UiAutomatorTestScope.acquisitionControl(label: String, upward: Boolean = false) {
     val control = revealNativeControl(label, upward)
     activateNativeControl(control)

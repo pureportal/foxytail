@@ -59,7 +59,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
     config.data_root = root.path().into();
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { username: "catalog-admin".into(), password: Uuid::new_v4().to_string(), admin: true, adult: true }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false, username: "catalog-admin".into(), password: Uuid::new_v4().to_string(), admin: true, adult: true }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
         let token = auth::new_session(&state, account, profile, "Catalog import test", false).await.unwrap().0;
         let integration = Integration { id: Uuid::new_v4(), kind: "tmdb".into(), base_url: "https://api.themoviedb.org".into(), encrypted_secret: security::encrypt("test-only-not-a-live-credential", &state.config.master_key).unwrap(), options: json!({"cache_ttl_seconds":3600}) };
@@ -80,7 +80,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
             } else {
                 json!({"id":reference.id.parse::<i32>().unwrap(),"adult":false,"name":entry["title"]})
             };
-            let patch = providers::decode("tmdb", &reference, provider).unwrap();
+            let patch = providers::decode("tmdb", &reference, provider, providers::ContentScope::General).unwrap();
             sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,$2,$3,$4,$5,now()+interval '1 hour',$6)")
                 .bind(integration.id).bind(&reference.entity).bind(&reference.id).bind(&reference.locale).bind(json!(patch)).bind(integration.configuration_signature()).execute(&state.db).await.unwrap();
             let library = if entry["kind"] == "movie" { movies } else { series };

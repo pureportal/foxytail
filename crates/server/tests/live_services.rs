@@ -115,6 +115,8 @@ async fn complete_live_workflows() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Correct horse battery!".into(),
             adult: true,
@@ -942,44 +944,27 @@ async fn complete_live_workflows() {
         old_count
     );
     let mut redis = state.redis.clone();
-    let parent = admin
-        .json(Method::GET, "/api/v1/auth/me", Value::Null)
-        .await;
-    let child = admin
+    admin
         .json(
             Method::POST,
-            "/api/v1/profiles",
-            json!({"name":"Kids","adult":false}),
+            "/api/v1/accounts",
+            json!({"username":"kids","password":"A long child password","adult":false,"child":true}),
         )
         .await;
-    let switched = admin
-        .json(
-            Method::POST,
-            &format!(
-                "/api/v1/profiles/{}/activate",
-                child["id"].as_str().unwrap()
-            ),
-            Value::Null,
-        )
-        .await;
-    assert_eq!(switched["admin"], false);
-    assert_eq!(switched["unlocked"], false);
+    let child = Browser::login(&origin, "kids", "A long child password").await;
+    let identity = child.json(Method::GET, "/api/v1/auth/me", Value::Null).await;
+    assert_eq!(identity["admin"], false);
+    assert_eq!(identity["child"], true);
+    assert_eq!(identity["unlocked"], false);
     assert_eq!(
-        admin
-            .call(
-                Method::POST,
-                &format!(
-                    "/api/v1/profiles/{}/activate",
-                    parent["profile_id"].as_str().unwrap()
-                ),
-                Value::Null
-            )
+        child
+            .call(Method::GET, "/api/v1/discover?kind=movie", Value::Null)
             .await
             .status(),
         403
     );
     assert_eq!(
-        admin
+        child
             .call(
                 Method::POST,
                 "/api/v1/accounts",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -15,7 +15,7 @@ const methods = [
   "enrollmentChangesRequireConsentAndKeepHistory",
   "deviceConsentAndRevocationUseTheNativeControls",
   "changingThePinLocksBeforeRestoringProtectedAccess",
-  "profileCreationAndSwitchingApplyChildRestrictions",
+  "switchingAccountsLocksTheSessionUntilItIsChosenAgain",
 ];
 const selected = process.env.NATIVE_SETTINGS_METHODS?.split(",") ?? methods;
 assert(
@@ -109,7 +109,7 @@ try {
       });
       additional.push("-e", "approvalCode", challenge.user_code);
     }
-    if (method === "changingThePinLocksBeforeRestoringProtectedAccess") {
+    {
       const child = spawn(
         adb,
         ["-s", serial, "shell", "run-as", id, "tee", "files/settings-test-input.json"],
@@ -119,7 +119,9 @@ try {
         },
       );
       const completed = once(child, "exit");
-      child.stdin.end(JSON.stringify({ password, pin: randomBytes(8).toString("hex") }));
+      child.stdin.end(
+        JSON.stringify({ password, pin: String(randomInt(10_000_000, 100_000_000)) }),
+      );
       const [code] = await completed;
       assert.equal(code, 0, "Could not deliver the private settings fixture");
     }

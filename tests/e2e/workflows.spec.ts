@@ -10,6 +10,8 @@ import {
   audioChoices,
   openPlayerTracks,
   subtitleChoices,
+  createAccount,
+  switchAccount,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
 import path from "node:path";
@@ -373,8 +375,8 @@ test.describe.serial("Real server workflows", () => {
   test("protected lock clears playback and removes search results", async ({ page }) => {
     await signIn(page);
     await openScreen(page, "Settings");
-    await openSettingsPage(page, "Profiles");
-    await page.getByRole("button", { name: "Change PIN", exact: true }).click();
+    await openSettingsPage(page, "Account");
+    await page.getByRole("button", { name: /^(Set|Change) PIN$/ }).click();
     await page.getByLabel("New PIN", { exact: true }).fill("87654321");
     await page
       .getByLabel("Account password", { exact: true })
@@ -383,7 +385,7 @@ test.describe.serial("Real server workflows", () => {
       (response) =>
         response.url().endsWith("/api/v1/protected/pin") && response.request().method() === "PUT",
     );
-    await page.getByRole("button", { name: "Set PIN", exact: true }).click();
+    await page.getByRole("button", { name: "Save PIN", exact: true }).click();
     expect((await pinChanged).status()).toBe(204);
     await expect(page.getByLabel("New PIN", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Library", exact: true }).click();
@@ -877,7 +879,7 @@ test.describe.serial("Real server workflows", () => {
       await page.context().setOffline(false);
     }
   });
-  test("profile switching rejects old queue requests and playback tickets", async ({ page }) => {
+  test("account switching rejects old queue requests and playback tickets", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -886,14 +888,12 @@ test.describe.serial("Real server workflows", () => {
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     await withMusicLibrary(page, "Profile scope music", async () => {
-      let switched = false;
-      try {
-        const profile = await page.request.post("/api/v1/profiles", {
-          headers,
-          data: { name: "Queue scope verification", adult: true },
+      {
+        const account = await createAccount(page, identity.csrf, {
+          username: "queue-scope",
+          name: "Queue scope verification",
+          adult: true,
         });
-        expect(profile.ok()).toBe(true);
-        const id = (await profile.json()).id;
         const libraries = await (await page.request.get("/api/v1/libraries")).json();
         const library = libraries.find(
           (value: { name: string }) => value.name === "Profile scope music",
@@ -923,16 +923,10 @@ test.describe.serial("Real server workflows", () => {
         expect(session.ok()).toBe(true);
         const playback = await session.json();
         expect((await page.request.get(playback.media_url)).ok()).toBe(true);
-        await openScreen(page, "Settings");
-        await openSettingsPage(page, "Profiles");
-        await page.getByRole("combobox", { name: "Profile", exact: true }).first().selectOption(id);
-        await expect(
-          page.getByRole("combobox", { name: "Profile", exact: true }).first(),
-        ).toHaveValue(id);
+        await switchAccount(page, account.username);
         await expect
-          .poll(async () => (await (await page.request.get("/api/v1/auth/me")).json()).profile_id)
-          .toBe(id);
-        switched = true;
+          .poll(async () => (await (await page.request.get("/api/v1/auth/me")).json()).account_id)
+          .toBe(account.id);
         expect((await page.request.get(playback.media_url)).status()).toBe(404);
         const staleHeaders = { ...headers, "X-Foxytail-Profile": identity.profile_id };
         expect(
@@ -947,16 +941,6 @@ test.describe.serial("Real server workflows", () => {
         const queue = await (await page.request.get("/api/v1/music/queue")).json();
         expect(queue.items).toEqual([]);
         expect(queue.revision).toBe(0);
-      } finally {
-        if (switched) {
-          const restored = await page.request.post(
-            `/api/v1/profiles/${identity.profile_id}/activate`,
-            {
-              headers,
-            },
-          );
-          expect(restored.ok()).toBe(true);
-        }
       }
     });
   });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { withCacheContainers } from "./cache-fixture.mjs";
@@ -45,9 +45,9 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
   assert.equal(
     (
       await request(
-        "/api/v1/profiles",
+        "/api/v1/accounts",
         "POST",
-        { name: "Quota bypass", adult: false },
+        { username: "quota-bypass", password: "Quota bypass password", adult: false },
         headers,
         false,
       )
@@ -188,7 +188,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
     ).rows[0].count,
     1,
   );
-  const administratorPin = randomBytes(8).toString("hex");
+  const administratorPin = String(randomInt(10_000_000, 100_000_000));
   assert.equal(
     (
       await request("/api/v1/protected/pin", "PUT", {
@@ -224,7 +224,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
     Cookie: memberLogin.headers["set-cookie"].map((value) => value.split(";")[0]).join("; "),
     "X-CSRF-Token": JSON.parse(memberLogin.body).csrf,
   };
-  const memberPin = randomBytes(8).toString("hex");
+  const memberPin = String(randomInt(10_000_000, 100_000_000));
   assert.equal(
     (
       await request(

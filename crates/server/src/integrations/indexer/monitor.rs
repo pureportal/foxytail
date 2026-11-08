@@ -256,7 +256,7 @@ async fn next_season_focus(
 }
 
 pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Option<Duration>> {
-    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,i.enabled indexer_enabled,(p.adult AND a.adult AND a.admin) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN integrations i ON i.id=m.indexer_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring' AND NOT r.protected").bind(request_id).fetch_optional(&state.db).await?;
+    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,i.enabled indexer_enabled,(a.adult AND a.admin) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN integrations i ON i.id=m.indexer_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring' AND NOT r.protected").bind(request_id).fetch_optional(&state.db).await?;
     let Some(monitor) = monitor else {
         return Ok(None);
     };
@@ -319,7 +319,7 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
         .err()
         .is_some_and(|error| error.1 == "unavailable")
     {
-        let authorized:Option<bool>=sqlx::query_scalar("SELECT p.adult AND a.adult AND a.admin FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled").bind(request_id).bind(monitor.generation).fetch_optional(&state.db).await?;
+        let authorized:Option<bool>=sqlx::query_scalar("SELECT a.adult AND a.admin FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled").bind(request_id).bind(monitor.generation).fetch_optional(&state.db).await?;
         if authorized == Some(false) {
             pause_unauthorized(state, request_id, monitor.generation)
                 .await
@@ -365,6 +365,17 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     let updated = sqlx::query("UPDATE request_search_monitors SET enabled=$3,last_search_at=now(),last_error=$4,next_search_at=now()+make_interval(secs=>$5),season_cursor=$6,updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
         .bind(request_id).bind(monitor.generation).bind(enabled).bind(error).bind(delay.as_secs_f64()).bind(next_season).execute(&state.db).await?.rows_affected();
     Ok((enabled && updated == 1).then_some(delay))
+}
+
+pub(crate) async fn search_now(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),active_search_id=NULL WHERE request_id=$1 AND enabled")
+        .bind(request)
+        .execute(connection)
+        .await?;
+    Ok(())
 }
 
 async fn pause_unauthorized(state: &AppState, request: Uuid, generation: Uuid) -> ApiResult<()> {

@@ -143,6 +143,8 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "queue-admin".into(),
             password: "Queue integration password".into(),
             admin: true,

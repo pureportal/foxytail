@@ -73,6 +73,8 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
     let account = auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "revision-owner".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,

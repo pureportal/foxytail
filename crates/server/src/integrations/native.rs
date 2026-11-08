@@ -89,7 +89,7 @@ pub async fn submission_key(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<SubmissionKey>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let integration = super::get(&state, id).await?;
     if integration.kind != "foxytail" {
         return Err(ApiError(
@@ -137,7 +137,7 @@ pub async fn update(
     Json(input): Json<NativeDownloaderUpdate>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if input.host.len() > 253
         || input.username.len() > 1024
         || input

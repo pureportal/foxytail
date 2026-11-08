@@ -121,6 +121,8 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
     auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "admin".into(),
             password: "Automatic acquisition password".into(),
             adult: true,

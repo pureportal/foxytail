@@ -16,9 +16,13 @@ use uuid::Uuid;
 pub struct AccountInput {
     pub username: String,
     pub password: String,
+    #[serde(default)]
+    pub name: Option<String>,
     pub adult: bool,
     #[serde(default)]
     pub admin: bool,
+    #[serde(default)]
+    pub child: bool,
 }
 
 pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<Uuid> {
@@ -28,15 +32,27 @@ pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<
     Ok(account)
 }
 
+fn valid_roles(admin: bool, adult: bool, child: bool) -> bool {
+    (!admin || adult) && !(child && adult)
+}
+
 pub(crate) async fn insert(
     connection: &mut PgConnection,
     input: AccountInput,
     password_min_length: usize,
 ) -> ApiResult<Uuid> {
+    let name = input
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or(input.username.trim())
+        .to_owned();
     if input.username.trim().is_empty()
         || input.username.len() > 64
         || input.password.len() > 1024
-        || input.admin && !input.adult
+        || !super::access::valid_name(&name)
+        || !valid_roles(input.admin, input.adult, input.child)
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
     }
@@ -50,23 +66,113 @@ pub(crate) async fn insert(
             .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "password_hash_failed"))?;
     let account = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,$2,$3,$4,$5)",
+        "INSERT INTO accounts(id,username,password_hash,admin,adult,child) VALUES($1,$2,$3,$4,$5,$6)",
     )
     .bind(account)
     .bind(&input.username)
     .bind(password_hash)
     .bind(input.admin)
     .bind(input.adult)
+    .bind(input.child)
     .execute(&mut *connection)
     .await?;
-    sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,$3,$4)")
+    sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,$3)")
         .bind(Uuid::new_v4())
         .bind(account)
-        .bind(input.username)
-        .bind(input.adult)
+        .bind(name)
         .execute(connection)
         .await?;
     Ok(account)
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AccountUpdate {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    admin: Option<bool>,
+    #[serde(default)]
+    adult: Option<bool>,
+    #[serde(default)]
+    child: Option<bool>,
+}
+
+#[utoipa::path(patch, path = "/api/v1/accounts/{id}", operation_id = "auth_update_account", tag = "auth", params(("id" = Uuid, Path)), request_body = AccountUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn update_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<AccountUpdate>,
+) -> ApiResult<StatusCode> {
+    let identity = super::authenticate(&state, &headers).await?;
+    identity.require_settings()?;
+    if input
+        .name
+        .as_deref()
+        .is_some_and(|name| !super::access::valid_name(name))
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
+    }
+    let mut tx = state.db.begin().await?;
+    let current: Option<(bool, bool, bool)> =
+        sqlx::query_as("SELECT admin,adult,child FROM accounts WHERE id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let (admin, adult, child) =
+        current.ok_or(ApiError(StatusCode::NOT_FOUND, "account_not_found"))?;
+    let admin = input.admin.unwrap_or(admin);
+    let adult = input.adult.unwrap_or(adult);
+    let child = input.child.unwrap_or(child);
+    if !valid_roles(admin, adult, child) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
+    }
+    if id == identity.account_id && !admin {
+        return Err(ApiError(StatusCode::CONFLICT, "own_administration"));
+    }
+    sqlx::query("UPDATE accounts SET admin=$2,adult=$3,child=$4 WHERE id=$1")
+        .bind(id)
+        .bind(admin)
+        .bind(adult)
+        .bind(child)
+        .execute(&mut *tx)
+        .await?;
+    if let Some(name) = input.name {
+        sqlx::query("UPDATE profiles SET name=$2 WHERE account_id=$1")
+            .bind(id)
+            .bind(name.trim())
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(delete, path = "/api/v1/accounts/{id}/pin", operation_id = "auth_clear_account_pin", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn clear_pin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    super::authenticate(&state, &headers)
+        .await?
+        .require_settings()?;
+    let mut tx = state.db.begin().await?;
+    let changed = sqlx::query("UPDATE accounts SET pin_hash=NULL WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if changed == 0 {
+        return Err(ApiError(StatusCode::NOT_FOUND, "account_not_found"));
+    }
+    sqlx::query("UPDATE sessions SET unlocked_until=NULL,settings_until=NULL WHERE account_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -84,7 +190,7 @@ pub async fn reset_account_password(
 ) -> ApiResult<StatusCode> {
     super::authenticate(&state, &headers)
         .await?
-        .require_admin()?;
+        .require_settings()?;
     let username: String = sqlx::query_scalar("SELECT username FROM accounts WHERE id=$1")
         .bind(id)
         .fetch_optional(&state.db)

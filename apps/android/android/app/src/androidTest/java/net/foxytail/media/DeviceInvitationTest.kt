@@ -41,7 +41,7 @@ class DeviceInvitationTest {
             hideAcquisitionKeyboard()
             acquisitionControl("Connect")
             val code = requireNotNull(onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }.text)
-            assertNull(CredentialStore(context).read(argument("serverId"), argument("serverUrl")))
+            assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
             File(context.filesDir, "invitation-review.json").writeText(JSONObject().put("userCode", code).toString())
             val approved = File(context.filesDir, "invitation-approved")
             val deadline = SystemClock.elapsedRealtime() + 20000

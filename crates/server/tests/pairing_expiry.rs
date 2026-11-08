@@ -40,6 +40,8 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
         let account = auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: "expiry-owner".into(),
                 password: security::token(),
                 admin: true,

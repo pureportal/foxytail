@@ -82,7 +82,7 @@ pub async fn update_policy(
     Json(input): Json<RequestPolicyInput>,
 ) -> ApiResult<Json<RequestPolicy>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     if input.revision < 1
         || input
             .daily_limit
@@ -98,7 +98,7 @@ pub async fn update_policy(
     {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }
-    current.require_admin()?;
+    current.require_settings()?;
     check_scope(&current, scope.protected)?;
     let exists: Option<Uuid> =
         sqlx::query_scalar("SELECT id FROM profiles WHERE id=$1 FOR KEY SHARE")

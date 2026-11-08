@@ -138,7 +138,7 @@ pub async fn update(
     .fetch_one(&mut *tx)
     .await?;
     let current = auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    current.require_admin()?;
+    current.require_settings()?;
     if current.permissions_version != identity.permissions_version {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }

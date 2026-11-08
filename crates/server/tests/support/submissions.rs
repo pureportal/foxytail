@@ -254,6 +254,8 @@ where
         auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: name.into(),
                 password: "Submission fixture password".into(),
                 admin,

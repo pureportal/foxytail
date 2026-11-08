@@ -84,6 +84,8 @@ where
     let account = auth::insert_account(
         &state,
         AccountInput {
+            name: None,
+            child: false,
             username: "cache-owner".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,

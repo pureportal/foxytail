@@ -75,6 +75,8 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
         auth::insert_account(
             &state,
             AccountInput {
+                name: None,
+                child: false,
                 username: username.into(),
                 password: password.clone(),
                 admin,

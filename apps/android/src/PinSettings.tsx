@@ -5,9 +5,11 @@ import { Button, Field, useStyles } from "./controls";
 export function PinSettings({
   run,
   save,
+  hasPin,
 }: {
   run: (work: () => Promise<void>) => Promise<void>;
   save: (pin: string, password: string) => Promise<void>;
+  hasPin: boolean;
 }) {
   const styles = useStyles();
   const generation = useRef(0);
@@ -28,9 +30,10 @@ export function PinSettings({
         value={pin}
         onChangeText={setPin}
         secureTextEntry
-        maxLength={128}
+        keyboardType="number-pad"
+        maxLength={12}
         editable={!busy}
-        autoComplete="new-password"
+        autoComplete="off"
       />
       <Field
         label="Account password"
@@ -42,8 +45,8 @@ export function PinSettings({
         autoComplete="current-password"
       />
       <Button
-        title={busy ? "Setting PIN…" : "Set PIN"}
-        disabled={busy || pin.length < 6 || !password}
+        title={busy ? "Saving PIN…" : hasPin ? "Change PIN" : "Set PIN"}
+        disabled={busy || !/^\d{4,12}$/.test(pin) || !password}
         action={() => {
           if (inFlight.current) return;
           inFlight.current = true;

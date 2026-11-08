@@ -1,9 +1,18 @@
-import { test, expect, type Page, openScreen, openSettingsPage, openRequestForm } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  openSettingsPage,
+  openRequestForm,
+  createAccount,
+  switchAccount,
+} from "./fixtures";
 import type { Identity, RequestPolicy, RequestQuotaUsage } from "@foxytail/contracts";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 
-test("an unlocked administrator sets another profile's protected limit without viewing its usage", async ({
+test("an unlocked administrator sets another account's protected limit without viewing its usage", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -17,12 +26,13 @@ test("an unlocked administrator sets another profile's protected limit without v
       })
     ).status(),
   ).toBe(204);
-  const created = await page.request.post("/api/v1/profiles", {
-    headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Protected quota profile", adult: true },
-  });
-  expect(created.status()).toBe(200);
-  const target = ((await created.json()) as { id: string }).id;
+  const target = (
+    await createAccount(page, identity.csrf, {
+      username: "protected-quota",
+      name: "Protected quota account",
+      adult: true,
+    })
+  ).profile;
   await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
   await page.getByLabel("PIN", { exact: true }).fill(pin);
   const unlocked = page.waitForResponse(
@@ -38,7 +48,7 @@ test("an unlocked administrator sets another profile's protected limit without v
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
-  const picker = panel.getByRole("combobox", { name: "Request profile", exact: true });
+  const picker = panel.getByRole("combobox", { name: "Account", exact: true });
   await picker.selectOption(target);
   await panel.getByRole("checkbox", { name: "Protected requests", exact: true }).check();
   await expect(picker).toBeEnabled();
@@ -96,23 +106,20 @@ async function signIn(page: Page) {
   return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
 }
 
-test("a child profile enforces its saved request limit and cannot create a bypass profile", async ({
+test("a limited account enforces its saved request limit and cannot create a bypass account", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const identity = await signIn(page);
-  const created = await page.request.post("/api/v1/profiles", {
-    headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Limited requests", adult: false },
+  const limited = await createAccount(page, identity.csrf, {
+    username: "limited-requests",
+    name: "Limited requests",
   });
-  expect(created.status()).toBe(200);
-  const child: { id: string } = await created.json();
+  const child = { id: limited.profile };
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
-  await panel
-    .getByRole("combobox", { name: "Request profile", exact: true })
-    .selectOption(child.id);
+  await panel.getByRole("combobox", { name: "Account", exact: true }).selectOption(child.id);
   await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
   await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
   await panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true }).fill("2");
@@ -123,18 +130,7 @@ test("a child profile enforces its saved request limit and cannot create a bypas
   );
   await panel.getByRole("button", { name: "Save policy", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await openSettingsPage(page, "Profiles");
-  const profiles = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Profiles", exact: true }) });
-  await profiles.getByRole("combobox", { name: "Profile", exact: true }).selectOption(child.id);
-  await expect(profiles.getByRole("combobox", { name: "Profile", exact: true })).toHaveValue(
-    child.id,
-  );
-  await expect(profiles.getByRole("button", { name: "Create profile", exact: true })).toHaveCount(
-    0,
-  );
-  await expect(panel).toHaveCount(0);
+  await switchAccount(page, limited.username);
   await openScreen(page, "Requests");
   await expect(page.getByText("2 of 2 new requests remaining", { exact: true })).toBeVisible();
   const form = page.getByRole("form", { name: "Request a title", exact: true });
@@ -170,11 +166,12 @@ test("a child profile enforces its saved request limit and cannot create a bypas
   expect(usage.used).toBe(2);
   expect(usage.remaining).toBe(0);
   expect(usage.next_available_at).toBeTruthy();
+  const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   expect(
     (
-      await page.request.post("/api/v1/profiles", {
-        headers: { "X-CSRF-Token": identity.csrf },
-        data: { name: "Bypass", adult: false },
+      await page.request.post("/api/v1/accounts", {
+        headers: { "X-CSRF-Token": current.csrf },
+        data: { username: "bypass", password: randomUUID(), adult: false },
       })
     ).status(),
   ).toBe(403);
@@ -234,7 +231,7 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
   await panel.screenshot({ path: "test-results/request-quotas-settings-mobile.png" });
 });
 
-test("quota profile pages find another account and keep the selected limit outside its page", async ({
+test("quota account pages find other accounts and keep the selected limit outside its page", async ({
   page,
 }) => {
   const identity = await signIn(page);
@@ -256,26 +253,28 @@ test("quota profile pages find another account and keep the selected limit outsi
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO "${schema}".profiles(id,account_id,name,adult) SELECT gen_random_uuid(),$1,'Directory '||lpad(n::text,4,'0'),false FROM generate_series(0,100) n`,
-      [account.id],
+      `INSERT INTO "${schema}".accounts(id,username,password_hash) SELECT gen_random_uuid(),'quota-directory-'||lpad(n::text,4,'0'),'unused' FROM generate_series(0,100) n`,
     );
     await db.query(
-      `INSERT INTO "${schema}".profiles(id,account_id,name,adult) VALUES(gen_random_uuid(),$1,$2,false)`,
-      [account.id, "Literal %_\\ α"],
+      `INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),a.id,'Directory '||substring(a.username from 17) FROM "${schema}".accounts a WHERE a.username ~ '^quota-directory-[0-9]{4}$'`,
+    );
+    await db.query(
+      `WITH literal AS (INSERT INTO "${schema}".accounts(id,username,password_hash) VALUES(gen_random_uuid(),'quota-directory-literal','unused') RETURNING id) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,$1 FROM literal`,
+      ["Literal %_\\ α"],
     );
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Requests");
     const panel = page.getByRole("region", { name: "Request policy", exact: true });
-    const search = panel.getByRole("searchbox", { name: "Profile search", exact: true });
-    const chooser = panel.getByRole("combobox", { name: "Request profile", exact: true });
-    await search.fill("quota-directory-user");
-    await panel.getByRole("button", { name: "Search profiles", exact: true }).click();
+    const search = panel.getByRole("searchbox", { name: "Account search", exact: true });
+    const chooser = panel.getByRole("combobox", { name: "Account", exact: true });
+    await search.fill("quota-directory");
+    await panel.getByRole("button", { name: "Search accounts", exact: true }).click();
     await expect(
-      chooser.getByRole("option", { name: "quota-directory-user / Directory 0000", exact: true }),
+      chooser.getByRole("option", { name: "quota-directory-0000 / Directory 0000", exact: true }),
     ).toHaveCount(1);
     expect(await chooser.getByRole("option").count()).toBeLessThanOrEqual(51);
-    await panel.getByRole("button", { name: "Next profiles", exact: true }).click();
-    await chooser.selectOption({ label: "quota-directory-user / Directory 0050" });
+    await panel.getByRole("button", { name: "Next accounts", exact: true }).click();
+    await chooser.selectOption({ label: "quota-directory-0050 / Directory 0050" });
     const selected = await chooser.inputValue();
     await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
     await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
@@ -292,22 +291,25 @@ test("quota profile pages find another account and keep the selected limit outsi
     ).json();
     expect(policy.profile_id).toBe(selected);
     expect(policy.daily_limit).toBe(3);
-    await panel.getByRole("button", { name: "Previous profiles", exact: true }).click();
+    await panel.getByRole("button", { name: "Previous accounts", exact: true }).click();
     await expect(
-      chooser.getByRole("option", { name: "quota-directory-user / Directory 0000", exact: true }),
+      chooser.getByRole("option", { name: "quota-directory-0000 / Directory 0000", exact: true }),
     ).toHaveCount(1);
     await expect(chooser).toHaveValue(selected);
     expect(await chooser.getByRole("option").count()).toBeLessThanOrEqual(51);
     await search.fill("%_\\");
-    await panel.getByRole("button", { name: "Search profiles", exact: true }).click();
+    await panel.getByRole("button", { name: "Search accounts", exact: true }).click();
     await expect(chooser.getByRole("option")).toHaveCount(2);
     await expect(
-      chooser.getByRole("option", { name: "quota-directory-user / Literal %_\\ α", exact: true }),
+      chooser.getByRole("option", {
+        name: "quota-directory-literal / Literal %_\\ α",
+        exact: true,
+      }),
     ).toHaveCount(1);
     await expect(chooser).toHaveValue(selected);
     await search.fill("No quota profile matches");
-    await panel.getByRole("button", { name: "Search profiles", exact: true }).click();
-    await expect(panel.getByRole("status").filter({ hasText: /^No profiles$/ })).toBeVisible();
+    await panel.getByRole("button", { name: "Search accounts", exact: true }).click();
+    await expect(panel.getByRole("status").filter({ hasText: /^No accounts$/ })).toBeVisible();
     await expect(chooser.getByRole("option")).toHaveCount(1);
     await expect(chooser).toHaveValue(selected);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -318,7 +320,10 @@ test("quota profile pages find another account and keep the selected limit outsi
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
     try {
-      await db.query(`DELETE FROM "${schema}".accounts WHERE id=$1`, [account.id]);
+      await db.query(
+        `DELETE FROM "${schema}".accounts WHERE id=$1 OR username LIKE 'quota-directory-%'`,
+        [account.id],
+      );
     } finally {
       await db.end();
     }
