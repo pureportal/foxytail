@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import { Modal, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { themeMetrics } from "@foxytail/design";
-import { Button } from "./controls";
+import { IconButton } from "./controls";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
+import { usePalette } from "./palette";
+import { textStyles } from "./typography";
 
 export function ThemedModal({
   title,
@@ -16,6 +18,7 @@ export function ThemedModal({
   children: ReactNode;
 }) {
   const { theme } = useTheme();
+  const palette = usePalette();
   const { height } = useWindowDimensions();
   const metrics = themeMetrics(theme);
   return (
@@ -23,7 +26,7 @@ export function ThemedModal({
       <SafeAreaView
         style={{
           flex: 1,
-          backgroundColor: "#0009",
+          backgroundColor: palette.scrim,
           padding: 16,
           justifyContent: "center",
           alignItems: "center",
@@ -33,13 +36,14 @@ export function ThemedModal({
           accessibilityViewIsModal
           style={{
             width: "100%",
-            maxWidth: 680,
+            maxWidth: 560,
             maxHeight: height - 80,
             borderRadius: metrics.panelRadius,
             padding: metrics.padding,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: palette.surface,
             borderWidth: 1,
-            borderColor: theme.colors.border,
+            borderColor: palette.hairlineStrong,
+            boxShadow: "0 30px 70px -20px #000000b3",
             gap: 12,
           }}
         >
@@ -51,13 +55,10 @@ export function ThemedModal({
               gap: 12,
             }}
           >
-            <Text
-              accessibilityRole="header"
-              style={{ fontSize: 24, fontWeight: "700", flexShrink: 1 }}
-            >
+            <Text accessibilityRole="header" style={[textStyles.section, { flexShrink: 1 }]}>
               {title}
             </Text>
-            <Button title="Close" label={"Close " + title.toLowerCase()} action={close} />
+            <IconButton icon="close" label={"Close " + title.toLowerCase()} action={close} />
           </View>
           {children}
         </View>

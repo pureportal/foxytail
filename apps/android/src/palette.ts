@@ -1,0 +1,33 @@
+import { useMemo } from "react";
+import { accentText, themeSurfaces } from "@foxytail/design";
+import { useTheme } from "./ThemeProvider";
+
+function alpha(color: string, opacity: number) {
+  return `${color}${Math.round(opacity * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
+}
+
+export function usePalette() {
+  const { theme } = useTheme();
+  return useMemo(() => {
+    const { colors } = theme;
+    const surfaces = themeSurfaces(colors);
+    return {
+      ...colors,
+      onAccent: accentText(colors.accent),
+      accentSoft: surfaces["accent-soft"],
+      surfaceHover: surfaces["surface-hover"],
+      hairline: alpha(colors.text, 0.08),
+      hairlineStrong: alpha(colors.text, 0.14),
+      control: alpha(colors.raised, 0.62),
+      field: alpha(colors.raised, 0.7),
+      accentTint: alpha(colors.accent, 0.14),
+      accentBorder: alpha(colors.accent, 0.42),
+      accentGlow: alpha(colors.accent, 0.38),
+      scrim: alpha(colors.background, 0.64),
+      shade: alpha(colors.background, 0.92),
+      clear: alpha(colors.background, 0),
+    };
+  }, [theme]);
+}

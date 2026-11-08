@@ -1,13 +1,15 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, AppState, FlatList, View } from "react-native";
+import { ActivityIndicator, AppState, FlatList, Platform, View } from "react-native";
+import { themeMetrics } from "@foxytail/design";
 import type { PairingChallenge } from "@foxytail/contracts";
 import type { SavedServer } from "@foxytail/sdk";
 import { message, ServerDiscovery, type DevicePairingState } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 import { Button, Field, useStyles } from "./controls";
 import { PairingCode } from "./PairingCode";
+import { usePalette } from "./palette";
 
 export function Connection({
   origin,
@@ -52,6 +54,16 @@ export function Connection({
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
+  const palette = usePalette();
+  const metrics = themeMetrics(theme);
+  const card = {
+    backgroundColor: palette.surface,
+    borderRadius: metrics.panelRadius,
+    borderWidth: 1,
+    borderColor: palette.hairlineStrong,
+    padding: Platform.isTV ? 28 : 22,
+    marginBottom: 16,
+  };
   const [editing, setEditing] = useState<SavedServer | null>(null);
   const [address, setAddress] = useState("");
   const [renaming, setRenaming] = useState<SavedServer | null>(null);
@@ -78,11 +90,24 @@ export function Connection({
   return (
     <FlatList
       style={{ flex: 1 }}
+      contentContainerStyle={{
+        width: "100%",
+        maxWidth: 520,
+        alignSelf: "center",
+        paddingTop: Platform.isTV ? 28 : 8,
+        paddingBottom: 24,
+      }}
       keyboardShouldPersistTaps="handled"
       data={servers}
       keyExtractor={(server) => server.origin}
       ListHeaderComponent={
-        <View style={styles.form}>
+        <View style={[styles.form, card, { boxShadow: "0 30px 70px -20px #000000b3" }]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.section, { fontSize: 24, lineHeight: 30 }]}
+          >
+            Connect to server
+          </Text>
           {!loaded && <ActivityIndicator accessibilityLabel="Loading saved servers" />}
           <Field
             label="Server URL"
@@ -97,6 +122,7 @@ export function Connection({
           />
           {!challenge && (
             <Button
+              primary
               title="Connect"
               disabled={!loaded || failed || busy || discoveryBusy}
               action={() => connect(origin, hint?.origin === origin ? hint.serverId : undefined)}
@@ -184,9 +210,9 @@ export function Connection({
         </View>
       }
       renderItem={({ item: server }) => (
-        <View style={styles.item}>
-          <Text style={styles.heading}>{server.name}</Text>
-          <Text selectable style={styles.text}>
+        <View style={[card, { gap: 4 }]}>
+          <Text style={styles.section}>{server.name}</Text>
+          <Text selectable style={styles.muted}>
             {server.origin}
           </Text>
           <View style={styles.row}>

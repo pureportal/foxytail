@@ -4,7 +4,7 @@ import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
-import { Alert, AppState, Image, Platform, StyleSheet, View } from "react-native";
+import { Alert, AppState, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Api,
@@ -28,7 +28,7 @@ import type {
 } from "@foxytail/contracts";
 import Media from "./specs/NativeMedia";
 import { nativeTransport } from "./transport";
-import { Button, Input } from "./controls";
+import { Button, IconButton } from "./controls";
 import { Requests } from "./Requests";
 import { Downloads } from "./Downloads";
 import type { NzbFile } from "./NzbUpload";
@@ -52,7 +52,8 @@ import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
-import { Navigation, type NativeTab } from "./Navigation";
+import { AppHeader, Navigation, type NativeTab } from "./Navigation";
+import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
 import { AccountPicker, storedAccounts, type StoredAccount } from "./AccountPicker";
@@ -62,7 +63,7 @@ export function App() {
   const { width } = useWindowDimensions();
   const styles = useAppStyles();
   const { theme } = useTheme();
-  const sidebar = width >= 1000 && theme.layout.navigation === "sidebar";
+  const sidebar = theme.layout.navigation === "sidebar" && (Platform.isTV || width >= 1000);
   const scope = useRef(0);
   const [origin, setOrigin] = useState("");
   const [invitation, setInvitation] = useState<ServerConnection["invitation"]>(undefined);
@@ -100,7 +101,6 @@ export function App() {
   const [error, setError] = useState("");
   const [hiding, setHiding] = useState(false);
   const [query, setQuery] = useState("");
-  const [pin, setPin] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("library");
   const [offlineLibrary] = useState(
@@ -122,7 +122,6 @@ export function App() {
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
-    setPin("");
     setTab("library");
     setSeriesTarget(null);
     setReleaseTarget(null);
@@ -375,7 +374,6 @@ export function App() {
     setHiding(true);
     playIntent.current++;
     const stopping = Media.setProtectedScope(false, 0, privateLease);
-    setPin("");
     setQuery("");
     setIdentity((value) => value && { ...value, unlocked: false, unlocked_until: null });
     if (!api) {
@@ -991,31 +989,38 @@ export function App() {
       <SafeAreaView style={styles.container}>
         <AppUpdates connected={api !== null && identity !== null} />
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
-        {!identity && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 8,
-              marginBottom: 16,
-            }}
-          >
-            <Image
-              source={require("./assets/foxytail.png")}
-              accessibilityLabel="Foxytail"
-              accessible={!Platform.isTV}
-              style={{
-                width: 160,
-                height: 40,
-                tintColor: theme.mode === "light" ? theme.colors.text : undefined,
-              }}
-              resizeMode="contain"
-            />
-            <Button title="Appearance" action={() => setAppearance(true)} />
-          </View>
-        )}
+        <AppHeader>
+          {identity ? (
+            <>
+              {identity.adult && (
+                <ProtectedToggle
+                  unlocked={identity.unlocked}
+                  hide={() => void run(hide)}
+                  unlock={async (pin) => {
+                    const generation = scope.current;
+                    await api!.request("/api/v1/protected/unlock", "POST", { pin });
+                    const restored = await api!.restore();
+                    await acceptIdentity(restored, generation, api!);
+                  }}
+                />
+              )}
+              <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+              <IconButton
+                icon="users"
+                label="Switch account"
+                action={() => void run(switchAccount)}
+              />
+              <IconButton
+                icon="server"
+                label="Switch server"
+                action={() => void run(switchServer)}
+              />
+              <IconButton icon="signOut" label="Sign out" action={() => void run(signOut)} />
+            </>
+          ) : (
+            <IconButton icon="palette" label="Appearance" action={() => setAppearance(true)} />
+          )}
+        </AppHeader>
         {error !== "" && (!challenge || pairingState.error === null) && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
@@ -1075,9 +1080,6 @@ export function App() {
               tab={tab}
               admin={identity.admin}
               child={identity.child}
-              switchAccount={() => void run(switchAccount)}
-              switchServer={() => void run(switchServer)}
-              signOut={() => void run(signOut)}
               select={(value) => {
                 setSeriesTarget(null);
                 setReleaseTarget(null);
@@ -1087,56 +1089,15 @@ export function App() {
             />
             <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
               {tab === "library" && (
-                <Input
-                  style={styles.input}
-                  value={query}
-                  onChangeText={setQuery}
-                  accessibilityLabel="Search"
-                  placeholder="Search"
-                  placeholderTextColor={theme.colors.muted}
-                />
-              )}
-              <View style={styles.row}>
-                {identity.adult &&
-                  (identity.unlocked ? (
-                    <Button title="Hide protected libraries" action={() => void run(hide)} />
-                  ) : (
-                    <>
-                      <Input
-                        style={[styles.input, { flex: 1, minWidth: 100, maxWidth: 200 }]}
-                        value={pin}
-                        onChangeText={setPin}
-                        secureTextEntry
-                        keyboardType="number-pad"
-                        maxLength={12}
-                        accessibilityLabel="PIN"
-                        placeholder="PIN"
-                        placeholderTextColor={theme.colors.muted}
-                      />
-                      <Button
-                        title="Unlock"
-                        action={() =>
-                          void run(async () => {
-                            const generation = scope.current;
-                            await api!.request("/api/v1/protected/unlock", "POST", { pin });
-                            const restored = await api!.restore();
-                            setPin("");
-                            await acceptIdentity(restored, generation, api!);
-                          })
-                        }
-                      />
-                    </>
-                  ))}
-                <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
-              </View>
-              {tab === "library" && (
                 <Library
                   admin={identity.admin}
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
                   query={query}
+                  onQuery={setQuery}
                   run={run}
                   play={play}
+                  playSeries={playSeries}
                 />
               )}
               {tab === "requests" && !identity.child && (
@@ -1256,7 +1217,9 @@ function useAppStyles() {
         container: {
           flex: 1,
           backgroundColor: theme.colors.background,
-          padding: themeMetrics(theme).padding,
+          backgroundImage: `radial-gradient(circle at 8% 0%, ${theme.colors.accent}17, ${theme.colors.accent}00 55%)`,
+          paddingHorizontal: Platform.isTV ? 28 : themeMetrics(theme).padding,
+          paddingVertical: Platform.isTV ? 16 : themeMetrics(theme).padding,
         },
         heading: { color: theme.colors.accent, fontSize: 30, marginBottom: 20 },
         form: { gap: 16 },

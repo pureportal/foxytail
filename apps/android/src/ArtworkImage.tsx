@@ -4,6 +4,16 @@ import { Artwork } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
 
+export const artworkFill = {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  width: "auto",
+  height: "auto",
+} as const;
+
 export function ArtworkImage({
   api,
   artwork,

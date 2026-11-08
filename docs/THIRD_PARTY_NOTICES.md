@@ -14,6 +14,10 @@ The server announcer and Windows discovery client use `mdns-sd` 0.21.6 under Apa
 
 React Native TV 0.87.1-1 and its virtualized list package use the [MIT license](licenses/react-native-tvos-LICENSE.txt), Copyright (c) Meta Platforms, Inc. and affiliates. The license is bundled in Android APK assets. A [pinned list-layout patch](../patches/@react-native-tvos__virtualized-lists@0.87.1-1.patch) applies the list's layout to its TV focus wrapper and retains the inner scroll inversion transform.
 
+## Inter typeface
+
+Android and Android TV bundle the Inter 4.1 typeface, Copyright (c) 2016 The Inter Project Authors, under the [SIL Open Font License 1.1](licenses/inter-OFL.txt). The bundled weights are subset to Latin, Greek and Cyrillic. The license is bundled in Android APK assets.
+
 ## Windows activation links
 
 The Windows client uses `tauri-plugin-opener` 2.7.2 under [MIT](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_MIT.txt) or [Apache-2.0](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_APACHE-2.0.txt), and its `open` 5.4.4 dependency under [MIT](../apps/windows/src-tauri/licenses/open-5.4.4-LICENSE.md.txt). These exact upstream notices are included in Windows installer resources. The application's activation command validates its HTTPS route and public device code before calling the [Rust opener API](https://v2.tauri.app/plugin/opener/).

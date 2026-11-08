@@ -1,0 +1,39 @@
+import { Image } from "react-native";
+
+const drawings = {
+  home: require("./assets/icons/home.png"),
+  movies: require("./assets/icons/movies.png"),
+  series: require("./assets/icons/series.png"),
+  music: require("./assets/icons/music.png"),
+  book: require("./assets/icons/book.png"),
+  collections: require("./assets/icons/collections.png"),
+  offline: require("./assets/icons/offline.png"),
+  requests: require("./assets/icons/requests.png"),
+  download: require("./assets/icons/download.png"),
+  settings: require("./assets/icons/settings.png"),
+  search: require("./assets/icons/search.png"),
+  palette: require("./assets/icons/palette.png"),
+  lock: require("./assets/icons/lock.png"),
+  unlock: require("./assets/icons/unlock.png"),
+  users: require("./assets/icons/users.png"),
+  server: require("./assets/icons/server.png"),
+  signOut: require("./assets/icons/signOut.png"),
+  info: require("./assets/icons/info.png"),
+  refresh: require("./assets/icons/refresh.png"),
+  play: require("./assets/icons/play.png"),
+  back: require("./assets/icons/back.png"),
+  close: require("./assets/icons/close.png"),
+} as const;
+
+export type IconName = keyof typeof drawings;
+
+export function Icon({ name, color, size = 20 }: { name: IconName; color: string; size?: number }) {
+  return (
+    <Image
+      accessible={false}
+      source={drawings[name]}
+      resizeMode="contain"
+      style={{ width: size, height: size, tintColor: color }}
+    />
+  );
+}

@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits, message } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
 
 export function Credits({
   api,
@@ -65,7 +65,7 @@ export function Credits({
   }
   return (
     <>
-      <Button title="Credits" action={show} />
+      <IconButton icon="info" label="Credits" action={show} />
       <Modal visible={open} onRequestClose={close} animationType="none">
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, padding: 16 }}>
           <FlatList

@@ -22,7 +22,7 @@ import {
   chapterTime,
   extraTypes,
 } from "@foxytail/features";
-import { Button, Input, useStyles } from "./controls";
+import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { DownloadAction } from "./offline/DownloadAction";
 
 type Row =
@@ -129,18 +129,24 @@ export function Movies({
         <>
           {state.selected ? (
             <>
-              <Button title="Back to movies" action={() => model.close()} />
+              <View style={styles.row}>
+                <Button icon="back" title="Back to movies" action={() => model.close()} />
+              </View>
               <MediaHero
                 api={api}
                 artwork={state.selected.movie.artwork}
                 title={state.selected.movie.title}
+                meta={
+                  [state.selected.movie.year, state.selected.movie.genres.slice(0, 2).join(" · ")]
+                    .filter(Boolean)
+                    .join("  ·  ") || undefined
+                }
                 overview={
                   typeof state.selected.metadata?.overview === "string"
                     ? state.selected.metadata.overview
                     : undefined
                 }
               >
-                {state.selected.movie.year && <Text>{state.selected.movie.year}</Text>}
                 <View style={styles.row}>
                   {state.selected.editions.map((item) => (
                     <Button
@@ -155,6 +161,7 @@ export function Movies({
                 {state.edition && (
                   <Button
                     primary
+                    icon="play"
                     title={
                       state.selected.editions.find((item) => item.id === state.edition)?.resume
                         ?.position
@@ -192,23 +199,29 @@ export function Movies({
             </>
           ) : reviewing ? (
             <>
-              <Button
-                title="Back to movies"
-                action={() => {
-                  setReviewing(false);
-                  setReview(null);
-                }}
-              />
+              <View style={styles.row}>
+                <Button
+                  icon="back"
+                  title="Back to movies"
+                  action={() => {
+                    setReviewing(false);
+                    setReview(null);
+                  }}
+                />
+              </View>
               <Text style={styles.heading}>Movie matches</Text>
               {!state.loading && state.reviews.length === 0 && <Text>No movies to match</Text>}
             </>
           ) : (
             <>
-              <Text style={styles.heading}>Movies</Text>
-              <View style={styles.row}>
-                <Input
-                  style={{ flex: 1, minWidth: 120 }}
+              <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
+                Movies
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <SearchField
+                  style={{ flex: 1, maxWidth: 420 }}
                   accessibilityLabel="Search movies"
+                  placeholder="Search movies"
                   value={query}
                   maxLength={200}
                   editable={!disabled}
@@ -216,8 +229,9 @@ export function Movies({
                   returnKeyType="search"
                   onSubmitEditing={() => void run(() => model.refresh(query))}
                 />
-                <Button
-                  title="Search movies"
+                <IconButton
+                  icon="refresh"
+                  label="Refresh movies"
                   disabled={disabled}
                   action={() => void run(() => model.refresh(query))}
                 />
@@ -305,7 +319,7 @@ export function Movies({
             api={api}
             artwork={row.movie.artwork}
             title={row.movie.title}
-            meta={row.movie.year ? String(row.movie.year) : undefined}
+            meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
             columns={columns}
             disabled={disabled}
             open={() => void run(() => model.select(row.movie.id))}

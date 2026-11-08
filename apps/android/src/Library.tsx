@@ -1,28 +1,44 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { FlatList } from "react-native";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { FlatList, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import { Catalog } from "@foxytail/features";
-import { Button } from "./controls";
+import { IconButton, SearchField, useStyles } from "./controls";
 import { MediaPoster, usePosterColumns, type PosterAction } from "./MediaPoster";
-import { ArtworkEditor } from "./ArtworkEditor";
+import { ArtworkDialog } from "./ArtworkEditor";
+import { ContinueWatching } from "./ContinueWatching";
+import { Text } from "./ThemedText";
+
+function itemMeta(item: Item) {
+  const year = typeof item.metadata.year === "number" ? item.metadata.year : null;
+  const genre = Array.isArray(item.metadata.genres)
+    ? item.metadata.genres.find((value): value is string => typeof value === "string")
+    : undefined;
+  return [year, genre].filter(Boolean).join(" · ") || undefined;
+}
 
 export function Library({
   api,
   admin,
   query,
+  onQuery,
   run,
   play,
+  playSeries,
 }: {
   api: Api;
   admin: boolean;
   query: string;
+  onQuery: (query: string) => void;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
+  playSeries: (series: string) => Promise<void>;
 }) {
+  const styles = useStyles();
   const grid = usePosterColumns();
   const catalog = useMemo(() => new Catalog(api), [api]);
   const state = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
+  const [artwork, setArtwork] = useState<Item | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => void run(() => catalog.refresh({ query })), 200);
     return () => {
@@ -59,6 +75,7 @@ export function Library({
       },
       ...(admin
         ? [
+            { title: "Artwork", action: () => setArtwork(item) },
             {
               title: "Scan library",
               action: () =>
@@ -71,46 +88,81 @@ export function Library({
     ];
   };
   return (
-    <FlatList
-      key={grid.columns}
-      numColumns={grid.columns}
-      onLayout={grid.onLayout}
-      accessibilityState={{ busy: state.loading }}
-      data={state.items}
-      keyExtractor={(item) => item.id}
-      onEndReachedThreshold={1.5}
-      onEndReached={() => {
-        if (state.nextCursor !== null && !state.loading) void run(() => catalog.more());
-      }}
-      ListHeaderComponent={
-        <Button
-          title="Refresh library"
-          disabled={state.loading}
-          action={() => void run(() => catalog.refresh({ query }))}
-        />
-      }
-      renderItem={({ item }) => (
-        <MediaPoster
+    <>
+      <FlatList
+        key={grid.columns}
+        numColumns={grid.columns}
+        onLayout={grid.onLayout}
+        accessibilityState={{ busy: state.loading }}
+        data={state.items}
+        keyExtractor={(item) => item.id}
+        onEndReachedThreshold={1.5}
+        onEndReached={() => {
+          if (state.nextCursor !== null && !state.loading) void run(() => catalog.more());
+        }}
+        ListHeaderComponent={
+          <View>
+            <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
+              Library
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 20 }}>
+              <SearchField
+                style={{ flex: 1, maxWidth: 420 }}
+                value={query}
+                onChangeText={onQuery}
+                accessibilityLabel="Search"
+                placeholder="Search library"
+              />
+              <IconButton
+                icon="refresh"
+                label="Refresh library"
+                disabled={state.loading}
+                action={() => void run(() => catalog.refresh({ query }))}
+              />
+            </View>
+            {query === "" && (
+              <ContinueWatching
+                api={api}
+                version={state.items}
+                run={run}
+                play={(item) =>
+                  void run(() => (item.series_id ? playSeries(item.series_id) : play(item)))
+                }
+              />
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          state.loading ? undefined : (
+            <Text style={styles.muted}>
+              {query ? "No matching items" : "Your library is empty"}
+            </Text>
+          )
+        }
+        renderItem={({ item }) => (
+          <MediaPoster
+            api={api}
+            artwork={item.artwork}
+            title={item.title}
+            meta={itemMeta(item)}
+            progress={item.watched ? undefined : (item.position ?? 0) / (item.duration || 1)}
+            columns={grid.columns}
+            open={() => void run(() => play(item))}
+            actions={() => itemActions(item)}
+          />
+        )}
+      />
+      {artwork && (
+        <ArtworkDialog
           api={api}
-          artwork={item.artwork}
-          title={item.title}
-          columns={grid.columns}
-          open={() => void run(() => play(item))}
-          actions={() => itemActions(item)}
-        >
-          {admin && (
-            <ArtworkEditor
-              api={api}
-              kind="item"
-              id={item.id}
-              title={item.title}
-              run={run}
-              onChange={async (artwork) => catalog.updateArtwork(item.id, artwork)}
-            />
-          )}
-          <Button title="Play" action={() => void run(() => play(item))} />
-        </MediaPoster>
+          kind="item"
+          id={artwork.id}
+          title={artwork.title}
+          run={run}
+          onChange={async (value) => catalog.updateArtwork(artwork.id, value)}
+          close={() => setArtwork(null)}
+        />
       )}
-    />
+    </>
   );
 }

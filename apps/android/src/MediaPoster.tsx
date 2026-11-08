@@ -10,10 +10,12 @@ import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
-import { ArtworkImage } from "./ArtworkImage";
+import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { useTheme } from "./ThemeProvider";
 import { ThemedModal } from "./ThemedModal";
 import { Button } from "./controls";
+import { usePalette } from "./palette";
+import { textStyles } from "./typography";
 
 export type PosterAction = { title: string; action: () => void; disabled?: boolean };
 
@@ -29,18 +31,11 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
     theme.layout.posters !== "large"
       ? 2
       : 1;
-  const preferredWidth = themeMetrics(theme).posterWidth * Math.max(1, fontScale);
-  const posterWidth =
-    Platform.isTV && available
-      ? Math.min(
-          preferredWidth,
-          Math.max(128, (available.height - 96 * fontScale) * (shape === "square" ? 1 : 2 / 3)),
-        )
-      : preferredWidth;
-  const columns = Math.max(
-    minimumColumns,
-    Platform.isTV ? Math.ceil(contentWidth / posterWidth) : Math.floor(contentWidth / posterWidth),
-  );
+  const preferredWidth =
+    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.74 : themeMetrics(theme).posterWidth) *
+    Math.max(1, fontScale);
+  const posterWidth = shape === "square" ? preferredWidth * 1.15 : preferredWidth;
+  const columns = Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
   return {
     columns,
     onLayout: (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout),
@@ -52,6 +47,7 @@ export function MediaPoster({
   artwork,
   title,
   meta,
+  progress,
   open,
   disabled,
   columns,
@@ -64,6 +60,7 @@ export function MediaPoster({
   artwork?: ArtworkRef | null;
   title: string;
   meta?: string;
+  progress?: number;
   open: () => void;
   disabled?: boolean;
   columns: number;
@@ -73,6 +70,7 @@ export function MediaPoster({
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
+  const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const [menu, setMenu] = useState<PosterAction[] | null>(null);
   const metrics = themeMetrics(theme);
@@ -93,46 +91,68 @@ export function MediaPoster({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({
-          borderWidth: 2,
-          borderColor: focused ? theme.colors.accent : "transparent",
-          borderRadius: metrics.radius,
-          padding: 3,
-          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+          opacity: disabled ? 0.5 : 1,
+          transform: [{ scale: focused ? 1.04 : pressed ? 0.98 : 1 }],
         })}
       >
         <View
           style={{
             aspectRatio: shape === "square" ? 1 : 2 / 3,
             borderRadius: metrics.radius,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.hairline,
             overflow: "hidden",
             justifyContent: "center",
+            boxShadow: focused
+              ? `0 18px 36px -14px #000000cc, 0 0 0 2px ${palette.accent}`
+              : "0 10px 24px -12px #0000008c",
           }}
         >
           {artwork ? (
             <ArtworkImage api={api} artwork={artwork} style={{ height: "100%" }} />
           ) : (
             <Text
-              style={{ color: theme.colors.muted, textAlign: "center", padding: 12 }}
+              style={[textStyles.small, { color: palette.muted, textAlign: "center", padding: 12 }]}
               numberOfLines={4}
             >
               {title}
             </Text>
           )}
+          {progress !== undefined && progress > 0 && (
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                backgroundColor: palette.scrim,
+              }}
+            >
+              <View
+                style={{
+                  width: `${Math.min(100, progress * 100)}%`,
+                  height: "100%",
+                  backgroundColor: palette.accent,
+                }}
+              />
+            </View>
+          )}
         </View>
         <Text
-          numberOfLines={2}
-          style={{
-            fontWeight: "600",
-            marginTop: 10,
-            fontSize: Platform.isTV ? 18 : 16,
-            lineHeight: 24,
-          }}
+          numberOfLines={1}
+          style={[
+            textStyles.label,
+            { marginTop: 10, color: focused ? palette.accent : palette.text },
+          ]}
         >
           {title}
         </Text>
         {meta && (
-          <Text style={{ color: theme.colors.muted, fontSize: 14, lineHeight: 20 }}>{meta}</Text>
+          <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
+            {meta}
+          </Text>
         )}
       </Pressable>
       {children}
@@ -159,6 +179,7 @@ export function MediaHero({
   api,
   artwork,
   title,
+  meta,
   overview,
   shape = "poster",
   children,
@@ -166,51 +187,91 @@ export function MediaHero({
   api: Api;
   artwork?: ArtworkRef | null;
   title: string;
+  meta?: string;
   overview?: string;
   shape?: "poster" | "square";
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
+  const palette = usePalette();
+  const { width } = useWindowDimensions();
   const metrics = themeMetrics(theme);
+  const backdrop = theme.layout.backdrops && !!artwork?.backdrop_fingerprint;
+  const posterWidth = Platform.isTV ? 150 : width < 600 ? 96 : 140;
   return (
     <View
       style={{
-        backgroundColor: theme.colors.surface,
         borderRadius: metrics.panelRadius,
         overflow: "hidden",
-        marginVertical: metrics.gap,
+        marginVertical: metrics.gap / 2,
+        backgroundColor: palette.surface,
+        borderWidth: 1,
+        borderColor: palette.hairline,
+        minHeight: backdrop ? (Platform.isTV ? 320 : 280) : undefined,
+        justifyContent: "flex-end",
       }}
     >
-      {theme.layout.backdrops && artwork?.backdrop_fingerprint && (
-        <ArtworkImage
-          api={api}
-          artwork={artwork}
-          variant="backdrop"
-          style={{ height: undefined, aspectRatio: 16 / 7 }}
-        />
+      {backdrop && (
+        <>
+          <ArtworkImage api={api} artwork={artwork!} variant="backdrop" style={artworkFill} />
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundImage: `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 48%, ${palette.clear} 100%)`,
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundImage: `linear-gradient(0deg, ${palette.surface} 0%, ${palette.clear} 55%)`,
+            }}
+          />
+        </>
       )}
-      <View style={{ padding: metrics.padding, gap: 16 }}>
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "center" }}>
-          {artwork && (
-            <ArtworkImage
-              api={api}
-              artwork={artwork}
-              style={{
-                width: 96,
-                height: shape === "square" ? 96 : 144,
-                borderRadius: metrics.radius,
-              }}
-            />
-          )}
-          <Text
-            accessibilityRole="header"
-            style={{ flex: 1, fontSize: 28, lineHeight: 34, fontWeight: "700" }}
-          >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: Platform.isTV ? 28 : 18,
+          padding: Platform.isTV ? 28 : metrics.padding,
+        }}
+      >
+        {artwork && (
+          <ArtworkImage
+            api={api}
+            artwork={artwork}
+            style={{
+              width: posterWidth,
+              height: shape === "square" ? posterWidth : posterWidth * 1.5,
+              borderRadius: metrics.radius,
+              borderWidth: 1,
+              borderColor: palette.hairlineStrong,
+            }}
+          />
+        )}
+        <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+          <Text accessibilityRole="header" numberOfLines={3} style={textStyles.display}>
             {title}
           </Text>
+          {meta && <Text style={[textStyles.label, { color: palette.text }]}>{meta}</Text>}
+          {overview && (
+            <Text
+              numberOfLines={Platform.isTV ? 4 : 6}
+              style={{ color: palette.text, opacity: 0.86 }}
+            >
+              {overview}
+            </Text>
+          )}
+          {children}
         </View>
-        {overview && <Text style={{ color: theme.colors.muted }}>{overview}</Text>}
-        {children}
       </View>
     </View>
   );

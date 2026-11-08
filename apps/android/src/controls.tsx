@@ -1,8 +1,7 @@
 import { Text } from "./ThemedText";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTheme } from "./ThemeProvider";
-import { accentText, themeMetrics } from "@foxytail/design";
-import { useState } from "react";
+import { themeMetrics } from "@foxytail/design";
 import {
   Pressable,
   StyleSheet,
@@ -13,16 +12,19 @@ import {
   ActivityIndicator,
   type TextInputProps,
 } from "react-native";
+import { usePalette } from "./palette";
+import { fontFamily, textStyles } from "./typography";
+import { Icon, type IconName } from "./Icon";
 
 export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
   const styles = useStyles();
-  const { theme } = useTheme();
+  const palette = usePalette();
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
       {...props}
-      style={[styles.input, style, focused && styles.focused]}
-      placeholderTextColor={theme.colors.muted}
+      style={[styles.input, style, focused && styles.inputFocused]}
+      placeholderTextColor={palette.muted}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -35,12 +37,24 @@ export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
   );
 }
 
+export function SearchField({ style, ...props }: TextInputProps) {
+  const palette = usePalette();
+  return (
+    <View style={[{ justifyContent: "center" }, style]}>
+      <Input {...props} style={{ borderRadius: 999, paddingLeft: 42, marginVertical: 0 }} />
+      <View pointerEvents="none" style={{ position: "absolute", left: 15 }}>
+        <Icon name="search" size={18} color={palette.muted} />
+      </View>
+    </View>
+  );
+}
+
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const styles = useStyles();
   return (
-    <View>
-      <Text style={styles.text}>{label}</Text>
-      <Input accessibilityLabel={label} {...props} />
+    <View style={{ gap: 6 }}>
+      <Text style={styles.label}>{label}</Text>
+      <Input accessibilityLabel={label} {...props} style={[{ marginVertical: 0 }, props.style]} />
     </View>
   );
 }
@@ -57,16 +71,16 @@ export function Check({
   disabled?: boolean;
 }) {
   const styles = useStyles();
-  const { theme } = useTheme();
+  const palette = usePalette();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { gap: 8 }]}>
       <Switch
         accessibilityLabel={label}
         value={value}
         onValueChange={change}
         disabled={disabled}
-        trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
-        thumbColor={value ? theme.colors.accent : theme.colors.muted}
+        trackColor={{ false: palette.border, true: palette.accent }}
+        thumbColor={value ? palette.text : palette.muted}
       />
       <Text style={styles.text}>{label}</Text>
     </View>
@@ -81,6 +95,7 @@ export function Button({
   busy = false,
   label,
   primary = false,
+  icon,
 }: {
   title: string;
   action: () => void;
@@ -89,10 +104,12 @@ export function Button({
   busy?: boolean;
   label?: string;
   primary?: boolean;
+  icon?: IconName;
 }) {
   const styles = useStyles();
-  const { theme } = useTheme();
+  const palette = usePalette();
   const [focused, setFocused] = useState(false);
+  const foreground = primary ? palette.onAccent : selected ? palette.accent : palette.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -106,25 +123,24 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.button,
-        primary && { backgroundColor: theme.colors.accent },
         selected && styles.selected,
         focused && styles.focused,
-        focused && primary && { borderColor: theme.colors.text },
+        primary && styles.primary,
+        focused && primary && styles.primaryFocused,
         pressed && styles.pressed,
         (disabled || busy) && styles.disabled,
       ]}
     >
-      {busy && (
-        <ActivityIndicator
-          size="small"
-          color={primary ? accentText(theme.colors.accent) : theme.colors.accent}
-        />
+      {busy ? (
+        <ActivityIndicator size="small" color={foreground} />
+      ) : (
+        icon && <Icon name={icon} size={18} color={foreground} />
       )}
       <Text
         style={[
-          styles.text,
-          { fontWeight: "600" },
-          primary && { color: accentText(theme.colors.accent) },
+          styles.label,
+          { color: primary ? palette.onAccent : palette.text },
+          primary && { fontWeight: "700" },
         ]}
       >
         {title}
@@ -133,60 +149,126 @@ export function Button({
   );
 }
 
+export function IconButton({
+  icon,
+  label,
+  action,
+  disabled = false,
+  active = false,
+}: {
+  icon: IconName;
+  label: string;
+  action: () => void;
+  disabled?: boolean;
+  active?: boolean;
+}) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={action}
+      style={({ pressed }) => [
+        styles.iconButton,
+        active && { backgroundColor: palette.accentSoft },
+        focused && styles.iconFocused,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <Icon
+        name={icon}
+        size={20}
+        color={active ? palette.accent : focused ? palette.text : palette.muted}
+      />
+    </Pressable>
+  );
+}
+
 export function useStyles() {
   const { theme } = useTheme();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        text: {
-          color: theme.colors.text,
-          fontSize: Platform.isTV ? 20 : 16,
-          lineHeight: Platform.isTV ? 28 : 24,
-        },
-        error: { color: theme.colors.danger, fontSize: 18 },
-        heading: {
-          color: theme.colors.text,
-          fontSize: Platform.isTV ? 30 : 24,
-          fontWeight: "700",
-          marginVertical: 16,
-        },
-        input: {
-          borderWidth: 2,
-          borderColor: theme.colors.border,
-          color: theme.colors.text,
-          backgroundColor: theme.colors.background,
-          padding: 12,
-          borderRadius: themeMetrics(theme).radius,
-          minWidth: 0,
-          minHeight: 48,
-          marginVertical: 8,
-        },
-        button: {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          minHeight: Platform.isTV ? 56 : themeMetrics(theme).controlHeight,
-          padding: 11,
-          borderRadius: themeMetrics(theme).radius,
-          backgroundColor: theme.colors.raised,
-          margin: 4,
-          borderWidth: 3,
-          borderColor: "transparent",
-        },
-        selected: { backgroundColor: theme.colors.raised, borderColor: theme.colors.accent },
-        focused: { borderColor: theme.colors.accent },
-        pressed: { opacity: 0.78 },
-        disabled: { opacity: 0.5 },
-        row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-        item: {
-          padding: themeMetrics(theme).padding,
-          marginVertical: 6,
-          backgroundColor: theme.colors.surface,
-          borderRadius: themeMetrics(theme).panelRadius,
-        },
-        form: { gap: 12 },
-      }),
-    [theme],
-  );
+  const palette = usePalette();
+  return useMemo(() => {
+    const metrics = themeMetrics(theme);
+    const controlHeight = Platform.isTV ? 40 : metrics.controlHeight;
+    const ring = {
+      outlineColor: palette.accent,
+      outlineStyle: "solid",
+      outlineWidth: 2,
+      outlineOffset: 2,
+    } as const;
+    return StyleSheet.create({
+      text: { color: palette.text, fontFamily, ...textStyles.body },
+      label: { color: palette.text, fontFamily, ...textStyles.label },
+      muted: { color: palette.muted, fontFamily, ...textStyles.small },
+      error: { color: palette.danger, fontFamily, ...textStyles.body },
+      heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 16 },
+      section: { color: palette.text, fontFamily, ...textStyles.section },
+      input: {
+        borderWidth: 1,
+        borderColor: palette.hairlineStrong,
+        color: palette.text,
+        backgroundColor: palette.field,
+        fontFamily,
+        ...textStyles.body,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: metrics.radius,
+        minWidth: 0,
+        minHeight: controlHeight,
+        marginVertical: 6,
+      },
+      inputFocused: { borderColor: palette.accent },
+      button: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        minHeight: controlHeight,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: metrics.radius,
+        backgroundColor: palette.control,
+        borderWidth: 1,
+        borderColor: palette.hairlineStrong,
+        margin: 4,
+      },
+      primary: {
+        backgroundColor: palette.accent,
+        borderColor: palette.accent,
+        borderRadius: 999,
+        paddingHorizontal: 22,
+        boxShadow: `0 8px 22px -10px ${palette.accentGlow}`,
+      },
+      primaryFocused: { borderColor: palette.text },
+      selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
+      focused: { ...ring, backgroundColor: palette.surfaceHover },
+      iconButton: {
+        width: controlHeight,
+        height: controlHeight,
+        borderRadius: controlHeight / 2,
+        alignItems: "center",
+        justifyContent: "center",
+      },
+      iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
+      pressed: { transform: [{ scale: 0.97 }] },
+      disabled: { opacity: 0.45 },
+      row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+      item: {
+        padding: metrics.padding,
+        marginVertical: 6,
+        backgroundColor: palette.surface,
+        borderRadius: metrics.panelRadius,
+        borderWidth: 1,
+        borderColor: palette.hairline,
+      },
+      form: { gap: 12 },
+    });
+  }, [theme, palette]);
 }

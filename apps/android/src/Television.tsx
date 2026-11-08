@@ -9,7 +9,7 @@ const seriesKinds = ["series", "anime"] as const;
 import { ArtworkEditor } from "./ArtworkEditor";
 import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
 import { TelevisionLibrary, seriesOverview, type VideoQueue } from "@foxytail/features";
-import { Button, Input, useStyles } from "./controls";
+import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { DownloadAction } from "./offline/DownloadAction";
 import { TelevisionEditor } from "./TelevisionEditor";
 
@@ -75,15 +75,19 @@ export function Television({
         keyExtractor={(episode) => episode.occurrence_id}
         ListHeaderComponent={
           <>
-            <Button title="Back to series" action={() => model.close()} />
+            <View style={styles.row}>
+              <Button icon="back" title="Back to series" action={() => model.close()} />
+            </View>
             <MediaHero
               api={api}
               artwork={state.selected.series.artwork}
               title={state.selected.series.title}
+              meta={state.selected.series.genres.slice(0, 3).join(" · ") || undefined}
               overview={seriesOverview(state.selected.metadata) || undefined}
             >
               <Button
                 primary
+                icon="play"
                 title="Play next"
                 disabled={state.loading || playback.busy}
                 action={() => void run(() => playNext(state.selected!.series.id))}
@@ -174,15 +178,15 @@ export function Television({
         }
         renderItem={({ item: episode }) => (
           <View style={styles.item}>
-            <Text style={styles.text}>
+            <Text style={styles.muted}>
               {state.order === "absolute"
                 ? `Episode ${episode.display_number}`
                 : `${episode.display_season === 0 ? "Special" : episode.display_season == null ? "" : `S${episode.display_season}`} E${episode.display_number}`}
             </Text>
             {(episode.display_title || episode.title) && (
-              <Text style={styles.text}>{episode.display_title ?? episode.title}</Text>
+              <Text style={styles.section}>{episode.display_title ?? episode.title}</Text>
             )}
-            {episode.air_date && <Text style={styles.text}>{episode.air_date}</Text>}
+            {episode.air_date && <Text style={styles.muted}>{episode.air_date}</Text>}
             {episode.watched && <Text style={styles.text}>Watched</Text>}
             {!episode.available && <Text style={styles.text}>Unavailable</Text>}
             {episode.versions.map((item) => (
@@ -231,28 +235,42 @@ export function Television({
           <Button title="Back to series" action={() => setFilesOpen(false)} />
         ) : (
           <>
-            {admin && (
-              <Button
-                title="Unmatched files"
-                disabled={state.loading}
-                action={() => {
-                  setFilesOpen(true);
-                  void run(() => model.reviews());
-                }}
-              />
-            )}
-            <View style={styles.row}>
-              <Input
-                style={{ flex: 1, minWidth: 120 }}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
+                Series
+              </Text>
+              {admin && (
+                <Button
+                  title="Unmatched files"
+                  disabled={state.loading}
+                  action={() => {
+                    setFilesOpen(true);
+                    void run(() => model.reviews());
+                  }}
+                />
+              )}
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <SearchField
+                style={{ flex: 1, maxWidth: 420 }}
                 accessibilityLabel="Search series"
+                placeholder="Search series"
                 value={query}
                 onChangeText={setQuery}
                 maxLength={200}
                 returnKeyType="search"
                 onSubmitEditing={() => void run(() => model.refresh(query))}
               />
-              <Button
-                title="Search series"
+              <IconButton
+                icon="refresh"
+                label="Refresh series"
                 disabled={state.loading}
                 action={() => void run(() => model.refresh(query))}
               />
