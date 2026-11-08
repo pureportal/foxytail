@@ -88,12 +88,19 @@ pub(crate) fn blocks(markup: &str) -> Vec<BookTextBlock> {
 
 fn plain(text: &str) -> Vec<BookTextBlock> {
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    let separator = if normalized.contains("\n\n") { "\n\n" } else { "\n" };
+    let separator = if normalized.contains("\n\n") {
+        "\n\n"
+    } else {
+        "\n"
+    };
     normalized
         .split(separator)
         .map(|block| block.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|block| !block.is_empty())
-        .map(|text| BookTextBlock { heading: false, text })
+        .map(|text| BookTextBlock {
+            heading: false,
+            text,
+        })
         .collect()
 }
 
@@ -166,7 +173,10 @@ pub async fn text(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    let format = probe["book"]["format"].as_str().unwrap_or_default().to_owned();
+    let format = probe["book"]["format"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     let path = catalog::roots::resolve_library(&state.config, std::path::Path::new(&path))
         .await
         .map_err(|_| ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
@@ -187,7 +197,10 @@ mod tests {
             "<?xml version='1.0'?><html><head><title>Ignored</title><style>p{}</style></head><body><h1 class='c'>Chapter&nbsp;One</h1><p>First <i>line</i> &amp; more&#8230;</p><div>Second<br/>Third</div><script>alert(1)</script></body></html>",
         );
         assert_eq!(
-            found.iter().map(|block| (block.heading, block.text.as_str())).collect::<Vec<_>>(),
+            found
+                .iter()
+                .map(|block| (block.heading, block.text.as_str()))
+                .collect::<Vec<_>>(),
             [
                 (true, "Chapter One"),
                 (false, "First line & more…"),

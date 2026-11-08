@@ -85,7 +85,9 @@ pub(crate) fn documents(path: &Path) -> Result<Vec<String>> {
         .next()
         .map(|manifest| local(manifest, "item").collect())
         .unwrap_or_default();
-    let spine = local(package, "spine").next().context("EPUB spine missing")?;
+    let spine = local(package, "spine")
+        .next()
+        .context("EPUB spine missing")?;
     let mut documents = Vec::new();
     let mut total = 0;
     for reference in local(spine, "itemref").take(5000) {
