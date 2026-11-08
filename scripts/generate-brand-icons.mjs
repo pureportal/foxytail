@@ -9,6 +9,11 @@ const wordmark = await readFile(
   new URL("../apps/web/public/brand/foxytail-wordmark.svg", import.meta.url),
   "utf8",
 );
+
+function place(svg, x, y, width, height) {
+  return svg.replace("<svg ", `<svg x="${x}" y="${y}" width="${width}" height="${height}" `);
+}
+
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 
 try {
@@ -32,7 +37,7 @@ try {
     await save(`../apps/web/public/brand/icon-${size}.png`, await render(mark, size, size));
   }
 
-  const paddedMark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path fill="#151218" d="M0 0H96V96H0Z"/>${mark.replace('viewBox="0 0 64 64"', 'x="16" y="16" width="64" height="64"')}</svg>`;
+  const paddedMark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path fill="#151218" d="M0 0H96V96H0Z"/>${place(mark, 16, 16, 64, 64)}</svg>`;
   await save("../apps/web/public/brand/icon-maskable-512.png", await render(paddedMark, 512, 512));
   await save("../apps/web/public/brand/apple-touch-icon.png", await render(paddedMark, 180, 180));
   await save("../apps/windows/src-tauri/icons/icon.png", await render(mark, 256, 256));
@@ -41,12 +46,27 @@ try {
     await render(mark, 256, 256),
   );
 
-  const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">${mark.replace('viewBox="0 0 64 64"', 'x="0" y="8" width="64" height="64"')}${wordmark.replace('viewBox="0 0 224 58"', 'x="80" y="10" width="224" height="58"')}</svg>`;
+  const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">${place(mark, 0, 8, 64, 64)}${place(wordmark, 80, 10, 224, 58)}</svg>`;
   await save("../apps/android/src/assets/foxytail.png", await render(lockup, 640, 160));
-  const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path fill="#151218" d="M0 0H320V180H0Z"/>${lockup.replace('viewBox="0 0 320 80"', 'x="16" y="54" width="288" height="72"')}</svg>`;
+  const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+    <defs>
+      <radialGradient id="glow" cx="0.18" cy="0" r="0.9">
+        <stop offset="0" stop-color="#F29652" stop-opacity="0.22"/>
+        <stop offset="1" stop-color="#F29652" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="depth" cx="1" cy="1" r="0.8">
+        <stop offset="0" stop-color="#212327" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#212327" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <path fill="#0F1012" d="M0 0H320V180H0Z"/>
+    <path fill="url(#depth)" d="M0 0H320V180H0Z"/>
+    <path fill="url(#glow)" d="M0 0H320V180H0Z"/>
+    ${place(lockup, 22, 55, 276, 69)}
+  </svg>`;
   await save(
-    "../apps/android/android/app/src/tv/res/drawable-nodpi/tv_banner.png",
-    await render(banner, 320, 180),
+    "../apps/android/android/app/src/tv/res/drawable-xhdpi/tv_banner.png",
+    await render(banner, 640, 360),
   );
 
   const sizes = [16, 24, 32, 48, 64, 128, 256];
