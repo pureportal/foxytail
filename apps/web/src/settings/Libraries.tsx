@@ -6,6 +6,7 @@ import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
 import { LibraryScanSchedule } from "../LibraryScanSchedule";
 import { ActionDialog } from "../ActionDialog";
+import { notify } from "../Toasts";
 import { useAdvanced } from "./advanced";
 
 export function LibrarySettings({
@@ -65,6 +66,7 @@ export function LibrarySettings({
               void run(async () => {
                 try {
                   await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
+                  notify(`${library.name} scan started`);
                   await refresh();
                 } finally {
                   setScanning(null);

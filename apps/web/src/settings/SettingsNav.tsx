@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { Icon } from "../Icon";
 import { settingsGroups, type SettingsPageName } from "./pages";
 
-const steps: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
 export function SettingsNav({
   id,

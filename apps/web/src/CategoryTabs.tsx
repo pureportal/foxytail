@@ -3,6 +3,7 @@ import { catalog_libraries, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { holdsAnyKind } from "@foxytail/features";
 import { Icon } from "./Icon";
+import { notify } from "./Toasts";
 import { useContextMenu, type MenuAction } from "./ContextMenu";
 import { TabIndicator } from "./TabIndicator";
 
@@ -41,6 +42,7 @@ function libraryActions(
       onSelect: () =>
         void run(async () => {
           await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
+          notify(`${library.name} scan started`);
         }),
     })),
     "separator",

@@ -1,5 +1,5 @@
 .metadata-editor {
-  width: min(46rem, calc(100vw - 2rem));
+  --modal-width: min(46rem, calc(100vw - 2rem));
 }
 .metadata-editor fieldset {
   display: grid;
@@ -20,15 +20,8 @@
   accent-color: var(--color-accent);
 }
 .metadata-editor textarea {
-  width: 100%;
   min-height: 6rem;
-  padding: 0.65rem;
   resize: vertical;
-  font: inherit;
-  color: inherit;
-  background: var(--background);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
 }
 .metadata-options {
   display: grid;

@@ -42,6 +42,7 @@ export function MultiValueFilter({
     toggle(query.trim());
     setQuery("");
   }
+  if (!options.length && !values.length && !allowCustom) return null;
   return (
     <>
       <button

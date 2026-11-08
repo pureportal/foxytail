@@ -109,7 +109,7 @@
   display: none;
 }
 .appearance-modal {
-  width: min(44rem, calc(100vw - 2rem));
+  --modal-width: min(44rem, calc(100vw - 2rem));
 }
 @media (max-width: 480px) {
   .theme-preset-grid {

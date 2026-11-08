@@ -150,7 +150,7 @@ export function Television({
     if (!selectedTitle) return;
     document.title = `${selectedTitle} · Foxytail`;
     return () => {
-      document.title = "TV & Anime · Foxytail";
+      document.title = "Series · Foxytail";
     };
   }, [selectedTitle]);
   const details = state.selected?.details;
@@ -306,7 +306,7 @@ export function Television({
       ) : (
         <>
           <div className="page-heading">
-            <h1>TV &amp; Anime</h1>
+            <h1>Series</h1>
             {admin && (
               <div className="actions">
                 <ManageLibrariesButton

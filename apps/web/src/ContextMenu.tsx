@@ -62,6 +62,14 @@ function ContextMenuPopup({
     };
   }, [onClose]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      (event.key === "Enter" && event.repeat) ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight"
+    ) {
+      event.preventDefault();
+      return;
+    }
     const items = [
       ...(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []),
     ];
@@ -118,10 +126,14 @@ function ContextMenuPopup({
   );
 }
 
+const longPress = 550;
+const pressSlop = 8;
+
 export function useContextMenu(label: string, actions: () => MenuAction[]) {
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const timer = useRef<number | null>(null);
-  const pressed = useRef(false);
+  const suppressClick = useRef(false);
+  const origin = useRef({ x: 0, y: 0 });
   const close = useCallback(() => {
     setAnchor((current) => {
       current?.trigger?.focus({ preventScroll: true });
@@ -139,6 +151,13 @@ export function useContextMenu(label: string, actions: () => MenuAction[]) {
     const rect = element.getBoundingClientRect();
     openAt(rect.left, rect.bottom + 4, element);
   };
+  const hold = (open: () => void) => {
+    cancelPress();
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      open();
+    }, longPress);
+  };
   const triggerProps = {
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       event.preventDefault();
@@ -148,32 +167,47 @@ export function useContextMenu(label: string, actions: () => MenuAction[]) {
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
         event.preventDefault();
+        cancelPress();
         openFrom(event.currentTarget);
+        return;
       }
+      if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      event.preventDefault();
+      if (event.repeat || timer.current !== null) return;
+      const target = event.currentTarget;
+      hold(() => openFrom(target));
     },
+    onKeyUp: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key !== "Enter" || timer.current === null) return;
+      cancelPress();
+      event.currentTarget.click();
+    },
+    onBlur: cancelPress,
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.pointerType !== "touch") return;
-      pressed.current = false;
+      if (event.button !== 0) return;
+      suppressClick.current = false;
+      origin.current = { x: event.clientX, y: event.clientY };
       const { clientX, clientY } = event;
       const target = event.currentTarget;
-      cancelPress();
-      timer.current = window.setTimeout(() => {
-        pressed.current = true;
+      hold(() => {
+        suppressClick.current = true;
         openAt(clientX, clientY, target);
-      }, 550);
+      });
     },
     onPointerUp: cancelPress,
     onPointerCancel: cancelPress,
+    onPointerLeave: cancelPress,
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       if (
-        event.pointerType === "touch" &&
-        (Math.abs(event.movementX) > 4 || Math.abs(event.movementY) > 4)
+        Math.abs(event.clientX - origin.current.x) > pressSlop ||
+        Math.abs(event.clientY - origin.current.y) > pressSlop
       )
         cancelPress();
     },
     onClickCapture: (event: MouseEvent<HTMLElement>) => {
-      if (!pressed.current) return;
-      pressed.current = false;
+      if (!suppressClick.current) return;
+      suppressClick.current = false;
       event.preventDefault();
       event.stopPropagation();
     },

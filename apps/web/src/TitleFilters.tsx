@@ -95,7 +95,6 @@ export function TitleFilters({
             <span className="title-filters-toggle-label">Filters</span>
             {active > 0 && <span className="title-filters-count">{active}</span>}
           </button>
-          {sort && <OrderMenu {...sort} />}
         </div>
         <div id={panel} className="title-filters-panel" data-open={open || undefined}>
           {children}
@@ -106,6 +105,7 @@ export function TitleFilters({
             </button>
           )}
         </div>
+        {sort && <OrderMenu {...sort} />}
       </div>
       {selections && selections.length > 0 && (
         <div className="title-filter-selections" role="group" aria-label="Selected filters">

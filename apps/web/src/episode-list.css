@@ -93,6 +93,12 @@
   background: var(--color-accent);
   transform: scale(1.06);
 }
+.episode-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.episode-row .download-button,
 .episode-row .episode-watched {
   border-radius: var(--pill);
   color: var(--muted);

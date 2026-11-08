@@ -39,7 +39,7 @@ export function Disclosure({
           setExpanded(next);
         }}
       >
-        <Icon name="chevronDown" />
+        <Icon name="chevronRight" />
         {expanded ? expandedLabel : label}
       </button>
       <div

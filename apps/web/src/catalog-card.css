@@ -43,14 +43,14 @@
   border-radius: inherit;
   background: transparent;
 }
-.catalog-card-play:hover:enabled {
+.catalog-card-play:hover:not([aria-disabled="true"]) {
   background: transparent;
 }
-.catalog-card-play:active:enabled {
+.catalog-card-play:active:not([aria-disabled="true"]) {
   transform: none;
 }
-.catalog-card-play:disabled {
-  opacity: 1;
+.catalog-card-play[aria-disabled="true"] {
+  cursor: default;
 }
 .catalog-card-play .artwork {
   position: absolute;
@@ -101,7 +101,7 @@
   width: 1.05rem;
   height: 1.05rem;
 }
-.catalog-card-play:disabled .catalog-card-play-label {
+.catalog-card-play[aria-disabled="true"] .catalog-card-play-label {
   border-color: var(--hairline-strong);
   color: var(--text);
   background: color-mix(in oklab, var(--surface) 82%, transparent);
@@ -109,7 +109,7 @@
   transform: none;
   font-weight: 550;
 }
-.catalog-card-play:disabled .catalog-card-play-label svg {
+.catalog-card-play[aria-disabled="true"] .catalog-card-play-label svg {
   display: none;
 }
 .catalog-card-actions {

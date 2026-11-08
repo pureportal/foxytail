@@ -1,5 +1,5 @@
 .modal {
-  width: min(42rem, calc(100vw - 2rem));
+  width: var(--modal-width, min(42rem, calc(100vw - 2rem)));
   max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 2rem);
   margin: auto;
@@ -87,19 +87,16 @@
 .modal-content > :first-child {
   margin-top: 0;
 }
+.modal-content > p {
+  margin-block: 0 1rem;
+}
 .modal-content > :last-child {
   margin-bottom: 0;
 }
-.modal form,
-.modal fieldset {
+.modal form {
   display: grid;
   gap: 1.25rem;
   min-width: 0;
-}
-.modal fieldset {
-  padding: 0;
-  margin: 0;
-  border: 0;
 }
 .modal .row > label {
   flex: 1 1 9rem;
@@ -112,7 +109,7 @@
 }
 .confirmation-modal,
 .modal[data-discarding] {
-  width: min(28rem, calc(100vw - 2rem));
+  --modal-width: min(28rem, calc(100vw - 2rem));
 }
 .discard-changes {
   padding: var(--panel-padding);
@@ -181,7 +178,7 @@
   border: 0;
 }
 .release-modal {
-  width: min(58rem, calc(100vw - 2rem));
+  --modal-width: min(58rem, calc(100vw - 2rem));
 }
 @media (max-width: 600px) {
   .modal {

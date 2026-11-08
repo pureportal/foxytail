@@ -38,13 +38,18 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
               {target != null && ` · target ${percentLabel(target)}`}
             </p>
             <ul className="storage-disk-folders">
-              {disk.folders.map((folder) => (
-                <li key={folder.id} data-excluded={!folder.balanced || undefined}>
-                  <span>{libraryKindLabels[folder.kind as LibraryKind] ?? folder.kind}</span>
-                  <span>{folder.library_name}</span>
-                  <code>{displayPath(folder.path)}</code>
-                </li>
-              ))}
+              {disk.folders.map((folder) => {
+                const kind = libraryKindLabels[folder.kind as LibraryKind] ?? folder.kind;
+                return (
+                  <li key={folder.id} data-excluded={!folder.balanced || undefined}>
+                    <strong>{folder.library_name}</strong>
+                    {kind.toLowerCase() !== folder.library_name.toLowerCase() && (
+                      <span>{kind}</span>
+                    )}
+                    <code>{displayPath(folder.path)}</code>
+                  </li>
+                );
+              })}
             </ul>
           </li>
         );

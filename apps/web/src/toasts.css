@@ -1,0 +1,40 @@
+.toasts {
+  position: fixed;
+  top: calc(var(--header-height) + 0.75rem);
+  left: 50%;
+  z-index: 40;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.toasts p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--pill);
+  background: var(--glass-strong);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 560;
+  animation: toast-in var(--duration-slow) var(--ease-spring);
+}
+.toasts .app-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--color-accent);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

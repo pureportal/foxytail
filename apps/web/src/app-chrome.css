@@ -80,6 +80,9 @@
 .app-content {
   min-width: 0;
 }
+.app-content :focus-visible {
+  scroll-margin-block: calc(var(--header-height) + 1rem) 1rem;
+}
 .app-connected {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -340,6 +343,9 @@ main {
 @media (max-width: 600px) {
   .app {
     --header-height: 3.5rem;
+  }
+  .app-content :focus-visible {
+    scroll-margin-block-end: calc(5.5rem + env(safe-area-inset-bottom));
   }
   .app-header {
     gap: 0.5rem;

@@ -51,10 +51,14 @@
   background: color-mix(in srgb, currentColor 3%, transparent);
 }
 
-.playlist-form > button,
 .playlist-rules > button,
 .playlist-rule > button {
   justify-self: start;
+}
+
+.playlist-form > button.primary {
+  justify-self: end;
+  min-width: 7rem;
 }
 
 .music-playlists .section-heading,
@@ -105,4 +109,10 @@
 }
 .playlist-list .app-icon {
   color: var(--color-accent);
+}
+
+@media (max-width: 600px) {
+  .playlist-form > button.primary {
+    justify-self: stretch;
+  }
 }

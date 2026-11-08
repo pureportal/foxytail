@@ -70,9 +70,8 @@
   gap: 0 0.5rem;
   font-size: 0.8125rem;
 }
-.storage-disk-folders li > span:first-child {
+.storage-disk-folders li > span {
   color: var(--muted);
-  font-weight: 600;
 }
 .storage-disk-folders code {
   grid-column: 1 / -1;

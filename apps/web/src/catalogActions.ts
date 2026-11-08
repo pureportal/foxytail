@@ -1,6 +1,7 @@
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkKind } from "@foxytail/contracts";
 import type { MenuAction } from "./ContextMenu";
+import { notify } from "./Toasts";
 
 export type ArtworkTarget = { kind: ArtworkKind; id: string; title: string };
 
@@ -24,6 +25,7 @@ function management({ api, admin, run, libraryId, manage, editArtwork }: Common)
       onSelect: () =>
         void run(async () => {
           await api.request(`/api/v1/libraries/${libraryId}/scan`, "POST");
+          notify("Library scan started");
         }),
     },
     { label: "Library settings", icon: "library", onSelect: () => manage("libraries") },
@@ -37,6 +39,7 @@ function watchlist(api: Api, run: Common["run"], type: "movie" | "series", id: s
     onSelect: () =>
       void run(async () => {
         await api.request("/api/v1/watchlist", "PUT", { target: { type, id }, saved: true });
+        notify("Added to watchlist");
       }),
   };
 }

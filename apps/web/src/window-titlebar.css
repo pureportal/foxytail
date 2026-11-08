@@ -83,9 +83,18 @@
 .desktop-window .app-header {
   top: var(--window-titlebar-height);
 }
+.desktop-window .app:not(.app-connected) .app-header {
+  top: 0;
+}
 .desktop-window .app-navigation {
   top: calc(var(--window-titlebar-height) + var(--header-height));
   max-height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
+}
+@media (max-width: 600px) {
+  .desktop-window .app-navigation {
+    top: auto;
+    max-height: none;
+  }
 }
 .desktop-window .modal-heading:has(.window-titlebar) {
   padding: 0;

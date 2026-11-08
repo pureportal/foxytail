@@ -53,7 +53,7 @@ export function CatalogToolbar({
     <TitleFilters
       label="Library"
       searchLabel="Search"
-      placeholder="Search library"
+      placeholder="Search"
       query={query}
       onQuery={onQuery}
       onSearch={onRefresh}

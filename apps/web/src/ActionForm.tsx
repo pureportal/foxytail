@@ -8,6 +8,7 @@ export function ActionForm({
   success,
   reset = false,
   disabled = false,
+  requireChanges = false,
   onSaved,
   children,
 }: {
@@ -16,6 +17,7 @@ export function ActionForm({
   success: string;
   reset?: boolean;
   disabled?: boolean;
+  requireChanges?: boolean;
   onSaved?: () => void;
   children: ReactNode;
 }) {
@@ -72,7 +74,7 @@ export function ActionForm({
       <fieldset disabled={busy || disabled}>
         {children}
         <div className="form-actions">
-          <button className="primary" disabled={busy || disabled}>
+          <button className="primary" disabled={busy || disabled || (requireChanges && !dirty)}>
             {busy && <Spinner />}
             {label}
           </button>

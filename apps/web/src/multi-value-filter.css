@@ -14,7 +14,7 @@
   height: 1rem;
 }
 .multi-filter-dialog {
-  width: min(30rem, calc(100vw - 2rem));
+  --modal-width: min(30rem, calc(100vw - 2rem));
 }
 .multi-filter-dialog .modal-content {
   display: grid;
