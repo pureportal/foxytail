@@ -86,6 +86,7 @@ import {
   ZoomOut,
   Download,
   Layers,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
 
@@ -111,6 +112,7 @@ const drawings = {
   collections: Layers,
   requests: ClipboardList,
   download: Download,
+  upload: Upload,
   settings: SlidersHorizontal,
   server: Server,
   signOut: LogOut,

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Api } from "../packages/sdk/src/index.ts";
+import { UploadQueue, type UploadEntry } from "../packages/features/src/uploads.ts";
+
+type Stored = { received: number; state: string };
+
+test("uploads resend lost parts, follow the server offset and report the import", async () => {
+  const content = new File([new Uint8Array(20).fill(7)], "Show.S01E02.mkv");
+  const stored: Stored = { received: 0, state: "receiving" };
+  const upload = () => ({
+    id: "upload",
+    name: content.name,
+    size: content.size,
+    received: stored.received,
+    state: stored.state,
+    error_code: null,
+    item_id: stored.state === "imported" ? "item" : null,
+    target: { type: "series", series_id: "series" },
+    created_at: new Date().toISOString(),
+    chunk_bytes: 8,
+  });
+  const json = (value: unknown, status = 200) => ({
+    ok: status < 400,
+    status,
+    json: async () => value,
+  });
+  const api = new Api("", null, async (url, options) => {
+    if (url === "/api/v1/uploads" && options.method === "POST") return json(upload());
+    if (url === "/api/v1/uploads/upload") {
+      if (stored.received === content.size && stored.state === "queued") stored.state = "imported";
+      return json(upload());
+    }
+    return json({ error: "not_found" }, 404);
+  });
+  const offsets: number[] = [];
+  let failed = false;
+  let skipped = false;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const offset = Number(
+      new URL(String(input), "https://server.invalid").searchParams.get("offset"),
+    );
+    const body = init?.body as Blob;
+    offsets.push(offset);
+    if (!failed && offset === 8) {
+      failed = true;
+      throw new TypeError("network down");
+    }
+    if (!skipped && offset === 16) {
+      skipped = true;
+      stored.received = 18;
+      return new Response(JSON.stringify({ error: "upload_offset_mismatch" }), { status: 409 });
+    }
+    stored.received = offset + body.size;
+    if (stored.received === content.size) stored.state = "queued";
+    return new Response(JSON.stringify(upload()));
+  }) as typeof fetch;
+  try {
+    const queue = new UploadQueue(api, null);
+    const imported = new Promise<UploadEntry>((resolve) => queue.onImported(resolve));
+    await queue.add([content], { type: "series", series_id: "series" }, "Show");
+    const entry = await imported;
+    assert.equal(entry.state, "imported");
+    assert.equal(entry.itemId, "item");
+    assert.deepEqual(offsets, [0, 8, 8, 16, 18]);
+    assert.equal(stored.received, content.size);
+    queue.stop();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a resumed upload only accepts the same file", async () => {
+  const api = new Api("", null, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => [
+      {
+        id: "paused",
+        name: "Film.mkv",
+        size: 10,
+        received: 4,
+        state: "receiving",
+        error_code: null,
+        item_id: null,
+        target: { type: "movie", movie_id: "movie" },
+        created_at: new Date().toISOString(),
+        chunk_bytes: 8,
+      },
+    ],
+  }));
+  const queue = new UploadQueue(api, null);
+  await queue.sync();
+  assert.equal(queue.getSnapshot()[0]?.state, "paused");
+  assert.equal(queue.getSnapshot()[0]?.attached, false);
+  assert.equal(queue.attach("paused", new File([new Uint8Array(9)], "Film.mkv")), false);
+  assert.equal(queue.attach("paused", new File([new Uint8Array(10)], "Other.mkv")), false);
+  queue.stop();
+});

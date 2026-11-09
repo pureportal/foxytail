@@ -29,6 +29,7 @@ pub mod provider_operations;
 pub mod requests;
 pub mod security;
 pub mod television;
+pub mod uploads;
 
 use axum::{
     Json, Router,
@@ -213,11 +214,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/devices/{id}",delete(pairing::revoke))
         .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
         .route("/api/v1/libraries/{id}",patch(catalog::libraries::update))
-        .route("/api/v1/libraries/{id}/folders",post(catalog::libraries::add_folder))
         .route("/api/v1/libraries/standard",post(catalog::layout::create))
         .route("/api/v1/libraries/{id}/roots",post(catalog::layout::add_root))
         .route("/api/v1/libraries/{id}/migration",get(catalog::migration::inspect).post(catalog::migration::start))
         .route("/api/v1/libraries/{id}/migration/preview",post(catalog::migration::preview))
+        .route("/api/v1/libraries/{id}/folders",post(catalog::libraries::add_folder))
         .route("/api/v1/libraries/{id}/folders/{folder_id}",delete(catalog::libraries::remove_folder))
         .route("/api/v1/discover",get(metadata::discover::browse))
         .route("/api/v1/discover/details",get(metadata::discover::details))
@@ -292,12 +293,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/integrations",get(integrations::configuration::list).post(integrations::configuration::create))
         .route("/api/v1/integrations/{id}",patch(integrations::configuration::set_enabled).put(integrations::configuration::update).delete(integrations::configuration::delete))
         .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
+        .route("/api/v1/indexer-priority",put(integrations::indexer::priority::update))
         .route("/api/v1/integrations/{id}/downloads/{nzo_id}/import-review",get(acquisition_import::review::inspect))
         .route("/api/v1/integrations/{id}/queue",get(integrations::downloads::queue))
         .route("/api/v1/integrations/{id}/native-settings",get(integrations::native::settings).put(integrations::native::update))
         .route("/api/v1/integrations/{id}/submission-key",get(integrations::native::submission_key))
         .route("/api/v1/integrations/{id}/action",post(integrations::downloads::action))
-        .route("/api/v1/indexer-priority",put(integrations::indexer::priority::update))
         .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
         .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
         .route("/api/v1/decision-profiles",get(decisions::list).post(decisions::create))
@@ -355,6 +356,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/music/queue/navigate",post(music::queue::navigate))
         .route("/api/v1/events",get(requests::events))
         .route("/api/v1/jobs",get(jobs::list))
+        .route("/api/v1/uploads",get(uploads::list).post(uploads::create))
+        .route("/api/v1/uploads/{id}",get(uploads::inspect).delete(uploads::cancel))
+        .route("/api/v1/uploads/{id}/content",put(uploads::append).layer(axum::extract::DefaultBodyLimit::max(uploads::CHUNK_BODY_LIMIT)))
+        .route("/api/v1/uploads/{id}/episode",put(uploads::episode))
         .route("/api/v1/imports",get(imports::list).post(imports::create))
         .route("/api/v1/imports/{id}/retry",post(imports::retry))
         .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))

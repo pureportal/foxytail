@@ -141,7 +141,7 @@ impl Modify for Security {
         crate::television::matching::reviews, crate::television::matching::assign,
         crate::music::playlists::get, crate::music::playlists::update, crate::music::playlists::delete,
         crate::music::queue::get, crate::music::queue::set, crate::music::queue::navigate, crate::jobs::list,
-        crate::imports::list, crate::imports::create, crate::imports::retry
+        crate::imports::list, crate::imports::create, crate::imports::retry, crate::uploads::create, crate::uploads::append, crate::uploads::list, crate::uploads::inspect, crate::uploads::episode, crate::uploads::cancel
     )
 )]
 pub struct Document;

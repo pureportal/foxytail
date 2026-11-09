@@ -349,7 +349,7 @@ pub(crate) fn decode_page(
     })
 }
 
-async fn tmdb_integration(state: &AppState) -> ApiResult<Integration> {
+pub(crate) async fn tmdb_integration(state: &AppState) -> ApiResult<Integration> {
     sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE kind='tmdb' AND enabled ORDER BY name,id LIMIT 1")
         .fetch_optional(&state.db)
         .await?

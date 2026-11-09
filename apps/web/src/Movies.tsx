@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
 import type {
   Movie,
@@ -24,6 +24,7 @@ import {
 } from "@foxytail/features";
 import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
+import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
@@ -152,6 +153,16 @@ export function Movies({
   };
   const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
   const selectedTitle = state.selected?.movie.title;
+  const selectedMovie = state.selected?.movie.id ?? null;
+  const reloadMovie = useCallback(() => {
+    const current = model.getSnapshot().selected;
+    if (current) void run(() => model.select(current.movie.id));
+  }, [model, run]);
+  const dropping = useUploadDrop(
+    selectedMovie ? { type: "movie", movie_id: selectedMovie } : null,
+    selectedTitle ?? "",
+    reloadMovie,
+  );
   useEffect(() => {
     if (!selectedTitle) return;
     document.title = `${selectedTitle} · Foxytail`;
@@ -249,6 +260,7 @@ export function Movies({
               </ActionDialog>
             )}
           </div>
+          <DropOverlay visible={dropping} title={state.selected.movie.title} />
           <MediaHero api={api} artwork={state.selected.movie.artwork}>
             <h1 ref={focus.heading} tabIndex={-1}>
               {state.selected.movie.title}
@@ -469,6 +481,12 @@ export function Movies({
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
               onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
             />
+            <LibraryFilter
+              api={api}
+              kinds={movieKinds}
+              value={filters.library}
+              onChange={(library) => applyFilters({ library })}
+            />
             <MoreFilters
               filters={filters}
               genres={state.facets.genres}
@@ -481,12 +499,6 @@ export function Movies({
                 options={state.facets.tags}
                 onChange={(tags) => applyFilters({ tags })}
                 allowCustom
-            <LibraryFilter
-              api={api}
-              kinds={movieKinds}
-              value={filters.library}
-              onChange={(library) => applyFilters({ library })}
-            />
               />
               <ResolutionFilter
                 available={state.facets.resolutions}

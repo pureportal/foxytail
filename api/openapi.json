@@ -3523,6 +3523,45 @@
         ]
       }
     },
+    "/api/v1/indexer-priority": {
+      "put": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "indexer_priority_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndexerPriorityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -4959,6 +4998,53 @@
         ]
       }
     },
+    "/api/v1/libraries/standard": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_create_standard_library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardLibraryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries/{id}": {
       "patch": {
         "tags": [
@@ -5341,6 +5427,224 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{id}/migration": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_migration_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MigrationStatus"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_migration_start",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{id}/migration/preview": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_migration_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{id}/roots": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_add_library_root",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryRootInput"
               }
             }
           },
@@ -5808,6 +6112,14 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TitleCategory"
             }
           }
         ],
@@ -10154,7 +10466,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SelectRelease"
+                "$ref": "#/components/schemas/ReleaseTarget"
               }
             }
           },
@@ -11701,11 +12013,11 @@
             }
           },
           {
-            "name": "kind",
+            "name": "category",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/TitleCategory"
             }
           },
           {
@@ -12458,6 +12770,306 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TelevisionOrder"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/uploads": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Upload"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/uploads/{id}": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_inspect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/uploads/{id}/content": {
+      "put": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_append",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/uploads/{id}/episode": {
+      "put": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploads_episode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
                 }
               }
             }
@@ -15665,6 +16277,26 @@
         },
         "additionalProperties": false
       },
+      "EpisodeInput": {
+        "type": "object",
+        "required": [
+          "season",
+          "episode"
+        ],
+        "properties": {
+          "episode": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "season": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "EpisodeNumbering": {
         "type": "string",
         "enum": [
@@ -16383,6 +17015,22 @@
           }
         }
       },
+      "IndexerPriorityInput": {
+        "type": "object",
+        "required": [
+          "indexer_ids"
+        ],
+        "properties": {
+          "indexer_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Integration": {
         "type": "object",
         "required": [
@@ -16776,6 +17424,13 @@
           "name": {
             "type": "string"
           },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "protected": {
             "type": "boolean"
           },
@@ -16831,6 +17486,22 @@
           "path": {
             "type": "string"
           },
+          "root": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "total_bytes": {
             "type": [
               "integer",
@@ -16862,6 +17533,18 @@
           },
           "protected": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LibraryRootInput": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -17231,6 +17914,139 @@
           }
         }
       },
+      "MigrationInput": {
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "MigrationPreview": {
+        "type": "object",
+        "required": [
+          "total",
+          "moving",
+          "merging",
+          "skipped",
+          "steps"
+        ],
+        "properties": {
+          "merging": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "moving": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationStep"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "MigrationStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "total",
+          "moved",
+          "skipped",
+          "updated_at"
+        ],
+        "properties": {
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "moved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MigrationStep": {
+        "type": "object",
+        "required": [
+          "name",
+          "source",
+          "merge"
+        ],
+        "properties": {
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "merge": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "section": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skipped": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
       "MoveState": {
         "type": "string",
         "enum": [
@@ -17414,11 +18230,18 @@
         "required": [
           "tags",
           "genres",
+          "categories",
           "years",
           "unavailable",
           "resolutions"
         ],
         "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleCategory"
+            }
+          },
           "genres": {
             "type": "array",
             "items": {
@@ -21177,6 +22000,36 @@
           "pre_release"
         ]
       },
+      "ReleaseTarget": {
+        "type": "object",
+        "required": [
+          "downloader_id"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "downloader_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "folder_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "ReleaseTraits": {
         "type": "object",
         "properties": {
@@ -22175,7 +23028,6 @@
         "required": [
           "generation",
           "request_id",
-          "indexer_id",
           "policy",
           "enabled",
           "interval_seconds",
@@ -22203,10 +23055,6 @@
             "type": "boolean"
           },
           "generation": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "indexer_id": {
             "type": "string",
             "format": "uuid"
           },
@@ -22243,7 +23091,6 @@
       "SearchMonitorInput": {
         "type": "object",
         "required": [
-          "indexer_id",
           "policy",
           "enabled",
           "interval_seconds"
@@ -22252,7 +23099,7 @@
           "automatic": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/SelectRelease"
+                "$ref": "#/components/schemas/ReleaseTarget"
               },
               {
                 "type": "null"
@@ -22274,10 +23121,6 @@
               "string",
               "null"
             ],
-            "format": "uuid"
-          },
-          "indexer_id": {
-            "type": "string",
             "format": "uuid"
           },
           "interval_seconds": {
@@ -22352,6 +23195,21 @@
             "type": "string"
           }
         }
+      },
+      "Section": {
+        "type": "string",
+        "enum": [
+          "movies/tv",
+          "movies/anime",
+          "movies/adult",
+          "movies/hentai",
+          "series/tv",
+          "series/anime",
+          "series/adult",
+          "series/hentai",
+          "books",
+          "music"
+        ]
       },
       "SelectRelease": {
         "type": "object",
@@ -22560,6 +23418,25 @@
           "nfo",
           "user"
         ]
+      },
+      "StandardLibraryInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "roots"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "Start": {
         "type": "object",
@@ -22855,18 +23732,18 @@
         "required": [
           "tags",
           "genres",
-          "kinds",
+          "categories",
           "unavailable",
           "resolutions"
         ],
         "properties": {
-          "genres": {
+          "categories": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/TitleCategory"
             }
           },
-          "kinds": {
+          "genres": {
             "type": "array",
             "items": {
               "type": "string"
@@ -23201,6 +24078,13 @@
             "type": "boolean"
           }
         }
+      },
+      "TitleCategory": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "anime"
+        ]
       },
       "TitleDetails": {
         "type": "object",
@@ -23582,6 +24466,167 @@
             "type": "string"
           }
         }
+      },
+      "Upload": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "size",
+          "received",
+          "state",
+          "target",
+          "created_at",
+          "chunk_bytes"
+        ],
+        "properties": {
+          "chunk_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "received": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/UploadTarget"
+          }
+        }
+      },
+      "UploadInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "target"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target": {
+            "$ref": "#/components/schemas/UploadTarget"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UploadTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "movie_id",
+              "type"
+            ],
+            "properties": {
+              "movie_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "movie"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "series_id",
+              "type"
+            ],
+            "properties": {
+              "series_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "series"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "tmdb_id",
+              "protected",
+              "type"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "protected": {
+                "type": "boolean"
+              },
+              "tmdb_id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "title"
+                ]
+              }
+            }
+          }
+        ]
       },
       "VideoQueue": {
         "type": "object",

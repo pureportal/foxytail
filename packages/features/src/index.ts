@@ -10,6 +10,7 @@ export { MusicLibrary } from "./music-library.ts";
 export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes } from "./movies.ts";
 export { TelevisionLibrary, seriesOverview } from "./television-library.ts";
 export * from "./books.ts";
+export * from "./uploads.ts";
 export * from "./title-filters.ts";
 export * from "./title-details.ts";
 export * from "./playback-tracks.ts";

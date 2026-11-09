@@ -12,6 +12,7 @@ export function generateClient(schema) {
       if (!success) throw new Error(`Missing successful response for ${route}`);
       const [status, response] = success;
       if (status !== "204" && !response.content?.["application/json"]) continue;
+      if (operation.requestBody && !operation.requestBody.content?.["application/json"]) continue;
       const id = operation.operationId;
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(id))
         throw new Error(`Invalid operation ID for ${route}`);

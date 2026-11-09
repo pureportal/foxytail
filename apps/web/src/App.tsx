@@ -53,6 +53,8 @@ import { SignIn } from "./SignIn";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
+import { UploadsProvider } from "./uploads/UploadsProvider";
+import { UploadButton } from "./uploads/UploadDialog";
 import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
 import { bookSearch, readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
@@ -856,633 +858,648 @@ export function App() {
     : null;
   return (
     <OfflineProvider value={offlineValue}>
-      <div className={browsing ? "app app-connected" : "app"}>
-        <AppChrome
-          screen={screen}
-          connected={browsing}
-          admin={Boolean(identity?.admin)}
-          child={Boolean(identity?.child)}
-          offline={Boolean(owner)}
-          navigate={(name) => leaveTo(name)}
-          onSearch={() => setSearching(true)}
-        >
-          {browsing && identity?.adult && (
-            <ProtectedToggle
-              api={api}
-              unlocked={identity.unlocked}
-              hide={() => void run(hide)}
-              unlock={openUnlock}
-            />
-          )}
-          {!identity && !serverChooser && (
-            <button
-              className="button-with-icon"
-              aria-label="Change server"
-              disabled={["saving", "cancelling"].includes(pairingState.phase)}
-              onClick={() => {
-                if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
-                const session = activeSession.current;
-                void run(async () => {
-                  if (!(await mayLeave())) return;
-                  if (session === activeSession.current) setServerChooser(true);
-                });
-              }}
-            >
-              <Icon name="server" />
-              <span className="app-action-label">Change server</span>
-            </button>
-          )}
-          {identity && !browsing && (
-            <button className="icon-button" aria-label="Sign out" onClick={() => void run(signOut)}>
-              <Icon name="signOut" />
-            </button>
-          )}
-        </AppChrome>
-        {browsing && identity && (
-          <CommandPalette
-            api={api}
-            open={searching}
-            admin={identity.admin}
-            onOpenChange={setSearching}
-            onNavigate={leaveTo}
-            actions={[
-              ...(identity.adult
-                ? [
-                    identity.unlocked
-                      ? {
-                          label: "Hide protected libraries",
-                          icon: "lock" as const,
-                          run: () => void run(hide),
-                        }
-                      : {
-                          label: "Unlock protected libraries",
-                          icon: "unlock" as const,
-                          run: openUnlock,
-                        },
-                  ]
-                : []),
-              {
-                label: "Sign out",
-                icon: "signOut" as const,
-                run: () =>
-                  void run(async () => {
-                    if (await mayLeave()) await signOut();
-                  }),
-              },
-            ]}
-          />
-        )}
-        {browsing && unlocking && (
-          <Modal
-            title="Unlock protected libraries"
-            className="unlock-modal"
-            initialFocus={pinInput}
-            busy={unlockBusy}
-            onClose={() => {
-              setUnlocking(false);
-              setPin("");
-              setError("");
-            }}
+      <UploadsProvider api={api} enabled={Boolean(browsing && identity?.admin)}>
+        <div className={browsing ? "app app-connected" : "app"}>
+          <AppChrome
+            screen={screen}
+            connected={browsing}
+            admin={Boolean(identity?.admin)}
+            child={Boolean(identity?.child)}
+            offline={Boolean(owner)}
+            navigate={(name) => leaveTo(name)}
+            onSearch={() => setSearching(true)}
           >
-            {!identity?.pin ? (
-              <div className="unlock-setup">
-                <p>Set a PIN to unlock protected libraries.</p>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setUnlocking(false);
-                    leaveTo("Settings", "account");
-                  }}
-                >
-                  Set PIN
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (unlockBusy) return;
-                  setUnlockBusy(true);
+            {browsing && identity?.admin && <UploadButton api={api} identity={identity} />}
+            {browsing && identity?.adult && (
+              <ProtectedToggle
+                api={api}
+                unlocked={identity.unlocked}
+                hide={() => void run(hide)}
+                unlock={openUnlock}
+              />
+            )}
+            {!identity && !serverChooser && (
+              <button
+                className="button-with-icon"
+                aria-label="Change server"
+                disabled={["saving", "cancelling"].includes(pairingState.phase)}
+                onClick={() => {
+                  if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
+                  const session = activeSession.current;
                   void run(async () => {
-                    await api.request("/api/v1/protected/unlock", "POST", { pin });
-                    setIdentity(await api.restore());
-                    setUnlocking(false);
-                    setPin("");
-                  }).finally(() => setUnlockBusy(false));
+                    if (!(await mayLeave())) return;
+                    if (session === activeSession.current) setServerChooser(true);
+                  });
                 }}
               >
-                <label>
-                  PIN
-                  <input
-                    ref={pinInput}
-                    type="password"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={12}
-                    value={pin}
-                    onChange={(event) => setPin(event.target.value)}
-                    required
-                    disabled={unlockBusy}
-                  />
-                </label>
-                {error && <p role="alert">{error}</p>}
-                <button className="primary" disabled={unlockBusy}>
-                  {unlockBusy ? <Spinner label="Unlocking" /> : "Unlock"}
-                </button>
-              </form>
+                <Icon name="server" />
+                <span className="app-action-label">Change server</span>
+              </button>
             )}
-          </Modal>
-        )}
-        <div className="app-content">
-          {isWindows() && browsing && identity && (
-            <WindowsUpdates
-              key={`${api.origin}:${identity.session_id}`}
+            {identity && !browsing && (
+              <button
+                className="icon-button"
+                aria-label="Sign out"
+                onClick={() => void run(signOut)}
+              >
+                <Icon name="signOut" />
+              </button>
+            )}
+          </AppChrome>
+          {browsing && identity && (
+            <CommandPalette
               api={api}
-              playback={Boolean(playing || queuePlayback)}
-              mayLeave={mayLeave}
+              open={searching}
+              admin={identity.admin}
+              onOpenChange={setSearching}
+              onNavigate={leaveTo}
+              actions={[
+                ...(identity.adult
+                  ? [
+                      identity.unlocked
+                        ? {
+                            label: "Hide protected libraries",
+                            icon: "lock" as const,
+                            run: () => void run(hide),
+                          }
+                        : {
+                            label: "Unlock protected libraries",
+                            icon: "unlock" as const,
+                            run: openUnlock,
+                          },
+                    ]
+                  : []),
+                {
+                  label: "Sign out",
+                  icon: "signOut" as const,
+                  run: () =>
+                    void run(async () => {
+                      if (await mayLeave()) await signOut();
+                    }),
+                },
+              ]}
             />
           )}
-          {error &&
-            !unlocking &&
-            (identity || challenge) &&
-            (!challenge || pairingState.error === null) &&
-            !serverChooser &&
-            !playing &&
-            !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
-          <Toasts />
-          <PageTransition
-            key={
-              offlineMode
-                ? "offline"
-                : serverChooser
-                  ? "servers"
-                  : identity
-                    ? screen
-                    : challenge
-                      ? "pair"
-                      : "sign-in"
-            }
-          >
-            {offlineMode && offlineLibrary && storedOwner ? (
-              <main id="main-content" className="offline-standalone" tabIndex={-1}>
-                <div className="detail-navigation">
+          {browsing && unlocking && (
+            <Modal
+              title="Unlock protected libraries"
+              className="unlock-modal"
+              initialFocus={pinInput}
+              busy={unlockBusy}
+              onClose={() => {
+                setUnlocking(false);
+                setPin("");
+                setError("");
+              }}
+            >
+              {!identity?.pin ? (
+                <div className="unlock-setup">
+                  <p>Set a PIN to unlock protected libraries.</p>
                   <button
-                    className="media-back button-with-icon"
-                    onClick={() => setOfflineMode(false)}
+                    className="primary"
+                    onClick={() => {
+                      setUnlocking(false);
+                      leaveTo("Settings", "account");
+                    }}
                   >
-                    <Icon name="back" />
-                    Connect to server
+                    Set PIN
                   </button>
                 </div>
-                <ScreenLoader>
-                  <OfflineScreen
-                    library={offlineLibrary}
-                    owner={storedOwner}
-                    api={null}
-                    syncError=""
-                    wifiSetting={false}
-                    run={run}
-                    onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
-                  />
-                </ScreenLoader>
-              </main>
-            ) : serverChooser ? (
-              <ServerChooser
-                defaultOrigin={
-                  api.origin ||
-                  (import.meta.env.DEV
-                    ? import.meta.env.DEV_SERVER_ORIGIN
-                    : isWindows()
-                      ? ""
-                      : window.location.origin)
-                }
-                allowLocalHttp={allowLocalHttp}
-                busy={["saving", "cancelling"].includes(pairingState.phase)}
-                initialError={error}
-                servers={servers}
-                savedAddressesDamaged={savedAddresses.damaged}
-                onResetAddresses={() => {
-                  localStorage.removeItem("foxytail.servers");
-                  setSavedAddresses({ servers: [], damaged: false });
-                }}
-                onConnect={connectServer}
-                onForget={forgetServer}
-                onRename={renameServer}
-                onOffline={storedDownloads ? () => setOfflineMode(true) : undefined}
-                onCancel={
-                  !isWindows() || identity || challenge ? () => setServerChooser(false) : undefined
-                }
-              />
-            ) : !identity && challenge ? (
-              <main id="main-content" className="connection-page" tabIndex={-1}>
-                <section className="connection-card pairing-card">
-                  <h1>Pair device</h1>
-                  {pairingState.error !== null && <p role="alert">{message(pairingState.error)}</p>}
-                  {pairingState.phase === "cancelling" ? (
-                    <Spinner label="Cancelling pairing" />
-                  ) : pairingState.phase === "saving" || pairingState.phase === "connecting" ? (
-                    <Spinner label="Connecting" />
-                  ) : pairingState.phase === "retry" ? (
-                    <button onClick={() => void devicePairing.retry()}>Retry connection</button>
-                  ) : pairingState.phase === "cancel_retry" ? null : (
-                    <>
-                      <p className="pairing-code">{challenge.user_code}</p>
-                      <a
-                        className="pairing-link"
-                        href={deviceActivationUrl(challenge)}
-                        onClick={(event) => {
-                          if (!isWindows()) return;
-                          event.preventDefault();
-                          void run(async () => {
-                            await invoke("open_activation", {
-                              url: deviceActivationUrl(challenge),
-                            });
-                          });
-                        }}
-                      >
-                        {challenge.verification_uri}
-                      </a>
-                    </>
-                  )}
-                  <button
-                    disabled={
-                      pairingState.phase === "saving" || pairingState.phase === "cancelling"
-                    }
-                    onClick={() => void run(retirePendingPairing)}
-                  >
-                    {pairingState.phase === "cancel_retry"
-                      ? "Retry cancellation"
-                      : "Cancel pairing"}
-                  </button>
-                </section>
-              </main>
-            ) : !identity ? (
-              <SignIn
-                api={api}
-                error={error}
-                onAuthenticated={(identity) => {
-                  setError("");
-                  setIdentity(identity);
-                }}
-              />
-            ) : activation ? (
-              <Activation api={api} identity={identity} run={run} initialCode={activationCode} />
-            ) : (
-              <main id="main-content" tabIndex={-1}>
-                <ScreenLoader
-                  key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${screen}`}
+              ) : (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (unlockBusy) return;
+                    setUnlockBusy(true);
+                    void run(async () => {
+                      await api.request("/api/v1/protected/unlock", "POST", { pin });
+                      setIdentity(await api.restore());
+                      setUnlocking(false);
+                      setPin("");
+                    }).finally(() => setUnlockBusy(false));
+                  }}
                 >
-                  {screen === "Library" && (
-                    <>
-                      <div className="page-heading">
-                        <h1>Library</h1>
-                        {identity.admin && (
-                          <div className="actions">
-                            <ManageLibrariesButton
-                              api={api}
-                              library={library}
-                              management={{
-                                admin: identity.admin,
-                                run,
-                                manage: (page) => show("Settings", page),
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                      <CatalogToolbar
-                        libraries={libraries}
-                        query={query}
-                        library={library}
-                        view={filter}
-                        kind={kind}
-                        loading={catalogState.loading}
-                        onQuery={setQuery}
-                        onLibrary={setLibrary}
-                        onView={setFilter}
-                        onKind={setKind}
-                        onRefresh={() => void run(refresh)}
-                        onClear={clearCatalogFilters}
-                      />
-                      {!query && !library && !kind && filter === "all" && (
-                        <ContinueWatching
-                          api={api}
-                          version={items}
-                          onPlay={(item) => {
-                            if (item.series_id) void run(() => startVideo(item.series_id!));
-                            else playItem(item);
-                          }}
-                          onError={playbackError}
-                        />
-                      )}
-                      {!catalogReady && items.length === 0 && (
-                        <>
-                          <p role="status" className="sr-only">
-                            Loading library
-                          </p>
-                          <MediaGridSkeleton />
-                        </>
-                      )}
-                      <div
-                        className="grid catalog-grid"
-                        aria-busy={catalogState.loading || !catalogReady}
-                      >
-                        {items.map((item) => (
-                          <CatalogCard
-                            key={item.id}
-                            api={api}
-                            item={item}
-                            admin={identity.admin}
-                            onPlay={() => playItem(item)}
-                            onOpenSeries={
-                              filter === "all" && item.series_id
-                                ? () => show("Series", item.series_id!)
-                                : undefined
-                            }
-                            onEdit={() => setEditing(item)}
-                            onChanged={refresh}
-                            run={run}
-                            manage={(page) => show("Settings", page)}
-                          />
-                        ))}
-                      </div>
-                      {catalogReady && !catalogState.loading && items.length === 0 && (
-                        <div className="empty-state">
-                          <h2>
-                            {query || library || kind || filter !== "all"
-                              ? "No matching items"
-                              : "Your library is empty"}
-                          </h2>
-                          {query || library || kind || filter !== "all" ? (
-                            <button onClick={clearCatalogFilters}>Clear filters</button>
-                          ) : identity.admin ? (
-                            <button
-                              className="primary button-with-icon"
-                              onClick={() => show("Settings", "libraries")}
-                            >
-                              <Icon name="plus" />
-                              Add a library
-                            </button>
-                          ) : (
-                            <p>Ask an administrator for library access.</p>
-                          )}
-                        </div>
-                      )}
-                      {catalogState.nextCursor !== null && (
-                        <InfiniteScroll
-                          cursor={catalogState.nextCursor}
-                          loading={catalogState.loading}
-                          label="Loading more items"
-                          onMore={() => void run(() => catalog.more())}
-                        />
-                      )}
-                    </>
-                  )}
-                  {screen === "Discover" && (
-                    <Discover
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      identity={identity}
-                      run={run}
-                      route={route}
-                      onRoute={(next, replace) =>
-                        navigate({ screen: "Discover", ...next }, { replace })
-                      }
-                      openRequests={() =>
-                        navigate({ screen: "Requests", detail: null, search: "" })
-                      }
-                      openSettings={(page) =>
-                        navigate({ screen: "Settings", detail: page ?? null, search: "" })
-                      }
-                      openLibrary={(target, query) =>
-                        navigate({
-                          screen: target,
-                          detail: null,
-                          search: target === "Books" ? bookSearch(query, defaultBookFilters) : "",
-                        })
-                      }
+                  <label>
+                    PIN
+                    <input
+                      ref={pinInput}
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={12}
+                      value={pin}
+                      onChange={(event) => setPin(event.target.value)}
+                      required
+                      disabled={unlockBusy}
                     />
-                  )}
-                  {screen === "Requests" && (
-                    <Requests
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      identity={identity}
-                      run={run}
-                      play={playItem}
-                      discover={() => navigate({ screen: "Discover", detail: null, search: "" })}
-                    />
-                  )}
-                  {screen === "Series" && (
-                    <Television
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      admin={identity.admin}
-                      run={run}
-                      play={playItem}
-                      queue={videoQueue}
-                      playNext={startVideo}
-                      route={route}
-                      onRoute={(next, replace) =>
-                        navigate({ screen: "Series", ...next }, { replace })
-                      }
-                      onBack={() => back({ screen: "Series", detail: null, search: route.search })}
-                      manage={(page) => show("Settings", page)}
-                    />
-                  )}
-                  {screen === "Movies" && (
-                    <Movies
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      admin={identity.admin}
-                      run={run}
-                      play={playMovie}
-                      route={route}
-                      onRoute={(next, replace) =>
-                        navigate({ screen: "Movies", ...next }, { replace })
-                      }
-                      onBack={() => back({ screen: "Movies", detail: null, search: route.search })}
-                      playbackOpen={Boolean(playing)}
-                      manage={(page) => show("Settings", page)}
-                    />
-                  )}
-                  {screen === "Music" && (
-                    <Music
-                      admin={identity.admin}
-                      key={identity.profile_id}
-                      api={api}
-                      run={run}
-                      mayLeave={mayLeave}
-                      queue={musicQueue}
-                      initialRelease={releaseTarget}
-                      play={startMusic}
-                      resume={() => {
-                        const state = musicQueue.getSnapshot().queue;
-                        return playQueued(state.items[state.position] ?? null, scope.current);
-                      }}
-                      clear={async () => {
-                        await musicQueue.clear();
-                        if (queuePlayback === "music") {
-                          sleepTimer.clear();
-                          setPlaying(null);
-                        }
-                      }}
-                    />
-                  )}
-                  {screen === "Books" && (
-                    <Books
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      identity={identity}
-                      run={run}
-                      route={route}
-                      onRoute={(next, replace) =>
-                        navigate({ screen: "Books", ...next }, { replace })
-                      }
-                      onBack={() => back({ screen: "Books", detail: null, search: route.search })}
-                      manage={(page) => show("Settings", page)}
-                    />
-                  )}
-                  {screen === "Downloads" && identity.admin && (
-                    <Downloads
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      run={run}
-                      configure={() => show("Settings", "downloaders")}
-                      onError={playbackError}
-                    />
-                  )}
-                  {screen === "Offline" && offlineLibrary && owner && (
+                  </label>
+                  {error && <p role="alert">{error}</p>}
+                  <button className="primary" disabled={unlockBusy}>
+                    {unlockBusy ? <Spinner label="Unlocking" /> : "Unlock"}
+                  </button>
+                </form>
+              )}
+            </Modal>
+          )}
+          <div className="app-content">
+            {isWindows() && browsing && identity && (
+              <WindowsUpdates
+                key={`${api.origin}:${identity.session_id}`}
+                api={api}
+                playback={Boolean(playing || queuePlayback)}
+                mayLeave={mayLeave}
+              />
+            )}
+            {error &&
+              !unlocking &&
+              (identity || challenge) &&
+              (!challenge || pairingState.error === null) &&
+              !serverChooser &&
+              !playing &&
+              !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
+            <Toasts />
+            <PageTransition
+              key={
+                offlineMode
+                  ? "offline"
+                  : serverChooser
+                    ? "servers"
+                    : identity
+                      ? screen
+                      : challenge
+                        ? "pair"
+                        : "sign-in"
+              }
+            >
+              {offlineMode && offlineLibrary && storedOwner ? (
+                <main id="main-content" className="offline-standalone" tabIndex={-1}>
+                  <div className="detail-navigation">
+                    <button
+                      className="media-back button-with-icon"
+                      onClick={() => setOfflineMode(false)}
+                    >
+                      <Icon name="back" />
+                      Connect to server
+                    </button>
+                  </div>
+                  <ScreenLoader>
                     <OfflineScreen
                       library={offlineLibrary}
-                      owner={owner}
-                      api={api}
-                      syncError={offlineSyncError}
+                      owner={storedOwner}
+                      api={null}
+                      syncError=""
                       wifiSetting={false}
                       run={run}
                       onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
                     />
-                  )}
-                  {screen === "Collections" && (
-                    <Collections
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      run={run}
-                      open={openSaved}
-                    />
-                  )}
-                  {screen === "Settings" && (
-                    <Settings
-                      changeServer={() =>
-                        void run(async () => {
-                          if (!(await mayLeave())) return;
-                          const session = activeSession.current;
-                          if (identity.unlocked) await hide();
-                          if (session === activeSession.current) setServerChooser(true);
-                        })
+                  </ScreenLoader>
+                </main>
+              ) : serverChooser ? (
+                <ServerChooser
+                  defaultOrigin={
+                    api.origin ||
+                    (import.meta.env.DEV
+                      ? import.meta.env.DEV_SERVER_ORIGIN
+                      : isWindows()
+                        ? ""
+                        : window.location.origin)
+                  }
+                  allowLocalHttp={allowLocalHttp}
+                  busy={["saving", "cancelling"].includes(pairingState.phase)}
+                  initialError={error}
+                  servers={servers}
+                  savedAddressesDamaged={savedAddresses.damaged}
+                  onResetAddresses={() => {
+                    localStorage.removeItem("foxytail.servers");
+                    setSavedAddresses({ servers: [], damaged: false });
+                  }}
+                  onConnect={connectServer}
+                  onForget={forgetServer}
+                  onRename={renameServer}
+                  onOffline={storedDownloads ? () => setOfflineMode(true) : undefined}
+                  onCancel={
+                    !isWindows() || identity || challenge
+                      ? () => setServerChooser(false)
+                      : undefined
+                  }
+                />
+              ) : !identity && challenge ? (
+                <main id="main-content" className="connection-page" tabIndex={-1}>
+                  <section className="connection-card pairing-card">
+                    <h1>Pair device</h1>
+                    {pairingState.error !== null && (
+                      <p role="alert">{message(pairingState.error)}</p>
+                    )}
+                    {pairingState.phase === "cancelling" ? (
+                      <Spinner label="Cancelling pairing" />
+                    ) : pairingState.phase === "saving" || pairingState.phase === "connecting" ? (
+                      <Spinner label="Connecting" />
+                    ) : pairingState.phase === "retry" ? (
+                      <button onClick={() => void devicePairing.retry()}>Retry connection</button>
+                    ) : pairingState.phase === "cancel_retry" ? null : (
+                      <>
+                        <p className="pairing-code">{challenge.user_code}</p>
+                        <a
+                          className="pairing-link"
+                          href={deviceActivationUrl(challenge)}
+                          onClick={(event) => {
+                            if (!isWindows()) return;
+                            event.preventDefault();
+                            void run(async () => {
+                              await invoke("open_activation", {
+                                url: deviceActivationUrl(challenge),
+                              });
+                            });
+                          }}
+                        >
+                          {challenge.verification_uri}
+                        </a>
+                      </>
+                    )}
+                    <button
+                      disabled={
+                        pairingState.phase === "saving" || pairingState.phase === "cancelling"
                       }
-                      signOut={() =>
-                        void run(async () => {
-                          if (await mayLeave()) await signOut();
-                        })
-                      }
-                      page={route.detail}
-                      onPage={(page) =>
-                        navigate(
-                          { screen: "Settings", detail: page, search: "" },
-                          { replace: true },
-                        )
-                      }
-                      key={`${identity.profile_id}:${identity.unlocked}`}
-                      api={api}
-                      identity={identity}
-                      run={run}
-                      onIdentity={setIdentity}
-                    />
-                  )}
-                </ScreenLoader>
-              </main>
-            )}
-          </PageTransition>
-        </div>
-        {editing && identity?.admin && (
-          <MetadataEditor
-            onArtworkChange={async (artwork) => catalog.updateArtwork(editing.id, artwork)}
-            key={`${editing.id}:${identity.profile_id}:${identity.unlocked}`}
-            api={api}
-            item={editing}
-            run={run}
-            error={error}
-            onClose={() => {
-              setEditing(null);
-              void run(refresh);
-            }}
-          />
-        )}
-        {playing && identity && (
-          <Player
-            key={`${playing.id}:${playerGeneration}`}
-            api={api}
-            item={playing}
-            file={playingFile}
-            onClose={() => {
-              videoQueue.stop();
-              videoAction.current++;
-              setVideoPlayer(null);
-              setQueuePlayback(null);
-              setPlaying(null);
-              lyrics.clear();
-              sleepTimer.clear();
-              void refresh().catch(playbackError);
-            }}
-            onError={playbackError}
-            onDismissError={() => setError("")}
-            onHide={() => void run(hide)}
-            error={error}
-            lyrics={lyrics}
-            sleepTimer={sleepTimer}
-            upNext={
-              queuePlayback === "television" && videoQueueState.queue?.next
-                ? episodeLabel(videoQueueState.queue.next)
-                : undefined
-            }
-            onSession={queuePlayback === "television" ? attachVideo : undefined}
-            onEnded={
-              queuePlayback === "television"
-                ? () => advanceVideo(1, true)
-                : queuePlayback === "music"
-                  ? () => advanceMusic(1, true)
-                  : undefined
-            }
-            onNext={
-              queuePlayback === "television"
-                ? () => advanceVideo(1)
-                : queuePlayback === "music"
-                  ? () => advanceMusic(1)
-                  : undefined
-            }
-            onPrevious={
-              queuePlayback === "television"
-                ? () => advanceVideo(-1)
-                : queuePlayback === "music"
-                  ? () => advanceMusic(-1)
-                  : undefined
-            }
-          />
-        )}
-        {offlinePlaying && offlineLibrary && (
-          <ScreenLoader>
-            <OfflinePlayer
-              key={offlinePlaying.entry.item_id}
-              library={offlineLibrary}
-              entry={offlinePlaying.entry}
-              queue={offlinePlaying.queue}
-              onClose={() => setOfflinePlaying(null)}
-              onError={playbackError}
+                      onClick={() => void run(retirePendingPairing)}
+                    >
+                      {pairingState.phase === "cancel_retry"
+                        ? "Retry cancellation"
+                        : "Cancel pairing"}
+                    </button>
+                  </section>
+                </main>
+              ) : !identity ? (
+                <SignIn
+                  api={api}
+                  error={error}
+                  onAuthenticated={(identity) => {
+                    setError("");
+                    setIdentity(identity);
+                  }}
+                />
+              ) : activation ? (
+                <Activation api={api} identity={identity} run={run} initialCode={activationCode} />
+              ) : (
+                <main id="main-content" tabIndex={-1}>
+                  <ScreenLoader
+                    key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${screen}`}
+                  >
+                    {screen === "Library" && (
+                      <>
+                        <div className="page-heading">
+                          <h1>Library</h1>
+                          {identity.admin && (
+                            <div className="actions">
+                              <ManageLibrariesButton
+                                api={api}
+                                library={library}
+                                management={{
+                                  admin: identity.admin,
+                                  run,
+                                  manage: (page) => show("Settings", page),
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <CatalogToolbar
+                          libraries={libraries}
+                          query={query}
+                          library={library}
+                          view={filter}
+                          kind={kind}
+                          loading={catalogState.loading}
+                          onQuery={setQuery}
+                          onLibrary={setLibrary}
+                          onView={setFilter}
+                          onKind={setKind}
+                          onRefresh={() => void run(refresh)}
+                          onClear={clearCatalogFilters}
+                        />
+                        {!query && !library && !kind && filter === "all" && (
+                          <ContinueWatching
+                            api={api}
+                            version={items}
+                            onPlay={(item) => {
+                              if (item.series_id) void run(() => startVideo(item.series_id!));
+                              else playItem(item);
+                            }}
+                            onError={playbackError}
+                          />
+                        )}
+                        {!catalogReady && items.length === 0 && (
+                          <>
+                            <p role="status" className="sr-only">
+                              Loading library
+                            </p>
+                            <MediaGridSkeleton />
+                          </>
+                        )}
+                        <div
+                          className="grid catalog-grid"
+                          aria-busy={catalogState.loading || !catalogReady}
+                        >
+                          {items.map((item) => (
+                            <CatalogCard
+                              key={item.id}
+                              api={api}
+                              item={item}
+                              admin={identity.admin}
+                              onPlay={() => playItem(item)}
+                              onOpenSeries={
+                                filter === "all" && item.series_id
+                                  ? () => show("Series", item.series_id!)
+                                  : undefined
+                              }
+                              onEdit={() => setEditing(item)}
+                              onChanged={refresh}
+                              run={run}
+                              manage={(page) => show("Settings", page)}
+                            />
+                          ))}
+                        </div>
+                        {catalogReady && !catalogState.loading && items.length === 0 && (
+                          <div className="empty-state">
+                            <h2>
+                              {query || library || kind || filter !== "all"
+                                ? "No matching items"
+                                : "Your library is empty"}
+                            </h2>
+                            {query || library || kind || filter !== "all" ? (
+                              <button onClick={clearCatalogFilters}>Clear filters</button>
+                            ) : identity.admin ? (
+                              <button
+                                className="primary button-with-icon"
+                                onClick={() => show("Settings", "libraries")}
+                              >
+                                <Icon name="plus" />
+                                Add a library
+                              </button>
+                            ) : (
+                              <p>Ask an administrator for library access.</p>
+                            )}
+                          </div>
+                        )}
+                        {catalogState.nextCursor !== null && (
+                          <InfiniteScroll
+                            cursor={catalogState.nextCursor}
+                            loading={catalogState.loading}
+                            label="Loading more items"
+                            onMore={() => void run(() => catalog.more())}
+                          />
+                        )}
+                      </>
+                    )}
+                    {screen === "Discover" && (
+                      <Discover
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        route={route}
+                        onRoute={(next, replace) =>
+                          navigate({ screen: "Discover", ...next }, { replace })
+                        }
+                        openRequests={() =>
+                          navigate({ screen: "Requests", detail: null, search: "" })
+                        }
+                        openSettings={(page) =>
+                          navigate({ screen: "Settings", detail: page ?? null, search: "" })
+                        }
+                        openLibrary={(target, query) =>
+                          navigate({
+                            screen: target,
+                            detail: null,
+                            search: target === "Books" ? bookSearch(query, defaultBookFilters) : "",
+                          })
+                        }
+                      />
+                    )}
+                    {screen === "Requests" && (
+                      <Requests
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        play={playItem}
+                        discover={() => navigate({ screen: "Discover", detail: null, search: "" })}
+                      />
+                    )}
+                    {screen === "Series" && (
+                      <Television
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        admin={identity.admin}
+                        run={run}
+                        play={playItem}
+                        queue={videoQueue}
+                        playNext={startVideo}
+                        route={route}
+                        onRoute={(next, replace) =>
+                          navigate({ screen: "Series", ...next }, { replace })
+                        }
+                        onBack={() =>
+                          back({ screen: "Series", detail: null, search: route.search })
+                        }
+                        manage={(page) => show("Settings", page)}
+                      />
+                    )}
+                    {screen === "Movies" && (
+                      <Movies
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        admin={identity.admin}
+                        run={run}
+                        play={playMovie}
+                        route={route}
+                        onRoute={(next, replace) =>
+                          navigate({ screen: "Movies", ...next }, { replace })
+                        }
+                        onBack={() =>
+                          back({ screen: "Movies", detail: null, search: route.search })
+                        }
+                        playbackOpen={Boolean(playing)}
+                        manage={(page) => show("Settings", page)}
+                      />
+                    )}
+                    {screen === "Music" && (
+                      <Music
+                        admin={identity.admin}
+                        key={identity.profile_id}
+                        api={api}
+                        run={run}
+                        mayLeave={mayLeave}
+                        queue={musicQueue}
+                        initialRelease={releaseTarget}
+                        play={startMusic}
+                        resume={() => {
+                          const state = musicQueue.getSnapshot().queue;
+                          return playQueued(state.items[state.position] ?? null, scope.current);
+                        }}
+                        clear={async () => {
+                          await musicQueue.clear();
+                          if (queuePlayback === "music") {
+                            sleepTimer.clear();
+                            setPlaying(null);
+                          }
+                        }}
+                      />
+                    )}
+                    {screen === "Books" && (
+                      <Books
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        route={route}
+                        onRoute={(next, replace) =>
+                          navigate({ screen: "Books", ...next }, { replace })
+                        }
+                        onBack={() => back({ screen: "Books", detail: null, search: route.search })}
+                        manage={(page) => show("Settings", page)}
+                      />
+                    )}
+                    {screen === "Downloads" && identity.admin && (
+                      <Downloads
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        run={run}
+                        configure={() => show("Settings", "downloaders")}
+                        onError={playbackError}
+                      />
+                    )}
+                    {screen === "Offline" && offlineLibrary && owner && (
+                      <OfflineScreen
+                        library={offlineLibrary}
+                        owner={owner}
+                        api={api}
+                        syncError={offlineSyncError}
+                        wifiSetting={false}
+                        run={run}
+                        onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
+                      />
+                    )}
+                    {screen === "Collections" && (
+                      <Collections
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        run={run}
+                        open={openSaved}
+                      />
+                    )}
+                    {screen === "Settings" && (
+                      <Settings
+                        changeServer={() =>
+                          void run(async () => {
+                            if (!(await mayLeave())) return;
+                            const session = activeSession.current;
+                            if (identity.unlocked) await hide();
+                            if (session === activeSession.current) setServerChooser(true);
+                          })
+                        }
+                        signOut={() =>
+                          void run(async () => {
+                            if (await mayLeave()) await signOut();
+                          })
+                        }
+                        page={route.detail}
+                        onPage={(page) =>
+                          navigate(
+                            { screen: "Settings", detail: page, search: "" },
+                            { replace: true },
+                          )
+                        }
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        onIdentity={setIdentity}
+                      />
+                    )}
+                  </ScreenLoader>
+                </main>
+              )}
+            </PageTransition>
+          </div>
+          {editing && identity?.admin && (
+            <MetadataEditor
+              onArtworkChange={async (artwork) => catalog.updateArtwork(editing.id, artwork)}
+              key={`${editing.id}:${identity.profile_id}:${identity.unlocked}`}
+              api={api}
+              item={editing}
+              run={run}
+              error={error}
+              onClose={() => {
+                setEditing(null);
+                void run(refresh);
+              }}
             />
-          </ScreenLoader>
-        )}
-      </div>
+          )}
+          {playing && identity && (
+            <Player
+              key={`${playing.id}:${playerGeneration}`}
+              api={api}
+              item={playing}
+              file={playingFile}
+              onClose={() => {
+                videoQueue.stop();
+                videoAction.current++;
+                setVideoPlayer(null);
+                setQueuePlayback(null);
+                setPlaying(null);
+                lyrics.clear();
+                sleepTimer.clear();
+                void refresh().catch(playbackError);
+              }}
+              onError={playbackError}
+              onDismissError={() => setError("")}
+              onHide={() => void run(hide)}
+              error={error}
+              lyrics={lyrics}
+              sleepTimer={sleepTimer}
+              upNext={
+                queuePlayback === "television" && videoQueueState.queue?.next
+                  ? episodeLabel(videoQueueState.queue.next)
+                  : undefined
+              }
+              onSession={queuePlayback === "television" ? attachVideo : undefined}
+              onEnded={
+                queuePlayback === "television"
+                  ? () => advanceVideo(1, true)
+                  : queuePlayback === "music"
+                    ? () => advanceMusic(1, true)
+                    : undefined
+              }
+              onNext={
+                queuePlayback === "television"
+                  ? () => advanceVideo(1)
+                  : queuePlayback === "music"
+                    ? () => advanceMusic(1)
+                    : undefined
+              }
+              onPrevious={
+                queuePlayback === "television"
+                  ? () => advanceVideo(-1)
+                  : queuePlayback === "music"
+                    ? () => advanceMusic(-1)
+                    : undefined
+              }
+            />
+          )}
+          {offlinePlaying && offlineLibrary && (
+            <ScreenLoader>
+              <OfflinePlayer
+                key={offlinePlaying.entry.item_id}
+                library={offlineLibrary}
+                entry={offlinePlaying.entry}
+                queue={offlinePlaying.queue}
+                onClose={() => setOfflinePlaying(null)}
+                onError={playbackError}
+              />
+            </ScreenLoader>
+          )}
+        </div>
+      </UploadsProvider>
     </OfflineProvider>
   );
 }

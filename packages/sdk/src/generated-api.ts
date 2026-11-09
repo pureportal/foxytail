@@ -404,6 +404,21 @@ export function catalog_add_library_folder(
   >(route, "POST", body, options);
 }
 
+export function catalog_add_library_root(
+  api: Api,
+  parameters: operations["catalog_add_library_root"]["parameters"]["path"],
+  body: NonNullable<
+    operations["catalog_add_library_root"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/libraries/{id}/roots".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "POST", body, options);
+}
+
 export function catalog_continue_watching(
   api: Api,
   options?: RequestOptions,
@@ -426,6 +441,21 @@ export function catalog_create_library(
   const route = "/api/v1/libraries";
   return api.request<
     operations["catalog_create_library"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function catalog_create_standard_library(
+  api: Api,
+  body: NonNullable<
+    operations["catalog_create_standard_library"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["catalog_create_standard_library"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/libraries/standard";
+  return api.request<
+    operations["catalog_create_standard_library"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -533,6 +563,58 @@ export function catalog_libraries(
   const route = "/api/v1/libraries";
   return api.request<
     operations["catalog_libraries"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function catalog_migration_preview(
+  api: Api,
+  parameters: operations["catalog_migration_preview"]["parameters"]["path"],
+  body: NonNullable<
+    operations["catalog_migration_preview"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["catalog_migration_preview"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/libraries/{id}/migration/preview".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["catalog_migration_preview"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function catalog_migration_start(
+  api: Api,
+  parameters: operations["catalog_migration_start"]["parameters"]["path"],
+  body: NonNullable<
+    operations["catalog_migration_start"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["catalog_migration_start"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/migration".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["catalog_migration_start"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function catalog_migration_status(
+  api: Api,
+  parameters: operations["catalog_migration_status"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["catalog_migration_status"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/libraries/{id}/migration".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["catalog_migration_status"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
 }
 
@@ -908,6 +990,17 @@ export function indexer_capabilities(
   return api.request<
     operations["indexer_capabilities"]["responses"][202]["content"]["application/json"]
   >(route, "POST", undefined, options);
+}
+
+export function indexer_priority_update(
+  api: Api,
+  body: NonNullable<
+    operations["indexer_priority_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/indexer-priority";
+  return api.request<void>(route, "PUT", body, options);
 }
 
 export function integrations_action(
@@ -2903,6 +2996,74 @@ export function television_watched(
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "PUT", body, options);
+}
+
+export function uploads_cancel(
+  api: Api,
+  parameters: operations["uploads_cancel"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/uploads/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function uploads_create(
+  api: Api,
+  body: NonNullable<operations["uploads_create"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["uploads_create"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads";
+  return api.request<operations["uploads_create"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function uploads_episode(
+  api: Api,
+  parameters: operations["uploads_episode"]["parameters"]["path"],
+  body: NonNullable<operations["uploads_episode"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["uploads_episode"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads/{id}/episode".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["uploads_episode"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function uploads_inspect(
+  api: Api,
+  parameters: operations["uploads_inspect"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["uploads_inspect"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["uploads_inspect"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function uploads_list(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["uploads_list"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads";
+  return api.request<operations["uploads_list"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
 }
 
 export function video_attach_queue(

@@ -174,6 +174,47 @@ export class Api {
     if (!response.ok) this.rejected(response.status, await response.json().catch(() => null));
     return response.blob();
   }
+  async sendBytes<T>(path: string, body: Blob, signal?: AbortSignal): Promise<T> {
+    const generation = this.generation;
+    if (!path.startsWith("/api/v1/") || /[\\#]/.test(path)) throw new Error("Invalid API path");
+    const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
+    if (this.identity) {
+      headers["X-CSRF-Token"] = this.identity.csrf;
+      headers["X-Foxytail-Profile"] = this.identity.profile_id;
+      headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
+    }
+    const send = async (token: string | null) => {
+      if (token) headers.Authorization = `Bearer ${token}`;
+      return fetch(`${this.origin}${path}`, {
+        method: "PUT",
+        headers,
+        body,
+        credentials: token ? "omit" : "include",
+        redirect: "error",
+        cache: "no-store",
+        signal,
+      } as RequestInit);
+    };
+    const deviceSession = this.deviceSession;
+    let response: Response;
+    try {
+      let token = deviceSession ? await deviceSession.authorization() : this.token;
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      response = await send(token);
+      if (deviceSession && response.status === 401) {
+        token = await deviceSession.authorization(token ?? undefined);
+        response = await send(token);
+      }
+    } catch (error) {
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      if (deviceSession) this.deviceCredentialFailure(error);
+      throw error;
+    }
+    if (generation !== this.generation) throw new ApiError("session_changed", 409);
+    const value = await response.json().catch(() => null);
+    if (!response.ok) this.rejected(response.status, value);
+    return value as T;
+  }
   private rejected(status: number, value: unknown): never {
     const code =
       value && typeof value === "object" && "error" in value

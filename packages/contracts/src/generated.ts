@@ -863,6 +863,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/indexer-priority": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["indexer_priority_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/integrations": {
     parameters: {
       query?: never;
@@ -1215,6 +1231,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/standard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["catalog_create_standard_library"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{id}": {
     parameters: {
       query?: never;
@@ -1321,6 +1353,54 @@ export interface paths {
     get: operations["metadata_policy"];
     put: operations["metadata_set_policy"];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{id}/migration": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["catalog_migration_status"];
+    put?: never;
+    post: operations["catalog_migration_start"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{id}/migration/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["catalog_migration_preview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{id}/roots": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["catalog_add_library_root"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2895,6 +2975,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/uploads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["uploads_list"];
+    put?: never;
+    post: operations["uploads_create"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/uploads/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["uploads_inspect"];
+    put?: never;
+    post?: never;
+    delete: operations["uploads_cancel"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/uploads/{id}/content": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["uploads_append"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/uploads/{id}/episode": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["uploads_episode"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/watchlist": {
     parameters: {
       query?: never;
@@ -3568,6 +3712,10 @@ export interface components {
       number?: number | null;
       season?: number | null;
     };
+    EpisodeInput: {
+      episode: number;
+      season: number;
+    };
     EpisodeNumbering: "season" | "absolute";
     EpisodeOrder: "aired" | "absolute";
     EpisodeProgress: {
@@ -3718,6 +3866,9 @@ export interface components {
       max_limit: number;
       searches: components["schemas"]["SearchCapability"][];
     };
+    IndexerPriorityInput: {
+      indexer_ids: string[];
+    };
     Integration: {
       base_url: string;
       cache_ttl_seconds?: number | null;
@@ -3808,6 +3959,7 @@ export interface components {
       kinds: string[];
       managed: boolean;
       name: string;
+      parent_id?: string | null;
       protected: boolean;
       scanned_at?: string | null;
     };
@@ -3820,6 +3972,8 @@ export interface components {
       id: string;
       kind: string;
       path: string;
+      root?: string | null;
+      section?: components["schemas"]["Section"] | null;
       total_bytes?: number | null;
     };
     LibraryInput: {
@@ -3827,6 +3981,9 @@ export interface components {
       managed?: boolean;
       name: string;
       protected?: boolean;
+    };
+    LibraryRootInput: {
+      path: string;
     };
     LibraryUpdate: {
       balanced?: boolean | null;
@@ -3909,6 +4066,33 @@ export interface components {
       key: string;
       label: string;
     };
+    MigrationInput: {
+      sources: string[];
+    };
+    MigrationPreview: {
+      merging: number;
+      moving: number;
+      skipped: number;
+      steps: components["schemas"]["MigrationStep"][];
+      total: number;
+    };
+    MigrationStatus: {
+      error_code?: string | null;
+      id: string;
+      moved: number;
+      skipped: number;
+      state: string;
+      total: number;
+      updated_at: string;
+    };
+    MigrationStep: {
+      destination?: string | null;
+      merge: boolean;
+      name: string;
+      section?: components["schemas"]["Section"] | null;
+      skipped?: string | null;
+      source: string;
+    };
     MoveState: "copying" | "publishing" | "cleanup" | "done" | "failed" | "cancelled";
     Movie: {
       artwork?: components["schemas"]["ArtworkRef"] | null;
@@ -3944,6 +4128,7 @@ export interface components {
       watched: boolean;
     };
     MovieFacets: {
+      categories: components["schemas"]["TitleCategory"][];
       genres: string[];
       resolutions: number[];
       tags: string[];
@@ -4737,6 +4922,12 @@ export interface components {
       | "hdtv"
       | "dvd"
       | "pre_release";
+    ReleaseTarget: {
+      category?: string;
+      downloader_id: string;
+      folder_id?: string | null;
+      library_id?: string | null;
+    };
     ReleaseTraits: {
       audio: components["schemas"]["ReleaseAudio"];
       channels: string | null;
@@ -4958,7 +5149,6 @@ export interface components {
       decision_profile_id?: string | null;
       enabled: boolean;
       generation: string;
-      indexer_id: string;
       interval_seconds: number;
       last_error?: string | null;
       last_search_at?: string | null;
@@ -4967,11 +5157,10 @@ export interface components {
       request_id: string;
     };
     SearchMonitorInput: {
-      automatic?: components["schemas"]["SelectRelease"] | null;
+      automatic?: components["schemas"]["ReleaseTarget"] | null;
       decision_profile_id?: string | null;
       enabled: boolean;
       generation?: string | null;
-      indexer_id: string;
       interval_seconds: number;
       next_search_at?: string | null;
       policy: components["schemas"]["ReleasePolicy"];
@@ -4987,6 +5176,17 @@ export interface components {
       name: string;
       provider: string;
     };
+    Section:
+      | "movies/tv"
+      | "movies/anime"
+      | "movies/adult"
+      | "movies/hentai"
+      | "series/tv"
+      | "series/anime"
+      | "series/adult"
+      | "series/hentai"
+      | "books"
+      | "music";
     SelectRelease: {
       category?: string;
       downloader_id: string;
@@ -5043,6 +5243,10 @@ export interface components {
       mode: components["schemas"]["PlaylistMatch"];
     };
     Source: "file" | "provider" | "tags" | "nfo" | "user";
+    StandardLibraryInput: {
+      name: string;
+      roots: string[];
+    };
     Start: {
       device_name: string;
       temporary?: boolean;
@@ -5100,8 +5304,8 @@ export interface components {
       title?: string | null;
     };
     TelevisionFacets: {
+      categories: components["schemas"]["TitleCategory"][];
       genres: string[];
-      kinds: string[];
       resolutions: number[];
       tags: string[];
       unavailable: boolean;
@@ -5170,6 +5374,7 @@ export interface components {
     TelevisionWatched: {
       watched: boolean;
     };
+    TitleCategory: "standard" | "anime";
     TitleDetails: {
       cast: components["schemas"]["Person"][];
       certification: string | null;
@@ -5242,6 +5447,40 @@ export interface components {
       reason?: string | null;
       status: string;
     };
+    Upload: {
+      chunk_bytes: number;
+      created_at: string;
+      episode?: number | null;
+      error_code?: string | null;
+      id: string;
+      item_id?: string | null;
+      name: string;
+      received: number;
+      season?: number | null;
+      size: number;
+      state: string;
+      target: components["schemas"]["UploadTarget"];
+    };
+    UploadInput: {
+      name: string;
+      size: number;
+      target: components["schemas"]["UploadTarget"];
+    };
+    UploadTarget:
+      | {
+          movie_id: string;
+          type: "movie";
+        }
+      | {
+          series_id: string;
+          type: "series";
+        }
+      | {
+          kind: string;
+          protected: boolean;
+          tmdb_id: string;
+          type: "title";
+        };
     VideoQueue: {
       current?: components["schemas"]["VideoQueueEntry"] | null;
       id?: string | null;
@@ -7396,6 +7635,35 @@ export interface operations {
       };
     };
   };
+  indexer_priority_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["IndexerPriorityInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   integrations_list: {
     parameters: {
       query?: never;
@@ -8265,6 +8533,37 @@ export interface operations {
       };
     };
   };
+  catalog_create_standard_library: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StandardLibraryInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Id"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   catalog_update_library: {
     parameters: {
       query?: never;
@@ -8512,6 +8811,132 @@ export interface operations {
       };
     };
   };
+  catalog_migration_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MigrationStatus"] | null;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_migration_start: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MigrationInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MigrationStatus"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_migration_preview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MigrationInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MigrationPreview"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_add_library_root: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LibraryRootInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   catalog_scan: {
     parameters: {
       query?: never;
@@ -8732,6 +9157,7 @@ export interface operations {
         available?: boolean;
         resolution?: number;
         refine?: string;
+        category?: components["schemas"]["TitleCategory"];
       };
       header?: never;
       path?: never;
@@ -11264,7 +11690,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["SelectRelease"];
+        "application/json": components["schemas"]["ReleaseTarget"];
       };
     };
     responses: {
@@ -12267,7 +12693,7 @@ export interface operations {
         genres?: string;
         tags?: string;
         related?: string;
-        kind?: string;
+        category?: components["schemas"]["TitleCategory"];
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
         resolution?: number;
@@ -12661,6 +13087,187 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TelevisionOrder"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UploadInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_inspect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_cancel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_append: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        offset: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": number[];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  uploads_episode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EpisodeInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
         };
       };
       default: {

@@ -97,6 +97,7 @@ fn main() {
             .min_inner_size(480., 320.)
             .decorations(false)
             .shadow(false)
+            .disable_drag_drop_handler()
             .on_navigation(move |url| {
                 url.username().is_empty()
                     && url.password().is_none()

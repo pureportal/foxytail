@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
 import {
@@ -18,6 +26,7 @@ import {
 } from "@foxytail/features";
 import { TelevisionEditor } from "./TelevisionEditor";
 import { MediaHero } from "./MediaHero";
+import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MediaPoster } from "./MediaPoster";
@@ -147,6 +156,16 @@ export function Television({
   };
   const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
   const selectedTitle = state.selected?.series.title;
+  const selectedSeries = state.selected?.series.id ?? null;
+  const reloadSeries = useCallback(() => {
+    const current = model.getSnapshot().selected;
+    if (current) void run(() => model.select(current.series.id));
+  }, [model, run]);
+  const dropping = useUploadDrop(
+    selectedSeries ? { type: "series", series_id: selectedSeries } : null,
+    selectedTitle ?? "",
+    reloadSeries,
+  );
   useEffect(() => {
     if (!selectedTitle) return;
     document.title = `${selectedTitle} · Foxytail`;
@@ -200,6 +219,7 @@ export function Television({
               </ActionDialog>
             )}
           </div>
+          <DropOverlay visible={dropping} title={state.selected.series.title} />
           <MediaHero api={api} artwork={state.selected.series.artwork}>
             <h1 ref={focus.heading} tabIndex={-1}>
               {state.selected.series.title}
@@ -413,6 +433,12 @@ export function Television({
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
               onChange={(status) => applyFilters({ status: status as SeriesFilters["status"] })}
             />
+            <LibraryFilter
+              api={api}
+              kinds={seriesKinds}
+              value={filters.library}
+              onChange={(library) => applyFilters({ library })}
+            />
             <MoreFilters
               filters={filters}
               genres={state.facets.genres}
@@ -433,12 +459,6 @@ export function Television({
               />
               {(state.facets.unavailable || filters.available) && (
                 <FilterToggle
-            <LibraryFilter
-              api={api}
-              kinds={seriesKinds}
-              value={filters.library}
-              onChange={(library) => applyFilters({ library })}
-            />
                   label="On disk"
                   pressed={filters.available}
                   onChange={(available) => applyFilters({ available })}
