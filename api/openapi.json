@@ -15156,7 +15156,7 @@
               "provider": {
                 "type": "string",
                 "enum": [
-                  "open_library"
+                  "openlibrary"
                 ]
               }
             }

@@ -28,6 +28,7 @@ pub enum Diagnostic {
     Omdb,
     Musicbrainz,
     Anilist,
+    #[serde(rename = "openlibrary")]
     OpenLibrary,
     Newznab {
         capabilities: indexer::models::IndexerCapabilities,
@@ -92,17 +93,21 @@ pub(crate) async fn inspect(state: &AppState, integration: &Integration) -> ApiR
         })
     } else {
         crate::metadata::transport::health(state, integration).await?;
-        match integration.kind.as_str() {
-            "tmdb" => Ok(Diagnostic::Tmdb),
-            "omdb" => Ok(Diagnostic::Omdb),
-            "musicbrainz" => Ok(Diagnostic::Musicbrainz),
-            "anilist" => Ok(Diagnostic::Anilist),
-            "openlibrary" => Ok(Diagnostic::OpenLibrary),
-            _ => Err(ApiError(
-                StatusCode::BAD_REQUEST,
-                "provider_health_unsupported",
-            )),
-        }
+        metadata(&integration.kind).ok_or(ApiError(
+            StatusCode::BAD_REQUEST,
+            "provider_health_unsupported",
+        ))
+    }
+}
+
+fn metadata(kind: &str) -> Option<Diagnostic> {
+    match kind {
+        "tmdb" => Some(Diagnostic::Tmdb),
+        "omdb" => Some(Diagnostic::Omdb),
+        "musicbrainz" => Some(Diagnostic::Musicbrainz),
+        "anilist" => Some(Diagnostic::Anilist),
+        "openlibrary" => Some(Diagnostic::OpenLibrary),
+        _ => None,
     }
 }
 
@@ -137,4 +142,18 @@ pub async fn start(
     Path(id): Path<Uuid>,
 ) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
     enqueue(&state, &headers, id, "test").await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_diagnostics_name_their_integration_kind() {
+        for kind in ["tmdb", "omdb", "musicbrainz", "anilist", "openlibrary"] {
+            let diagnostic = serde_json::to_value(metadata(kind).unwrap()).unwrap();
+            assert_eq!(diagnostic["provider"], kind);
+        }
+        assert!(metadata("newznab").is_none());
+    }
 }

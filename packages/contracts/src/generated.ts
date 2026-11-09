@@ -3465,7 +3465,7 @@ export interface components {
           provider: "anilist";
         }
       | {
-          provider: "open_library";
+          provider: "openlibrary";
         }
       | {
           capabilities: components["schemas"]["IndexerCapabilities"];
