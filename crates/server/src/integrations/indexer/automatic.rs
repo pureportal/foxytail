@@ -22,21 +22,26 @@ use uuid::Uuid;
 
 pub(crate) const RELEASES_CONSIDERED: i64 = 500;
 
+pub(crate) enum Outcome {
+    Settled(Option<&'static str>),
+    Unmatched(Option<&'static str>),
+}
+
 pub(crate) async fn queue(
     state: &AppState,
     request: Uuid,
     generation: Uuid,
     result: &ReleaseSearchResult,
-) -> ApiResult<Option<&'static str>> {
+) -> ApiResult<Outcome> {
     if requests::coverage::refresh(state, request).await? {
-        return Ok(None);
+        return Ok(Outcome::Settled(None));
     }
     let mut tx = state.db.begin().await?;
     let source = snapshot::read(&mut tx, request).await?;
-    let owner:Option<(Uuid,Uuid,Uuid,Option<Uuid>,String,serde_json::Value)>=sqlx::query_as("SELECT m.profile_id,m.automatic_downloader_id,m.automatic_library_id,m.automatic_folder_id,m.automatic_category,m.policy FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND m.automatic_downloader_id IS NOT NULL AND a.adult AND a.admin FOR SHARE OF m,p,a")
+    let owner:Option<(Uuid,Uuid,Uuid,Option<Uuid>,String,serde_json::Value)>=sqlx::query_as("SELECT m.profile_id,m.automatic_downloader_id,m.automatic_library_id,m.automatic_folder_id,m.automatic_category,m.policy FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND m.automatic_downloader_id IS NOT NULL AND a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id) FOR SHARE OF m,p,a")
         .bind(request).bind(generation).fetch_optional(&mut *tx).await?;
     let Some((profile, downloader_id, library, folder, category, policy)) = owner else {
-        return Ok(None);
+        return Ok(Outcome::Unmatched(None));
     };
     let policy: super::models::ReleasePolicy = serde_json::from_value(policy)
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_release_policy"))?;
@@ -46,11 +51,11 @@ pub(crate) async fn queue(
         folder_id: folder,
         category,
     };
-    authority::configuration(&mut tx, &target, &source.kind).await?;
+    authority::configuration(&mut tx, &target, &source.kind, source.protected, profile).await?;
     let active:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM automatic_acquisitions WHERE request_id=$1 AND state IN ('queued','staged')) OR EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))")
         .bind(request).fetch_one(&mut *tx).await?;
     if active {
-        return Ok(Some("request_acquisition_active"));
+        return Ok(Outcome::Settled(Some("request_acquisition_active")));
     }
     let television = matches!(source.kind.as_str(), "series" | "anime");
     let expected = if television {
@@ -59,7 +64,7 @@ pub(crate) async fn queue(
         Vec::new()
     };
     if television && expected.is_empty() {
-        return Ok(Some("import_scope_unresolved"));
+        return Ok(Outcome::Settled(Some("import_scope_unresolved")));
     }
     let missing = expected
         .iter()
@@ -69,10 +74,10 @@ pub(crate) async fn queue(
     if television && expected.iter().all(|episode| episode.available) {
         requests::record_change(&mut tx, request, "available", Some("episodes_available")).await?;
         tx.commit().await?;
-        return Ok(None);
+        return Ok(Outcome::Settled(None));
     }
     if television && missing.is_empty() {
-        return Ok(None);
+        return Ok(Outcome::Settled(None));
     }
     let now = sqlx::query_scalar("SELECT clock_timestamp()")
         .fetch_one(&mut *tx)
@@ -94,8 +99,11 @@ pub(crate) async fn queue(
     .await?;
     let choice = decision::choose(&ranked, television, &missing, &attempted, now, complete);
     let candidate = match choice {
-        decision::Decision::Wait => return Ok(None),
-        decision::Decision::Review(reason) => return Ok(Some(reason)),
+        decision::Decision::Wait => return Ok(Outcome::Unmatched(None)),
+        decision::Decision::Review(reason @ "automatic_release_already_submitted") => {
+            return Ok(Outcome::Unmatched(Some(reason)));
+        }
+        decision::Decision::Review(reason) => return Ok(Outcome::Settled(Some(reason))),
         decision::Decision::Select(candidate) => candidate,
     };
     let best_score = ranked
@@ -104,7 +112,7 @@ pub(crate) async fn queue(
         .find(|entry| entry.id == candidate)
         .map_or(0, |entry| entry.assessment.score);
     if let Some(reason) = decision::hold(&policy, best_score, oldest_publication, now) {
-        return Ok(Some(reason));
+        return Ok(Outcome::Settled(Some(reason)));
     }
     let selected = super::selection::authorize(&mut tx, request, candidate).await?;
     let policy_matches:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM release_searches s JOIN request_search_monitors m ON m.request_id=s.request_id WHERE s.id=$1 AND m.generation=$2 AND m.indexer_id=s.indexer_id AND s.policy=m.policy)").bind(result.id).bind(generation).fetch_one(&mut *tx).await?;
@@ -124,7 +132,7 @@ pub(crate) async fn queue(
     )
     .await?;
     tx.commit().await?;
-    Ok(None)
+    Ok(Outcome::Settled(None))
 }
 
 #[utoipa::path(delete,path="/api/v1/requests/{id}/automatic-acquisition",operation_id="request_automatic_acquisition_disable",tag="acquisition",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
@@ -136,15 +144,16 @@ pub async fn disable(
     let identity = crate::auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let mut tx = state.db.begin().await?;
-    let old: Option<String> =
-        sqlx::query_scalar("SELECT status FROM requests WHERE id=$1 AND NOT protected FOR UPDATE")
+    let (old, protected, owner): (String, bool, Uuid) =
+        sqlx::query_as("SELECT status,protected,profile_id FROM requests WHERE id=$1 FOR UPDATE")
             .bind(id)
             .fetch_optional(&mut *tx)
-            .await?;
-    let old = old.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    crate::auth::session_identity(&mut tx, identity.session_id, identity.profile_id)
-        .await?
-        .require_admin()?;
+            .await?
+            .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
+    let identity =
+        crate::auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
+    identity.require_admin()?;
+    identity.require_private_access(protected, owner)?;
     sqlx::query("UPDATE request_search_monitors SET automatic_downloader_id=NULL,automatic_library_id=NULL,automatic_folder_id=NULL,automatic_category=NULL,active_search_id=NULL,generation=$2,updated_at=now() WHERE request_id=$1").bind(id).bind(Uuid::new_v4()).execute(&mut *tx).await?;
     let cancelled = cancel_pending(&mut tx, id, "automatic_acquisition_disabled").await?;
     if old == "selected" && cancelled {

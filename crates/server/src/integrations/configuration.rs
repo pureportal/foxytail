@@ -21,7 +21,7 @@ pub async fn list(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind IN ('foxytail','sabnzbd') AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'foxytail' THEN 0 WHEN 'sabnzbd' THEN 1 WHEN 'newznab' THEN 2 ELSE 3 END,name").fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind IN ('foxytail','sabnzbd') AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'foxytail' THEN 0 WHEN 'sabnzbd' THEN 1 WHEN 'newznab' THEN 2 ELSE 3 END,priority,name").fetch_all(&state.db).await?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -73,7 +73,7 @@ pub async fn create(
         crate::catalog::roots::lock(&state, &mut tx).await?;
         crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
     }
-    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,$3,$4,$5,$6)").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options,priority) SELECT $1,$2,$3,$4,$5,$6,CASE WHEN $2='newznab' THEN COALESCE(max(priority),0)+1 END FROM integrations WHERE kind='newznab'").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
     if crate::integrations::is_downloader(&input.kind) {
         reconcile(&mut tx, id).await?;
     }
@@ -323,6 +323,10 @@ pub async fn delete(
             .await?;
     removable.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     sqlx::query("DELETE FROM provider_operations WHERE integration_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE request_search_monitors SET indexer_id=NULL,season_cursor=NULL,active_search_id=NULL WHERE indexer_id=$1")
         .bind(id)
         .execute(&mut *tx)
         .await?;

@@ -1,4 +1,10 @@
-use super::{ReleaseSearchInput, models::ReleasePolicy, search};
+use super::{
+    ReleaseSearchInput,
+    automatic::Outcome,
+    models::ReleasePolicy,
+    priority::{self, Ranked},
+    search,
+};
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
@@ -20,12 +26,11 @@ use uuid::Uuid;
 #[serde(deny_unknown_fields)]
 pub struct SearchMonitorInput {
     pub generation: Option<Uuid>,
-    pub indexer_id: Uuid,
     pub policy: ReleasePolicy,
     pub enabled: bool,
     pub interval_seconds: u32,
     pub next_search_at: Option<DateTime<Utc>>,
-    pub automatic: Option<super::SelectRelease>,
+    pub automatic: Option<super::ReleaseTarget>,
     #[serde(default)]
     pub decision_profile_id: Option<Uuid>,
 }
@@ -34,7 +39,6 @@ pub struct SearchMonitorInput {
 pub struct SearchMonitor {
     pub generation: Uuid,
     pub request_id: Uuid,
-    pub indexer_id: Uuid,
     pub policy: ReleasePolicy,
     pub enabled: bool,
     pub interval_seconds: i32,
@@ -47,7 +51,7 @@ pub struct SearchMonitor {
 }
 
 async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option<SearchMonitor>> {
-    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'indexer_id',indexer_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',CASE WHEN automatic_downloader_id IS NOT NULL THEN jsonb_build_object('downloader_id',automatic_downloader_id,'library_id',automatic_library_id,'folder_id',automatic_folder_id,'category',automatic_category) END,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
+    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',CASE WHEN automatic_downloader_id IS NOT NULL THEN jsonb_build_object('downloader_id',automatic_downloader_id,'library_id',automatic_library_id,'folder_id',automatic_folder_id,'category',automatic_category) END,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
     crate::api::response::<Option<SearchMonitor>>(json!(value)).map(|Json(value)| value)
 }
 
@@ -57,16 +61,14 @@ pub async fn inspect(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Option<SearchMonitor>>> {
-    auth::authenticate(&state, &headers)
-        .await?
-        .require_admin()?;
-    let visible: bool = sqlx::query_scalar("SELECT NOT protected FROM requests WHERE id=$1")
-        .bind(id)
-        .fetch_one(&state.db)
-        .await?;
-    if !visible {
-        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-    }
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_admin()?;
+    let (protected, owner): (bool, Uuid) =
+        sqlx::query_as("SELECT protected,profile_id FROM requests WHERE id=$1")
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?;
+    identity.require_private_access(protected, owner)?;
     Ok(Json(read(&mut *state.db.acquire().await?, id).await?))
 }
 
@@ -83,25 +85,13 @@ pub async fn update(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_search_monitor"));
     }
     let language_override = input.decision_profile_id.and(input.policy.language.clone());
-    let indexer = if input.enabled {
-        get(&state, input.indexer_id).await?
-    } else {
-        sqlx::query_as(
-            "SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1",
-        )
-        .bind(input.indexer_id)
-        .fetch_one(&state.db)
-        .await?
-    };
-    if indexer.kind != "newznab" {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "indexer_required"));
-    }
     let mut tx = state.db.begin().await?;
-    let (status, protected, kind): (String, bool, String) =
-        sqlx::query_as("SELECT status,protected,kind FROM requests WHERE id=$1 FOR UPDATE")
-            .bind(id)
-            .fetch_one(&mut *tx)
-            .await?;
+    let (status, protected, owner, kind): (String, bool, Uuid, String) = sqlx::query_as(
+        "SELECT status,protected,profile_id,kind FROM requests WHERE id=$1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
     let identity =
         auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
     identity.require_admin()?;
@@ -121,11 +111,12 @@ pub async fn update(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_search_monitor"));
     }
     let next = input.next_search_at.unwrap_or(database_time);
-    if protected {
-        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-    }
+    identity.require_private_access(protected, owner)?;
     if input.enabled && status != "monitoring" {
         return Err(ApiError(StatusCode::CONFLICT, "request_not_ready"));
+    }
+    if input.enabled && priority::current(&priority::ordered(&mut tx).await?, None).is_none() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "indexer_required"));
     }
     let existing: Option<Uuid> = sqlx::query_scalar(
         "SELECT generation FROM request_search_monitors WHERE request_id=$1 FOR UPDATE",
@@ -136,11 +127,22 @@ pub async fn update(
     if existing != input.generation {
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
-    if let Some(target) = &input.automatic {
-        crate::integrations::submissions::validate_category(&target.category)?;
-        if input.enabled {
-            super::automatic::authority::configuration(&mut tx, target, &kind).await?;
+    let automatic = match input.automatic {
+        Some(target) if input.enabled || target.library_id.is_some() => {
+            crate::integrations::submissions::validate_category(&target.category)?;
+            Some(target.resolve(&mut tx, identity.profile_id, id).await?)
         }
+        _ => None,
+    };
+    if let Some(target) = automatic.as_ref().filter(|_| input.enabled) {
+        super::automatic::authority::configuration(
+            &mut tx,
+            target,
+            &kind,
+            protected,
+            identity.profile_id,
+        )
+        .await?;
     }
     let policy = match input.decision_profile_id {
         Some(profile) => {
@@ -148,15 +150,15 @@ pub async fn update(
                 &mut tx,
                 profile,
                 language_override.as_deref(),
-                input.automatic.as_ref().map(|target| target.library_id),
+                automatic.as_ref().map(|target| target.library_id),
             )
             .await?
         }
         None => input.policy,
     };
-    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,indexer_id,policy,enabled,interval_seconds,next_search_at,automatic_downloader_id,automatic_library_id,automatic_category,decision_profile_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=excluded.indexer_id,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_downloader_id=excluded.automatic_downloader_id,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,automatic_category=excluded.automatic_category,decision_profile_id=excluded.decision_profile_id,language_override=excluded.language_override,season_cursor=NULL,last_error=NULL,active_search_id=NULL,updated_at=now()")
-        .bind(id).bind(Uuid::new_v4()).bind(identity.profile_id).bind(indexer.id).bind(json!(policy)).bind(input.enabled).bind(input.interval_seconds as i32).bind(next)
-        .bind(input.automatic.as_ref().map(|target|target.downloader_id)).bind(input.automatic.as_ref().map(|target|target.library_id)).bind(input.automatic.as_ref().map(|target|target.category.as_str())).bind(input.decision_profile_id).bind(&language_override).bind(input.automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_downloader_id,automatic_library_id,automatic_category,decision_profile_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_downloader_id=excluded.automatic_downloader_id,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,automatic_category=excluded.automatic_category,decision_profile_id=excluded.decision_profile_id,language_override=excluded.language_override,season_cursor=NULL,last_error=NULL,active_search_id=NULL,updated_at=now()")
+        .bind(id).bind(Uuid::new_v4()).bind(identity.profile_id).bind(json!(policy)).bind(input.enabled).bind(input.interval_seconds as i32).bind(next)
+        .bind(automatic.as_ref().map(|target|target.downloader_id)).bind(automatic.as_ref().map(|target|target.library_id)).bind(automatic.as_ref().map(|target|target.category.as_str())).bind(input.decision_profile_id).bind(&language_override).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *tx).await?;
     let cancelled =
         super::automatic::cancel_pending(&mut tx, id, "automatic_acquisition_reconfigured").await?;
     if status == "selected" && cancelled {
@@ -190,29 +192,36 @@ pub async fn update(
 #[derive(sqlx::FromRow)]
 struct Pending {
     generation: Uuid,
-    indexer_id: Uuid,
+    indexer_id: Option<Uuid>,
     policy: Value,
     interval_seconds: i32,
     next_search_at: DateTime<Utc>,
-    indexer_enabled: bool,
     authorized: bool,
     database_time: DateTime<Utc>,
     active_search_id: Option<Uuid>,
     season_cursor: Option<i32>,
     scope: Value,
     kind: String,
+    protected: bool,
 }
 
-const NEXT_SEASON_DELAY: Duration = Duration::from_secs(5);
+const NEXT_STEP_DELAY: Duration = Duration::from_secs(5);
+
+struct Step {
+    indexer: Uuid,
+    season: Option<i32>,
+}
 
 async fn next_season_focus(
     state: &AppState,
     request: Uuid,
     pending: &Pending,
+    step: &Step,
     outcome: Option<&'static str>,
 ) -> ApiResult<Option<i32>> {
-    let whole_series =
-        matches!(pending.kind.as_str(), "series" | "anime") && pending.scope["type"] == "title";
+    let whole_series = !pending.protected
+        && matches!(pending.kind.as_str(), "series" | "anime")
+        && pending.scope["type"] == "title";
     let continues = matches!(outcome, None | Some("automatic_identity_review"));
     if !whole_series || !continues {
         return Ok(None);
@@ -233,7 +242,7 @@ async fn next_season_focus(
         .collect();
     seasons.dedup();
     drop(connection);
-    let indexer = get(state, pending.indexer_id).await?;
+    let indexer = get(state, step.indexer).await?;
     let searchable = super::inspect_capabilities(state, &indexer, false)
         .await?
         .searches
@@ -250,13 +259,39 @@ async fn next_season_focus(
         .then(|| {
             seasons
                 .into_iter()
-                .find(|season| pending.season_cursor.is_none_or(|cursor| *season > cursor))
+                .find(|season| step.season.is_none_or(|cursor| *season > cursor))
         })
         .flatten())
 }
 
+fn request_level(error: &str) -> bool {
+    matches!(
+        error,
+        "request_not_ready"
+            | "request_changed"
+            | "unavailable"
+            | "invalid_query"
+            | "invalid_release_policy"
+            | "unsupported_request_kind"
+    )
+}
+
+async fn end_cycle(
+    state: &AppState,
+    request: Uuid,
+    monitor: &Pending,
+    order: &[Ranked],
+) -> anyhow::Result<Option<Duration>> {
+    let error = priority::current(order, None)
+        .is_none()
+        .then_some("indexer_disabled");
+    let updated=sqlx::query("UPDATE request_search_monitors SET indexer_id=NULL,season_cursor=NULL,active_search_id=NULL,last_error=COALESCE($3,last_error),next_search_at=now()+make_interval(secs=>$4),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
+        .bind(request).bind(monitor.generation).bind(error).bind(f64::from(monitor.interval_seconds)).execute(&state.db).await?.rows_affected();
+    Ok((updated == 1).then(|| Duration::from_secs(monitor.interval_seconds as u64)))
+}
+
 pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Option<Duration>> {
-    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,i.enabled indexer_enabled,(a.adult AND a.admin) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN integrations i ON i.id=m.indexer_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring' AND NOT r.protected").bind(request_id).fetch_optional(&state.db).await?;
+    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,r.protected,(a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id)) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(request_id).fetch_optional(&state.db).await?;
     let Some(monitor) = monitor else {
         return Ok(None);
     };
@@ -280,11 +315,18 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
                 .max(Duration::from_secs(1)),
         ));
     }
-    if !monitor.indexer_enabled {
-        sqlx::query("UPDATE request_search_monitors SET last_error='indexer_disabled',next_search_at=now()+make_interval(secs=>$3) WHERE request_id=$1 AND generation=$2").bind(request_id).bind(monitor.generation).bind(monitor.interval_seconds as f64).execute(&state.db).await?;
-        return Ok(Some(Duration::from_secs(monitor.interval_seconds as u64)));
-    }
-    let result = if let Some(search_id) = monitor.active_search_id {
+    let order = priority::ordered(&mut *state.db.acquire().await?)
+        .await
+        .map_err(|error| anyhow::anyhow!(error.1))?;
+    let Some(indexer) = priority::current(&order, monitor.indexer_id) else {
+        return end_cycle(state, request_id, &monitor, &order).await;
+    };
+    let resuming = monitor.indexer_id == Some(indexer);
+    let step = Step {
+        indexer,
+        season: monitor.season_cursor.filter(|_| resuming),
+    };
+    let result = if let Some(search_id) = monitor.active_search_id.filter(|_| resuming) {
         search::resume(state, monitor.generation, request_id, search_id).await
     } else {
         search::perform(
@@ -292,10 +334,10 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
             monitor.generation,
             request_id,
             ReleaseSearchInput {
-                indexer_id: monitor.indexer_id,
+                indexer_id: step.indexer,
                 policy: serde_json::from_value(monitor.policy.clone())?,
             },
-            monitor.season_cursor.map(|season| season as u32),
+            step.season.map(|season| season as u32),
         )
         .await
     };
@@ -319,7 +361,7 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
         .err()
         .is_some_and(|error| error.1 == "unavailable")
     {
-        let authorized:Option<bool>=sqlx::query_scalar("SELECT a.adult AND a.admin FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled").bind(request_id).bind(monitor.generation).fetch_optional(&state.db).await?;
+        let authorized:Option<bool>=sqlx::query_scalar("SELECT a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id) FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled").bind(request_id).bind(monitor.generation).fetch_optional(&state.db).await?;
         if authorized == Some(false) {
             pause_unauthorized(state, request_id, monitor.generation)
                 .await
@@ -327,55 +369,55 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
             return Ok(None);
         }
     }
-    let paused: bool = sqlx::query_scalar("SELECT status IN ('selected','submitted','downloading','validating','importing','available') AND NOT protected FROM requests WHERE id=$1")
+    let paused: bool = sqlx::query_scalar("SELECT status IN ('selected','submitted','downloading','validating','importing','available') FROM requests WHERE id=$1")
         .bind(request_id).fetch_optional(&state.db).await?.unwrap_or(false);
     if paused {
         return Ok(None);
     }
-    let permanent = result.as_ref().err().is_some_and(|error| {
-        matches!(
-            error.1,
-            "request_not_ready"
-                | "request_changed"
-                | "unavailable"
-                | "indexer_search_unsupported"
-                | "indexer_category_unsupported"
-                | "invalid_query"
-                | "invalid_release_policy"
-        )
-    });
-    let failed = result.is_err();
-    let error = match result {
-        Ok(reason) => reason,
-        Err(error) => Some(error.1),
+    let (reason, unmatched) = match &result {
+        Ok(Outcome::Settled(reason)) => (*reason, false),
+        Ok(Outcome::Unmatched(reason)) => (*reason, true),
+        Err(error) => (Some(error.1), !request_level(error.1)),
     };
-    let enabled = !permanent;
-    let next_season = if failed {
+    if result.is_err() && !unmatched {
+        sqlx::query("UPDATE request_search_monitors SET enabled=false,last_search_at=now(),last_error=$3,updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
+            .bind(request_id).bind(monitor.generation).bind(reason).execute(&state.db).await?;
+        return Ok(None);
+    }
+    let next_season = if result.is_err() {
         None
     } else {
-        next_season_focus(state, request_id, &monitor, error)
+        next_season_focus(state, request_id, &monitor, &step, reason)
             .await
             .map_err(|error| anyhow::anyhow!(error.1))?
     };
-    let delay = if next_season.is_some() {
-        NEXT_SEASON_DELAY
-    } else {
-        Duration::from_secs(monitor.interval_seconds as u64)
+    let fallback = unmatched
+        .then(|| priority::after(&order, step.indexer))
+        .flatten();
+    let (cursor, season, delay) = match (next_season, fallback) {
+        (Some(season), _) => (Some(step.indexer), Some(season), NEXT_STEP_DELAY),
+        (None, Some(next)) => (Some(next), None, NEXT_STEP_DELAY),
+        (None, None) => (
+            None,
+            None,
+            Duration::from_secs(monitor.interval_seconds as u64),
+        ),
     };
-    let updated = sqlx::query("UPDATE request_search_monitors SET enabled=$3,last_search_at=now(),last_error=$4,next_search_at=now()+make_interval(secs=>$5),season_cursor=$6,updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
-        .bind(request_id).bind(monitor.generation).bind(enabled).bind(error).bind(delay.as_secs_f64()).bind(next_season).execute(&state.db).await?.rows_affected();
-    Ok((enabled && updated == 1).then_some(delay))
+    let updated = sqlx::query("UPDATE request_search_monitors SET indexer_id=$3,season_cursor=$4,last_search_at=now(),last_error=$5,next_search_at=now()+make_interval(secs=>$6),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
+        .bind(request_id).bind(monitor.generation).bind(cursor).bind(season).bind(reason).bind(delay.as_secs_f64()).execute(&state.db).await?.rows_affected();
+    Ok((updated == 1).then_some(delay))
 }
 
 pub(crate) async fn search_now(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),active_search_id=NULL WHERE request_id=$1 AND enabled")
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),active_search_id=NULL,indexer_id=NULL,season_cursor=NULL WHERE request_id=$1 AND enabled")
         .bind(request)
         .execute(connection)
-        .await?;
-    Ok(())
+        .await?
+        .rows_affected()
+        > 0)
 }
 
 async fn pause_unauthorized(state: &AppState, request: Uuid, generation: Uuid) -> ApiResult<()> {

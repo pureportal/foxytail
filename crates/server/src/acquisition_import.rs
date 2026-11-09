@@ -570,21 +570,17 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         }),
     )
     .await?;
-    if missing {
-        let monitored = sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),active_search_id=NULL WHERE request_id=$1 AND enabled")
-            .bind(acquisition.request_id)
-            .execute(&mut *tx)
+    if missing
+        && crate::integrations::indexer::monitor::search_now(&mut tx, acquisition.request_id)
             .await?
-            .rows_affected();
-        if monitored > 0 {
-            jobs::enqueue_in(
-                &mut tx,
-                "release_search",
-                json!({"request_id":acquisition.request_id}),
-                format!("release_search:{}", acquisition.request_id),
-            )
-            .await?;
-        }
+    {
+        jobs::enqueue_in(
+            &mut tx,
+            "release_search",
+            json!({"request_id":acquisition.request_id}),
+            format!("release_search:{}", acquisition.request_id),
+        )
+        .await?;
     }
     tx.commit().await?;
     if verified_release.is_some() && !keep_source {

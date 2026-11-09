@@ -5,6 +5,7 @@ pub(crate) mod maintenance;
 pub mod models;
 pub mod monitor;
 mod policy;
+pub mod priority;
 mod quality;
 pub(crate) mod release_name;
 mod request_identity;

@@ -56,8 +56,8 @@ async fn indexer(
                 let total=if mode=="changing-total"&&offset>0 {6}else{5};
                 let rows=(offset..(offset+2).min(total)).map(|position|{
                     let id=if position==4 {"one".to_owned()}else if mode=="overlap"&&position==2 {"page-0".to_owned()}else if mode=="repeated-page"&&offset>0 {format!("page-{}",position-offset)}else {format!("page-{position}")};
-                    let preferred=if position==4 || mode=="late-tie"&&position==3 {"<n:attr name='team' value='TEAM'/>"}else{""};
-                    format!("<item><title>Automatic.Movie.1080p-TEAM</title><guid>{id}</guid><n:attr name='size' value='1024'/><n:attr name='category' value='2000'/><n:attr name='imdbid' value='tt0012345'/>{preferred}</item>")
+                    let group=if position==4 || mode=="late-tie"&&position==3 {"TEAM"}else{"OTHER"};
+                    format!("<item><title>Automatic.Movie.1080p-{group}</title><guid>{id}</guid><n:attr name='size' value='1024'/><n:attr name='category' value='2000'/><n:attr name='imdbid' value='tt0012345'/><n:attr name='team' value='{group}'/></item>")
                 }).collect::<String>();
                 return ([(header::CONTENT_TYPE,"application/xml")],format!("<rss xmlns:n='http://www.newznab.com/DTD/2010/feeds/attributes/'><channel><n:response offset='{offset}' total='{total}'/>{rows}</channel></rss>")).into_response();
             }
@@ -157,7 +157,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
     let outcome=std::panic::AssertUnwindSafe(async {
         let client=Client::builder().timeout(Duration::from_secs(15)).build().unwrap();
         let call=|method,path:String,body:Value|client.request(method,format!("{origin}/api/v1{path}")).bearer_auth(&token).json(&body).send();
-        let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","base_url":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().json().await.unwrap();let indexer=created["id"].as_str().unwrap();
+        assert_eq!(call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","base_url":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(),200);
         let incoming=directory.path().join("incoming");let root=directory.path().join("movies");tokio::fs::create_dir_all(&incoming).await.unwrap();tokio::fs::create_dir_all(&root).await.unwrap();
         let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"sabnzbd","name":"Automatic downloader","base_url":format!("{provider_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();let downloader=created["id"].as_str().unwrap();
         let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic movies","managed":true,"folders":[{"kind":"movie","path":root}]})).await.unwrap().json().await.unwrap();
@@ -184,7 +184,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             if television {sqlx::query("INSERT INTO request_episodes(request_id,season,episode,air_date) VALUES($1,1,2,CURRENT_DATE+1)").bind(request).execute(&state.db).await.unwrap();}
             let destination=if television{&series_library}else{&library};
             let path=format!("/requests/{request}/search-monitor");
-            let input=json!({"generation":null,"indexer_id":indexer,"policy":{"format":"video1080p","preferred_groups":["TEAM"]},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":destination["id"],"category":"movies"}});
+            let input=json!({"generation":null,"policy":{"format":"video1080p","preferred_groups":["TEAM"]},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":destination["id"],"category":"movies"}});
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),200,"{mode}: {}",response.text().await.unwrap());
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),409,"stale overwrite: {mode}");
             let original_generation:Uuid=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();

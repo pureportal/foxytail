@@ -79,7 +79,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
         let downloader = Uuid::new_v4();
         let library = Uuid::new_v4();
         let secret = security::encrypt("fixture-key", &state.config.master_key).unwrap();
-        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'newznab','Indexer','https://indexer.invalid',$3),($2,'sabnzbd','Downloader',$4,$3)")
+        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,priority) VALUES($1,'newznab','Indexer','https://indexer.invalid',$3,1),($2,'sabnzbd','Downloader',$4,$3,NULL)")
             .bind(indexer).bind(downloader).bind(&secret).bind(&base_url).execute(&state.db).await.unwrap();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
             .bind(library).bind(directory.path().join("movies").to_string_lossy().to_string()).execute(&state.db).await.unwrap();

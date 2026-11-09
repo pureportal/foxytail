@@ -293,6 +293,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/integrations/{id}/native-settings",get(integrations::native::settings).put(integrations::native::update))
         .route("/api/v1/integrations/{id}/submission-key",get(integrations::native::submission_key))
         .route("/api/v1/integrations/{id}/action",post(integrations::downloads::action))
+        .route("/api/v1/indexer-priority",put(integrations::indexer::priority::update))
         .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
         .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
         .route("/api/v1/decision-profiles",get(decisions::list).post(decisions::create))

@@ -179,7 +179,7 @@ where
     let url = format!("http://{}", listener.local_addr().unwrap());
     let provider_task = tokio::spawn(axum::serve(listener, service).into_future());
     let indexer = Uuid::new_v4();
-    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'newznab','Paged indexer',$2,$3)").bind(indexer).bind(url).bind(media_server::security::encrypt("pagination-secret",&state.config.master_key).unwrap()).execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,priority) VALUES($1,'newznab','Paged indexer',$2,$3,1)").bind(indexer).bind(url).bind(media_server::security::encrypt("pagination-secret",&state.config.master_key).unwrap()).execute(&state.db).await.unwrap();
     let request = Uuid::new_v4();
     sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Paged album','monitoring')").bind(request).bind(profile).execute(&state.db).await.unwrap();
     let fixture = Fixture {

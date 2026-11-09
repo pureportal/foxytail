@@ -55,8 +55,8 @@ pub(super) async fn perform(
     let profile = monitor_profile(&mut tx, id, generation).await?;
     integration.verify_configuration(&mut tx).await?;
     let result = publish(&mut tx, profile, prepared).await?;
-    sqlx::query("UPDATE request_search_monitors SET active_search_id=$3 WHERE request_id=$1 AND generation=$2 AND enabled")
-        .bind(id).bind(generation).bind(result.id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE request_search_monitors SET active_search_id=$3,indexer_id=$4,season_cursor=$5 WHERE request_id=$1 AND generation=$2 AND enabled")
+        .bind(id).bind(generation).bind(result.id).bind(integration.id).bind(season_focus.map(|season| season as i32)).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(result)
 }

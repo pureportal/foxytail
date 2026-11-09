@@ -122,7 +122,7 @@ async fn refresh_monitors(connection: &mut sqlx::PgConnection, profile: Uuid) ->
     for (request, language, library, status) in monitors {
         let policy =
             effective_for_monitor(connection, profile, language.as_deref(), library).await?;
-        sqlx::query("UPDATE request_search_monitors SET policy=$2,generation=$3,next_search_at=clock_timestamp(),season_cursor=NULL,active_search_id=NULL,last_error=NULL,updated_at=now() WHERE request_id=$1")
+        sqlx::query("UPDATE request_search_monitors SET policy=$2,generation=$3,next_search_at=clock_timestamp(),indexer_id=NULL,season_cursor=NULL,active_search_id=NULL,last_error=NULL,updated_at=now() WHERE request_id=$1")
             .bind(request)
             .bind(json!(policy))
             .bind(Uuid::new_v4())

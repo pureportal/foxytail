@@ -27,7 +27,7 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
     run_case(|fixture|async move {
         let request=fixture.request(false).await;
         let indexer=Uuid::new_v4();
-        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'newznab','Schedule fixture','https://indexer.invalid',$2)")
+        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,priority) VALUES($1,'newznab','Schedule fixture','https://indexer.invalid',$2,1)")
             .bind(indexer).bind(security::encrypt("schedule-key",&fixture.state.config.master_key).unwrap()).execute(&fixture.state.db).await.unwrap();
         sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,indexer_id,policy,enabled,interval_seconds,next_search_at) VALUES($1,$2,$3,$4,'{}',true,3600,now()+interval '1 hour')")
             .bind(request).bind(Uuid::new_v4()).bind(fixture.identity.profile_id).bind(indexer).execute(&fixture.state.db).await.unwrap();

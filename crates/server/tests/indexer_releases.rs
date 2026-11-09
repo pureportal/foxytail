@@ -201,7 +201,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let candidates = search["candidates"].as_array().unwrap(); assert_eq!(candidates.len(),3); assert_eq!(search["total"],3); assert_eq!(candidates[0]["release"]["title"], "Test.Album.FLAC-TEAM"); assert_eq!(candidates[0]["assessment"]["score"],180); assert_eq!(candidates[0]["assessment"]["eligible"],true); assert!(!search.to_string().contains("must-not-follow")); assert!(!search.to_string().contains("secret"));
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let monitor_path = format!("/requests/{request}/search-monitor");
-        let monitor_body = json!({"indexer_id":indexer,"policy":body["policy"],"enabled":true,"interval_seconds":300,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)});
+        let monitor_body = json!({"policy":body["policy"],"enabled":true,"interval_seconds":300,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)});
         assert_eq!(call(Method::PUT,monitor_path.clone(),monitor_body.clone()).await.unwrap().status(),200);
         assert!(!job_dispatch::run_next(&state).await.unwrap());
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='release_search'").execute(&state.db).await.unwrap();
@@ -256,14 +256,14 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         assert_eq!(stopped["state"],"cancelled"); assert!(stopped["result"].is_null());
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(raced.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0);
         let monitored: Value=call(Method::POST,"/requests".into(),json!({"kind":"music","title":"Test Album"})).await.unwrap().json().await.unwrap();let monitored=monitored["id"].as_str().unwrap();
-        let monitored_path=format!("/requests/{monitored}/search-monitor");let policy=json!({"indexer_id":indexer,"policy":{"format":"flac"},"enabled":true,"interval_seconds":300});
+        let monitored_path=format!("/requests/{monitored}/search-monitor");let policy=json!({"policy":{"format":"flac"},"enabled":true,"interval_seconds":300});
         assert_eq!(call(Method::PUT,monitored_path.clone(),policy.clone()).await.unwrap().status(),200);
         let due:bool=sqlx::query_scalar("SELECT available_at<=clock_timestamp() FROM jobs WHERE idempotency_key=$1").bind(format!("release_search:{monitored}")).fetch_one(&state.db).await.unwrap();
         assert!(due,"An immediate schedule must use the database clock");
         let worker_state=state.clone();let worker=tokio::spawn(async move {job_dispatch::run_next(&worker_state).await.unwrap()});
         tokio::time::timeout(std::time::Duration::from_secs(15),fixture.started.notified()).await.unwrap();
         let revision:Uuid=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(monitored.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
-        assert_eq!(call(Method::PUT,monitored_path.clone(),json!({"generation":revision,"indexer_id":indexer,"policy":{"format":"mp3"},"enabled":true,"interval_seconds":600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)})).await.unwrap().status(),200);
+        assert_eq!(call(Method::PUT,monitored_path.clone(),json!({"generation":revision,"policy":{"format":"mp3"},"enabled":true,"interval_seconds":600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)})).await.unwrap().status(),200);
         fixture.resume.notify_one(); assert!(worker.await.unwrap());
         let changed:Value=call(Method::GET,monitored_path,Value::Null).await.unwrap().json().await.unwrap();assert_eq!(changed["policy"]["format"],"mp3");assert_eq!(changed["interval_seconds"],600);assert!(changed["last_search_at"].is_null());assert!(changed["last_error"].is_null());
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(monitored.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0);

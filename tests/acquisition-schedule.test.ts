@@ -15,7 +15,6 @@ function saved(): SearchMonitor {
   return {
     request_id: "request",
     generation: "first",
-    indexer_id: "indexer",
     enabled: true,
     interval_seconds: 3600,
     next_search_at: new Date(Date.now() + 3600000).toISOString(),

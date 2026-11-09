@@ -24,7 +24,7 @@ export type AcquisitionScheduleDraft = {
 function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionScheduleDraft {
   return {
     profile: monitor?.decision_profile_id ?? "",
-    indexer: monitor?.indexer_id ?? indexer,
+    indexer,
     policy: releasePolicyDraft(monitor?.policy),
     repeat: monitor?.enabled ?? false,
     interval: String((monitor?.interval_seconds ?? 3600) / 60),
@@ -155,7 +155,6 @@ export class AcquisitionSchedule {
     const { loaded, loading, saving, conflict, draft, monitor } = this.snapshot;
     if (!loaded || loading || saving) return false;
     if (conflict) throw new Error("Resolve the saved schedule change first.");
-    if (!draft.indexer) throw new Error("Choose an indexer.");
     if (
       !/^\d{1,4}$/.test(draft.interval) ||
       Number(draft.interval) < 5 ||
@@ -174,7 +173,6 @@ export class AcquisitionSchedule {
       throw new Error("Use a category of at most 128 bytes without control characters.");
     const input = {
       generation: monitor?.generation ?? null,
-      indexer_id: draft.indexer,
       policy: releasePolicy(draft.policy),
       decision_profile_id: draft.profile || null,
       enabled: draft.repeat,

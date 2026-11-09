@@ -121,7 +121,7 @@ await withCacheContainers(
         managed: true,
         folders: [{ kind: "movie", path: "/data/automatic-library" }],
       });
-      const indexer = await api("/api/v1/integrations", "POST", {
+      await api("/api/v1/integrations", "POST", {
         name: "Automatic Linux indexer",
         kind: "newznab",
         base_url: "http://automatic-boundary:8080/indexer",
@@ -155,7 +155,6 @@ await withCacheContainers(
       ]);
       const saved = await api(`/api/v1/requests/${mediaRequest.id}/search-monitor`, "PUT", {
         generation: null,
-        indexer_id: indexer.id,
         policy: { format: "video1080p" },
         enabled: true,
         interval_seconds: 300,

@@ -107,7 +107,6 @@ test("automatic selection dispatches once to real SABnzbd and disabling preserve
       headers,
       data: {
         generation: null,
-        indexer_id: indexer,
         policy: { format: "video1080p" },
         enabled: true,
         interval_seconds: 300,

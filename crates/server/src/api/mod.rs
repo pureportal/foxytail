@@ -99,6 +99,7 @@ impl Modify for Security {
         crate::requests::policy::profiles::list,
         crate::integrations::configuration::list, crate::integrations::configuration::create, crate::integrations::diagnostics::start,
         crate::integrations::configuration::set_enabled, crate::integrations::configuration::update, crate::integrations::configuration::delete,
+        crate::integrations::indexer::priority::update,
         crate::integrations::indexer::capabilities, crate::integrations::indexer::search,
         crate::integrations::indexer::search::pages::next,
         crate::integrations::indexer::browse::list, crate::integrations::indexer::submit,
