@@ -26,6 +26,7 @@ struct Row {
     scanned_at: Option<chrono::DateTime<chrono::Utc>>,
     count: i64,
     decision_profile_id: Option<Uuid>,
+    parent_id: Option<Uuid>,
 }
 
 #[utoipa::path(get, path = "/api/v1/libraries", operation_id = "catalog_libraries", tag = "catalog", responses((status = 200, body = Vec<crate::api::models::Library>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -35,7 +36,7 @@ pub async fn list(
 ) -> ApiResult<Json<Vec<crate::api::models::Library>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let sql = format!(
-        "SELECT l.id,l.name,l.managed,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.decision_profile_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
+        "SELECT l.id,l.name,l.managed,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.decision_profile_id,l.parent_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
     );
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(identity.admin)
@@ -44,7 +45,7 @@ pub async fn list(
         .fetch_all(&state.db)
         .await?;
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-    let all: Vec<folders::Folder> = sqlx::query_as("SELECT id,library_id,kind,path,available FROM library_folders WHERE library_id=ANY($1) ORDER BY created_at,id")
+    let all: Vec<folders::Folder> = sqlx::query_as("SELECT id,library_id,kind,path,available,section,root FROM library_folders WHERE library_id=ANY($1) ORDER BY root NULLS FIRST,array_position(ARRAY['movies/tv','movies/anime','movies/adult','movies/hentai','series/tv','series/anime','series/adult','series/hentai','books','music']::text[],section),created_at,id")
         .bind(&ids)
         .fetch_all(&state.db)
         .await?;
@@ -56,7 +57,7 @@ pub async fn list(
             .collect();
         let kinds: Vec<&str> = folders::KINDS
             .into_iter()
-            .filter(|kind| owned.iter().any(|folder| folder.kind == *kind))
+            .filter(|kind| owned.iter().any(|folder| folder.accepts(kind, None)))
             .collect();
         let mut listed = Vec::new();
         if identity.admin {
@@ -71,6 +72,8 @@ pub async fn list(
                 listed.push(json!({
                     "id": folder.id,
                     "kind": folder.kind,
+                    "section": folder.section,
+                    "root": folder.root,
                     "path": folder.path,
                     "available": folder.available,
                     "free_bytes": usage.map(|usage| usage.available),
@@ -90,6 +93,7 @@ pub async fn list(
             "scanned_at": row.scanned_at,
             "count": row.count,
             "decision_profile_id": row.decision_profile_id,
+            "parent_id": row.parent_id,
         }));
     }
     crate::api::response(Value::Array(libraries))
@@ -113,7 +117,7 @@ pub struct LibraryInput {
     protected: bool,
 }
 
-fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.len() <= 120 && !name.chars().any(char::is_control)
 }
 
@@ -261,6 +265,13 @@ pub async fn update(
     }
     let mut tx = state.db.begin().await?;
     editable(&identity, &mut tx, id).await?;
+    let (child, standard): (bool, bool) = sqlx::query_as("SELECT l.parent_id IS NOT NULL,EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if child || (standard && input.protected.is_some()) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
+    }
     if let Some(next) = input.protected {
         authorize_protected(&identity, next)?;
         if !next {
@@ -283,6 +294,13 @@ pub async fn update(
         .bind(input.name.as_deref().map(str::trim))
         .bind(input.managed)
         .bind(input.protected)
+        .bind(input.balanced)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE libraries SET name=coalesce($2,name),managed=coalesce($3,managed),balanced=coalesce($4,balanced) WHERE parent_id=$1")
+        .bind(id)
+        .bind(input.name.as_deref().map(super::layout::private_name))
+        .bind(input.managed)
         .bind(input.balanced)
         .execute(&mut *tx)
         .await?;
@@ -330,29 +348,37 @@ pub async fn remove_folder(
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
     editable(&identity, &mut tx, id).await?;
-    let current = folders::of_library(&mut tx, id).await?;
-    let Some(removed) = current.iter().find(|entry| entry.id == folder) else {
+    let group: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM libraries WHERE id=$1 OR parent_id=$1 ORDER BY parent_id NULLS FIRST",
+    )
+    .bind(id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut current = Vec::new();
+    for library in &group {
+        current.extend(folders::of_library(&mut tx, *library).await?);
+    }
+    let Some(target) = current.iter().find(|entry| entry.id == folder).cloned() else {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     };
-    if current.len() == 1 {
+    let (removed, remaining): (Vec<folders::Folder>, Vec<folders::Folder>) =
+        current.into_iter().partition(|entry| match &target.root {
+            Some(root) => entry.root.as_ref() == Some(root),
+            None => entry.id == folder,
+        });
+    if !remaining.iter().any(|entry| entry.library_id == id) {
         return Err(ApiError(StatusCode::CONFLICT, "library_folder_required"));
     }
-    let remaining: Vec<folders::Folder> = current
-        .iter()
-        .filter(|entry| entry.id != folder)
-        .cloned()
-        .collect();
-    let files: Vec<(Uuid, String)> = sqlx::query_as("SELECT f.id,f.path FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1 AND f.available")
-        .bind(id)
+    let files: Vec<(Uuid, String)> = sqlx::query_as("SELECT f.id,f.path FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=ANY($1) AND f.available")
+        .bind(&group)
         .fetch_all(&mut *tx)
         .await?;
     let detached: Vec<Uuid> = files
         .into_iter()
         .filter(|(_, path)| {
-            folders::contains(
-                std::path::Path::new(&removed.path),
-                std::path::Path::new(path),
-            ) && folders::containing(&remaining, std::path::Path::new(path)).is_none()
+            let path = std::path::Path::new(path);
+            folders::containing(&removed, path).is_some()
+                && folders::containing(&remaining, path).is_none()
         })
         .map(|(file, _)| file)
         .collect();
@@ -360,21 +386,23 @@ pub async fn remove_folder(
         .bind(&detached)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM library_folders WHERE id=$1")
-        .bind(folder)
+    sqlx::query("DELETE FROM library_folders WHERE id=ANY($1)")
+        .bind(removed.iter().map(|entry| entry.id).collect::<Vec<_>>())
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE libraries SET available=EXISTS(SELECT 1 FROM library_folders WHERE library_id=$1 AND available) WHERE id=$1")
-        .bind(id)
+    sqlx::query("UPDATE libraries SET available=EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=libraries.id AND f.available) WHERE id=ANY($1)")
+        .bind(&group)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    jobs::enqueue(
-        &state,
-        "scan",
-        json!({"library_id":id}),
-        format!("scan:{id}"),
-    )
-    .await?;
+    for library in group {
+        jobs::enqueue(
+            &state,
+            "scan",
+            json!({"library_id":library}),
+            format!("scan:{library}"),
+        )
+        .await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }

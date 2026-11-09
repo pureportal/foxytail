@@ -1,4 +1,4 @@
-import type { Library, LibraryFolder } from "@foxytail/contracts";
+import type { Library, LibraryFolder, LibrarySection } from "@foxytail/contracts";
 import { formatBytes } from "./request-progress.ts";
 
 export const libraryKinds = [
@@ -64,6 +64,36 @@ export function folderCapacity(folder: LibraryFolder) {
 export function folderUsage(folder: LibraryFolder) {
   if (folder.free_bytes == null || !folder.total_bytes) return null;
   return Math.min(1, Math.max(0, 1 - folder.free_bytes / folder.total_bytes));
+}
+
+export const sectionLabels: Record<LibrarySection, string> = {
+  "movies/tv": "Movies › TV",
+  "movies/anime": "Movies › Anime",
+  "movies/adult": "Movies › Adult",
+  "movies/hentai": "Movies › Hentai",
+  "series/tv": "Series › TV",
+  "series/anime": "Series › Anime",
+  "series/adult": "Series › Adult",
+  "series/hentai": "Series › Hentai",
+  books: "Books",
+  music: "Music",
+};
+
+export function isStandardLibrary(library: Library) {
+  return library.folders.some((folder) => folder.section);
+}
+
+export type LibraryRoot = { path: string; folder: LibraryFolder; sections: LibraryFolder[] };
+
+export function libraryRoots(libraries: Library[]): LibraryRoot[] {
+  const roots = new Map<string, LibraryRoot>();
+  for (const folder of libraries.flatMap((library) => library.folders)) {
+    if (!folder.root) continue;
+    const root = roots.get(folder.root) ?? { path: folder.root, folder, sections: [] };
+    root.sections.push(folder);
+    roots.set(folder.root, root);
+  }
+  return [...roots.values()];
 }
 
 export function libraryKindSummary(library: Library) {

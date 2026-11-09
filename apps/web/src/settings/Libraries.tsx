@@ -1,9 +1,11 @@
 import type { Api } from "@foxytail/sdk";
 import type { DecisionProfile, Identity, Library } from "@foxytail/contracts";
 import { useEffect, useState } from "react";
+import { isStandardLibrary } from "@foxytail/features";
 import { MetadataPolicy } from "../MetadataPolicy";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
+import { StandardLibraryCard } from "./StandardLibraryCard";
 import { LibraryScanSchedule } from "../LibraryScanSchedule";
 import { ActionDialog } from "../ActionDialog";
 import { notify } from "../Toasts";
@@ -33,6 +35,22 @@ export function LibrarySettings({
   const [metadataLibrary, setMetadataLibrary] = useState<Library | null>(null);
   const [scanLibrary, setScanLibrary] = useState<Library | null>(null);
   const [scanning, setScanning] = useState<string | null>(null);
+  const scan = (library: Library) => {
+    setScanning(library.id);
+    void run(async () => {
+      try {
+        await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
+        for (const child of libraries.filter((entry) => entry.parent_id === library.id))
+          await api.request(`/api/v1/libraries/${child.id}/scan`, "POST");
+        notify(`${library.name} scan started`);
+        await refresh();
+      } finally {
+        setScanning(null);
+      }
+    });
+  };
+  const standard = libraries.filter((library) => !library.parent_id && isStandardLibrary(library));
+  const custom = libraries.filter((library) => !library.parent_id && !isStandardLibrary(library));
   return (
     <section className="settings-list">
       <div className="section-heading">
@@ -41,7 +59,6 @@ export function LibrarySettings({
           {(close) => (
             <LibraryForm
               api={api}
-              identity={identity}
               onSaved={async () => {
                 await refresh();
                 close();
@@ -51,7 +68,20 @@ export function LibrarySettings({
         </ActionDialog>
       </div>
       <ul className="library-cards">
-        {libraries.map((library) => (
+        {standard.map((library) => (
+          <StandardLibraryCard
+            key={library.id}
+            api={api}
+            library={library}
+            sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
+            movable={custom}
+            scanning={scanning === library.id}
+            refresh={refresh}
+            run={run}
+            scan={() => scan(library)}
+          />
+        ))}
+        {custom.map((library) => (
           <LibraryCard
             key={library.id}
             api={api}
@@ -61,18 +91,7 @@ export function LibrarySettings({
             scanning={scanning === library.id}
             refresh={refresh}
             run={run}
-            scan={() => {
-              setScanning(library.id);
-              void run(async () => {
-                try {
-                  await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
-                  notify(`${library.name} scan started`);
-                  await refresh();
-                } finally {
-                  setScanning(null);
-                }
-              });
-            }}
+            scan={() => scan(library)}
             openMetadata={() => setMetadataLibrary(library)}
             openSchedule={() => setScanLibrary(library)}
           />

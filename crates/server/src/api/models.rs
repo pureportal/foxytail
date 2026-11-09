@@ -53,6 +53,10 @@ pub struct ServerCapabilities {
 pub struct LibraryFolder {
     pub id: Uuid,
     pub kind: String,
+    #[serde(default)]
+    pub section: Option<crate::catalog::sections::Section>,
+    #[serde(default)]
+    pub root: Option<String>,
     pub path: String,
     pub available: bool,
     pub free_bytes: Option<u64>,
@@ -72,6 +76,8 @@ pub struct Library {
     pub scanned_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub decision_profile_id: Option<Uuid>,
+    #[serde(default)]
+    pub parent_id: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Item {

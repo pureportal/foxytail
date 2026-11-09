@@ -1,7 +1,7 @@
 mod album;
 mod book;
 mod claims;
-mod destination;
+pub(crate) mod destination;
 mod episode_identity;
 mod files;
 mod identity;
@@ -37,7 +37,7 @@ pub(crate) async fn authorize_target(
 ) -> ApiResult<()> {
     identity.require_admin()?;
     let (holds_kind, managed, target_protected): (bool, bool, bool) =
-        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND (f.kind=$2 OR (f.section='books' AND $2 IN ('book','children','comic','manga')))),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
             .bind(library)
             .bind(kind)
             .fetch_one(&mut **tx)
@@ -85,7 +85,8 @@ pub(crate) async fn schedule(
     }
     authorize_target(&mut tx, identity, library, &kind, protected).await?;
     if folder.is_some() {
-        crate::catalog::folders::destination(&mut tx, library, &kind, folder).await?;
+        let section = crate::catalog::sections::of_request(&mut tx, request).await?;
+        crate::catalog::folders::destination(&mut tx, library, &kind, section, folder).await?;
     }
     if details["import_reinspection"] == true {
         return Err(ApiError(StatusCode::CONFLICT, "import_not_ready"));
@@ -241,6 +242,8 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
     let kind = acquisition.kind.clone();
     let destination = {
         let mut connection = state.db.acquire().await?;
+        let section =
+            crate::catalog::sections::of_request(&mut connection, acquisition.request_id).await?;
         let preferred = match folder {
             Some(folder) => Some(folder),
             None => {
@@ -256,6 +259,7 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
                             &mut connection,
                             acquisition.library_id,
                             &kind,
+                            section,
                             &title,
                         )
                         .await?
@@ -268,6 +272,7 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
             &mut connection,
             acquisition.library_id,
             &kind,
+            section,
             preferred,
         )
         .await

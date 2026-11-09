@@ -100,7 +100,6 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
       headers,
       data: {
         generation: null,
-        indexer_id: indexer,
         policy: {},
         enabled: true,
         interval_seconds: 300,
@@ -235,12 +234,12 @@ test("a messy season pack imports what it can and a later release fills the gap"
     const prefix = `${context.title} (2020) - `;
     expect(files.map((file) => file.split("/")[1])).toEqual(
       [
-        `${prefix}S01E01 - One [Bluray-480p][AAC 1.0][x264]-TEAM.en.srt`,
-        `${prefix}S01E01 - One [Bluray-480p][AAC 1.0][x264]-TEAM.mp4`,
-        `${prefix}S01E02 - Two [Bluray-480p][AAC 1.0][x264]-TEAM.mp4`,
-        `${prefix}S01E03-E04 - Three + Four [Bluray-480p][AAC 1.0][x264]-TEAM.mp4`,
-        `${prefix}S01E05 - Five [Bluray-480p][AAC 1.0][x264]-TEAM.mp4`,
-        `${prefix}S01E06 - Six [WEBDL-480p][AAC 1.0][h264]-TEAM.mp4`,
+        `${prefix}S01E01 - One [Bluray-320x180][AAC 1.0][x264]-TEAM.en.srt`,
+        `${prefix}S01E01 - One [Bluray-320x180][AAC 1.0][x264]-TEAM.mp4`,
+        `${prefix}S01E02 - Two [Bluray-320x180][AAC 1.0][x264]-TEAM.mp4`,
+        `${prefix}S01E03-E04 - Three + Four [Bluray-320x180][AAC 1.0][x264]-TEAM.mp4`,
+        `${prefix}S01E05 - Five [Bluray-320x180][AAC 1.0][x264]-TEAM.mp4`,
+        `${prefix}S01E06 - Six [WEBDL-320x180][AAC 1.0][h264]-TEAM.mp4`,
       ].sort(),
     );
   } finally {
@@ -290,7 +289,8 @@ test("a whole-series request walks missing seasons and honours a custom folder s
     expect(files).toEqual(
       [1, 2].flatMap((season) =>
         [1, 2].map(
-          (episode) => `${name}/Season 0${season}/${name} S0${season}E0${episode} WEBDL-480p.mp4`,
+          (episode) =>
+            `${name}/Season 0${season}/${name} S0${season}E0${episode} WEBDL-320x180.mp4`,
         ),
       ),
     );

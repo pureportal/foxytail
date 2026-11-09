@@ -45,10 +45,64 @@ pub(super) fn clean(value: &str) -> String {
     trimmed.trim_end_matches(['.', ' ']).to_owned()
 }
 
+const KNOWN_RESOLUTIONS: [(u16, u16, &str); 7] = [
+    (7680, 4320, "8K"),
+    (3840, 2160, "4K"),
+    (2560, 1440, "1440p"),
+    (1920, 1080, "1080p"),
+    (1280, 720, "720p"),
+    (1024, 576, "576p"),
+    (854, 480, "480p"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Resolution {
+    Known(&'static str),
+    Measured { width: u64, height: u64 },
+}
+
+impl Resolution {
+    pub fn class(height: u16) -> Option<Self> {
+        KNOWN_RESOLUTIONS
+            .iter()
+            .find(|(_, known, _)| *known == height)
+            .map(|(_, _, label)| Self::Known(label))
+    }
+
+    pub fn measure(width: u64, height: u64) -> Option<Self> {
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let close = |actual: u64, expected: u16| {
+            let expected = u64::from(expected);
+            actual * 100 >= expected * 97 && actual * 100 <= expected * 103
+        };
+        Some(
+            KNOWN_RESOLUTIONS
+                .iter()
+                .find(|(known_width, known_height, _)| {
+                    (close(width, *known_width) && height <= u64::from(*known_height) * 103 / 100)
+                        || (height == u64::from(*known_height)
+                            && width <= u64::from(*known_width) * 107 / 100)
+                })
+                .map_or(Self::Measured { width, height }, |(_, _, label)| {
+                    Self::Known(label)
+                }),
+        )
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Known(label) => label.to_owned(),
+            Self::Measured { width, height } => format!("{width}x{height}"),
+        }
+    }
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct FileQuality {
     pub source: Option<&'static str>,
-    pub resolution: Option<u16>,
+    pub resolution: Option<Resolution>,
     pub edition: Option<String>,
     pub hdr: ReleaseHdr,
     pub codec: Option<&'static str>,
@@ -70,16 +124,8 @@ fn stream<'a>(probe: &'a Value, kind: &str) -> Option<&'a Value> {
         .or_else(|| matching().next())
 }
 
-fn probed_resolution(video: &Value) -> Option<u16> {
-    let width = video["width"].as_u64()?;
-    let height = video["height"].as_u64().unwrap_or(0);
-    Some(match (width, height) {
-        (w, h) if w >= 3200 || h >= 1800 => 2160,
-        (w, h) if w >= 1800 || h >= 1000 => 1080,
-        (w, h) if w >= 1200 || h >= 700 => 720,
-        (w, h) if w >= 900 || h >= 570 => 576,
-        _ => 480,
-    })
+fn probed_resolution(video: &Value) -> Option<Resolution> {
+    Resolution::measure(video["width"].as_u64()?, video["height"].as_u64()?)
 }
 
 fn probed_codec(video: &Value) -> Option<ReleaseCodec> {
@@ -170,7 +216,9 @@ impl FileQuality {
             .unwrap_or(codec);
         Self {
             source: traits.source.label(),
-            resolution: video.and_then(probed_resolution).or(traits.resolution),
+            resolution: video
+                .and_then(probed_resolution)
+                .or_else(|| traits.resolution.and_then(Resolution::class)),
             edition: traits.edition.clone(),
             hdr,
             codec: codec_label(codec, traits.source),
@@ -188,9 +236,9 @@ impl FileQuality {
 
     fn label(&self) -> Option<String> {
         match (self.source, self.resolution) {
-            (Some(source), Some(resolution)) => Some(format!("{source}-{resolution}p")),
+            (Some(source), Some(resolution)) => Some(format!("{source}-{}", resolution.label())),
             (Some(source), None) => Some(source.to_owned()),
-            (None, Some(resolution)) => Some(format!("{resolution}p")),
+            (None, Some(resolution)) => Some(resolution.label()),
             (None, None) => None,
         }
     }
@@ -248,10 +296,7 @@ pub(crate) fn values(
     values.set(Token::Imdb, identity.imdb.as_deref().map(clean));
     values.set(Token::Quality, quality.label());
     values.set(Token::Source, owned(quality.source));
-    values.set(
-        Token::Resolution,
-        quality.resolution.map(|value| format!("{value}p")),
-    );
+    values.set(Token::Resolution, quality.resolution.map(Resolution::label));
     values.set(Token::Edition, quality.edition.as_deref().map(clean));
     values.set(Token::Hdr, owned(quality.hdr.label()));
     values.set(Token::HdrShort, owned(quality.hdr.movie_label()));
@@ -284,7 +329,7 @@ pub(super) fn sidecar_file(
     Some(format!("{stem}{suffix}"))
 }
 
-pub(super) async fn existing_folder(root: &Path, tmdb: &str) -> std::io::Result<Option<String>> {
+pub(crate) async fn existing_folder(root: &Path, tmdb: &str) -> std::io::Result<Option<String>> {
     let marker = format!("[tmdbid={tmdb}]");
     let mut entries = tokio::fs::read_dir(root).await?;
     while let Some(entry) = entries.next_entry().await? {
@@ -369,7 +414,7 @@ mod tests {
         let quality = FileQuality::describe(&parse("Alita.2019.2160p.UHD.BluRay.x265"), &probe);
         assert_eq!(
             movie_file(&identity, &quality, "mkv"),
-            "Alita - Battle Angel (2019) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-2160p - HDR - x265 TrueHD Atmos.mkv"
+            "Alita - Battle Angel (2019) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-4K - HDR - x265 TrueHD Atmos.mkv"
         );
         assert_eq!(
             movie_file(&identity, &FileQuality::default(), "mkv"),
@@ -389,7 +434,7 @@ mod tests {
         );
         assert_eq!(
             movie_file(&identity, &quality, "mkv"),
-            "Alien (1979) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-2160p - Extended HDR - AV1 EAC3-GRP.mkv"
+            "Alien (1979) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-4K - Extended HDR - AV1 EAC3-GRP.mkv"
         );
     }
 
@@ -426,7 +471,7 @@ mod tests {
                 "mkv",
                 false
             ),
-            "American Dad! (2005) - S01E01 - Winter Is Coming [WEBDL-2160p][EAC3 5.1][DV HDR10Plus][h265]-ViDEOTHEK.mkv"
+            "American Dad! (2005) - S01E01 - Winter Is Coming [WEBDL-4K][EAC3 5.1][DV HDR10Plus][h265]-ViDEOTHEK.mkv"
         );
         assert_eq!(
             episode_file(
@@ -448,6 +493,34 @@ mod tests {
             ),
             "American Dad! (2005) - E007-E008.mkv"
         );
+    }
+
+    #[test]
+    fn names_known_resolutions_and_spells_out_unusual_ones() {
+        let label = |width, height| Resolution::measure(width, height).map(Resolution::label);
+        assert_eq!(label(3840, 1608).as_deref(), Some("4K"));
+        assert_eq!(label(4096, 2160).as_deref(), Some("4K"));
+        assert_eq!(label(1920, 804).as_deref(), Some("1080p"));
+        assert_eq!(label(1440, 1080).as_deref(), Some("1080p"));
+        assert_eq!(label(1280, 536).as_deref(), Some("720p"));
+        assert_eq!(label(960, 720).as_deref(), Some("720p"));
+        assert_eq!(label(720, 576).as_deref(), Some("576p"));
+        assert_eq!(label(720, 480).as_deref(), Some("480p"));
+        assert_eq!(label(7680, 4320).as_deref(), Some("8K"));
+        assert_eq!(label(2560, 1440).as_deref(), Some("1440p"));
+        assert_eq!(label(640, 352).as_deref(), Some("640x352"));
+        assert_eq!(label(1366, 768).as_deref(), Some("1366x768"));
+        assert_eq!(label(0, 1080), None);
+        assert_eq!(
+            Resolution::class(2160).map(Resolution::label).as_deref(),
+            Some("4K")
+        );
+        assert_eq!(Resolution::class(999), None);
+        let quality = FileQuality::describe(
+            &parse("Odd.Film.2020.WEB-DL.x264-GRP"),
+            &json!({"streams":[{"codec_type":"video","codec_name":"h264","width":640,"height":352}]}),
+        );
+        assert_eq!(quality.label().as_deref(), Some("WEBDL-640x352"));
     }
 
     #[test]

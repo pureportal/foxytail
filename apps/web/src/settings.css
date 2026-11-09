@@ -753,3 +753,45 @@
   align-items: end;
   gap: 0.75rem;
 }
+
+.library-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  grid-column: 1 / -1;
+}
+.library-section {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(128 128 128 / 14%);
+  font-size: 0.8rem;
+}
+.migration-form {
+  display: grid;
+  gap: 1rem;
+}
+.migration-form fieldset {
+  display: grid;
+  gap: 0.35rem;
+}
+.migration-steps {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.migration-steps li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+.migration-steps li[data-skipped] {
+  opacity: 0.6;
+}
+.library-roots li {
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem) 2.25rem;
+}

@@ -14,7 +14,7 @@ import type {
   RequestCreated,
 } from "@foxytail/contracts";
 import { DiscoverImageView } from "./DiscoverPoster";
-import { DestinationPicker } from "./DestinationPicker";
+
 import { Disclosure } from "./Disclosure";
 import { Modal } from "./Modal";
 import { readPlayerPreferences } from "./playerPreferences";
@@ -26,7 +26,7 @@ const audioOptions: readonly (readonly [string, string])[] = [
 
 const lastChoiceKey = "foxytail.request-choice";
 
-type LastChoice = { audio?: string; libraries?: Record<string, string> };
+type LastChoice = { audio?: string };
 
 function readLastChoice(): LastChoice {
   try {
@@ -81,8 +81,7 @@ export function DiscoverDetails({
   const [details, setDetails] = useState<Details | null>(null);
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [library, setLibrary] = useState(remembered.libraries?.[kind] ?? "");
-  const [folder, setFolder] = useState("");
+
   const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
   const [profile, setProfile] = useState("");
   const [audio, setAudio] = useState(() => defaultAudio(remembered.audio));
@@ -110,9 +109,6 @@ export function DiscoverDetails({
         (entry) => !restricted || entry.protected,
       );
       setLibraries(targets);
-      setLibrary((current) =>
-        targets.some((entry) => entry.id === current) ? current : (targets[0]?.id ?? ""),
-      );
     });
     return () => {
       active = false;
@@ -121,8 +117,7 @@ export function DiscoverDetails({
   const seasons = details?.seasons ?? [];
   const indexer = integrations?.find((entry) => entry.kind === "newznab");
   const downloader = integrations?.find((entry) => isDownloader(entry.kind) && entry.can_import);
-  const target = libraries.find((entry) => entry.id === library);
-  const automatic = Boolean(indexer && downloader && target && !target.protected);
+  const automatic = Boolean(indexer && downloader && libraries.length);
   const missing = !identity.admin
     ? null
     : integrations === null
@@ -135,8 +130,7 @@ export function DiscoverDetails({
             ? `Allow downloads into a ${restricted ? "protected " : ""}${requestKind === "movie" ? "movie" : requestKind === "anime" ? "anime" : "series"} library first.`
             : null;
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
-  const chosenProfile =
-    profile || target?.decision_profile_id || profiles.find((entry) => entry.is_default)?.id || "";
+  const chosenProfile = profile || profiles.find((entry) => entry.is_default)?.id || "";
   const requestScopes = (): RequestScope[] => {
     if (!picked.length) return [{ type: "title" }];
     if (picked.length === 1 && episode.trim())
@@ -160,7 +154,7 @@ export function DiscoverDetails({
               reference: { entity: item.entity, id: item.id, locale: "en-US" },
               kind: requestKind,
               scope,
-              protected: restricted || (identity.admin && Boolean(target?.protected)),
+              protected: restricted,
             },
           );
           const finished = await operationResult(api, started.id);
@@ -171,7 +165,6 @@ export function DiscoverDetails({
             );
             await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
               generation: existing?.generation ?? null,
-              indexer_id: indexer!.id,
               decision_profile_id: chosenProfile || null,
               policy: audio ? { language: audio } : {},
               enabled: true,
@@ -179,22 +172,14 @@ export function DiscoverDetails({
               next_search_at: null,
               automatic: {
                 downloader_id: downloader!.id,
-                library_id: library,
-                folder_id: folder || null,
+
                 category: "",
               },
             });
           }
         }
-        if (identity.admin && target) {
-          localStorage.setItem(
-            lastChoiceKey,
-            JSON.stringify({
-              audio,
-              libraries: { ...remembered.libraries, [kind]: library },
-            } satisfies LastChoice),
-          );
-        }
+        if (identity.admin)
+          localStorage.setItem(lastChoiceKey, JSON.stringify({ audio } satisfies LastChoice));
         setSent(true);
         onRequested();
       } catch (error) {
@@ -262,18 +247,6 @@ export function DiscoverDetails({
               submit();
             }}
           >
-            {identity.admin && libraries.length > 0 && (
-              <DestinationPicker
-                libraries={libraries}
-                kind={requestKind}
-                library={library}
-                folder={folder}
-                onChange={(nextLibrary, nextFolder) => {
-                  setLibrary(nextLibrary);
-                  setFolder(nextFolder);
-                }}
-              />
-            )}
             {item.entity === "tv" && availableSeasons.length > 0 && (
               <fieldset className="discover-seasons">
                 <legend>Seasons</legend>

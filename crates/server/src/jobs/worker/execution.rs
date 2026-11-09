@@ -106,6 +106,17 @@ pub(super) async fn execute(
                 .await
                 .map(|_| None)
         }
+        "library_migration" => crate::catalog::migration::run(
+            state,
+            serde_json::from_value(payload["migration_id"].clone())?,
+        )
+        .await
+        .map(|_| None),
+        "upload_import" => {
+            crate::uploads::run(state, serde_json::from_value(payload["upload_id"].clone())?)
+                .await
+                .map(|_| None)
+        }
         "reconcile" => {
             crate::integrations::reconcile(
                 state,

@@ -184,7 +184,7 @@ pub(super) async fn plan(
     })
 }
 
-async fn available_name(
+pub(crate) async fn available_name(
     directory: &Path,
     name: String,
     fingerprint: &str,

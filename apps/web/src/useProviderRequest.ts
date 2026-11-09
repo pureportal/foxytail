@@ -18,8 +18,7 @@ export function useProviderRequest({
   reference: { entity: string; id: string };
 }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
-  const [libraries, setLibraries] = useState<Library[]>([]);
-  const [library, setLibrary] = useState("");
+  const [destinations, setDestinations] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   useEffect(() => {
@@ -31,10 +30,10 @@ export function useProviderRequest({
     ])
       .then(([integrations, libraries]) => {
         if (!active) return;
-        const targets = destinationLibraries(libraries, kind).filter((entry) => !entry.protected);
         setIntegrations(integrations.filter((integration) => integration.enabled));
-        setLibraries(targets);
-        setLibrary(targets[0]?.id ?? "");
+        setDestinations(
+          destinationLibraries(libraries, kind).filter((entry) => !entry.protected).length,
+        );
       })
       .catch(() => undefined);
     return () => {
@@ -43,7 +42,7 @@ export function useProviderRequest({
   }, [api, identity.admin, kind]);
   const indexer = integrations.find((entry) => entry.kind === "newznab");
   const downloader = integrations.find((entry) => isDownloader(entry.kind) && entry.can_import);
-  const automatic = Boolean(identity.admin && indexer && downloader && library);
+  const automatic = Boolean(identity.admin && indexer && downloader && destinations);
   const submit = async (): Promise<RequestCreated | null> => {
     setBusy(true);
     setProblem("");
@@ -63,18 +62,12 @@ export function useProviderRequest({
         );
         await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
           generation: existing?.generation ?? null,
-          indexer_id: indexer!.id,
           decision_profile_id: null,
           policy: {},
           enabled: true,
           interval_seconds: 3600,
           next_search_at: null,
-          automatic: {
-            downloader_id: downloader!.id,
-            library_id: library,
-            folder_id: null,
-            category: "",
-          },
+          automatic: { downloader_id: downloader!.id, category: "" },
         });
       }
       return created;
@@ -85,5 +78,5 @@ export function useProviderRequest({
       setBusy(false);
     }
   };
-  return { libraries, library, setLibrary, automatic, busy, problem, submit };
+  return { automatic, busy, problem, submit };
 }

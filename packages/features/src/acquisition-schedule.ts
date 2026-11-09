@@ -163,8 +163,7 @@ export class AcquisitionSchedule {
       throw new Error("Enter a search interval from 5 to 1,440 minutes.");
     if (draft.repeat && draft.start && !Number.isFinite(Date.parse(draft.start)))
       throw new Error("Enter a valid start time.");
-    if (draft.automatic && (!draft.downloader || !draft.library))
-      throw new Error("Choose a downloader and an import library.");
+    if (draft.automatic && !draft.downloader) throw new Error("Choose a downloader.");
     const categoryBytes = Array.from(draft.category).reduce((bytes, character) => {
       const code = character.codePointAt(0)!;
       return bytes + (code <= 127 ? 1 : code <= 2047 ? 2 : code <= 65535 ? 3 : 4);
@@ -181,7 +180,7 @@ export class AcquisitionSchedule {
       automatic: draft.automatic
         ? {
             downloader_id: draft.downloader,
-            library_id: draft.library,
+            library_id: draft.library || null,
             folder_id: draft.folder || null,
             category: draft.category,
           }

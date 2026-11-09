@@ -231,7 +231,14 @@ impl LibraryScan<'_> {
                 return Ok(());
             }
         }
-        let filename = books::inspect::filename_fields(root, &primary.path, self.kind);
+        let comic = books::format(&primary.path)
+            .is_some_and(|format| books::reader(format) == books::Reader::Pages);
+        let kind = if self.section == Some("books") && comic {
+            "comic"
+        } else {
+            self.kind
+        };
+        let filename = books::inspect::filename_fields(root, &primary.path, kind);
         let mut embedded = primary.fields.clone();
         for other in &files[1..] {
             for (key, value) in &other.fields {
@@ -259,7 +266,7 @@ impl LibraryScan<'_> {
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($1,$2,$3,$4,lower($4)) ON CONFLICT(id) DO NOTHING")
             .bind(item)
             .bind(self.id)
-            .bind(self.kind)
+            .bind(kind)
             .bind(&title)
             .execute(&mut *tx)
             .await?;

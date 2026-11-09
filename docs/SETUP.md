@@ -103,8 +103,8 @@ Manual imports use files staged in `MEDIA_DATA_ROOT/incoming`, outside library r
 ## Requesting and downloading
 
 1. In **Settings → Integrations**, add SABnzbd (its address and API key) and an indexer (**Indexer (Newznab)**, its address and API key). Foxytail reads SABnzbd's completed folder itself. If that folder is outside `MEDIA_DATA_ROOT`, list it in `MEDIA_DOWNLOAD_ROOTS`. When SABnzbd runs elsewhere and sees the folder under a different path, enter both paths under **Different folders on this server**.
-2. In **Settings → Libraries**, turn on **Download target** for each library that may receive downloads. Libraries outside `MEDIA_DATA_ROOT` must be inside `MEDIA_LIBRARY_ROOTS`.
-3. In **Discover**, pick a title, choose where to save it and select **Request**.
+2. In **Settings → Libraries**, add a library. It receives downloads unless you turn off **Download target**.
+3. In **Discover**, pick a title and select **Request**. Foxytail chooses the library folder itself.
 
 **Discover → Books** lists trending books, children's books and comics from Open Library and manga from AniList. **Discover → Music** shows ListenBrainz's weekly and yearly album charts and new releases, searches MusicBrainz and loads covers from the Cover Art Archive. Add **Open Library**, **AniList** or **MusicBrainz** (with a contact address) in **Settings → Metadata** to enable them.
 

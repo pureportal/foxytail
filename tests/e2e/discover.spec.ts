@@ -25,6 +25,40 @@ const libraryId = "8c2d5a4e-6c1b-4f0e-9d37-2f1ad9b0c111";
 const downloaderId = "9b1c7a2e-5d43-4a7f-8e21-3c4bd8a1e222";
 const indexerId = "7a3e1f5d-2c64-4b8a-9f10-4d5ce9b2f333";
 
+async function mockAcquisitionIntegrations(page: Page) {
+  await page.route("**/api/v1/integrations", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await route.fulfill({
+      json: [
+        {
+          id: integrationId,
+          kind: "tmdb",
+          name: "TMDB",
+          base_url: "https://tmdb",
+          enabled: true,
+          can_import: false,
+        },
+        {
+          id: indexerId,
+          kind: "newznab",
+          name: "Indexer",
+          base_url: "https://index",
+          enabled: true,
+          can_import: false,
+        },
+        {
+          id: downloaderId,
+          kind: "sabnzbd",
+          name: "SABnzbd",
+          base_url: "http://sab",
+          enabled: true,
+          can_import: true,
+        },
+      ],
+    });
+  });
+}
+
 async function signIn(page: Page) {
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
@@ -92,37 +126,7 @@ test("discovers titles and requests one into the chosen library", async ({ page 
       ],
     });
   });
-  await page.route("**/api/v1/integrations", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: [
-        {
-          id: integrationId,
-          kind: "tmdb",
-          name: "TMDB",
-          base_url: "https://tmdb",
-          enabled: true,
-          can_import: false,
-        },
-        {
-          id: indexerId,
-          kind: "newznab",
-          name: "Indexer",
-          base_url: "https://index",
-          enabled: true,
-          can_import: false,
-        },
-        {
-          id: downloaderId,
-          kind: "sabnzbd",
-          name: "SABnzbd",
-          base_url: "http://sab",
-          enabled: true,
-          can_import: true,
-        },
-      ],
-    });
-  });
+  await mockAcquisitionIntegrations(page);
   let requested: Record<string, unknown> | null = null;
   let monitor: Record<string, unknown> | null = null;
   const requestId = "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9";
@@ -160,9 +164,7 @@ test("discovers titles and requests one into the chosen library", async ({ page 
 
   await trending.getByRole("button", { name: /Fresh Title/ }).click();
   const dialog = page.getByRole("dialog", { name: "Fresh Title", exact: true });
-  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveValue(
-    libraryId,
-  );
+  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Request", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
@@ -172,11 +174,11 @@ test("discovers titles and requests one into the chosen library", async ({ page 
     scope: { type: "title" },
   });
   expect(monitor).toMatchObject({
-    indexer_id: indexerId,
     enabled: true,
-    automatic: { downloader_id: downloaderId, library_id: libraryId, category: "" },
+    automatic: { downloader_id: downloaderId, category: "" },
     decision_profile_id: "7b5b3c10-58a4-4e6f-9a31-0d3c6a1f0001",
   });
+  expect((monitor as { automatic?: object } | null)?.automatic).not.toHaveProperty("library_id");
   await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await expect(dialog).toBeHidden();
 
@@ -389,11 +391,21 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   await page.route("**/api/v1/metadata/search/providers", (route) =>
     route.fulfill({ json: [{ id: integrationId, provider: "tmdb", name: "TMDB" }] }),
   );
+  await mockAcquisitionIntegrations(page);
   let requested: Record<string, unknown> | null = null;
+  let monitor: Record<string, unknown> | null = null;
   await page.route("**/api/v1/requests/from-provider", async (route) => {
     requested = route.request().postDataJSON();
     await route.fulfill({ status: 202, json: { id: "op" } });
   });
+  await page.route(
+    "**/api/v1/requests/2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b/search-monitor",
+    (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: null });
+      monitor = route.request().postDataJSON();
+      return route.fulfill({ json: {} });
+    },
+  );
   await page.route("**/api/v1/provider-operations/op", (route) =>
     route.fulfill({
       json: {
@@ -453,16 +465,17 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   ).toBe(true);
   await fresh.getByRole("button", { name: /Adult Title/ }).click();
   const dialog = page.getByRole("dialog", { name: "Adult Title", exact: true });
-  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveValue(
-    libraryId,
-  );
-  await expect(dialog.getByRole("option", { name: "Movies", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Request", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
     kind: "movie",
     protected: true,
     reference: { entity: "movie", id: "61" },
+  });
+  expect(monitor).toMatchObject({
+    enabled: true,
+    automatic: { downloader_id: downloaderId },
   });
   expect((await page.request.post("/api/v1/protected/lock", { headers })).status()).toBe(204);
 });

@@ -114,7 +114,7 @@ export function ReleaseSchedule({
               </label>
               <DestinationPicker
                 label="Automatic import library"
-                placeholder="Select library"
+                emptyLabel="Automatic"
                 libraries={libraries}
                 kind={kind}
                 library={value.library}

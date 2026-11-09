@@ -109,7 +109,7 @@ test("naming templates preview live, explain mistakes and fall back to the defau
   const panel = page.getByRole("region", { name: "Folder and file names", exact: true });
   const preview = panel.getByRole("list", { name: "Preview", exact: true });
   await expect(preview).toContainText(
-    "Alien (1979) [tmdbid=348] [imdbid=tt0078748] - Bluray-2160p - Extended HDR - x265 TrueHD Atmos-GRP.mkv",
+    "Alien (1979) [tmdbid=348] [imdbid=tt0078748] - Bluray-4K - Extended HDR - x265 TrueHD Atmos-GRP.mkv",
   );
   await expect(panel.getByRole("button", { name: "Save names", exact: true })).toBeDisabled();
   await expect(

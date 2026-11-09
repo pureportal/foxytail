@@ -29,38 +29,24 @@ export function FolderKindSelect({
   );
 }
 
-export function LibraryForm({
-  api,
-  identity,
-  onSaved,
-}: {
-  api: Api;
-  identity: Identity;
-  onSaved: () => Promise<void>;
-}) {
+export function LibraryForm({ api, onSaved }: { api: Api; onSaved: () => Promise<void> }) {
   const [rows, setRows] = useState([0]);
   const [next, setNext] = useState(1);
-  const [protectedLibrary, setProtectedLibrary] = useState(false);
   return (
     <ActionForm
       label="Add library"
       success="Library added. Scanning…"
       action={async (data) => {
-        await api.request("/api/v1/libraries", "POST", {
+        await api.request("/api/v1/libraries/standard", "POST", {
           name: data.get("name"),
-          managed: data.get("managed") === "on",
-          protected: data.get("protected") === "on",
-          folders: rows.map((row) => ({
-            path: data.get(`path-${row}`),
-            kind: data.get(`kind-${row}`),
-          })),
+          roots: rows.map((row) => data.get(`path-${row}`)),
         });
         await onSaved();
       }}
     >
       <label className="full-width">
         Name
-        <input name="name" required maxLength={120} />
+        <input name="name" required maxLength={120} defaultValue="Media" />
       </label>
       <fieldset className="library-folder-rows full-width">
         <legend>Folders</legend>
@@ -72,11 +58,6 @@ export function LibraryForm({
               maxLength={4096}
               spellCheck={false}
               aria-label="Server folder"
-            />
-            <FolderKindSelect
-              name={`kind-${row}`}
-              identity={identity}
-              protectedLibrary={protectedLibrary}
             />
             {rows.length > 1 && (
               <button
@@ -93,31 +74,16 @@ export function LibraryForm({
         <button
           type="button"
           className="button-with-icon"
-          disabled={rows.length >= 32}
+          disabled={rows.length >= 16}
           onClick={() => {
             setRows([...rows, next]);
             setNext(next + 1);
           }}
         >
           <Icon name="plus" />
-          Add folder
+          Add disk
         </button>
       </fieldset>
-      <label>
-        <input name="managed" type="checkbox" />
-        Download target
-      </label>
-      {identity.adult && (
-        <label>
-          <input
-            name="protected"
-            type="checkbox"
-            checked={protectedLibrary}
-            onChange={(event) => setProtectedLibrary(event.target.checked)}
-          />
-          Protected by PIN
-        </label>
-      )}
     </ActionForm>
   );
 }

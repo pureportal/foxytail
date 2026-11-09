@@ -13,6 +13,7 @@ pub(super) struct Located {
     pub id: Uuid,
     pub library_id: Uuid,
     pub kind: String,
+    pub section: Option<String>,
     pub path: String,
     pub library_name: String,
     pub balanced: bool,
@@ -30,7 +31,7 @@ pub(super) struct Layout {
 
 impl Layout {
     pub async fn load(state: &AppState) -> Result<Self> {
-        let rows: Vec<Located> = sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.path,l.name AS library_name,l.balanced FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available ORDER BY lower(l.name),l.id,f.created_at,f.id")
+        let rows: Vec<Located> = sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.section,f.path,l.name AS library_name,l.balanced FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available ORDER BY lower(l.name),l.id,f.created_at,f.id")
             .fetch_all(&state.db)
             .await?;
         let mut disks: Vec<disk::Volume> = Vec::new();
@@ -56,7 +57,10 @@ impl Layout {
             .iter()
             .map(|&index| {
                 let folder = &folders[index];
-                let key = (folder.library_id, folder.kind.as_str());
+                let key = (
+                    folder.library_id,
+                    folder.section.as_deref().unwrap_or(folder.kind.as_str()),
+                );
                 let pool = pool_keys
                     .iter()
                     .position(|known| *known == key)

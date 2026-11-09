@@ -62,8 +62,8 @@ async fn request(
             .bind(id)
             .fetch_one(&state.db)
             .await?;
-    if status != "monitoring" {
     identity.require_private_access(protected, owner)?;
+    if status != "monitoring" {
         return Err(ApiError(StatusCode::CONFLICT, "request_not_ready"));
     }
     Ok((kind, protected))
@@ -123,12 +123,48 @@ pub struct SelectRelease {
     pub category: String,
 }
 
-#[utoipa::path(post, path = "/api/v1/requests/{id}/releases/{release_id}/submit", operation_id = "request_release_submit", tag = "acquisition", params(("id" = Uuid, Path), ("release_id" = Uuid, Path)), request_body = SelectRelease, responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReleaseTarget {
+    pub downloader_id: Uuid,
+    #[serde(default)]
+    pub library_id: Option<Uuid>,
+    #[serde(default)]
+    pub folder_id: Option<Uuid>,
+    #[serde(default)]
+    pub category: String,
+}
+
+impl ReleaseTarget {
+    pub(crate) async fn resolve(
+        self,
+        connection: &mut sqlx::PgConnection,
+        profile: Uuid,
+        request: Uuid,
+    ) -> ApiResult<SelectRelease> {
+        let (library_id, folder_id) = match self.library_id {
+            Some(library) => (library, self.folder_id),
+            None => {
+                let destination =
+                    crate::catalog::destinations::for_request(connection, profile, request).await?;
+                (destination.library, Some(destination.folder))
+            }
+        };
+        Ok(SelectRelease {
+            downloader_id: self.downloader_id,
+            library_id,
+            folder_id,
+            category: self.category,
+        })
+    }
+}
+
+#[utoipa::path(post, path = "/api/v1/requests/{id}/releases/{release_id}/submit", operation_id = "request_release_submit", tag = "acquisition", params(("id" = Uuid, Path), ("release_id" = Uuid, Path)), request_body = ReleaseTarget, responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn submit(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((id, release_id)): Path<(Uuid, Uuid)>,
-    Json(input): Json<SelectRelease>,
+    Json(input): Json<ReleaseTarget>,
 ) -> ApiResult<(
     StatusCode,
     Json<crate::provider_operations::models::OperationStarted>,
@@ -144,6 +180,7 @@ pub async fn submit(
         return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
     }
     let mut tx = state.db.begin().await?;
+    let input = input.resolve(&mut tx, identity.profile_id, id).await?;
     let selection = selection::authorize(&mut tx, id, release_id).await?;
     crate::acquisition_import::authorize_target(
         &mut tx,

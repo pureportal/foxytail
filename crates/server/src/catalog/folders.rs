@@ -1,3 +1,4 @@
+use super::sections::Section;
 use crate::{
     error::{ApiError, ApiResult},
     metadata::providers::Patch,
@@ -19,10 +20,26 @@ pub struct Folder {
     pub kind: String,
     pub path: String,
     pub available: bool,
+    pub section: Option<String>,
+    pub root: Option<String>,
+}
+
+impl Folder {
+    pub fn section(&self) -> Option<Section> {
+        self.section.as_deref().and_then(Section::parse)
+    }
+
+    pub fn accepts(&self, kind: &str, wanted: Option<Section>) -> bool {
+        match (self.section(), wanted) {
+            (Some(section), Some(wanted)) => section == wanted,
+            (Some(section), None) => section.accepts(kind),
+            (None, _) => self.kind == kind,
+        }
+    }
 }
 
 pub async fn of_library(connection: &mut PgConnection, library: Uuid) -> sqlx::Result<Vec<Folder>> {
-    sqlx::query_as("SELECT id,library_id,kind,path,available FROM library_folders WHERE library_id=$1 ORDER BY created_at,id")
+    sqlx::query_as("SELECT id,library_id,kind,path,available,section,root FROM library_folders WHERE library_id=$1 ORDER BY created_at,id")
         .bind(library)
         .fetch_all(connection)
         .await
@@ -54,12 +71,13 @@ pub async fn destination(
     connection: &mut PgConnection,
     library: Uuid,
     kind: &str,
+    section: Option<Section>,
     requested: Option<Uuid>,
 ) -> ApiResult<Folder> {
     let folders: Vec<Folder> = of_library(connection, library)
         .await?
         .into_iter()
-        .filter(|folder| folder.kind == kind)
+        .filter(|folder| folder.accepts(kind, section))
         .collect();
     if let Some(requested) = requested {
         return folders
@@ -93,6 +111,7 @@ pub async fn holding(
     connection: &mut PgConnection,
     library: Uuid,
     kind: &str,
+    section: Option<Section>,
     title: &Patch,
 ) -> sqlx::Result<Option<Uuid>> {
     let Some(ids) = identities::matching(title, &["movie", "tv", "anime"]) else {
@@ -115,7 +134,7 @@ pub async fn holding(
     let folders: Vec<Folder> = of_library(connection, library)
         .await?
         .into_iter()
-        .filter(|folder| folder.kind == kind && folder.available)
+        .filter(|folder| folder.accepts(kind, section) && folder.available)
         .collect();
     let mut counts: HashMap<Uuid, usize> = HashMap::new();
     for path in &paths {
@@ -140,6 +159,8 @@ mod tests {
             kind: "movie".into(),
             path: path.into(),
             available: true,
+            section: None,
+            root: None,
         }
     }
 

@@ -52,7 +52,7 @@ function RequestDialog({
   onRequested: (status: string, id: string) => void;
   onOpenLibrary: () => void;
 }) {
-  const { libraries, library, setLibrary, automatic, busy, problem, submit } = useProviderRequest({
+  const { automatic, busy, problem, submit } = useProviderRequest({
     api,
     identity,
     kind: category,
@@ -92,22 +92,6 @@ function RequestDialog({
             </p>
           ) : (
             <>
-              {identity.admin && libraries.length > 1 && (
-                <label>
-                  Library
-                  <select
-                    value={library}
-                    disabled={busy}
-                    onChange={(event) => setLibrary(event.target.value)}
-                  >
-                    {libraries.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               <button
                 type="button"
                 className="primary button-with-icon"

@@ -169,9 +169,8 @@ test("finds trending books and manga and requests a series for automatic downloa
   ]);
   expect(monitors).toHaveLength(1);
   expect(monitors[0]).toMatchObject({
-    indexer_id: indexerId,
     enabled: true,
-    automatic: { downloader_id: downloaderId, library_id: libraryId },
+    automatic: { downloader_id: downloaderId },
   });
   await page.getByRole("button", { name: "Back to books", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();

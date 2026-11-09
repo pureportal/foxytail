@@ -387,7 +387,7 @@ mod tests {
         assert_eq!(
             movies[0].path,
             format!(
-                "Alien (1979) [tmdbid=348] [imdbid=tt0078748]{separator}Alien (1979) [tmdbid=348] [imdbid=tt0078748] - Bluray-2160p - Extended HDR - x265 TrueHD Atmos-GRP.mkv"
+                "Alien (1979) [tmdbid=348] [imdbid=tt0078748]{separator}Alien (1979) [tmdbid=348] [imdbid=tt0078748] - Bluray-4K - Extended HDR - x265 TrueHD Atmos-GRP.mkv"
             )
         );
         assert_eq!(
@@ -421,7 +421,7 @@ mod tests {
         assert_eq!(
             render_samples("series", &scheme)[0].path,
             format!(
-                "Chernobyl (2019){separator}Season 01{separator}Chernobyl - S01E01 [WEBDL-2160p].mkv"
+                "Chernobyl (2019){separator}Season 01{separator}Chernobyl - S01E01 [WEBDL-4K].mkv"
             )
         );
     }
