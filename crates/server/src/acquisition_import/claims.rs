@@ -27,13 +27,17 @@ pub(super) fn fill_from_names(
     context: &NameContext<'_>,
 ) {
     let number = |value: i32| u32::try_from(value).ok();
-    if let Some(found) =
-        super::pack_numbering::from_path(relative, context.kind, context.pack_season)
-    {
+    let found = super::pack_numbering::from_path(relative, context.kind, context.pack_season);
+    let seasonal = found
+        .as_ref()
+        .is_some_and(|found| !found.episodes.is_empty());
+    if let Some(found) = found {
         claims.season = found.season.and_then(number);
         claims.episodes = found.episodes.into_iter().filter_map(number).collect();
         claims.absolute_episodes = found.absolute.into_iter().filter_map(number).collect();
-    } else if let Some(release) = context.only_file_of
+    }
+    if !seasonal
+        && let Some(release) = context.only_file_of
         && let (Some(season), Some(episode)) = (release.season, release.episode)
     {
         claims.season = Some(season);

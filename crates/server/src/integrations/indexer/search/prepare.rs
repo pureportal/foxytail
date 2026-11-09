@@ -1,12 +1,16 @@
-use super::{Prepared, snapshot};
+use super::{Prepared, protected, snapshot, snapshot::Snapshot};
 use crate::{
     AppState,
     error::{ApiError, ApiResult},
     integrations::{
         Integration,
-        indexer::{models::ReleasePolicy, transport, xml},
+        indexer::{
+            models::{IndexedRelease, IndexerCapabilities, ReleasePolicy},
+            transport, xml,
+        },
     },
     metadata,
+    requests::scope::RequestScope,
 };
 use axum::http::StatusCode;
 use uuid::Uuid;
@@ -42,6 +46,13 @@ pub(super) struct Page {
     pub season_focus: Option<u32>,
 }
 
+pub(super) struct Found {
+    pub total: u64,
+    pub releases: Vec<(String, IndexedRelease)>,
+    pub allowed_categories: Vec<u32>,
+    pub next_offset: Option<u32>,
+}
+
 pub(super) async fn fetch_page(
     state: &AppState,
     integration: &Integration,
@@ -64,11 +75,7 @@ pub(super) async fn fetch_page(
     let mut connection = state.db.acquire().await?;
     let snapshot = snapshot::read(&mut connection, id).await?;
     drop(connection);
-    let title = &snapshot.title;
-    let kind = &snapshot.kind;
-    let scope = &snapshot.scope;
-    let source = &snapshot.source;
-    if title.len() > 200 {
+    if snapshot.title.len() > 200 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_query"));
     }
     let caps = transport::capabilities(state, integration, false).await?;
@@ -79,6 +86,85 @@ pub(super) async fn fetch_page(
             "indexer_capabilities_changed",
         ));
     }
+    let found = if protected::applies(&snapshot) {
+        protected::search(state, integration, &caps, &snapshot, page_size).await?
+    } else {
+        let listing = Listing {
+            caps: &caps,
+            snapshot: &snapshot,
+            offset,
+            page_size,
+            season_focus,
+        };
+        standard(state, integration, listing).await?
+    };
+    Ok(Prepared {
+        request_id: id,
+        indexer_id: integration.id,
+        configuration_signature: integration.configuration_signature(),
+        snapshot,
+        policy,
+        total: found.total,
+        releases: found.releases,
+        allowed_categories: found.allowed_categories,
+        page_size,
+        offset,
+        next_offset: found.next_offset,
+        search_id,
+        season_focus,
+    })
+}
+
+pub(super) async fn fetch(
+    state: &AppState,
+    integration: &Integration,
+    parameters: &[(&str, String)],
+    offset: u32,
+    page_size: u32,
+) -> ApiResult<(u64, Vec<(String, IndexedRelease)>)> {
+    let document = transport::request(state, integration, parameters, 4 * 1024 * 1024).await?;
+    match xml::releases(&document, offset, page_size) {
+        Ok(releases) => {
+            metadata::transport::success(state, integration).await?;
+            Ok(releases)
+        }
+        Err(_) => {
+            metadata::transport::failure(state, integration, None).await?;
+            Err(ApiError(
+                StatusCode::BAD_GATEWAY,
+                "invalid_indexer_response",
+            ))
+        }
+    }
+}
+
+struct Listing<'a> {
+    caps: &'a IndexerCapabilities,
+    snapshot: &'a Snapshot,
+    offset: u32,
+    page_size: u32,
+    season_focus: Option<u32>,
+}
+
+async fn standard(
+    state: &AppState,
+    integration: &Integration,
+    listing: Listing<'_>,
+) -> ApiResult<Found> {
+    let Listing {
+        caps,
+        snapshot,
+        offset,
+        page_size,
+        season_focus,
+    } = listing;
+    let Snapshot {
+        title,
+        kind,
+        scope,
+        source,
+        ..
+    } = snapshot;
     let book_search = caps.searches.iter().any(|cap| {
         cap.available && cap.function == "book" && cap.parameters.iter().any(|p| p == "title")
     });
@@ -180,8 +266,7 @@ pub(super) async fn fetch_page(
         }
     }
     match scope {
-        crate::requests::scope::RequestScope::Season { season }
-        | crate::requests::scope::RequestScope::Episode { season, .. } => {
+        RequestScope::Season { season } | RequestScope::Episode { season, .. } => {
             if !capability.parameters.iter().any(|p| p == "season") {
                 return Err(ApiError(
                     StatusCode::BAD_REQUEST,
@@ -189,7 +274,7 @@ pub(super) async fn fetch_page(
                 ));
             }
             parameters.push(("season", season.to_string()));
-            if let crate::requests::scope::RequestScope::Episode { episode, .. } = &scope {
+            if let RequestScope::Episode { episode, .. } = scope {
                 if !capability.parameters.iter().any(|p| p == "ep") {
                     return Err(ApiError(
                         StatusCode::BAD_REQUEST,
@@ -199,7 +284,7 @@ pub(super) async fn fetch_page(
                 parameters.push(("ep", episode.to_string()));
             }
         }
-        crate::requests::scope::RequestScope::Title => {
+        RequestScope::Title => {
             if let Some(season) = season_focus.filter(|_| {
                 matches!(kind.as_str(), "series" | "anime")
                     && capability.parameters.iter().any(|p| p == "season")
@@ -209,18 +294,7 @@ pub(super) async fn fetch_page(
         }
         _ => {}
     }
-    let document = transport::request(state, integration, &parameters, 4 * 1024 * 1024).await?;
-    let (total, releases) = match xml::releases(&document, offset, page_size) {
-        Ok(releases) => releases,
-        Err(_) => {
-            metadata::transport::failure(state, integration, None).await?;
-            return Err(ApiError(
-                StatusCode::BAD_GATEWAY,
-                "invalid_indexer_response",
-            ));
-        }
-    };
-    metadata::transport::success(state, integration).await?;
+    let (total, releases) = fetch(state, integration, &parameters, offset, page_size).await?;
     let end = offset.checked_add(releases.len() as u32).ok_or(ApiError(
         StatusCode::BAD_GATEWAY,
         "invalid_indexer_response",
@@ -231,20 +305,10 @@ pub(super) async fn fetch_page(
             "indexer_pagination_stalled",
         ));
     }
-    let next_offset = (u64::from(end) < total).then_some(end);
-    Ok(Prepared {
-        request_id: id,
-        indexer_id: integration.id,
-        configuration_signature: integration.configuration_signature(),
-        snapshot,
-        policy,
+    Ok(Found {
         total,
         releases,
         allowed_categories,
-        page_size,
-        offset,
-        next_offset,
-        search_id,
-        season_focus,
+        next_offset: (u64::from(end) < total).then_some(end),
     })
 }

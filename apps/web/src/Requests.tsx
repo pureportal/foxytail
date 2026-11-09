@@ -412,7 +412,7 @@ export function Requests({
                 ) : (
                   <p>Playback unavailable. Ask an administrator to check the library.</p>
                 ))}
-              {identity.admin && request.status === "monitoring" && !request.protected && (
+              {identity.admin && request.status === "monitoring" && (
                 <>
                   <button
                     disabled={request.submission_pending && !request.submission_operation_id}

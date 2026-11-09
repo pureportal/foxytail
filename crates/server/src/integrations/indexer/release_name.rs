@@ -1,3 +1,6 @@
+mod absolute;
+
+pub(crate) use absolute::absolute;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
@@ -733,14 +736,18 @@ fn edition(tokens: &[String]) -> Option<String> {
     has_pair(tokens, "directors", "cut").then(|| "Directors Cut".to_owned())
 }
 
-pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
+fn without_leading_group(raw_title: &str) -> &str {
     let trimmed = raw_title.trim_start();
-    let raw_title = trimmed
+    trimmed
         .strip_prefix('[')
         .and_then(|rest| rest.split_once(']'))
         .map_or(trimmed, |(_, rest)| {
             rest.trim_start_matches([' ', '.', '_', '-'])
-        });
+        })
+}
+
+pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
+    let raw_title = without_leading_group(raw_title);
     let raw = raw_title.to_ascii_lowercase();
     let all = tokens(raw_title);
     let mut season = None;

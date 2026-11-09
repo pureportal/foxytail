@@ -67,8 +67,10 @@ pub async fn list(
     }
     let mut tx = state.db.begin().await?;
     let visible: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM requests WHERE id=$1 AND NOT protected FOR SHARE")
+        sqlx::query_scalar("SELECT id FROM requests WHERE id=$1 AND (NOT protected OR (profile_id=$2 AND $3)) FOR SHARE")
             .bind(request)
+            .bind(identity.profile_id)
+            .bind(identity.unlocked)
             .fetch_optional(&mut *tx)
             .await?;
     visible.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;

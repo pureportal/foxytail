@@ -76,12 +76,10 @@ pub(crate) async fn enqueue_in(
         }
         refresh::fingerprint(connection, item).await?
     } else if let Some(request) = request {
-        identity.require_admin()?;
-        Some(
-            crate::integrations::indexer::search::snapshot::read(connection, request)
-                .await?
-                .fingerprint(),
-        )
+        let snapshot =
+            crate::integrations::indexer::search::snapshot::read(connection, request).await?;
+        snapshot.authorize(identity)?;
+        Some(snapshot.fingerprint())
     } else if let Some(target) = artwork {
         let reference = serde_json::from_value(payload.clone())
             .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_provider_reference"))?;
@@ -167,9 +165,11 @@ async fn owned(
     }
     if let Some(request) = row.request_id {
         let visible: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND NOT protected)",
+            "SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND (NOT protected OR (profile_id=$2 AND $3)))",
         )
         .bind(request)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
         .fetch_one(connection)
         .await?;
         if !visible {

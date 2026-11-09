@@ -20,7 +20,7 @@ pub(crate) async fn record_change(
         sqlx::query("INSERT INTO events(profile_id,protected,kind,payload) SELECT profile_id,$2,'request_changed',$3 FROM request_interests WHERE request_id=$1")
             .bind(id).bind(protected).bind(json!({"request_id":id,"status":status,"reason":reason}))
             .execute(&mut *connection).await?;
-        if status == "monitoring" && !protected {
+        if status == "monitoring" {
             let next: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
                 "SELECT next_search_at FROM request_search_monitors WHERE request_id=$1 AND enabled FOR SHARE",
             )

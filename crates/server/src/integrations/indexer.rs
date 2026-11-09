@@ -50,17 +50,22 @@ pub async fn capabilities(
     super::diagnostics::enqueue(&state, &headers, id, "capabilities").await
 }
 
-async fn request(state: &AppState, headers: &HeaderMap, id: Uuid) -> ApiResult<(String, String)> {
-    auth::authenticate(state, headers).await?.require_admin()?;
-    let (title, kind, status): (String, String, String) =
-        sqlx::query_as("SELECT title,kind,status FROM requests WHERE id=$1 AND NOT protected")
+async fn request(
+    state: &AppState,
+    identity: &auth::Identity,
+    id: Uuid,
+) -> ApiResult<(String, bool)> {
+    identity.require_admin()?;
+    let (kind, status, protected, owner): (String, String, bool, Uuid) =
+        sqlx::query_as("SELECT kind,status,protected,profile_id FROM requests WHERE id=$1")
             .bind(id)
             .fetch_one(&state.db)
             .await?;
     if status != "monitoring" {
+    identity.require_private_access(protected, owner)?;
         return Err(ApiError(StatusCode::CONFLICT, "request_not_ready"));
     }
-    Ok((title, kind))
+    Ok((kind, protected))
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
@@ -127,21 +132,26 @@ pub async fn submit(
     StatusCode,
     Json<crate::provider_operations::models::OperationStarted>,
 )> {
-    request(&state, &headers, id).await?;
+    let identity = auth::authenticate(&state, &headers).await?;
+    let (kind, protected) = request(&state, &identity, id).await?;
     submissions::validate_category(&input.category)?;
     let downloader = get(&state, input.downloader_id).await?;
     if !crate::integrations::is_downloader(&downloader.kind) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
     }
-    let identity = auth::authenticate(&state, &headers).await?;
-    let (_, kind) = request(&state, &headers, id).await?;
     if downloader.options.get("download_path").is_none() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
     }
     let mut tx = state.db.begin().await?;
     let selection = selection::authorize(&mut tx, id, release_id).await?;
-    crate::acquisition_import::authorize_target(&mut tx, &identity, input.library_id, &kind, false)
-        .await?;
+    crate::acquisition_import::authorize_target(
+        &mut tx,
+        &identity,
+        input.library_id,
+        &kind,
+        protected,
+    )
+    .await?;
     tx.commit().await?;
     let operation = crate::provider_operations::enqueue(
         &state,

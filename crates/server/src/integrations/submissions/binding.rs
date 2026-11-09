@@ -1,9 +1,4 @@
-use crate::{
-    auth::Identity,
-    error::{ApiError, ApiResult},
-    security,
-};
-use axum::http::StatusCode;
+use crate::{auth::Identity, error::ApiResult, security};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -18,10 +13,7 @@ pub(super) struct Request {
 impl Request {
     pub fn authorize(&self, identity: &Identity) -> ApiResult<()> {
         identity.require_admin()?;
-        if self.protected && (!identity.unlocked || self.owner != identity.profile_id) {
-            return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-        }
-        Ok(())
+        identity.require_private_access(self.protected, self.owner)
     }
 }
 

@@ -127,7 +127,7 @@ export function Requests({
         close={() => setAvailable(null)}
       />
     );
-  if (selected && selected.status === "monitoring" && identity.admin && !selected.protected) {
+  if (selected && selected.status === "monitoring" && identity.admin) {
     const model = submission(selected.id);
     return (
       <ReleaseReview
@@ -224,7 +224,7 @@ export function Requests({
               ["episodes_pending", "media_pending"].includes(item.reason ?? "")) && (
               <Button title="View media" action={() => setAvailable(item.id)} />
             )}
-            {identity.admin && item.status === "monitoring" && !item.protected && (
+            {identity.admin && item.status === "monitoring" && (
               <Button
                 title="Find releases"
                 disabled={item.submission_pending && !item.submission_operation_id}

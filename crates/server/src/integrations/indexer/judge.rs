@@ -2,7 +2,7 @@ use super::{
     models::{IndexedRelease, ReleaseAssessment, ReleaseCoverage, ReleasePolicy},
     policy,
     quality::{self, PackFit},
-    release_name::ReleaseTraits,
+    release_name::{self, ReleaseTraits},
     request_identity,
     rules::CompiledRules,
 };
@@ -93,6 +93,35 @@ fn runtime_covered(
     (episodes > 0).then(|| runtime.saturating_mul(episodes))
 }
 
+fn absolute_numbering(
+    release: &IndexedRelease,
+    traits: &mut ReleaseTraits,
+    episodes: &[EpisodeState],
+) {
+    if release.season.is_some() || traits.season.is_some() || !traits.episodes.is_empty() {
+        return;
+    }
+    let Some(absolute) = release_name::absolute(&release.title) else {
+        return;
+    };
+    traits.title = absolute.title;
+    let seasonal: Vec<&EpisodeState> = episodes.iter().filter(|e| e.season > 0).collect();
+    let Some(mapped) = absolute
+        .episodes
+        .iter()
+        .map(|number| seasonal.get(number.checked_sub(1)? as usize).copied())
+        .collect::<Option<Vec<_>>>()
+    else {
+        return;
+    };
+    if let Some(first) = mapped.first()
+        && mapped.iter().all(|episode| episode.season == first.season)
+    {
+        traits.season = Some(first.season);
+        traits.episodes = mapped.iter().map(|episode| episode.episode).collect();
+    }
+}
+
 pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> ReleaseAssessment {
     let original_language = subject
         .source
@@ -104,6 +133,9 @@ pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> R
         original_language,
     );
     let television = matches!(subject.kind, "series" | "anime");
+    if subject.kind == "anime" {
+        absolute_numbering(release, &mut assessment.traits, subject.episodes);
+    }
     if matches!(subject.kind, "movie" | "series" | "anime") {
         release.season = release.season.or(assessment.traits.season);
         if assessment.traits.is_pack() {
@@ -504,5 +536,59 @@ mod tests {
         let rejected = judge(title, 1.5, &strict, &scope, &[]).1;
         assert!(!rejected.eligible);
         assert!(rejected.reasons.contains(&"below_minimum_score".to_owned()));
+    }
+
+    #[test]
+    fn anime_absolute_numbers_map_to_requested_episodes() {
+        let source: Patch = serde_json::from_value(json!({
+            "provider":"tmdb",
+            "reference":{"entity":"tv","id":"88568","locale":"en-US"},
+            "fields":{"title":"Oni Chichi","original_title":"鬼父","year":2009},
+            "external_ids":{},
+            "aliases":["Oni Chichi","鬼父","Demon Father"],
+            "fetched_at":"2026-01-01T00:00:00Z",
+            "attribution":"TMDB"
+        }))
+        .unwrap();
+        let policy = ReleasePolicy::default();
+        let episodes = [state(1, 1, false), state(1, 2, false), state(2, 1, false)];
+        let assess = |title: &str| {
+            let mut item = release(title, 0.5);
+            item.categories = vec![6030];
+            let assessment = evaluate(
+                &mut item,
+                &Subject {
+                    policy: &policy,
+                    rules: &CompiledRules::new(&policy.rules),
+                    categories: &[6000, 6030],
+                    kind: "anime",
+                    source: Some(&source),
+                    scope: &RequestScope::Title,
+                    episodes: &episodes,
+                    now: Utc::now(),
+                },
+            );
+            (
+                item.season,
+                item.episode,
+                assessment.eligible,
+                assessment.review_required,
+            )
+        };
+        assert_eq!(
+            assess("[Hentai] Oni Chichi - 01 [1080p]"),
+            (Some(1), Some(1), true, false)
+        );
+        assert_eq!(
+            assess("Oni Chichi - 03 [1080p]"),
+            (Some(2), Some(1), true, false)
+        );
+        assert_eq!(
+            assess("Oni.Chichi.Ep.02.1080p"),
+            (Some(1), Some(2), true, false)
+        );
+        let (season, episode, _, review) = assess("Oni Chichi - 09 [1080p]");
+        assert_eq!((season, episode, review), (None, None, true));
+        assert!(!assess("Oni Chichi 2 Revenge - 01 [1080p]").2);
     }
 }

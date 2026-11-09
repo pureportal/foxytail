@@ -47,16 +47,17 @@ pub(crate) async fn prepare(
     {
         return Err(ApiError(StatusCode::CONFLICT, "release_search_stale"));
     }
-    let (_, kind): (String, String) = sqlx::query_as("SELECT title,kind FROM requests WHERE id=$1")
-        .bind(request_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let (kind, protected): (String, bool) =
+        sqlx::query_as("SELECT kind,protected FROM requests WHERE id=$1")
+            .bind(request_id)
+            .fetch_one(&mut *tx)
+            .await?;
     crate::acquisition_import::authorize_target(
         &mut tx,
         identity,
         input.target.library_id,
         &kind,
-        false,
+        protected,
     )
     .await?;
     if downloader.options.get("download_path").is_none() {

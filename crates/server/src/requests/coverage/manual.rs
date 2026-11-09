@@ -8,6 +8,7 @@ pub(super) async fn discover(
     request: Uuid,
     kind: &str,
     scope: &RequestScope,
+    protected: bool,
 ) -> ApiResult<Option<Coverage>> {
     if !matches!(kind, "series" | "anime") {
         return Ok(None);
@@ -31,9 +32,9 @@ pub(super) async fn discover(
         LEFT JOIN tv_seasons n ON n.id=e.season_id
         JOIN request_episodes wanted ON wanted.request_id=a.request_id AND
              CASE WHEN $2 THEN e.absolute_number=wanted.episode ELSE n.number=wanted.season AND e.number=wanted.episode END
-        WHERE a.request_id=$1 AND a.status='imported' AND l.available AND NOT l.protected AND i.kind=$3
+        WHERE a.request_id=$1 AND a.status='imported' AND l.available AND l.protected=$4 AND i.kind=$3
         ORDER BY wanted.season,wanted.episode,i.id FOR SHARE OF l
-    "#).bind(request).bind(matches!(scope, RequestScope::AbsoluteEpisode { .. })).bind(kind).fetch_all(connection).await?;
+    "#).bind(request).bind(matches!(scope, RequestScope::AbsoluteEpisode { .. })).bind(kind).bind(protected).fetch_all(connection).await?;
     let positions: HashSet<_> = episodes
         .iter()
         .map(|episode| (episode.season, episode.episode))

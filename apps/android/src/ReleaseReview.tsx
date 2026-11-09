@@ -94,7 +94,7 @@ export function ReleaseReview({
           (library) =>
             library.managed &&
             library.available &&
-            !library.protected &&
+            library.protected === request.protected &&
             library.kinds.includes(request.kind),
         );
         setServices(services);

@@ -1,5 +1,6 @@
 pub(crate) mod pages;
 mod prepare;
+mod protected;
 mod publish;
 pub(crate) mod snapshot;
 pub(crate) use prepare::prepare;
@@ -33,7 +34,7 @@ async fn monitor_profile(
     request: Uuid,
     generation: Uuid,
 ) -> ApiResult<Uuid> {
-    Ok(sqlx::query_scalar("SELECT m.profile_id FROM request_search_monitors m JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND a.adult AND a.admin FOR SHARE OF m,p,a")
+    Ok(sqlx::query_scalar("SELECT m.profile_id FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.generation=$2 AND m.enabled AND a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id) FOR SHARE OF m,p,a")
         .bind(request).bind(generation).fetch_one(connection).await?)
 }
 

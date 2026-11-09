@@ -98,7 +98,7 @@ pub(crate) async fn publish(
             "indexer_pagination_stalled",
         ));
     }
-    sqlx::query("INSERT INTO events(profile_id,protected,kind,payload) SELECT profile_id,false,'request_releases',$2 FROM request_interests WHERE request_id=$1")
+    sqlx::query("INSERT INTO events(profile_id,protected,kind,payload) SELECT i.profile_id,r.protected,'request_releases',$2 FROM request_interests i JOIN requests r ON r.id=i.request_id WHERE i.request_id=$1")
         .bind(id).bind(json!({"request_id":id,"search_id":search_id})).execute(&mut **tx).await?;
     Ok(ReleaseSearchResult {
         id: search_id,

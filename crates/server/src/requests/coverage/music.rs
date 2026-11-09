@@ -21,6 +21,7 @@ pub(super) async fn discover(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
     source: &Patch,
+    protected: bool,
 ) -> ApiResult<Option<Coverage>> {
     if source.provider != "musicbrainz" {
         return Ok(None);
@@ -75,12 +76,12 @@ pub(super) async fn discover(
         JOIN music_discs d ON d.id=t.disc_id JOIN music_recordings recording ON recording.id=t.recording_id
         JOIN wanted ON wanted.disc=d.number AND wanted.position=t.number
         JOIN items i ON i.id=t.item_id JOIN libraries l ON l.id=i.library_id
-        WHERE r.external_id=$1 AND i.kind='music' AND l.available AND NOT l.protected
+        WHERE r.external_id=$1 AND i.kind='music' AND l.available AND l.protected=$6
           AND ($5::uuid IS NULL OR g.external_id IS NULL OR g.external_id=$5)
           AND NOT recording.identity_review AND (recording.external_id IS NULL OR recording.external_id=wanted.recording)
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)
         ORDER BY d.number,t.number,t.item_id FOR SHARE OF l
-    "#).bind(release).bind(discs).bind(positions).bind(recordings).bind(group).fetch_all(connection).await?;
+    "#).bind(release).bind(discs).bind(positions).bind(recordings).bind(group).bind(protected).fetch_all(connection).await?;
     let found = rows
         .iter()
         .map(|(_, disc, position)| (*disc, *position))

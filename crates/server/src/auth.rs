@@ -62,6 +62,13 @@ impl Identity {
             Err(ApiError(StatusCode::FORBIDDEN, "approval_required"))
         }
     }
+    pub fn require_private_access(&self, protected: bool, owner: Uuid) -> ApiResult<()> {
+        if protected && (!self.unlocked || self.profile_id != owner) {
+            Err(ApiError(StatusCode::NOT_FOUND, "unavailable"))
+        } else {
+            Ok(())
+        }
+    }
     pub fn require_grown_up(&self) -> ApiResult<()> {
         if self.child {
             Err(ApiError(StatusCode::FORBIDDEN, "unavailable"))

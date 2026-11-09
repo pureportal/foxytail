@@ -28,13 +28,12 @@ async fn discover(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<Option<Coverage>> {
-    let row: Option<(String, Value, Option<Value>)> = sqlx::query_as(
-        "SELECT kind,scope,source_metadata FROM requests WHERE id=$1 AND NOT protected",
-    )
-    .bind(request)
-    .fetch_optional(&mut *connection)
-    .await?;
-    let Some((kind, scope, source)) = row else {
+    let row: Option<(String, Value, Option<Value>, bool)> =
+        sqlx::query_as("SELECT kind,scope,source_metadata,protected FROM requests WHERE id=$1")
+            .bind(request)
+            .fetch_optional(&mut *connection)
+            .await?;
+    let Some((kind, scope, source, protected)) = row else {
         return Ok(None);
     };
     let scope = serde_json::from_value(scope).map_err(|_| {
@@ -44,7 +43,7 @@ async fn discover(
         )
     })?;
     let Some(source) = source else {
-        return manual::discover(connection, request, &kind, &scope).await;
+        return manual::discover(connection, request, &kind, &scope, protected).await;
     };
     let source: Patch = serde_json::from_value(source).map_err(|_| {
         crate::error::ApiError(
@@ -53,13 +52,13 @@ async fn discover(
         )
     })?;
     match kind.as_str() {
-        "movie" => movies::discover(connection, &source).await,
+        "movie" => movies::discover(connection, &source, protected).await,
         "series" | "anime" => {
-            television::discover(connection, request, &kind, &scope, &source).await
+            television::discover(connection, request, &kind, &scope, &source, protected).await
         }
-        "music" => music::discover(connection, request, &source).await,
+        "music" => music::discover(connection, request, &source, protected).await,
         kind if crate::books::is_book_kind(kind) => {
-            books::discover(connection, kind, &source).await
+            books::discover(connection, kind, &source, protected).await
         }
         _ => Ok(None),
     }
@@ -122,7 +121,7 @@ pub(crate) async fn episode_states(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<Vec<EpisodeState>> {
-    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND NOT l.protected AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e WHERE request_id=$1 ORDER BY season,episode")
+    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND l.protected=r.protected AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e JOIN requests r ON r.id=e.request_id WHERE e.request_id=$1 ORDER BY e.season,e.episode")
         .bind(request)
         .fetch_all(connection)
         .await?;
@@ -141,7 +140,7 @@ pub(crate) async fn refresh_in(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<bool> {
-    let row: Option<(String, String, Option<String>)> = sqlx::query_as("SELECT kind,status,reason FROM requests WHERE id=$1 AND NOT protected AND status IN ('monitoring','available','needs_attention') FOR UPDATE")
+    let row: Option<(String, String, Option<String>)> = sqlx::query_as("SELECT kind,status,reason FROM requests WHERE id=$1 AND status IN ('monitoring','available','needs_attention') FOR UPDATE")
         .bind(request).fetch_optional(&mut *connection).await?;
     let Some((kind, status, reason)) = row else {
         return Ok(false);
@@ -200,17 +199,18 @@ pub(crate) async fn refresh(state: &AppState, request: Uuid) -> ApiResult<bool> 
 }
 
 pub(crate) async fn library(state: &AppState, library: Uuid) -> ApiResult<()> {
-    let kinds: Vec<String> = sqlx::query_scalar("SELECT DISTINCT f.kind FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE l.id=$1 AND NOT l.protected")
-        .bind(library)
-        .fetch_all(&state.db)
-        .await?;
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT kind FROM library_folders WHERE library_id=$1")
+            .bind(library)
+            .fetch_all(&state.db)
+            .await?;
     if kinds.is_empty() {
         return Ok(());
     }
     let mut cursor = Uuid::nil();
     loop {
         let requests: Vec<Uuid> = sqlx::query_scalar(r#"
-            SELECT r.id FROM requests r WHERE r.id>$1 AND r.kind=ANY($2) AND NOT r.protected
+            SELECT r.id FROM requests r JOIN libraries target ON target.id=$3 WHERE r.id>$1 AND r.kind=ANY($2) AND r.protected=target.protected
               AND r.status IN ('monitoring','available','needs_attention') AND (
                 EXISTS(SELECT 1 FROM request_items ri JOIN items i ON i.id=ri.item_id WHERE ri.request_id=r.id AND i.library_id=$3)
                 OR EXISTS(SELECT 1 FROM movie_identifiers m WHERE m.library_id=$3 AND r.source_metadata->'external_ids'->m.namespace->>'id'=m.external_id)
