@@ -129,6 +129,10 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let movie=&movies["items"][0];assert_eq!(movie["title"],"Canonical Movie");assert_eq!(movie["edition_count"],2);assert_eq!(movie["version_count"],3);assert_eq!(movie["available_count"],3);
         let movie_id=movie["id"].as_str().unwrap();assert_ne!(movie_id,"42");let route=format!("/api/v1/movies/{movie_id}");
         assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies/facets?library_id={id}"),Value::Null).await["resolutions"],json!([360]));
+        assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies/facets?library_id={id}"),Value::Null).await["categories"],json!(["standard"]));
+        assert!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&category=anime"),Value::Null).await["items"].as_array().unwrap().is_empty());
+        assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&category=standard&limit=1"),Value::Null).await["items"][0]["id"],movie["id"]);
+        assert!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&category=standard&cursor={movie_id}"),Value::Null).await["items"].as_array().unwrap().is_empty());
         assert_eq!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=360"),Value::Null).await["items"].as_array().unwrap().len(),1);
         assert!(value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=2160"),Value::Null).await["items"].as_array().unwrap().is_empty());
         let invalid_resolution=call(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&resolution=1000"),Value::Null).await;assert_eq!(invalid_resolution.status(),400);assert_eq!(invalid_resolution.json::<Value>().await.unwrap()["error"],"invalid_resolution");

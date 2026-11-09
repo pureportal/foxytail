@@ -26,7 +26,7 @@ import { useCatalogFocus } from "./useCatalogFocus";
 import { Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
-import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
+import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { seriesActions, type ArtworkTarget } from "./catalogActions";
 import { Icon } from "./Icon";
@@ -338,12 +338,11 @@ export function Television({
             )}
           </div>
           <CategoryTabs
-            api={api}
-            kinds={seriesKinds}
             label="Series categories"
-            management={{ admin, run, manage }}
-            value={filters.library}
-            onChange={(library) => applyFilters({ library })}
+            categories={state.facets.categories}
+            labels={{ standard: "Series", anime: "Anime" }}
+            value={filters.category}
+            onChange={(category) => applyFilters({ category })}
           />
           <TitleFilters
             label="Series"
@@ -392,7 +391,7 @@ export function Television({
             onClear={() =>
               applyFilters({
                 ...defaultSeriesFilters,
-                library: filters.library,
+                category: filters.category,
                 sort: filters.sort,
               })
             }
@@ -434,6 +433,12 @@ export function Television({
               />
               {(state.facets.unavailable || filters.available) && (
                 <FilterToggle
+            <LibraryFilter
+              api={api}
+              kinds={seriesKinds}
+              value={filters.library}
+              onChange={(library) => applyFilters({ library })}
+            />
                   label="On disk"
                   pressed={filters.available}
                   onChange={(available) => applyFilters({ available })}

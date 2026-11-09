@@ -23,6 +23,7 @@ import type {
   BookSort,
   MovieSort,
   SeriesSort,
+  TitleCategory,
   WatchStatus,
 } from "@foxytail/contracts";
 
@@ -160,6 +161,11 @@ function refinementSearch(filters: TitleRefinement) {
   };
 }
 
+function category(params: URLSearchParams): TitleCategory | "" {
+  const value = params.get("category");
+  return value === "anime" || value === "standard" ? value : "";
+}
+
 function libraryId(params: URLSearchParams) {
   const library = params.get("library") ?? "";
   return /^[0-9a-f-]{36}$/i.test(library) ? library : "";
@@ -171,6 +177,7 @@ export function movieFilters(search: string): MovieFilters {
   return {
     ...refinement(params),
     related: readRelatedTitleFilter(params.get("related")),
+    category: category(params),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
     tags: filterValues(params.getAll("tag")),
@@ -189,6 +196,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
   return searchString({
     related: filters.related ? JSON.stringify(filters.related) : null,
     q: query.trim(),
+    category: filters.category,
     library: filters.library,
     genre: filters.genres,
     tag: filters.tags,
@@ -206,6 +214,7 @@ export function seriesFilters(search: string): SeriesFilters {
   return {
     ...refinement(params),
     related: readRelatedTitleFilter(params.get("related")),
+    category: category(params),
     library: libraryId(params),
     genres: filterValues(params.getAll("genre")),
     tags: filterValues(params.getAll("tag")),
@@ -220,6 +229,7 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
   return searchString({
     related: filters.related ? JSON.stringify(filters.related) : null,
     q: query.trim(),
+    category: filters.category,
     library: filters.library,
     genre: filters.genres,
     tag: filters.tags,

@@ -58,6 +58,7 @@ pub struct MoviePage {
 pub struct MovieFacets {
     pub tags: Vec<String>,
     pub genres: Vec<String>,
+    pub categories: Vec<crate::catalog::filters::category::TitleCategory>,
     pub years: Vec<i32>,
     pub unavailable: bool,
     pub resolutions: Vec<i16>,

@@ -2,6 +2,7 @@ use crate::error::{ApiError, ApiResult};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
+pub mod category;
 pub mod related;
 
 #[derive(Clone, Copy, Deserialize, Serialize, utoipa::ToSchema)]

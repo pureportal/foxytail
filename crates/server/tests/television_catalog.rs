@@ -239,6 +239,16 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         let page: Value = call(Method::GET,"/api/v1/television/series?limit=1".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(page["items"][0]["kind"],"anime");
         assert_eq!(page["items"][0]["id"],local_id);
+        let facets: Value = call(Method::GET,"/api/v1/television/series/facets".into(),Value::Null).await.unwrap().json().await.unwrap();
+        assert_eq!(facets["categories"],json!(["standard","anime"]));
+        let animated: Value = call(Method::GET,"/api/v1/television/series?category=anime&limit=1".into(),Value::Null).await.unwrap().json().await.unwrap();
+        assert_eq!(animated["items"][0]["id"],local_id);
+        let after: Value = call(Method::GET,format!("/api/v1/television/series?category=anime&cursor={}",local_id.as_str().unwrap()),Value::Null).await.unwrap().json().await.unwrap();
+        assert!(after["items"].as_array().unwrap().is_empty());
+        let standard: Value = call(Method::GET,"/api/v1/television/series?category=standard".into(),Value::Null).await.unwrap().json().await.unwrap();
+        assert!(!standard["items"].as_array().unwrap().is_empty());
+        assert!(standard["items"].as_array().unwrap().iter().all(|series|series["kind"]=="series"));
+        assert_eq!(call(Method::GET,"/api/v1/television/series?category=cartoon".into(),Value::Null).await.unwrap().status(),400);
         assert_eq!(page["items"][0]["external_ids"]["anilist:anime"]["id"],"123");
         assert_eq!(call(Method::GET,format!("/api/v1/television/series?library_id={library_id}&cursor={}",page["next_cursor"].as_str().unwrap()),Value::Null).await.unwrap().status(),404);
         let anime_next: Value = call(Method::GET,format!("/api/v1/television/series/{}/next?order=absolute",page["items"][0]["id"].as_str().unwrap()),Value::Null).await.unwrap().json().await.unwrap();

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { catalog_libraries, type Api } from "@foxytail/sdk";
-import type { Library } from "@foxytail/contracts";
+import type { Library, TitleCategory } from "@foxytail/contracts";
 import { holdsAnyKind } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { notify } from "./Toasts";
 import { useContextMenu, type MenuAction } from "./ContextMenu";
 import { TabIndicator } from "./TabIndicator";
+import { FilterSelect } from "./TitleFilters";
 
 export type LibraryManagement = {
   admin: boolean;
@@ -50,71 +51,67 @@ function libraryActions(
   ];
 }
 
-function CategoryTab({
-  api,
-  library,
-  selected,
-  management,
-  onSelect,
-}: {
-  api: Api;
-  library: Library;
-  selected: boolean;
-  management?: LibraryManagement;
-  onSelect: () => void;
-}) {
-  const context = useContextMenu(`${library.name} actions`, () =>
-    management ? libraryActions(api, [library], management) : [],
-  );
-  return (
-    <>
-      <button
-        aria-current={selected ? "page" : undefined}
-        onClick={onSelect}
-        {...(management?.admin ? context.triggerProps : {})}
-      >
-        {library.protected && <Icon name="lock" />}
-        {library.name}
-      </button>
-      {context.menu}
-    </>
-  );
-}
+const categoryOrder: readonly TitleCategory[] = ["standard", "anime"];
 
 export function CategoryTabs({
-  api,
-  kinds,
-  value,
   label,
-  management,
+  categories,
+  labels,
+  value,
   onChange,
 }: {
-  api: Api;
-  kinds: readonly string[];
-  value: string;
   label: string;
-  management?: LibraryManagement;
-  onChange: (library: string) => void;
+  categories: readonly TitleCategory[];
+  labels: Record<TitleCategory, string>;
+  value: TitleCategory | "";
+  onChange: (category: TitleCategory | "") => void;
 }) {
-  const libraries = useLibraries(api, kinds);
-  if (libraries.length < 2 && !value) return null;
+  const shown = categoryOrder.filter(
+    (category) => category === value || categories.includes(category),
+  );
+  if (shown.length < 2 && !value) return null;
   return (
     <nav className="view-tabs category-tabs" aria-label={label}>
       <TabIndicator />
       <button aria-current={value ? undefined : "page"} onClick={() => onChange("")}>
         All
       </button>
-      {libraries.map((library) => (
-        <CategoryTab
-          key={library.id}
-          api={api}
-          library={library}
-          selected={value === library.id}
-          management={management}
-          onSelect={() => onChange(library.id)}
-        />
+      {shown.map((category) => (
+        <button
+          key={category}
+          aria-current={value === category ? "page" : undefined}
+          onClick={() => onChange(category)}
+        >
+          {labels[category]}
+        </button>
       ))}
     </nav>
+  );
+}
+
+export function LibraryFilter({
+  api,
+  kinds,
+  value,
+  onChange,
+}: {
+  api: Api;
+  kinds: readonly string[];
+  value: string;
+  onChange: (library: string) => void;
+}) {
+  const libraries = useLibraries(api, kinds);
+  if (libraries.length < 2 && !value) return null;
+  return (
+    <FilterSelect
+      label="Library"
+      value={value}
+      options={[
+        ["", "All libraries"],
+        ...libraries.map((library) => [library.id, library.name] as const),
+      ]}
+      onChange={onChange}
+    />
   );
 }
 

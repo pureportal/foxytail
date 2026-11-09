@@ -28,7 +28,7 @@ pub struct TelevisionSeriesPage {
 pub struct TelevisionFacets {
     pub tags: Vec<String>,
     pub genres: Vec<String>,
-    pub kinds: Vec<String>,
+    pub categories: Vec<crate::catalog::filters::category::TitleCategory>,
     pub unavailable: bool,
     pub resolutions: Vec<i16>,
 }

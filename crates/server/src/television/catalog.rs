@@ -15,6 +15,13 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+fn anime() -> String {
+    format!(
+        "(s.kind='anime' OR {})",
+        catalog::filters::category::anime("tv", "s.external_ids")
+    )
+}
+
 #[derive(Clone, Copy, Default, Deserialize, serde::Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SeriesSort {
@@ -50,7 +57,7 @@ pub struct SeriesQuery {
     #[serde(default, deserialize_with = "catalog::filters::related::selection")]
     #[param(value_type = String)]
     pub related: Option<catalog::filters::related::RelatedFilter>,
-    pub kind: Option<String>,
+    pub category: Option<catalog::filters::category::TitleCategory>,
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
@@ -314,18 +321,11 @@ pub async fn series(
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
     catalog::filters::validate(&input.query, input.resolution)?;
-    if input
-        .kind
-        .as_deref()
-        .is_some_and(|kind| !matches!(kind, "series" | "anime"))
-    {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
-    }
     let finished = format!(
         "(EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND NOT {WATCHED}))"
     );
     let filter = format!(
-        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND ($7::text IS NULL OR s.kind=$7) AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION} AND {} AND {}",
+        "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND {} AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION} AND {} AND {}",
         series_filter(),
         catalog::filters::title_condition(
             "s.title",
@@ -334,6 +334,7 @@ pub async fn series(
             "$11"
         ),
         catalog::filters::genre_condition(&series_metadata(), "$6", "$13::jsonb"),
+        catalog::filters::category::condition(&anime(), "$7"),
         catalog::filters::status_condition("$8", STARTED, &finished),
         catalog::filters::related::condition("tv", "s.external_ids", "$12"),
         catalog::filters::refinement_condition(
@@ -354,6 +355,7 @@ pub async fn series(
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
     let status = input.status.map(|status| status.value());
+    let category = input.category.map(|category| category.value());
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
             "SELECT {number},{text},s.id FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND s.id=$14"
@@ -366,7 +368,7 @@ pub async fn series(
                 .bind(&input.query)
                 .bind(input.library_id)
                 .bind(&input.genres)
-                .bind(&input.kind)
+                .bind(category)
                 .bind(status)
                 .bind(input.available)
                 .bind(input.resolution)
@@ -392,7 +394,7 @@ pub async fn series(
         .bind(&input.query)
         .bind(input.library_id)
         .bind(&input.genres)
-        .bind(&input.kind)
+        .bind(category)
         .bind(status)
         .bind(input.available)
         .bind(input.resolution)
@@ -439,8 +441,9 @@ pub async fn facets(
     .bind(input.library_id)
     .fetch_all(&state.db)
     .await?;
-    let kinds: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT DISTINCT s.kind FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope} ORDER BY s.kind"
+    let anime: Vec<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope}",
+        anime()
     )))
     .bind(identity.admin)
     .bind(identity.profile_id)
@@ -469,7 +472,7 @@ pub async fn facets(
     Ok(Json(TelevisionFacets {
         tags,
         genres,
-        kinds,
+        categories: catalog::filters::category::present(&anime),
         unavailable,
         resolutions,
     }))

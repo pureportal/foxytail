@@ -105,6 +105,7 @@ pub struct MovieQuery {
     #[serde(default, deserialize_with = "catalog::filters::refinement")]
     #[param(value_type = String)]
     pub refine: Option<catalog::filters::Refinement>,
+    pub category: Option<catalog::filters::category::TitleCategory>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
@@ -145,6 +146,9 @@ fn metadata() -> String {
 const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
 const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
+fn anime() -> String {
+    catalog::filters::category::anime("movie", "w.external_ids")
+}
 const RESOLUTION: &str = "($11::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution=$11)))";
 pub(super) fn movie_value() -> String {
     format!(
@@ -190,7 +194,7 @@ pub async fn list(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {} AND {}",
+        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {} AND {} AND {}",
         catalog::ACCESS,
         catalog::filters::title_condition(
             "w.title",
@@ -216,12 +220,14 @@ pub async fn list(
                 favorite: FAVORITE,
             },
         ),
+        catalog::filters::category::condition(&anime(), "$15"),
     );
     let (number, text) = input.sort.unwrap_or_default().keys();
     let status = input.status.map(|status| status.value());
+    let category = input.category.map(|category| category.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$15"
+            "SELECT {number},{text},w.id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$16"
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -239,6 +245,7 @@ pub async fn list(
                 .bind(&input.tags)
                 .bind(input.related.as_ref().map(sqlx::types::Json))
                 .bind(input.refine.as_ref().map(sqlx::types::Json))
+                .bind(category)
                 .bind(cursor)
                 .fetch_optional(&state.db)
                 .await?
@@ -248,7 +255,7 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($17::uuid IS NULL OR ({number},{text},w.id)>($15::float8,$16::text,$17::uuid)) ORDER BY {number},{text},w.id LIMIT $18",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($18::uuid IS NULL OR ({number},{text},w.id)>($16::float8,$17::text,$18::uuid)) ORDER BY {number},{text},w.id LIMIT $19",
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -266,6 +273,7 @@ pub async fn list(
         .bind(&input.tags)
         .bind(input.related.as_ref().map(sqlx::types::Json))
         .bind(input.refine.as_ref().map(sqlx::types::Json))
+        .bind(category)
         .bind(anchor.as_ref().map(|row| row.0))
         .bind(anchor.as_ref().map(|row| &row.1))
         .bind(anchor.as_ref().map(|row| row.2))
@@ -306,6 +314,16 @@ pub async fn facets(
     .bind(input.library_id)
     .fetch_all(&state.db)
     .await?;
+    let anime: Vec<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope}",
+        anime()
+    )))
+    .bind(identity.admin)
+    .bind(identity.profile_id)
+    .bind(identity.unlocked)
+    .bind(input.library_id)
+    .fetch_all(&state.db)
+    .await?;
     let years: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT w.year FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope} AND w.year IS NOT NULL ORDER BY w.year"
     )))
@@ -336,6 +354,7 @@ pub async fn facets(
     Ok(Json(MovieFacets {
         tags,
         genres,
+        categories: catalog::filters::category::present(&anime),
         years,
         unavailable,
         resolutions,

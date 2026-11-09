@@ -50,7 +50,7 @@ const initial = (): TelevisionState => ({
   season: null,
   query: "",
   filters: defaultSeriesFilters,
-  facets: { tags: [], genres: [], kinds: [], unavailable: false, resolutions: [] },
+  facets: { tags: [], genres: [], categories: [], unavailable: false, resolutions: [] },
   loading: false,
 });
 

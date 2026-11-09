@@ -26,7 +26,7 @@ import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
 import { TitleCast } from "./TitleCast";
 import { ArtworkEditor } from "./ArtworkEditor";
-import { CategoryTabs, ManageLibrariesButton } from "./CategoryTabs";
+import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { movieActions, type ArtworkTarget } from "./catalogActions";
 import { MediaPoster } from "./MediaPoster";
@@ -379,12 +379,11 @@ export function Movies({
             )}
           </div>
           <CategoryTabs
-            api={api}
-            kinds={movieKinds}
             label="Movie categories"
-            management={{ admin, run, manage }}
-            value={filters.library}
-            onChange={(library) => applyFilters({ library })}
+            categories={state.facets.categories}
+            labels={{ standard: "Movies", anime: "Anime" }}
+            value={filters.category}
+            onChange={(category) => applyFilters({ category })}
           />
           <TitleFilters
             label="Movies"
@@ -431,7 +430,11 @@ export function Movies({
               ...refinementSelections(filters, applyFilters),
             ]}
             onClear={() =>
-              applyFilters({ ...defaultMovieFilters, library: filters.library, sort: filters.sort })
+              applyFilters({
+                ...defaultMovieFilters,
+                category: filters.category,
+                sort: filters.sort,
+              })
             }
           >
             <QuickFilters
@@ -478,6 +481,12 @@ export function Movies({
                 options={state.facets.tags}
                 onChange={(tags) => applyFilters({ tags })}
                 allowCustom
+            <LibraryFilter
+              api={api}
+              kinds={movieKinds}
+              value={filters.library}
+              onChange={(library) => applyFilters({ library })}
+            />
               />
               <ResolutionFilter
                 available={state.facets.resolutions}

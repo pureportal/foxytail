@@ -41,6 +41,7 @@ export type MovieEdition = components["schemas"]["MovieEdition"];
 export type MovieVersion = components["schemas"]["MovieVersion"];
 export type MovieVersionPage = components["schemas"]["MovieVersionPage"];
 export type MoviePlayback = components["schemas"]["MoviePlayback"];
+export type TitleCategory = components["schemas"]["TitleCategory"];
 export type MoviePlaybackInput = components["schemas"]["MoviePlaybackInput"];
 export type MovieReview = components["schemas"]["MovieReview"];
 export type MovieReviewPage = components["schemas"]["MovieReviewPage"];

@@ -86,6 +86,7 @@ test("movie filters round-trip and reject invalid values", () => {
   assert.deepEqual(filters, {
     ...defaultRefinement,
     related: null,
+    category: "",
     library: "",
     genres: ["Science Fiction"],
     tags: [],
@@ -104,6 +105,7 @@ test("movie filters round-trip and reject invalid values", () => {
     {
       ...defaultRefinement,
       related: null,
+      category: "",
       library: "",
       genres: [],
       tags: [],
@@ -122,6 +124,7 @@ test("series filters ignore the removed kind filter and accept only known sorts"
   assert.deepEqual(seriesFilters("?kind=anime&sort=added"), {
     ...defaultRefinement,
     related: null,
+    category: "",
     library: "",
     genres: [],
     tags: [],
@@ -132,6 +135,13 @@ test("series filters ignore the removed kind filter and accept only known sorts"
   });
   assert.equal(seriesFilters("?sort=unknown").sort, "title");
   assert.equal(seriesSearch("", seriesFilters("?kind=anime")), "");
+});
+
+test("anime and standard categories round-trip for movies and series", () => {
+  assert.equal(movieFilters("?category=anime").category, "anime");
+  assert.equal(movieSearch("", movieFilters("?category=standard")), "?category=standard");
+  assert.equal(seriesSearch("", seriesFilters("?category=anime")), "?category=anime");
+  assert.equal(seriesFilters("?category=cartoon").category, "");
 });
 
 test("refinements round-trip through addresses and reject unknown values", () => {

@@ -42,7 +42,7 @@ const empty = (): State => ({
   reviews: [],
   query: "",
   filters: defaultMovieFilters,
-  facets: { tags: [], genres: [], years: [], unavailable: false, resolutions: [] },
+  facets: { tags: [], genres: [], categories: [], years: [], unavailable: false, resolutions: [] },
   edition: null,
   movieCursor: null,
   versionCursor: null,

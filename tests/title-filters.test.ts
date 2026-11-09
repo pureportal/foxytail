@@ -144,7 +144,12 @@ test("series filters scope by library and ignore the default sort", () => {
     seriesFilterQuery(filters),
     "&library_id=series-library&status=watched&resolution=720",
   );
-  assert.equal(activeFilterCount(filters), 2);
+  assert.equal(
+    seriesFilterQuery({ ...filters, category: "anime" }),
+    "&category=anime&library_id=series-library&status=watched&resolution=720",
+  );
+  assert.equal(activeFilterCount(filters), 3);
+  assert.equal(activeFilterCount({ ...filters, category: "anime" }), 3);
 });
 
 test("movie paging keeps the active filters", async () => {
