@@ -134,7 +134,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
 
     let input = json!({ "integration_id":integration,"query":"Film","kind":"movie","locale":"en","page":1} );
     let hash = security::digest(&json!(["movie", "movie", "Film", "en", 1]).to_string());
-    let page = json!({ "page":1,"next_page":null,"items":[{ "provider":"tmdb","reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie","title":"Film","original_title":null,"year":2026,"artist":null,"disambiguation":null} ]} );
+    let page = json!({ "page":1,"next_page":null,"items":[{ "provider":"tmdb","reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie","title":"Film","original_title":null,"year":2026,"artist":null,"author":null,"disambiguation":null} ]} );
     sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+interval '1 hour',$4)").bind(integration).bind(hash).bind(&page).bind(&signature).execute(&state.db).await.unwrap();
 
     let providers = call(
