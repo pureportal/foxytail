@@ -8,7 +8,7 @@ import {
 } from "motion/react";
 import type { Api } from "@foxytail/sdk";
 import type { DiscoverItem } from "@foxytail/contracts";
-import { loadDiscoverImage } from "./DiscoverPoster";
+import { loadDiscoverImage } from "@foxytail/features";
 import { Icon } from "./Icon";
 
 type Slide = DiscoverItem & { backdrop: string };

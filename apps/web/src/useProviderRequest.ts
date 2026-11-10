@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, Integration, Library, RequestCreated } from "@foxytail/contracts";
-import { destinationLibraries, isDownloader, message } from "@foxytail/features";
-import { operationResult } from "./DiscoverDetails";
+import {
+  destinationLibraries,
+  isDownloader,
+  message,
+  requestFromProvider,
+} from "@foxytail/features";
 
 export function useProviderRequest({
   api,
@@ -47,29 +51,17 @@ export function useProviderRequest({
     setBusy(true);
     setProblem("");
     try {
-      const started = await api.request<{ id: string }>("/api/v1/requests/from-provider", "POST", {
-        integration_id: integrationId,
-        reference: { ...reference, locale: "en" },
-        kind,
-        scope: { type: "title" },
-        protected: false,
-      });
-      const finished = await operationResult(api, started.id);
-      const created = (finished.result as { request: RequestCreated }).request;
-      if (automatic && created.status === "monitoring") {
-        const existing = await api.request<{ generation: string } | null>(
-          `/api/v1/requests/${created.id}/search-monitor`,
-        );
-        await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
-          generation: existing?.generation ?? null,
-          decision_profile_id: null,
-          policy: {},
-          enabled: true,
-          interval_seconds: 3600,
-          next_search_at: null,
-          automatic: { downloader_id: downloader!.id, category: "" },
-        });
-      }
+      const created = await requestFromProvider(
+        api,
+        {
+          integration: integrationId,
+          reference: { ...reference, locale: "en" },
+          kind,
+          scope: { type: "title" },
+          protected: false,
+        },
+        automatic ? { downloader: downloader!.id, decisionProfile: null, language: "" } : null,
+      );
       return created;
     } catch (error) {
       setProblem(message(error));

@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { DiscoverImage } from "@foxytail/contracts";
-
-type DiscoverImageSize = "w185" | "w342" | "w500" | "w1280";
-
-export async function loadDiscoverImage(api: Api, size: DiscoverImageSize, file: string) {
-  const image = await api.request<DiscoverImage>(
-    `/api/v1/discover/images/${size}/${encodeURIComponent(file)}`,
-  );
-  return image.data_url;
-}
+import { loadDiscoverImage, type DiscoverImageSize } from "@foxytail/features";
 
 export function DiscoverImageView({
   api,

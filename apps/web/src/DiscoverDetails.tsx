@@ -1,7 +1,15 @@
-import { isDownloader } from "@foxytail/features";
 import { useEffect, useMemo, useState } from "react";
-import { audioLanguages, destinationLibraries, message } from "@foxytail/features";
-import { metadata_search_providers, type Api } from "@foxytail/sdk";
+import {
+  audioLanguages,
+  discoverAcquisition,
+  discoverAcquisitionHint,
+  discoverScopes,
+  message,
+  requestDiscoverTitle,
+  type DiscoverAcquisition,
+  type DiscoverKind,
+} from "@foxytail/features";
+import type { Api } from "@foxytail/sdk";
 import type {
   DecisionProfile,
   DiscoverDetails as Details,
@@ -9,9 +17,6 @@ import type {
   Identity,
   Integration,
   Library,
-  ProviderOperation,
-  RequestScope,
-  RequestCreated,
 } from "@foxytail/contracts";
 import { DiscoverImageView } from "./DiscoverPoster";
 
@@ -44,16 +49,6 @@ function defaultAudio(saved: string | undefined) {
   return preferred !== "en" && known(preferred) ? preferred : "";
 }
 
-export async function operationResult(api: Api, id: string) {
-  for (;;) {
-    const operation = await api.request<ProviderOperation>(`/api/v1/provider-operations/${id}`);
-    if (operation.state === "ready") return operation;
-    if (operation.state === "failed" || operation.state === "cancelled")
-      throw new Error(operation.error_code ?? "provider_operation_failed");
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  }
-}
-
 export function DiscoverDetails({
   api,
   identity,
@@ -68,20 +63,16 @@ export function DiscoverDetails({
   api: Api;
   identity: Identity;
   item: DiscoverItem;
-  kind: string;
+  kind: DiscoverKind;
   run: (work: () => Promise<void>) => Promise<void>;
   onClose: () => void;
   onRequested: () => void;
   openRequests: () => void;
   openSettings: () => void;
 }) {
-  const restricted = kind === "adult" || kind === "hentai";
-  const requestKind = kind === "adult" ? "movie" : kind === "hentai" ? "anime" : kind;
   const remembered = useMemo(readLastChoice, []);
   const [details, setDetails] = useState<Details | null>(null);
-  const [integrations, setIntegrations] = useState<Integration[] | null>(null);
-  const [libraries, setLibraries] = useState<Library[]>([]);
-
+  const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
   const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
   const [profile, setProfile] = useState("");
   const [audio, setAudio] = useState(() => defaultAudio(remembered.audio));
@@ -104,80 +95,34 @@ export function DiscoverDetails({
       if (!active) return;
       setDetails(details);
       setProfiles(profiles);
-      setIntegrations(integrations.filter((integration) => integration.enabled));
-      const targets = destinationLibraries(libraries, requestKind).filter(
-        (entry) => !restricted || entry.protected,
-      );
-      setLibraries(targets);
+      setAcquisition(discoverAcquisition(kind, libraries, integrations));
     });
     return () => {
       active = false;
     };
-  }, [api, identity.admin, item.id, kind, requestKind, restricted, run]);
+  }, [api, identity.admin, item.id, kind, run]);
   const seasons = details?.seasons ?? [];
-  const indexer = integrations?.find((entry) => entry.kind === "newznab");
-  const downloader = integrations?.find((entry) => isDownloader(entry.kind) && entry.can_import);
-  const automatic = Boolean(indexer && downloader && libraries.length);
-  const missing = !identity.admin
-    ? null
-    : integrations === null
-      ? null
-      : !indexer
-        ? "Add an indexer to download automatically."
-        : !downloader
-          ? "Add SABnzbd to download automatically."
-          : !libraries.length
-            ? `Allow downloads into a ${restricted ? "protected " : ""}${requestKind === "movie" ? "movie" : requestKind === "anime" ? "anime" : "series"} library first.`
-            : null;
+  const libraries = acquisition?.libraries ?? [];
+  const missing =
+    identity.admin && acquisition?.missing
+      ? discoverAcquisitionHint(kind, acquisition.missing)
+      : null;
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
   const chosenProfile = profile || profiles.find((entry) => entry.is_default)?.id || "";
-  const requestScopes = (): RequestScope[] => {
-    if (!picked.length) return [{ type: "title" }];
-    if (picked.length === 1 && episode.trim())
-      return [{ type: "episode", season: picked[0]!, episode: Number(episode) }];
-    return picked.map((season) => ({ type: "season", season }));
-  };
   const submit = () => {
     setBusy(true);
     setProblem("");
     void (async () => {
       try {
-        const providers = await metadata_search_providers(api);
-        const integrationId = providers.find((provider) => provider.provider === "tmdb")?.id;
-        if (!integrationId) throw new Error("discover_unavailable");
-        for (const scope of requestScopes()) {
-          const started = await api.request<{ id: string }>(
-            "/api/v1/requests/from-provider",
-            "POST",
-            {
-              integration_id: integrationId,
-              reference: { entity: item.entity, id: item.id, locale: "en-US" },
-              kind: requestKind,
-              scope,
-              protected: restricted,
-            },
-          );
-          const finished = await operationResult(api, started.id);
-          const created = (finished.result as { request: RequestCreated }).request;
-          if (identity.admin && created.status === "monitoring" && automatic) {
-            const existing = await api.request<{ generation: string } | null>(
-              `/api/v1/requests/${created.id}/search-monitor`,
-            );
-            await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
-              generation: existing?.generation ?? null,
-              decision_profile_id: chosenProfile || null,
-              policy: audio ? { language: audio } : {},
-              enabled: true,
-              interval_seconds: 3600,
-              next_search_at: null,
-              automatic: {
-                downloader_id: downloader!.id,
-
-                category: "",
-              },
-            });
-          }
-        }
+        const downloader = identity.admin ? acquisition?.downloader : null;
+        await requestDiscoverTitle(api, {
+          item,
+          kind,
+          scopes: discoverScopes(picked, episode),
+          automatic: downloader
+            ? { downloader: downloader.id, decisionProfile: chosenProfile || null, language: audio }
+            : null,
+        });
         if (identity.admin)
           localStorage.setItem(lastChoiceKey, JSON.stringify({ audio } satisfies LastChoice));
         setSent(true);
@@ -283,7 +228,7 @@ export function DiscoverDetails({
                 </div>
               </fieldset>
             )}
-            <button className="primary" disabled={busy || integrations === null}>
+            <button className="primary" disabled={busy || acquisition === null}>
               {busy ? "Requesting…" : owned ? "Request another version" : "Request"}
             </button>
             {identity.admin && libraries.length > 0 && (

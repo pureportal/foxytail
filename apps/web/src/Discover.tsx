@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Api } from "@foxytail/sdk";
+import {
+  discoverItemState,
+  discoverKinds as kinds,
+  discoverLists as lists,
+  discoverListsFor as listsFor,
+  discoverPagePath,
+  discoverSorts as sorts,
+  restrictedDiscoverKinds as restrictedKinds,
+  type DiscoverList as List,
+} from "@foxytail/features";
 import type {
   BookCategory,
   DiscoverGenre,
@@ -20,45 +30,8 @@ import { searchString } from "./routes";
 import "./discover.css";
 import { TabIndicator } from "./TabIndicator";
 
-const kinds = [
-  ["movie", "Movies"],
-  ["series", "Series"],
-  ["anime", "Anime"],
-  ["books", "Books"],
-  ["music", "Music"],
-  ["adult", "Adult"],
-  ["hentai", "Hentai"],
-] as const;
-type Kind = (typeof kinds)[number][0];
-const restrictedKinds: readonly Kind[] = ["adult", "hentai"];
 const bookCategories: readonly BookCategory[] = ["book", "children", "comic", "manga"];
 const musicLists: readonly MusicList[] = ["trending", "popular", "new"];
-
-const lists = [
-  ["trending", "Trending"],
-  ["popular", "Popular"],
-  ["new", "New releases"],
-  ["upcoming", "Coming soon"],
-  ["top_rated", "Top rated"],
-] as const;
-type List = (typeof lists)[number][0];
-
-const kindLists: Partial<Record<Kind, readonly List[]>> = {
-  adult: ["new"],
-  hentai: ["popular", "new", "top_rated"],
-};
-
-function listsFor(kind: Kind) {
-  const allowed = kindLists[kind];
-  return allowed ? lists.filter(([list]) => allowed.includes(list)) : lists;
-}
-
-const sorts = [
-  ["", "Default order"],
-  ["popular", "Most popular"],
-  ["rating", "Highest rated"],
-  ["newest", "Newest"],
-] as const;
 
 const languages = [
   ["", "Any language"],
@@ -89,7 +62,7 @@ function readFilters(search: string, unlocked: boolean) {
       ([value]) => value === params.get("kind") && (unlocked || !restrictedKinds.includes(value)),
     )?.[0] ?? "movie";
   return {
-    kind: kind as Kind,
+    kind,
     list: listsFor(kind).find(([value]) => value === params.get("list"))?.[0] ?? null,
     query: params.get("q") ?? "",
     genre: params.get("genre") ?? "",
@@ -104,12 +77,7 @@ function readFilters(search: string, unlocked: boolean) {
 type Filters = ReturnType<typeof readFilters>;
 
 function pageUrl(filters: Filters, page: number, list: List | null = filters.list) {
-  const values = new URLSearchParams({ kind: filters.kind, page: String(page) });
-  if (filters.query.trim()) values.set("query", filters.query.trim());
-  else if (list) values.set("list", list);
-  for (const name of ["genre", "year", "sort", "language"] as const)
-    if (filters[name]) values.set(name, filters[name]);
-  return `/api/v1/discover?${values}`;
+  return discoverPagePath(filters, page, list);
 }
 
 function DiscoverCard({
@@ -121,13 +89,7 @@ function DiscoverCard({
   item: DiscoverItem;
   open: (item: DiscoverItem) => void;
 }) {
-  const state = item.in_library
-    ? "owned"
-    : item.request
-      ? item.request.status === "needs_attention"
-        ? "attention"
-        : "requested"
-      : null;
+  const state = discoverItemState(item);
   const stateLabel =
     state === "owned"
       ? "In library"
