@@ -2,46 +2,43 @@ import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
-import { LibraryChips } from "./LibraryChips";
-
-const movieKinds = ["movie"] as const;
-import { ArtworkEditor } from "./ArtworkEditor";
-import type {
-  Movie,
-  MovieVersion,
-  MovieReview,
-  ExtraType,
-  MoviePlaybackInput,
-} from "@foxytail/contracts";
+import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
   defaultMovieFilters,
-  Movies as Model,
-  movieEditionLabel,
-  movieVersionLabel,
-  chapterTime,
   extraTypes,
+  filterValues,
+  movieSortLabels,
+  Movies as Model,
+  type MovieFilters,
+  type RelatedTitleFilter,
 } from "@foxytail/features";
+import { MediaPoster, usePosterColumns } from "./MediaPoster";
+import { LibraryChips } from "./LibraryChips";
+import { MovieDetail } from "./MovieDetail";
+import { TitleBrowsing } from "./TitleBrowsing";
 import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
-import { DownloadAction } from "./offline/DownloadAction";
+import { useBack, type ReturnTo } from "./useBack";
+import { useListMemory } from "./useListMemory";
 
-type Row =
-  | { type: "movie"; movie: Movie }
-  | { type: "version"; version: MovieVersion }
-  | { type: "extra"; version: MovieVersion }
-  | { type: "review"; review: MovieReview };
+const movieKinds = ["movie"] as const;
+const categoryLabels = { standard: "Movies", anime: "Anime" } as const;
+
+type Row = { type: "movie"; movie: Movie } | { type: "review"; review: MovieReview };
+
 export function Movies({
   api,
   admin,
   run,
   play,
   initialMovie,
+  returnTo,
 }: {
   api: Api;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
   initialMovie?: string | null;
+  returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -53,16 +50,16 @@ export function Movies({
   const [movie, setMovie] = useState("");
   const [edition, setEdition] = useState("");
   const [extra, setExtra] = useState<ExtraType | "">("");
-  const [chapterVersion, setChapterVersion] = useState<MovieVersion | null>(null);
-  useEffect(() => setChapterVersion(null), [state.selected?.movie.id, state.edition]);
   const disabled = state.loading || state.busy;
-  const offlineVersion = state.versions.find(
-    (version) => !version.extra_type && version.edition_id === state.edition && version.available,
-  );
+  const memory = useListMemory<Row>("movies");
+  const openMovie = (id: string) => {
+    memory.remember(id);
+    void run(() => model.select(id));
+  };
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      await model.refresh();
+      await Promise.all([model.refresh(), model.loadFacets()]);
       if (!disposed && initialMovie) await model.select(initialMovie);
     });
     return () => {
@@ -70,144 +67,65 @@ export function Movies({
       model.clear();
     };
   }, [model, run, initialMovie]);
-  const start = (version?: MovieVersion, resume = true, position?: number) =>
-    play(state.selected!.movie.id, {
-      edition_id: version?.extra_type ? null : state.edition,
-      file_id: version?.file_id ?? null,
-      expected_fingerprint: version?.fingerprint ?? null,
-      resume,
-      start_at: position ?? null,
-    });
-  const rows: Row[] = state.selected
-    ? [
-        ...state.versions.map((version) => ({ type: "version" as const, version })),
-        ...state.extras.map((version) => ({ type: "extra" as const, version })),
-      ]
-    : reviewing
-      ? state.reviews.map((review) => ({ type: "review" as const, review }))
-      : state.movies.map((movie) => ({ type: "movie" as const, movie }));
-  const columns = state.selected || reviewing ? 1 : grid.columns;
-  if (chapterVersion)
+  const closeReview = () => {
+    setReviewing(false);
+    setReview(null);
+  };
+  useBack(closeReview, reviewing && !state.selected);
+  const apply = (change: Partial<MovieFilters>) =>
+    void run(() => model.refresh(query, { ...state.filters, ...change }));
+  const browse = (related: RelatedTitleFilter) => {
+    setQuery("");
+    void run(() => model.refresh("", { ...defaultMovieFilters, related }));
+  };
+  const tag = (value: string) => {
+    setQuery("");
+    void run(() =>
+      model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
+    );
+  };
+  if (state.selected)
     return (
-      <FlatList
-        data={chapterVersion.chapters}
-        keyExtractor={(chapter) => String(chapter.index)}
-        ListHeaderComponent={
-          <>
-            <Button title="Back to versions" action={() => setChapterVersion(null)} />
-            <Text style={styles.heading}>{chapterVersion.filename}</Text>
-          </>
+      <MovieDetail
+        api={api}
+        admin={admin}
+        back={
+          returnTo && state.selected.movie.id === initialMovie
+            ? returnTo
+            : { label: "Back to movies", action: () => model.close() }
         }
-        renderItem={({ item: chapter }) => (
-          <Button
-            title={`${chapterTime(chapter.start)}${chapter.title ? ` ${chapter.title}` : ""}`}
-            disabled={disabled || !chapterVersion.available}
-            action={() => void run(() => start(chapterVersion, false, chapter.start))}
-          />
-        )}
+        model={model}
+        state={state}
+        run={run}
+        play={play}
+        browse={browse}
+        tag={tag}
       />
     );
+  const rows: Row[] = reviewing
+    ? state.reviews.map((review) => ({ type: "review" as const, review }))
+    : state.movies.map((movie) => ({ type: "movie" as const, movie }));
+  const columns = reviewing ? 1 : grid.columns;
   return (
     <FlatList
+      {...memory.listProps}
       key={columns}
       numColumns={columns}
       onLayout={grid.onLayout}
       data={rows}
       onEndReachedThreshold={1.5}
       onEndReached={() => {
-        if (state.movieCursor && !state.selected && !reviewing && !disabled)
-          void run(() => model.more("movies"));
+        if (state.movieCursor && !reviewing && !disabled) void run(() => model.more("movies"));
       }}
       keyExtractor={(row) =>
-        row.type === "movie"
-          ? `movie:${row.movie.id}`
-          : row.type === "review"
-            ? `review:${row.review.item.id}`
-            : `${row.type}:${row.version.file_id}`
+        row.type === "movie" ? `movie:${row.movie.id}` : `review:${row.review.item.id}`
       }
       ListHeaderComponent={
         <>
-          {state.selected ? (
+          {reviewing ? (
             <>
               <View style={styles.row}>
-                <Button icon="back" title="Back to movies" action={() => model.close()} />
-              </View>
-              <MediaHero
-                api={api}
-                artwork={state.selected.movie.artwork}
-                title={state.selected.movie.title}
-                meta={
-                  [state.selected.movie.year, state.selected.movie.genres.slice(0, 2).join(" · ")]
-                    .filter(Boolean)
-                    .join("  ·  ") || undefined
-                }
-                overview={
-                  typeof state.selected.metadata?.overview === "string"
-                    ? state.selected.metadata.overview
-                    : undefined
-                }
-              >
-                <View style={styles.row}>
-                  {state.selected.editions.map((item) => (
-                    <Button
-                      key={item.id}
-                      title={movieEditionLabel(item.name)}
-                      disabled={disabled}
-                      selected={state.edition === item.id}
-                      action={() => void run(() => model.edition(item.id))}
-                    />
-                  ))}
-                </View>
-                {state.edition && (
-                  <Button
-                    primary
-                    icon="play"
-                    title={
-                      state.selected.editions.find((item) => item.id === state.edition)?.resume
-                        ?.position
-                        ? "Resume movie"
-                        : "Play movie"
-                    }
-                    disabled={
-                      disabled ||
-                      !state.selected.editions.find((item) => item.id === state.edition)
-                        ?.available_count
-                    }
-                    action={() => void run(() => start())}
-                  />
-                )}
-                {offlineVersion && !state.selected.movie.protected && (
-                  <DownloadAction
-                    items={[offlineVersion.item.id]}
-                    fileId={offlineVersion.file_id}
-                    title={state.selected.movie.title}
-                  />
-                )}
-              </MediaHero>
-              {admin && (
-                <ArtworkEditor
-                  api={api}
-                  kind="movie"
-                  id={state.selected.movie.id}
-                  title={state.selected.movie.title}
-                  run={run}
-                  onChange={async (artwork) =>
-                    model.updateArtwork(state.selected!.movie.id, artwork)
-                  }
-                />
-              )}
-            </>
-          ) : reviewing ? (
-            <>
-              <View style={styles.row}>
-                <Button
-                  icon="back"
-                  title="Back to movies"
-                  action={() => {
-                    setReviewing(false);
-                    setReview(null);
-                  }}
-                />
+                <Button icon="back" title="Back to movies" action={closeReview} />
               </View>
               <Text style={styles.heading}>Movie matches</Text>
               {!state.loading && state.reviews.length === 0 && <Text>No movies to match</Text>}
@@ -236,13 +154,20 @@ export function Movies({
                   action={() => void run(() => model.refresh(query))}
                 />
               </View>
+              <TitleBrowsing
+                filters={state.filters}
+                categories={state.facets.categories}
+                categoryLabels={categoryLabels}
+                sortLabels={movieSortLabels}
+                fourK={state.facets.resolutions.includes(2160)}
+                disabled={disabled}
+                apply={apply}
+              />
               <LibraryChips
                 api={api}
                 kinds={movieKinds}
                 value={state.filters.library}
-                onChange={(library) =>
-                  void run(() => model.refresh(query, { ...state.filters, library }))
-                }
+                onChange={(library) => apply({ library })}
               />
             </>
           )}
@@ -322,7 +247,8 @@ export function Movies({
             meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
             columns={columns}
             disabled={disabled}
-            open={() => void run(() => model.select(row.movie.id))}
+            open={() => openMovie(row.movie.id)}
+            {...memory.focusProps(row.movie.id)}
             actions={() => [
               {
                 title: "Play",
@@ -338,7 +264,7 @@ export function Movies({
                     }),
                   ),
               },
-              { title: "Details", action: () => void run(() => model.select(row.movie.id)) },
+              { title: "Details", action: () => openMovie(row.movie.id) },
               {
                 title: "Add to watchlist",
                 action: () =>
@@ -365,7 +291,7 @@ export function Movies({
                 : []),
             ]}
           />
-        ) : row.type === "review" ? (
+        ) : (
           <View style={styles.item}>
             <Text style={styles.text}>{row.review.item.title}</Text>
             <Button
@@ -385,39 +311,11 @@ export function Movies({
               }}
             />
           </View>
-        ) : (
-          <View style={styles.item}>
-            <Text style={styles.text}>{movieVersionLabel(row.version)}</Text>
-            {row.type === "extra" && row.version.extra_type && (
-              <Text>{extraTypes[row.version.extra_type]}</Text>
-            )}
-            {!row.version.available && <Text>Unavailable</Text>}
-            <Button
-              title="Play version"
-              disabled={disabled || !row.version.available}
-              action={() => void run(() => start(row.version))}
-            />
-            {state.selected?.editions.find((item) => item.id === row.version.edition_id)?.resume
-              ?.position ? (
-              <Button
-                title="Play from start"
-                disabled={disabled || !row.version.available}
-                action={() => void run(() => start(row.version, false))}
-              />
-            ) : null}
-            {row.version.chapters.length > 0 && (
-              <Button
-                title="Chapters"
-                disabled={disabled}
-                action={() => setChapterVersion(row.version)}
-              />
-            )}
-          </View>
         )
       }
       ListFooterComponent={
         <>
-          {admin && !state.selected && !reviewing && (
+          {admin && !reviewing && (
             <Button
               title="Review movie matches"
               disabled={disabled}
@@ -429,21 +327,7 @@ export function Movies({
               }
             />
           )}
-          {state.versionCursor && (
-            <Button
-              title="More versions"
-              disabled={disabled}
-              action={() => void run(() => model.more("versions"))}
-            />
-          )}
-          {state.extraCursor && (
-            <Button
-              title="More extras"
-              disabled={disabled}
-              action={() => void run(() => model.more("extras"))}
-            />
-          )}
-          {state.reviewCursor && reviewing && !state.selected && (
+          {state.reviewCursor && reviewing && (
             <Button
               title="More reviews"
               disabled={disabled}

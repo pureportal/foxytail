@@ -4,6 +4,7 @@ import {
   Pressable,
   View,
   useWindowDimensions,
+  type ImageStyle,
   type LayoutChangeEvent,
 } from "react-native";
 import type { Api } from "@foxytail/sdk";
@@ -54,6 +55,8 @@ export function MediaPoster({
   shape = "poster",
   accessibilityLabel,
   actions,
+  preferredFocus = false,
+  onFocused,
   children,
 }: {
   api: Api;
@@ -67,6 +70,8 @@ export function MediaPoster({
   shape?: "poster" | "square";
   accessibilityLabel?: string;
   actions?: () => PosterAction[];
+  preferredFocus?: boolean;
+  onFocused?: () => void;
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
@@ -82,13 +87,17 @@ export function MediaPoster({
         accessibilityValue={accessibilityLabel ? { text: title } : undefined}
         accessibilityState={{ disabled }}
         disabled={disabled}
+        hasTVPreferredFocus={Platform.isTV && preferredFocus}
         onPress={open ?? (actions ? () => setMenu(actions()) : undefined)}
         onLongPress={actions ? () => setMenu(actions()) : undefined}
         accessibilityActions={actions ? [{ name: "longpress", label: "More actions" }] : undefined}
         onAccessibilityAction={(event) => {
           if (actions && event.nativeEvent.actionName === "longpress") setMenu(actions());
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          onFocused?.();
+        }}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({
           opacity: disabled ? 0.5 : 1,
@@ -175,17 +184,26 @@ export function MediaPoster({
   );
 }
 
-export function MediaHero({
-  api,
-  artwork,
+export function HeroOverview({ text }: { text: string }) {
+  const palette = usePalette();
+  return (
+    <Text numberOfLines={Platform.isTV ? 4 : 6} style={{ color: palette.text, opacity: 0.86 }}>
+      {text}
+    </Text>
+  );
+}
+
+export function Hero({
+  poster,
+  backdrop,
   title,
   meta,
   overview,
   shape = "poster",
   children,
 }: {
-  api: Api;
-  artwork?: ArtworkRef | null;
+  poster?: (style: ImageStyle) => ReactNode;
+  backdrop?: ReactNode;
   title: string;
   meta?: string;
   overview?: string;
@@ -196,7 +214,6 @@ export function MediaHero({
   const palette = usePalette();
   const { width } = useWindowDimensions();
   const metrics = themeMetrics(theme);
-  const backdrop = theme.layout.backdrops && !!artwork?.backdrop_fingerprint;
   const posterWidth = Platform.isTV ? 150 : width < 600 ? 96 : 140;
   return (
     <View
@@ -213,7 +230,7 @@ export function MediaHero({
     >
       {backdrop && (
         <>
-          <ArtworkImage api={api} artwork={artwork!} variant="backdrop" style={artworkFill} />
+          {backdrop}
           <View
             style={{
               position: "absolute",
@@ -244,35 +261,51 @@ export function MediaHero({
           padding: Platform.isTV ? 28 : metrics.padding,
         }}
       >
-        {artwork && (
-          <ArtworkImage
-            api={api}
-            artwork={artwork}
-            style={{
-              width: posterWidth,
-              height: shape === "square" ? posterWidth : posterWidth * 1.5,
-              borderRadius: metrics.radius,
-              borderWidth: 1,
-              borderColor: palette.hairlineStrong,
-            }}
-          />
-        )}
+        {poster?.({
+          width: posterWidth,
+          height: shape === "square" ? posterWidth : posterWidth * 1.5,
+          borderRadius: metrics.radius,
+          borderWidth: 1,
+          borderColor: palette.hairlineStrong,
+        })}
         <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
           <Text accessibilityRole="header" numberOfLines={3} style={textStyles.display}>
             {title}
           </Text>
           {meta && <Text style={[textStyles.label, { color: palette.text }]}>{meta}</Text>}
-          {overview && (
-            <Text
-              numberOfLines={Platform.isTV ? 4 : 6}
-              style={{ color: palette.text, opacity: 0.86 }}
-            >
-              {overview}
-            </Text>
-          )}
+          {overview && <HeroOverview text={overview} />}
           {children}
         </View>
       </View>
     </View>
+  );
+}
+
+export function MediaHero({
+  api,
+  artwork,
+  ...hero
+}: {
+  api: Api;
+  artwork?: ArtworkRef | null;
+  title: string;
+  meta?: string;
+  overview?: string;
+  shape?: "poster" | "square";
+  children?: ReactNode;
+}) {
+  const { theme } = useTheme();
+  return (
+    <Hero
+      {...hero}
+      poster={
+        artwork ? (style) => <ArtworkImage api={api} artwork={artwork} style={style} /> : undefined
+      }
+      backdrop={
+        theme.layout.backdrops && artwork?.backdrop_fingerprint ? (
+          <ArtworkImage api={api} artwork={artwork} variant="backdrop" style={artworkFill} />
+        ) : undefined
+      }
+    />
   );
 }

@@ -8,8 +8,11 @@
     "build": "cd android && gradlew assemblePhoneRelease assembleTvRelease"
   },
   "dependencies": {
-    "@foxytail/design": "workspace:*",
+    "@formatjs/intl-displaynames": "8.0.1",
+    "@formatjs/intl-getcanonicallocales": "3.3.0",
+    "@formatjs/intl-locale": "5.4.2",
     "@foxytail/contracts": "workspace:*",
+    "@foxytail/design": "workspace:*",
     "@foxytail/features": "workspace:*",
     "@foxytail/sdk": "workspace:*",
     "react": "19.2.3",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "@babel/core": "7.29.6",
+    "@babel/plugin-transform-class-static-block": "7.29.7",
     "@babel/runtime": "7.29.10",
     "@react-native-community/cli": "20.0.2",
     "@react-native-community/cli-platform-android": "20.0.2",

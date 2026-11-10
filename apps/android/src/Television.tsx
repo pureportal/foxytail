@@ -2,16 +2,39 @@ import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
+import type { Item, TelevisionReviewPage, TelevisionSeries } from "@foxytail/contracts";
+import {
+  TelevisionLibrary,
+  defaultSeriesFilters,
+  filterValues,
+  seriesOverview,
+  seriesSortLabels,
+  type RelatedTitleFilter,
+  type SeriesFilters,
+  type VideoQueue,
+  type VideoQueueStart,
+} from "@foxytail/features";
+import { ArtworkEditor } from "./ArtworkEditor";
+import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
+import { EpisodeRow } from "./EpisodeRow";
 import { LibraryChips } from "./LibraryChips";
+import { HeroOverview, MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
+import { TelevisionEditor } from "./TelevisionEditor";
+import { TitleBrowsing } from "./TitleBrowsing";
+import {
+  KeyCrew,
+  TitleAbout,
+  TitleCast,
+  TitleFacts,
+  TitleSection,
+  TitleTagline,
+  TrailerButton,
+} from "./TitleDetails";
+import { useBack, type ReturnTo } from "./useBack";
+import { useListMemory } from "./useListMemory";
 
 const seriesKinds = ["series", "anime"] as const;
-import { ArtworkEditor } from "./ArtworkEditor";
-import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
-import { TelevisionLibrary, seriesOverview, type VideoQueue } from "@foxytail/features";
-import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
-import { DownloadAction } from "./offline/DownloadAction";
-import { TelevisionEditor } from "./TelevisionEditor";
+const categoryLabels = { standard: "Series", anime: "Anime" } as const;
 
 export function Television({
   api,
@@ -21,14 +44,16 @@ export function Television({
   queue,
   playNext,
   initialSeries,
+  returnTo,
 }: {
   api: Api;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
   queue: VideoQueue;
-  playNext: (series?: string) => Promise<void>;
+  playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   initialSeries?: string | null;
+  returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -47,7 +72,7 @@ export function Television({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      await model.refresh();
+      await Promise.all([model.refresh(), model.loadFacets()]);
       if (!disposed && initialSeries) await model.select(initialSeries);
     });
     return () => {
@@ -66,9 +91,38 @@ export function Television({
     playback.queue?.status === "complete",
     run,
   ]);
+  const memory = useListMemory<TelevisionSeries>("series");
+  const back =
+    returnTo && state.selected?.series.id === initialSeries
+      ? returnTo
+      : { label: "Back to series", action: () => model.close() };
+  useBack(back.action, Boolean(state.selected) && !editingCatalog);
+  useBack(() => setEditingCatalog(false), editingCatalog);
+  useBack(() => {
+    setFilesOpen(false);
+    setReview(null);
+  }, filesOpen);
+  const apply = (change: Partial<SeriesFilters>) =>
+    void run(() => model.refresh(query, { ...state.filters, ...change }));
+  const browse = (related: RelatedTitleFilter) => {
+    setQuery("");
+    void run(() => model.refresh("", { ...defaultSeriesFilters, related }));
+  };
+  const tag = (value: string) => {
+    setQuery("");
+    void run(() =>
+      model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
+    );
+  };
   if (state.selected && editingCatalog)
     return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
-  if (state.selected)
+  if (state.selected) {
+    const selected = state.selected;
+    const show = selected.series;
+    const details = selected.details;
+    const overview = seriesOverview(selected.metadata) || (details?.overview ?? "");
+    const firstAired = Number(details?.release_date?.slice(0, 4)) || null;
+    const absoluteOrder = state.order === "absolute";
     return (
       <FlatList
         data={state.episodes}
@@ -76,36 +130,55 @@ export function Television({
         ListHeaderComponent={
           <>
             <View style={styles.row}>
-              <Button icon="back" title="Back to series" action={() => model.close()} />
+              <Button icon="back" title={back.label} action={back.action} />
+              {admin && (
+                <ArtworkEditor
+                  api={api}
+                  kind="series"
+                  id={show.id}
+                  title={show.title}
+                  run={run}
+                  onChange={async (artwork) => model.updateArtwork(show.id, artwork)}
+                />
+              )}
+              {admin && (
+                <Button
+                  title="Edit series catalog"
+                  disabled={state.loading}
+                  action={() => setEditingCatalog(true)}
+                />
+              )}
             </View>
-            <MediaHero
-              api={api}
-              artwork={state.selected.series.artwork}
-              title={state.selected.series.title}
-              meta={state.selected.series.genres.slice(0, 3).join(" · ") || undefined}
-              overview={seriesOverview(state.selected.metadata) || undefined}
-            >
-              <Button
-                primary
-                icon="play"
-                title="Play next"
-                disabled={state.loading || playback.busy}
-                action={() => void run(() => playNext(state.selected!.series.id))}
+            <MediaHero api={api} artwork={show.artwork} title={show.title}>
+              <TitleFacts
+                details={details}
+                year={firstAired}
+                genres={show.genres}
+                extra={[
+                  show.episode_count > 0 ? `${show.episode_count} episodes` : "",
+                  show.watched_count > 0 ? `${show.watched_count} watched` : "",
+                  show.available_count < show.episode_count
+                    ? `${show.available_count} available`
+                    : "",
+                ]}
               />
+              <TitleTagline details={details} />
+              {overview !== "" && <HeroOverview text={overview} />}
+              <KeyCrew details={details} browse={browse} />
+              {show.available_count === 0 && <Text style={styles.muted}>Not on disk</Text>}
+              <View style={styles.row}>
+                <Button
+                  primary
+                  preferredFocus
+                  icon="play"
+                  title="Play next"
+                  disabled={state.loading || playback.busy || show.available_count === 0}
+                  action={() => void run(() => playNext(show.id))}
+                />
+                <TrailerButton details={details} run={run} />
+              </View>
             </MediaHero>
-            {admin && (
-              <ArtworkEditor
-                api={api}
-                kind="series"
-                id={state.selected.series.id}
-                title={state.selected.series.title}
-                run={run}
-                onChange={async (artwork) =>
-                  model.updateArtwork(state.selected!.series.id, artwork)
-                }
-              />
-            )}
-            {playback.queue?.series?.id === state.selected.series.id && (
+            {playback.queue?.series?.id === show.id && (
               <>
                 {playback.queue.status !== "complete" && (
                   <Button
@@ -130,97 +203,90 @@ export function Television({
                 )}
               </>
             )}
-            <View style={styles.row}>
-              {(["aired", "absolute"] as const).map((order) => (
-                <Button
-                  key={order}
-                  title={order === "aired" ? "Season order" : "Absolute order"}
-                  selected={state.order === order}
-                  disabled={state.loading}
-                  action={() => void run(() => model.filter(order, null))}
-                />
-              ))}
-              {state.orders.map((order) => (
-                <Button
-                  key={order.id}
-                  title={order.name}
-                  selected={state.order === order.id}
-                  disabled={state.loading}
-                  action={() => void run(() => model.filter(order.id, null))}
-                />
-              ))}
-            </View>
-            {admin && (
-              <Button
-                title="Edit series catalog"
-                disabled={state.loading}
-                action={() => setEditingCatalog(true)}
-              />
-            )}
-            <View style={styles.row}>
-              <Button
-                title="All seasons"
-                selected={state.season == null}
-                disabled={state.loading}
-                action={() => void run(() => model.filter(state.order, null))}
-              />
-              {state.selected.seasons.map((season) => (
-                <Button
-                  key={season.id}
-                  title={season.number === 0 ? "Specials" : `Season ${season.number}`}
-                  selected={state.season === season.number}
-                  disabled={state.loading}
-                  action={() => void run(() => model.filter(state.order, season.number))}
-                />
-              ))}
-            </View>
+            <TitleSection title="Episodes">
+              <View style={styles.row}>
+                {(["aired", "absolute"] as const).map((order) => (
+                  <Button
+                    key={order}
+                    title={order === "aired" ? "By season" : "Absolute"}
+                    selected={state.order === order}
+                    disabled={state.loading}
+                    action={() => void run(() => model.filter(order, null))}
+                  />
+                ))}
+                {state.orders.map((order) => (
+                  <Button
+                    key={order.id}
+                    title={order.name}
+                    selected={state.order === order.id}
+                    disabled={state.loading}
+                    action={() => void run(() => model.filter(order.id, null))}
+                  />
+                ))}
+              </View>
+              {!absoluteOrder && selected.seasons.length > 0 && (
+                <View style={styles.row}>
+                  {[...selected.seasons]
+                    .sort((left, right) => left.number - right.number)
+                    .map((season) => (
+                      <Button
+                        key={season.id}
+                        title={season.number === 0 ? "Specials" : `Season ${season.number}`}
+                        selected={state.season === season.number}
+                        disabled={state.loading}
+                        action={() => void run(() => model.filter(state.order, season.number))}
+                      />
+                    ))}
+                  <Button
+                    title="All seasons"
+                    selected={state.season == null}
+                    disabled={state.loading}
+                    action={() => void run(() => model.filter(state.order, null))}
+                  />
+                </View>
+              )}
+            </TitleSection>
           </>
         }
         renderItem={({ item: episode }) => (
-          <View style={styles.item}>
-            <Text style={styles.muted}>
-              {state.order === "absolute"
-                ? `Episode ${episode.display_number}`
-                : `${episode.display_season === 0 ? "Special" : episode.display_season == null ? "" : `S${episode.display_season}`} E${episode.display_number}`}
-            </Text>
-            {(episode.display_title || episode.title) && (
-              <Text style={styles.section}>{episode.display_title ?? episode.title}</Text>
-            )}
-            {episode.air_date && <Text style={styles.muted}>{episode.air_date}</Text>}
-            {episode.watched && <Text style={styles.text}>Watched</Text>}
-            {!episode.available && <Text style={styles.text}>Unavailable</Text>}
-            {episode.versions.map((item) => (
-              <View key={item.id}>
-                <Text style={styles.text}>{item.title}</Text>
-                <Button title="Play" action={() => void run(() => play(item))} />
-                {!item.protected && item.available !== false && (
-                  <DownloadAction
-                    items={[item.id]}
-                    title={episode.display_title ?? episode.title ?? item.title}
-                  />
-                )}
-              </View>
-            ))}
-            <Button
-              title={episode.watched ? "Mark unwatched" : "Mark watched"}
-              disabled={state.loading || !episode.versions.length}
-              action={() => void run(() => model.watched(episode.id, !episode.watched))}
-            />
-          </View>
+          <EpisodeRow
+            episode={episode}
+            absolute={absoluteOrder}
+            seasonSelected={state.season != null}
+            loading={state.loading}
+            play={(item) => void run(() => play(item))}
+            playFrom={(entry) =>
+              void run(() =>
+                playNext(show.id, {
+                  start_episode_id: entry.id,
+                  ...(state.order === "aired" || state.order === "absolute"
+                    ? { order: state.order }
+                    : { order_id: state.order }),
+                }),
+              )
+            }
+            watched={(entry) => void run(() => model.watched(entry.id, !entry.watched))}
+          />
         )}
         ListFooterComponent={
-          state.episodeCursor ? (
-            <Button
-              title="More episodes"
-              disabled={state.loading}
-              action={() => void run(() => model.moreEpisodes())}
-            />
-          ) : undefined
+          <>
+            {state.episodeCursor && (
+              <Button
+                title="More episodes"
+                disabled={state.loading}
+                action={() => void run(() => model.moreEpisodes())}
+              />
+            )}
+            <TitleCast api={api} details={details} browse={browse} />
+            <TitleAbout details={details} browse={browse} tag={tag} />
+          </>
         }
       />
     );
+  }
   return (
     <FlatList
+      {...memory.listProps}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
@@ -232,7 +298,13 @@ export function Television({
       }}
       ListHeaderComponent={
         filesOpen ? (
-          <Button title="Back to series" action={() => setFilesOpen(false)} />
+          <Button
+            title="Back to series"
+            action={() => {
+              setFilesOpen(false);
+              setReview(null);
+            }}
+          />
         ) : (
           <>
             <View
@@ -275,13 +347,20 @@ export function Television({
                 action={() => void run(() => model.refresh(query))}
               />
             </View>
+            <TitleBrowsing
+              filters={state.filters}
+              categories={state.facets.categories}
+              categoryLabels={categoryLabels}
+              sortLabels={seriesSortLabels}
+              fourK={state.facets.resolutions.includes(2160)}
+              disabled={state.loading}
+              apply={apply}
+            />
             <LibraryChips
               api={api}
               kinds={seriesKinds}
               value={state.filters.library}
-              onChange={(library) =>
-                void run(() => model.refresh(query, { ...state.filters, library }))
-              }
+              onChange={(library) => apply({ library })}
             />
           </>
         )
@@ -296,15 +375,23 @@ export function Television({
           disabled={state.loading}
           open={() => {
             setReview(null);
+            memory.remember(item.id);
             void run(() => model.select(item.id));
           }}
+          {...memory.focusProps(item.id)}
           actions={() => [
             {
               title: "Play next",
               disabled: item.available_count === 0,
               action: () => void run(() => playNext(item.id)),
             },
-            { title: "Episodes", action: () => void run(() => model.select(item.id)) },
+            {
+              title: "Episodes",
+              action: () => {
+                memory.remember(item.id);
+                void run(() => model.select(item.id));
+              },
+            },
             {
               title: "Add to watchlist",
               action: () =>

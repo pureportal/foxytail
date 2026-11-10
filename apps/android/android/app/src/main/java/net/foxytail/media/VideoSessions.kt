@@ -33,9 +33,9 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
     var queue: VideoQueueSession? = null
         private set
 
-    fun startQueue(series: String?): VideoSource {
+    fun startQueue(series: String?, from: VideoQueueStart?): VideoSource {
         require(queue == null)
-        val selected = VideoQueueSession.start(api, series)
+        val selected = VideoQueueSession.start(api, series, from)
         queue = selected
         return prepare(requireNotNull(selected.state.itemId))
     }

@@ -1,5 +1,5 @@
 import { Text } from "./ThemedText";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "./ThemeProvider";
 import { themeMetrics } from "@foxytail/design";
 import {
@@ -96,6 +96,7 @@ export function Button({
   label,
   primary = false,
   icon,
+  preferredFocus = false,
 }: {
   title: string;
   action: () => void;
@@ -105,18 +106,33 @@ export function Button({
   label?: string;
   primary?: boolean;
   icon?: IconName;
+  preferredFocus?: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const available = Platform.isTV && preferredFocus && !disabled && !busy;
+  useEffect(() => {
+    setSettled(false);
+    if (!available) return;
+    const frame = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(frame);
+  }, [available]);
+  const claimFocus = available && settled && !claimed;
   const foreground = primary ? palette.onAccent : selected ? palette.accent : palette.text;
   return (
     <Pressable
+      hasTVPreferredFocus={claimFocus}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
       accessibilityState={{ disabled: disabled || busy, selected, busy }}
       disabled={disabled || busy}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        setClaimed(true);
+      }}
       onBlur={() => setFocused(false)}
       onPress={() => {
         if (!busy) action();

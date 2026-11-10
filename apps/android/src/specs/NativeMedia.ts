@@ -41,6 +41,9 @@ export interface Spec extends TurboModule {
     sessionId: string,
     permissionsVersion: string,
     seriesId: string | null,
+    startEpisodeId: string | null,
+    order: string | null,
+    orderId: string | null,
   ): Promise<void>;
   videoSnapshot(): Promise<string>;
   showVideo(playbackId: string): Promise<void>;

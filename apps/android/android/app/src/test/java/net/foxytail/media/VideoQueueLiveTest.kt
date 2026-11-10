@@ -38,7 +38,7 @@ class VideoQueueLiveTest {
             api.request("/api/v1/television/series/$series/episodes?order=aired&season=1")
                 .getJSONArray("items")
         try {
-            val combined = sessions.startQueue(series)
+            val combined = sessions.startQueue(series, null)
             assertEquals("Combined", combined.item.mediaMetadata.title.toString())
             assertEquals(4, sessions.queue!!.state.total)
             assertThrows(PlaybackApiError::class.java) { sessions.queue!!.advance(1, true) }
@@ -74,7 +74,7 @@ class VideoQueueLiveTest {
             assertFalse(watched.getJSONObject(2).getBoolean("watched"))
             sessions.progress(third, VideoPosition(1.5, third.duration, false))
             sessions.close()
-            val resumed = restored.startQueue(null)
+            val resumed = restored.startQueue(null, null)
             assertEquals(third.itemId, resumed.itemId)
             assertEquals(1.5, resumed.resumePosition, 0.01)
             assertEquals(

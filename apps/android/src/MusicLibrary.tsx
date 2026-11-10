@@ -8,6 +8,7 @@ import type { Api } from "@foxytail/sdk";
 import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
+import { useBack, type ReturnTo } from "./useBack";
 
 export function MusicLibrary({
   api,
@@ -15,16 +16,23 @@ export function MusicLibrary({
   model,
   run,
   play,
+  returnTo,
 }: {
   api: Api;
   admin: boolean;
   model: Library;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
+  returnTo?: ReturnTo & { release: string };
 }) {
   const styles = useStyles();
   const grid = usePosterColumns("square");
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const back =
+    returnTo && state.selected?.release.id === returnTo.release
+      ? returnTo
+      : { label: "Back to albums", action: () => model.closeRelease() };
+  useBack(back.action, Boolean(state.selected));
   const [editor, setEditor] = useState<string | null>(null);
   if (state.selected)
     return (
@@ -36,7 +44,7 @@ export function MusicLibrary({
           keyExtractor={(track) => track.item.id}
           ListHeaderComponent={
             <View style={styles.form}>
-              <Button title="Back to albums" action={() => model.closeRelease()} />
+              <Button title={back.label} action={back.action} />
               <MediaHero
                 api={api}
                 artwork={state.selected.release.artwork}

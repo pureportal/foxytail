@@ -3,7 +3,7 @@ import { FlatList } from "react-native";
 import { Button } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 
-export function Choice({
+export function Choice<Value extends string>({
   label,
   options,
   value,
@@ -11,9 +11,9 @@ export function Choice({
   disabled = false,
 }: {
   label: string;
-  options: { id: string; label: string }[];
-  value: string;
-  change: (value: string) => void;
+  options: { id: Value; label: string }[];
+  value: Value;
+  change: (value: Value) => void;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);

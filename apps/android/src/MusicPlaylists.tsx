@@ -4,6 +4,7 @@ import { Alert, FlatList, View } from "react-native";
 import type { Playlists } from "@foxytail/features";
 import { Button, Field, useStyles } from "./controls";
 import { MusicPlaylistForm } from "./MusicPlaylistForm";
+import { useBack } from "./useBack";
 
 export function MusicPlaylists({
   model,
@@ -18,6 +19,11 @@ export function MusicPlaylists({
   const [editingId, setEditingId] = useState<string>();
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const editing = editingId === state.selectedId;
+  useBack(() => {
+    if (state.busy) return;
+    setEditingId(undefined);
+    void run(() => model.select(""));
+  }, Boolean(state.selectedId));
   if (state.selectedId)
     return (
       <FlatList

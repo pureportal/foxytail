@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { Item } from "@foxytail/contracts";
-import { Catalog, itemTitle, titleTargetLabels, type TitleTarget } from "@foxytail/features";
-import { IconButton, SearchField, useStyles } from "./controls";
+import type { CatalogSection, CatalogSort, Item } from "@foxytail/contracts";
+import {
+  Catalog,
+  catalogSectionLabels,
+  catalogSortLabels,
+  itemTitle,
+  titleTargetLabels,
+  type TitleTarget,
+} from "@foxytail/features";
+import { Choice } from "./Choice";
+import { Button, IconButton, SearchField, useStyles } from "./controls";
 import { MediaPoster, usePosterColumns, type PosterAction } from "./MediaPoster";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { ContinueWatching } from "./ContinueWatching";
+import { useListMemory } from "./useListMemory";
 import { Text } from "./ThemedText";
 
 function itemMeta(item: Item) {
@@ -17,6 +26,11 @@ function itemMeta(item: Item) {
   return [year, genre].filter(Boolean).join(" · ") || undefined;
 }
 
+const sections: CatalogSection[] = ["movies", "series", "music", "books"];
+const sortOptions = (Object.entries(catalogSortLabels) as [CatalogSort, string][]).map(
+  ([id, label]) => ({ id, label }),
+);
+
 function titleOnly(target: TitleTarget | null) {
   return target !== null && target.type !== "movie";
 }
@@ -24,6 +38,7 @@ function titleOnly(target: TitleTarget | null) {
 export function Library({
   api,
   admin,
+  unlocked,
   query,
   onQuery,
   run,
@@ -33,6 +48,7 @@ export function Library({
 }: {
   api: Api;
   admin: boolean;
+  unlocked: boolean;
   query: string;
   onQuery: (query: string) => void;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -45,14 +61,32 @@ export function Library({
   const catalog = useMemo(() => new Catalog(api), [api]);
   const state = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
   const [artwork, setArtwork] = useState<Item | null>(null);
-  const reload = () => catalog.refresh({ query, group_titles: true });
+  const memory = useListMemory<Item>("library");
+  const openItem = (item: Item, target: TitleTarget) => {
+    memory.remember(item.id);
+    open(target);
+  };
+  const [section, setSection] = useState<CatalogSection | "">("");
+  const [sort, setSort] = useState<CatalogSort>("added");
+  const [unwatched, setUnwatched] = useState(false);
+  const [favorites, setFavorites] = useState(false);
+  const reload = () =>
+    catalog.refresh({
+      query,
+      group_titles: !favorites,
+      ...(section ? { section } : {}),
+      ...(sort === "added" ? {} : { sort }),
+      ...(unwatched ? { unwatched } : {}),
+      ...(favorites ? { favorites } : {}),
+    });
   useEffect(() => {
     const timer = setTimeout(() => void run(reload), 200);
     return () => {
       clearTimeout(timer);
       catalog.clear();
     };
-  }, [catalog, query, run]);
+  }, [catalog, query, section, sort, unwatched, favorites, run]);
+  const browsing = query === "" && !section && !unwatched && !favorites;
   const change = (work: () => Promise<unknown>) =>
     void run(async () => {
       await work();
@@ -70,7 +104,9 @@ export function Library({
               action: () => void run(() => play(item)),
             },
           ]),
-      ...(target ? [{ title: titleTargetLabels[target.type], action: () => open(target) }] : []),
+      ...(target
+        ? [{ title: titleTargetLabels[target.type], action: () => openItem(item, target) }]
+        : []),
       ...(titleOnly(target)
         ? []
         : [
@@ -111,6 +147,7 @@ export function Library({
   return (
     <>
       <FlatList
+        {...memory.listProps}
         key={grid.columns}
         numColumns={grid.columns}
         onLayout={grid.onLayout}
@@ -141,7 +178,31 @@ export function Library({
                 action={() => void run(reload)}
               />
             </View>
-            {query === "" && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+                <Button title="All" selected={!section} action={() => setSection("")} />
+                {[...sections, ...(unlocked ? (["adult"] as const) : [])].map((value) => (
+                  <Button
+                    key={value}
+                    title={catalogSectionLabels[value]}
+                    selected={section === value}
+                    action={() => setSection(value)}
+                  />
+                ))}
+                <Choice label="Sort" options={sortOptions} value={sort} change={setSort} />
+                <Button
+                  title="Unwatched"
+                  selected={unwatched}
+                  action={() => setUnwatched((value) => !value)}
+                />
+                <Button
+                  title="Favorites"
+                  selected={favorites}
+                  action={() => setFavorites((value) => !value)}
+                />
+              </View>
+            </ScrollView>
+            {browsing && (
               <ContinueWatching
                 api={api}
                 version={state.items}
@@ -156,7 +217,7 @@ export function Library({
         ListEmptyComponent={
           state.loading ? undefined : (
             <Text style={styles.muted}>
-              {query ? "No matching items" : "Your library is empty"}
+              {browsing ? "Your library is empty" : "No matching items"}
             </Text>
           )
         }
@@ -174,7 +235,8 @@ export function Library({
                   : (item.position ?? 0) / (item.duration || 1)
               }
               columns={grid.columns}
-              open={target ? () => open(target) : undefined}
+              open={target ? () => openItem(item, target) : undefined}
+              {...memory.focusProps(item.id)}
               actions={() => itemActions(item, target)}
             />
           );

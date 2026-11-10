@@ -8,6 +8,7 @@ import { MusicArtists } from "./MusicArtists";
 import { MusicPlaylists } from "./MusicPlaylists";
 import { MusicTracks } from "./MusicTracks";
 import { MusicQueueControls } from "./MusicQueueControls";
+import type { ReturnTo } from "./useBack";
 
 type MusicView = "albums" | "artists" | "queue" | "playlists" | "tracks";
 
@@ -18,6 +19,7 @@ export function Music({
   play,
   queue,
   initialRelease,
+  returnTo,
 }: {
   api: Api;
   admin: boolean;
@@ -25,6 +27,7 @@ export function Music({
   play: (items?: string[], position?: number) => Promise<void>;
   queue: MusicQueue;
   initialRelease?: string | null;
+  returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
   const [view, setView] = useState<MusicView>("albums");
@@ -65,7 +68,16 @@ export function Music({
         ))}
       </View>
       {view === "albums" && (
-        <MusicLibrary api={api} admin={admin} model={library} run={run} play={play} />
+        <MusicLibrary
+          api={api}
+          admin={admin}
+          model={library}
+          run={run}
+          play={play}
+          returnTo={
+            returnTo && initialRelease ? { ...returnTo, release: initialRelease } : undefined
+          }
+        />
       )}
       {view === "artists" && (
         <MusicArtists

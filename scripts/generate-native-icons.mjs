@@ -30,6 +30,11 @@ const icons = {
   play: "Play",
   back: "ArrowLeft",
   close: "X",
+  discover: "Compass",
+  check: "Check",
+  sort: "ArrowUpDown",
+  heart: "Heart",
+  chevronRight: "ChevronRight",
 };
 const filled = new Set(["play"]);
 const size = 72;
@@ -54,7 +59,10 @@ try {
     await page.setContent(
       `<style>html,body{margin:0;background:transparent}svg{display:block}</style>${svg}`,
     );
-    await writeFile(new URL(`${name}.png`, target), await page.screenshot({ omitBackground: true }));
+    await writeFile(
+      new URL(`${name}.png`, target),
+      await page.screenshot({ omitBackground: true }),
+    );
   }
 } finally {
   await browser.close();

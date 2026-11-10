@@ -17,6 +17,7 @@ import { Button, Input, useStyles } from "./controls";
 import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
+import { useBack, type ReturnTo } from "./useBack";
 
 function meta(book: Book) {
   const percent = readingPercent(book.progress);
@@ -32,10 +33,12 @@ export function Books({
   api,
   run,
   initialBook,
+  returnTo,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   initialBook?: string | null;
+  returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -67,6 +70,11 @@ export function Books({
   const selected = state.selected;
   const file = selected?.files.find((entry) => entry.id === reading) ?? null;
   const readable = selected?.files.filter(androidReadable) ?? [];
+  const back =
+    returnTo && selected?.book.id === initialBook
+      ? returnTo
+      : { label: "Back to books", action: () => model.close() };
+  useBack(back.action, Boolean(selected));
   if (selected && file)
     return (
       <BookReader
@@ -95,7 +103,7 @@ export function Books({
         keyExtractor={(volume) => volume.id}
         ListHeaderComponent={
           <>
-            <Button title="Back to books" action={() => model.close()} />
+            <Button title={back.label} action={back.action} />
             <MediaHero
               api={api}
               artwork={book.artwork}

@@ -9,6 +9,15 @@ internal enum class VideoQueueStatus(val value: String) {
     COMPLETE("complete"),
 }
 
+internal data class VideoQueueStart(val episodeId: String, val order: String?, val orderId: String?) {
+    init {
+        playbackId(episodeId)
+        require(order == null || orderId == null)
+        require(order == null || order == "aired" || order == "absolute")
+        orderId?.let(::playbackId)
+    }
+}
+
 internal data class VideoQueueState(
     val id: String,
     val revision: Long,
@@ -93,18 +102,22 @@ private constructor(
     companion object {
         private const val ROUTE = "/api/v1/television/queue"
 
-        fun start(api: PlaybackApi, series: String?): VideoQueueSession {
+        fun start(api: PlaybackApi, series: String?, from: VideoQueueStart?): VideoQueueSession {
+            require(series != null || from == null)
             api.verify()
             var queue = api.request(ROUTE)
-            if (series != null)
-                queue =
-                    api.request(
-                        ROUTE,
-                        "PUT",
-                        JSONObject()
-                            .put("revision", queue.getLong("revision"))
-                            .put("series_id", playbackId(series)),
-                    )
+            if (series != null) {
+                val selection =
+                    JSONObject()
+                        .put("revision", queue.getLong("revision"))
+                        .put("series_id", playbackId(series))
+                if (from != null) {
+                    selection.put("start_episode_id", from.episodeId)
+                    from.order?.let { selection.put("order", it) }
+                    from.orderId?.let { selection.put("order_id", it) }
+                }
+                queue = api.request(ROUTE, "PUT", selection)
+            }
             if (queue.isNull("id")) throw PlaybackApiError("video_queue_empty")
             val before = VideoQueueState.parse(queue)
             if (before.status == VideoQueueStatus.BLOCKED)

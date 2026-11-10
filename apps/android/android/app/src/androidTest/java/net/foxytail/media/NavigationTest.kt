@@ -21,8 +21,8 @@ import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
-    private val destinations = listOf("Library", "Movies", "Series", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
-    private val sidebar = listOf("Library", "Movies", "Series", "Music", "Books", "Collections", "Offline", "Requests", "Downloads", "Settings")
+    private val destinations = listOf("Library", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
+    private val sidebar = listOf("Library", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Offline", "Requests", "Downloads", "Settings")
     private val headerActions = Pattern.compile("Unlock protected libraries|Hide protected libraries|Credits|Switch account|Switch server|Sign out")
 
     @Test
@@ -49,9 +49,10 @@ class NavigationTest {
                     "Requests" -> "Search"
                     "Downloads" -> "Reload services"
                     "Series" -> "Search series"
+                    "Discover" -> "Search titles"
                     "Music" -> "Albums"
                     "Books" -> "Search books"
-                    "Settings" -> "Password"
+                    "Settings" -> "PIN"
                     else -> error("Unknown destination")
                 }
                 assertTrue("$label did not render its content", device.wait(Until.hasObject(By.desc(content)), 10000))

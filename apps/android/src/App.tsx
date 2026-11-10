@@ -4,7 +4,7 @@ import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
-import { Alert, AppState, Platform, StyleSheet, View } from "react-native";
+import { Alert, AppState, BackHandler, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Api,
@@ -38,6 +38,7 @@ import { Collections } from "./Collections";
 import { Movies } from "./Movies";
 import { Library } from "./Library";
 import { Books } from "./Books";
+import { Discover } from "./Discover";
 import {
   MusicQueue,
   VideoQueue,
@@ -46,6 +47,7 @@ import {
   message,
   offlineOwner,
   type TitleTarget,
+  type VideoQueueStart,
 } from "@foxytail/features";
 import { Offline } from "./Offline";
 import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
@@ -53,7 +55,7 @@ import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
-import { AppHeader, Navigation, type NativeTab } from "./Navigation";
+import { AppHeader, Navigation, tabLabel, type NativeTab } from "./Navigation";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
@@ -104,6 +106,7 @@ export function App() {
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("library");
+  const [returnTab, setReturnTab] = useState<NativeTab | null>(null);
   const [offlineLibrary] = useState(
     () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
   );
@@ -121,10 +124,36 @@ export function App() {
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
   const [bookTarget, setBookTarget] = useState<string | null>(null);
+  const selectTab = useCallback((value: NativeTab) => {
+    setReturnTab(null);
+    setSeriesTarget(null);
+    setReleaseTarget(null);
+    setMovieTarget(null);
+    setBookTarget(null);
+    setTab(value);
+  }, []);
+  const leaveTab = useRef<(() => boolean) | null>(null);
+  useEffect(() => {
+    leaveTab.current =
+      identity && tab !== "library"
+        ? () => {
+            selectTab("library");
+            return true;
+          }
+        : null;
+  });
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => leaveTab.current?.() ?? false,
+    );
+    return () => subscription.remove();
+  }, []);
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
     setTab("library");
+    setReturnTab(null);
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
@@ -838,7 +867,7 @@ export function App() {
       item.id,
     );
   }
-  async function playSeries(series?: string) {
+  async function playSeries(series?: string, from?: VideoQueueStart) {
     if (!identity || !videoQueue) return;
     const generation = scope.current;
     const intent = ++playIntent.current;
@@ -851,6 +880,9 @@ export function App() {
         identity.session_id,
         identity.permissions_version,
         series ?? null,
+        from?.start_episode_id ?? null,
+        from?.order ?? null,
+        from?.order_id ?? null,
       );
     } finally {
       if (generation === scope.current && intent === playIntent.current) await videoQueue.restore();
@@ -876,6 +908,7 @@ export function App() {
     );
   }
   function openTitle(target: TitleTarget) {
+    setReturnTab(tab);
     if (target.type === "series") {
       setSeriesTarget(target.id);
       setTab("series");
@@ -988,6 +1021,12 @@ export function App() {
       </SafeAreaView>
     );
   const owner = identity && serverId ? offlineOwner(serverId, identity.account_id) : null;
+  const returnTo = returnTab
+    ? {
+        label: `Back to ${tabLabel(returnTab).toLowerCase()}`,
+        action: () => selectTab(returnTab),
+      }
+    : undefined;
   const offlineValue = {
     library: offlineLibrary,
     owner,
@@ -1092,18 +1131,13 @@ export function App() {
               tab={tab}
               admin={identity.admin}
               child={identity.child}
-              select={(value) => {
-                setSeriesTarget(null);
-                setReleaseTarget(null);
-                setMovieTarget(null);
-                setBookTarget(null);
-                setTab(value);
-              }}
+              select={selectTab}
             />
             <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
               {tab === "library" && (
                 <Library
                   admin={identity.admin}
+                  unlocked={identity.unlocked}
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
                   query={query}
@@ -1112,6 +1146,15 @@ export function App() {
                   play={play}
                   playSeries={playSeries}
                   open={openTitle}
+                />
+              )}
+              {tab === "discover" && !identity.child && (
+                <Discover
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  openRequests={() => selectTab("requests")}
                 />
               )}
               {tab === "requests" && !identity.child && (
@@ -1147,6 +1190,7 @@ export function App() {
                   run={run}
                   play={playMovie}
                   initialMovie={movieTarget}
+                  returnTo={returnTo}
                 />
               )}
               {tab === "series" && (
@@ -1159,6 +1203,7 @@ export function App() {
                   queue={videoQueue!}
                   playNext={playSeries}
                   initialSeries={seriesTarget}
+                  returnTo={returnTo}
                 />
               )}
               {tab === "music" && (
@@ -1170,6 +1215,7 @@ export function App() {
                   play={startMusic}
                   queue={musicQueue!}
                   initialRelease={releaseTarget}
+                  returnTo={returnTo}
                 />
               )}
               {tab === "books" && (
@@ -1178,6 +1224,7 @@ export function App() {
                   api={api!}
                   run={run}
                   initialBook={bookTarget}
+                  returnTo={returnTo}
                 />
               )}
               {tab === "offline" && owner && (

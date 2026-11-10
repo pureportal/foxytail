@@ -19,6 +19,7 @@ const destinations = [
   ["library", "Library", "home", "primary"],
   ["movies", "Movies", "movies", "primary"],
   ["series", "Series", "series", "primary"],
+  ["discover", "Discover", "discover", "primary"],
   ["music", "Music", "music", "secondary"],
   ["books", "Books", "book", "secondary"],
   ["collections", "Collections", "collections", "secondary"],
@@ -118,7 +119,9 @@ export function Navigation({
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 48);
   const visible = destinations.filter(
-    ([value]) => (value !== "downloads" || admin) && (value !== "requests" || !child),
+    ([value]) =>
+      (value !== "downloads" || admin) &&
+      ((value !== "requests" && value !== "discover") || !child),
   );
   if (sidebar) {
     const group = (name: (typeof destinations)[number][3]) =>

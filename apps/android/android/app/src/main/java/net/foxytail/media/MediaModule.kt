@@ -333,9 +333,13 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         sessionId: String,
         permissionsVersion: String,
         seriesId: String?,
+        startEpisodeId: String?,
+        order: String?,
+        orderId: String?,
         promise: Promise,
     ) {
-        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) { it.startQueue(seriesId) }
+        val from = startEpisodeId?.let { VideoQueueStart(it, order, orderId) }
+        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) { it.startQueue(seriesId, from) }
     }
 
     override fun startMovie(
