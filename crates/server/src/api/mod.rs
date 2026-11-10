@@ -55,7 +55,7 @@ impl Modify for Security {
 #[openapi(
     info(title = "Foxytail API", version = "1.0.0", license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")),
     modifiers(&Security),
-    components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::music::discover::MusicList)),
+    components(schemas(crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::music::discover::MusicList)),
     paths(
         crate::app_updates::latest, crate::app_updates::download,
         crate::app_updates::windows::latest, crate::app_updates::windows::download,

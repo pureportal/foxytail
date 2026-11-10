@@ -1,22 +1,102 @@
-use crate::catalog::{ACCESS, ITEM_VALUE};
+use super::{CatalogSection, CatalogSort};
+use crate::artwork::{models::ArtworkKind, reference};
+use crate::catalog::{ACCESS, ITEM_VALUE, filters::category};
 
-pub(super) fn page(group_series: bool) -> String {
-    let selection = if group_series {
-        "SELECT created_at,id FROM (SELECT filtered.created_at,filtered.id,row_number() OVER (
-            PARTITION BY coalesce(series.series_id,filtered.id)
-            ORDER BY filtered.created_at DESC,filtered.id DESC) AS rank
-            FROM filtered LEFT JOIN (
-                SELECT DISTINCT ON (m.item_id) m.item_id,e.series_id
-                FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id
-                ORDER BY m.item_id,e.id
-            ) series ON series.item_id=filtered.id) ranked WHERE rank=1"
-    } else {
-        "SELECT created_at,id FROM filtered"
+const BOOK_KINDS: &str = "('book','children','comic','manga')";
+
+fn movie_anime() -> String {
+    format!(
+        "EXISTS(SELECT 1 FROM movie_works w WHERE w.id=m.movie_id AND {})",
+        category::anime("movie", "w.external_ids")
+    )
+}
+
+fn series_anime() -> String {
+    format!(
+        "(i.kind='anime' OR EXISTS(SELECT 1 FROM tv_series s WHERE s.id=series.series_id AND (s.kind='anime' OR {})))",
+        category::anime("tv", "s.external_ids")
+    )
+}
+
+fn section_condition(section: Option<CatalogSection>) -> String {
+    let Some(section) = section else {
+        return "true".into();
     };
+    match section {
+        CatalogSection::Movies => "NOT l.protected AND i.kind='movie'".into(),
+        CatalogSection::MoviesTv => {
+            format!(
+                "NOT l.protected AND i.kind='movie' AND NOT {}",
+                movie_anime()
+            )
+        }
+        CatalogSection::MoviesAnime => {
+            format!("NOT l.protected AND i.kind='movie' AND {}", movie_anime())
+        }
+        CatalogSection::Series => "NOT l.protected AND i.kind IN ('series','anime')".into(),
+        CatalogSection::SeriesTv => format!(
+            "NOT l.protected AND i.kind IN ('series','anime') AND NOT {}",
+            series_anime()
+        ),
+        CatalogSection::SeriesAnime => format!(
+            "NOT l.protected AND i.kind IN ('series','anime') AND {}",
+            series_anime()
+        ),
+        CatalogSection::Books => format!("NOT l.protected AND i.kind IN {BOOK_KINDS}"),
+        CatalogSection::Music => "NOT l.protected AND i.kind='music'".into(),
+        CatalogSection::Adult => "l.protected".into(),
+    }
+}
+
+fn sort_number(sort: CatalogSort) -> &'static str {
+    match sort {
+        CatalogSort::Added => "(-extract(epoch FROM k.added))::float8",
+        CatalogSort::Title => "0::float8",
+        CatalogSort::Year => {
+            "coalesce(-coalesce(w.year,r.year,b.year,
+                (SELECT substring(d.details->>'release_date' FROM '^[0-9]{4}')::integer FROM title_details d
+                    WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),
+                CASE WHEN i.metadata->>'year' ~ '^[0-9]{1,4}$' THEN (i.metadata->>'year')::integer END)::float8,
+                'Infinity'::float8)"
+        }
+    }
+}
+
+pub(super) fn page(
+    group_titles: bool,
+    section: Option<CatalogSection>,
+    sort: CatalogSort,
+) -> String {
+    let (selection, sort_text) = if group_titles {
+        (
+            "SELECT DISTINCT ON (title_id) id,series_id,movie_id,release_id,
+                max(created_at) OVER (PARTITION BY title_id) AS added
+            FROM filtered ORDER BY title_id,extra,created_at DESC,id DESC",
+            "coalesce(s.sort_title,w.sort_title,r.sort_title,b.sort_title,i.sort_title)",
+        )
+    } else {
+        (
+            "SELECT id,series_id,movie_id,release_id,created_at AS added FROM filtered",
+            "i.sort_title",
+        )
+    };
+    let section = section_condition(section);
+    let number = sort_number(sort);
+    let release_artwork = reference::sql(ArtworkKind::Release);
     format!(
         "WITH filtered AS (
-            SELECT i.created_at,i.id FROM items i JOIN libraries l ON l.id=i.library_id
+            SELECT i.created_at,i.id,series.series_id,m.movie_id,t.release_id,
+                coalesce(series.series_id,m.movie_id,t.release_id,i.id) AS title_id,
+                m.extra_type IS NOT NULL AS extra
+            FROM items i JOIN libraries l ON l.id=i.library_id
             LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2
+            LEFT JOIN (
+                SELECT DISTINCT ON (x.item_id) x.item_id,e.series_id
+                FROM tv_episode_items x JOIN tv_episodes e ON e.id=x.episode_id
+                ORDER BY x.item_id,e.id
+            ) series ON series.item_id=i.id
+            LEFT JOIN movie_items m ON m.item_id=i.id
+            LEFT JOIN music_tracks t ON t.item_id=i.id
             WHERE {ACCESS}
                 AND ($4='' OR i.search_document @@ websearch_to_tsquery('simple',$4)
                     OR i.title ILIKE $5 OR i.metadata->>'series_title' ILIKE $5
@@ -25,18 +105,34 @@ pub(super) fn page(group_series: bool) -> String {
                         WHERE to_tsvector('simple',search_text) @@ websearch_to_tsquery('simple',$4)
                             OR search_text ILIKE $5))
                 AND ($6::uuid IS NULL OR i.library_id=$6)
-                AND ($7::text IS NULL OR i.kind=$7)
-                AND i.kind NOT IN ('book','children','comic','manga')
-                AND (NOT $8 OR EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2))
-                AND (NOT $9 OR (p.position>0 AND NOT p.watched))
-        ), selected AS ({selection}), page AS MATERIALIZED (
-            SELECT created_at,id FROM selected
-            WHERE ($10::timestamptz IS NULL OR (created_at,id)<($10,$11))
-            ORDER BY created_at DESC,id DESC LIMIT $12
+                AND {section}
+                AND (NOT $7 OR EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=$2))
+                AND (NOT $8 OR (p.position>0 AND NOT p.watched))
+                AND (NOT $9 OR (coalesce(p.position,0)=0 AND NOT coalesce(p.watched,false)
+                    AND NOT EXISTS(SELECT 1 FROM book_progress b WHERE b.item_id=i.id AND b.profile_id=$2)))
+        ), titles AS ({selection}), keyed AS (
+            SELECT k.id,k.series_id,k.movie_id,k.release_id,{number} AS sort_number,{sort_text} AS sort_text
+            FROM titles k JOIN items i ON i.id=k.id JOIN libraries l ON l.id=i.library_id
+            LEFT JOIN tv_series s ON s.id=k.series_id
+            LEFT JOIN movie_works w ON w.id=k.movie_id
+            LEFT JOIN music_releases r ON r.id=k.release_id
+            LEFT JOIN book_entries b ON b.item_id=k.id
+        ), page AS MATERIALIZED (
+            SELECT * FROM keyed
+            WHERE ($10::float8 IS NULL OR (sort_number,sort_text,id)>($10,$11,$12))
+            ORDER BY sort_number,sort_text,id LIMIT $13
         )
-        SELECT i.created_at,i.id,{ITEM_VALUE} AS item FROM page
-        JOIN items i ON i.id=page.id JOIN libraries l ON l.id=i.library_id
+        SELECT page.sort_number,page.sort_text,page.id,value.item || jsonb_build_object(
+                'movie_id',page.movie_id,'release_id',page.release_id,
+                'parent_title',coalesce(s.title,w.title,r.title))
+            || CASE WHEN value.item->'artwork'='null'::jsonb AND r.id IS NOT NULL
+                THEN jsonb_build_object('artwork',{release_artwork}) ELSE '{{}}'::jsonb END AS item
+        FROM page JOIN items i ON i.id=page.id JOIN libraries l ON l.id=i.library_id
         LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2
-        ORDER BY i.created_at DESC,i.id DESC"
+        LEFT JOIN tv_series s ON s.id=page.series_id
+        LEFT JOIN movie_works w ON w.id=page.movie_id
+        LEFT JOIN music_releases r ON r.id=page.release_id
+        CROSS JOIN LATERAL (SELECT {ITEM_VALUE} AS item) value
+        ORDER BY page.sort_number,page.sort_text,page.id"
     )
 }

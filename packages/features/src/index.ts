@@ -1,6 +1,14 @@
 export { Playlists } from "./playlists.ts";
 export { ServerDiscovery } from "./server-discovery.ts";
-export { Catalog, type CatalogFilter } from "./catalog.ts";
+export {
+  Catalog,
+  itemTitle,
+  catalogSectionLabels,
+  catalogSortLabels,
+  titleTargetLabels,
+  type CatalogFilter,
+  type TitleTarget,
+} from "./catalog.ts";
 export { LyricsView, activeLyrics, type LyricsSession } from "./lyrics.ts";
 export { Collections, collectionTargetKey, collectionChoiceLabel } from "./collections.ts";
 export { MusicQueue } from "./music-queue.ts";

@@ -39,7 +39,8 @@ test("track browsing follows catalog continuations and excludes protected music"
     requests
       .filter((url) => url.pathname.endsWith("/items"))
       .every(
-        (url) => url.searchParams.get("limit") === "50" && url.searchParams.get("kind") === "music",
+        (url) =>
+          url.searchParams.get("limit") === "50" && url.searchParams.get("section") === "music",
       ),
   );
   assert.ok(!model.getSnapshot().tracks.some((item) => item.protected));

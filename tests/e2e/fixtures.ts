@@ -15,6 +15,11 @@ export async function openScreen(page: Page, name: string) {
   await destination.click();
 }
 
+export async function playFromLibrary(page: Page, card: Locator) {
+  await card.getByRole("button", { name: /^More for / }).click();
+  await page.getByRole("menuitem", { name: /^(Play|Resume)$/ }).click();
+}
+
 export async function openSettingsPage(page: Page, name: string) {
   const tab = page.getByRole("tab", { name, exact: true });
   const index = page.getByRole("button", { name: "All settings", exact: true });

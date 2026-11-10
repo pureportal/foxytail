@@ -13,7 +13,7 @@ await withCacheContainers(
     const original = (await docker("exec", workerName, "sha256sum", source)).split(" ")[0];
     let scanned;
     await until(async () => {
-      scanned = (await api(`/api/v1/items?kind=music&library_id=${library.id}`)).items;
+      scanned = (await api(`/api/v1/items?section=music&library_id=${library.id}`)).items;
       return scanned.length > 0;
     });
     assert.equal((await api(`/api/v1/music/releases?library_id=${library.id}`)).items.length, 0);

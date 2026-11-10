@@ -60,8 +60,13 @@ export function rememberedSearch(screen: Screen, search: string): string | null 
   if (screen === "Movies") return movieSearch("", { ...movieFilters(search), related: null });
   if (screen === "Series") return seriesSearch("", { ...seriesFilters(search), related: null });
   if (screen === "Library") {
-    const { library, view, kind } = readCatalogSearch(search);
-    return searchString({ library, view: view === "all" ? null : view, type: kind });
+    const { library, view, section, sort } = readCatalogSearch(search);
+    return searchString({
+      library,
+      view: view === "all" ? null : view,
+      type: section,
+      sort: sort === "added" ? null : sort,
+    });
   }
   return null;
 }

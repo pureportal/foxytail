@@ -6,6 +6,7 @@ import {
   createCollection,
   openScreen,
   openSettingsPage,
+  playFromLibrary,
   showAdvancedSettings,
 } from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
@@ -405,7 +406,7 @@ test.describe.serial("Modernized interface", () => {
     await expect(dialog.getByRole("status")).toHaveText("Metadata saved.");
     await page.keyboard.press("Escape");
     await expect(card.getByRole("button", { name: "Edit metadata", exact: true })).toBeFocused();
-    await card.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, card);
     const player = page.getByRole("main", { name: "Video player" });
     await expect
       .poll(

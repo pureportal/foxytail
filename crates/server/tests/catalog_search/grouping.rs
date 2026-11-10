@@ -46,7 +46,7 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         .map(|item| item["id"].as_str().unwrap().parse().unwrap())
         .collect();
     let mut parameters = base.to_vec();
-    parameters.extend([("group_series", "true".into()), ("limit", "1".into())]);
+    parameters.extend([("group_titles", "true".into()), ("limit", "1".into())]);
     let mut visited = Vec::new();
     loop {
         let page = client.page(&parameters).await;
@@ -75,6 +75,38 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
     }
     assert_eq!(visited, expected);
     assert_eq!(visited.iter().collect::<HashSet<_>>().len(), 4);
+    let mut titled = base.to_vec();
+    titled.extend([("group_titles", "true".into()), ("sort", "title".into())]);
+    let page = client.page(&titled).await;
+    let names: Vec<(&str, Option<&str>)> = page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            (
+                item["title"].as_str().unwrap(),
+                item["parent_title"].as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Episode 3", Some("Series 1")),
+            ("Episode 6", Some("Series 2")),
+            ("import-card", None),
+            ("movie-card", Some("Movie")),
+        ]
+    );
+    for (section, expected) in [("series", 2), ("movies", 2), ("music", 0)] {
+        let mut filtered = base.to_vec();
+        filtered.extend([("group_titles", "true".into()), ("section", section.into())]);
+        assert_eq!(
+            ids(&client.page(&filtered).await).len(),
+            expected,
+            "{section}"
+        );
+    }
     parameters.truncate(2);
     parameters.push(("query", "Episode 1".into()));
     let searched = client.page(&parameters).await;
@@ -102,6 +134,11 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         assert_eq!(page["items"][0]["position"], 20);
         assert_eq!(page["items"][0]["favorite"], true);
     }
+    let mut fresh = base.to_vec();
+    fresh.push(("unwatched", "true".into()));
+    let unwatched = ids(&client.page(&fresh).await);
+    assert_eq!(unwatched.len(), 7);
+    assert!(!unwatched.contains(&older));
     sqlx::query(
         "UPDATE artwork_blobs SET ready=false WHERE library_id=$1 AND fingerprint=repeat('2',64)",
     )

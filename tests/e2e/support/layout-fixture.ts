@@ -51,6 +51,7 @@ export async function layoutFixture(
   const items: Item[] = [
     {
       id: "one",
+      movie_id: "one",
       library_id: "films",
       title: "The Long Journey Home",
       kind: "movie",
@@ -61,6 +62,7 @@ export async function layoutFixture(
     },
     {
       id: "two",
+      movie_id: "two",
       library_id: "films",
       title: "Nightfall",
       kind: "movie",

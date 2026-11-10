@@ -1,4 +1,4 @@
-import { test, expect, openPlayerTracks, subtitleChoices } from "./fixtures";
+import { test, expect, openPlayerTracks, playFromLibrary, subtitleChoices } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -72,7 +72,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     expect(held.length).toBeGreaterThan(0);
     await page.getByLabel("Search", { exact: true }).fill("Cache pressure");
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     const dialog = page.getByRole("main", { name: "Video player" });
     await openPlayerTracks(dialog);
     const subtitleOff = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });

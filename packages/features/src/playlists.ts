@@ -90,7 +90,7 @@ export class Playlists {
 
   async refresh() {
     await Promise.all([
-      this.catalog.refresh({ kind: "music" }),
+      this.catalog.refresh({ section: "music" }),
       this.readPlaylistPage(this.state.playlistQuery, [undefined]),
     ]);
   }

@@ -36,7 +36,7 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
     let cursor: string | null = null;
     do {
       const page: CatalogPage = await api(
-        `/api/v1/items?kind=music&library_id=${library.id}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/items?section=music&library_id=${library.id}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       );
       items.push(...page.items);
       cursor = page.next_cursor ?? null;

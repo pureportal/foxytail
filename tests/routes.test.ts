@@ -223,19 +223,22 @@ test("multiple selections round-trip punctuation and deduplicate case-insensitiv
 test("library search state ignores invalid identifiers and views", () => {
   assert.deepEqual(
     readCatalogSearch(
-      "?q=jazz&library=0f8fad5b-d9cb-469f-a165-70867728950e&view=favorites&type=music",
+      "?q=jazz&library=0f8fad5b-d9cb-469f-a165-70867728950e&view=favorites&type=series/anime&sort=year",
     ),
     {
       query: "jazz",
       library: "0f8fad5b-d9cb-469f-a165-70867728950e",
       view: "favorites",
-      kind: "music",
+      section: "series/anime",
+      sort: "year",
     },
   );
-  assert.deepEqual(readCatalogSearch("?library=../../etc&view=all-time&type=books"), {
+  assert.equal(readCatalogSearch("?view=unwatched").view, "unwatched");
+  assert.deepEqual(readCatalogSearch("?library=../../etc&view=all-time&type=movie&sort=random"), {
     query: "",
     library: "",
     view: "all",
-    kind: "",
+    section: "",
+    sort: "added",
   });
 });

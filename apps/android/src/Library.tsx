@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
-import { Catalog } from "@foxytail/features";
+import { Catalog, itemTitle, titleTargetLabels, type TitleTarget } from "@foxytail/features";
 import { IconButton, SearchField, useStyles } from "./controls";
 import { MediaPoster, usePosterColumns, type PosterAction } from "./MediaPoster";
 import { ArtworkDialog } from "./ArtworkEditor";
@@ -17,6 +17,10 @@ function itemMeta(item: Item) {
   return [year, genre].filter(Boolean).join(" · ") || undefined;
 }
 
+function titleOnly(target: TitleTarget | null) {
+  return target !== null && target.type !== "movie";
+}
+
 export function Library({
   api,
   admin,
@@ -25,6 +29,7 @@ export function Library({
   run,
   play,
   playSeries,
+  open,
 }: {
   api: Api;
   admin: boolean;
@@ -33,14 +38,16 @@ export function Library({
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
   playSeries: (series: string) => Promise<void>;
+  open: (target: TitleTarget) => void;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
   const catalog = useMemo(() => new Catalog(api), [api]);
   const state = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
   const [artwork, setArtwork] = useState<Item | null>(null);
+  const reload = () => catalog.refresh({ query, group_titles: true });
   useEffect(() => {
-    const timer = setTimeout(() => void run(() => catalog.refresh({ query })), 200);
+    const timer = setTimeout(() => void run(reload), 200);
     return () => {
       clearTimeout(timer);
       catalog.clear();
@@ -49,30 +56,44 @@ export function Library({
   const change = (work: () => Promise<unknown>) =>
     void run(async () => {
       await work();
-      await catalog.refresh({ query });
+      await reload();
     });
-  const itemActions = (item: Item): PosterAction[] => {
+  const itemActions = (item: Item, target: TitleTarget | null): PosterAction[] => {
     const completion = item.kind === "music" ? "played" : "watched";
     return [
-      {
-        title: item.position && !item.watched ? "Resume" : "Play",
-        disabled: item.available === false,
-        action: () => void run(() => play(item)),
-      },
-      {
-        title: item.favorite ? "Remove from favorites" : "Add to favorites",
-        action: () =>
-          change(() =>
-            api.request(`/api/v1/items/${item.id}/favorite`, item.favorite ? "DELETE" : "PUT"),
-          ),
-      },
-      {
-        title: item.watched ? `Mark as not ${completion}` : `Mark as ${completion}`,
-        action: () =>
-          change(() =>
-            api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched: !item.watched }),
-          ),
-      },
+      ...(titleOnly(target)
+        ? []
+        : [
+            {
+              title: item.position && !item.watched ? "Resume" : "Play",
+              disabled: item.available === false,
+              action: () => void run(() => play(item)),
+            },
+          ]),
+      ...(target ? [{ title: titleTargetLabels[target.type], action: () => open(target) }] : []),
+      ...(titleOnly(target)
+        ? []
+        : [
+            {
+              title: item.favorite ? "Remove from favorites" : "Add to favorites",
+              action: () =>
+                change(() =>
+                  api.request(
+                    `/api/v1/items/${item.id}/favorite`,
+                    item.favorite ? "DELETE" : "PUT",
+                  ),
+                ),
+            },
+            {
+              title: item.watched ? `Mark as not ${completion}` : `Mark as ${completion}`,
+              action: () =>
+                change(() =>
+                  api.request(`/api/v1/items/${item.id}/watched`, "PUT", {
+                    watched: !item.watched,
+                  }),
+                ),
+            },
+          ]),
       ...(admin
         ? [
             { title: "Artwork", action: () => setArtwork(item) },
@@ -117,7 +138,7 @@ export function Library({
                 icon="refresh"
                 label="Refresh library"
                 disabled={state.loading}
-                action={() => void run(() => catalog.refresh({ query }))}
+                action={() => void run(reload)}
               />
             </View>
             {query === "" && (
@@ -139,18 +160,25 @@ export function Library({
             </Text>
           )
         }
-        renderItem={({ item }) => (
-          <MediaPoster
-            api={api}
-            artwork={item.artwork}
-            title={item.title}
-            meta={itemMeta(item)}
-            progress={item.watched ? undefined : (item.position ?? 0) / (item.duration || 1)}
-            columns={grid.columns}
-            open={() => void run(() => play(item))}
-            actions={() => itemActions(item)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const target = itemTitle(item);
+          return (
+            <MediaPoster
+              api={api}
+              artwork={item.artwork}
+              title={item.parent_title ?? item.title}
+              meta={itemMeta(item)}
+              progress={
+                titleOnly(target) || item.watched
+                  ? undefined
+                  : (item.position ?? 0) / (item.duration || 1)
+              }
+              columns={grid.columns}
+              open={target ? () => open(target) : undefined}
+              actions={() => itemActions(item, target)}
+            />
+          );
+        }}
       />
       {artwork && (
         <ArtworkDialog

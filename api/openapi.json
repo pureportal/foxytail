@@ -4308,11 +4308,19 @@
             }
           },
           {
-            "name": "kind",
+            "name": "section",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/CatalogSection"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CatalogSort"
             }
           },
           {
@@ -4350,7 +4358,15 @@
             }
           },
           {
-            "name": "group_series",
+            "name": "unwatched",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "group_titles",
             "in": "query",
             "required": false,
             "schema": {
@@ -14796,6 +14812,28 @@
           }
         }
       },
+      "CatalogSection": {
+        "type": "string",
+        "enum": [
+          "movies",
+          "movies/tv",
+          "movies/anime",
+          "series",
+          "series/tv",
+          "series/anime",
+          "books",
+          "music",
+          "adult"
+        ]
+      },
+      "CatalogSort": {
+        "type": "string",
+        "enum": [
+          "added",
+          "title",
+          "year"
+        ]
+      },
       "Category": {
         "type": "object",
         "required": [
@@ -17362,6 +17400,19 @@
               "type": "string"
             }
           },
+          "movie_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "parent_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "position": {
             "type": [
               "number",
@@ -17371,6 +17422,13 @@
           },
           "protected": {
             "type": "boolean"
+          },
+          "release_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "resolution": {
             "type": [

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
-import { Catalog } from "../packages/features/src/catalog.ts";
+import { Catalog, itemTitle } from "../packages/features/src/catalog.ts";
+import type { Item } from "../packages/contracts/src/index.ts";
 
 const response = (items: unknown[], next_cursor: string | null) => ({
   ok: true,
@@ -133,4 +134,27 @@ test("catalog continuation loops fail without appending and a refresh permits re
   assert.equal(model.getSnapshot().loading, false);
   await model.refresh();
   assert.equal(model.getSnapshot().nextCursor, "repeated");
+});
+
+test("library items open the series, movie or album they belong to", () => {
+  const item = (fields: Partial<Item>): Item => ({
+    id: "item",
+    library_id: "library",
+    title: "Title",
+    kind: "movie",
+    metadata: {},
+    protected: false,
+    ...fields,
+  });
+  assert.deepEqual(itemTitle(item({ kind: "series", series_id: "series" })), {
+    type: "series",
+    id: "series",
+  });
+  assert.deepEqual(itemTitle(item({ movie_id: "movie" })), { type: "movie", id: "movie" });
+  assert.deepEqual(itemTitle(item({ kind: "music", release_id: "album" })), {
+    type: "release",
+    id: "album",
+  });
+  assert.deepEqual(itemTitle(item({ id: "book", kind: "manga" })), { type: "book", id: "book" });
+  assert.equal(itemTitle(item({ movie_id: null })), null);
 });

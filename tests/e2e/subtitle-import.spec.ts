@@ -1,4 +1,11 @@
-import { test, expect, openDownloads, openPlayerTracks, subtitleChoices } from "./fixtures";
+import {
+  test,
+  expect,
+  openDownloads,
+  openPlayerTracks,
+  playFromLibrary,
+  subtitleChoices,
+} from "./fixtures";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, copyFile, readFile, realpath, writeFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -158,7 +165,7 @@ test("import review copies selected video captions and plays their original cues
     await page.getByRole("button", { name: "Library", exact: true }).click();
     await page.getByLabel("Search", { exact: true }).fill(title);
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     const dialog = page.getByRole("main", { name: "Video player" });
     await openPlayerTracks(dialog);
     const subtitles = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });

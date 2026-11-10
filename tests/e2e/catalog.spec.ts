@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, playFromLibrary } from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -49,7 +49,7 @@ test("catalog paging and indexed multilingual search reach actual media and reta
     await expect(page.locator(".infinite-scroll")).toHaveCount(0);
     const last = page.locator("article").last();
     const title = await last.getByRole("heading").innerText();
-    await last.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, last);
     const player = page.getByRole("main", { name: "Video player" });
     await expect
       .poll(

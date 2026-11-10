@@ -101,16 +101,13 @@
   width: 1.05rem;
   height: 1.05rem;
 }
-.catalog-card-play[aria-disabled="true"] .catalog-card-play-label {
+.catalog-card-play[data-unavailable] .catalog-card-play-label {
   border-color: var(--hairline-strong);
   color: var(--text);
   background: color-mix(in oklab, var(--surface) 82%, transparent);
   opacity: 1;
   transform: none;
   font-weight: 550;
-}
-.catalog-card-play[aria-disabled="true"] .catalog-card-play-label svg {
-  display: none;
 }
 .catalog-card-actions {
   position: absolute;
@@ -134,7 +131,8 @@
   transform: translateY(4px);
 }
 .catalog-card-actions button,
-.catalog-card-watched {
+.catalog-card-actions .catalog-card-watched {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 1;
@@ -164,11 +162,7 @@
   background: var(--color-accent);
   color: var(--on-accent);
 }
-.catalog-card-watched {
-  position: relative;
-  gap: 0;
-}
-.catalog-card-watched input {
+.catalog-card-actions .catalog-card-watched input {
   position: absolute;
   inset: 0;
   width: 100%;

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   bookCategoryLabels,
   bookSortLabels,
+  catalogSectionLabels,
+  catalogSortLabels,
   defaultBookFilters,
   defaultMovieFilters,
   readRelatedTitleFilter,
@@ -21,6 +23,8 @@ import {
 import type {
   BookCategory,
   BookSort,
+  CatalogSection,
+  CatalogSort,
   MovieSort,
   SeriesSort,
   TitleCategory,
@@ -114,8 +118,7 @@ export function searchQuery(search: string) {
   return text(new URLSearchParams(search), "q");
 }
 
-const catalogViews = { all: "", continue: "", favorites: "" } as const;
-const catalogKinds = { movie: "", series: "", anime: "", music: "", adult: "" } as const;
+const catalogViews = { all: "", unwatched: "", continue: "", favorites: "" } as const;
 
 export function readCatalogSearch(search: string) {
   const params = new URLSearchParams(search);
@@ -123,11 +126,12 @@ export function readCatalogSearch(search: string) {
     query: text(params, "q"),
     library: libraryId(params),
     view: choice<keyof typeof catalogViews>(params.get("view"), catalogViews, "all"),
-    kind: choice<keyof typeof catalogKinds | "">(
+    section: choice<CatalogSection | "">(
       params.get("type"),
-      { ...catalogKinds, "": "" },
+      { ...catalogSectionLabels, "": "" },
       "",
     ),
+    sort: choice<CatalogSort>(params.get("sort"), catalogSortLabels, "added"),
   };
 }
 

@@ -45,6 +45,7 @@ import {
   OfflineLibrary,
   message,
   offlineOwner,
+  type TitleTarget,
 } from "@foxytail/features";
 import { Offline } from "./Offline";
 import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
@@ -119,6 +120,7 @@ export function App() {
   const [seriesTarget, setSeriesTarget] = useState<string | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
+  const [bookTarget, setBookTarget] = useState<string | null>(null);
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
@@ -126,6 +128,7 @@ export function App() {
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
+    setBookTarget(null);
   }, []);
   const musicClient = useMemo(
     () => (api && identity ? api.sessionClient() : null),
@@ -286,6 +289,7 @@ export function App() {
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
+    setBookTarget(null);
   }, [api, identity?.profile_id, identity?.unlocked]);
   useEffect(() => {
     return () => videoQueue?.clear();
@@ -871,22 +875,30 @@ export function App() {
       input.start_at ?? null,
     );
   }
-  async function openSaved(choice: CollectionChoice) {
-    if (!api) return;
-    const generation = scope.current;
-    if (choice.target.type === "item") {
-      const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(choice.target.id)}`);
-      if (generation === scope.current) await play(item);
-    } else if (choice.target.type === "series") {
-      setSeriesTarget(choice.target.id);
+  function openTitle(target: TitleTarget) {
+    if (target.type === "series") {
+      setSeriesTarget(target.id);
       setTab("series");
-    } else if (choice.target.type === "movie") {
-      setMovieTarget(choice.target.id);
+    } else if (target.type === "movie") {
+      setMovieTarget(target.id);
       setTab("movies");
+    } else if (target.type === "book") {
+      setBookTarget(target.id);
+      setTab("books");
     } else {
-      setReleaseTarget(choice.target.id);
+      setReleaseTarget(target.id);
       setTab("music");
     }
+  }
+  async function openSaved({ target }: CollectionChoice) {
+    if (!api) return;
+    if (target.type !== "item") {
+      openTitle(target);
+      return;
+    }
+    const generation = scope.current;
+    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
+    if (generation === scope.current) await play(item);
   }
   async function switchServer() {
     const generation = ++scope.current;
@@ -1084,6 +1096,7 @@ export function App() {
                 setSeriesTarget(null);
                 setReleaseTarget(null);
                 setMovieTarget(null);
+                setBookTarget(null);
                 setTab(value);
               }}
             />
@@ -1098,6 +1111,7 @@ export function App() {
                   run={run}
                   play={play}
                   playSeries={playSeries}
+                  open={openTitle}
                 />
               )}
               {tab === "requests" && !identity.child && (
@@ -1158,7 +1172,12 @@ export function App() {
                 />
               )}
               {tab === "books" && (
-                <Books key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+                <Books
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  run={run}
+                  initialBook={bookTarget}
+                />
               )}
               {tab === "offline" && owner && (
                 <Offline library={offlineLibrary} owner={owner} api={api} run={run} />

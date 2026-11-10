@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, playFromLibrary } from "./fixtures";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -62,7 +62,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
         response.url().endsWith("/api/v1/playback/sessions") &&
         response.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     const started = await starting;
     expect(started.status()).toBe(200);
     const active: PlaybackSession = await started.json();
@@ -101,7 +101,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     await page.reload();
     await page.getByLabel("Search", { exact: true }).fill(title);
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     await expect
       .poll(
         () => player.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime),

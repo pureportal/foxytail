@@ -31,9 +31,11 @@ function meta(book: Book) {
 export function Books({
   api,
   run,
+  initialBook,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
+  initialBook?: string | null;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -46,6 +48,9 @@ export function Books({
   const [reading, setReading] = useState<string | null>(null);
   const disabled = state.loading || state.busy;
   useEffect(() => () => model.clear(), [model]);
+  useEffect(() => {
+    if (initialBook) void run(() => model.select(initialBook));
+  }, [model, run, initialBook]);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 350);
     return () => clearTimeout(timer);

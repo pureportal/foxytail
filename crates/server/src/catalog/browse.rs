@@ -10,10 +10,40 @@ use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
 };
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
+
+#[derive(Clone, Copy, Deserialize, Serialize, utoipa::ToSchema)]
+pub enum CatalogSection {
+    #[serde(rename = "movies")]
+    Movies,
+    #[serde(rename = "movies/tv")]
+    MoviesTv,
+    #[serde(rename = "movies/anime")]
+    MoviesAnime,
+    #[serde(rename = "series")]
+    Series,
+    #[serde(rename = "series/tv")]
+    SeriesTv,
+    #[serde(rename = "series/anime")]
+    SeriesAnime,
+    #[serde(rename = "books")]
+    Books,
+    #[serde(rename = "music")]
+    Music,
+    #[serde(rename = "adult")]
+    Adult,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CatalogSort {
+    #[default]
+    Added,
+    Title,
+    Year,
+}
 
 #[derive(Deserialize, Default, utoipa::ToSchema, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
@@ -22,7 +52,9 @@ pub struct ItemQuery {
     #[serde(default)]
     query: String,
     library_id: Option<Uuid>,
-    kind: Option<String>,
+    section: Option<CatalogSection>,
+    #[serde(default)]
+    sort: CatalogSort,
     cursor: Option<String>,
     limit: Option<u32>,
     #[serde(default)]
@@ -30,14 +62,17 @@ pub struct ItemQuery {
     #[serde(default)]
     continue_watching: bool,
     #[serde(default)]
-    group_series: bool,
+    unwatched: bool,
+    #[serde(default)]
+    group_titles: bool,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Continuation {
     scope: String,
-    created_at: DateTime<Utc>,
+    number: f64,
+    text: String,
     id: Uuid,
 }
 
@@ -53,10 +88,12 @@ fn query_scope(state: &AppState, identity: &Identity, input: &ItemQuery) -> Stri
             "unlocked":identity.unlocked_until,
             "query":input.query,
             "library":input.library_id,
-            "kind":input.kind,
+            "section":input.section,
+            "sort":input.sort,
             "favorites":input.favorites,
             "continue":input.continue_watching,
-            "group_series":input.group_series,
+            "unwatched":input.unwatched,
+            "group_titles":input.group_titles,
         })
         .to_string(),
     )
@@ -101,17 +138,13 @@ pub async fn items(
     if input.query.chars().count() > 200
         || input.query.chars().any(char::is_control)
         || !(1..=200).contains(&limit)
-        || input
-            .kind
-            .as_deref()
-            .is_some_and(|kind| !matches!(kind, "movie" | "series" | "anime" | "music" | "adult"))
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let scope = query_scope(&state, &identity, &input);
     let continuation = anchor(&input, &scope, &state.config.master_key)?;
-    let sql = query::page(input.group_series);
-    let mut rows: Vec<(DateTime<Utc>, Uuid, Value)> =
+    let sql = query::page(input.group_titles, input.section, input.sort);
+    let mut rows: Vec<(f64, String, Uuid, Value)> =
         sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(identity.admin)
             .bind(identity.profile_id)
@@ -119,22 +152,24 @@ pub async fn items(
             .bind(&input.query)
             .bind(literal_pattern(&input.query))
             .bind(input.library_id)
-            .bind(&input.kind)
             .bind(input.favorites)
             .bind(input.continue_watching)
-            .bind(continuation.as_ref().map(|value| value.created_at))
+            .bind(input.unwatched)
+            .bind(continuation.as_ref().map(|value| value.number))
+            .bind(continuation.as_ref().map(|value| value.text.as_str()))
             .bind(continuation.as_ref().map(|value| value.id))
             .bind(i64::from(limit) + 1)
             .fetch_all(&state.db)
             .await?;
     let has_more = rows.len() > limit as usize;
     rows.truncate(limit as usize);
-    let next_cursor = if let Some((created_at, id, _)) = rows.last().filter(|_| has_more) {
+    let next_cursor = if let Some((number, text, id, _)) = rows.last().filter(|_| has_more) {
         Some(
             security::encrypt(
                 &serde_json::to_string(&Continuation {
                     scope,
-                    created_at: *created_at,
+                    number: *number,
+                    text: text.clone(),
                     id: *id,
                 })
                 .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "catalog_page_failed"))?,
@@ -146,7 +181,7 @@ pub async fn items(
         None
     };
     crate::api::response(json!({
-        "items":rows.into_iter().map(|(_,_,value)|value).collect::<Vec<_>>(),
+        "items":rows.into_iter().map(|(_,_,_,value)|value).collect::<Vec<_>>(),
         "next_cursor":next_cursor,
     }))
 }

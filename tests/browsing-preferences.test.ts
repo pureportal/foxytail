@@ -44,8 +44,8 @@ test("remembered filters retain order and selection without saving searches or d
     assert.equal(rememberedSearch(screen, "?sort=invalid&resolution=999&library=bad"), "");
   }
   assert.equal(
-    rememberedSearch("Library", "?view=favorites&type=movie&q=private"),
-    "?view=favorites&type=movie",
+    rememberedSearch("Library", "?view=favorites&type=movies/anime&sort=title&q=private"),
+    "?view=favorites&type=movies%2Fanime&sort=title",
   );
   assert.equal(rememberedSearch("Settings", "?secret=value"), null);
 });

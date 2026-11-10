@@ -1,19 +1,28 @@
 import { useId, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
+import { isBookKind, itemTitle, titleTargetLabels, type TitleTarget } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { notify } from "./Toasts";
 import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
 import { useOffline } from "./offline/OfflineContext";
 import "./catalog-card.css";
 
+const titleIcons: Record<TitleTarget["type"], IconName> = {
+  series: "series",
+  movie: "movies",
+  release: "music",
+  book: "book",
+};
+
 export function CatalogCard({
   api,
   item,
   admin,
+  grouped,
   onPlay,
-  onOpenSeries,
+  onOpen,
   onEdit,
   onChanged,
   run,
@@ -22,8 +31,9 @@ export function CatalogCard({
   api: Api;
   item: Item;
   admin: boolean;
+  grouped: boolean;
   onPlay: () => void;
-  onOpenSeries?: () => void;
+  onOpen: (target: TitleTarget) => void;
   onEdit: () => void;
   onChanged: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -31,17 +41,18 @@ export function CatalogCard({
 }) {
   const title = useId();
   const offline = useOffline();
+  const target = itemTitle(item);
+  const collection = grouped && (target?.type === "series" || target?.type === "release");
+  const titleOnly = collection || target?.type === "book";
   const saved = offline?.owner && offline.library.entry(offline.owner, item.id) !== undefined;
   const downloadable =
-    !onOpenSeries && !item.protected && item.available !== false && offline?.owner && offline.api;
-  const displayTitle =
-    onOpenSeries && typeof item.metadata.series_title === "string"
-      ? item.metadata.series_title
-      : item.title;
+    !titleOnly && !item.protected && item.available !== false && offline?.owner && offline.api;
+  const displayTitle = grouped && item.parent_title ? item.parent_title : item.title;
   const [pending, setPending] = useState<{ kind: "favorite" | "watched"; value: boolean } | null>(
     null,
   );
-  const unavailable = !onOpenSeries && item.available === false;
+  const unavailable = !collection && item.available === false;
+  const inert = !target && unavailable;
   const favorite = pending?.kind === "favorite" ? pending.value : item.favorite === true;
   const watched = pending?.kind === "watched" ? pending.value : item.watched === true;
   const completion = item.kind === "music" ? "Played" : "Watched";
@@ -66,15 +77,26 @@ export function CatalogCard({
     }
   }
   const context = useContextMenu(`${displayTitle} actions`, (): MenuAction[] => [
-    onOpenSeries
-      ? { label: "Episodes", icon: "series", onSelect: onOpenSeries }
-      : {
-          label: item.position && !watched ? "Resume" : "Play",
-          icon: "play",
-          disabled: item.available === false,
-          onSelect: onPlay,
-        },
-    ...(onOpenSeries
+    ...(titleOnly
+      ? []
+      : ([
+          {
+            label: item.position && !watched ? "Resume" : "Play",
+            icon: "play",
+            disabled: item.available === false,
+            onSelect: onPlay,
+          },
+        ] satisfies MenuAction[])),
+    ...(target
+      ? ([
+          {
+            label: titleTargetLabels[target.type],
+            icon: titleIcons[target.type],
+            onSelect: () => onOpen(target),
+          },
+        ] satisfies MenuAction[])
+      : []),
+    ...(titleOnly
       ? []
       : ([
           {
@@ -127,18 +149,28 @@ export function CatalogCard({
         <button
           className="catalog-card-play"
           aria-describedby={title}
-          aria-disabled={unavailable || undefined}
-          onClick={unavailable ? undefined : (onOpenSeries ?? onPlay)}
+          aria-disabled={inert || undefined}
+          aria-haspopup={target || inert ? undefined : "menu"}
+          data-unavailable={unavailable || undefined}
+          onClick={
+            target
+              ? () => onOpen(target)
+              : inert
+                ? undefined
+                : (event) => context.openFrom(event.currentTarget)
+          }
           {...context.triggerProps}
         >
           <span className="catalog-card-missing" aria-hidden="true">
             <Icon
               name={
-                item.kind === "music"
-                  ? "music"
-                  : ["series", "anime"].includes(item.kind)
-                    ? "series"
-                    : "movies"
+                isBookKind(item.kind)
+                  ? "book"
+                  : item.kind === "music"
+                    ? "music"
+                    : ["series", "anime"].includes(item.kind)
+                      ? "series"
+                      : "movies"
               }
             />
           </span>
@@ -146,18 +178,18 @@ export function CatalogCard({
             <ArtworkImage api={api} artwork={item.artwork} square={item.kind === "music"} />
           )}
           <span className="catalog-card-play-label">
-            <Icon name={onOpenSeries ? "series" : "play"} filled={!onOpenSeries} />
-            {onOpenSeries
-              ? "Episodes"
-              : item.available === false
-                ? "Not on disk"
-                : item.position && !watched
-                  ? "Resume"
-                  : "Play"}
+            {unavailable ? (
+              "Not on disk"
+            ) : (
+              <>
+                <Icon name={target ? titleIcons[target.type] : "ellipsis"} />
+                {target ? titleTargetLabels[target.type] : "Actions"}
+              </>
+            )}
           </span>
         </button>
         <MoreButton label={`More for ${displayTitle}`} onOpen={context.openFrom} />
-        {!onOpenSeries && (
+        {!titleOnly && (
           <div className="catalog-card-actions">
             <button
               className="catalog-card-favorite"
@@ -191,7 +223,7 @@ export function CatalogCard({
             )}
           </div>
         )}
-        {!onOpenSeries && Boolean(item.position) && (
+        {!titleOnly && Boolean(item.position) && (
           <progress
             aria-label={`${item.title} playback progress`}
             value={item.position ?? 0}

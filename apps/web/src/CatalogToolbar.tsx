@@ -1,20 +1,18 @@
-import type { Library } from "@foxytail/contracts";
+import type { Library, CatalogSection, CatalogSort } from "@foxytail/contracts";
+import { catalogSectionLabels, catalogSortLabels } from "@foxytail/features";
 import { Spinner } from "./Spinner";
 import { Icon } from "./Icon";
 import { FilterSelect, TitleFilters } from "./TitleFilters";
 
-export type CatalogView = "all" | "continue" | "favorites";
+export type CatalogView = "all" | "unwatched" | "continue" | "favorites";
 
-const kindLabels: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-  music: "Music",
-  adult: "Protected",
-};
+export function groupsTitles(view: CatalogView) {
+  return view === "all" || view === "unwatched";
+}
 
 const viewLabels = [
   ["all", "All items"],
+  ["unwatched", "Unwatched"],
   ["continue", "In progress"],
   ["favorites", "Favorites"],
 ] as const;
@@ -24,12 +22,14 @@ export function CatalogToolbar({
   query,
   library,
   view,
-  kind,
+  section,
+  sort,
   loading,
   onQuery,
   onLibrary,
   onView,
-  onKind,
+  onSection,
+  onSort,
   onRefresh,
   onClear,
 }: {
@@ -37,17 +37,20 @@ export function CatalogToolbar({
   query: string;
   library: string;
   view: CatalogView;
-  kind: string;
+  section: CatalogSection | "";
+  sort: CatalogSort;
   loading: boolean;
   onQuery: (query: string) => void;
   onLibrary: (library: string) => void;
   onView: (view: CatalogView) => void;
-  onKind: (kind: string) => void;
+  onSection: (section: CatalogSection | "") => void;
+  onSort: (sort: CatalogSort) => void;
   onRefresh: () => void;
   onClear: () => void;
 }) {
-  const kinds = Object.keys(kindLabels).filter(
-    (value) => value === kind || libraries.some((entry) => entry.kinds.includes(value)),
+  const adult = section === "adult" || libraries.some((entry) => entry.protected);
+  const sections = (Object.keys(catalogSectionLabels) as CatalogSection[]).filter(
+    (value) => value !== "adult" || adult,
   );
   return (
     <TitleFilters
@@ -57,7 +60,12 @@ export function CatalogToolbar({
       query={query}
       onQuery={onQuery}
       onSearch={onRefresh}
-      active={[kind, library, view !== "all"].filter(Boolean).length}
+      sort={{
+        value: sort,
+        options: catalogSortLabels,
+        onChange: (value) => onSort(value as CatalogSort),
+      }}
+      active={[section, library, view !== "all"].filter(Boolean).length}
       onClear={onClear}
       actions={
         <button
@@ -77,17 +85,15 @@ export function CatalogToolbar({
         options={viewLabels}
         onChange={(value) => onView(value as CatalogView)}
       />
-      {kinds.length > 1 && (
-        <FilterSelect
-          label="Type"
-          value={kind}
-          options={[
-            ["", "All types"],
-            ...kinds.map((value) => [value, kindLabels[value]!] as const),
-          ]}
-          onChange={onKind}
-        />
-      )}
+      <FilterSelect
+        label="Type"
+        value={section}
+        options={[
+          ["", "All types"],
+          ...sections.map((value) => [value, catalogSectionLabels[value]] as const),
+        ]}
+        onChange={(value) => onSection(value as CatalogSection | "")}
+      />
       {(libraries.length > 0 || library) && (
         <FilterSelect
           label="Library"

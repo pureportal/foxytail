@@ -172,7 +172,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         for query in ["_%\\", "replacement"] {
             assert_eq!(ids(&admin.page(&[("query",query.into())]).await),vec![scoped]);
         }
-        for parameter in [("offset","50"),("limit","0"),("limit","201"),("kind","unknown"),("query","\n")] {
+        for parameter in [("offset","50"),("limit","0"),("limit","201"),("section","unknown"),("sort","unknown"),("query","\n")] {
             assert_eq!(admin.get(&[(parameter.0,parameter.1.into())]).await.status(),400);
         }
         sqlx::query("UPDATE items SET metadata=jsonb_build_object('aliases',42) WHERE id=$1")

@@ -1,14 +1,58 @@
-import type { CatalogPage, Item, ArtworkRef } from "@foxytail/contracts";
+import type {
+  CatalogPage,
+  Item,
+  ArtworkRef,
+  CatalogSection,
+  CatalogSort,
+} from "@foxytail/contracts";
 import { withArtwork } from "./artwork.ts";
+import { isBookKind } from "./books.ts";
 import { catalog_items, type Api } from "@foxytail/sdk";
+
+export type TitleTarget = { type: "series" | "movie" | "release" | "book"; id: string };
+
+export const titleTargetLabels: Record<TitleTarget["type"], string> = {
+  series: "Episodes",
+  movie: "Details",
+  release: "Album",
+  book: "Details",
+};
+
+export function itemTitle(item: Item): TitleTarget | null {
+  if (item.series_id) return { type: "series", id: item.series_id };
+  if (item.movie_id) return { type: "movie", id: item.movie_id };
+  if (item.release_id) return { type: "release", id: item.release_id };
+  if (isBookKind(item.kind)) return { type: "book", id: item.id };
+  return null;
+}
+
+export const catalogSectionLabels: Record<CatalogSection, string> = {
+  movies: "Movies",
+  "movies/tv": "Movies · TV",
+  "movies/anime": "Movies · Anime",
+  series: "Series",
+  "series/tv": "Series · TV",
+  "series/anime": "Series · Anime",
+  books: "Books",
+  music: "Music",
+  adult: "Adult",
+};
+
+export const catalogSortLabels: Record<CatalogSort, string> = {
+  added: "Recently added",
+  title: "A–Z",
+  year: "Year: newest",
+};
 
 export type CatalogFilter = {
   query?: string;
   library_id?: string;
-  kind?: string;
+  section?: CatalogSection;
+  sort?: CatalogSort;
   favorites?: boolean;
   continue_watching?: boolean;
-  group_series?: boolean;
+  unwatched?: boolean;
+  group_titles?: boolean;
 };
 
 type State = {
@@ -71,7 +115,16 @@ export class Catalog {
   async refresh(filter: CatalogFilter = {}) {
     const generation = ++this.generation;
     const unchanged = (
-      ["query", "library_id", "kind", "favorites", "continue_watching", "group_series"] as const
+      [
+        "query",
+        "library_id",
+        "section",
+        "sort",
+        "favorites",
+        "continue_watching",
+        "unwatched",
+        "group_titles",
+      ] as const
     ).every((key) => this.filter[key] === filter[key]);
     this.filter = { ...filter };
     this.cursors.clear();

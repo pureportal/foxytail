@@ -11,6 +11,7 @@ import {
   openPlayerTracks,
   subtitleChoices,
   createAccount,
+  playFromLibrary,
   switchAccount,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
@@ -106,6 +107,29 @@ test.describe.serial("Real server workflows", () => {
     }).toPass({ timeout: 20000 });
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
   });
+  test("library cards open the title details instead of playing", async ({ page }) => {
+    await signIn(page);
+    const search = page.getByLabel("Search", { exact: true });
+    await search.fill("Synthetic Movie");
+    await expect(page.locator("article")).toHaveCount(1);
+    await page.locator("article").getByRole("button", { name: "Details", exact: true }).click();
+    await expect(page).toHaveURL(/\/movies\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Synthetic Movie", exact: true }),
+    ).toBeVisible();
+    await expect(videoPlayer(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await search.fill("Synthetic Track");
+    await expect(page.locator("article")).toHaveCount(1);
+    await page.locator("article").getByRole("button", { name: "Album", exact: true }).click();
+    await expect(
+      page
+        .getByRole("region", { name: "Music library", exact: true })
+        .getByRole("heading", { name: "Test Album", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("audio")).toHaveCount(0);
+  });
   test("search, favorites, watched state and actual playback", async ({ page }) => {
     await signIn(page);
     await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
@@ -119,7 +143,7 @@ test.describe.serial("Real server workflows", () => {
     await watched.check();
     await expect(watched).toBeEnabled();
     await expect(watched).toBeChecked();
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     await expect(videoPlayer(page)).toBeVisible();
     await expect(async () => {
       expect(
@@ -137,6 +161,15 @@ test.describe.serial("Real server workflows", () => {
     page,
   }) => {
     await signIn(page);
+    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    const tracks = await (
+      await page.request.get("/api/v1/items?section=music&query=Synthetic%20Track")
+    ).json();
+    const favorite = `/api/v1/items/${tracks.items[0].id}/favorite`;
+    expect((await page.request.put(favorite, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(
+      true,
+    );
+    await page.goto("/?view=favorites&q=Synthetic%20Track");
     await page.evaluate(() => {
       const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
       Object.assign(window, {
@@ -152,9 +185,8 @@ test.describe.serial("Real server workflows", () => {
         },
       });
     });
-    await page.getByLabel("Search", { exact: true }).fill("Synthetic Track");
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     await expect(page.locator("audio")).toBeAttached();
     await expect(async () => {
       expect(
@@ -179,6 +211,9 @@ test.describe.serial("Real server workflows", () => {
     ]);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(page.locator("audio")).toHaveCount(0);
+    expect((await page.request.delete(favorite, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(
+      true,
+    );
   });
   test("audio and subtitle changes preserve playback position and cancel replaced sessions", async ({
     page,
@@ -187,7 +222,7 @@ test.describe.serial("Real server workflows", () => {
     await signIn(page);
     await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const ready = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -254,7 +289,7 @@ test.describe.serial("Real server workflows", () => {
     await signIn(page);
     await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
     await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, page.locator("article"));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const subtitles = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -396,7 +431,7 @@ test.describe.serial("Real server workflows", () => {
     const privateItem = page
       .locator("article")
       .filter({ has: page.getByRole("heading", { name: "Private Fixture", exact: true }) });
-    await privateItem.getByRole("button", { name: "Play", exact: true }).click();
+    await playFromLibrary(page, privateItem);
     const privateDialog = videoPlayer(page);
     await expect(privateDialog).toBeVisible();
     await openPlayerTracks(privateDialog);

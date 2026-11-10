@@ -340,7 +340,7 @@ async function protocolDevice() {
   }
   if (!ordinary || !sensitive || series?.available_count !== 4)
     throw new Error("Protocol videos were not scanned");
-  const music = (await api("/api/v1/items?kind=music")).items.find(
+  const music = (await api("/api/v1/items?section=music")).items.find(
     (item) => item.title === "Synthetic Track",
   );
   if (!music) throw new Error("Protocol music was not scanned");

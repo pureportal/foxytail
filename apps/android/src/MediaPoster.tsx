@@ -61,7 +61,7 @@ export function MediaPoster({
   title: string;
   meta?: string;
   progress?: number;
-  open: () => void;
+  open?: () => void;
   disabled?: boolean;
   columns: number;
   shape?: "poster" | "square";
@@ -82,7 +82,7 @@ export function MediaPoster({
         accessibilityValue={accessibilityLabel ? { text: title } : undefined}
         accessibilityState={{ disabled }}
         disabled={disabled}
-        onPress={open}
+        onPress={open ?? (actions ? () => setMenu(actions()) : undefined)}
         onLongPress={actions ? () => setMenu(actions()) : undefined}
         accessibilityActions={actions ? [{ name: "longpress", label: "More actions" }] : undefined}
         onAccessibilityAction={(event) => {

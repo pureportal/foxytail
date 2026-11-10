@@ -130,7 +130,7 @@ test("library posters and protected access fit the desktop window", async ({ pag
   await expect(first).toBeInViewport({ ratio: 1 });
   await fitsViewport(page);
   await page.screenshot({ path: testInfo.outputPath("library-1280.png") });
-  await first.getByRole("button", { name: "Resume", exact: true }).focus();
+  await first.getByRole("button", { name: "Details", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(
     first.getByRole("button", { name: "More for The Long Journey Home", exact: true }),

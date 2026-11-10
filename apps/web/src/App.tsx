@@ -23,6 +23,8 @@ import type {
   Identity,
   Item,
   Library,
+  CatalogSection,
+  CatalogSort,
   PairingChallenge,
   CollectionChoice,
   MoviePlayback,
@@ -55,7 +57,7 @@ import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
-import { CatalogToolbar, type CatalogView } from "./CatalogToolbar";
+import { CatalogToolbar, groupsTitles, type CatalogView } from "./CatalogToolbar";
 import { bookSearch, readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
@@ -73,7 +75,12 @@ import { ScreenLoader } from "./ScreenLoader";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { useRememberedBrowsing } from "./useBrowsingPreferences";
-import { OfflineLibrary, offlineOwner, type OfflineEntry } from "@foxytail/features";
+import {
+  OfflineLibrary,
+  offlineOwner,
+  type OfflineEntry,
+  type TitleTarget,
+} from "@foxytail/features";
 import { capabilities } from "./playbackCapabilities";
 import { desktopOfflineStore } from "./offline/desktopStore";
 import { OfflineProvider } from "./offline/OfflineContext";
@@ -149,18 +156,20 @@ export function App() {
   const [query, setQuery] = useState(initialCatalog?.query ?? "");
   const [library, setLibrary] = useState(initialCatalog?.library ?? "");
   const [filter, setFilter] = useState<CatalogView>(initialCatalog?.view ?? "all");
-  const [kind, setKind] = useState<string>(initialCatalog?.kind ?? "");
+  const [section, setSection] = useState<CatalogSection | "">(initialCatalog?.section ?? "");
+  const [sort, setSort] = useState<CatalogSort>(initialCatalog?.sort ?? "added");
   const clearCatalogFilters = () => {
     setQuery("");
     setLibrary("");
     setFilter("all");
-    setKind("");
+    setSection("");
   };
   const catalogSearch = searchString({
     q: query.trim(),
     library,
     view: filter === "all" ? null : filter,
-    type: kind,
+    type: section,
+    sort: sort === "added" ? null : sort,
   });
   const [playing, setPlaying] = useState<Item | null>(null);
   const [playingFile, setPlayingFile] = useState<{ id: string; fingerprint: string } | null>(null);
@@ -199,17 +208,27 @@ export function App() {
     setQuery("");
     setLibrary("");
     setFilter("all");
-    setKind("");
+    setSection("");
+    setSort("added");
     setReleaseTarget(null);
     setPlayingFile(null);
   }, [catalog]);
-  const catalogQuery = useRef({ catalog, query, library, filter, kind, enabled: false });
+  const catalogQuery = useRef({
+    catalog,
+    query,
+    library,
+    filter,
+    section,
+    sort,
+    enabled: false,
+  });
   catalogQuery.current = {
     catalog,
     query,
     library,
     filter,
-    kind,
+    section,
+    sort,
     enabled: Boolean(identity && !activation && !hiding && !signingOut && !serverChooser),
   };
   useEffect(() => {
@@ -218,7 +237,8 @@ export function App() {
     setQuery((current) => (current.trim() === next.query ? current : next.query));
     setLibrary(next.library);
     setFilter(next.view);
-    setKind(next.kind);
+    setSection(next.section);
+    setSort(next.sort);
   }, [route]);
   useEffect(() => {
     if (screen === "Library" && route.search !== catalogSearch)
@@ -409,19 +429,23 @@ export function App() {
     setPlayerGeneration((value) => value + 1);
     setPlaying(item);
   }
-  async function openSaved(choice: CollectionChoice) {
-    const generation = scope.current;
-    if (choice.target.type === "item") {
-      const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(choice.target.id)}`);
-      if (generation === scope.current) playItem(item);
-    } else if (choice.target.type === "series") {
-      show("Series", choice.target.id);
-    } else if (choice.target.type === "movie") {
-      show("Movies", choice.target.id);
-    } else {
-      setReleaseTarget(choice.target.id);
+  function openTitle(target: TitleTarget) {
+    if (target.type === "series") show("Series", target.id);
+    else if (target.type === "movie") show("Movies", target.id);
+    else if (target.type === "book") show("Books", target.id);
+    else {
+      setReleaseTarget(target.id);
       show("Music");
     }
+  }
+  async function openSaved({ target }: CollectionChoice) {
+    if (target.type !== "item") {
+      openTitle(target);
+      return;
+    }
+    const generation = scope.current;
+    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
+    if (generation === scope.current) playItem(item);
   }
   async function playMovie(resolve: () => Promise<MoviePlayback | null>) {
     const generation = scope.current;
@@ -558,17 +582,18 @@ export function App() {
   }, [challenge, pairingState]);
   const refresh = useCallback(async () => {
     if (!catalogQuery.current.enabled || catalogQuery.current.catalog !== catalog) return;
-    const { query, library, filter } = catalogQuery.current;
+    const { query, library, filter, section, sort } = catalogQuery.current;
     const generation = scope.current;
-    const { kind } = catalogQuery.current;
     const [, libraries] = await Promise.all([
       catalog.refresh({
         query,
         library_id: library || undefined,
-        kind: kind || undefined,
+        section: section || undefined,
+        sort,
         favorites: filter === "favorites",
         continue_watching: filter === "continue",
-        group_series: filter === "all",
+        unwatched: filter === "unwatched",
+        group_titles: groupsTitles(filter),
       }),
       api.request<Library[]>("/api/v1/libraries"),
     ]);
@@ -599,7 +624,8 @@ export function App() {
     query,
     library,
     filter,
-    kind,
+    section,
+    sort,
   ]);
   async function signOut() {
     activeSession.current = null;
@@ -1167,16 +1193,18 @@ export function App() {
                           query={query}
                           library={library}
                           view={filter}
-                          kind={kind}
+                          section={section}
+                          sort={sort}
                           loading={catalogState.loading}
                           onQuery={setQuery}
                           onLibrary={setLibrary}
                           onView={setFilter}
-                          onKind={setKind}
+                          onSection={setSection}
+                          onSort={setSort}
                           onRefresh={() => void run(refresh)}
                           onClear={clearCatalogFilters}
                         />
-                        {!query && !library && !kind && filter === "all" && (
+                        {!query && !library && !section && filter === "all" && (
                           <ContinueWatching
                             api={api}
                             version={items}
@@ -1205,12 +1233,9 @@ export function App() {
                               api={api}
                               item={item}
                               admin={identity.admin}
+                              grouped={groupsTitles(filter)}
                               onPlay={() => playItem(item)}
-                              onOpenSeries={
-                                filter === "all" && item.series_id
-                                  ? () => show("Series", item.series_id!)
-                                  : undefined
-                              }
+                              onOpen={openTitle}
                               onEdit={() => setEditing(item)}
                               onChanged={refresh}
                               run={run}
@@ -1221,11 +1246,11 @@ export function App() {
                         {catalogReady && !catalogState.loading && items.length === 0 && (
                           <div className="empty-state">
                             <h2>
-                              {query || library || kind || filter !== "all"
+                              {query || library || section || filter !== "all"
                                 ? "No matching items"
                                 : "Your library is empty"}
                             </h2>
-                            {query || library || kind || filter !== "all" ? (
+                            {query || library || section || filter !== "all" ? (
                               <button onClick={clearCatalogFilters}>Clear filters</button>
                             ) : identity.admin ? (
                               <button

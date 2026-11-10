@@ -3385,6 +3385,17 @@ export interface components {
       items: components["schemas"]["Item"][];
       next_cursor?: string | null;
     };
+    CatalogSection:
+      | "movies"
+      | "movies/tv"
+      | "movies/anime"
+      | "series"
+      | "series/tv"
+      | "series/anime"
+      | "books"
+      | "music"
+      | "adult";
+    CatalogSort: "added" | "title" | "year";
     Category: {
       id: number;
       name: string;
@@ -3931,8 +3942,11 @@ export interface components {
       metadata: {
         [key: string]: unknown;
       };
+      movie_id?: string | null;
+      parent_title?: string | null;
       position?: number | null;
       protected: boolean;
+      release_id?: string | null;
       resolution?: number | null;
       revision?: number | null;
       series_id?: string | null;
@@ -8123,12 +8137,14 @@ export interface operations {
       query?: {
         query?: string;
         library_id?: string;
-        kind?: string;
+        section?: components["schemas"]["CatalogSection"];
+        sort?: components["schemas"]["CatalogSort"];
         cursor?: string;
         limit?: number;
         favorites?: boolean;
         continue_watching?: boolean;
-        group_series?: boolean;
+        unwatched?: boolean;
+        group_titles?: boolean;
       };
       header?: never;
       path?: never;
