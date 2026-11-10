@@ -1,5 +1,43 @@
-use foxytail_downloader::postprocess;
+use foxytail_downloader::{
+    config::{Config, NewsServer},
+    postprocess,
+};
 use std::path::{Path, PathBuf};
+
+fn config(tool: &str, max_unpacked_bytes: u64) -> Config {
+    Config {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        data_directory: std::env::temp_dir(),
+        api_key: "a".repeat(32),
+        submission_key: "b".repeat(32),
+        server: NewsServer {
+            host: "127.0.0.1".into(),
+            port: 119,
+            username: "fixture".into(),
+            password: "test-password".into(),
+            connections: 1,
+            tls: false,
+        },
+        indexer_hosts: Vec::new(),
+        max_file_bytes: 1_000_000,
+        max_unpacked_bytes,
+        archive_tool: tool.into(),
+        par2_tool: "par2".into(),
+        vpn_health: None,
+    }
+}
+
+async fn archive(tool: &str, directory: &Path, archive: &Path, files: &[&str]) {
+    let mut command = tokio::process::Command::new(tool);
+    command
+        .current_dir(directory)
+        .args(["a", "-mx=0", "-y"])
+        .arg(archive)
+        .args(files);
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    assert!(command.output().await.unwrap().status.success());
+}
 
 #[tokio::test]
 #[ignore = "Uses FOXYTAIL_TEST_PAR2 to create and repair a real parity set"]
@@ -171,4 +209,50 @@ async fn extracts_real_archives_and_rejects_bad_passwords() {
             .unwrap(),
         content
     );
+}
+
+#[tokio::test]
+#[ignore = "Uses FOXYTAIL_TEST_7ZIP to unpack a real archive nested inside a release archive"]
+async fn unpacks_archives_nested_inside_release_archives() {
+    let tool = std::env::var("FOXYTAIL_TEST_7ZIP").expect("Set FOXYTAIL_TEST_7ZIP");
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source");
+    tokio::fs::create_dir_all(&source).await.unwrap();
+    let book: Vec<u8> = (0..60_000).map(|index| (index % 251) as u8).collect();
+    tokio::fs::write(source.join("Book.epub"), &book)
+        .await
+        .unwrap();
+    tokio::fs::write(source.join("file_id.diz"), b"release")
+        .await
+        .unwrap();
+    archive(&tool, &source, &source.join("inner.7z"), &["Book.epub"]).await;
+    for job in ["complete", "over-limit"] {
+        let job = directory.path().join(job);
+        tokio::fs::create_dir_all(&job).await.unwrap();
+        archive(
+            &tool,
+            &source,
+            &job.join("release.zip"),
+            &["inner.7z", "file_id.diz"],
+        )
+        .await;
+    }
+    let complete = directory.path().join("complete");
+    postprocess::process(&complete, &config(&tool, 1_000_000), None)
+        .await
+        .unwrap();
+    assert!(complete.join("unpacked/.ready").is_file());
+    assert!(complete.join("unpacked/0/inner.7z").is_file());
+    assert_eq!(
+        tokio::fs::read(complete.join("unpacked/1/Book.epub"))
+            .await
+            .unwrap(),
+        book
+    );
+    let over_limit = directory.path().join("over-limit");
+    let error = postprocess::process(&over_limit, &config(&tool, 100_000), None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "Archive exceeds extraction limit");
+    assert!(!over_limit.join("unpacked").exists());
 }
