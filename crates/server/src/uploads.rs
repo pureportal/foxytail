@@ -166,7 +166,7 @@ pub async fn create(
     Json(input): Json<UploadInput>,
 ) -> ApiResult<Json<Upload>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
+    identity.require_settings()?;
     let name = input.name.trim().to_owned();
     if !valid_name(&name) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "unsupported_upload"));

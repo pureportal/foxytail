@@ -59,7 +59,7 @@ test("uploads resend lost parts, follow the server offset and report the import"
   try {
     const queue = new UploadQueue(api, null);
     const imported = new Promise<UploadEntry>((resolve) => queue.onImported(resolve));
-    await queue.add([content], { type: "series", series_id: "series" }, "Show");
+    await queue.add(content, { type: "series", series_id: "series" }, "Show");
     const entry = await imported;
     assert.equal(entry.state, "imported");
     assert.equal(entry.itemId, "item");

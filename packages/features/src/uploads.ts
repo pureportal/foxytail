@@ -159,15 +159,13 @@ export class UploadQueue {
     this.watch();
   }
 
-  async add(files: File[], target: UploadTarget, title: string) {
-    for (const file of files) {
-      const upload = await uploads_create(this.api, { name: file.name, size: file.size, target });
-      this.files.set(upload.id, file);
-      this.titles.set(upload.id, title);
-      this.entries = [this.entry(upload, title, true), ...this.entries];
-      this.remember();
-      this.publish();
-    }
+  async add(file: File, target: UploadTarget, title: string) {
+    const upload = await uploads_create(this.api, { name: file.name, size: file.size, target });
+    this.files.set(upload.id, file);
+    this.titles.set(upload.id, title);
+    this.entries = [this.entry(upload, title, true), ...this.entries];
+    this.remember();
+    this.publish();
     void this.pump();
   }
 

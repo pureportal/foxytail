@@ -78,7 +78,13 @@ export function Settings({
     );
     return () => window.clearTimeout(timer);
   }, [api, run, onIdentity, identity.settings_until, identity.server_time]);
-  if (!approved) return <SettingsApproval api={api} identity={identity} onIdentity={onIdentity} />;
+  if (!approved)
+    return (
+      <section className="settings-approval-page">
+        <h1>Settings</h1>
+        <SettingsApproval api={api} identity={identity} onIdentity={onIdentity} />
+      </section>
+    );
   return (
     <AdvancedSettingsProvider value={advanced}>
       <div className="settings-workspace">

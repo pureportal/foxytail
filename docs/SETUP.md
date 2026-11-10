@@ -118,7 +118,7 @@ Older libraries made of separate folders keep working. To move them into the new
 
 ## Uploads
 
-Administrators can add their own files in the browser or the Windows app:
+Administrators can add their own files in the browser or the Windows app. Starting an upload needs the same PIN or password confirmation as Settings; Foxytail asks for it when files are dropped or chosen and settings are locked. Uploads already running finish after settings lock again.
 
 - **Upload** in the top bar: pick Movies, Series, Anime, or (when unlocked) Adult or Hentai, search for the title, then drop or choose files.
 - On a movie or series page: drop files anywhere on the page to add them to that title. A movie upload becomes another version. Series files need `S01E02` in the name; otherwise Foxytail asks for the episode.

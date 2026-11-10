@@ -884,7 +884,11 @@ export function App() {
     : null;
   return (
     <OfflineProvider value={offlineValue}>
-      <UploadsProvider api={api} enabled={Boolean(browsing && identity?.admin)}>
+      <UploadsProvider
+        api={api}
+        enabled={Boolean(browsing && identity?.admin)}
+        onIdentity={setIdentity}
+      >
         <div className={browsing ? "app app-connected" : "app"}>
           <AppChrome
             screen={screen}

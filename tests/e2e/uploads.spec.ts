@@ -61,6 +61,15 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect(card.getByText("Movies › Anime", { exact: true })).toBeVisible();
     await expect(card.getByText("Books", { exact: true })).toBeVisible();
 
+    await database.query(`UPDATE "${schema}".sessions SET settings_until=NULL WHERE id=$1`, [
+      identity.session_id,
+    ]);
+    const locked = await page.request.post("/api/v1/uploads", {
+      headers,
+      data: { name: "Locked.mp4", size: 1, target: { type: "movie", movie_id: movieId } },
+    });
+    expect(locked.status()).toBe(403);
+    expect((await locked.json()).error).toBe("approval_required");
     await page.goto(`/movies/${movieId}`);
     await expect(page.getByRole("heading", { name: "Upload Target", level: 1 })).toBeVisible();
     const bytes = (await readFile(path.join(data, "movies", "Synthetic Movie.mp4"))).toString(
@@ -81,6 +90,11 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await page.dispatchEvent("body", "drop", { dataTransfer: transfer });
     await expect(page.getByText("Add to Upload Target", { exact: true })).toBeHidden();
     const tray = page.getByRole("complementary", { name: "Uploads", exact: true });
+    const approval = page.getByRole("dialog", { name: "Upload", exact: true });
+    await approval.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await expect(tray).toHaveCount(0);
+    await approval.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(approval).toHaveCount(0);
     await expect(tray.getByText("Upload.Target.2024.WEB-DL.mp4", { exact: true })).toBeVisible();
     await expect(tray.getByRole("status")).toHaveText("Added", { timeout: 90000 });
     const versions = await database.query(

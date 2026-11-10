@@ -127,7 +127,6 @@ function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
       onDragLeave={() => setOver(false)}
       onDrop={(event) => {
         event.preventDefault();
-        event.stopPropagation();
         setOver(false);
         const files = Array.from(event.dataTransfer.files);
         if (files.length) onFiles(files);
@@ -154,7 +153,7 @@ function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
 }
 
 function UploadFlow({ api, identity, close }: { api: Api; identity: Identity; close: () => void }) {
-  const queue = useUploads();
+  const uploads = useUploads();
   const [chosen, setChosen] = useState<{ kind: Kind; item: DiscoverItem } | null>(null);
   if (!chosen)
     return (
@@ -175,11 +174,12 @@ function UploadFlow({ api, identity, close }: { api: Api; identity: Identity; cl
       </div>
       <FileDrop
         onFiles={(files) => {
-          if (!queue) return;
-          void queue
-            .add(files, uploadTarget(chosen.kind, chosen.item), title)
-            .then(close)
-            .catch((error) => notify(message(error)));
+          if (!uploads) return;
+          void uploads
+            .upload(files, uploadTarget(chosen.kind, chosen.item), title)
+            .then((added) => {
+              if (added) close();
+            });
         }}
       />
     </div>
