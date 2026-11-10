@@ -49,6 +49,10 @@ export const bookCategoryLabels: Record<BookCategory, string> = {
   manga: "Manga",
 };
 
+export function isBookKind(kind: string): kind is BookCategory {
+  return Object.hasOwn(bookCategoryLabels, kind);
+}
+
 export const bookSortLabels: Record<BookSort, string> = {
   title: "A–Z",
   author: "Author",

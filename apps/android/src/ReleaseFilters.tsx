@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { releaseFormats, type ReleasePolicyDraft } from "@foxytail/features";
+import { releaseFormatsFor, type ReleasePolicyDraft } from "@foxytail/features";
 import { Choice } from "./Choice";
 import { Field, useStyles } from "./controls";
 
@@ -7,23 +7,28 @@ export function ReleaseFilters({
   value,
   change,
   disabled,
+  kind,
 }: {
   value: ReleasePolicyDraft;
   change: (value: ReleasePolicyDraft) => void;
   disabled: boolean;
+  kind: string;
 }) {
   const styles = useStyles();
+  const formats = releaseFormatsFor(kind);
   return (
     <View style={styles.form}>
-      <Choice
-        label="Format"
-        value={value.format}
-        options={releaseFormats}
-        disabled={disabled}
-        change={(format) =>
-          change({ ...value, format: releaseFormats.find((item) => item.id === format)!.id })
-        }
-      />
+      {formats.length > 0 && (
+        <Choice
+          label="Format"
+          value={value.format}
+          options={formats}
+          disabled={disabled}
+          change={(format) =>
+            change({ ...value, format: formats.find((item) => item.id === format)!.id })
+          }
+        />
+      )}
       <View style={styles.row}>
         {(
           [

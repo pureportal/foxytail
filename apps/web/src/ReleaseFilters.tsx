@@ -1,4 +1,9 @@
-import { qualityTierLabels, releaseFormats, type ReleasePolicyDraft } from "@foxytail/features";
+import {
+  isVideoKind,
+  qualityTierLabels,
+  releaseFormatsFor,
+  type ReleasePolicyDraft,
+} from "@foxytail/features";
 export function ReleaseFilters({
   value,
   change,
@@ -10,68 +15,63 @@ export function ReleaseFilters({
   disabled: boolean;
   kind: string;
 }) {
+  const formats = releaseFormatsFor(kind);
   return (
     <>
-      {kind !== "music" && (
+      {isVideoKind(kind) && (
+        <>
+          <label>
+            Quality
+            <select
+              value={value.tier}
+              disabled={disabled}
+              onChange={(event) =>
+                change({ ...value, tier: event.target.value as ReleasePolicyDraft["tier"] })
+              }
+            >
+              {Object.entries(qualityTierLabels).map(([tier, label]) => (
+                <option key={tier} value={tier}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Target resolution
+            <select
+              value={value.targetResolution}
+              disabled={disabled}
+              onChange={(event) => change({ ...value, targetResolution: event.target.value })}
+            >
+              <option value="">Any</option>
+              <option value="2160">4K</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+            </select>
+          </label>
+        </>
+      )}
+      {formats.length > 0 && (
         <label>
-          Quality
+          Format
           <select
-            value={value.tier}
+            value={value.format}
             disabled={disabled}
             onChange={(event) =>
-              change({ ...value, tier: event.target.value as ReleasePolicyDraft["tier"] })
+              change({
+                ...value,
+                format: formats.find((format) => format.id === event.target.value)!.id,
+              })
             }
           >
-            {Object.entries(qualityTierLabels).map(([tier, label]) => (
-              <option key={tier} value={tier}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {kind !== "music" && (
-        <label>
-          Target resolution
-          <select
-            value={value.targetResolution}
-            disabled={disabled}
-            onChange={(event) => change({ ...value, targetResolution: event.target.value })}
-          >
-            <option value="">Any</option>
-            <option value="2160">4K</option>
-            <option value="1080">1080p</option>
-            <option value="720">720p</option>
-          </select>
-        </label>
-      )}
-      <label>
-        Format
-        <select
-          value={value.format}
-          disabled={disabled}
-          onChange={(event) =>
-            change({
-              ...value,
-              format: releaseFormats.find((format) => format.id === event.target.value)!.id,
-            })
-          }
-        >
-          {releaseFormats
-            .filter(
-              (format) =>
-                format.id === "any" ||
-                (kind === "music"
-                  ? format.id === "flac" || format.id === "mp3"
-                  : format.id.startsWith("video")),
-            )
-            .map((format) => (
+            {formats.map((format) => (
               <option key={format.id} value={format.id}>
                 {format.label}
               </option>
             ))}
-        </select>
-      </label>
+          </select>
+        </label>
+      )}
       <details>
         <summary>Preferences</summary>
         {(

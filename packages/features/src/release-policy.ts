@@ -1,6 +1,7 @@
 import type { QualityTier, ReleaseFormat, ReleasePolicy } from "@foxytail/contracts";
+import { isBookKind } from "./books.ts";
 
-export const releaseFormats: { id: ReleaseFormat; label: string }[] = [
+const releaseFormats: { id: ReleaseFormat; label: string }[] = [
   { id: "any", label: "Any" },
   { id: "flac", label: "FLAC" },
   { id: "mp3", label: "MP3" },
@@ -8,6 +9,21 @@ export const releaseFormats: { id: ReleaseFormat; label: string }[] = [
   { id: "video1080p", label: "1080p" },
   { id: "video2160p", label: "2160p" },
 ];
+
+export function isVideoKind(kind: string) {
+  return kind !== "music" && !isBookKind(kind);
+}
+
+export function releaseFormatsFor(kind: string) {
+  if (isBookKind(kind)) return [];
+  return releaseFormats.filter(
+    (format) =>
+      format.id === "any" ||
+      (kind === "music"
+        ? format.id === "flac" || format.id === "mp3"
+        : format.id.startsWith("video")),
+  );
+}
 
 export const releaseReasons: Record<string, string> = {
   provider_identity_matched: "Provider identity +200",

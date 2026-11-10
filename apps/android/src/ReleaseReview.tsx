@@ -191,6 +191,7 @@ export function ReleaseReview({
                 }}
               />
               <ReleaseFilters
+                kind={request.kind}
                 value={policy}
                 change={(policy) => schedule.edit({ policy })}
                 disabled={busy}

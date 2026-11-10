@@ -12,6 +12,7 @@ import {
   readingPercent,
   volumeLabel,
 } from "../packages/features/src/books.ts";
+import { isVideoKind, releaseFormatsFor } from "../packages/features/src/release-policy.ts";
 import { bookFilters, bookSearch, readerFile } from "../apps/web/src/routes.ts";
 
 function api(request: (path: string, method?: string, body?: unknown) => Promise<unknown>): Api {
@@ -116,4 +117,21 @@ test("series view loads series and marking a book read updates every visible cop
   await model.markFinished(state.selected!.book, false);
   assert.equal(model.getSnapshot().books[0]!.progress, null);
   assert(calls.includes("DELETE /api/v1/books/one/progress"));
+});
+
+test("book release searches offer no video or audio filters", () => {
+  for (const kind of ["book", "children", "comic", "manga"]) {
+    assert.equal(isVideoKind(kind), false);
+    assert.deepEqual(releaseFormatsFor(kind), []);
+  }
+  assert.equal(isVideoKind("music"), false);
+  assert.deepEqual(
+    releaseFormatsFor("music").map((format) => format.id),
+    ["any", "flac", "mp3"],
+  );
+  assert.equal(isVideoKind("anime"), true);
+  assert.deepEqual(
+    releaseFormatsFor("movie").map((format) => format.id),
+    ["any", "video720p", "video1080p", "video2160p"],
+  );
 });

@@ -45,7 +45,8 @@ export {
   type RequestGroup,
 } from "./acquisition-status.ts";
 export {
-  releaseFormats,
+  isVideoKind,
+  releaseFormatsFor,
   releaseReasons,
   releasePolicy,
   releasePolicyDraft,

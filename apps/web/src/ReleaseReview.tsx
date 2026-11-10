@@ -1,4 +1,4 @@
-import { isDownloader } from "@foxytail/features";
+import { isDownloader, isVideoKind } from "@foxytail/features";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ReleaseCandidates } from "./ReleaseCandidates";
 import {
@@ -159,7 +159,7 @@ export function ReleaseReview({
             ))}
           </select>
         </label>
-        {request.kind !== "music" && (
+        {isVideoKind(request.kind) && (
           <label>
             Decision profile
             <select
