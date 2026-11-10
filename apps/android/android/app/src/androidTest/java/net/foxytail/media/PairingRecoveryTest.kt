@@ -117,8 +117,6 @@ class PairingRecoveryTest {
         try {
             val previous = JSONObject(File(context.filesDir, "pairing-write-recovered.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Server URL" }
-            acquisitionControl("Connect to ${argument("serverUrl")}")
             onElement(30000) { contentDescription == "Switch server" }
             record("pairing-write-reopened.json")
             val current = JSONObject(File(context.filesDir, "pairing-write-reopened.json").readText())

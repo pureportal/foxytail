@@ -307,3 +307,40 @@ test("cancelling after a failed credential write revokes the already issued sess
     await connection.close();
   }
 });
+
+test("desktop reconnects to the last server on launch until signing out", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const host = await actor(page);
+  const connection = await renderer(browser, playwright, baseURL!, async () => {});
+  const client = connection.client;
+  const navigation = client.getByRole("navigation", { name: "Main", exact: true });
+  const chooser = client.getByRole("heading", { name: "Connect to server", exact: true });
+  try {
+    const approved = await page.request.post("/api/v1/auth/device/approve", {
+      headers: { "X-CSRF-Token": host.csrf },
+      data: { user_code: connection.challenge().user_code, administration: false },
+    });
+    expect(approved.ok()).toBeTruthy();
+    await expect(navigation).toBeVisible();
+    await client.reload();
+    await expect(navigation).toBeVisible();
+    await expect(chooser).toHaveCount(0);
+    expect(connection.polls()).toBe(1);
+    await client.getByRole("button", { name: "Search titles and pages", exact: true }).click();
+    await client.getByRole("option", { name: "Sign out", exact: true }).click();
+    await expect(chooser).toBeVisible();
+    expect(connection.stored()).toBeNull();
+    await client.reload();
+    await expect(chooser).toBeVisible();
+    await expect(client.getByRole("list", { name: "Saved servers" })).toContainText(
+      connection.origin,
+    );
+    await expect(navigation).toHaveCount(0);
+  } finally {
+    await connection.close();
+  }
+});

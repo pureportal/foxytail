@@ -127,6 +127,8 @@ class ServerConnectionsTest {
         val credential = requireNotNull(storedCredential(context, primaryId, primary))
         try {
             launch()
+            onElement(30000) { contentDescription == "Switch server" }
+            acquisitionControl("Switch server")
             onElement(30000) { contentDescription == "Server URL" }
             barrier("servers-offline-ready", "servers-offline-active")
             acquisitionControl("Connect to $primary")
@@ -181,6 +183,8 @@ class ServerConnectionsTest {
         val retained = requireNotNull(storedCredential(context, secondaryId, secondary))
         try {
             launch()
+            onElement(30000) { contentDescription == "Switch server" }
+            acquisitionControl("Switch server")
             onElement(30000) { contentDescription == "Server URL" }
             acquisitionControl("Forget server $primary")
             confirm("Cancel")

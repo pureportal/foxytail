@@ -13,7 +13,8 @@ for (const desktop of [false, true]) {
     const nativeCalls: string[] = [];
     const requests: string[] = [];
     await page.exposeFunction("testNativeInvoke", async (command: string) => {
-      if (!command.startsWith("plugin:window|")) nativeCalls.push(command);
+      if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+        nativeCalls.push(command);
       return null;
     });
     await page.addInitScript(
@@ -115,7 +116,7 @@ for (const desktop of [false, true]) {
     await expect(
       page.getByRole("button", { name: "Living room 🦊 https://offline.example", exact: true }),
     ).toBeVisible();
-    expect(nativeCalls).toEqual([]);
+    expect(nativeCalls).toEqual(desktop ? ["read_credential", "read_credential"] : []);
     expect(requests).toEqual([]);
   });
 }

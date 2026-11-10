@@ -101,8 +101,6 @@ class DeviceRefreshTest {
         try {
             val previous = JSONObject(File(context.filesDir, "refresh-background.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Server URL" }
-            acquisitionControl("Connect to $origin")
             onElement(30000) { contentDescription == "Switch server" }
             val current = record("refresh-restarted.json")
             assertEquals(previous.getString("sessionId"), current.getString("sessionId"))
@@ -117,8 +115,6 @@ class DeviceRefreshTest {
     @Test fun aReplayedRefreshRequiresNewConsentAndClearsTheStoredCredential() = uiAutomator {
         try {
             launch()
-            onElement(30000) { contentDescription == "Server URL" }
-            acquisitionControl("Connect to $origin")
             onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }
             assertNull(storedCredential(context, serverId, origin))
             File(context.filesDir, "refresh-revoked.json").writeText(JSONObject().put("credentialAbsent", true).toString())

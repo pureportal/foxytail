@@ -124,15 +124,15 @@ test("a full desktop address list retains its entries and offers a recovery acti
     "Forget a saved address before adding another server.",
   );
   await expect(saved.getByRole("listitem")).toHaveCount(64);
-  expect(calls).toEqual([]);
+  expect(calls).toEqual(["read_credential"]);
   await page
     .getByRole("button", { name: "Forget Server 0 at https://server-0.example", exact: true })
     .click();
   await expect(saved.getByRole("listitem")).toHaveCount(63);
-  expect(calls).toEqual(["forget_credential"]);
+  expect(calls).toEqual(["read_credential", "forget_credential"]);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
-  expect(calls).toEqual(["forget_credential", "read_credential"]);
+  expect(calls).toEqual(["read_credential", "forget_credential", "read_credential"]);
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("foxytail.servers")!).length),
   ).toBe(64);

@@ -83,7 +83,7 @@ async function stop() {
   if (output) await new Promise((resolve) => output.end(resolve));
   output = null;
 }
-async function launch(phase, discover = false) {
+async function launch(phase, heading) {
   if (debuggingPort === undefined) {
     const listener = net.createServer();
     listener.listen(0, "127.0.0.1");
@@ -128,26 +128,28 @@ async function launch(phase, discover = false) {
   const context = browser.contexts()[0];
   await expect.poll(() => context.pages().length).toBe(1);
   page = context.pages()[0];
-  await expect(page.getByRole("heading", { name: "Connect to server", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible({
+    timeout: 15000,
+  });
   assert.equal(new URL(page.url()).hostname, "tauri.localhost");
   const cdp = await context.newCDPSession(page);
   const { targetInfo } = await cdp.send("Target.getTargetInfo");
   assert.notEqual(targetInfo.targetId, previousTarget);
   previousTarget = targetInfo.targetId;
   await cdp.detach();
-  if (discover) {
-    await page.getByRole("button", { name: "Find servers", exact: true }).click();
-    const discovered = page.getByRole("list", { name: "Discovered servers" });
-    await expect(discovered).toBeVisible({ timeout: 20000 });
-    await discovered.getByRole("button").filter({ hasText: origin.origin }).click();
-    await expect(page.getByLabel("Server address", { exact: true })).toHaveValue(origin.origin);
-    assert.equal(enrollmentRequests, 0);
-    assert.equal(await page.evaluate(() => localStorage.getItem("foxytail.servers")), null);
-    await page.screenshot({ path: path.join(directory, "discovery.png") });
-    results.push(
-      "real multicast discovery fills the address without starting enrollment or saving it",
-    );
-  } else await page.getByLabel("Server address", { exact: true }).fill(origin.origin);
+}
+async function connectDiscoveredServer() {
+  await page.getByRole("button", { name: "Find servers", exact: true }).click();
+  const discovered = page.getByRole("list", { name: "Discovered servers" });
+  await expect(discovered).toBeVisible({ timeout: 20000 });
+  await discovered.getByRole("button").filter({ hasText: origin.origin }).click();
+  await expect(page.getByLabel("Server address", { exact: true })).toHaveValue(origin.origin);
+  assert.equal(enrollmentRequests, 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem("foxytail.servers")), null);
+  await page.screenshot({ path: path.join(directory, "discovery.png") });
+  results.push(
+    "real multicast discovery fills the address without starting enrollment or saving it",
+  );
   await page.getByRole("button", { name: "Connect", exact: true }).click();
 }
 async function verify(credential) {
@@ -177,7 +179,8 @@ async function verify(credential) {
 try {
   serverId = (await api("/.well-known/media-platform")).server_id;
   announcer = await startAnnouncer(origin.origin, directory);
-  await launch("enrollment", true);
+  await launch("enrollment", "Connect to server");
+  await connectDiscoveredServer();
   let pending;
   await expect
     .poll(async () => {
@@ -195,7 +198,7 @@ try {
     user_code: pending.user_code,
     administration: false,
   });
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({
     timeout: 15000,
   });
   const original = await readCredential();
@@ -222,10 +225,7 @@ try {
     `UPDATE ${schema}.sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`,
     [original.session_id],
   );
-  await launch("restoration");
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible({
-    timeout: 15000,
-  });
+  await launch("restoration", "Home");
   const restored = await readCredential();
   assert.equal(restored.session_id, original.session_id);
   assert(restored.access_token !== current.access_token);
@@ -239,7 +239,9 @@ try {
     ).rows[0].count,
     1,
   );
-  results.push("process restart renews the saved session without another enrollment");
+  results.push(
+    "process restart reconnects to the last server and renews its session without another enrollment",
+  );
   await assert.rejects(
     api("/api/v1/auth/device/refresh", "POST", {
       server_id: serverId,

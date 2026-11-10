@@ -24,6 +24,14 @@ interface Props {
   onOffline?: () => void;
 }
 
+export function connectionFailure(error: unknown) {
+  return error instanceof TypeError
+    ? "Could not reach the server. Check the address and that the server is running."
+    : error instanceof SyntaxError
+      ? "This address did not return a Foxytail server. Check the address."
+      : message(error);
+}
+
 export function ServerChooser({
   defaultOrigin,
   allowLocalHttp,
@@ -99,13 +107,7 @@ export function ServerChooser({
         hint?.origin === connection.origin ? hint.serverId : undefined,
       );
     } catch (error) {
-      setError(
-        error instanceof TypeError
-          ? "Could not reach the server. Check the address and that the server is running."
-          : error instanceof SyntaxError
-            ? "This address did not return a Foxytail server. Check the address."
-            : message(error),
-      );
+      setError(connectionFailure(error));
     } finally {
       inFlight.current = false;
       setPending(null);

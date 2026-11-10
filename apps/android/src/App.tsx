@@ -4,7 +4,15 @@ import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
-import { Alert, AppState, BackHandler, Platform, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  BackHandler,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Api,
@@ -244,6 +252,18 @@ export function App() {
       serverRead.current++;
     };
   }, [reloadServers, run]);
+  const [resuming, setResuming] = useState(true);
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !serversLoaded) return;
+    resumed.current = true;
+    const last = serverStoreFailed ? undefined : servers.at(-1);
+    void run(async () => {
+      if (!last) return;
+      const stored = storedAccounts(await Media.listCredentials(last.server_id, last.origin));
+      if (stored.length) await connect(last.origin, last.server_id);
+    }).finally(() => setResuming(false));
+  }, [servers, serversLoaded, serverStoreFailed, run]);
   const video = useVideoPlayback(api, identity, playbackError);
   useEffect(() => {
     if (!api) return;
@@ -994,6 +1014,12 @@ export function App() {
       ? pickedNzb
       : null;
   const pendingNzbUnlock = !!(scopedNzb?.requiresUnlock && !identity?.unlocked);
+  if (resuming)
+    return (
+      <SafeAreaView style={[styles.container, { justifyContent: "center" }]}>
+        <ActivityIndicator size="large" accessibilityLabel="Connecting" />
+      </SafeAreaView>
+    );
   if (updatingSession)
     return (
       <SafeAreaView style={styles.container}>

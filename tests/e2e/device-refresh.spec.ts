@@ -136,8 +136,6 @@ test("desktop recovers a lost refresh reply and restores the rotated credential 
     ])
       expect(addresses).not.toContain(secret);
     await connection.client.reload();
-    await connection.client.getByLabel("Server address", { exact: true }).fill(connection.origin);
-    await connection.client.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(
       connection.client.getByRole("heading", { name: "Home", exact: true }),
     ).toBeVisible();

@@ -60,8 +60,6 @@ class DeviceInvitationTest {
         try {
             val previous = JSONObject(File(context.filesDir, "invitation-stored.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Server URL" }
-            acquisitionControl("Connect to ${argument("serverUrl")}")
             onElement(30000) { contentDescription == "Switch server" }
             val current = fingerprint()
             assertEquals(previous.getString("credentialSha256"), current)

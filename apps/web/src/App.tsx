@@ -45,7 +45,7 @@ import {
   type VideoQueueStart,
 } from "@foxytail/features";
 import { MetadataEditor } from "./MetadataEditor";
-import { ServerChooser } from "./ServerChooser";
+import { connectionFailure, ServerChooser } from "./ServerChooser";
 import { SignIn } from "./SignIn";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
@@ -452,8 +452,7 @@ export function App() {
   }
   useEffect(() => {
     if (isWindows()) {
-      setServerChooser(true);
-      setLoading(false);
+      void reconnectLastServer().finally(() => setLoading(false));
       return;
     }
     void api
@@ -683,6 +682,24 @@ export function App() {
       setChallenge(pairing);
     }
     setServerChooser(false);
+  }
+  async function reconnectLastServer() {
+    const last = savedAddresses.damaged ? undefined : servers.at(-1);
+    try {
+      if (
+        last &&
+        (await invoke<string | null>("read_credential", {
+          serverId: last.server_id,
+          origin: last.origin,
+        }))
+      ) {
+        await connectServer(last.origin);
+        return;
+      }
+    } catch (error) {
+      setError(connectionFailure(error));
+    }
+    setServerChooser(true);
   }
   async function forgetServer(server: SavedServer) {
     if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;

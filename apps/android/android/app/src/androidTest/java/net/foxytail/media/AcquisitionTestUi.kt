@@ -38,7 +38,8 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
     val context = instrumentation.targetContext
     val device = UiDevice.getInstance(instrumentation)
     device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-    if (onElementOrNull(1000) { isVisibleToUser && contentDescription == "Switch server" } == null) {
+    val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Switch server" || contentDescription == "Server URL") }
+    if (screen.contentDescription == "Server URL") {
         val address = onElement(30000) { contentDescription == "Server URL" }
         check(address.visibleBounds.height() >= 32) { "Server URL input is clipped" }
         if (keepKeyboard) activateNativeControl(address)
