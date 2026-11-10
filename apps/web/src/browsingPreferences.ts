@@ -1,17 +1,9 @@
 import type { Identity } from "@foxytail/contracts";
-import {
-  movieFilters,
-  movieSearch,
-  readCatalogSearch,
-  searchString,
-  seriesFilters,
-  seriesSearch,
-  type Screen,
-} from "./routes.ts";
+import { movieFilters, movieSearch, seriesFilters, seriesSearch, type Screen } from "./routes.ts";
 
 type StorageAccess = Pick<Storage, "getItem" | "setItem">;
 type ProfileScope = Pick<Identity, "account_id" | "profile_id">;
-export const rememberedScreens = ["Library", "Movies", "Series"] as const;
+export const rememberedScreens = ["Movies", "Series"] as const;
 
 export function browsingScope(origin: string, identity: ProfileScope | null) {
   return identity
@@ -59,14 +51,5 @@ export function saveBrowsingPreference(
 export function rememberedSearch(screen: Screen, search: string): string | null {
   if (screen === "Movies") return movieSearch("", { ...movieFilters(search), related: null });
   if (screen === "Series") return seriesSearch("", { ...seriesFilters(search), related: null });
-  if (screen === "Library") {
-    const { library, view, section, sort } = readCatalogSearch(search);
-    return searchString({
-      library,
-      view: view === "all" ? null : view,
-      type: section,
-      sort: sort === "added" ? null : sort,
-    });
-  }
   return null;
 }

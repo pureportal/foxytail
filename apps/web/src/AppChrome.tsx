@@ -1,28 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Brand } from "./Brand";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import "./app-chrome.css";
+import {
+  navigationGroups,
+  settingsDestination,
+  tabBarScreens,
+  type Destination,
+} from "./navigation";
 import { Modal } from "./Modal";
 import { Appearance } from "./theme/Appearance";
+import { useMediaQuery } from "./useMediaQuery";
 import type { Screen } from "./routes";
-
-const primary = [
-  ["Library", "home"],
-  ["Movies", "movies"],
-  ["Series", "series"],
-  ["Discover", "discover"],
-] as const satisfies ReadonlyArray<readonly [Screen, IconName]>;
-
-const secondary = [
-  ["Music", "music"],
-  ["Books", "book"],
-  ["Collections", "collections"],
-  ["Offline", "offline"],
-  ["Requests", "requests"],
-  ["Downloads", "download"],
-  ["Settings", "settings"],
-] as const satisfies ReadonlyArray<readonly [Screen, IconName]>;
 
 export const shortcutLabel =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
@@ -51,17 +41,32 @@ export function AppChrome({
   const sheet = useId();
   const [appearance, setAppearance] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const restricted = (name: Screen) =>
-    (name === "Downloads" && !admin) ||
-    (name === "Offline" && !offline) ||
-    (child && (name === "Discover" || name === "Requests"));
-  const destinations = primary.filter(([name]) => !restricted(name));
-  const extras = secondary.filter(([name]) => !restricted(name));
-  const secondaryActive = extras.some(([name]) => name === screen);
+  const tabBar = useMediaQuery("(max-width: 600px)");
+  const allowed = ([name]: Destination) =>
+    !(
+      (name === "Downloads" && !admin) ||
+      (name === "Offline" && !offline) ||
+      (child && (name === "Discover" || name === "Requests"))
+    );
+  const groups = navigationGroups
+    .map((group) => ({ ...group, destinations: group.destinations.filter(allowed) }))
+    .filter((group) => group.destinations.length > 0);
+  const available = groups.flatMap((group) => group.destinations);
+  const tabs = available.filter(([name]) => tabBarScreens.includes(name));
+  const sheetGroups = [
+    ...groups.map((group) => ({
+      ...group,
+      destinations: group.destinations.filter(([name]) => !tabBarScreens.includes(name)),
+    })),
+    { label: null, destinations: [settingsDestination] },
+  ].filter((group) => group.destinations.length > 0);
+  const sheetActive = sheetGroups.some((group) =>
+    group.destinations.some(([name]) => name === screen),
+  );
   useEffect(() => {
     setExpanded(false);
     navigation.current
-      ?.querySelector('[aria-current="page"]')
+      ?.querySelector('.navigation-sidebar [aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [screen]);
   useEffect(() => {
@@ -81,16 +86,9 @@ export function AppChrome({
       document.removeEventListener("pointerdown", close);
     };
   }, [expanded]);
-  const destination = ([name, icon]: readonly [Screen, IconName]) => (
+  const destination = ([name, icon]: Destination) => (
     <button
       key={name}
-      className={
-        name === "Music"
-          ? "navigation-group"
-          : name === "Settings"
-            ? "navigation-settings"
-            : undefined
-      }
       aria-current={screen === name ? "page" : undefined}
       onClick={() => {
         setExpanded(false);
@@ -108,6 +106,24 @@ export function AppChrome({
       <span>{name}</span>
     </button>
   );
+  const groupList = (
+    list: ReadonlyArray<{ label: string | null; destinations: readonly Destination[] }>,
+  ) =>
+    list.map((group, index) => (
+      <div
+        key={group.label ?? `group-${index}`}
+        className="navigation-group"
+        role={group.label ? "group" : undefined}
+        aria-label={group.label ?? undefined}
+      >
+        {group.label && (
+          <span className="navigation-heading" aria-hidden="true">
+            {group.label}
+          </span>
+        )}
+        {group.destinations.map(destination)}
+      </div>
+    ));
   return (
     <>
       {connected && (
@@ -130,7 +146,7 @@ export function AppChrome({
             )
               return;
             event.preventDefault();
-            navigate("Library");
+            navigate("Home");
           }}
         >
           <Brand />
@@ -167,23 +183,32 @@ export function AppChrome({
           aria-label="Main"
           data-expanded={expanded || undefined}
         >
-          {destinations.map(destination)}
-          <button
-            ref={more}
-            type="button"
-            className="navigation-more"
-            aria-expanded={expanded}
-            aria-controls={sheet}
-            data-active={secondaryActive || undefined}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {secondaryActive && <span className="navigation-active" />}
-            <Icon name="more" />
-            <span>More</span>
-          </button>
-          <div id={sheet} className="navigation-sheet">
-            {extras.map(destination)}
-          </div>
+          {tabBar ? (
+            <div className="navigation-tabbar">
+              {tabs.map(destination)}
+              <button
+                ref={more}
+                type="button"
+                className="navigation-more"
+                aria-expanded={expanded}
+                aria-controls={sheet}
+                data-active={sheetActive || undefined}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {sheetActive && <span className="navigation-active" />}
+                <Icon name="more" />
+                <span>More</span>
+              </button>
+              <div id={sheet} className="navigation-sheet">
+                {groupList(sheetGroups)}
+              </div>
+            </div>
+          ) : (
+            <div className="navigation-sidebar">
+              {groupList(groups)}
+              <div className="navigation-footer">{destination(settingsDestination)}</div>
+            </div>
+          )}
         </nav>
       )}
       {appearance && (

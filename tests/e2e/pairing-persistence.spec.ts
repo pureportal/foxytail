@@ -63,7 +63,7 @@ test("desktop retries secure storage after a real single-use device approval", a
     expect((await redeemed.json()).error).toBe("expired_token");
     await connection.client.getByRole("button", { name: "Retry connection", exact: true }).click();
     await expect(
-      connection.client.getByRole("heading", { name: "Library", exact: true }),
+      connection.client.getByRole("heading", { name: "Home", exact: true }),
     ).toBeVisible();
     expect(connection.polls()).toBe(1);
     expect(tokens.length).toBe(2);
@@ -122,7 +122,7 @@ test("desktop freezes an open chooser until its approved credential write comple
     ).toBeEnabled();
     await connection.client.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
-      connection.client.getByRole("heading", { name: "Library", exact: true }),
+      connection.client.getByRole("heading", { name: "Home", exact: true }),
     ).toBeVisible();
     expect(connection.polls()).toBe(1);
     expect(connection.writes).toHaveLength(1);

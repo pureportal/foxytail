@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   movieFilters,
   movieSearch,
-  readCatalogSearch,
   readRoute,
   routeUrl,
   searchQuery,
@@ -44,7 +43,7 @@ test("related title filters survive navigation and reject malformed values", () 
 
 test("paths map to screens, details and settings pages", () => {
   assert.deepEqual(readRoute({ pathname: "/", search: "" }), {
-    screen: "Library",
+    screen: "Home",
     detail: null,
     search: "",
   });
@@ -60,9 +59,9 @@ test("paths map to screens, details and settings pages", () => {
   });
 });
 
-test("unknown paths, library details and malformed segments are dropped", () => {
+test("unknown paths, home details and malformed segments are dropped", () => {
   assert.deepEqual(readRoute({ pathname: "/nowhere", search: "?q=x" }), {
-    screen: "Library",
+    screen: "Home",
     detail: null,
     search: "",
   });
@@ -71,7 +70,7 @@ test("unknown paths, library details and malformed segments are dropped", () => 
 });
 
 test("route URLs encode details and normalize queries", () => {
-  assert.equal(routeUrl({ screen: "Library", detail: "ignored", search: "" }), "/");
+  assert.equal(routeUrl({ screen: "Home", detail: "ignored", search: "" }), "/");
   assert.equal(
     routeUrl({ screen: "Movies", detail: "a b/c", search: "?q=night+sky" }),
     "/movies/a%20b%2Fc?q=night+sky",
@@ -218,27 +217,4 @@ test("multiple selections round-trip punctuation and deduplicate case-insensitiv
     movieFilters(Array.from({ length: 11 }, (_, i) => `tag=t${i}`).join("&")).tags.length,
     10,
   );
-});
-
-test("library search state ignores invalid identifiers and views", () => {
-  assert.deepEqual(
-    readCatalogSearch(
-      "?q=jazz&library=0f8fad5b-d9cb-469f-a165-70867728950e&view=favorites&type=series/anime&sort=year",
-    ),
-    {
-      query: "jazz",
-      library: "0f8fad5b-d9cb-469f-a165-70867728950e",
-      view: "favorites",
-      section: "series/anime",
-      sort: "year",
-    },
-  );
-  assert.equal(readCatalogSearch("?view=unwatched").view, "unwatched");
-  assert.deepEqual(readCatalogSearch("?library=../../etc&view=all-time&type=movie&sort=random"), {
-    query: "",
-    library: "",
-    view: "all",
-    section: "",
-    sort: "added",
-  });
 });

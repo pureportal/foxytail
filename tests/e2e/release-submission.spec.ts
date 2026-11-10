@@ -45,7 +45,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const create = async (kind: string, url: string, secret: string, options: unknown = {}) => {
@@ -102,7 +102,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await expect.poll(() => indexer.stats().grabs, { timeout: 20000 }).toBe(1);
     const releaseDialog = page.getByRole("dialog", { name: `Releases for ${title}`, exact: true });
     await releaseDialog.getByRole("button", { name: "Close", exact: true }).click();
-    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await openScreen(page, "Requests");
     await expect(row.getByText("Sending to downloader", { exact: true })).toBeVisible();
     await row.getByRole("button", { name: "Find releases", exact: true }).click();

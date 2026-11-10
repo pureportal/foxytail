@@ -8,7 +8,7 @@ async function openPolicy(page: Page) {
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const account = await createAccount(page, identity.csrf, {
     username: `policy-draft-${Date.now()}`,
@@ -36,7 +36,7 @@ test("invalid request policy drafts survive canceled navigation, reloads and pol
   await expect(panel.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
   const library = page
     .getByRole("navigation", { name: "Main", exact: true })
-    .getByRole("button", { name: "Library", exact: true });
+    .getByRole("button", { name: "Home", exact: true });
   await library.click();
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
   await expect(confirmation).toBeVisible();
@@ -71,7 +71,7 @@ test("invalid request policy drafts survive canceled navigation, reloads and pol
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(unlimited).toBeChecked();
   await library.click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(confirmation).toHaveCount(0);
 });
 
@@ -184,9 +184,9 @@ test("request policy saves prevent duplicate writes and keep the target fixed un
     });
     await page
       .getByRole("navigation", { name: "Main", exact: true })
-      .getByRole("button", { name: "Library", exact: true })
+      .getByRole("button", { name: "Home", exact: true })
       .click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     release();

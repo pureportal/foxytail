@@ -52,9 +52,7 @@ async function connectedDevice(
   });
   expect(approval.status()).toBe(200);
   await issued;
-  await expect(
-    connection.client.getByRole("heading", { name: "Library", exact: true }),
-  ).toBeVisible();
+  await expect(connection.client.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await catalogReady;
   await expect(
     connection.client.getByRole("button", { name: "Refresh", exact: true }),
@@ -141,7 +139,7 @@ test("desktop recovers a lost refresh reply and restores the rotated credential 
     await connection.client.getByLabel("Server address", { exact: true }).fill(connection.origin);
     await connection.client.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(
-      connection.client.getByRole("heading", { name: "Library", exact: true }),
+      connection.client.getByRole("heading", { name: "Home", exact: true }),
     ).toBeVisible();
     expect(connection.polls()).toBe(1);
     expect(connection.refreshes).toHaveLength(2);

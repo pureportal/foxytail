@@ -17,7 +17,7 @@ test("local password recovery stops playback and permits sign-in with the new pa
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const administrator = await (await page.request.get("/api/v1/auth/me")).json();
   const username = `recovery-${randomUUID()}`;
   const original = randomBytes(24).toString("hex");
@@ -31,7 +31,7 @@ test("local password recovery stops playback and permits sign-in with the new pa
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(original);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const root = path.resolve("data", schema, username);
   await mkdir(root);
@@ -123,7 +123,7 @@ test("local password recovery stops playback and permits sign-in with the new pa
     await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
     await page.getByLabel("Password", { exact: true }).fill(replacement);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const recovered = await (await page.request.get("/api/v1/auth/me")).json();
     expect(recovered.account_id).toBe(identity.account_id);
     expect(recovered.profile_id).toBe(identity.profile_id);

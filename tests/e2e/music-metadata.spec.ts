@@ -12,7 +12,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await withMusicLibrary(page, "Music metadata", async (root) => {
     const original = createHash("sha256")
       .update(await readFile(path.join(root, "track.flac")))

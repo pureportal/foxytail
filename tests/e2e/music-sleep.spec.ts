@@ -9,7 +9,7 @@ test("sleep timer follows real music queues, pauses once and retires cancelled a
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await withMusicLibrary(page, "Sleep timer songs", async () => {
     await openScreen(page, "Music");
     await page

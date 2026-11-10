@@ -22,7 +22,7 @@ import java.util.regex.Pattern
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
     private val destinations = listOf("Library", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
-    private val sidebar = listOf("Library", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Offline", "Requests", "Downloads", "Settings")
+    private val sidebar = listOf("Library", "Movies", "Series", "Music", "Books", "Discover", "Requests", "Downloads", "Collections", "Offline", "Settings")
     private val headerActions = Pattern.compile("Unlock protected libraries|Hide protected libraries|Credits|Switch account|Switch server|Sign out")
 
     @Test

@@ -50,7 +50,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 }
 
 async function csrf(page: Page) {
@@ -165,7 +165,7 @@ test("started movies and the next episode of a followed series lead the Library"
   expect(marked.status()).toBeLessThan(300);
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const next = row.getByRole("button", { name: /^Play next / });
   await expect(next).toHaveCount(1);
   await expect(row.locator("li").first().getByRole("button").first()).toHaveAccessibleName(
@@ -215,7 +215,7 @@ test("started movies and the next episode of a followed series lead the Library"
   await expect(removeSeries).toHaveCount(0);
   await removed;
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(resume).toBeVisible();
   await expect(removeSeries).toHaveCount(0);
 
@@ -247,7 +247,7 @@ test("started movies and the next episode of a followed series lead the Library"
   await expect(player.getByRole("button", { name: "Previous episode", exact: true })).toBeVisible();
   await player.getByRole("button", { name: "Close player", exact: true }).click();
   await expect(player).toHaveCount(0);
-  await openScreen(page, "Library");
+  await openScreen(page, "Home");
 
   const movie = (await (await page.request.get(`/api/v1/items?library_id=${movieLibrary}`)).json())
     .items[0];
@@ -260,6 +260,6 @@ test("started movies and the next episode of a followed series lead the Library"
     data: { watched: true },
   });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(row).toHaveCount(0);
 });

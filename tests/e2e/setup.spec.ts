@@ -123,7 +123,7 @@ for (const passwordMinLength of [undefined, 14]) {
         form.requestSubmit();
       });
       release();
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       expect(requests).toBe(1);
       const identity = await page.request.get(`${origin}/api/v1/auth/me`);
       expect(identity.status()).toBe(200);
@@ -133,7 +133,7 @@ for (const passwordMinLength of [undefined, 14]) {
       );
       expect(counts.rows[0]).toEqual({ accounts: 1, profiles: 1 });
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       await openScreen(page, "Settings");
       await openSettingsPage(page, "Users");
       await page.getByRole("button", { name: "Create account", exact: true }).click();
@@ -161,7 +161,7 @@ for (const passwordMinLength of [undefined, 14]) {
       await username.fill("setup-owner");
       await password.fill(chosenPassword);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     } finally {
       release();
       await page.unrouteAll({ behavior: "wait" });

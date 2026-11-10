@@ -22,9 +22,6 @@ import {
 import type {
   Identity,
   Item,
-  Library,
-  CatalogSection,
-  CatalogSort,
   PairingChallenge,
   CollectionChoice,
   MoviePlayback,
@@ -33,7 +30,6 @@ import { isWindows, invoke } from "./native";
 import { WindowsUpdates } from "./WindowsUpdates";
 import { windowsDeviceVault } from "./windows-credentials";
 import {
-  Catalog,
   LyricsView,
   SleepTimer,
   DevicePairing,
@@ -41,7 +37,6 @@ import {
   episodeLabel,
   message,
 } from "@foxytail/features";
-import { ContinueWatching } from "./ContinueWatching";
 import { Player } from "./Player";
 import {
   MusicQueue,
@@ -57,22 +52,18 @@ import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
-import { CatalogToolbar, groupsTitles, type CatalogView } from "./CatalogToolbar";
-import { bookSearch, readCatalogSearch, searchString, useRouter, type Screen } from "./routes";
+import { bookSearch, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
-import { InfiniteScroll } from "./InfiniteScroll";
 import { Icon } from "./Icon";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { useRemoteControl } from "./useRemoteControl";
-import { CatalogCard } from "./CatalogCard";
-import { ManageLibrariesButton } from "./CategoryTabs";
+import { Home } from "./Home";
 import { Modal } from "./Modal";
 import { ErrorNotice } from "./ErrorNotice";
 import { Toasts } from "./Toasts";
 import { Activation } from "./Activation";
 import { ScreenLoader } from "./ScreenLoader";
-import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { useRememberedBrowsing } from "./useBrowsingPreferences";
 import {
@@ -144,33 +135,8 @@ export function App() {
       navigate({ screen, detail, search: "" }, { replace }),
     [navigate],
   );
-  const [catalogReady, setCatalogReady] = useState(false);
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
-  const catalog = useMemo(() => new Catalog(api), [api, identity?.profile_id, identity?.unlocked]);
-  const catalogState = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
-  const items = catalogState.items;
-  const [libraries, setLibraries] = useState<Library[]>([]);
-  const [initialCatalog] = useState(() =>
-    screen === "Library" ? readCatalogSearch(route.search) : null,
-  );
-  const [query, setQuery] = useState(initialCatalog?.query ?? "");
-  const [library, setLibrary] = useState(initialCatalog?.library ?? "");
-  const [filter, setFilter] = useState<CatalogView>(initialCatalog?.view ?? "all");
-  const [section, setSection] = useState<CatalogSection | "">(initialCatalog?.section ?? "");
-  const [sort, setSort] = useState<CatalogSort>(initialCatalog?.sort ?? "added");
-  const clearCatalogFilters = () => {
-    setQuery("");
-    setLibrary("");
-    setFilter("all");
-    setSection("");
-  };
-  const catalogSearch = searchString({
-    q: query.trim(),
-    library,
-    view: filter === "all" ? null : filter,
-    type: section,
-    sort: sort === "added" ? null : sort,
-  });
+  const [homeVersion, setHomeVersion] = useState(0);
   const [playing, setPlaying] = useState<Item | null>(null);
   const [playingFile, setPlayingFile] = useState<{ id: string; fingerprint: string } | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
@@ -202,48 +168,9 @@ export function App() {
   const servers = savedAddresses.servers;
   const clearBrowsing = useCallback(() => {
     remembered.current = {};
-    catalog.clear();
-    setCatalogReady(false);
-    setLibraries([]);
-    setQuery("");
-    setLibrary("");
-    setFilter("all");
-    setSection("");
-    setSort("added");
     setReleaseTarget(null);
     setPlayingFile(null);
-  }, [catalog]);
-  const catalogQuery = useRef({
-    catalog,
-    query,
-    library,
-    filter,
-    section,
-    sort,
-    enabled: false,
-  });
-  catalogQuery.current = {
-    catalog,
-    query,
-    library,
-    filter,
-    section,
-    sort,
-    enabled: Boolean(identity && !activation && !hiding && !signingOut && !serverChooser),
-  };
-  useEffect(() => {
-    if (screen !== "Library" || route.search === catalogSearch) return;
-    const next = readCatalogSearch(route.search);
-    setQuery((current) => (current.trim() === next.query ? current : next.query));
-    setLibrary(next.library);
-    setFilter(next.view);
-    setSection(next.section);
-    setSort(next.sort);
-  }, [route]);
-  useEffect(() => {
-    if (screen === "Library" && route.search !== catalogSearch)
-      navigate({ screen: "Library", detail: null, search: catalogSearch }, { replace: true });
-  }, [catalogSearch]);
+  }, []);
   const run = useCallback(async (work: () => Promise<void>) => {
     const generation = scope.current;
     setError("");
@@ -330,7 +257,7 @@ export function App() {
       setPin("");
       setUnlocking(false);
       setHiding(false);
-      show("Library", null, true);
+      show("Home", null, true);
       setApi(new Api(api.origin));
       setError(
         reason === "expired"
@@ -389,13 +316,13 @@ export function App() {
     setPlayingFile(null);
   }, [api, identity?.profile_id, identity?.unlocked]);
   useEffect(() => {
-    if (identity && !identity.admin && screen === "Downloads") show("Library", null, true);
-    if (identity && !offlineLibrary && screen === "Offline") show("Library", null, true);
+    if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
+    if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
     if (identity?.child && (screen === "Discover" || screen === "Requests"))
-      show("Library", null, true);
+      show("Home", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
-    document.title = screen === "Library" ? "Foxytail" : `${screen} · Foxytail`;
+    document.title = screen === "Home" ? "Foxytail" : `${screen} · Foxytail`;
   }, [screen]);
   useEffect(() => {
     if (!playing) setPlayingFile(null);
@@ -580,53 +507,6 @@ export function App() {
     setChallenge(null);
     setServerChooser(true);
   }, [challenge, pairingState]);
-  const refresh = useCallback(async () => {
-    if (!catalogQuery.current.enabled || catalogQuery.current.catalog !== catalog) return;
-    const { query, library, filter, section, sort } = catalogQuery.current;
-    const generation = scope.current;
-    const [, libraries] = await Promise.all([
-      catalog.refresh({
-        query,
-        library_id: library || undefined,
-        section: section || undefined,
-        sort,
-        favorites: filter === "favorites",
-        continue_watching: filter === "continue",
-        unwatched: filter === "unwatched",
-        group_titles: groupsTitles(filter),
-      }),
-      api.request<Library[]>("/api/v1/libraries"),
-    ]);
-    if (generation !== scope.current) return;
-    setLibraries(libraries);
-    setCatalogReady(true);
-  }, [api, catalog]);
-  useEffect(() => {
-    if (identity && !hiding && !signingOut && !serverChooser) {
-      const timer = setTimeout(
-        () => void refresh().catch((error) => setError(message(error))),
-        150,
-      );
-      return () => {
-        clearTimeout(timer);
-        catalog.clear();
-        setCatalogReady(false);
-      };
-    }
-  }, [
-    identity,
-    catalog,
-    refresh,
-    run,
-    hiding,
-    signingOut,
-    serverChooser,
-    query,
-    library,
-    filter,
-    section,
-    sort,
-  ]);
   async function signOut() {
     activeSession.current = null;
     setSigningOut(true);
@@ -635,7 +515,7 @@ export function App() {
     setEditing(null);
     setIdentity(null);
     clearBrowsing();
-    show("Library", null, true);
+    show("Home", null, true);
     setChallenge(null);
     setPin("");
     const nativeServer = isWindows()
@@ -674,12 +554,8 @@ export function App() {
     setPlaying(null);
     setEditing(null);
     remembered.current = {};
-    catalog.clear();
-    setLibraries([]);
-    setLibrary("");
     setUnlocking(false);
     setPin("");
-    setQuery("");
     setIdentity((value) => value && { ...value, unlocked: false, unlocked_until: null });
     await api.lockProtected();
     const restored = await api.restore();
@@ -687,7 +563,7 @@ export function App() {
       setIdentity(restored);
       setHiding(false);
     }
-  }, [api, catalog, sleepTimer]);
+  }, [api, sleepTimer]);
   useEffect(() => {
     if (!identity?.unlocked) return;
     const visibility = () => {
@@ -753,7 +629,7 @@ export function App() {
     setPlaying(null);
     setEditing(null);
     clearBrowsing();
-    show("Library", null, true);
+    show("Home", null, true);
     setIdentity(null);
     setChallenge(null);
     api.forgetSession();
@@ -828,7 +704,7 @@ export function App() {
       setEditing(null);
       setChallenge(null);
       clearBrowsing();
-      show("Library", null, true);
+      show("Home", null, true);
     }
     const updated = servers.filter((value) => value.origin !== server.origin);
     localStorage.setItem("foxytail.servers", JSON.stringify(updated));
@@ -1174,110 +1050,20 @@ export function App() {
                   <ScreenLoader
                     key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${screen}`}
                   >
-                    {screen === "Library" && (
-                      <>
-                        <div className="page-heading">
-                          <h1>Library</h1>
-                          {identity.admin && (
-                            <div className="actions">
-                              <ManageLibrariesButton
-                                api={api}
-                                library={library}
-                                management={{
-                                  admin: identity.admin,
-                                  run,
-                                  manage: (page) => show("Settings", page),
-                                }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <CatalogToolbar
-                          libraries={libraries}
-                          query={query}
-                          library={library}
-                          view={filter}
-                          section={section}
-                          sort={sort}
-                          loading={catalogState.loading}
-                          onQuery={setQuery}
-                          onLibrary={setLibrary}
-                          onView={setFilter}
-                          onSection={setSection}
-                          onSort={setSort}
-                          onRefresh={() => void run(refresh)}
-                          onClear={clearCatalogFilters}
-                        />
-                        {!query && !library && !section && filter === "all" && (
-                          <ContinueWatching
-                            api={api}
-                            version={items}
-                            onPlay={(item) => {
-                              if (item.series_id) void run(() => startVideo(item.series_id!));
-                              else playItem(item);
-                            }}
-                            onError={playbackError}
-                          />
-                        )}
-                        {!catalogReady && items.length === 0 && (
-                          <>
-                            <p role="status" className="sr-only">
-                              Loading library
-                            </p>
-                            <MediaGridSkeleton />
-                          </>
-                        )}
-                        <div
-                          className="grid catalog-grid"
-                          aria-busy={catalogState.loading || !catalogReady}
-                        >
-                          {items.map((item) => (
-                            <CatalogCard
-                              key={item.id}
-                              api={api}
-                              item={item}
-                              admin={identity.admin}
-                              grouped={groupsTitles(filter)}
-                              onPlay={() => playItem(item)}
-                              onOpen={openTitle}
-                              onEdit={() => setEditing(item)}
-                              onChanged={refresh}
-                              run={run}
-                              manage={(page) => show("Settings", page)}
-                            />
-                          ))}
-                        </div>
-                        {catalogReady && !catalogState.loading && items.length === 0 && (
-                          <div className="empty-state">
-                            <h2>
-                              {query || library || section || filter !== "all"
-                                ? "No matching items"
-                                : "Your library is empty"}
-                            </h2>
-                            {query || library || section || filter !== "all" ? (
-                              <button onClick={clearCatalogFilters}>Clear filters</button>
-                            ) : identity.admin ? (
-                              <button
-                                className="primary button-with-icon"
-                                onClick={() => show("Settings", "libraries")}
-                              >
-                                <Icon name="plus" />
-                                Add a library
-                              </button>
-                            ) : (
-                              <p>Ask an administrator for library access.</p>
-                            )}
-                          </div>
-                        )}
-                        {catalogState.nextCursor !== null && (
-                          <InfiniteScroll
-                            cursor={catalogState.nextCursor}
-                            loading={catalogState.loading}
-                            label="Loading more items"
-                            onMore={() => void run(() => catalog.more())}
-                          />
-                        )}
-                      </>
+                    {screen === "Home" && (
+                      <Home
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        version={homeVersion}
+                        playItem={playItem}
+                        playSeries={(series) => void run(() => startVideo(series))}
+                        openTitle={openTitle}
+                        show={show}
+                        onEdit={setEditing}
+                        onError={playbackError}
+                      />
                     )}
                     {screen === "Discover" && (
                       <Discover
@@ -1453,7 +1239,7 @@ export function App() {
           </div>
           {editing && identity?.admin && (
             <MetadataEditor
-              onArtworkChange={async (artwork) => catalog.updateArtwork(editing.id, artwork)}
+              onArtworkChange={async () => setHomeVersion((value) => value + 1)}
               key={`${editing.id}:${identity.profile_id}:${identity.unlocked}`}
               api={api}
               item={editing}
@@ -1461,7 +1247,7 @@ export function App() {
               error={error}
               onClose={() => {
                 setEditing(null);
-                void run(refresh);
+                setHomeVersion((value) => value + 1);
               }}
             />
           )}
@@ -1479,7 +1265,7 @@ export function App() {
                 setPlaying(null);
                 lyrics.clear();
                 sleepTimer.clear();
-                void refresh().catch(playbackError);
+                setHomeVersion((value) => value + 1);
               }}
               onError={playbackError}
               onDismissError={() => setError("")}

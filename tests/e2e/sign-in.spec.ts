@@ -74,7 +74,7 @@ for (const correctPassword of [true, false]) {
         await submit.click();
         expect((await retried).status()).toBe(200);
       }
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       expect(requests).toBe(correctPassword ? 1 : 2);
       expect(await sessionCount()).toBe(before + 1);
       const identity = await page.request.get("/api/v1/auth/me");

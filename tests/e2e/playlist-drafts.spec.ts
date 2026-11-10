@@ -13,7 +13,7 @@ async function openPlaylists(page: Page) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -74,9 +74,9 @@ test("playlist creation drafts survive dismissal attempts and reload prompts", a
   await expect(panel.getByRole("heading", { name: createdName, exact: true })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Main", exact: true })
-    .getByRole("button", { name: "Library", exact: true })
+    .getByRole("button", { name: "Home", exact: true })
     .click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -200,9 +200,9 @@ test("failed playlist saves retain rules and a real retry prevents duplicate wri
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Main", exact: true })
-      .getByRole("button", { name: "Library", exact: true })
+      .getByRole("button", { name: "Home", exact: true })
       .click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     release();

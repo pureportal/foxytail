@@ -104,7 +104,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 }
 
 async function createLibrary(page: Page, name: string, root: string) {
@@ -554,7 +554,7 @@ test.describe("Player", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.screenshot({ path: testInfo.outputPath("playback-settings-desktop.png") });
 
-    await openScreen(page, "Library");
+    await openScreen(page, "Home");
     const chosen = nextSession(page);
     const player = await openTitle(page, "Track Lab");
     const session = await (await chosen).json();
@@ -626,7 +626,7 @@ test.describe("Player", () => {
       };
     });
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const started = nextSession(page);
     const player = await openTitle(page, "Tenbit Lab");
     const session = await (await started).json();

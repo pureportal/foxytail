@@ -19,7 +19,7 @@ async function openCollections(page: Page) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -98,8 +98,8 @@ test("collection creation drafts survive dismissal attempts, reload prompts and 
   await name.fill("");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await openScreen(page, "Library");
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await openScreen(page, "Home");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -190,8 +190,8 @@ test("failed collection creation retains the draft and a real retry prevents dup
     expect(saved.items.filter((collection: Collection) => collection.name === name)).toHaveLength(
       1,
     );
-    await openScreen(page, "Library");
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await openScreen(page, "Home");
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
@@ -259,8 +259,8 @@ test("collection renames retain failed edits and a real retry prevents duplicate
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await expectAccessibleFit(page);
-    await openScreen(page, "Library");
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await openScreen(page, "Home");
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     release();

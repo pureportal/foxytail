@@ -96,7 +96,7 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
       page.getByRole("button", { name: "Sign in", exact: true }).click(),
     ]);
     expect(signedIn.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Libraries");
     const destination = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "managed-downloads");

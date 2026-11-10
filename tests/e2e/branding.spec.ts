@@ -63,7 +63,7 @@ async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.r
 test("SVG identity and install icons load on desktop and mobile", async ({ page }) => {
   await mockServer(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const brand = page.getByRole("link", { name: "Foxytail", exact: true });
   await expect(brand).toBeVisible();
   const images = brand.locator("img");
@@ -113,7 +113,7 @@ test("tail spinner rotates and responds to reduced motion while mounted", async 
     await expect.poll(transform).not.toBe("none");
     release();
     await expect(spinner).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   } finally {
     release();
   }

@@ -14,7 +14,7 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const api = async <T>(route: string, method = "GET", body?: unknown): Promise<T> => {
     const response = await page.request.fetch(route, {

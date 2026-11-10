@@ -18,10 +18,16 @@ for (const width of [1440, 768, 390, 320]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const navigation = page.getByRole("navigation", { name: "Main", exact: true });
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Recently added movies", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Recently added music", exact: true }),
+    ).toBeVisible();
     await expect(page.locator(".catalog-card")).toHaveCount(4);
     await fitsViewport(page);
-    await page.screenshot({ path: testInfo.outputPath(`library-${width}.png`), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`home-${width}.png`), fullPage: true });
     for (const screen of [
       "Movies",
       "Series",
@@ -30,7 +36,7 @@ for (const width of [1440, 768, 390, 320]) {
       "Requests",
       "Downloads",
       "Settings",
-      "Library",
+      "Home",
     ]) {
       const button = navigation.getByRole("button", {
         name: screen,

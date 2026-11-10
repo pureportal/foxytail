@@ -31,7 +31,7 @@ async function signIn(page: Page) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
   if (!seeded) {
@@ -107,7 +107,7 @@ test.describe.serial("Modernized interface", () => {
       });
       await signIn(page);
       for (const screen of [
-        "Library",
+        "Home",
         "Movies",
         "Series",
         "Music",
@@ -158,7 +158,7 @@ test.describe.serial("Modernized interface", () => {
     await signIn(page);
     await page.setViewportSize({ width: 1440, height: 1000 });
     for (const screen of [
-      "Library",
+      "Home",
       "Movies",
       "Series",
       "Music",

@@ -102,7 +102,7 @@ async function signIn(page: Page) {
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
 }
 

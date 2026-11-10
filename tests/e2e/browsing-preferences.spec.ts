@@ -104,19 +104,6 @@ test("browsing choices stay with their profile and view tabs survive reopening",
       .getByRole("navigation", { name: "Music views" })
       .getByRole("button", { name: "Tracks", exact: true }),
   ).toHaveAttribute("aria-current", "page");
-  await openScreen(page, "Library");
-  await expect(
-    page.getByRole("combobox", { name: "View", exact: true, includeHidden: true }),
-  ).toBeAttached();
-  if (!(await page.getByRole("combobox", { name: "View", exact: true }).isVisible()))
-    await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByRole("combobox", { name: "View", exact: true }).selectOption("favorites");
-  await expect(page).toHaveURL(/view=favorites/);
-  await openScreen(page, "Settings");
-  await page.reload();
-  await openScreen(page, "Library");
-  await expect(page).toHaveURL(/view=favorites/);
-  await expect(page.getByRole("combobox", { name: "View", exact: true })).toHaveValue("favorites");
   profile = "second-profile";
   await page.goto("/movies");
   await expectOrder(page, "A–Z");

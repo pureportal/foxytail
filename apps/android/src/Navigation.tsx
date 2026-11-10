@@ -15,23 +15,33 @@ import { Icon, type IconName } from "./Icon";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 
+type DestinationGroup = "home" | "media" | "explore" | "saved" | "settings";
+
 const destinations = [
-  ["library", "Library", "home", "primary"],
-  ["movies", "Movies", "movies", "primary"],
-  ["series", "Series", "series", "primary"],
-  ["discover", "Discover", "discover", "primary"],
-  ["music", "Music", "music", "secondary"],
-  ["books", "Books", "book", "secondary"],
-  ["collections", "Collections", "collections", "secondary"],
-  ["offline", "Offline", "offline", "secondary"],
-  ["requests", "Requests", "requests", "secondary"],
-  ["downloads", "Downloads", "download", "secondary"],
+  ["library", "Library", "home", "home"],
+  ["movies", "Movies", "movies", "media"],
+  ["series", "Series", "series", "media"],
+  ["music", "Music", "music", "media"],
+  ["books", "Books", "book", "media"],
+  ["discover", "Discover", "discover", "explore"],
+  ["requests", "Requests", "requests", "explore"],
+  ["downloads", "Downloads", "download", "explore"],
+  ["collections", "Collections", "collections", "saved"],
+  ["offline", "Offline", "offline", "saved"],
   ["settings", "Settings", "settings", "settings"],
-] as const satisfies ReadonlyArray<
-  readonly [string, string, IconName, "primary" | "secondary" | "settings"]
->;
+] as const satisfies ReadonlyArray<readonly [string, string, IconName, DestinationGroup]>;
+
+const groupHeadings = [
+  ["media", "Media"],
+  ["explore", "Explore"],
+  ["saved", "Saved"],
+] as const satisfies ReadonlyArray<readonly [DestinationGroup, string]>;
 
 export type NativeTab = (typeof destinations)[number][0];
+
+export function tabLabel(tab: NativeTab) {
+  return destinations.find(([value]) => value === tab)![1];
+}
 
 function Destination({
   label,
@@ -124,7 +134,7 @@ export function Navigation({
       ((value !== "requests" && value !== "discover") || !child),
   );
   if (sidebar) {
-    const group = (name: (typeof destinations)[number][3]) =>
+    const group = (name: DestinationGroup) =>
       visible
         .filter((destination) => destination[3] === name)
         .map(([value, label, icon]) => (
@@ -144,9 +154,19 @@ export function Navigation({
         trapFocusLeft={Platform.isTV}
         style={styles.sidebar}
       >
-        {group("primary")}
-        <View style={styles.divider} />
-        {group("secondary")}
+        {group("home")}
+        {groupHeadings.map(([name, heading]) => {
+          const entries = group(name);
+          if (!entries.length) return null;
+          return (
+            <View key={name} style={styles.group}>
+              <Text accessibilityRole="header" style={styles.heading}>
+                {heading}
+              </Text>
+              {entries}
+            </View>
+          );
+        })}
         <View style={styles.spacer} />
         {group("settings")}
       </TVFocusGuideView>
@@ -209,18 +229,22 @@ function useNavigationStyles() {
         gap: 2,
       },
       tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
-      divider: {
-        height: 1,
-        marginVertical: 10,
-        marginHorizontal: 12,
-        backgroundColor: palette.hairline,
+      group: { gap: 2, marginTop: Platform.isTV ? 12 : 16 },
+      heading: {
+        paddingHorizontal: 12,
+        paddingBottom: 4,
+        color: palette.muted,
+        fontSize: Platform.isTV ? 11 : 12,
+        fontWeight: "700",
+        letterSpacing: 1,
+        textTransform: "uppercase",
       },
       spacer: { flex: 1 },
       destination: {
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        minHeight: Platform.isTV ? 40 : 44,
+        minHeight: Platform.isTV ? 36 : 44,
         paddingHorizontal: 12,
         borderRadius: metrics.radius,
         borderWidth: 1,
@@ -242,8 +266,8 @@ function useNavigationStyles() {
       indicator: {
         position: "absolute",
         left: -10,
-        top: 9,
-        bottom: 9,
+        top: Platform.isTV ? 8 : 9,
+        bottom: Platform.isTV ? 8 : 9,
         width: 3,
         borderRadius: 2,
         backgroundColor: palette.accent,

@@ -88,12 +88,10 @@
 }
 .desktop-window .app-navigation {
   top: calc(var(--window-titlebar-height) + var(--header-height));
-  max-height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
 }
 @media (max-width: 600px) {
   .desktop-window .app-navigation {
     top: auto;
-    max-height: none;
   }
 }
 .desktop-window .modal-heading:has(.window-titlebar) {
@@ -101,6 +99,6 @@
 }
 @media (min-width: 861px) {
   [data-navigation="sidebar"] .desktop-window .app-navigation {
-    min-height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
+    height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
   }
 }

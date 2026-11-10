@@ -113,7 +113,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
     await page.getByRole("button", { name: "Approve device", exact: true }).click();
     expect((await approved).status()).toBe(200);
     await issued;
-    await expect(client.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(client.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     expect(writes).toHaveLength(1);
     expect(writes[0]!.origin).toBe(remote);
     expect(writes[0]!.serverId).toBe(fragment.get("server_id"));

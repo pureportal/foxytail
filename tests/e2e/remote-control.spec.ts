@@ -12,7 +12,7 @@ const card = (page: Page, title: string) =>
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Main", exact: true });
 
-async function openLibrary(page: Page) {
+async function openHome(page: Page) {
   const unhandled = await layoutFixture(page);
   await page.goto("/");
   await expect(card(page, "Nightfall")).toBeVisible();
@@ -59,17 +59,14 @@ const remoteKey = (page: Page, init: { key: string; keyCode?: number }) =>
     init,
   );
 
-test("arrow keys move focus across navigation and cards and remember the last card", async ({
+test("arrow keys move focus across navigation and shelves and remember the last card", async ({
   page,
 }) => {
-  const unhandled = await openLibrary(page);
+  const unhandled = await openHome(page);
+  const home = navigation(page).getByRole("button", { name: "Home", exact: true });
   await page.keyboard.press("ArrowDown");
-  await expect(
-    navigation(page).getByRole("button", { name: "Library", exact: true }),
-  ).toBeFocused();
+  await expect(home).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByLabel("Search", { exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
   await expect(card(page, "The Long Journey Home")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(card(page, "Nightfall")).toBeFocused();
@@ -77,20 +74,12 @@ test("arrow keys move focus across navigation and cards and remember the last ca
   await page.keyboard.press("ArrowRight");
   await expect(missing).toBeFocused();
   await expect(missing).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(card(page, "Quiet Hours")).toBeFocused();
-  for (const title of [
-    "A Film with a Longer Title That Wraps Across Several Lines",
-    "Nightfall",
-    "The Long Journey Home",
-  ]) {
-    await page.keyboard.press("ArrowLeft");
-    await expect(card(page, title)).toBeFocused();
-  }
+  await page.keyboard.press("ArrowUp");
+  await expect(card(page, "The Long Journey Home")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(
-    navigation(page).getByRole("button", { name: "Library", exact: true }),
-  ).toBeFocused();
+  await expect(home).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(card(page, "The Long Journey Home")).toBeFocused();
   await expect(card(page, "The Long Journey Home")).toHaveCSS("outline-style", "solid");
@@ -98,7 +87,7 @@ test("arrow keys move focus across navigation and cards and remember the last ca
 });
 
 test("holding OK opens the card actions and the Back key closes them", async ({ page }) => {
-  const unhandled = await openLibrary(page);
+  const unhandled = await openHome(page);
   const nightfall = card(page, "Nightfall");
   await nightfall.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Nightfall actions" });
@@ -124,7 +113,7 @@ test("holding OK opens the card actions and the Back key closes them", async ({ 
 });
 
 test("a mouse long press opens the card actions instead of playing", async ({ page }) => {
-  const unhandled = await openLibrary(page);
+  const unhandled = await openHome(page);
   const box = (await card(page, "Nightfall").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
   await page.mouse.down();
@@ -141,15 +130,12 @@ test("a mouse long press opens the card actions instead of playing", async ({ pa
 });
 
 test("a gamepad navigates, opens actions, searches and goes back", async ({ page }) => {
-  const unhandled = await openLibrary(page);
+  const unhandled = await openHome(page);
   const press = await connectGamepad(page);
   const [confirm, back, menu, search, start, , down, , right] = [0, 1, 2, 3, 9, 12, 13, 14, 15];
   await press(down);
-  await expect(
-    navigation(page).getByRole("button", { name: "Library", exact: true }),
-  ).toBeFocused();
+  await expect(navigation(page).getByRole("button", { name: "Home", exact: true })).toBeFocused();
   await press(right);
-  await press(down);
   await press(right);
   await expect(card(page, "Nightfall")).toBeFocused();
   await press(menu);
@@ -168,9 +154,7 @@ test("a gamepad navigates, opens actions, searches and goes back", async ({ page
   await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
   await expect(card(page, "Nightfall")).toBeFocused();
   await press(start);
-  await expect(
-    navigation(page).getByRole("button", { name: "Library", exact: true }),
-  ).toBeFocused();
+  await expect(navigation(page).getByRole("button", { name: "Home", exact: true })).toBeFocused();
   expect(unhandled).toEqual([]);
 });
 
@@ -181,14 +165,18 @@ test.describe("television browser", () => {
   });
 
   test("Up and Down leave a dropdown without changing it", async ({ page }) => {
-    const unhandled = await openLibrary(page);
-    const view = page.getByRole("combobox", { name: "View", exact: true });
-    await view.focus();
-    const value = await view.inputValue();
+    const unhandled = await layoutFixture(page);
+    await page.goto("/collections");
+    const library = page.getByRole("combobox", { name: "Library", exact: true });
+    await expect(library).toBeEnabled();
+    await library.focus();
+    const value = await library.inputValue();
+    await page.keyboard.press("ArrowUp");
+    await expect(library).toHaveValue(value);
+    await expect(library).not.toBeFocused();
+    await library.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(view).toHaveValue(value);
-    await expect(view).not.toBeFocused();
-    await expect(page.locator(".catalog-card-play:focus")).toHaveCount(1);
+    await expect(library).toHaveValue(value);
     expect(unhandled).toEqual([]);
   });
 });

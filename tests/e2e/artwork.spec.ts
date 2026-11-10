@@ -29,7 +29,7 @@ async function signIn(page: Page) {
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
 }
 
@@ -188,9 +188,9 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
         ).toBeVisible();
         expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await openScreen(page, "Library");
+        await openScreen(page, "Home");
       }
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       await expect(page.getByRole("searchbox", { name: "Search", exact: true })).toHaveValue("");
       await expect(page).toHaveURL((url) => !url.searchParams.has("library"));
       await expect(page.locator(".artwork img")).toHaveCount(0);

@@ -14,7 +14,7 @@ test("a retired session's delayed renewal failure leaves its replacement playing
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await withMusicLibrary(page, "Renewal race songs", async () => {
     await openScreen(page, "Music");
     await page

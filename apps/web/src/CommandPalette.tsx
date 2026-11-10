@@ -7,19 +7,12 @@ import { Icon, type IconName } from "./Icon";
 import type { Screen } from "./routes";
 import { settingsGroups, settingsSlug } from "./settings/pages";
 import "./command-palette.css";
+import { navigationGroups, settingsDestination } from "./navigation";
 
-const destinations: [Screen, IconName][] = [
-  ["Library", "home"],
-  ["Movies", "movies"],
-  ["Series", "series"],
-  ["Discover", "discover"],
-  ["Music", "music"],
-  ["Books", "book"],
-  ["Collections", "collections"],
-  ["Requests", "requests"],
-  ["Downloads", "download"],
-  ["Settings", "settings"],
-];
+const destinations = [
+  ...navigationGroups.flatMap((group) => group.destinations),
+  settingsDestination,
+].filter(([screen]) => screen !== "Offline");
 
 export type PaletteAction = { label: string; icon: IconName; run: () => void };
 

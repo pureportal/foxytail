@@ -14,7 +14,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const initialResponse = await page.request.get("/api/v1/auth/me");
   expect(initialResponse.status()).toBe(200);
   const identity: Identity = await initialResponse.json();
@@ -99,7 +99,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
     await expect(page.getByRole("heading", { name: "Requests", exact: true })).toBeVisible();
     await expect(requests).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: "Foxytail", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     expect(
       await page.evaluate(
         () => (window as unknown as { navigationMarker: string }).navigationMarker,
@@ -112,8 +112,8 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBeTruthy();
-      await navigation.getByRole("button", { name: "Library", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeInViewport();
+      await navigation.getByRole("button", { name: "Home", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeInViewport();
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBeTruthy();

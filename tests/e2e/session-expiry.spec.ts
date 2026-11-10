@@ -12,7 +12,7 @@ async function signIn(page: Page) {
   const signedIn = page.waitForResponse((response) => response.url().endsWith("/auth/login"));
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await page.request.get("/api/v1/auth/me")).json();
 }
 
@@ -135,7 +135,7 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       if (change === "session expires") await signIn(page);
       else {
         await page.reload();
-        await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
         expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
           identity.session_id,
         );

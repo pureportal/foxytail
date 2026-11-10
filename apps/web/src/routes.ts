@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   bookCategoryLabels,
   bookSortLabels,
-  catalogSectionLabels,
-  catalogSortLabels,
   defaultBookFilters,
   defaultMovieFilters,
   readRelatedTitleFilter,
@@ -23,8 +21,6 @@ import {
 import type {
   BookCategory,
   BookSort,
-  CatalogSection,
-  CatalogSort,
   MovieSort,
   SeriesSort,
   TitleCategory,
@@ -32,7 +28,7 @@ import type {
 } from "@foxytail/contracts";
 
 export const screens = [
-  "Library",
+  "Home",
   "Movies",
   "Series",
   "Discover",
@@ -49,7 +45,7 @@ export type Screen = (typeof screens)[number];
 export type Route = { screen: Screen; detail: string | null; search: string };
 
 const segments: Record<Screen, string> = {
-  Library: "",
+  Home: "",
   Movies: "movies",
   Series: "series",
   Discover: "discover",
@@ -75,8 +71,8 @@ function decode(segment: string | undefined) {
 export function readRoute({ pathname, search }: { pathname: string; search: string }): Route {
   const [first = "", second] = pathname.split("/").filter(Boolean);
   const screen = screens.find((name) => segments[name] === first.toLowerCase());
-  if (!screen) return { screen: "Library", detail: null, search: "" };
-  return { screen, detail: screen === "Library" ? null : decode(second), search };
+  if (!screen) return { screen: "Home", detail: null, search: "" };
+  return { screen, detail: screen === "Home" ? null : decode(second), search };
 }
 
 export function routeUrl({ screen, detail, search }: Route) {
@@ -116,23 +112,6 @@ function text(params: URLSearchParams, name: string) {
 
 export function searchQuery(search: string) {
   return text(new URLSearchParams(search), "q");
-}
-
-const catalogViews = { all: "", unwatched: "", continue: "", favorites: "" } as const;
-
-export function readCatalogSearch(search: string) {
-  const params = new URLSearchParams(search);
-  return {
-    query: text(params, "q"),
-    library: libraryId(params),
-    view: choice<keyof typeof catalogViews>(params.get("view"), catalogViews, "all"),
-    section: choice<CatalogSection | "">(
-      params.get("type"),
-      { ...catalogSectionLabels, "": "" },
-      "",
-    ),
-    sort: choice<CatalogSort>(params.get("sort"), catalogSortLabels, "added"),
-  };
 }
 
 function resolution(params: URLSearchParams) {
@@ -294,7 +273,7 @@ export function returnToParentRoute() {
 
 export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
   const [route, setRoute] = useState<Route>(() =>
-    enabled ? readRoute(window.location) : { screen: "Library", detail: null, search: "" },
+    enabled ? readRoute(window.location) : { screen: "Home", detail: null, search: "" },
   );
   const current = useRef(route);
   current.current = route;

@@ -24,7 +24,7 @@ async function openSettings(page: Page) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
   await openScreen(page, "Settings");
@@ -60,9 +60,9 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   await expect(integration).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Main", exact: true })
-    .getByRole("button", { name: "Library", exact: true })
+    .getByRole("button", { name: "Home", exact: true })
     .click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({
     timeout: 5000,
   });
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -136,7 +136,7 @@ test("failed account saves retain drafts and successful retries reset without du
   await expect(name).toHaveValue(profileName);
   const library = page
     .getByRole("navigation", { name: "Main", exact: true })
-    .getByRole("button", { name: "Library", exact: true });
+    .getByRole("button", { name: "Home", exact: true });
   await page.unrouteAll({ behavior: "wait" });
   let release!: () => void;
   let received!: () => void;
@@ -180,7 +180,7 @@ test("failed account saves retain drafts and successful retries reset without du
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
     await library.click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     release();
@@ -244,8 +244,8 @@ test("saved access selections become the new baseline and other form drafts stay
   await expect(pin).toHaveCount(0);
   const library = page
     .getByRole("navigation", { name: "Main", exact: true })
-    .getByRole("button", { name: "Library", exact: true });
+    .getByRole("button", { name: "Home", exact: true });
   await library.click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

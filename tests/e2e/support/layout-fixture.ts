@@ -189,6 +189,12 @@ export async function layoutFixture(
     },
   };
   const unhandled: string[] = [];
+  const sectionKinds: Record<string, string> = {
+    movies: "movie",
+    series: "series",
+    music: "music",
+    books: "book",
+  };
   if (options.artwork) {
     items.forEach((item, index) => {
       if (item.available !== false)
@@ -219,14 +225,20 @@ export async function layoutFixture(
       await route.fulfill({ json: [] });
       return;
     }
+    if (pathname === "/books") {
+      await route.fulfill({ json: { items: [], next_cursor: null } });
+      return;
+    }
     if (pathname === "/items") {
       const query = (url.searchParams.get("query") ?? "").toLowerCase();
       const library = url.searchParams.get("library_id");
+      const section = url.searchParams.get("section");
       const favorites = url.searchParams.get("favorites") === "true";
       const filtered = items.filter(
         (item) =>
           item.title.toLowerCase().includes(query) &&
           (!library || item.library_id === library) &&
+          (!section || item.kind === sectionKinds[section]) &&
           (!favorites || item.favorite),
       );
       await route.fulfill({ json: { items: filtered, next_cursor: null } });

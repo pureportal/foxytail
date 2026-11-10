@@ -54,7 +54,7 @@ test("real SABnzbd submission, controls, and protected download isolation", asyn
       page.getByRole("button", { name: "Sign in", exact: true }).click(),
     ]);
     expect(signedIn.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf as string };
     const integrationForm = await openSabnzbdForm(page);

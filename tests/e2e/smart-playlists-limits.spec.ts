@@ -10,7 +10,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   await withMusicLibrary(page, "Bounded smart music", async (root) => {
     const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();

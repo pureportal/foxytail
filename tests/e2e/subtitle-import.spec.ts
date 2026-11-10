@@ -49,7 +49,7 @@ test("import review copies selected video captions and plays their original cues
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const createdLibrary = await page.request.post("/api/v1/libraries", {
@@ -162,7 +162,7 @@ test("import review copies selected video captions and plays their original cues
       );
     }
     await expect(stat(path.join(root, `foxytail-${id}`))).rejects.toMatchObject({ code: "ENOENT" });
-    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByLabel("Search", { exact: true }).fill(title);
     await expect(page.locator("article")).toHaveCount(1);
     await playFromLibrary(page, page.locator("article"));

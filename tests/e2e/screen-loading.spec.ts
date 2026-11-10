@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("a pending screen loads on demand and cannot replace a newer navigation", async ({ page }) => {
@@ -54,8 +54,8 @@ test("a failed screen keeps navigation available and reload restores module load
   await page.route(movies, (route) => route.abort());
   await page.getByRole("button", { name: "Movies", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Could not load this screen.Reload");
-  await page.getByRole("button", { name: "Library", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Movies", exact: true }).click();
   await expect(page.getByRole("button", { name: "Reload", exact: true })).toBeVisible();

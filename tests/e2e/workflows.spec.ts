@@ -31,7 +31,7 @@ async function signIn(
     await page.context().addCookies(adminCookies);
     if ((await page.request.get("/api/v1/auth/me")).ok()) {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       return;
     }
     await page.context().clearCookies();
@@ -40,7 +40,7 @@ async function signIn(
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   if (username === "e2e-admin") adminCookies = await page.context().cookies();
 }
 function videoPlayer(page: Page) {
@@ -89,7 +89,7 @@ test.describe.serial("Real server workflows", () => {
           section.locator("li").filter({ has: page.getByRole("heading", { name, exact: true }) }),
         ).toBeVisible();
     }
-    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await expect(async () => {
       const jobsResponse = await page.request.get("/api/v1/jobs");
       expect(jobsResponse.status()).toBe(200);
@@ -119,7 +119,7 @@ test.describe.serial("Real server workflows", () => {
     ).toBeVisible();
     await expect(videoPlayer(page)).toHaveCount(0);
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await search.fill("Synthetic Track");
     await expect(page.locator("article")).toHaveCount(1);
     await page.locator("article").getByRole("button", { name: "Album", exact: true }).click();
@@ -423,7 +423,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
     expect((await pinChanged).status()).toBe(204);
     await expect(page.getByLabel("New PIN", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
     await page.getByLabel("PIN", { exact: true }).fill("87654321");
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
@@ -919,7 +919,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     await withMusicLibrary(page, "Profile scope music", async () => {
