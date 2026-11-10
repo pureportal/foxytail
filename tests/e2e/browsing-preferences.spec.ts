@@ -37,7 +37,7 @@ for (const width of [1280, 390]) {
     await openScreen(page, "Movies");
     await expectOrder(page, "Recently added");
     await expect(page).toHaveURL(/genre=Drama/);
-    await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(page).not.toHaveURL(/genre=/);
     await expectOrder(page, "Recently added");
     await page.goto("/movies");

@@ -76,43 +76,34 @@ for (const width of [1440, 768, 390, 320]) {
   });
 }
 
-test("compact controls retain names, filtering, favorites and modal keyboard focus", async ({
-  page,
-}) => {
+test("compact filters keep names, chips and keyboard focus", async ({ page }) => {
   const unhandled = await layoutFixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.locator(".catalog-card")).toHaveCount(4);
-  const search = page.getByRole("searchbox", { name: "Search", exact: true });
-  await search.fill("Nightfall");
-  await expect(page.locator(".catalog-card")).toHaveCount(1);
-  const favorite = page.getByRole("button", { name: "Add Nightfall to favorites", exact: true });
-  await page.locator(".catalog-card-art").hover();
-  await favorite.click();
+  await page.goto("/movies");
   await expect(
-    page.getByRole("button", { name: "Remove Nightfall from favorites" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByRole("combobox", { name: "View", exact: true }).selectOption("favorites");
-  await expect(page.locator(".catalog-card")).toHaveCount(1);
-  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-  await refresh.focus();
-  await page.keyboard.press("Enter");
-  await expect(refresh).toBeEnabled();
-  await expect(page.locator(".catalog-card")).toHaveCount(1);
-  const edit = page.getByRole("button", { name: "Edit metadata", exact: true });
-  await page.locator(".catalog-card-art").hover();
-  await edit.click();
-  const dialog = page.getByRole("dialog", { name: "Edit metadata", exact: true });
-  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Nightfall");
+    page.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem"),
+  ).toHaveCount(3);
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "Filters", exact: true });
+  await expect(sheet).toBeVisible();
+  await sheet
+    .getByRole("group", { name: "Status", exact: true })
+    .getByRole("radio", { name: "Watched", exact: true })
+    .check();
   await fitsViewport(page);
   await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(edit).toBeFocused();
-  await search.fill("no-matching-title");
-  await expect(page.getByRole("heading", { name: "No matching items", exact: true })).toBeVisible();
-  await page.locator(".empty-state").getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.locator(".catalog-card")).toHaveCount(4);
+  await expect(sheet).toBeHidden();
+  await expect(filters).toBeFocused();
+  await expect(filters).toContainText("1");
+  const chip = page.getByRole("button", { name: "Remove Status Watched", exact: true });
+  await chip.click();
+  await expect(chip).toHaveCount(0);
+  const unwatched = page.getByRole("button", { name: "Unwatched", exact: true });
+  await unwatched.click();
+  await expect(unwatched).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Clear all", exact: true }).click();
+  await expect(unwatched).toHaveAttribute("aria-pressed", "false");
   expect(unhandled).toEqual([]);
 });
 

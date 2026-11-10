@@ -42,7 +42,7 @@ import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MultiValueFilter } from "./MultiValueFilter";
-import { MoreFilters, QuickFilters, refinementSelections } from "./RefinementFilters";
+import { QuickFilters, RefinementFilters } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
 import { DownloadButton } from "./offline/DownloadButton";
@@ -410,9 +410,8 @@ export function Movies({
               onChange: (sort) => applyFilters({ sort: sort as MovieFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
-            initiallyExpanded={activeFilterCount(filters) > (filters.related ? 1 : 0)}
-            selections={[
-              ...(filters.related
+            selections={
+              filters.related
                 ? [
                     {
                       kind: (
@@ -427,20 +426,8 @@ export function Movies({
                       onRemove: () => applyFilters({ related: null }),
                     },
                   ]
-                : []),
-              ...filters.tags.map((value) => ({
-                kind: "tag" as const,
-                value,
-                onRemove: () => applyFilters({ tags: filters.tags.filter((tag) => tag !== value) }),
-              })),
-              ...filters.genres.map((value) => ({
-                kind: "genre" as const,
-                value,
-                onRemove: () =>
-                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
-              })),
-              ...refinementSelections(filters, applyFilters),
-            ]}
+                : []
+            }
             onClear={() =>
               applyFilters({
                 ...defaultMovieFilters,
@@ -448,17 +435,20 @@ export function Movies({
                 sort: filters.sort,
               })
             }
+            quick={
+              <QuickFilters
+                filters={filters}
+                fourK={state.facets.resolutions.includes(2160)}
+                apply={applyFilters}
+              />
+            }
           >
-            <QuickFilters
-              filters={filters}
-              fourK={state.facets.resolutions.includes(2160)}
-              apply={applyFilters}
-            />
             <MultiValueFilter
               label="Genres"
               values={filters.genres}
               options={state.facets.genres}
               onChange={(genres) => applyFilters({ genres })}
+              noun="genre"
             />
             {state.facets.years.length > 0 && (
               <FilterSelect
@@ -479,6 +469,7 @@ export function Movies({
               label="Status"
               value={filters.status}
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
+              quick={["unwatched"]}
               onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
             />
             <LibraryFilter
@@ -487,7 +478,7 @@ export function Movies({
               value={filters.library}
               onChange={(library) => applyFilters({ library })}
             />
-            <MoreFilters
+            <RefinementFilters
               filters={filters}
               genres={state.facets.genres}
               unit="movie"
@@ -498,6 +489,8 @@ export function Movies({
                 values={filters.tags}
                 options={state.facets.tags}
                 onChange={(tags) => applyFilters({ tags })}
+                noun="tag"
+                icon="tag"
                 allowCustom
               />
               <ResolutionFilter
@@ -512,7 +505,7 @@ export function Movies({
                   onChange={(available) => applyFilters({ available })}
                 />
               )}
-            </MoreFilters>
+            </RefinementFilters>
           </TitleFilters>
           {state.loading && (
             <p role="status" className="sr-only">

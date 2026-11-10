@@ -45,7 +45,7 @@ import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
 import { MultiValueFilter } from "./MultiValueFilter";
-import { MoreFilters, QuickFilters, refinementSelections } from "./RefinementFilters";
+import { QuickFilters, RefinementFilters } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
 
@@ -377,9 +377,8 @@ export function Television({
               onChange: (sort) => applyFilters({ sort: sort as SeriesFilters["sort"] }),
             }}
             active={activeFilterCount(filters)}
-            initiallyExpanded={activeFilterCount(filters) > (filters.related ? 1 : 0)}
-            selections={[
-              ...(filters.related
+            selections={
+              filters.related
                 ? [
                     {
                       kind: (
@@ -394,20 +393,8 @@ export function Television({
                       onRemove: () => applyFilters({ related: null }),
                     },
                   ]
-                : []),
-              ...filters.tags.map((value) => ({
-                kind: "tag" as const,
-                value,
-                onRemove: () => applyFilters({ tags: filters.tags.filter((tag) => tag !== value) }),
-              })),
-              ...filters.genres.map((value) => ({
-                kind: "genre" as const,
-                value,
-                onRemove: () =>
-                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
-              })),
-              ...refinementSelections(filters, applyFilters),
-            ]}
+                : []
+            }
             onClear={() =>
               applyFilters({
                 ...defaultSeriesFilters,
@@ -415,22 +402,26 @@ export function Television({
                 sort: filters.sort,
               })
             }
+            quick={
+              <QuickFilters
+                filters={filters}
+                fourK={state.facets.resolutions.includes(2160)}
+                apply={applyFilters}
+              />
+            }
           >
-            <QuickFilters
-              filters={filters}
-              fourK={state.facets.resolutions.includes(2160)}
-              apply={applyFilters}
-            />
             <MultiValueFilter
               label="Genres"
               values={filters.genres}
               options={state.facets.genres}
               onChange={(genres) => applyFilters({ genres })}
+              noun="genre"
             />
             <FilterSelect
               label="Status"
               value={filters.status}
               options={[["", "Any status"], ...Object.entries(watchStatusLabels)]}
+              quick={["unwatched"]}
               onChange={(status) => applyFilters({ status: status as SeriesFilters["status"] })}
             />
             <LibraryFilter
@@ -439,7 +430,7 @@ export function Television({
               value={filters.library}
               onChange={(library) => applyFilters({ library })}
             />
-            <MoreFilters
+            <RefinementFilters
               filters={filters}
               genres={state.facets.genres}
               unit="episode"
@@ -450,6 +441,8 @@ export function Television({
                 values={filters.tags}
                 options={state.facets.tags}
                 onChange={(tags) => applyFilters({ tags })}
+                noun="tag"
+                icon="tag"
                 allowCustom
               />
               <ResolutionFilter
@@ -464,7 +457,7 @@ export function Television({
                   onChange={(available) => applyFilters({ available })}
                 />
               )}
-            </MoreFilters>
+            </RefinementFilters>
           </TitleFilters>
           {state.loading && (
             <p role="status" className="sr-only">

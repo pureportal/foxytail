@@ -343,8 +343,8 @@ export function Books({
                 </button>
               </div>
             }
-            selections={[
-              ...(filters.series
+            selections={
+              filters.series
                 ? [
                     {
                       kind: "series",
@@ -353,25 +353,8 @@ export function Books({
                       onRemove: () => applyFilters({ series: "" }),
                     },
                   ]
-                : []),
-              ...(filters.author
-                ? [
-                    {
-                      kind: "author",
-                      value: filters.author,
-                      icon: "user" as const,
-                      onRemove: () => applyFilters({ author: "" }),
-                    },
-                  ]
-                : []),
-              ...filters.genres.map((value) => ({
-                kind: "genre",
-                value,
-                icon: "tag" as const,
-                onRemove: () =>
-                  applyFilters({ genres: filters.genres.filter((genre) => genre !== value) }),
-              })),
-            ]}
+                : []
+            }
             onClear={() =>
               applyFilters({
                 ...defaultBookFilters,
@@ -403,6 +386,8 @@ export function Books({
                 values={filters.genres}
                 options={state.facets.genres}
                 onChange={(genres) => applyFilters({ genres })}
+                noun="genre"
+                icon="tag"
               />
             )}
             {state.facets.languages.length > 1 && (

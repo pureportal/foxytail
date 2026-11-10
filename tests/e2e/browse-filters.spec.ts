@@ -1,4 +1,4 @@
-import { test, expect, openScreen, openSettingsPage, type Page } from "./fixtures";
+import { test, expect, openFilters, openScreen, openSettingsPage, type Page } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -33,7 +33,7 @@ test.describe.serial("Title filters and navigation", () => {
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
     await signIn(page);
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
     const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
     const source = path.join(data, "movies", "Synthetic Movie.mp4");
@@ -100,27 +100,29 @@ test.describe.serial("Title filters and navigation", () => {
     const region = page.getByRole("region", { name: "Movie library" });
     const posters = region.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem");
     await expect(posters).toHaveCount(4);
-    await region.getByRole("button", { name: "Genres", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
+    const sheet = await openFilters(page);
+    await sheet
+      .getByRole("group", { name: "Genres", exact: true })
       .getByRole("checkbox", { name: "Drama", exact: true })
       .check();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
-      .getByRole("button", { name: "Done", exact: true })
-      .click();
     await expect(posters).toHaveCount(2);
     await expect(page).toHaveURL(/genre=Drama/);
-    await region.getByRole("combobox", { name: "Decade", exact: true }).selectOption("1990");
+    await sheet
+      .getByRole("group", { name: "Decade", exact: true })
+      .getByRole("radio", { name: "1990s", exact: true })
+      .check();
     await expect(posters).toHaveText([new RegExp(`${token} Alpha`)]);
-    await region.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await sheet.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(posters).toHaveCount(4);
     await expect(page).toHaveURL(new RegExp(`/movies\\?q=${token}$`));
-    await region.getByRole("combobox", { name: "Status", exact: true }).selectOption("watched");
+    const status = sheet.getByRole("group", { name: "Status", exact: true });
+    await status.getByRole("radio", { name: "Watched", exact: true }).check();
     await expect(posters).toHaveText([new RegExp(`${token} Gamma`)]);
-    await region.getByRole("combobox", { name: "Status", exact: true }).selectOption("unwatched");
+    await status.getByRole("radio", { name: "Unwatched", exact: true }).check();
     await expect(posters).toHaveCount(3);
-    await region.getByRole("combobox", { name: "Status", exact: true }).selectOption("");
+    await status.getByRole("radio", { name: "Any status", exact: true }).check();
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(sheet).toBeHidden();
     await region.getByRole("button", { name: /^Order by:/ }).click();
     await page.getByRole("menuitemradio", { name: "Year: newest", exact: true }).click();
     await expect(posters.locator(".media-poster-title")).toHaveText(
@@ -151,32 +153,38 @@ test.describe.serial("Title filters and navigation", () => {
     await region.getByRole("button", { name: "Unwatched", exact: true }).click();
     await expect(posters).toHaveCount(3);
     await expect(page).toHaveURL(/status=unwatched/);
-    await region.getByRole("button", { name: "More filters", exact: true }).click();
-    await region.getByRole("button", { name: "Exclude genres", exact: true }).click();
-    const exclude = page.getByRole("dialog", { name: "Exclude genres", exact: true });
-    await exclude.getByRole("checkbox", { name: "Drama", exact: true }).check();
-    await exclude.getByRole("button", { name: "Done", exact: true }).click();
+    const sheet = await openFilters(page);
+    await sheet
+      .getByRole("group", { name: "Exclude genres", exact: true })
+      .getByRole("checkbox", { name: "Drama", exact: true })
+      .check();
     await expect(posters.locator(".media-poster-title")).toHaveText(
       ["Beta", "Delta"].map((name) => `${token} ${name}`),
     );
     await expect(page).toHaveURL(/without=Drama/);
-    await expect(region.getByRole("button", { name: "Remove excluded genre Drama" })).toBeVisible();
-    await region.getByRole("button", { name: "Genres", exact: true }).click();
-    const genres = page.getByRole("dialog", { name: "Genres", exact: true });
+    const genres = sheet.getByRole("group", { name: "Genres", exact: true });
     await genres.getByRole("checkbox", { name: "Comedy", exact: true }).check();
     await genres.getByRole("checkbox", { name: "Mystery", exact: true }).check();
-    await genres.getByRole("button", { name: "Done", exact: true }).click();
     await expect(region.getByRole("heading", { name: "No matching movies" })).toBeVisible();
-    await region.getByRole("combobox", { name: "Genre match", exact: true }).selectOption("any");
+    await sheet
+      .getByRole("group", { name: "Genre match", exact: true })
+      .getByRole("radio", { name: "Any selected genre", exact: true })
+      .check();
     await expect(posters).toHaveCount(2);
     await expect(page).toHaveURL(/match=any/);
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(region.getByRole("button", { name: "Remove excluded genre Drama" })).toBeVisible();
     await page.reload();
     await expect(posters).toHaveCount(2);
-    await expect(region.getByRole("combobox", { name: "Genre match", exact: true })).toHaveValue(
-      "any",
-    );
+    await openFilters(page);
+    await expect(
+      sheet
+        .getByRole("group", { name: "Genre match", exact: true })
+        .getByRole("radio", { name: "Any selected genre", exact: true }),
+    ).toBeChecked();
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
     await accessible(page);
-    await region.getByRole("button", { name: "Clear filters", exact: true }).first().click();
+    await region.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(posters).toHaveCount(4);
   });
 
@@ -212,34 +220,28 @@ test.describe.serial("Title filters and navigation", () => {
     await openSettingsPage(page, "Devices");
     await expect(page).toHaveURL(/\/settings\/devices$/);
     await page.goto("/unknown-place");
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   });
 
   test("series use local genres and remember filters between screens", async ({ page }) => {
     await signIn(page, `/series?q=${token}`);
     const region = page.getByRole("region", { name: "Series library" });
-    await region.getByRole("button", { name: "Genres", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
+    const sheet = await openFilters(page);
+    await sheet
+      .getByRole("group", { name: "Genres", exact: true })
       .getByRole("checkbox", { name: "Mystery", exact: true })
       .check();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
-      .getByRole("button", { name: "Done", exact: true })
-      .click();
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
     const show = region.getByRole("button", { name: `${token} Show`, exact: true });
     await expect(show).toBeVisible();
-    await openScreen(page, "Library");
+    await openScreen(page, "Home");
     await openScreen(page, "Series");
     await expect(page).toHaveURL(/genre=Mystery/);
     await show.click();
     await expect(region.getByText(`${token} series plot`, { exact: true })).toBeVisible();
     await openScreen(page, "Series");
     await expect(show).toBeVisible();
-    await page.goto(`/?q=${token}&type=series`);
-    await expect(page.getByRole("combobox", { name: "Type", exact: true })).toHaveValue("series");
-    await expect(page.getByRole("heading", { name: `${token} Show`, exact: true })).toBeVisible();
   });
 
   test("phones use a bottom bar, a destination sheet and collapsible filters", async ({ page }) => {
@@ -256,18 +258,12 @@ test.describe.serial("Title filters and navigation", () => {
     await page.keyboard.press("Escape");
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await expect(more).toBeFocused();
-    const genre = page.getByRole("button", { name: "Genres", exact: true });
-    await expect(genre).toBeHidden();
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await genre.click();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
+    const sheet = await openFilters(page);
+    await sheet
+      .getByRole("group", { name: "Genres", exact: true })
       .getByRole("checkbox", { name: "Thriller", exact: true })
       .check();
-    await page
-      .getByRole("dialog", { name: "Genres", exact: true })
-      .getByRole("button", { name: "Done", exact: true })
-      .click();
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
     await expect(
       page.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem"),
@@ -275,7 +271,7 @@ test.describe.serial("Title filters and navigation", () => {
     await accessible(page);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const screen of ["Library", "Movies", "Series", "Music", "Collections", "Settings"]) {
+      for (const screen of ["Home", "Movies", "Series", "Music", "Collections", "Settings"]) {
         await openScreen(page, screen);
         await expect(
           page.getByRole("heading", { name: screen, exact: true }).first(),

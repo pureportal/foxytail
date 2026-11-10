@@ -139,11 +139,24 @@ export async function openRequestForm(page: Page) {
   return form;
 }
 
+export async function openFilters(page: Page) {
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters", exact: true });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
 export async function chooseLibrary(page: Page, library: string) {
-  const control = page.getByRole("combobox", { name: "Library", exact: true });
-  const filters = page.getByRole("button", { name: /^Filters/ });
-  if (await filters.isVisible()) await filters.click();
-  await control.selectOption(library);
+  const sheet = await openFilters(page);
+  const section = sheet.getByRole("group", { name: "Library", exact: true });
+  const select = section.getByRole("combobox", { name: "Library", exact: true });
+  if (await select.isVisible()) await select.selectOption(library);
+  else
+    await section
+      .getByRole("radio", { name: library, exact: true })
+      .or(section.locator(`input[type="radio"][value="${library}"]`))
+      .check();
+  await sheet.getByRole("button", { name: "Done", exact: true }).click();
 }
 
 export async function openDownloads(page: Page, service: string) {
