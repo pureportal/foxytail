@@ -111,7 +111,10 @@ export function useRemoteControl() {
         return;
       }
       const next = nextFocus(document.activeElement, direction);
-      if (!next) return;
+      if (!next) {
+        if (event.target instanceof HTMLSelectElement) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       focusElement(next);
     };
