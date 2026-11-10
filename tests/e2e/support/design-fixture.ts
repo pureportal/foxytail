@@ -119,6 +119,7 @@ export async function designFixture(
           tags: [],
           resolutions: [],
           years: movies.map((movie) => movie.year),
+          categories: [],
           unavailable: false,
         },
       });
@@ -129,6 +130,7 @@ export async function designFixture(
           tags: [],
           resolutions: [],
           kinds: ["series"],
+          categories: [],
           unavailable: false,
         },
       });

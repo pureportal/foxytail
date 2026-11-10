@@ -33,6 +33,7 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
           years: [],
           kinds: [],
           resolutions: [],
+          categories: [],
           unavailable: true,
         },
       });

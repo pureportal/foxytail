@@ -36,6 +36,7 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
           years: [],
           kinds: [],
           resolutions: [],
+          categories: [],
           unavailable: false,
         },
       });
