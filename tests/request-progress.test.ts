@@ -87,6 +87,14 @@ test("walks through every stage of an automatic request", () => {
     "Moving to Movies",
   );
   assert.equal(requestProgress(request({ status: "available", download })).label, "Ready to watch");
+  assert.equal(
+    requestProgress(request({ status: "available", kind: "manga", download })).label,
+    "Ready to read",
+  );
+  assert.equal(
+    requestProgress(request({ status: "available", kind: "music", download })).label,
+    "Ready to listen",
+  );
 });
 
 test("shows a pending search instead of the previous result", () => {

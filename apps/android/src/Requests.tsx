@@ -5,10 +5,19 @@ import { AppState, FlatList, Platform, StyleSheet, View } from "react-native";
 import {
   ManualRequestDraft,
   ReleaseSubmission,
+  isBookKind,
+  isVideoKind,
+  itemTitles,
   requestStatus,
   requestQuotaMessage,
+  type TitleTarget,
 } from "@foxytail/features";
-import { requests_quota, request_automatic_acquisition_disable, type Api } from "@foxytail/sdk";
+import {
+  requests_detail,
+  requests_quota,
+  request_automatic_acquisition_disable,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { ProviderRequestForm } from "./ProviderRequestForm";
@@ -22,11 +31,13 @@ export function Requests({
   identity,
   run,
   play,
+  openTitle,
 }: {
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
+  openTitle: (target: TitleTarget) => void;
 }) {
   const styles = useStyles();
   const requestStyles = useRequestsStyles();
@@ -103,6 +114,13 @@ export function Requests({
     await api.request(`/api/v1/requests/${id}`, "PATCH", { status });
     await refresh();
   }
+  async function openRequestTitle(id: string) {
+    const scope = generation.current;
+    const titles = itemTitles((await requests_detail(api, { id })).items);
+    if (scope !== generation.current) return;
+    if (titles.length === 1) openTitle(titles[0]!.target);
+    else setAvailable(id);
+  }
   const selected = requests.find((request) => request.id === review);
   const media = requests.find((request) => request.id === available);
   const episodeRequest = requests.find((request) => request.id === episodes);
@@ -123,6 +141,7 @@ export function Requests({
         api={api}
         request={media}
         play={play}
+        openTitle={openTitle}
         run={run}
         close={() => setAvailable(null)}
       />
@@ -221,9 +240,15 @@ export function Requests({
               />
             )}
             {(item.status === "available" ||
-              ["episodes_pending", "media_pending"].includes(item.reason ?? "")) && (
-              <Button title="View media" action={() => setAvailable(item.id)} />
-            )}
+              ["episodes_pending", "media_pending"].includes(item.reason ?? "")) &&
+              (isVideoKind(item.kind) ? (
+                <Button title="View media" action={() => setAvailable(item.id)} />
+              ) : (
+                <Button
+                  title={isBookKind(item.kind) ? "Open book" : "Open album"}
+                  action={() => void run(() => openRequestTitle(item.id))}
+                />
+              ))}
             {identity.admin && item.status === "monitoring" && (
               <Button
                 title="Find releases"

@@ -1121,6 +1121,7 @@ export function App() {
                   identity={identity}
                   run={run}
                   play={play}
+                  openTitle={openTitle}
                 />
               )}
               {tab === "downloads" && identity.admin && (

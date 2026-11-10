@@ -68,8 +68,8 @@ class AcquisitionWorkflowTest {
             acquisitionControl("Confirm import")
             acquisitionText("Available")
             acquisitionControl("Requests")
-            acquisitionControl("View media")
-            acquisitionControl("Play media")
+            acquisitionControl("Open album")
+            acquisitionControl("Play album")
             val deadline = SystemClock.elapsedRealtime() + 30000
             var playing = false
             while (!playing && SystemClock.elapsedRealtime() < deadline) {

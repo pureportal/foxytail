@@ -1,6 +1,7 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
+import { isVideoKind, itemTitles, type TitleTarget } from "@foxytail/features";
 import { requests_detail, type Api } from "@foxytail/sdk";
 import type { Item, MediaRequest } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
@@ -11,12 +12,14 @@ export function RequestMedia({
   request,
   close,
   play,
+  openTitle,
   run,
 }: {
   api: Api;
   request: MediaRequest;
   close: () => void;
   play: (item: Item) => Promise<void>;
+  openTitle: (target: TitleTarget) => void;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const styles = useStyles();
@@ -40,10 +43,23 @@ export function RequestMedia({
       generation.current++;
     };
   }, [api, request.id, run, attempt]);
+  const rows = isVideoKind(request.kind)
+    ? items.map((item) => ({
+        key: item.id,
+        title: item.title,
+        label: "Play media",
+        action: () => void run(() => play(item)),
+      }))
+    : itemTitles(items).map(({ target, title }) => ({
+        key: `${target.type}:${target.id}`,
+        title,
+        label: "Open",
+        action: () => openTitle(target),
+      }));
   return (
     <FlatList
-      data={items}
-      keyExtractor={(item) => item.id}
+      data={rows}
+      keyExtractor={(row) => row.key}
       ListHeaderComponent={
         <View style={styles.form}>
           <Button title="Back to requests" action={close} />
@@ -62,10 +78,10 @@ export function RequestMedia({
           )}
         </View>
       }
-      renderItem={({ item }) => (
+      renderItem={({ item: row }) => (
         <View style={styles.item}>
-          <Text style={styles.text}>{item.title}</Text>
-          <Button title="Play media" action={() => void run(() => play(item))} />
+          <Text style={styles.text}>{row.title}</Text>
+          <Button title={row.label} action={row.action} />
         </View>
       )}
       ListEmptyComponent={!loading ? <Text style={styles.text}>No media.</Text> : undefined}

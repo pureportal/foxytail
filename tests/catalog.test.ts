@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
-import { Catalog, itemTitle } from "../packages/features/src/catalog.ts";
+import { Catalog, itemTitle, itemTitles } from "../packages/features/src/catalog.ts";
 import type { Item } from "../packages/contracts/src/index.ts";
 
 const response = (items: unknown[], next_cursor: string | null) => ({
@@ -157,4 +157,16 @@ test("library items open the series, movie or album they belong to", () => {
   });
   assert.deepEqual(itemTitle(item({ id: "book", kind: "manga" })), { type: "book", id: "book" });
   assert.equal(itemTitle(item({ movie_id: null })), null);
+  assert.deepEqual(
+    itemTitles([
+      item({ id: "one", kind: "music", release_id: "album", parent_title: "Album" }),
+      item({ id: "two", kind: "music", release_id: "album", parent_title: "Album" }),
+      item({ id: "loose", kind: "music", release_id: null }),
+      item({ id: "book", kind: "book", title: "Book", parent_title: null }),
+    ]),
+    [
+      { target: { type: "release", id: "album" }, title: "Album" },
+      { target: { type: "book", id: "book" }, title: "Book" },
+    ],
+  );
 });

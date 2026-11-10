@@ -26,6 +26,17 @@ export function itemTitle(item: Item): TitleTarget | null {
   return null;
 }
 
+export function itemTitles(items: Item[]) {
+  const titles = new Map<string, { target: TitleTarget; title: string }>();
+  for (const item of items) {
+    const target = itemTitle(item);
+    if (!target) continue;
+    const key = `${target.type}:${target.id}`;
+    if (!titles.has(key)) titles.set(key, { target, title: item.parent_title ?? item.title });
+  }
+  return [...titles.values()];
+}
+
 export const catalogSectionLabels: Record<CatalogSection, string> = {
   movies: "Movies",
   "movies/tv": "Movies · TV",

@@ -3,6 +3,7 @@ export { ServerDiscovery } from "./server-discovery.ts";
 export {
   Catalog,
   itemTitle,
+  itemTitles,
   catalogSectionLabels,
   catalogSortLabels,
   titleTargetLabels,

@@ -1311,6 +1311,7 @@ export function App() {
                         identity={identity}
                         run={run}
                         play={playItem}
+                        openTitle={openTitle}
                         discover={() => navigate({ screen: "Discover", detail: null, search: "" })}
                       />
                     )}

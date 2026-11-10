@@ -1,4 +1,5 @@
 import type { MediaRequest } from "@foxytail/contracts";
+import { isBookKind } from "./books.ts";
 import { releaseReasons } from "./release-policy.ts";
 
 export const requestStages = ["Search", "Download", "Import", "Ready"] as const;
@@ -132,7 +133,15 @@ export function requestProgress(request: MediaRequest): RequestProgress {
         label: library ? `Moving to ${library}` : "Moving to library",
       };
     case "available":
-      return { ...base, step: 3, label: "Ready to watch" };
+      return {
+        ...base,
+        step: 3,
+        label: isBookKind(request.kind)
+          ? "Ready to read"
+          : request.kind === "music"
+            ? "Ready to listen"
+            : "Ready to watch",
+      };
     case "needs_attention":
       return {
         ...base,

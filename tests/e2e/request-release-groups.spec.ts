@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, nowPlaying, openScreen } from "./fixtures";
 import { providerCacheSignature } from "../fixtures/provider-cache";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -139,7 +139,7 @@ test("album requests require one complete edition and recover playable catalog t
       .poll(async () => (await detail()).request.status, { timeout: 60000 })
       .toBe("available");
     expect((await detail()).items).toHaveLength(2);
-    await expect(row.getByRole("button", { name: "View media", exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Open album", exact: true })).toBeVisible();
     await rename(file, file + ".hidden");
     await scan();
     await expect
@@ -151,11 +151,15 @@ test("album requests require one complete edition and recover playable catalog t
     await expect
       .poll(async () => (await detail()).request.status, { timeout: 60000 })
       .toBe("available");
-    await row.getByRole("button", { name: "View media", exact: true }).click();
-    await expect(row.getByRole("button", { name: "Play", exact: true })).toHaveCount(2);
-    await row.getByRole("button", { name: "Play", exact: true }).first().click();
+    await row.getByRole("button", { name: "Open album", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Play album", exact: true }).click();
     await expect
-      .poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime))
+      .poll(() =>
+        nowPlaying(page, "edition-b-first")
+          .locator("audio")
+          .evaluate((audio: HTMLAudioElement) => audio.currentTime),
+      )
       .toBeGreaterThan(0);
     expect(
       (await db.query(`SELECT count(*) FROM ${schema}.acquisitions WHERE request_id=$1`, [request]))

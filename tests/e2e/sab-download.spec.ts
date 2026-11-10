@@ -446,18 +446,17 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
       const requestRow = page.locator("li").filter({
         has: page.getByRole("heading", { name: title, exact: true }),
       });
-      await requestRow.getByRole("button", { name: "View media", exact: true }).click();
-      await requestRow.getByRole("button", { name: "Play", exact: true }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await requestRow.getByRole("button", { name: "Open album", exact: true }).click();
+      await page.getByRole("button", { name: "Play album", exact: true }).click();
+      const player = page
+        .getByRole("region", { name: "Now playing", exact: true })
+        .locator("audio");
       await expect
-        .poll(
-          () => page.locator("audio").evaluate((audio) => (audio as HTMLAudioElement).currentTime),
-          {
-            timeout: 15000,
-          },
-        )
+        .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime), {
+          timeout: 15000,
+        })
         .toBeGreaterThan(0.1);
-      await page.getByRole("button", { name: "Close player", exact: true }).click();
+      await player.evaluate((audio: HTMLAudioElement) => audio.pause());
     }
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Downloaders");

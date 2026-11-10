@@ -3,6 +3,9 @@ import {
   ManualRequestDraft,
   ReleaseSubmission,
   formatBytes,
+  isBookKind,
+  isVideoKind,
+  itemTitles,
   releaseFacts,
   skippedFileText,
   requestGroup,
@@ -11,6 +14,7 @@ import {
   requestQuotaMessage,
   requestStages,
   type RequestGroup,
+  type TitleTarget,
 } from "@foxytail/features";
 import {
   requests_detail,
@@ -23,7 +27,7 @@ import { ReleaseReview } from "./ReleaseReview";
 import { RequestComposer } from "./RequestComposer";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { RequestEpisodes } from "./RequestEpisodes";
 import { FilterSelect, TitleFilters } from "./TitleFilters";
 import { DiscoverImageView } from "./DiscoverPoster";
@@ -40,6 +44,33 @@ const kindLabels: Record<string, string> = {
   manga: "Manga",
   adult: "Protected",
 };
+function mediaAction(kind: string): { icon: IconName; label: string } {
+  if (isBookKind(kind)) return { icon: "book", label: "Open book" };
+  if (kind === "music") return { icon: "music", label: "Open album" };
+  return { icon: "movies", label: "View media" };
+}
+
+function RequestTitles({ items, open }: { items: Item[]; open: (target: TitleTarget) => void }) {
+  const titles = itemTitles(items);
+  if (!titles.length) return <p>Media unavailable. Ask an administrator to check the library.</p>;
+  return (
+    <ul className="request-media-list" aria-label="Available media">
+      {titles.map(({ target, title }) => (
+        <li key={`${target.type}:${target.id}`}>
+          <span className="request-media-title">{title}</span>
+          <button
+            type="button"
+            className="primary request-play-button"
+            onClick={() => open(target)}
+          >
+            Open
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RequestProgressView({ request }: { request: MediaRequest }) {
   const progress = requestProgress(request);
   const closed = request.status === "cancelled" || request.status === "rejected";
@@ -82,12 +113,14 @@ export function Requests({
   identity,
   run,
   play,
+  openTitle,
   discover,
 }: {
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
+  openTitle: (target: TitleTarget) => void;
   discover?: () => void;
 }) {
   const [review, setReview] = useState<string | null>(null);
@@ -368,6 +401,11 @@ export function Requests({
                       setSelected({ id: request.id, items: null });
                       void run(async () => {
                         const detail = await requests_detail(api, { id: request.id });
+                        const titles = itemTitles(detail.items);
+                        if (!isVideoKind(request.kind) && titles.length === 1) {
+                          openTitle(titles[0]!.target);
+                          return;
+                        }
                         setSelected((selected) =>
                           selected?.id === request.id
                             ? { ...selected, items: detail.items }
@@ -376,14 +414,16 @@ export function Requests({
                       });
                     }}
                   >
-                    <Icon name="movies" />
-                    View media
+                    <Icon name={mediaAction(request.kind).icon} />
+                    {mediaAction(request.kind).label}
                   </button>
                 )}
               {selected?.id === request.id &&
                 selected.items &&
-                (selected.items.length === 1 &&
-                (request.kind === "movie" || request.kind === "adult") ? (
+                (!isVideoKind(request.kind) ? (
+                  <RequestTitles items={selected.items} open={openTitle} />
+                ) : selected.items.length === 1 &&
+                  (request.kind === "movie" || request.kind === "adult") ? (
                   <button
                     type="button"
                     autoFocus
