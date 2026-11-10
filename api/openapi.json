@@ -5084,6 +5084,44 @@
       }
     },
     "/api/v1/libraries/{id}": {
+      "delete": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_delete_library",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "catalog"

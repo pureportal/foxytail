@@ -165,6 +165,10 @@ const errorText: Record<string, string> = {
   overlapping_storage_root: "Choose a folder separate from existing libraries and downloads.",
   library_directory_required: "Choose an existing folder.",
   library_folder_required: "Keep at least one folder, or choose the destination folder.",
+  last_library_folder: "Keep at least one folder, or delete the library.",
+  library_in_use:
+    "Downloads, imports or moves into this library are still running. Wait or cancel them.",
+  protected_unlock_required: "Unlock protected libraries first.",
   library_folder_unavailable:
     "No library folder is available for this title. Check Settings → Libraries.",
   protected_library_required: "Adult folders need a protected library.",

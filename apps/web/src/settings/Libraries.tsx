@@ -75,10 +75,13 @@ export function LibrarySettings({
             library={library}
             sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
             movable={custom}
+            decisionProfiles={decisionProfiles}
             scanning={scanning === library.id}
             refresh={refresh}
             run={run}
             scan={() => scan(library)}
+            openMetadata={() => setMetadataLibrary(library)}
+            openSchedule={() => setScanLibrary(library)}
           />
         ))}
         {custom.map((library) => (

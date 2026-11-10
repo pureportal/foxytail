@@ -15,6 +15,7 @@ use uuid::Uuid;
 pub(crate) mod availability;
 pub mod browse;
 pub mod continue_watching;
+pub mod deletion;
 pub(crate) mod destinations;
 pub mod filters;
 pub mod folders;

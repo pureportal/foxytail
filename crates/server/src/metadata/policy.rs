@@ -158,19 +158,19 @@ pub async fn update(
         .validate()
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_metadata_policy"))?;
     let mut tx = state.db.begin().await?;
-    let changed =
-        sqlx::query("UPDATE libraries SET metadata_policy=$2 WHERE id=$1 AND metadata_policy<>$2")
-            .bind(id)
-            .bind(json!(policy))
-            .execute(&mut *tx)
-            .await?
-            .rows_affected();
-    if changed > 0 {
+    let changed: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE libraries SET metadata_policy=$2 WHERE (id=$1 OR parent_id=$1) AND metadata_policy<>$2 RETURNING id",
+    )
+    .bind(id)
+    .bind(json!(policy))
+    .fetch_all(&mut *tx)
+    .await?;
+    for library in changed {
         jobs::enqueue_in(
             &mut tx,
             "metadata_merge",
-            json!({"library_id":id}),
-            format!("metadata_merge:{id}"),
+            json!({"library_id":library}),
+            format!("metadata_merge:{library}"),
         )
         .await?;
     }

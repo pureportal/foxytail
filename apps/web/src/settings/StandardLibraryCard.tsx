@@ -1,5 +1,5 @@
 import type { Api } from "@foxytail/sdk";
-import type { Library } from "@foxytail/contracts";
+import type { DecisionProfile, Library } from "@foxytail/contracts";
 import {
   displayPath,
   folderCapacity,
@@ -11,25 +11,32 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { MigrationDialog } from "./MigrationDialog";
+import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
 
 export function StandardLibraryCard({
   api,
   library,
   sections,
   movable,
+  decisionProfiles,
   scanning,
   refresh,
   run,
   scan,
+  openMetadata,
+  openSchedule,
 }: {
   api: Api;
   library: Library;
   sections: Library[];
   movable: Library[];
+  decisionProfiles: DecisionProfile[];
   scanning: boolean;
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
   scan: () => void;
+  openMetadata: () => void;
+  openSchedule: () => void;
 }) {
   const roots = libraryRoots(sections);
   const count = sections.reduce((total, entry) => total + entry.count, 0);
@@ -68,6 +75,7 @@ export function StandardLibraryCard({
               </ActionForm>
             )}
           </ActionDialog>
+          <DeleteLibraryButton api={api} library={library} refresh={refresh} run={run} />
         </div>
       </header>
       <ul className="library-folders library-roots">
@@ -155,6 +163,15 @@ export function StandardLibraryCard({
           />
           Download target
         </label>
+        <LibraryOptions
+          api={api}
+          library={library}
+          decisionProfiles={decisionProfiles}
+          refresh={refresh}
+          run={run}
+          openMetadata={openMetadata}
+          openSchedule={openSchedule}
+        />
       </footer>
     </li>
   );

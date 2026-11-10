@@ -213,7 +213,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/devices",get(pairing::devices))
         .route("/api/v1/devices/{id}",delete(pairing::revoke))
         .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
-        .route("/api/v1/libraries/{id}",patch(catalog::libraries::update))
+        .route("/api/v1/libraries/{id}",patch(catalog::libraries::update).delete(catalog::deletion::delete))
         .route("/api/v1/libraries/standard",post(catalog::layout::create))
         .route("/api/v1/libraries/{id}/roots",post(catalog::layout::add_root))
         .route("/api/v1/libraries/{id}/migration",get(catalog::migration::inspect).post(catalog::migration::start))

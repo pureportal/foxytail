@@ -4,7 +4,6 @@ import {
   displayPath,
   folderCapacity,
   folderUsage,
-  holdsAnyKind,
   libraryKindLabels,
   libraryKindSummary,
   type LibraryKind,
@@ -13,7 +12,7 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { FolderKindSelect } from "./LibraryForm";
-import { Advanced, useAdvanced } from "./advanced";
+import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
 
 export function LibraryCard({
   api,
@@ -38,7 +37,6 @@ export function LibraryCard({
   openMetadata: () => void;
   openSchedule: () => void;
 }) {
-  const advanced = useAdvanced();
   const update = (body: Record<string, unknown>) =>
     void run(async () => {
       await api.request(`/api/v1/libraries/${library.id}`, "PATCH", body);
@@ -87,6 +85,7 @@ export function LibraryCard({
               </ActionForm>
             )}
           </ActionDialog>
+          <DeleteLibraryButton api={api} library={library} refresh={refresh} run={run} />
         </div>
       </header>
       <ul className="library-folders">
@@ -175,43 +174,15 @@ export function LibraryCard({
             Protected by PIN
           </label>
         )}
-        {advanced &&
-          library.managed &&
-          !library.protected &&
-          holdsAnyKind(library, ["movie", "series", "anime"]) && (
-            <label className="library-decision-profile">
-              Decisions
-              <select
-                value={library.decision_profile_id ?? ""}
-                onChange={(event) => {
-                  const decision_profile_id = event.target.value || null;
-                  void run(async () => {
-                    await api.request(`/api/v1/libraries/${library.id}/decision-profile`, "PUT", {
-                      decision_profile_id,
-                    });
-                    await refresh();
-                  });
-                }}
-              >
-                <option value="">Default</option>
-                {decisionProfiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        <Advanced>
-          <span className="library-card-links">
-            <button className="link-button" onClick={openMetadata}>
-              Metadata sources
-            </button>
-            <button className="link-button" onClick={openSchedule}>
-              Scan schedule
-            </button>
-          </span>
-        </Advanced>
+        <LibraryOptions
+          api={api}
+          library={library}
+          decisionProfiles={decisionProfiles}
+          refresh={refresh}
+          run={run}
+          openMetadata={openMetadata}
+          openSchedule={openSchedule}
+        />
       </footer>
     </li>
   );

@@ -367,7 +367,7 @@ pub async fn remove_folder(
             None => entry.id == folder,
         });
     if !remaining.iter().any(|entry| entry.library_id == id) {
-        return Err(ApiError(StatusCode::CONFLICT, "library_folder_required"));
+        return Err(ApiError(StatusCode::CONFLICT, "last_library_folder"));
     }
     let files: Vec<(Uuid, String)> = sqlx::query_as("SELECT f.id,f.path FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=ANY($1) AND f.available")
         .bind(&group)

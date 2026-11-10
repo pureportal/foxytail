@@ -90,6 +90,11 @@ pub async fn update(
         .bind(input.interval_seconds.map(|value| value as i32))
         .fetch_one(&mut *tx)
         .await?;
+    sqlx::query("UPDATE libraries SET scan_interval_seconds=$2,next_scan_at=CASE WHEN $2::integer IS NULL THEN NULL ELSE now()+make_interval(secs=>$2) END,scan_schedule_revision=scan_schedule_revision+1 WHERE parent_id=$1")
+        .bind(id)
+        .bind(input.interval_seconds.map(|value| value as i32))
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(schedule))
 }

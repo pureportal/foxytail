@@ -471,6 +471,18 @@ export function catalog_create_standard_library(
   >(route, "POST", body, options);
 }
 
+export function catalog_delete_library(
+  api: Api,
+  parameters: operations["catalog_delete_library"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/libraries/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
 export function catalog_dismiss_continue_watching(
   api: Api,
   parameters: operations["catalog_dismiss_continue_watching"]["parameters"]["path"],
