@@ -149,6 +149,112 @@ pub async fn update_account(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/api/v1/accounts/{id}", operation_id = "auth_delete_account", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn delete_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    let identity = super::authenticate(&state, &headers).await?;
+    identity.require_settings()?;
+    if id == identity.account_id {
+        return Err(ApiError(StatusCode::CONFLICT, "own_account"));
+    }
+    let mut tx = state.db.begin().await?;
+    sqlx::query_scalar::<_, Uuid>("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "account_not_found"))?;
+    let profiles: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+    let (submitting, private): (bool, bool) = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM download_submissions WHERE profile_id=ANY($1)),EXISTS(SELECT 1 FROM requests WHERE profile_id=ANY($1) AND protected)",
+    )
+    .bind(&profiles)
+    .fetch_one(&mut *tx)
+    .await?;
+    if submitting {
+        return Err(ApiError(StatusCode::CONFLICT, "account_in_use"));
+    }
+    if private && !identity.adult {
+        return Err(ApiError(StatusCode::FORBIDDEN, "adult_account_required"));
+    }
+    let duplicates: Vec<(Uuid, bool)> = sqlx::query_as(
+        "SELECT r.id,EXISTS(SELECT 1 FROM acquisitions a WHERE a.request_id=r.id AND a.status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))
+         FROM requests r WHERE r.profile_id=ANY($1) AND r.external_id IS NOT NULL AND r.status NOT IN ('cancelled','rejected')
+           AND EXISTS(SELECT 1 FROM requests mine WHERE mine.profile_id=$2 AND mine.kind=r.kind AND mine.provider=r.provider AND mine.external_id=r.external_id AND mine.scope=r.scope AND mine.status NOT IN ('cancelled','rejected'))",
+    )
+    .bind(&profiles)
+    .bind(identity.profile_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    if duplicates.iter().any(|(_, active)| *active) {
+        return Err(ApiError(StatusCode::CONFLICT, "account_in_use"));
+    }
+    for (request, _) in duplicates {
+        crate::requests::record_change(&mut tx, request, "cancelled", None).await?;
+    }
+    sqlx::query("INSERT INTO request_interests(request_id,profile_id) SELECT id,$2 FROM requests WHERE profile_id=ANY($1) ON CONFLICT DO NOTHING")
+        .bind(&profiles)
+        .bind(identity.profile_id)
+        .execute(&mut *tx)
+        .await?;
+    for table in [
+        "requests",
+        "release_searches",
+        "request_search_monitors",
+        "automatic_acquisitions",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} SET profile_id=$2 WHERE profile_id=ANY($1)"
+        )))
+        .bind(&profiles)
+        .bind(identity.profile_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    for table in [
+        "provider_operations",
+        "playback_sessions",
+        "events",
+        "playlists",
+        "music_queues",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE profile_id=ANY($1)"
+        )))
+        .bind(&profiles)
+        .execute(&mut *tx)
+        .await?;
+    }
+    sqlx::query("DELETE FROM pairing WHERE account_id=$1 OR profile_id=ANY($2)")
+        .bind(id)
+        .bind(&profiles)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE audit_events SET account_id=NULL WHERE account_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM accounts WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO audit_events(account_id,action,object_id) VALUES($1,'account_deleted',$2)",
+    )
+    .bind(identity.account_id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[utoipa::path(delete, path = "/api/v1/accounts/{id}/pin", operation_id = "auth_clear_account_pin", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn clear_pin(
     State(state): State<AppState>,

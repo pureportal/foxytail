@@ -68,7 +68,7 @@ impl Modify for Security {
         crate::auth::login, crate::auth::logout, crate::auth::me,
         crate::auth::setup::status, crate::auth::setup::create,
         crate::auth::accounts, crate::auth::create_account, crate::auth::accounts::reset_account_password,
-        crate::auth::accounts::update_account, crate::auth::accounts::clear_pin,
+        crate::auth::accounts::update_account, crate::auth::accounts::delete_account, crate::auth::accounts::clear_pin,
         crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,
         crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::access::update,
         crate::pairing::start, crate::pairing::poll, crate::pairing::challenge, crate::pairing::cancel,

@@ -144,6 +144,8 @@ const errorText: Record<string, string> = {
   pin_required: "Enter the PIN to continue as this account.",
   invalid_approval: "Enter your PIN or password.",
   own_administration: "You can't remove your own administrator access.",
+  own_account: "You can't delete your own account.",
+  account_in_use: "Downloads for this account are still running. Try again when they finish.",
   invalid_preferences: "Check the account settings and try again.",
   invalid_grant: "This account can't use that library.",
   reauthentication_required: "Sign in again to switch to an adult profile.",

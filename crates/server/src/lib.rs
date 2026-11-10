@@ -193,7 +193,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/session/lock",post(auth::access::lock))
         .route("/api/v1/auth/session/resume",post(auth::access::resume))
         .route("/api/v1/accounts",get(auth::accounts).post(auth::create_account))
-        .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account))
+        .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account).delete(auth::accounts::delete_account))
         .route("/api/v1/accounts/{id}/password",put(auth::accounts::reset_account_password))
         .route("/api/v1/accounts/{id}/pin",delete(auth::accounts::clear_pin))
         .route("/api/v1/protected/pin",put(auth::set_pin))

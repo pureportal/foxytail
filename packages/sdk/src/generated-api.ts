@@ -132,6 +132,18 @@ export function auth_create_account(
   >(route, "POST", body, options);
 }
 
+export function auth_delete_account(
+  api: Api,
+  parameters: operations["auth_delete_account"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
 export function auth_lock(api: Api, options?: RequestOptions): Promise<void> {
   const route = "/api/v1/protected/lock";
   return api.request<void>(route, "POST", undefined, options);

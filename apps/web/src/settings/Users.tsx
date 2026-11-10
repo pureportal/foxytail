@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import { auth_delete_account, type Api } from "@foxytail/sdk";
 import type { Identity, Library, components } from "@foxytail/contracts";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
+import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { useAdvanced } from "./advanced";
 
@@ -188,6 +189,7 @@ export function UserSettings({
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const advanced = useAdvanced();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const grant = useCallback(
     async (library: string, account: string, allow: boolean) => {
@@ -307,6 +309,28 @@ export function UserSettings({
                     >
                       <Icon name="unlock" />
                       Remove PIN
+                    </button>
+                  )}
+                  {!own && (
+                    <button
+                      className="button-with-icon"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          if (
+                            !(await confirm(
+                              `${account.name} will be deleted. Their requests move to you.`,
+                              "Delete account",
+                            ))
+                          )
+                            return;
+                          await auth_delete_account(api, { id: account.id });
+                          await refresh();
+                        })
+                      }
+                    >
+                      <Icon name="trash" />
+                      Delete
                     </button>
                   )}
                 </div>
