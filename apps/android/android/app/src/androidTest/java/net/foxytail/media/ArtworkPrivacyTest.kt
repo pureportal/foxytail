@@ -54,7 +54,7 @@ class ArtworkPrivacyTest {
             marker.delete()
             resume.delete()
             openMusicAlbum(origin)
-            acquisitionControl("Library")
+            acquisitionControl("Home")
             onElement(10000) { contentDescription == "Search" }.setText("Private Fixture")
             acquisitionControl("Unlock protected libraries")
             onElement(10000) { contentDescription == "PIN" }.setText(requireNotNull(arguments.getString("pin")))

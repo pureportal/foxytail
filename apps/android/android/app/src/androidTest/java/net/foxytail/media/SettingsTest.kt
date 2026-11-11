@@ -148,7 +148,7 @@ class SettingsTest {
             onElement(10000) { contentDescription == "Account password" }.setText(input.getString("password"))
             hideAcquisitionKeyboard()
             acquisitionControl("Set PIN")
-            onElement(15000) { contentDescription == "Library" && isSelected }
+            onElement(15000) { contentDescription == "Home" && isSelected }
             assertFalse(get("/api/v1/auth/me").getBoolean("unlocked"))
             acquisitionControl("Unlock protected libraries", true)
             onElement(10000) { contentDescription == "PIN" }.setText(input.getString("pin"))
@@ -195,7 +195,7 @@ class SettingsTest {
             assertEquals(credential.sessionId, storedDeviceCredential(context, argument("serverId"), argument("serverUrl")).sessionId)
             acquisitionDiagnostics("settings-account-picker")
             acquisitionControl(current.getString("profile_name"))
-            onElement(15000) { contentDescription == "Library" && isSelected }
+            onElement(15000) { contentDescription == "Home" && isSelected }
             val resumed = get("/api/v1/auth/me")
             assertEquals(current.getString("session_id"), resumed.getString("session_id"))
             assertFalse(resumed.getBoolean("settings_approved"))

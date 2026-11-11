@@ -95,7 +95,7 @@ class SessionRevocationTest {
             }
             val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
-            acquisitionControl("Library")
+            acquisitionControl("Home")
             acquisitionControl("Unlock protected libraries", true)
             onElement(10000) { contentDescription == "PIN" }.setText(requireNotNull(arguments.getString("pin")))
             hideAcquisitionKeyboard()

@@ -104,7 +104,7 @@ internal fun acquisitionDiagnostics(name: String) {
 }
 
 internal fun UiAutomatorTestScope.createAlbumRequest(title: String) {
-    acquisitionControl("Library")
+    acquisitionControl("Home")
     acquisitionControl("Requests")
     onElement(30000) { isVisibleToUser && textAsString() == "Find a title" }
     UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().description("Title"))

@@ -35,6 +35,10 @@ const icons = {
   sort: "ArrowUpDown",
   heart: "Heart",
   chevronRight: "ChevronRight",
+  more: "LayoutGrid",
+  devices: "MonitorSmartphone",
+  sparkles: "Sparkles",
+  key: "KeyRound",
 };
 const filled = new Set(["play"]);
 const size = 72;

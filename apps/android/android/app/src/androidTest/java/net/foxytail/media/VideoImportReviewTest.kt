@@ -28,7 +28,7 @@ class VideoImportReviewTest {
         try {
             phase("Open import review")
             openAcquisitionClient()
-            acquisitionControl("Library")
+            acquisitionControl("Home")
             acquisitionControl("Downloads")
             acquisitionControl("Review import")
             UiScrollable(UiSelector().scrollable(true)).scrollToBeginning(20)

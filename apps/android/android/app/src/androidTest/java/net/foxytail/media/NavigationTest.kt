@@ -21,16 +21,21 @@ import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
-    private val destinations = listOf("Library", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
-    private val sidebar = listOf("Library", "Movies", "Series", "Music", "Books", "Discover", "Requests", "Downloads", "Collections", "Offline", "Settings")
+    private val destinations = listOf("Home", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
+    private val sidebar = listOf("Home", "Movies", "Series", "Music", "Books", "Discover", "Requests", "Downloads", "Collections", "Offline", "Settings")
     private val headerActions = Pattern.compile("Unlock protected libraries|Hide protected libraries|Credits|Switch account|Switch server|Sign out")
 
     @Test
     fun navigationFitsAndOpensEveryDestination() = uiAutomator {
         try {
             openAcquisitionClient()
-            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            val bounds = destinations.map { label ->
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val device = UiDevice.getInstance(instrumentation)
+            val television = instrumentation.targetContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            val metrics = instrumentation.targetContext.resources.displayMetrics
+            val bar = !television && metrics.widthPixels / metrics.density < 600
+            val shown = if (bar) listOf("Home", "Movies", "Series", "Discover", "More") else destinations
+            val bounds = shown.map { label ->
                 val button = requireNotNull(device.wait(Until.findObject(By.desc(label)), 10000))
                 val area = button.visibleBounds
                 assertTrue("$label has no usable target", area.width() > 30 && area.height() > 30)
@@ -38,12 +43,15 @@ class NavigationTest {
                 area
             }
             val column = bounds.map { it.left }.distinct().size == 1
-            assertTrue("Navigation takes more than three rows", column || bounds.map { it.top }.distinct().size <= 3)
+            if (bar) assertEquals("The phone tab bar should occupy one row", 1, bounds.map { it.top }.distinct().size)
+            else assertTrue("Navigation takes more than three rows", column || bounds.map { it.top }.distinct().size <= 3)
             for (label in destinations) {
+                val inSheet = bar && label in sheetDestinations
+                if (inSheet) acquisitionControl("More")
                 acquisitionControl(label)
-                assertTrue("$label is not selected", device.wait(Until.hasObject(By.desc(label).selected(true)), 10000))
+                assertTrue("$label is not selected", device.wait(Until.hasObject(By.desc(if (inSheet) "More" else label).selected(true)), 10000))
                 val content = when (label) {
-                    "Library" -> "Search"
+                    "Home" -> "Search"
                     "Movies" -> "Search movies"
                     "Collections" -> "Refresh saved items"
                     "Requests" -> "Search"
@@ -58,7 +66,7 @@ class NavigationTest {
                 assertTrue("$label did not render its content", device.wait(Until.hasObject(By.desc(content)), 10000))
                 if (label == "Requests") assertTrue(device.wait(Until.hasObject(By.text("Find a title")), 10000))
             }
-            acquisitionControl("Library")
+            acquisitionControl("Home")
             assertTrue(device.wait(Until.hasObject(By.desc("Search")), 10000))
             acquisitionDiagnostics("navigation-layout")
         } catch (error: Throwable) {
@@ -74,7 +82,7 @@ class NavigationTest {
             assertTrue("This check requires an actual TV system image", instrumentation.targetContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
             openAcquisitionClient()
             val device = UiDevice.getInstance(instrumentation)
-            assertTrue("The selected destination did not receive initial remote focus", device.wait(Until.hasObject(By.desc("Library").focused(true)), 10000))
+            assertTrue("The selected destination did not receive initial remote focus", device.wait(Until.hasObject(By.desc("Home").focused(true)), 10000))
             val bounds = sidebar.map { requireNotNull(device.findObject(By.desc(it))).visibleBounds }
             assertEquals("TV navigation should occupy one column", 1, bounds.map { it.left }.distinct().size)
             for (label in sidebar.drop(1)) {
@@ -90,20 +98,20 @@ class NavigationTest {
                 assertTrue("Reverse remote focus did not reach $label", device.wait(Until.hasObject(By.desc(label).focused(true)), 5000))
             }
             device.pressDPadCenter()
-            assertTrue(device.wait(Until.hasObject(By.desc("Library").selected(true)), 10000))
+            assertTrue(device.wait(Until.hasObject(By.desc("Home").selected(true)), 10000))
             device.pressDPadLeft()
-            assertTrue("Left navigation escaped the sidebar", device.wait(Until.hasObject(By.desc("Library").focused(true)), 5000))
+            assertTrue("Left navigation escaped the sidebar", device.wait(Until.hasObject(By.desc("Home").focused(true)), 5000))
             device.pressDPadUp()
             assertTrue("The header actions are unreachable by remote", device.wait(Until.hasObject(By.desc(headerActions).focused(true)), 5000))
             device.pressDPadDown()
             device.pressDPadLeft()
             device.pressDPadLeft()
-            assertTrue("Returning from the header lost the selected destination", device.wait(Until.hasObject(By.desc("Library").focused(true)), 5000))
+            assertTrue("Returning from the header lost the selected destination", device.wait(Until.hasObject(By.desc("Home").focused(true)), 5000))
             device.pressDPadRight()
             assertTrue("Remote focus could not leave the sidebar for search", device.wait(Until.hasObject(By.desc("Search").focused(true)), 5000))
             acquisitionDiagnostics("navigation-search-focused")
             device.pressDPadLeft()
-            assertTrue("Remote focus could not return to Library", device.wait(Until.hasObject(By.desc("Library").focused(true)), 5000))
+            assertTrue("Remote focus could not return to Home", device.wait(Until.hasObject(By.desc("Home").focused(true)), 5000))
             device.pressDPadRight()
             assertTrue(device.wait(Until.hasObject(By.desc("Search").focused(true)), 5000))
             device.pressDPadCenter()
@@ -117,7 +125,7 @@ class NavigationTest {
             device.pressBack()
             waitForKeyboard(false)
             device.pressDPadLeft()
-            assertTrue("Closing the keyboard did not restore remote navigation", device.wait(Until.hasObject(By.desc("Library").focused(true)), 5000))
+            assertTrue("Closing the keyboard did not restore remote navigation", device.wait(Until.hasObject(By.desc("Home").focused(true)), 5000))
             acquisitionDiagnostics("navigation-tv-remote")
         } catch (error: Throwable) {
             acquisitionDiagnostics("navigation-tv-remote-failure")

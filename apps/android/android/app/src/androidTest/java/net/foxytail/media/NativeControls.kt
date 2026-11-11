@@ -59,12 +59,15 @@ internal fun activateNativeControl(control: UiObject2) {
     }
 }
 
+internal val sheetDestinations = setOf("Music", "Books", "Requests", "Downloads", "Collections", "Offline", "Settings")
+
 internal fun UiAutomatorTestScope.revealNativeControl(label: String, upward: Boolean = false, widgetClass: String? = null, requireEnabled: Boolean = true): UiObject2 {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val television = instrumentation.targetContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     val device = UiDevice.getInstance(instrumentation)
     val deadline = SystemClock.elapsedRealtime() + 90000
     var staleNode: StaleObjectException? = null
+    var sheetOpened = false
     while (SystemClock.elapsedRealtime() < deadline) {
         try {
             val control = onElementOrNull(150) { contentDescription == label && (!requireEnabled || isEnabled) && (widgetClass == null || className == widgetClass) }
@@ -89,6 +92,15 @@ internal fun UiAutomatorTestScope.revealNativeControl(label: String, upward: Boo
         } catch (error: StaleObjectException) {
             staleNode = error
             continue
+        }
+        if (!television && !sheetOpened && label in sheetDestinations) {
+            sheetOpened = true
+            val more = onElementOrNull(500) { isVisibleToUser && contentDescription == "More" && className == "android.widget.Button" }
+            if (more != null) {
+                more.click()
+                device.activeWindow().waitForStable()
+                continue
+            }
         }
         if (television) {
             if (upward) device.pressDPadUp() else device.pressDPadDown()

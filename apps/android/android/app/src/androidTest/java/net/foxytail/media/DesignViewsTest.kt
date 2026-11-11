@@ -20,7 +20,7 @@ class DesignViewsTest {
         val device = UiDevice.getInstance(instrumentation)
         try {
             openAcquisitionClient()
-            val destinations = listOf("Library", "Movies", "Collections", "Requests", "Downloads", "Series", "Music", "Settings")
+            val destinations = listOf("Home", "Movies", "Collections", "Requests", "Downloads", "Series", "Music", "Settings")
             for (destination in destinations) {
                 acquisitionControl(destination)
                 val selected = requireNotNull(device.wait(Until.findObject(By.desc(destination).selected(true)), 10000))

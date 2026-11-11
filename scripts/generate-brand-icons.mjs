@@ -48,6 +48,7 @@ try {
 
   const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">${place(mark, 0, 8, 64, 64)}${place(wordmark, 80, 10, 224, 58)}</svg>`;
   await save("../apps/android/src/assets/foxytail.png", await render(lockup, 640, 160));
+  await save("../apps/android/src/assets/foxytail-mark.png", await render(mark, 128, 128));
   const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
     <defs>
       <radialGradient id="glow" cx="0.18" cy="0" r="0.9">

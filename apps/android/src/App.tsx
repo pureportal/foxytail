@@ -44,7 +44,7 @@ import { Music } from "./Music";
 import { Television } from "./Television";
 import { Collections } from "./Collections";
 import { Movies } from "./Movies";
-import { Library } from "./Library";
+import { Home } from "./Home";
 import { Books } from "./Books";
 import { Discover } from "./Discover";
 import {
@@ -63,7 +63,7 @@ import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
-import { AppHeader, Navigation, tabLabel, type NativeTab } from "./Navigation";
+import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } from "./Navigation";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
@@ -74,7 +74,7 @@ export function App() {
   const { width } = useWindowDimensions();
   const styles = useAppStyles();
   const { theme } = useTheme();
-  const sidebar = theme.layout.navigation === "sidebar" && (Platform.isTV || width >= 1000);
+  const layout = useNavigationLayout();
   const scope = useRef(0);
   const [origin, setOrigin] = useState("");
   const [invitation, setInvitation] = useState<ServerConnection["invitation"]>(undefined);
@@ -113,7 +113,7 @@ export function App() {
   const [hiding, setHiding] = useState(false);
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
-  const [tab, setTab] = useState<NativeTab>("library");
+  const [tab, setTab] = useState<NativeTab>("home");
   const [returnTab, setReturnTab] = useState<NativeTab | null>(null);
   const [offlineLibrary] = useState(
     () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
@@ -143,9 +143,9 @@ export function App() {
   const leaveTab = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     leaveTab.current =
-      identity && tab !== "library"
+      identity && tab !== "home"
         ? () => {
-            selectTab("library");
+            selectTab("home");
             return true;
           }
         : null;
@@ -160,7 +160,7 @@ export function App() {
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
-    setTab("library");
+    setTab("home");
     setReturnTab(null);
     setSeriesTarget(null);
     setReleaseTarget(null);
@@ -1063,7 +1063,17 @@ export function App() {
   const storedDownloads = offlineSnapshot.entries.some((entry) => entry.owner === storedOwner);
   return (
     <OfflineProvider value={offlineValue}>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView
+        style={[
+          styles.container,
+          !Platform.isTV &&
+            width < 600 && {
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: identity && layout === "bar" ? 8 : 16,
+            },
+        ]}
+      >
         <AppUpdates connected={api !== null && identity !== null} />
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
         <AppHeader>
@@ -1148,30 +1158,32 @@ export function App() {
             style={{
               flex: 1,
               minHeight: 0,
-              flexDirection: sidebar ? "row" : "column",
-              gap: themeMetrics(theme).gap,
+              flexDirection: layout === "sidebar" ? "row" : "column",
+              gap: layout === "bar" ? 8 : themeMetrics(theme).gap,
             }}
           >
-            <Navigation
-              sidebar={sidebar}
-              tab={tab}
-              admin={identity.admin}
-              child={identity.child}
-              select={selectTab}
-            />
+            {layout !== "bar" && (
+              <Navigation
+                layout={layout}
+                tab={tab}
+                admin={identity.admin}
+                child={identity.child}
+                select={selectTab}
+              />
+            )}
             <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-              {tab === "library" && (
-                <Library
-                  admin={identity.admin}
-                  unlocked={identity.unlocked}
+              {tab === "home" && (
+                <Home
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
+                  identity={identity}
                   query={query}
                   onQuery={setQuery}
                   run={run}
                   play={play}
                   playSeries={playSeries}
                   open={openTitle}
+                  show={selectTab}
                 />
               )}
               {tab === "discover" && !identity.child && (
@@ -1297,6 +1309,15 @@ export function App() {
                 </View>
               )}
             </View>
+            {layout === "bar" && (
+              <Navigation
+                layout={layout}
+                tab={tab}
+                admin={identity.admin}
+                child={identity.child}
+                select={selectTab}
+              />
+            )}
           </View>
         )}
       </SafeAreaView>
