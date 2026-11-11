@@ -78,7 +78,7 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       data: {
         name: "Session private library",
         protected: true,
-        folders: [{ kind: "adult", path: root }],
+        folders: [{ kind: "movie", path: root }],
       },
     });
     expect(created.status()).toBe(200);
@@ -90,12 +90,20 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       await expect(
         page.getByRole("button", { name: "Hide protected libraries", exact: true }),
       ).toBeVisible();
-      await expect(async () => {
-        await page.getByRole("button", { name: "Refresh", exact: true }).click();
-        await expect(
-          page.getByRole("heading", { name: "Private Fixture", exact: true }),
-        ).toBeVisible();
-      }).toPass({ timeout: 30000 });
+      await expect
+        .poll(
+          async () =>
+            (await (await page.request.get(`/api/v1/movies?library_id=${library.id}`)).json()).items
+              .length,
+          { timeout: 30000 },
+        )
+        .toBe(1);
+      await openScreen(page, "Movies");
+      await expect(
+        page
+          .getByRole("list", { name: "Movies", exact: true })
+          .getByText("Private Fixture", { exact: true }),
+      ).toBeVisible();
       if (change === "session expires") {
         expect((await page.request.post("/api/v1/auth/logout", { headers })).status()).toBe(204);
       } else {
@@ -143,9 +151,7 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       await expect(
         page.getByRole("button", { name: "Unlock protected libraries", exact: true }),
       ).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Private Fixture", exact: true })).toHaveCount(
-        0,
-      );
+      await expect(page.locator("body")).not.toContainText("Private Fixture");
     } finally {
       const database = new pg.Client({
         host: process.env.DB_HOST,

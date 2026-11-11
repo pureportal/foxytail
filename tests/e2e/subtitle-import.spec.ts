@@ -3,7 +3,8 @@ import {
   expect,
   openDownloads,
   openPlayerTracks,
-  playFromLibrary,
+  playFromCard,
+  recentlyAdded,
   subtitleChoices,
 } from "./fixtures";
 import { createHash, randomUUID } from "node:crypto";
@@ -162,10 +163,7 @@ test("import review copies selected video captions and plays their original cues
       );
     }
     await expect(stat(path.join(root, `foxytail-${id}`))).rejects.toMatchObject({ code: "ENOENT" });
-    await page.getByRole("button", { name: "Home", exact: true }).click();
-    await page.getByLabel("Search", { exact: true }).fill(title);
-    await expect(page.locator("article")).toHaveCount(1);
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, await recentlyAdded(page, "movies", title));
     const dialog = page.getByRole("main", { name: "Video player" });
     await openPlayerTracks(dialog);
     const subtitles = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });

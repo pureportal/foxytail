@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { config } from "dotenv";
-import { expect, openScreen, test, type Page } from "./fixtures";
+import { expect, openScreen, playFromCard, recentlyAdded, test, type Page } from "./fixtures";
 
 config({ quiet: true });
 const run = promisify(execFile);
@@ -73,9 +73,7 @@ async function videoTime(page: Page) {
     .evaluate((video: HTMLVideoElement) => video.currentTime, undefined, { timeout: 5000 });
 }
 
-test("started movies and the next episode of a followed series lead the Library", async ({
-  page,
-}) => {
+test("started movies and the next episode of a followed series lead Home", async ({ page }) => {
   test.setTimeout(300000);
   const root = path.resolve("data", schema, `continue-${randomUUID()}`);
   const movies = path.join(root, "movies");
@@ -111,9 +109,7 @@ test("started movies and the next episode of a followed series lead the Library"
     )
     .toBe(2);
 
-  await page.getByLabel("Search", { exact: true }).fill("Resume Lab");
-  await expect(page.locator("article")).toHaveCount(1);
-  await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+  await playFromCard(page, await recentlyAdded(page, "movies", "Resume Lab"));
   const player = page.getByRole("main", { name: "Video player" });
   await expect.poll(() => videoTime(page), { timeout: 65000 }).toBeGreaterThan(0.1);
   await expect(player.getByRole("button", { name: "Start over", exact: true })).toHaveCount(0);
@@ -124,7 +120,6 @@ test("started movies and the next episode of a followed series lead the Library"
   await player.getByRole("button", { name: "Close player", exact: true }).click();
   await expect(player).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Clear search", exact: true }).click();
   const resume = row.getByRole("button", { name: "Resume Resume Lab", exact: true });
   await expect(resume).toBeVisible();
   await page.screenshot({ path: "test-results/continue-watching-desktop.png" });
@@ -133,10 +128,6 @@ test("started movies and the next episode of a followed series lead the Library"
   await page.screenshot({ path: "test-results/continue-watching-phone.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
-
-  await page.getByLabel("Search", { exact: true }).fill("Resume");
-  await expect(row).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear search", exact: true }).click();
 
   await resume.click();
   await expect(player).toBeVisible();
@@ -192,13 +183,10 @@ test("started movies and the next episode of a followed series lead the Library"
   await page.reload();
   await expect(next).toHaveCount(1);
   await expect(resume).toHaveCount(0);
-  await page.getByLabel("Search", { exact: true }).fill("Resume Lab");
-  await expect(page.locator("article")).toHaveCount(1);
-  await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+  await playFromCard(page, await recentlyAdded(page, "movies", "Resume Lab"));
   await expect.poll(() => videoTime(page), { timeout: 65000 }).toBeGreaterThanOrEqual(28);
   await player.getByRole("button", { name: "Close player", exact: true }).click();
   await expect(player).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(resume).toBeVisible();
 
   await next.click();

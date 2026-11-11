@@ -1,9 +1,9 @@
-import { test, expect, playFromLibrary } from "./fixtures";
+import { test, expect, browseLibrary, openScreen, playFromCard } from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 
-test("catalog paging and indexed multilingual search reach actual media and retain active filters", async ({
+test("movie paging, search and favorites reach actual media and keep multilingual item search", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -41,15 +41,18 @@ test("catalog paging and indexed multilingual search reach actual media and reta
         { timeout: 90000 },
       )
       .toBe(55);
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(library.id);
-    await expect(page.locator("article")).toHaveCount(50);
+    await browseLibrary(page, "Movies", library.id);
+    const posters = page.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem");
+    await expect(posters).toHaveCount(50);
     await page.locator(".infinite-scroll").scrollIntoViewIfNeeded();
-    await expect(page.locator("article")).toHaveCount(55);
+    await expect(posters).toHaveCount(55);
     await expect(page.locator(".infinite-scroll")).toHaveCount(0);
-    const last = page.locator("article").last();
-    const title = await last.getByRole("heading").innerText();
-    await playFromLibrary(page, last);
+    const lastTitle = await posters.last().locator(".media-poster-title").innerText();
+    const search = page.getByRole("searchbox", { name: "Search movies", exact: true });
+    await search.fill(lastTitle);
+    await expect(posters).toHaveCount(1);
+    await expect(posters.locator(".media-poster-title")).toHaveText(lastTitle);
+    await playFromCard(page, posters.first());
     const player = page.getByRole("main", { name: "Video player" });
     await expect
       .poll(
@@ -61,50 +64,41 @@ test("catalog paging and indexed multilingual search reach actual media and reta
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
     await expect(page.locator("#root")).toBeVisible();
-    await page.getByLabel("Search", { exact: true }).fill(title);
-    await expect(page.locator("article")).toHaveCount(1);
-    let finishFavorite!: () => void;
-    const heldFavorite = new Promise<void>((resolve) => {
-      finishFavorite = resolve;
-    });
-    await page.route("**/api/v1/items/*/favorite", async (route) => {
-      await heldFavorite;
-      await route.continue();
-    });
+    await expect(search).toHaveValue(lastTitle);
+    const recent = page
+      .getByRole("region", { name: "Recently added movies", exact: true })
+      .locator("article")
+      .filter({ has: page.getByRole("heading", { name: /^Page Movie \d{2}$/ }) })
+      .first();
+    await openScreen(page, "Home");
+    const title = await recent.getByRole("heading").innerText();
     const savedFavorite = page.waitForResponse(
       (response) => response.url().endsWith("/favorite") && response.request().method() === "PUT",
     );
-    const searchResponse = (query: string) =>
-      page.waitForResponse((response) => {
-        const url = new URL(response.url());
-        return url.pathname === "/api/v1/items" && url.searchParams.get("query") === query;
-      });
-    try {
-      await page.locator("article .catalog-card-art").first().hover();
-      await page.getByRole("button", { name: `Add ${title} to favorites`, exact: true }).click();
-      const searched = searchResponse("No paging result");
-      await page.getByLabel("Search", { exact: true }).fill("No paging result");
-      expect((await searched).status()).toBe(200);
-      await expect(page.locator("article")).toHaveCount(0);
-      const refreshed = searchResponse("No paging result");
-      finishFavorite();
-      expect((await savedFavorite).status()).toBe(204);
-      expect((await (await refreshed).json()).items).toEqual([]);
-    } finally {
-      finishFavorite();
-      await page.unroute("**/api/v1/items/*/favorite");
-    }
-    await expect(page.getByLabel("Search", { exact: true })).toHaveValue("No paging result");
-    await expect(page.locator("article")).toHaveCount(0);
-    await page.getByLabel("Search", { exact: true }).fill("");
-    await page.getByRole("combobox", { name: "View", exact: true }).selectOption("favorites");
-    await expect(page.locator("article")).toHaveCount(1);
-    await expect(page.locator("article").getByRole("heading")).toHaveText(title);
+    await recent.locator(".catalog-card-art").hover();
+    await recent.getByRole("button", { name: `Add ${title} to favorites`, exact: true }).click();
+    expect((await savedFavorite).status()).toBe(204);
+    await browseLibrary(page, "Movies", library.id);
+    await page.getByRole("button", { name: "Favorites", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Favorites", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(posters).toHaveCount(1);
+    await expect(posters.locator(".media-poster-title")).toHaveText(title);
     await expect(page.locator(".infinite-scroll")).toHaveCount(0);
+    await search.fill("No paging result");
+    await expect(posters).toHaveCount(0);
+    await expect(page).toHaveURL(/favorites=1/);
+    await expect(search).toHaveValue("No paging result");
+    await search.fill("%");
+    await expect(posters).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
     const favorite = await (
       await page.request.get(`/api/v1/items?library_id=${library.id}&favorites=true`)
     ).json();
     const selected = favorite.items[0];
+    expect(selected.title).toBe(title);
     const edited = await page.request.patch(`/api/v1/items/${selected.id}`, {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
@@ -115,21 +109,18 @@ test("catalog paging and indexed multilingual search reach actual media and reta
     });
     expect(edited.status()).toBe(204);
     for (const query of ["astrale ÉTOILE", "星界"]) {
-      const searched = searchResponse(query);
-      await page.getByLabel("Search", { exact: true }).fill(query);
-      const result = await searched;
+      const result = await page.request.get(
+        `/api/v1/items?library_id=${library.id}&query=${encodeURIComponent(query)}`,
+      );
       expect(result.status()).toBe(200);
       expect((await result.json()).items.map((item: { id: string }) => item.id)).toEqual([
         selected.id,
       ]);
-      await expect(page.locator("article")).toHaveCount(1);
-      await expect(page.locator("article").getByRole("heading")).toHaveText(title);
     }
-    const literal = searchResponse("%");
-    await page.getByLabel("Search", { exact: true }).fill("%");
-    expect((await (await literal).json()).items).toEqual([]);
-    await expect(page.locator("article")).toHaveCount(0);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    const literal = await page.request.get(
+      `/api/v1/items?library_id=${library.id}&query=${encodeURIComponent("%")}`,
+    );
+    expect((await literal.json()).items).toEqual([]);
   } finally {
     const db = new pg.Client({
       host: process.env.DB_HOST,

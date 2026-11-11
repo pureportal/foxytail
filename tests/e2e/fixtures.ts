@@ -15,9 +15,27 @@ export async function openScreen(page: Page, name: string) {
   await destination.click();
 }
 
-export async function playFromLibrary(page: Page, card: Locator) {
-  await card.getByRole("button", { name: /^More for / }).click();
-  await page.getByRole("menuitem", { name: /^(Play|Resume)$/ }).click();
+export async function playFromCard(page: Page, card: Locator) {
+  const play = page.getByRole("menuitem", { name: /^(Play|Resume)$/ });
+  await expect(async () => {
+    if (!(await play.isVisible())) await card.getByRole("button", { name: /^More for / }).click();
+    await expect(play).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await play.click();
+}
+
+export async function recentlyAdded(
+  page: Page,
+  shelf: "movies" | "series" | "music" | "books",
+  title: string,
+) {
+  await page.goto("/");
+  const card = page
+    .getByRole("region", { name: `Recently added ${shelf}`, exact: true })
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(card).toBeVisible();
+  return card;
 }
 
 export async function openSettingsPage(page: Page, name: string) {
@@ -146,17 +164,9 @@ export async function openFilters(page: Page) {
   return sheet;
 }
 
-export async function chooseLibrary(page: Page, library: string) {
-  const sheet = await openFilters(page);
-  const section = sheet.getByRole("group", { name: "Library", exact: true });
-  const select = section.getByRole("combobox", { name: "Library", exact: true });
-  if (await select.isVisible()) await select.selectOption(library);
-  else
-    await section
-      .getByRole("radio", { name: library, exact: true })
-      .or(section.locator(`input[type="radio"][value="${library}"]`))
-      .check();
-  await sheet.getByRole("button", { name: "Done", exact: true }).click();
+export async function browseLibrary(page: Page, screen: "Movies" | "Series", library: string) {
+  await page.goto(`/${screen.toLowerCase()}?${new URLSearchParams({ library })}`);
+  await expect(page.getByRole("heading", { level: 1, name: screen, exact: true })).toBeVisible();
 }
 
 export async function openDownloads(page: Page, service: string) {

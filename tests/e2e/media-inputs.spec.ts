@@ -1,4 +1,4 @@
-import { test, expect, playFromLibrary } from "./fixtures";
+import { test, expect, playFromCard, recentlyAdded } from "./fixtures";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -55,14 +55,13 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(1);
     const item = (await items())[0];
     expect(item.title).toBe(title);
-    await page.getByLabel("Search", { exact: true }).fill(title);
-    await expect(page.locator("article")).toHaveCount(1);
+    const card = await recentlyAdded(page, "movies", title);
     const starting = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/playback/sessions") &&
         response.request().method() === "POST",
     );
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, card);
     const started = await starting;
     expect(started.status()).toBe(200);
     const active: PlaybackSession = await started.json();
@@ -98,10 +97,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     await expect.poll(async () => (await items()).length).toBe(1);
     expect((await items())[0].id).toBe(item.id);
     expect((await page.request.head(active.media_url)).status()).toBe(404);
-    await page.reload();
-    await page.getByLabel("Search", { exact: true }).fill(title);
-    await expect(page.locator("article")).toHaveCount(1);
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, await recentlyAdded(page, "movies", title));
     await expect
       .poll(
         () => player.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime),

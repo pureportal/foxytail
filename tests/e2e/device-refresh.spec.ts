@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Browser, Page, PlaywrightWorkerArgs } from "@playwright/test";
 import type { DeviceCredential } from "../../packages/sdk/src/index";
-import { test, expect } from "./fixtures";
+import { test, expect, openScreen } from "./fixtures";
 import { renderer } from "./support/device-renderer";
 
 const schema = process.env.MEDIA_DB_SCHEMA!;
@@ -54,26 +54,22 @@ async function connectedDevice(
   await issued;
   await expect(connection.client.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await catalogReady;
-  await expect(
-    connection.client.getByRole("button", { name: "Refresh", exact: true }),
-  ).toBeEnabled();
+  await expect(connection.client.locator(".media-skeleton")).toHaveCount(0);
   expect(connection.identity().admin).toBe(false);
   expect(connection.identity().unlocked).toBe(false);
   return connection;
 }
 
-async function refreshCatalog(connection: Awaited<ReturnType<typeof renderer>>) {
+async function reopenHome(connection: Awaited<ReturnType<typeof renderer>>) {
   const response = connection.client.waitForResponse(
     (response) =>
       response.url().startsWith(`${connection.origin}/api/v1/items`) &&
       response.request().method() === "GET" &&
       response.status() === 200,
   );
-  await connection.client.getByRole("button", { name: "Refresh", exact: true }).click();
+  await openScreen(connection.client, "Home");
   await response;
-  await expect(
-    connection.client.getByRole("button", { name: "Refresh", exact: true }),
-  ).toBeEnabled();
+  await expect(connection.client.locator(".media-skeleton")).toHaveCount(0);
 }
 
 test("desktop recovers a lost refresh reply and restores the rotated credential after reload", async ({
@@ -98,13 +94,13 @@ test("desktop recovers a lost refresh reply and restores the rotated credential 
       `UPDATE ${schema}.sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`,
       [original.session_id],
     );
-    await connection.client.getByRole("button", { name: "Refresh", exact: true }).click();
+    await openScreen(connection.client, "Movies");
     await expect(connection.client.getByRole("alert")).toBeVisible();
     await expect.poll(() => connection.refreshes.length).toBe(1);
     const pending = JSON.parse(connection.stored()!) as DeviceCredential;
     expect(pending.refresh_request_id).toBeTruthy();
     expect(pending.refresh_token).toBe(original.refresh_token);
-    await refreshCatalog(connection);
+    await reopenHome(connection);
     await expect(connection.client.getByRole("alert")).toHaveCount(0);
     const current = JSON.parse(connection.stored()!) as DeviceCredential;
     expect(current.access_token).not.toBe(original.access_token);
@@ -171,11 +167,11 @@ test("desktop retries a failed rotated credential write and clears access after 
       `UPDATE ${schema}.sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`,
       [original.session_id],
     );
-    await connection.client.getByRole("button", { name: "Refresh", exact: true }).click();
+    await openScreen(connection.client, "Movies");
     await expect(connection.client.getByRole("alert")).toBeVisible();
     expect(JSON.parse(connection.stored()!).access_token).toBe(original.access_token);
     expect(JSON.parse(connection.stored()!).refresh_request_id).toBeTruthy();
-    await refreshCatalog(connection);
+    await reopenHome(connection);
     await expect(connection.client.getByRole("alert")).toHaveCount(0);
     expect(connection.refreshes[1]!.request).toEqual(connection.refreshes[0]!.request);
     const current = JSON.parse(connection.stored()!) as DeviceCredential;
@@ -190,7 +186,7 @@ test("desktop retries a failed rotated credential write and clears access after 
     });
     expect(replay.status()).toBe(401);
     expect((await replay.json()).error).toBe("refresh_credential_reused");
-    await connection.client.getByRole("button", { name: "Refresh", exact: true }).click();
+    await openScreen(connection.client, "Movies");
     await expect(
       connection.client.getByRole("heading", { name: "Connect to server", exact: true }),
     ).toBeVisible();

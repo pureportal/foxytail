@@ -10,6 +10,8 @@ import {
   openPlayerTracks,
   openScreen,
   openSettingsPage,
+  playFromCard,
+  recentlyAdded,
   subtitleChoices,
   test,
   type Page,
@@ -127,10 +129,19 @@ async function createLibrary(page: Page, name: string, root: string) {
   return library.id as string;
 }
 
+async function playTitle(page: Page, title: string) {
+  await playFromCard(
+    page,
+    page
+      .getByRole("region", { name: "Recently added movies", exact: true })
+      .locator("article")
+      .filter({ has: page.getByRole("heading", { name: title, exact: true }) }),
+  );
+}
+
 async function openTitle(page: Page, title: string) {
-  await page.getByLabel("Search", { exact: true }).fill(title);
-  await expect(page.locator("article")).toHaveCount(1);
-  await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+  await recentlyAdded(page, "movies", title);
+  await playTitle(page, title);
   const player = page.getByRole("main", { name: "Video player" });
   await expect(player).toBeVisible();
   return player;
@@ -380,7 +391,7 @@ test.describe("Player", () => {
     await expect(player).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem("foxytail.player.preferences"));
     const reopened = nextSession(page);
-    await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+    await playTitle(page, "Track Lab");
     const remembered = await (await reopened).json();
     expect(remembered.plan.audio_track).toBe(3);
     expect(remembered.plan.subtitle_track).toBe(4);
@@ -568,16 +579,14 @@ test.describe("Player", () => {
     await expect(player.getByLabel("Subtitle delay value", { exact: true })).toHaveText("+0.2 s");
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
-    await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+    await playTitle(page, "Track Lab");
     await openPlayerTracks(player);
     await expect(player.getByLabel("Subtitle delay value", { exact: true })).toHaveText("+0.2 s");
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
 
-    await page.getByLabel("Search", { exact: true }).fill("Long Lab");
-    await expect(page.locator("article")).toHaveCount(1);
     const capped = nextSession(page);
-    await page.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+    await playTitle(page, "Long Lab");
     const limited = await (await capped).json();
     expect(limited.plan.mode).toBe("video-transcode");
     await player.getByRole("button", { name: "Settings", exact: true }).click();

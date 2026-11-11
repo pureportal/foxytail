@@ -1,4 +1,4 @@
-import { test, expect, changeServer, openScreen } from "./fixtures";
+import { test, expect, changeServer, openScreen, recentlyAdded } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "@foxytail/contracts";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
@@ -47,13 +47,8 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
         { timeout: 20000 },
       )
       .toBeTruthy();
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(library);
-    await expect(
-      page.getByRole("heading", { name: "Navigation Movie", exact: true }),
-    ).toBeVisible();
-    const watched = page.getByRole("checkbox", { name: "Navigation Movie watched", exact: true });
-    const card = page.locator("article").filter({ has: watched });
+    const card = await recentlyAdded(page, "movies", "Navigation Movie");
+    const watched = card.getByRole("checkbox", { name: "Navigation Movie watched", exact: true });
     await expect(watched).not.toBeChecked();
     let rejectWrite!: () => void;
     const heldWrite = new Promise<void>((resolve) => {

@@ -1,4 +1,4 @@
-import { test, expect, openDownloads, chooseLibrary } from "./fixtures";
+import { test, expect, openDownloads, browseLibrary } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, writeFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -220,11 +220,10 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       "Reviewed sunrise",
     ]);
     expect(episodes.items[0].versions[0].id).toBe(episodes.items[1].versions[0].id);
-    await page.getByRole("button", { name: "Home", exact: true }).click();
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await chooseLibrary(page, library);
-    await expect(page.locator("article")).toHaveCount(1);
-    await page.getByRole("button", { name: "Episodes", exact: true }).click();
+    await browseLibrary(page, "Series", library);
+    const posters = page.getByRole("list", { name: "Series", exact: true }).getByRole("listitem");
+    await expect(posters).toHaveCount(1);
+    await posters.locator(".media-poster-button").click();
     await page.getByRole("button", { name: "Play next", exact: true }).click();
     await expect
       .poll(() => page.locator("video").evaluate((node) => (node as HTMLVideoElement).currentTime))

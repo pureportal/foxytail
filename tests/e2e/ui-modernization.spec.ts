@@ -6,7 +6,8 @@ import {
   createCollection,
   openScreen,
   openSettingsPage,
-  playFromLibrary,
+  playFromCard,
+  recentlyAdded,
   showAdvancedSettings,
 } from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
@@ -70,7 +71,7 @@ async function signIn(page: Page) {
       )
       .toBeGreaterThan(0);
     seeded = true;
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.reload();
   }
   await expect(page.getByRole("heading", { name: "Synthetic Movie", exact: true })).toBeVisible();
 }
@@ -376,14 +377,10 @@ test.describe.serial("Modernized interface", () => {
       .toBe(1);
     const item = (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json())
       .items[0];
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(library.id);
-    await page.getByLabel("Search", { exact: true }).fill("Interface Movie");
-    const card = page.locator(`[data-item-id="${item.id}"]`);
-    await expect(page.locator(".catalog-card")).toHaveCount(1);
+    const card = await recentlyAdded(page, "movies", "Interface Movie");
+    await expect(card).toHaveAttribute("data-item-id", item.id);
     await card.locator(".catalog-card-art").hover();
     await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Edit metadata", exact: true });
@@ -406,7 +403,7 @@ test.describe.serial("Modernized interface", () => {
     await expect(dialog.getByRole("status")).toHaveText("Metadata saved.");
     await page.keyboard.press("Escape");
     await expect(card.getByRole("button", { name: "Edit metadata", exact: true })).toBeFocused();
-    await playFromLibrary(page, card);
+    await playFromCard(page, card);
     const player = page.getByRole("main", { name: "Video player" });
     await expect
       .poll(
@@ -416,14 +413,23 @@ test.describe.serial("Modernized interface", () => {
       .toBeGreaterThan(0.1);
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
-    await expect(card.getByRole("button", { name: /^(Play|Resume)$/ })).toBeFocused();
-    await page.getByLabel("Search", { exact: true }).fill("no-result-ui-test");
     await expect(
-      page.getByRole("heading", { name: "No matching items", exact: true }),
+      card.getByRole("button", { name: "More for Interface Movie", exact: true }),
+    ).toBeFocused();
+    await openScreen(page, "Movies");
+    const search = page.getByRole("searchbox", { name: "Search movies", exact: true });
+    await search.fill("no-result-ui-test");
+    await expect(
+      page.getByRole("heading", { name: "No matching movies", exact: true }),
     ).toBeVisible();
     await page.locator(".empty-state").getByRole("button", { name: "Clear filters" }).click();
-    await expect(card).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("library-mobile.png"), fullPage: true });
+    await expect(search).toHaveValue("");
+    await expect(
+      page
+        .getByRole("list", { name: "Movies", exact: true })
+        .getByRole("button", { name: "Interface Movie", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("movies-mobile.png"), fullPage: true });
   });
 
   test("collections create, rename and delete with a deliberate confirmation", async ({ page }) => {

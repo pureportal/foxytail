@@ -1,4 +1,4 @@
-import { test, expect, openDownloads, chooseLibrary } from "./fixtures";
+import { test, expect, openDownloads, browseLibrary } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -166,11 +166,10 @@ for (const kind of ["series", "anime"] as const) {
         absolute ? " - E012-E013" : " - S01E01-E02",
       );
       expect(await readFile(imported.rows[0]!.destination)).toEqual(await readFile(source));
-      await page.getByRole("button", { name: "Home", exact: true }).click();
-      await page.getByRole("button", { name: "Refresh", exact: true }).click();
-      await chooseLibrary(page, library);
-      await expect(page.locator("article")).toHaveCount(1);
-      await page.getByRole("button", { name: "Episodes", exact: true }).click();
+      await browseLibrary(page, "Series", library);
+      const posters = page.getByRole("list", { name: "Series", exact: true }).getByRole("listitem");
+      await expect(posters).toHaveCount(1);
+      await posters.locator(".media-poster-button").click();
       await page.getByRole("button", { name: "Play next", exact: true }).click();
       await expect
         .poll(

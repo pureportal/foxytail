@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
-import { test, expect, playFromLibrary, signOut } from "./fixtures";
+import { test, expect, playFromCard, recentlyAdded, signOut } from "./fixtures";
 
 test("local password recovery stops playback and permits sign-in with the new password", async ({
   page,
@@ -55,17 +55,13 @@ test("local password recovery stops playback and permits sign-in with the new pa
         { timeout: 30000 },
       )
       .toBe(1);
-    await page.getByLabel("Search", { exact: true }).fill("Recovery");
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    const item = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Recovery", exact: true }),
-    });
+    const item = await recentlyAdded(page, "movies", "Recovery");
     const playback = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/v1/playback/sessions" &&
         response.request().method() === "POST",
     );
-    await playFromLibrary(page, item);
+    await playFromCard(page, item);
     const planned = await playback;
     expect(planned.status()).toBe(200);
     const session = await planned.json();

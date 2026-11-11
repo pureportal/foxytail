@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "./fixtures";
+import { test, expect, recentlyAdded, type Page } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -65,12 +65,11 @@ test("artwork can be hidden and restored without closing the metadata editor", a
   const csrf = await signIn(page);
   const created = await library(page, csrf, "movie");
   try {
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(created.id);
-    const image = page.locator(".grid article .artwork img");
+    const card = await recentlyAdded(page, "movies", "Artwork sample");
+    const image = card.locator(".artwork img");
     await expect(image).toBeVisible();
-    await page.locator(".grid article .catalog-card-art").first().hover();
-    await page.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await card.locator(".catalog-card-art").hover();
+    await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Edit metadata", exact: true });
     await dialog.getByText("Artwork", { exact: true }).click();
     await dialog
@@ -80,10 +79,9 @@ test("artwork can be hidden and restored without closing the metadata editor", a
     await expect(image).toHaveCount(0);
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Close metadata", exact: true }).click();
-    await page.reload();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(created.id);
-    await page.locator(".grid article .catalog-card-art").first().hover();
-    await page.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await recentlyAdded(page, "movies", "Artwork sample");
+    await card.locator(".catalog-card-art").hover();
+    await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
     await dialog.getByText("Artwork", { exact: true }).click();
     await expect(dialog.getByRole("combobox", { name: "Artwork source", exact: true })).toHaveValue(
       "none",

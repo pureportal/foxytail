@@ -1,5 +1,5 @@
 import { providerCacheSignature } from "../fixtures/provider-cache";
-import { test, expect } from "./fixtures";
+import { test, expect, recentlyAdded } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -83,13 +83,16 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     );
     expect(item).toBeTruthy();
     const editor = page.getByRole("dialog", { name: "Edit metadata", exact: true });
+    const shelf = page.getByRole("region", { name: "Recently added movies", exact: true });
     const open = async (title: string) => {
-      await page.getByLabel("Search", { exact: true }).fill(title);
-      await expect(page.locator("article")).toHaveCount(1);
-      await page.locator("article").hover();
-      await page.getByRole("button", { name: "Edit metadata", exact: true }).click();
+      const card = shelf
+        .locator("article")
+        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      await card.hover();
+      await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
       await expect(editor.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title);
     };
+    await recentlyAdded(page, "movies", `${name}-second`);
     await open(`${name}-first`);
     await editor.getByText("Provider", { exact: true }).click();
     await editor

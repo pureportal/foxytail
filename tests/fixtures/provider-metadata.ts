@@ -27,7 +27,7 @@ export async function providerMetadataWorkflow(page: Page) {
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     await mkdir(root, { recursive: true });
@@ -80,9 +80,9 @@ export async function providerMetadataWorkflow(page: Page) {
       `INSERT INTO ${schema}.provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,'movie','42','en',$2,now()+interval '1 hour',$3)`,
       [integration, patch, signature],
     );
-    await page.getByRole("button", { name: "Library", exact: true }).click();
-    await page.getByLabel("Search", { exact: true }).fill(title);
+    await page.goto("/");
     const movie = page
+      .getByRole("region", { name: "Recently added movies", exact: true })
       .locator("article")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await movie.hover();
@@ -170,7 +170,7 @@ export async function providerMetadataWorkflow(page: Page) {
     }).toPass({ timeout: 15000 });
     const storedPolicy = await page.request.get(`/api/v1/libraries/${library}/metadata-policy`);
     expect((await storedPolicy.json()).order).toEqual(["file", "nfo", "tags", "provider", "user"]);
-    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await movie.hover();
     await movie.getByRole("button", { name: "Edit metadata", exact: true }).click();
     await editor.getByText("History", { exact: true }).click();

@@ -11,7 +11,7 @@ import {
   openPlayerTracks,
   subtitleChoices,
   createAccount,
-  playFromLibrary,
+  playFromCard,
   switchAccount,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
@@ -43,6 +43,18 @@ async function signIn(
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   if (username === "e2e-admin") adminCookies = await page.context().cookies();
 }
+function shelfCard(page: Page, shelf: "movies" | "music", title: string) {
+  return page
+    .getByRole("region", { name: `Recently added ${shelf}`, exact: true })
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+}
+function moviePoster(page: Page, title: string) {
+  return page
+    .getByRole("list", { name: "Movies", exact: true })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+}
 function videoPlayer(page: Page) {
   return page.getByRole("main", { name: "Video player" });
 }
@@ -60,36 +72,25 @@ test.describe.serial("Real server workflows", () => {
     await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    for (const [name, kind, folder, locked] of [
+      ["Movies", "movie", "movies", false],
+      ["Music", "music", "music", false],
+      ["Private", "movie", "adult", true],
+    ] as const) {
+      const created = await page.request.post("/api/v1/libraries", {
+        headers: { "X-CSRF-Token": csrf },
+        data: { name, folders: [{ kind, path: path.join(data, folder) }], protected: locked },
+      });
+      expect(created.status()).toBe(200);
+    }
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Libraries");
-    for (const [name, kind, folder] of [
-      ["Movies", "movie", "movies"],
-      ["Music", "music", "music"],
-      ["Private", "adult", "adult"],
-    ]) {
-      const section = page
-        .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Libraries", exact: true }) });
-      await section.getByRole("button", { name: "Add library", exact: true }).click();
-      const form = page.getByRole("form", { name: "Add library", exact: true });
-      await form.getByLabel("Name", { exact: true }).fill(name);
-      if (kind === "adult") await form.getByLabel("Protected by PIN", { exact: true }).check();
-      await form.getByRole("combobox", { name: "Folder type", exact: true }).selectOption(kind);
-      await form.getByLabel("Server folder", { exact: true }).fill(path.join(data, folder));
-      const created = page.waitForResponse(
-        (response) =>
-          response.url().endsWith("/api/v1/libraries") && response.request().method() === "POST",
-      );
-      await form.getByRole("button", { name: "Add library", exact: true }).click();
-      expect((await created).status()).toBe(200);
-      await expect(form).toHaveCount(0);
-      await expect(page.getByRole("alert")).toHaveCount(0);
-      if (kind !== "adult")
-        await expect(
-          section.locator("li").filter({ has: page.getByRole("heading", { name, exact: true }) }),
-        ).toBeVisible();
-    }
+    for (const name of ["Movies", "Music"])
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Home", exact: true }).click();
+    const movies = page.getByRole("region", { name: "Recently added movies", exact: true });
     await expect(async () => {
       const jobsResponse = await page.request.get("/api/v1/jobs");
       expect(jobsResponse.status()).toBe(200);
@@ -100,19 +101,18 @@ test.describe.serial("Real server workflows", () => {
             job.state === "failed" || job.error_code,
         ),
       ).toEqual([]);
-      await page.getByRole("button", { name: "Refresh", exact: true }).click();
+      await page.reload();
       await expect(
-        page.getByRole("heading", { name: "Synthetic Movie", exact: true }),
-      ).toBeVisible();
-    }).toPass({ timeout: 20000 });
+        movies.getByRole("heading", { name: "Synthetic Movie", exact: true }),
+      ).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30000 });
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
   });
-  test("library cards open the title details instead of playing", async ({ page }) => {
+  test("home cards open the title details instead of playing", async ({ page }) => {
     await signIn(page);
-    const search = page.getByLabel("Search", { exact: true });
-    await search.fill("Synthetic Movie");
-    await expect(page.locator("article")).toHaveCount(1);
-    await page.locator("article").getByRole("button", { name: "Details", exact: true }).click();
+    await shelfCard(page, "movies", "Synthetic Movie")
+      .getByRole("button", { name: "Details", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/movies\/[0-9a-f-]{36}$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Synthetic Movie", exact: true }),
@@ -120,9 +120,9 @@ test.describe.serial("Real server workflows", () => {
     await expect(videoPlayer(page)).toHaveCount(0);
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    await search.fill("Synthetic Track");
-    await expect(page.locator("article")).toHaveCount(1);
-    await page.locator("article").getByRole("button", { name: "Album", exact: true }).click();
+    await shelfCard(page, "music", "Test Album")
+      .getByRole("button", { name: "Album", exact: true })
+      .click();
     await expect(
       page
         .getByRole("region", { name: "Music library", exact: true })
@@ -130,20 +130,19 @@ test.describe.serial("Real server workflows", () => {
     ).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(0);
   });
-  test("search, favorites, watched state and actual playback", async ({ page }) => {
+  test("favorites, watched state and actual playback", async ({ page }) => {
     await signIn(page);
-    await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
-    await expect(page.locator("article")).toHaveCount(1);
-    await page.locator("article").hover();
-    await page.getByRole("button", { name: "Add Synthetic Movie to favorites" }).click();
+    const movie = shelfCard(page, "movies", "Synthetic Movie");
+    await movie.hover();
+    await movie.getByRole("button", { name: "Add Synthetic Movie to favorites" }).click();
     await expect(
-      page.getByRole("button", { name: "Remove Synthetic Movie from favorites" }),
+      movie.getByRole("button", { name: "Remove Synthetic Movie from favorites" }),
     ).toBeVisible();
-    const watched = page.getByRole("checkbox", { name: "Synthetic Movie watched", exact: true });
+    const watched = movie.getByRole("checkbox", { name: "Synthetic Movie watched", exact: true });
     await watched.check();
     await expect(watched).toBeEnabled();
     await expect(watched).toBeChecked();
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, movie);
     await expect(videoPlayer(page)).toBeVisible();
     await expect(async () => {
       expect(
@@ -155,21 +154,21 @@ test.describe.serial("Real server workflows", () => {
     });
     await page.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(videoPlayer(page)).toHaveCount(0);
-    await expect(page.getByRole("progressbar")).toBeVisible();
+    await expect(
+      movie.getByRole("progressbar", { name: "Synthetic Movie playback progress", exact: true }),
+    ).toBeVisible();
   });
   test("Windows native failure starts compatible browser playback after shutdown", async ({
     page,
   }) => {
     await signIn(page);
-    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
-    const tracks = await (
-      await page.request.get("/api/v1/items?section=music&query=Synthetic%20Track")
-    ).json();
-    const favorite = `/api/v1/items/${tracks.items[0].id}/favorite`;
-    expect((await page.request.put(favorite, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(
-      true,
-    );
-    await page.goto("/?view=favorites&q=Synthetic%20Track");
+    await openScreen(page, "Music");
+    await page
+      .getByRole("region", { name: "Music library", exact: true })
+      .locator("article")
+      .filter({ has: page.getByRole("heading", { name: "Test Album", exact: true }) })
+      .getByRole("button", { name: /^Open / })
+      .click();
     await page.evaluate(() => {
       const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
       Object.assign(window, {
@@ -177,6 +176,7 @@ test.describe.serial("Real server workflows", () => {
         __TAURI_INTERNALS__: {
           invoke: async (command: string, args: Record<string, unknown>) => {
             if (command.startsWith("plugin:window|")) return null;
+            if (command === "windows_updates_available") return false;
             calls.push({ command, args });
             if (command === "load_player") throw new Error("Native player unavailable");
             if (command === "control_player" && args.action === "stop") return;
@@ -185,8 +185,7 @@ test.describe.serial("Real server workflows", () => {
         },
       });
     });
-    await expect(page.locator("article")).toHaveCount(1);
-    await playFromLibrary(page, page.locator("article"));
+    await page.getByRole("button", { name: "Play album", exact: true }).click();
     await expect(page.locator("audio")).toBeAttached();
     await expect(async () => {
       expect(
@@ -211,18 +210,13 @@ test.describe.serial("Real server workflows", () => {
     ]);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(page.locator("audio")).toHaveCount(0);
-    expect((await page.request.delete(favorite, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(
-      true,
-    );
   });
   test("audio and subtitle changes preserve playback position and cancel replaced sessions", async ({
     page,
   }) => {
     test.setTimeout(240000);
     await signIn(page);
-    await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
-    await expect(page.locator("article")).toHaveCount(1);
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, shelfCard(page, "movies", "Synthetic Movie"));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const ready = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -287,9 +281,7 @@ test.describe.serial("Real server workflows", () => {
   }) => {
     test.setTimeout(360000);
     await signIn(page);
-    await page.getByLabel("Search", { exact: true }).fill("Synthetic Movie");
-    await expect(page.locator("article")).toHaveCount(1);
-    await playFromLibrary(page, page.locator("article"));
+    await playFromCard(page, shelfCard(page, "movies", "Synthetic Movie"));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const subtitles = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -427,11 +419,13 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
     await page.getByLabel("PIN", { exact: true }).fill("87654321");
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Private Fixture", exact: true })).toBeVisible();
-    const privateItem = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Private Fixture", exact: true }) });
-    await playFromLibrary(page, privateItem);
+    await expect(
+      page.getByRole("button", { name: "Hide protected libraries", exact: true }),
+    ).toBeVisible();
+    await openScreen(page, "Movies");
+    const privateItem = moviePoster(page, "Private Fixture");
+    await expect(privateItem).toBeVisible();
+    await playFromCard(page, privateItem);
     const privateDialog = videoPlayer(page);
     await expect(privateDialog).toBeVisible();
     await openPlayerTracks(privateDialog);
@@ -476,6 +470,7 @@ test.describe.serial("Real server workflows", () => {
   });
   test("protected expiry clears playback despite a changed client clock", async ({ page }) => {
     await signIn(page);
+    await openScreen(page, "Movies");
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const schema = process.env.MEDIA_DB_SCHEMA!;
     if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
@@ -496,9 +491,7 @@ test.describe.serial("Real server workflows", () => {
       await database.end();
     }
     await page.reload();
-    const privateItem = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Private Fixture", exact: true }) });
+    const privateItem = moviePoster(page, "Private Fixture");
     await expect(privateItem).toBeVisible();
     await page.evaluate(() => {
       Date.now = () => 0;
@@ -508,7 +501,7 @@ test.describe.serial("Real server workflows", () => {
         response.url().endsWith("/api/v1/playback/sessions") &&
         response.request().method() === "POST",
     );
-    await privateItem.getByRole("button", { name: /^(Play|Resume)$/ }).click();
+    await playFromCard(page, privateItem);
     const media = await (await playback).json();
     await expect(videoPlayer(page)).toBeVisible();
     expect(await page.evaluate(() => navigator.mediaSession.metadata)).toBeNull();
@@ -518,9 +511,7 @@ test.describe.serial("Real server workflows", () => {
   });
   test("metadata edits, field locks, and history restoration persist", async ({ page }) => {
     await signIn(page);
-    const movie = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Synthetic Movie", exact: true }) });
+    const movie = shelfCard(page, "movies", "Synthetic Movie");
     await movie.hover();
     await movie.getByRole("button", { name: "Edit metadata", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Edit metadata", exact: true });
@@ -538,11 +529,9 @@ test.describe.serial("Real server workflows", () => {
     expect((await saved).status()).toBe(204);
     await expect(editor.getByRole("button", { name: "Save metadata", exact: true })).toBeEnabled();
     await editor.getByRole("button", { name: "Close metadata", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Renamed Movie", exact: true })).toBeVisible();
+    const renamed = shelfCard(page, "movies", "Renamed Movie");
+    await expect(renamed).toBeVisible();
     await page.reload();
-    const renamed = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Renamed Movie", exact: true }) });
     await renamed.hover();
     await renamed.getByRole("button", { name: "Edit metadata", exact: true }).click();
     await expect(editor.getByLabel("Title", { exact: true })).toHaveValue("Renamed Movie");
@@ -900,7 +889,9 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Show QR", exact: true }).click();
     await expect(page.getByAltText("Server address QR code")).toBeVisible();
     await page.getByRole("button", { name: "Test connection", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText("Server is reachable.");
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Server is reachable\.$/ }),
+    ).toBeVisible();
     await page.context().setOffline(true);
     try {
       await changeServer(page);

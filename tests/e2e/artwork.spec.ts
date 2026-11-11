@@ -5,6 +5,7 @@ import {
   type Page,
   changeServer,
   openScreen,
+  recentlyAdded,
   signOut,
   createAccount,
   switchAccount,
@@ -50,7 +51,7 @@ async function unlockProtected(page: Page, csrf: string) {
   ).toBeVisible();
 }
 
-async function library(page: Page, csrf: string, kind: "movie" | "adult") {
+async function library(page: Page, csrf: string, access: "public" | "protected") {
   const root = path.join(data, `artwork-${randomUUID()}`);
   await mkdir(root);
   await copyFile(
@@ -60,10 +61,22 @@ async function library(page: Page, csrf: string, kind: "movie" | "adult") {
   await poster(path.join(root, "poster.jpg"), "teal");
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": csrf },
-    data: { name: `Artwork ${kind}`, folders: [{ kind, path: root }], protected: kind === "adult" },
+    data: {
+      name: `Artwork ${access}`,
+      folders: [{ kind: "movie", path: root }],
+      protected: access === "protected",
+    },
   });
   expect(created.status()).toBe(200);
   return { id: (await created.json()).id as string, root };
+}
+
+async function protectedPoster(page: Page, title: string) {
+  await openScreen(page, "Movies");
+  await page.getByRole("searchbox", { name: "Search movies", exact: true }).fill(title);
+  const image = page.getByRole("list", { name: "Movies", exact: true }).locator(".artwork img");
+  await expect(image).toHaveCount(1);
+  return image;
 }
 
 async function artworkItem(page: Page, id: string) {
@@ -85,12 +98,10 @@ test("catalog artwork decodes real local posters and replaces them after a resca
   page,
 }) => {
   const csrf = await signIn(page);
-  const created = await library(page, csrf, "movie");
+  const created = await library(page, csrf, "public");
   try {
     const item = await artworkItem(page, created.id);
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(created.id);
-    const image = page.locator(".grid article .artwork img");
+    const image = (await recentlyAdded(page, "movies", item.title)).locator(".artwork img");
     await expect(image).toBeVisible();
     await expect
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
@@ -117,7 +128,7 @@ test("catalog artwork decodes real local posters and replaces them after a resca
         return typeof fingerprint === "string" && fingerprint !== item.artwork!.fingerprint;
       })
       .toBe(true);
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await recentlyAdded(page, "movies", item.title);
     await expect(image).toBeVisible();
     await expect(image).not.toHaveAttribute("src", source!);
     await signOut(page);
@@ -131,14 +142,11 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
   page,
 }) => {
   const csrf = await signIn(page);
-  const created = await library(page, csrf, "adult");
+  const created = await library(page, csrf, "protected");
   try {
     await unlockProtected(page, csrf);
     const item = await artworkItem(page, created.id);
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(created.id);
-    await page.getByRole("searchbox", { name: "Search", exact: true }).fill(item.title);
-    const image = page.locator(".grid article .artwork img");
+    const image = await protectedPoster(page, item.title);
     await expect(image).toBeVisible();
     await expect
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
@@ -148,7 +156,9 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
       page.getByRole("button", { name: "Unlock protected libraries", exact: true }),
     ).toBeVisible();
     await expect(page.locator(".artwork img")).toHaveCount(0);
-    await expect(page.getByRole("searchbox", { name: "Search", exact: true })).toHaveValue("");
+    await expect(page.getByRole("searchbox", { name: "Search movies", exact: true })).toHaveValue(
+      "",
+    );
     expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
     expect((await page.request.head(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
   } finally {
@@ -159,14 +169,11 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
 for (const transition of ["sign-out", "account", "servers"] as const) {
   test(`protected artwork and queries clear across ${transition}`, async ({ page }) => {
     const csrf = await signIn(page);
-    const created = await library(page, csrf, "adult");
+    const created = await library(page, csrf, "protected");
     try {
       await unlockProtected(page, csrf);
       const item = await artworkItem(page, created.id);
-      await page.getByRole("button", { name: "Refresh", exact: true }).click();
-      await page.getByRole("combobox", { name: "Library", exact: true }).selectOption(created.id);
-      await page.getByRole("searchbox", { name: "Search", exact: true }).fill(item.title);
-      const image = page.locator(".grid article .artwork img");
+      const image = await protectedPoster(page, item.title);
       await expect
         .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
         .toBe(512);
@@ -191,13 +198,17 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
         await openScreen(page, "Home");
       }
       await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-      await expect(page.getByRole("searchbox", { name: "Search", exact: true })).toHaveValue("");
-      await expect(page).toHaveURL((url) => !url.searchParams.has("library"));
       await expect(page.locator(".artwork img")).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: "Unlock protected libraries", exact: true }),
       ).toBeVisible();
       expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
+      await openScreen(page, "Movies");
+      await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
+      await expect(page.getByRole("searchbox", { name: "Search movies", exact: true })).toHaveValue(
+        "",
+      );
+      await expect(page.locator(".artwork img")).toHaveCount(0);
     } finally {
       await removeMusicCatalog(schema, created.id);
     }
