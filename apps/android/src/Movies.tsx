@@ -112,6 +112,7 @@ export function Movies({
       key={columns}
       numColumns={columns}
       onLayout={grid.onLayout}
+      {...grid.window}
       data={rows}
       onEndReachedThreshold={1.5}
       onEndReached={() => {

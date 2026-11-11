@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import {
   catalog_continue_watching,
@@ -47,7 +47,7 @@ function ProgressBar({ value, width }: { value: number; width?: number }) {
   );
 }
 
-function Card({
+const Card = memo(function Card({
   api,
   item,
   play,
@@ -55,8 +55,8 @@ function Card({
 }: {
   api: Api;
   item: Item;
-  play: () => void;
-  dismiss: () => void;
+  play: (item: Item) => void;
+  dismiss: (item: Item) => void;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -76,7 +76,7 @@ function Card({
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === "longpress") setMenu(true);
         }}
-        onPress={play}
+        onPress={() => play(item)}
         onLongPress={() => setMenu(true)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -93,9 +93,10 @@ function Card({
             borderWidth: 1,
             borderColor: palette.hairline,
             justifyContent: "flex-end",
-            boxShadow: focused
-              ? `0 18px 36px -14px #000000cc, 0 0 0 2px ${palette.accent}`
-              : "0 10px 24px -12px #0000008c",
+            outlineColor: palette.accent,
+            outlineStyle: "solid",
+            outlineWidth: focused ? 2 : 0,
+            outlineOffset: 3,
           }}
         >
           {item.artwork && (
@@ -130,7 +131,7 @@ function Card({
             icon="play"
             action={() => {
               setMenu(false);
-              play();
+              play(item);
             }}
           />
           <Button
@@ -138,14 +139,14 @@ function Card({
             icon="close"
             action={() => {
               setMenu(false);
-              dismiss();
+              dismiss(item);
             }}
           />
         </ThemedModal>
       )}
     </View>
   );
-}
+});
 
 function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }) {
   const { theme } = useTheme();
@@ -167,7 +168,6 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
         justifyContent: "flex-end",
         padding: Platform.isTV ? 32 : 24,
         marginBottom: metrics.gap * 1.5,
-        boxShadow: "0 30px 70px -20px #000000b3",
       }}
     >
       <ArtworkImage api={api} artwork={item.artwork!} variant="backdrop" style={artworkFill} />
@@ -243,6 +243,19 @@ export function ContinueWatching({
       clearTimeout(timer);
     };
   }, [api, version, run]);
+  const dismiss = useCallback(
+    (item: Item) =>
+      void run(async () => {
+        setItems(items.filter((entry) => entry.id !== item.id));
+        try {
+          await catalog_dismiss_continue_watching(api, { id: item.id });
+        } catch (error) {
+          setItems(items);
+          throw error;
+        }
+      }),
+    [api, run, items],
+  );
   if (items.length === 0) return null;
   const featured = items.find((item) => item.artwork?.backdrop_fingerprint);
   return (
@@ -260,25 +273,9 @@ export function ContinueWatching({
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -12 }}
         contentContainerStyle={{ paddingVertical: 10, paddingHorizontal: 12 }}
-        renderItem={({ item }) => (
-          <Card
-            api={api}
-            item={item}
-            play={() => play(item)}
-            dismiss={() =>
-              void run(async () => {
-                const previous = items;
-                setItems(previous.filter((entry) => entry.id !== item.id));
-                try {
-                  await catalog_dismiss_continue_watching(api, { id: item.id });
-                } catch (error) {
-                  setItems(previous);
-                  throw error;
-                }
-              })
-            }
-          />
-        )}
+        initialNumToRender={6}
+        windowSize={5}
+        renderItem={({ item }) => <Card api={api} item={item} play={play} dismiss={dismiss} />}
       />
     </View>
   );

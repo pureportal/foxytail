@@ -106,9 +106,10 @@ export function DiscoverCard({
             overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: focused
-              ? `0 18px 36px -14px #000000cc, 0 0 0 2px ${palette.accent}`
-              : "0 10px 24px -12px #0000008c",
+            outlineColor: palette.accent,
+            outlineStyle: "solid",
+            outlineWidth: focused ? 2 : 0,
+            outlineOffset: 3,
           }}
         >
           <Icon

@@ -134,6 +134,7 @@ export function MusicLibrary({
       key={`albums-${grid.columns}`}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
+      {...grid.window}
       accessibilityLabel="Albums"
       data={state.releases}
       keyExtractor={(release) => release.id}

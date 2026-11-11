@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "./ThemeProvider";
-import { themeMetrics } from "@foxytail/design";
+import { themeMetrics, type Theme } from "@foxytail/design";
 import {
   Pressable,
   StyleSheet,
@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
   type TextInputProps,
 } from "react-native";
-import { usePalette } from "./palette";
+import { themePalette, usePalette } from "./palette";
 import { fontFamily, textStyles } from "./typography";
 import { Icon, type IconName } from "./Icon";
 
@@ -207,84 +207,92 @@ export function IconButton({
   );
 }
 
+function createStyles(theme: Theme) {
+  const palette = themePalette(theme);
+  const metrics = themeMetrics(theme);
+  const controlHeight = Platform.isTV ? 40 : metrics.controlHeight;
+  const ring = {
+    outlineColor: palette.accent,
+    outlineStyle: "solid",
+    outlineWidth: 2,
+    outlineOffset: 2,
+  } as const;
+  return StyleSheet.create({
+    text: { color: palette.text, fontFamily, ...textStyles.body },
+    label: { color: palette.text, fontFamily, ...textStyles.label },
+    muted: { color: palette.muted, fontFamily, ...textStyles.small },
+    error: { color: palette.danger, fontFamily, ...textStyles.body },
+    heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 16 },
+    section: { color: palette.text, fontFamily, ...textStyles.section },
+    input: {
+      borderWidth: 1,
+      borderColor: palette.hairlineStrong,
+      color: palette.text,
+      backgroundColor: palette.field,
+      fontFamily,
+      ...textStyles.body,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: metrics.radius,
+      minWidth: 0,
+      minHeight: controlHeight,
+      marginVertical: 6,
+    },
+    inputFocused: { borderColor: palette.accent },
+    button: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: controlHeight,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: metrics.radius,
+      backgroundColor: palette.control,
+      borderWidth: 1,
+      borderColor: palette.hairlineStrong,
+      margin: 4,
+    },
+    primary: {
+      backgroundColor: palette.accent,
+      borderColor: palette.accent,
+      borderRadius: 999,
+      paddingHorizontal: 22,
+    },
+    primaryFocused: { borderColor: palette.text },
+    selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
+    focused: { ...ring, backgroundColor: palette.surfaceHover },
+    iconButton: {
+      width: controlHeight,
+      height: controlHeight,
+      borderRadius: controlHeight / 2,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
+    pressed: { transform: [{ scale: 0.97 }] },
+    disabled: { opacity: 0.45 },
+    row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+    item: {
+      padding: metrics.padding,
+      marginVertical: 6,
+      backgroundColor: palette.surface,
+      borderRadius: metrics.panelRadius,
+      borderWidth: 1,
+      borderColor: palette.hairline,
+    },
+    form: { gap: 12 },
+  });
+}
+
+const sheets = new WeakMap<Theme, ReturnType<typeof createStyles>>();
+
 export function useStyles() {
   const { theme } = useTheme();
-  const palette = usePalette();
-  return useMemo(() => {
-    const metrics = themeMetrics(theme);
-    const controlHeight = Platform.isTV ? 40 : metrics.controlHeight;
-    const ring = {
-      outlineColor: palette.accent,
-      outlineStyle: "solid",
-      outlineWidth: 2,
-      outlineOffset: 2,
-    } as const;
-    return StyleSheet.create({
-      text: { color: palette.text, fontFamily, ...textStyles.body },
-      label: { color: palette.text, fontFamily, ...textStyles.label },
-      muted: { color: palette.muted, fontFamily, ...textStyles.small },
-      error: { color: palette.danger, fontFamily, ...textStyles.body },
-      heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 16 },
-      section: { color: palette.text, fontFamily, ...textStyles.section },
-      input: {
-        borderWidth: 1,
-        borderColor: palette.hairlineStrong,
-        color: palette.text,
-        backgroundColor: palette.field,
-        fontFamily,
-        ...textStyles.body,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: metrics.radius,
-        minWidth: 0,
-        minHeight: controlHeight,
-        marginVertical: 6,
-      },
-      inputFocused: { borderColor: palette.accent },
-      button: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        minHeight: controlHeight,
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: metrics.radius,
-        backgroundColor: palette.control,
-        borderWidth: 1,
-        borderColor: palette.hairlineStrong,
-        margin: 4,
-      },
-      primary: {
-        backgroundColor: palette.accent,
-        borderColor: palette.accent,
-        borderRadius: 999,
-        paddingHorizontal: 22,
-        boxShadow: `0 8px 22px -10px ${palette.accentGlow}`,
-      },
-      primaryFocused: { borderColor: palette.text },
-      selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
-      focused: { ...ring, backgroundColor: palette.surfaceHover },
-      iconButton: {
-        width: controlHeight,
-        height: controlHeight,
-        borderRadius: controlHeight / 2,
-        alignItems: "center",
-        justifyContent: "center",
-      },
-      iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
-      pressed: { transform: [{ scale: 0.97 }] },
-      disabled: { opacity: 0.45 },
-      row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-      item: {
-        padding: metrics.padding,
-        marginVertical: 6,
-        backgroundColor: palette.surface,
-        borderRadius: metrics.panelRadius,
-        borderWidth: 1,
-        borderColor: palette.hairline,
-      },
-      form: { gap: 12 },
-    });
-  }, [theme, palette]);
+  let sheet = sheets.get(theme);
+  if (!sheet) {
+    sheet = createStyles(theme);
+    sheets.set(theme, sheet);
+  }
+  return sheet;
 }

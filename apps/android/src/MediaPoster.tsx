@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -20,6 +20,18 @@ import { textStyles } from "./typography";
 
 export type PosterAction = { title: string; action: () => void; disabled?: boolean };
 
+const artworkStyle = { height: "100%" } as const;
+
+export function usePosterWidth(shape: "poster" | "square" = "poster") {
+  const { width, fontScale } = useWindowDimensions();
+  const { theme } = useTheme();
+  const preferred =
+    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.74 : themeMetrics(theme).posterWidth) *
+    Math.max(1, fontScale);
+  const shaped = shape === "square" ? preferred * 1.15 : preferred;
+  return Platform.isTV ? shaped : Math.min(shaped, width * 0.42);
+}
+
 export function usePosterColumns(shape: "poster" | "square" = "poster") {
   const { width, fontScale } = useWindowDimensions();
   const { theme } = useTheme();
@@ -40,10 +52,15 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
   return {
     columns,
     onLayout: (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout),
+    window: {
+      initialNumToRender: columns * 3,
+      maxToRenderPerBatch: columns * 2,
+      windowSize: 7,
+    },
   };
 }
 
-export function MediaPoster({
+export const MediaPoster = memo(function MediaPoster({
   api,
   artwork,
   title,
@@ -52,6 +69,7 @@ export function MediaPoster({
   open,
   disabled,
   columns,
+  width,
   shape = "poster",
   accessibilityLabel,
   actions,
@@ -66,7 +84,8 @@ export function MediaPoster({
   progress?: number;
   open?: () => void;
   disabled?: boolean;
-  columns: number;
+  columns?: number;
+  width?: number;
   shape?: "poster" | "square";
   accessibilityLabel?: string;
   actions?: () => PosterAction[];
@@ -80,7 +99,7 @@ export function MediaPoster({
   const [menu, setMenu] = useState<PosterAction[] | null>(null);
   const metrics = themeMetrics(theme);
   return (
-    <View style={{ width: `${100 / columns}%`, padding: metrics.gap / 2 }}>
+    <View style={{ width: width ?? `${100 / (columns ?? 1)}%`, padding: metrics.gap / 2 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? (meta ? `${title}, ${meta}` : title)}
@@ -113,13 +132,14 @@ export function MediaPoster({
             borderColor: palette.hairline,
             overflow: "hidden",
             justifyContent: "center",
-            boxShadow: focused
-              ? `0 18px 36px -14px #000000cc, 0 0 0 2px ${palette.accent}`
-              : "0 10px 24px -12px #0000008c",
+            outlineColor: palette.accent,
+            outlineStyle: "solid",
+            outlineWidth: focused ? 2 : 0,
+            outlineOffset: 3,
           }}
         >
           {artwork ? (
-            <ArtworkImage api={api} artwork={artwork} style={{ height: "100%" }} />
+            <ArtworkImage api={api} artwork={artwork} style={artworkStyle} />
           ) : (
             <Text
               style={[textStyles.small, { color: palette.muted, textAlign: "center", padding: 12 }]}
@@ -182,7 +202,7 @@ export function MediaPoster({
       )}
     </View>
   );
-}
+});
 
 export function HeroOverview({ text }: { text: string }) {
   const palette = usePalette();

@@ -286,6 +286,7 @@ function DiscoverGrid({
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
+      {...grid.window}
       data={items}
       keyExtractor={({ item }) => `${item.entity}:${item.id}`}
       accessibilityState={{ busy: loading }}

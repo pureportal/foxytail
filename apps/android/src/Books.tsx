@@ -99,6 +99,7 @@ export function Books({
         key={grid.columns}
         numColumns={grid.columns}
         onLayout={grid.onLayout}
+        {...grid.window}
         data={selected.volumes.length > 1 ? selected.volumes : []}
         keyExtractor={(volume) => volume.id}
         ListHeaderComponent={
@@ -181,6 +182,7 @@ export function Books({
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
+      {...grid.window}
       data={state.books}
       keyExtractor={(book) => book.id}
       onEndReachedThreshold={1.5}

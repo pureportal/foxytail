@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ActivityIndicator, StatusBar, View } from "react-native";
 import { defaultTheme, parseTheme, serializeTheme, type Theme } from "@foxytail/design";
 import Media from "./specs/NativeMedia";
@@ -39,7 +48,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       disposed = true;
     };
   }, []);
-  function update(change: Theme | ((current: Theme) => Theme)) {
+  const update = useCallback((change: Theme | ((current: Theme) => Theme)) => {
     pendingSaves.current++;
     setPending(true);
     const save = saves.current.then(async () => {
@@ -63,7 +72,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
     saves.current = save;
     return save;
-  }
+  }, []);
+  const value = useMemo(() => ({ theme, pending, error, update }), [theme, pending, error, update]);
   if (!ready)
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.background, justifyContent: "center" }}>
@@ -71,7 +81,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       </View>
     );
   return (
-    <ThemeContext value={{ theme, pending, error, update }}>
+    <ThemeContext value={value}>
       <StatusBar barStyle={theme.mode === "dark" ? "light-content" : "dark-content"} />
       {children}
     </ThemeContext>

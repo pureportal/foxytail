@@ -290,6 +290,7 @@ export function Television({
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
+      {...grid.window}
       data={filesOpen ? [] : state.series}
       keyExtractor={(series) => series.id}
       onEndReachedThreshold={1.5}
