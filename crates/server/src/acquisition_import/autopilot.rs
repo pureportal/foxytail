@@ -1,0 +1,427 @@
+use super::{
+    claims::FileClaims,
+    identity::{ImportChoice, ImportConfirmation},
+    review::manifest_hash,
+};
+use crate::{AppState, ai, metadata::providers::Patch, requests::scope::RequestScope, security};
+use anyhow::Result;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::time::Duration;
+use uuid::Uuid;
+
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library. Decide whether the downloaded files contain the requested movie. File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Answer \"different\" only when the files clearly hold another movie, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Write the reason as one short sentence for the library owner.";
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Verdict {
+    verdict: Judgement,
+    file_index: usize,
+    reason: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Judgement {
+    Same,
+    Different,
+    Unsure,
+}
+
+#[derive(Debug, Default)]
+struct Requested {
+    title: String,
+    original_title: Option<String>,
+    aliases: Vec<String>,
+    year: Option<u32>,
+    runtime: Option<u32>,
+}
+
+#[derive(Debug)]
+struct Candidate {
+    path: String,
+    size: u64,
+    duration: f64,
+    embedded_title: Option<String>,
+}
+
+struct Case {
+    request: Uuid,
+    title: String,
+    requested: Requested,
+    release: Option<String>,
+    candidates: Vec<Candidate>,
+    manifest_hash: String,
+}
+
+impl Case {
+    fn evidence(&self) -> Value {
+        json!({
+            "requested": {
+                "title": self.requested.title,
+                "original_title": self.requested.original_title,
+                "also_known_as": self.requested.aliases,
+                "year": self.requested.year,
+                "runtime_minutes": self.requested.runtime,
+            },
+            "release": self.release,
+            "files": self.candidates.iter().enumerate().map(|(index, file)| json!({
+                "file_index": index,
+                "path": file.path,
+                "size_gb": (file.size as f64 / 1e8).round() / 10.0,
+                "duration_minutes": (file.duration / 60.0).round(),
+                "embedded_title": file.embedded_title,
+            })).collect::<Vec<_>>(),
+        })
+    }
+
+    fn schema(&self) -> Value {
+        json!({
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verdict", "file_index", "reason"],
+            "properties": {
+                "verdict": {"type": "string", "enum": ["same", "different", "unsure"]},
+                "file_index": {"type": "integer", "enum": (0..self.candidates.len()).collect::<Vec<_>>()},
+                "reason": {"type": "string"},
+            },
+        })
+    }
+}
+
+pub(crate) async fn schedule(state: &AppState) -> Result<()> {
+    loop {
+        if let Err(error) = enqueue_pending(state).await {
+            tracing::warn!(error_code = "autopilot_unavailable", cause = %error, "Autopilot scheduling failed");
+        }
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+}
+
+async fn enqueue_pending(state: &AppState) -> Result<()> {
+    let mut connection = state.db.acquire().await?;
+    if !ai::autopilot_active(&mut connection).await? {
+        return Ok(());
+    }
+    sqlx::query("INSERT INTO jobs(id,kind,payload,idempotency_key) SELECT gen_random_uuid(),'ai_import_review',jsonb_build_object('acquisition_id',a.id),'ai_import_review:'||a.id::text||':'||h.id::text FROM requests r JOIN LATERAL (SELECT id FROM acquisitions WHERE request_id=r.id ORDER BY submitted_at DESC,id DESC LIMIT 1) latest ON true JOIN acquisitions a ON a.id=latest.id JOIN LATERAL (SELECT id FROM request_history WHERE request_id=r.id ORDER BY id DESC LIMIT 1) h ON true WHERE r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie' AND NOT r.protected AND a.status='needs_attention' AND a.details ? 'import_manifest' ON CONFLICT(idempotency_key) DO NOTHING")
+        .execute(&mut *connection)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration>> {
+    let Some(case) = load(state, id).await? else {
+        return Ok(None);
+    };
+    let evidence = case.evidence();
+    let evidence_hash = security::digest(&json!([evidence, case.manifest_hash]).to_string());
+    let recorded: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM ai_activity WHERE task='import_identity' AND subject_id=$1 AND evidence_hash=$2)")
+        .bind(id)
+        .bind(&evidence_hash)
+        .fetch_one(&state.db)
+        .await?;
+    if recorded || case.candidates.is_empty() {
+        return Ok(None);
+    }
+    let prompt = ai::Prompt {
+        instructions: INSTRUCTIONS,
+        input: evidence.to_string(),
+        schema: case.schema(),
+    };
+    let decision = match ai::complete::<Verdict>(state, &prompt).await? {
+        ai::Outcome::Answered(decision) => decision,
+        ai::Outcome::Wait(delay) => return Ok(Some(delay)),
+        ai::Outcome::Unavailable => return Ok(None),
+    };
+    let verdict = &decision.value;
+    let outcome = match (verdict.verdict, case.candidates.get(verdict.file_index)) {
+        (Judgement::Same, Some(file))
+            if corroborated(&case.requested, file, case.release.as_deref()) =>
+        {
+            let confirmation = ImportConfirmation {
+                manifest_hash: case.manifest_hash.clone(),
+                identity_confirmed: true,
+                files: vec![ImportChoice {
+                    file_index: verdict.file_index as u32,
+                    season: None,
+                    episodes: Vec::new(),
+                    members: None,
+                }],
+            };
+            match super::confirm_identity(state, id, confirmation).await {
+                Ok(()) => "imported",
+                Err(error) => {
+                    tracing::info!(error_code = error.1, "Autopilot import skipped");
+                    return Ok(None);
+                }
+            }
+        }
+        (Judgement::Different, _) if reject(state, id, case.request).await? => "rejected",
+        _ => "review",
+    };
+    sqlx::query("INSERT INTO ai_activity(id,task,subject_id,evidence_hash,request_id,title,outcome,provider,model,reason) VALUES($1,'import_identity',$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(task,subject_id,evidence_hash) DO NOTHING")
+        .bind(Uuid::new_v4())
+        .bind(id)
+        .bind(&evidence_hash)
+        .bind(case.request)
+        .bind(&case.title)
+        .bind(outcome)
+        .bind(decision.provider.key())
+        .bind(&decision.model)
+        .bind(verdict.reason.trim().chars().take(600).collect::<String>())
+        .execute(&state.db)
+        .await?;
+    Ok(None)
+}
+
+async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
+    let row: Option<(Uuid, String, Value, Value, Option<Value>, Value)> = sqlx::query_as("SELECT r.id,r.title,r.scope,coalesce(r.source_metadata,'null'::jsonb),c.release,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id LEFT JOIN release_candidates c ON c.id=a.release_id WHERE a.id=$1 AND a.status='needs_attention' AND r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie' AND NOT r.protected")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some((request, title, scope, source, release, details)) = row else {
+        return Ok(None);
+    };
+    if serde_json::from_value::<RequestScope>(scope)? != RequestScope::Title {
+        return Ok(None);
+    }
+    let Some(manifest) = details["import_manifest"].as_array() else {
+        return Ok(None);
+    };
+    let candidates = manifest
+        .iter()
+        .map(|entry| {
+            let claims: FileClaims = serde_json::from_value(entry["claims"].clone())?;
+            Ok(Candidate {
+                path: entry["path"].as_str().unwrap_or_default().to_owned(),
+                size: entry["size"].as_u64().unwrap_or_default(),
+                duration: claims.duration,
+                embedded_title: claims.title,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let source: Option<Patch> = serde_json::from_value(source)?;
+    let requested = match source {
+        Some(source) => Requested {
+            title: source.fields["title"].as_str().unwrap_or(&title).to_owned(),
+            original_title: source.fields["original_title"].as_str().map(str::to_owned),
+            aliases: source.aliases.into_iter().take(15).collect(),
+            year: source.fields["year"]
+                .as_u64()
+                .and_then(|year| u32::try_from(year).ok()),
+            runtime: source.fields["runtime"]
+                .as_u64()
+                .and_then(|runtime| u32::try_from(runtime).ok()),
+        },
+        None => Requested {
+            title: title.clone(),
+            ..Requested::default()
+        },
+    };
+    Ok(Some(Case {
+        request,
+        title,
+        requested,
+        release: release.and_then(|release| release["title"].as_str().map(str::to_owned)),
+        candidates,
+        manifest_hash: manifest_hash(&details),
+    }))
+}
+
+async fn reject(state: &AppState, id: Uuid, request: Uuid) -> Result<bool> {
+    let mut tx = state.db.begin().await?;
+    let waiting: bool = sqlx::query_scalar("SELECT r.status='needs_attention' AND a.status='needs_attention' FROM requests r JOIN acquisitions a ON a.request_id=r.id WHERE r.id=$1 AND a.id=$2 FOR UPDATE OF r,a")
+        .bind(request)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !waiting {
+        return Ok(false);
+    }
+    let retried =
+        crate::integrations::indexer::automatic::after_download_failure(&mut tx, request, id)
+            .await?;
+    if retried {
+        sqlx::query(
+            "UPDATE acquisitions SET details=details||'{\"import_rejected\":true}' WHERE id=$1",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(retried)
+}
+
+fn normalized(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|character| {
+            if character.is_alphanumeric() {
+                character
+            } else {
+                ' '
+            }
+        })
+        .collect()
+}
+
+fn years(text: &str) -> Vec<u32> {
+    normalized(text)
+        .split_whitespace()
+        .filter(|word| word.len() == 4 && (word.starts_with("19") || word.starts_with("20")))
+        .filter_map(|word| word.parse().ok())
+        .collect()
+}
+
+fn names_edition(text: &str) -> bool {
+    let text = format!(
+        " {} ",
+        normalized(text)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    [
+        " director",
+        " extended",
+        " uncut",
+        " unrated",
+        " assembly",
+        " final cut ",
+        " redux ",
+        " ultimate ",
+        " special edition ",
+        " imax ",
+        " criterion ",
+        " dc ",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
+}
+
+fn corroborated(requested: &Requested, file: &Candidate, release: Option<&str>) -> bool {
+    let minutes = file.duration / 60.0;
+    if minutes > 0.0 && minutes < 40.0 {
+        return false;
+    }
+    let names = format!("{} {}", release.unwrap_or_default(), file.path);
+    let found = years(&names);
+    let year = requested
+        .year
+        .filter(|_| !found.is_empty())
+        .map(|year| found.iter().any(|found| found.abs_diff(year) <= 1));
+    let runtime = requested.runtime.filter(|_| minutes > 0.0).map(|runtime| {
+        let runtime = f64::from(runtime);
+        (minutes - runtime).abs() <= (runtime * 0.1).max(8.0)
+            || (minutes > runtime && minutes <= runtime * 1.6 && names_edition(&names))
+    });
+    year != Some(false) && runtime != Some(false) && (year == Some(true) || runtime == Some(true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn requested(year: Option<u32>, runtime: Option<u32>) -> Requested {
+        Requested {
+            title: "Alien 3".into(),
+            year,
+            runtime,
+            ..Requested::default()
+        }
+    }
+
+    fn file(path: &str, minutes: f64) -> Candidate {
+        Candidate {
+            path: path.into(),
+            size: 12_000_000_000,
+            duration: minutes * 60.0,
+            embedded_title: None,
+        }
+    }
+
+    #[test]
+    fn matching_year_and_runtime_corroborate_the_answer() {
+        let movie = file("Alien.Cubed.1992.1080p.mkv", 112.0);
+        assert!(corroborated(
+            &requested(Some(1992), Some(114)),
+            &movie,
+            None
+        ));
+        assert!(corroborated(&requested(None, Some(114)), &movie, None));
+        assert!(corroborated(&requested(Some(1993), None), &movie, None));
+    }
+
+    #[test]
+    fn named_longer_cuts_corroborate_but_unexplained_runtimes_do_not() {
+        let cut = file("Alien.3.1992.Assembly.Cut.mkv", 145.0);
+        assert!(corroborated(&requested(Some(1992), Some(114)), &cut, None));
+        let unexplained = file("Alien.3.1992.mkv", 145.0);
+        assert!(!corroborated(
+            &requested(Some(1992), Some(114)),
+            &unexplained,
+            None
+        ));
+    }
+
+    #[test]
+    fn contradicting_years_samples_and_missing_evidence_need_review() {
+        let movie = file("Alien.3.2001.mkv", 114.0);
+        assert!(!corroborated(
+            &requested(Some(1992), Some(114)),
+            &movie,
+            None
+        ));
+        let sample = file("Alien.3.1992.sample.mkv", 1.0);
+        assert!(!corroborated(
+            &requested(Some(1992), Some(114)),
+            &sample,
+            None
+        ));
+        let unknown = file("movie.mkv", 0.0);
+        assert!(!corroborated(&requested(None, None), &unknown, None));
+    }
+
+    #[test]
+    fn release_names_count_as_evidence() {
+        let movie = file("movie.mkv", 0.0);
+        assert!(corroborated(
+            &requested(Some(1992), Some(114)),
+            &movie,
+            Some("Alien.3.1992.German.DL.1080p.BluRay")
+        ));
+    }
+
+    #[test]
+    fn answers_must_name_a_listed_file() {
+        let case = Case {
+            request: Uuid::nil(),
+            title: "Alien 3".into(),
+            requested: requested(Some(1992), Some(114)),
+            release: None,
+            candidates: vec![file("a.mkv", 100.0), file("b.mkv", 1.0)],
+            manifest_hash: String::new(),
+        };
+        assert_eq!(
+            case.schema()["properties"]["file_index"]["enum"],
+            json!([0, 1])
+        );
+        let verdict: Verdict =
+            serde_json::from_value(json!({"verdict":"same","file_index":1,"reason":"Matches."}))
+                .unwrap();
+        assert_eq!(verdict.verdict, Judgement::Same);
+        assert!(
+            serde_json::from_value::<Verdict>(
+                json!({"verdict":"maybe","file_index":0,"reason":""})
+            )
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<Verdict>(
+                json!({"verdict":"same","file_index":0,"reason":"","extra":1})
+            )
+            .is_err()
+        );
+    }
+}

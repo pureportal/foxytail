@@ -1,4 +1,5 @@
 pub mod acquisition_import;
+pub mod ai;
 pub mod api;
 pub mod app_updates;
 pub mod artwork;
@@ -186,6 +187,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/app-updates/windows/{installer}/{version}/installer",get(app_updates::windows::download))
         .route("/api/v1/app-updates/android/{variant}/{version}/apk",get(app_updates::download))
         .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
+        .route("/api/v1/ai",get(ai::api::overview))
+        .route("/api/v1/ai/active",put(ai::api::activate))
+        .route("/api/v1/ai/autopilot",put(ai::api::autopilot))
+        .route("/api/v1/ai/connections",post(ai::api::connect))
+        .route("/api/v1/ai/connections/{id}",delete(ai::api::disconnect))
+        .route("/api/v1/ai/connections/{id}/code",post(ai::api::code))
         .route("/api/v1/auth/login",post(auth::login))
         .route("/api/v1/auth/logout",post(auth::logout))
         .route("/api/v1/auth/me",get(auth::me).patch(auth::access::update))

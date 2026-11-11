@@ -60,6 +60,7 @@ impl Modify for Security {
         crate::app_updates::latest, crate::app_updates::download,
         crate::app_updates::windows::latest, crate::app_updates::windows::download,
         crate::mimorii::inspect, crate::mimorii::enroll, crate::mimorii::disconnect, crate::mimorii::preferences,
+        crate::ai::api::overview, crate::ai::api::connect, crate::ai::api::code, crate::ai::api::disconnect, crate::ai::api::activate, crate::ai::api::autopilot,
         crate::live, crate::ready, crate::discovery, crate::connections, crate::capabilities, schema,
         crate::metadata::ratings::links::inspect, crate::metadata::ratings::links::update, crate::metadata::ratings::links::automatic,
         crate::playback::cache::settings::inspect, crate::playback::cache::settings::update,

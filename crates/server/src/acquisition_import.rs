@@ -1,4 +1,5 @@
 mod album;
+pub(crate) mod autopilot;
 mod book;
 mod claims;
 pub(crate) mod destination;
@@ -28,6 +29,40 @@ use sqlx::{Postgres, Transaction};
 use std::path::Path;
 use uuid::Uuid;
 
+struct Target {
+    holds_kind: bool,
+    managed: bool,
+    protected: bool,
+}
+
+async fn target(
+    tx: &mut Transaction<'_, Postgres>,
+    library: Uuid,
+    kind: &str,
+) -> ApiResult<Target> {
+    let (holds_kind, managed, protected): (bool, bool, bool) =
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND (f.kind=$2 OR (f.section='books' AND $2 IN ('book','children','comic','manga')))),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
+            .bind(library)
+            .bind(kind)
+            .fetch_one(&mut **tx)
+            .await?;
+    Ok(Target {
+        holds_kind,
+        managed,
+        protected,
+    })
+}
+
+fn accepts(target: &Target) -> ApiResult<()> {
+    if !target.managed {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
+    }
+    if !target.holds_kind {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "import_library_mismatch"));
+    }
+    Ok(())
+}
+
 pub(crate) async fn authorize_target(
     tx: &mut Transaction<'_, Postgres>,
     identity: &Identity,
@@ -36,20 +71,9 @@ pub(crate) async fn authorize_target(
     protected: bool,
 ) -> ApiResult<()> {
     identity.require_admin()?;
-    let (holds_kind, managed, target_protected): (bool, bool, bool) =
-        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND (f.kind=$2 OR (f.section='books' AND $2 IN ('book','children','comic','manga')))),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
-            .bind(library)
-            .bind(kind)
-            .fetch_one(&mut **tx)
-            .await?;
-    if protected!=target_protected || (protected && (!identity.unlocked || !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM library_grants WHERE library_id=$1 AND profile_id=$2)").bind(library).bind(identity.profile_id).fetch_one(&mut **tx).await?)) { return Err(ApiError(StatusCode::NOT_FOUND,"unavailable")); }
-    if !managed {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
-    }
-    if !holds_kind {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "import_library_mismatch"));
-    }
-    Ok(())
+    let target = target(tx, library, kind).await?;
+    if protected!=target.protected || (protected && (!identity.unlocked || !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM library_grants WHERE library_id=$1 AND profile_id=$2)").bind(library).bind(identity.profile_id).fetch_one(&mut **tx).await?)) { return Err(ApiError(StatusCode::NOT_FOUND,"unavailable")); }
+    accepts(&target)
 }
 
 #[derive(sqlx::FromRow)]
@@ -62,6 +86,24 @@ struct Acquisition {
     request_status: String,
     kind: String,
     protected: bool,
+}
+
+struct Pending {
+    id: Uuid,
+    request: Uuid,
+    kind: String,
+    library: Option<Uuid>,
+    details: Value,
+}
+
+fn ready_for_import(status: &str, request_status: &str, source: Option<&String>) -> ApiResult<()> {
+    if !matches!(status, "validating" | "needs_attention")
+        || !matches!(request_status, "validating" | "needs_attention")
+        || source.is_none_or(String::is_empty)
+    {
+        return Err(ApiError(StatusCode::CONFLICT, "download_not_ready"));
+    }
+    Ok(())
 }
 
 pub(crate) async fn schedule(
@@ -77,33 +119,93 @@ pub(crate) async fn schedule(
     let (request,request_status,kind,protected):(Uuid,String,String,bool)=sqlx::query_as("SELECT r.id,r.status,r.kind,r.protected FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id=$2 AND (NOT r.protected OR ($3 AND r.profile_id=$4)) FOR UPDATE OF r")
         .bind(integration.id).bind(nzo).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&mut *tx).await?;
     let (id,status,source,previous,details):(Uuid,String,Option<String>,Option<Uuid>,Value)=sqlx::query_as("SELECT id,status,source_directory,library_id,details FROM acquisitions WHERE integration_id=$1 AND nzo_id=$2 FOR UPDATE").bind(integration.id).bind(nzo).fetch_one(&mut *tx).await?;
-    if !matches!(status.as_str(), "validating" | "needs_attention")
-        || !matches!(request_status.as_str(), "validating" | "needs_attention")
-        || source.as_ref().is_none_or(String::is_empty)
-    {
-        return Err(ApiError(StatusCode::CONFLICT, "download_not_ready"));
-    }
+    ready_for_import(&status, &request_status, source.as_ref())?;
     authorize_target(&mut tx, identity, library, &kind, protected).await?;
+    let pending = Pending {
+        id,
+        request,
+        kind,
+        library: previous,
+        details,
+    };
+    queue(&mut tx, integration, pending, library, folder, confirmation).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+pub(crate) async fn confirm_identity(
+    state: &AppState,
+    id: Uuid,
+    confirmation: ImportConfirmation,
+) -> ApiResult<()> {
+    let mut tx = state.db.begin().await?;
+    let (request,request_status,kind,integration_id):(Uuid,String,String,Uuid)=sqlx::query_as("SELECT r.id,r.status,r.kind,a.integration_id FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND NOT r.protected FOR UPDATE OF r")
+        .bind(id).fetch_one(&mut *tx).await?;
+    let (status,source,library,details):(String,Option<String>,Option<Uuid>,Value)=sqlx::query_as("SELECT status,source_directory,library_id,details FROM acquisitions WHERE id=$1 FOR UPDATE").bind(id).fetch_one(&mut *tx).await?;
+    ready_for_import(&status, &request_status, source.as_ref())?;
+    let destination = library.ok_or(ApiError(StatusCode::CONFLICT, "import_library_required"))?;
+    let target = target(&mut tx, destination, &kind).await?;
+    if target.protected {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
+    accepts(&target)?;
+    let integration: Integration = sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1 AND enabled FOR SHARE")
+        .bind(integration_id).fetch_one(&mut *tx).await?;
+    let pending = Pending {
+        id,
+        request,
+        kind,
+        library,
+        details,
+    };
+    queue(
+        &mut tx,
+        &integration,
+        pending,
+        destination,
+        None,
+        Some(confirmation),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn queue(
+    tx: &mut Transaction<'_, Postgres>,
+    integration: &Integration,
+    pending: Pending,
+    library: Uuid,
+    folder: Option<Uuid>,
+    confirmation: Option<ImportConfirmation>,
+) -> ApiResult<()> {
+    let Pending {
+        id,
+        request,
+        kind,
+        library: previous,
+        details,
+    } = pending;
     if folder.is_some() {
-        let section = crate::catalog::sections::of_request(&mut tx, request).await?;
-        crate::catalog::folders::destination(&mut tx, library, &kind, section, folder).await?;
+        let section = crate::catalog::sections::of_request(tx, request).await?;
+        crate::catalog::folders::destination(tx, library, &kind, section, folder).await?;
     }
     if details["import_reinspection"] == true {
         return Err(ApiError(StatusCode::CONFLICT, "import_not_ready"));
     }
-    sqlx::query("SELECT id FROM jobs WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text FOR UPDATE").bind(id).fetch_all(&mut *tx).await?;
-    let inspecting:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text AND state='running')").bind(id).fetch_one(&mut *tx).await?;
+    sqlx::query("SELECT id FROM jobs WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text FOR UPDATE").bind(id).fetch_all(&mut **tx).await?;
+    let inspecting:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text AND state='running')").bind(id).fetch_one(&mut **tx).await?;
     if inspecting {
         return Err(ApiError(StatusCode::CONFLICT, "import_not_ready"));
     }
-    sqlx::query("UPDATE jobs SET state='done' WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text AND state IN ('queued','failed')").bind(id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE jobs SET state='done' WHERE kind='acquisition_inspect' AND payload->>'acquisition_id'=$1::text AND state IN ('queued','failed')").bind(id).execute(&mut **tx).await?;
     if integration.options.get("download_path").is_none() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
     }
     let previous_folder: Option<Uuid> =
         sqlx::query_scalar("SELECT folder_id FROM acquisitions WHERE id=$1")
             .bind(id)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut **tx)
             .await?;
     if details.get("import_manifest").is_some()
         && (previous != Some(library)
@@ -113,24 +215,23 @@ pub(crate) async fn schedule(
     }
     if let Some(confirmation) = confirmation {
         review::confirmation(&details, &confirmation)?;
-        sqlx::query("UPDATE acquisitions SET details=details || jsonb_build_object('import_confirmation',$2) WHERE id=$1").bind(id).bind(serde_json::json!(confirmation)).execute(&mut *tx).await?;
+        sqlx::query("UPDATE acquisitions SET details=details || jsonb_build_object('import_confirmation',$2) WHERE id=$1").bind(id).bind(serde_json::json!(confirmation)).execute(&mut **tx).await?;
     }
     sqlx::query("UPDATE acquisitions SET folder_id=CASE WHEN $3::uuid IS NOT NULL THEN $3 WHEN library_id=$2 THEN folder_id END,library_id=$2,status='validating' WHERE id=$1")
         .bind(id)
         .bind(library)
         .bind(folder)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
-    requests::record_change(&mut tx, request, "validating", Some("import_queued")).await?;
+    requests::record_change(tx, request, "validating", Some("import_queued")).await?;
     jobs::enqueue_in(
-        &mut tx,
+        tx,
         "acquisition_import",
         json!({"acquisition_id":id,"library_id":library}),
         format!("acquisition_import:{id}"),
     )
     .await?;
-    tx.commit().await?;
-    Ok(id)
+    Ok(())
 }
 
 pub async fn run(state: &AppState, id: Uuid) -> Result<()> {

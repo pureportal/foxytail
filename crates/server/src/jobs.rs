@@ -199,13 +199,16 @@ pub async fn run(state: AppState) -> Result<()> {
         run_workload(&state, Workload::Artwork),
         run_workload(&state, Workload::Library),
         run_workload(&state, Workload::Maintenance),
+        run_workload(&state, Workload::Assistant),
         run_workload(&state, Workload::Recovery),
         crate::catalog::schedule::run(&state),
         crate::balance::schedule(&state),
         crate::catalog::watch::run(&state),
         crate::playback::cache::run(&state),
         crate::artwork::maintenance::run(&state),
-        crate::pairing::history::run(&state)
+        crate::pairing::history::run(&state),
+        crate::ai::sign_in::run(&state),
+        crate::acquisition_import::autopilot::schedule(&state)
     )?;
     Ok(())
 }

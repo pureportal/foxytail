@@ -89,6 +89,13 @@ pub(super) async fn execute(
         )
         .await
         .map(|_| None),
+        "ai_import_review" => {
+            crate::acquisition_import::autopilot::review(
+                state,
+                serde_json::from_value(payload["acquisition_id"].clone())?,
+            )
+            .await
+        }
         "acquisition_import" => crate::acquisition_import::run(
             state,
             serde_json::from_value(payload["acquisition_id"].clone())?,

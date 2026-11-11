@@ -15,6 +15,7 @@ export type SettingsPageName =
   | "Users"
   | "Devices"
   | "Server"
+  | "AI"
   | "Monitoring"
   | "About";
 
@@ -55,6 +56,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Users", icon: "users", audience: "admin" },
       { name: "Devices", icon: "devices", audience: "everyone" },
       { name: "Server", icon: "server", audience: "admin" },
+      { name: "AI", icon: "sparkles", audience: "admin" },
       { name: "Monitoring", icon: "activity", audience: "admin" },
       { name: "About", icon: "info", audience: "everyone" },
     ],

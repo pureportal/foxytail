@@ -7,6 +7,7 @@ import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
 import { AccountSettings } from "./Account";
+import { AssistantSettings } from "./Assistant";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
 import { DecisionSettings } from "./Decisions";
@@ -134,6 +135,8 @@ export function SettingsPanel({
           </Advanced>
         </>
       );
+    case "AI":
+      return <AssistantSettings api={api} run={run} />;
     case "Monitoring":
       return <MimoriiSettings api={api} />;
     case "About":

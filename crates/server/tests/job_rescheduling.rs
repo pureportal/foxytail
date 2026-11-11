@@ -130,6 +130,7 @@ async fn completed_failed_and_empty_jobs_release_capacity_before_returning() {
                 jobs::Workload::Artwork => vec![None, Some("artwork_repair")],
                 jobs::Workload::Library => vec![None, Some("unknown_job")],
                 jobs::Workload::Maintenance => vec![None, Some("release_history_maintenance")],
+                jobs::Workload::Assistant => vec![None, Some("ai_import_review")],
             };
             for kind in kinds {
                 for _ in 0..5 {
