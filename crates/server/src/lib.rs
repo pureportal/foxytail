@@ -153,11 +153,16 @@ async fn capabilities(
     headers: axum::http::HeaderMap,
 ) -> error::ApiResult<Json<api::models::ServerCapabilities>> {
     auth::authenticate(&state, &headers).await?;
+    let assistant: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM ai_connections WHERE state='ready')")
+            .fetch_one(&state.db)
+            .await?;
     Ok(Json(api::models::ServerCapabilities {
         server_id: state.server_id,
         api_version: "1".into(),
         delivery: vec!["original".into(), "hls-fmp4".into()],
         video_transcoding: state.config.encoder.is_some() || state.config.cpu_transcode,
+        assistant,
     }))
 }
 pub fn router(state: AppState) -> Router {
@@ -266,6 +271,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/books/{id}/files/{file}",get(books::reading::file))
         .route("/api/v1/books/{id}/files/{file}/pages/{page}",get(books::reading::page))
         .route("/api/v1/books/{id}/files/{file}/text",get(books::text::text))
+        .route("/api/v1/books/{id}/assistant",post(books::assistant::ask))
+        .route("/api/v1/books/{id}/assistant/{request}",get(books::assistant::answer))
         .route("/api/v1/movies",get(movies::catalog::list))
         .route("/api/v1/movies/facets",get(movies::catalog::facets))
         .route("/api/v1/movies/reviews",get(movies::matching::reviews))

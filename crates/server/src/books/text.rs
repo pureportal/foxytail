@@ -111,7 +111,10 @@ fn decode_text(bytes: &[u8]) -> String {
     }
 }
 
-fn sections(path: &std::path::Path, format: &str) -> anyhow::Result<Vec<BookTextSection>> {
+pub(crate) fn sections(
+    path: &std::path::Path,
+    format: &str,
+) -> anyhow::Result<Vec<BookTextSection>> {
     let documents = match format {
         "epub" => super::inspect::epub::documents(path)?,
         "fb2" | "fbz" => {

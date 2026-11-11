@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod assistant;
 pub mod catalog;
 pub mod discover;
 pub mod index;

@@ -48,6 +48,7 @@ pub struct ServerCapabilities {
     pub api_version: String,
     pub delivery: Vec<String>,
     pub video_transcoding: bool,
+    pub assistant: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct LibraryFolder {

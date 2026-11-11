@@ -12,6 +12,14 @@ export type ReaderLocation = {
   atEnd: boolean;
 };
 
+export type ReaderSelection = {
+  text: string;
+  context: string;
+  left: number;
+  top: number;
+  bottom: number;
+};
+
 export type ReaderEngine = {
   turn: (side: "left" | "right") => void;
   step: (delta: 1 | -1) => void;
@@ -32,6 +40,7 @@ export type EngineProps = {
   onContents: (entries: ContentsEntry[]) => void;
   onKey: (event: KeyboardEvent) => void;
   onCenterTap: () => void;
+  onSelection: (selection: ReaderSelection | null) => void;
   onError: (message: string) => void;
 };
 

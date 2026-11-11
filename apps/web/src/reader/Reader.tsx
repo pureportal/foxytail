@@ -13,7 +13,15 @@ import type { Book, BookFile, BookProgress } from "@foxytail/contracts";
 import { saveBookProgress, volumeLabel } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
-import type { ContentsEntry, ReaderEngine, ReaderLocation } from "./engine";
+import type { ContentsEntry, ReaderEngine, ReaderLocation, ReaderSelection } from "./engine";
+import {
+  answerLanguage,
+  useAssistantAvailable,
+  useBookAssistant,
+  useTranslationLanguage,
+  type AssistanceTask,
+} from "./assistant";
+import { AssistantPanel, SelectionActions, SelectionAnswer } from "./ReaderAssistant";
 import { ComicView } from "./ComicView";
 import { ReaderContents } from "./ReaderContents";
 import { ReaderSettings } from "./ReaderSettings";
@@ -24,7 +32,8 @@ import "./reader.css";
 const EpubView = lazy(() => import("./EpubView").then(({ EpubView }) => ({ default: EpubView })));
 const PdfView = lazy(() => import("./PdfView").then(({ PdfView }) => ({ default: PdfView })));
 
-type Panel = "contents" | "settings" | null;
+type Panel = "contents" | "settings" | "assistant" | null;
+type Asked = { text: string; context: string };
 
 export function Reader({
   api,
@@ -50,13 +59,23 @@ export function Reader({
   const [panel, setPanel] = useState<Panel>(null);
   const [chrome, setChrome] = useState(true);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [selection, setSelection] = useState<ReaderSelection | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [translation, setTranslation] = useTranslationLanguage();
+  const assistant = useAssistantAvailable(api, book, file);
+  const selectionAnswer = useBookAssistant(api, book, file);
+  const readingAnswer = useBookAssistant(api, book, file);
   const root = useRef<HTMLDivElement>(null);
   const hide = useRef<number | undefined>(undefined);
   const pending = useRef<ReaderLocation | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const initial = useRef(book.progress?.finished ? null : (book.progress?.locator ?? null));
-  const latest = useRef({ onProgress, engine, panel, onClose });
-  latest.current = { onProgress, engine, panel, onClose };
+  const closeAnswer = useCallback(() => {
+    selectionAnswer.clear();
+    setAsked(null);
+  }, [selectionAnswer.clear]);
+  const latest = useRef({ onProgress, engine, panel, onClose, asked, closeAnswer });
+  latest.current = { onProgress, engine, panel, onClose, asked, closeAnswer };
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const next = pending.current;
@@ -89,6 +108,7 @@ export function Reader({
       if (event.key === "Escape") {
         event.preventDefault();
         if (latest.current.panel) setPanel(null);
+        else if (latest.current.asked) latest.current.closeAnswer();
         else close();
         return;
       }
@@ -143,6 +163,7 @@ export function Reader({
   const located = useCallback(
     (next: ReaderLocation) => {
       setLocation(next);
+      setSelection(null);
       if (initial.current !== null && next.locator === initial.current) return;
       initial.current = null;
       pending.current = next;
@@ -164,8 +185,30 @@ export function Reader({
     onContents: setContents,
     onKey: key,
     onCenterTap: () => (chrome ? setChrome(false) : showChrome()),
+    onSelection: setSelection,
     onError: setError,
   };
+  const askAboutSelection = (
+    target: Asked,
+    task: "explain" | "translate",
+    language = translation,
+  ) => {
+    setAsked(target);
+    setSelection(null);
+    void selectionAnswer.ask({
+      task,
+      language: task === "translate" ? language : answerLanguage(),
+      text: target.text,
+      context: target.context,
+    });
+  };
+  const askAboutReading = (task: AssistanceTask, question?: string) =>
+    void readingAnswer.ask({
+      task,
+      language: answerLanguage(),
+      fraction: location?.fraction ?? 0,
+      ...(question ? { question } : {}),
+    });
   const theme = readerThemes[preferences.theme];
   const fraction = scrub ?? location?.fraction ?? 0;
   const subtitle = book.series
@@ -210,6 +253,17 @@ export function Reader({
             onClick={() => setPanel(panel === "contents" ? null : "contents")}
           >
             <Icon name="contents" />
+          </button>
+        )}
+        {assistant.reading && (
+          <button
+            type="button"
+            className="reader-icon"
+            aria-label="AI"
+            aria-pressed={panel === "assistant"}
+            onClick={() => setPanel(panel === "assistant" ? null : "assistant")}
+          >
+            <Icon name="sparkles" />
           </button>
         )}
         <button
@@ -323,6 +377,33 @@ export function Reader({
             engine?.open(target);
             setPanel(null);
           }}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {assistant.selection && selection && !panel && (
+        <SelectionActions
+          selection={selection}
+          onAsk={(task) =>
+            askAboutSelection({ text: selection.text, context: selection.context }, task)
+          }
+        />
+      )}
+      {asked && selectionAnswer.result && (
+        <SelectionAnswer
+          quote={asked.text}
+          result={selectionAnswer.result}
+          language={translation}
+          onLanguage={(language) => {
+            setTranslation(language);
+            askAboutSelection(asked, "translate", language);
+          }}
+          onClose={closeAnswer}
+        />
+      )}
+      {panel === "assistant" && (
+        <AssistantPanel
+          result={readingAnswer.result}
+          onAsk={askAboutReading}
           onClose={() => setPanel(null)}
         />
       )}
