@@ -18,6 +18,7 @@ export { VideoQueue, type VideoQueuePlayer, type VideoQueueStart } from "./video
 export { MusicLibrary } from "./music-library.ts";
 export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes } from "./movies.ts";
 export { TelevisionLibrary, seriesOverview } from "./television-library.ts";
+export * from "./assistant.ts";
 export * from "./books.ts";
 export * from "./uploads.ts";
 export * from "./discover.ts";

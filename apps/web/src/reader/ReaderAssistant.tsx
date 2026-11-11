@@ -3,11 +3,11 @@ import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import type { ReaderSelection } from "./engine";
 import {
-  languageName,
   translationLanguages,
   type AssistanceResult,
   type AssistanceTask,
-} from "./assistant";
+} from "@foxytail/features";
+import { languageName } from "./assistant";
 
 function Answer({ result }: { result: AssistanceResult }) {
   if (result.state === "loading") return <Spinner label="Thinking" />;

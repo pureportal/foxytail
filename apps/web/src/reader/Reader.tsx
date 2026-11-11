@@ -14,12 +14,12 @@ import { saveBookProgress, volumeLabel } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import type { ContentsEntry, ReaderEngine, ReaderLocation, ReaderSelection } from "./engine";
+import type { AssistanceTask } from "@foxytail/features";
 import {
   answerLanguage,
   useAssistantAvailable,
   useBookAssistant,
   useTranslationLanguage,
-  type AssistanceTask,
 } from "./assistant";
 import { AssistantPanel, SelectionActions, SelectionAnswer } from "./ReaderAssistant";
 import { ComicView } from "./ComicView";

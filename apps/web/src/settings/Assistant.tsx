@@ -8,46 +8,26 @@ import {
   ai_sign_in_code,
   type Api,
 } from "@foxytail/sdk";
-import type { components } from "@foxytail/contracts";
+import {
+  assistantActive,
+  assistantConnectionError,
+  assistantConnectionLabel,
+  assistantConnectionName,
+  assistantConnectionStatus,
+  assistantOutcomes,
+  assistantRecommendedLabel,
+  assistantVendors,
+  type AssistantConnection as Connection,
+  type AssistantOverview as Overview,
+  type AssistantProvider as ProviderOption,
+} from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { Modal } from "../Modal";
 import "./assistant.css";
 
-type Overview = components["schemas"]["AssistantOverview"];
-type ProviderOption = components["schemas"]["ProviderOption"];
-type Connection = components["schemas"]["AssistantConnection"];
-type Activity = components["schemas"]["AssistantActivity"];
 type Run = (work: () => Promise<void>) => Promise<void>;
-
-const connectionErrors: Record<string, string> = {
-  ai_signed_out: "Signed out. Sign in again.",
-  ai_sign_in_failed: "Sign-in did not finish. Try again.",
-  ai_sign_in_expired: "Sign-in timed out. Try again.",
-  ai_install_failed: "The download failed. Check the server's internet connection and try again.",
-};
-
-const outcomes: Record<Activity["outcome"], string> = {
-  imported: "Imported",
-  rejected: "Wrong file, searching again",
-  review: "Needs your review",
-};
-
-function stateLabel(connection: Connection | undefined) {
-  if (!connection) return null;
-  if (connection.state === "failed") return "Not connected";
-  if (connection.state === "signing_in") return connection.sign_in ? "Signing in…" : "Preparing…";
-  if (connection.paused_until)
-    return `Paused until ${new Date(connection.paused_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-  return "Connected";
-}
-
-function status(connection: Connection | undefined) {
-  if (!connection) return "off";
-  if (connection.state === "failed") return "failed";
-  return connection.state === "ready" && !connection.paused_until ? "connected" : "checking";
-}
 
 function SignInStep({
   api,
@@ -145,7 +125,7 @@ function MethodRow({
   const confirm = useConfirm();
   const [asking, setAsking] = useState(false);
   const signInWindow = useRef<Window | null>(null);
-  const label = stateLabel(connection);
+  const label = assistantConnectionLabel(connection);
   useEffect(() => {
     if (connection?.state === "signing_in") return;
     signInWindow.current?.close();
@@ -186,7 +166,7 @@ function MethodRow({
     });
   };
   return (
-    <li className="assistant-method" data-status={status(connection)}>
+    <li className="assistant-method" data-status={assistantConnectionStatus(connection)}>
       <div className="assistant-method-header">
         <span className="assistant-method-name">{provider.account}</span>
         {label && (
@@ -214,7 +194,7 @@ function MethodRow({
       </div>
       {connection?.state === "failed" && (
         <p className="form-error" role="alert">
-          {connectionErrors[connection.error ?? ""] ?? "Connection failed. Try again."}
+          {assistantConnectionError(connection)}
         </p>
       )}
       {connection?.state === "signing_in" && (
@@ -268,13 +248,8 @@ function ActiveChoice({
   refresh: () => Promise<void>;
   overview: Overview;
 }) {
-  const ready = overview.connections.filter((connection) => connection.state === "ready");
-  const active = ready.find((connection) => connection.id === overview.active) ?? ready[0];
+  const { ready, active } = assistantActive(overview);
   if (!active) return null;
-  const name = (connection: Connection) => {
-    const provider = overview.providers.find((entry) => entry.provider === connection.provider);
-    return provider ? `${provider.vendor} · ${provider.account}` : connection.provider;
-  };
   const choose = (connection: Connection, model: string | null) =>
     void run(async () => {
       await ai_activate(api, { connection: connection.id, model });
@@ -298,7 +273,7 @@ function ActiveChoice({
         >
           {ready.map((connection) => (
             <option key={connection.id} value={connection.id}>
-              {name(connection)}
+              {assistantConnectionName(overview, connection)}
             </option>
           ))}
         </select>
@@ -310,9 +285,7 @@ function ActiveChoice({
           disabled={!active.models.length}
           onChange={(event) => choose(active, event.target.value || null)}
         >
-          <option value="">
-            {active.recommended_model ? `Recommended (${active.recommended_model})` : "Recommended"}
-          </option>
+          <option value="">{assistantRecommendedLabel(active)}</option>
           {active.models.map((model) => (
             <option key={model} value={model}>
               {model}
@@ -351,13 +324,6 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     );
     return () => window.clearInterval(timer);
   }, [refresh, signingIn]);
-  const vendors = overview
-    ? [
-        ...new Set(
-          overview.providers.filter((entry) => entry.available).map((entry) => entry.vendor),
-        ),
-      ]
-    : [];
   return (
     <section className="settings-list" aria-busy={!overview}>
       <h2 className="settings-page-title">AI</h2>
@@ -370,32 +336,25 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
         <>
           <ActiveChoice api={api} run={run} refresh={refresh} overview={overview} />
           <ul className="integration-list">
-            {vendors.map((vendor) => {
-              const methods = overview.providers.filter(
-                (entry) => entry.available && entry.vendor === vendor,
-              );
-              return (
-                <li key={vendor} className="integration-card">
-                  <div className="integration-card-title">
-                    <h3>{vendor}</h3>
-                  </div>
-                  <ul className="assistant-methods">
-                    {methods.map((provider) => (
-                      <MethodRow
-                        key={provider.provider}
-                        api={api}
-                        run={run}
-                        refresh={refresh}
-                        provider={provider}
-                        connection={overview.connections.find(
-                          (connection) => connection.provider === provider.provider,
-                        )}
-                      />
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
+            {assistantVendors(overview).map(({ vendor, methods }) => (
+              <li key={vendor} className="integration-card">
+                <div className="integration-card-title">
+                  <h3>{vendor}</h3>
+                </div>
+                <ul className="assistant-methods">
+                  {methods.map(({ provider, connection }) => (
+                    <MethodRow
+                      key={provider.provider}
+                      api={api}
+                      run={run}
+                      refresh={refresh}
+                      provider={provider}
+                      connection={connection}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
           {overview.activity.length > 0 && (
             <section className="settings-section assistant-activity">
@@ -404,7 +363,7 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
                 {overview.activity.map((entry) => (
                   <li key={entry.id} data-outcome={entry.outcome}>
                     <strong>{entry.title}</strong>
-                    <span>{outcomes[entry.outcome]}</span>
+                    <span>{assistantOutcomes[entry.outcome]}</span>
                     <p>{entry.reason}</p>
                     <time dateTime={entry.created_at}>
                       {new Date(entry.created_at).toLocaleString()}
