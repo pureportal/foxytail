@@ -26,7 +26,7 @@
 - ⬇️ **Automatic downloads** — connect SABnzbd and Foxytail finds, downloads, renames and files new releases into the right library for you.
 - 💾 **As many disks as you like** — a library can span several folders and drives. Foxytail can keep your drives evenly filled and moves titles between them at night.
 - 👨‍👩‍👧 **Profiles for the whole family** — every person gets their own watch progress, favorites and access rights. Private libraries stay hidden behind a PIN.
-- 🔒 **Private by design** — everything runs at home. Nothing is sent to a third party except the metadata lookups you enable.
+- 🔒 **Private by design** — everything runs at home. Nothing is sent to a third party except the metadata lookups and AI connections you enable.
 
 | Movie details | Storage balancing | On your phone |
 | --- | --- | --- |
