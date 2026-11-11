@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-discovery"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-downloader"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "media-server"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "argon2",
