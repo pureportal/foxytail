@@ -388,6 +388,257 @@
         ]
       }
     },
+    "/api/v1/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOverview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/active": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_activate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/autopilot": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_autopilot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotSetting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/connections": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/connections/{id}": {
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_disconnect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/connections/{id}/code": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_sign_in_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/app-updates/android/{variant}": {
       "get": {
         "tags": [
@@ -1623,70 +1874,6 @@
         ]
       }
     },
-    "/api/v1/books/discover": {
-      "get": {
-        "tags": [
-          "books"
-        ],
-        "operationId": "books_discover",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/BookCategory"
-            }
-          },
-          {
-            "name": "query",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BookDiscoverPage"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
     "/api/v1/books/facets": {
       "get": {
         "tags": [
@@ -1846,6 +2033,120 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/books/{id}/assistant": {
+      "post": {
+        "tags": [
+          "books"
+        ],
+        "operationId": "books_assistant_ask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assistance"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/books/{id}/assistant/{request}": {
+      "get": {
+        "tags": [
+          "books"
+        ],
+        "operationId": "books_assistant_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assistance"
                 }
               }
             }
@@ -3136,6 +3437,14 @@
             }
           },
           {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BookCategory"
+            }
+          },
+          {
             "name": "list",
             "in": "query",
             "required": false,
@@ -3156,9 +3465,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
+              "type": "string"
             }
           },
           {
@@ -3244,13 +3551,19 @@
             }
           },
           {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BookCategory"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
+              "type": "string"
             }
           }
         ],
@@ -3297,6 +3610,14 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BookCategory"
             }
           }
         ],
@@ -6867,70 +7188,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MusicArtist"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
-    "/api/v1/music/discover": {
-      "get": {
-        "tags": [
-          "music"
-        ],
-        "operationId": "music_discover",
-        "parameters": [
-          {
-            "name": "list",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/MusicList"
-            }
-          },
-          {
-            "name": "query",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MusicDiscoverPage"
                 }
               }
             }
@@ -13322,6 +13579,13 @@
   },
   "components": {
     "schemas": {
+      "Access": {
+        "type": "string",
+        "enum": [
+          "api_key",
+          "sign_in"
+        ]
+      },
       "Account": {
         "type": "object",
         "required": [
@@ -13486,6 +13750,33 @@
             "format": "uuid"
           }
         }
+      },
+      "ActiveSelection": {
+        "type": "object",
+        "required": [
+          "connection"
+        ],
+        "properties": {
+          "connection": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ActivityOutcome": {
+        "type": "string",
+        "enum": [
+          "imported",
+          "rejected",
+          "review"
+        ]
       },
       "AndroidUpdate": {
         "type": "object",
@@ -13802,6 +14093,245 @@
             }
           }
         ]
+      },
+      "Assistance": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssistanceState"
+          }
+        }
+      },
+      "AssistanceRequest": {
+        "type": "object",
+        "required": [
+          "file",
+          "task",
+          "language"
+        ],
+        "properties": {
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "language": {
+            "type": "string"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "$ref": "#/components/schemas/AssistanceTask"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistanceState": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "done",
+          "failed"
+        ]
+      },
+      "AssistanceTask": {
+        "type": "string",
+        "enum": [
+          "explain",
+          "translate",
+          "recap",
+          "chapter",
+          "question"
+        ]
+      },
+      "AssistantActivity": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "outcome",
+          "provider",
+          "reason",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ActivityOutcome"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantConnection": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "state",
+          "models"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "recommended_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sign_in": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SignInStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConnectionState"
+          }
+        }
+      },
+      "AssistantOverview": {
+        "type": "object",
+        "required": [
+          "autopilot",
+          "providers",
+          "connections",
+          "activity"
+        ],
+        "properties": {
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantActivity"
+            }
+          },
+          "autopilot": {
+            "type": "boolean"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantConnection"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderOption"
+            }
+          }
+        }
+      },
+      "AutopilotSetting": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "BalanceDisk": {
         "type": "object",
@@ -14256,97 +14786,6 @@
             "items": {
               "$ref": "#/components/schemas/Book"
             }
-          }
-        }
-      },
-      "BookDiscoverItem": {
-        "type": "object",
-        "required": [
-          "id",
-          "entity",
-          "title",
-          "authors",
-          "in_library"
-        ],
-        "properties": {
-          "authors": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "entity": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "in_library": {
-            "type": "boolean"
-          },
-          "poster": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "request": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DiscoverRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
-      "BookDiscoverPage": {
-        "type": "object",
-        "required": [
-          "integration_id",
-          "provider",
-          "items",
-          "page"
-        ],
-        "properties": {
-          "integration_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BookDiscoverItem"
-            }
-          },
-          "next_page": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "provider": {
-            "type": "string"
           }
         }
       },
@@ -15298,6 +15737,32 @@
           }
         }
       },
+      "ConnectionRequest": {
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConnectionState": {
+        "type": "string",
+        "enum": [
+          "signing_in",
+          "ready",
+          "failed"
+        ]
+      },
       "ConnectionStatus": {
         "type": "object",
         "required": [
@@ -15920,6 +16385,20 @@
               "type": "string"
             }
           },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pages": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "runtime": {
             "type": [
               "integer",
@@ -15945,6 +16424,14 @@
               "string",
               "null"
             ]
+          },
+          "volumes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -15956,9 +16443,7 @@
         ],
         "properties": {
           "id": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -15983,6 +16468,7 @@
           "entity",
           "kind",
           "title",
+          "creators",
           "votes",
           "genres"
         ],
@@ -15993,8 +16479,20 @@
               "null"
             ]
           },
+          "creators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "entity": {
             "type": "string"
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "genres": {
             "type": "array",
@@ -18913,111 +19411,6 @@
           }
         }
       },
-      "MusicDiscoverItem": {
-        "type": "object",
-        "required": [
-          "id",
-          "entity",
-          "title",
-          "artists",
-          "poster",
-          "in_library"
-        ],
-        "properties": {
-          "artists": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "entity": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "in_library": {
-            "type": "boolean"
-          },
-          "listens": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "minimum": 0
-          },
-          "poster": {
-            "type": "string"
-          },
-          "release_date": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "release_type": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "request": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DiscoverRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
-      "MusicDiscoverPage": {
-        "type": "object",
-        "required": [
-          "integration_id",
-          "items",
-          "page"
-        ],
-        "properties": {
-          "integration_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MusicDiscoverItem"
-            }
-          },
-          "next_page": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
       "MusicEntityEdit": {
         "type": "object",
         "required": [
@@ -19154,14 +19547,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "MusicList": {
-        "type": "string",
-        "enum": [
-          "trending",
-          "popular",
-          "new"
-        ]
       },
       "MusicQueue": {
         "type": "object",
@@ -21496,6 +21881,16 @@
           }
         }
       },
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "codex",
+          "openai",
+          "claude_code",
+          "anthropic",
+          "copilot"
+        ]
+      },
       "ProviderOperation": {
         "type": "object",
         "required": [
@@ -21534,6 +21929,39 @@
           },
           "state": {
             "$ref": "#/components/schemas/OperationState"
+          }
+        }
+      },
+      "ProviderOption": {
+        "type": "object",
+        "required": [
+          "provider",
+          "vendor",
+          "account",
+          "access",
+          "available"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "account": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "key_page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "vendor": {
+            "type": "string"
           }
         }
       },
@@ -23396,11 +23824,15 @@
           "server_id",
           "api_version",
           "delivery",
-          "video_transcoding"
+          "video_transcoding",
+          "assistant"
         ],
         "properties": {
           "api_version": {
             "type": "string"
+          },
+          "assistant": {
+            "type": "boolean"
           },
           "delivery": {
             "type": "array",
@@ -23505,6 +23937,38 @@
             "type": "boolean"
           },
           "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInCode": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignInStep": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_rejected": {
+            "type": "boolean"
+          },
+          "url": {
             "type": "string"
           }
         }

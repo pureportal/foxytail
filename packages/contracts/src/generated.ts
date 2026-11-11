@@ -95,6 +95,102 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ai": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["ai_overview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ai/active": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["ai_activate"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ai/autopilot": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["ai_autopilot"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ai/connections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["ai_connect"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ai/connections/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["ai_disconnect"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ai/connections/{id}/code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["ai_sign_in_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/app-updates/android/{variant}": {
     parameters: {
       query?: never;
@@ -447,22 +543,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/books/discover": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["books_discover"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/books/facets": {
     parameters: {
       query?: never;
@@ -503,6 +583,38 @@ export interface paths {
       cookie?: never;
     };
     get: operations["books_detail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/assistant": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["books_assistant_ask"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/books/{id}/assistant/{request}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["books_assistant_answer"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1671,22 +1783,6 @@ export interface paths {
       cookie?: never;
     };
     get: operations["music_artist"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/music/discover": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["music_discover"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3091,6 +3187,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    Access: "api_key" | "sign_in";
     Account: {
       admin: boolean;
       adult: boolean;
@@ -3125,6 +3222,11 @@ export interface components {
       nzo_id?: string | null;
       request_id?: string | null;
     };
+    ActiveSelection: {
+      connection: string;
+      model?: string | null;
+    };
+    ActivityOutcome: "imported" | "rejected" | "review";
     AndroidUpdate: {
       download_path: string;
       sha256: string;
@@ -3189,6 +3291,52 @@ export interface components {
           mode: "provider";
           reference: components["schemas"]["Reference"];
         };
+    Assistance: {
+      answer?: string | null;
+      error?: string | null;
+      id: string;
+      state: components["schemas"]["AssistanceState"];
+    };
+    AssistanceRequest: {
+      context?: string | null;
+      file: string;
+      fraction?: number | null;
+      language: string;
+      question?: string | null;
+      task: components["schemas"]["AssistanceTask"];
+      text?: string | null;
+    };
+    AssistanceState: "queued" | "running" | "done" | "failed";
+    AssistanceTask: "explain" | "translate" | "recap" | "chapter" | "question";
+    AssistantActivity: {
+      created_at: string;
+      id: string;
+      outcome: components["schemas"]["ActivityOutcome"];
+      provider: components["schemas"]["Provider"];
+      reason: string;
+      title: string;
+    };
+    AssistantConnection: {
+      error?: string | null;
+      id: string;
+      model?: string | null;
+      models: string[];
+      paused_until?: string | null;
+      provider: components["schemas"]["Provider"];
+      recommended_model?: string | null;
+      sign_in?: components["schemas"]["SignInStep"] | null;
+      state: components["schemas"]["ConnectionState"];
+    };
+    AssistantOverview: {
+      active?: string | null;
+      activity: components["schemas"]["AssistantActivity"][];
+      autopilot: boolean;
+      connections: components["schemas"]["AssistantConnection"][];
+      providers: components["schemas"]["ProviderOption"][];
+    };
+    AutopilotSetting: {
+      enabled: boolean;
+    };
     BalanceDisk: {
       folders: components["schemas"]["BalanceFolder"][];
       free_bytes: number;
@@ -3274,23 +3422,6 @@ export interface components {
       publisher?: string | null;
       right_to_left: boolean;
       volumes: components["schemas"]["Book"][];
-    };
-    BookDiscoverItem: {
-      authors: string[];
-      entity: string;
-      id: string;
-      in_library: boolean;
-      poster?: string | null;
-      request?: components["schemas"]["DiscoverRequest"] | null;
-      title: string;
-      year?: number | null;
-    };
-    BookDiscoverPage: {
-      integration_id: string;
-      items: components["schemas"]["BookDiscoverItem"][];
-      next_page?: number | null;
-      page: number;
-      provider: string;
     };
     BookFacets: {
       authors: string[];
@@ -3498,6 +3629,11 @@ export interface components {
       public_url: string;
       server_id: string;
     };
+    ConnectionRequest: {
+      api_key?: string | null;
+      provider: components["schemas"]["Provider"];
+    };
+    ConnectionState: "signing_in" | "ready" | "failed";
     ConnectionStatus: {
       available_metrics: components["schemas"]["MetricDefinition"][];
       base_url: string;
@@ -3628,13 +3764,16 @@ export interface components {
         };
     DiscoverDetails: {
       genres: string[];
+      overview?: string | null;
+      pages?: number | null;
       runtime?: number | null;
       seasons: components["schemas"]["DiscoverSeason"][];
       status?: string | null;
       tagline?: string | null;
+      volumes?: number | null;
     };
     DiscoverGenre: {
-      id: number;
+      id: string;
       name: string;
     };
     DiscoverImage: {
@@ -3642,7 +3781,9 @@ export interface components {
     };
     DiscoverItem: {
       backdrop?: string | null;
+      creators: string[];
       entity: string;
+      format?: string | null;
       genres: number[];
       id: string;
       in_library?: boolean;
@@ -4259,25 +4400,6 @@ export interface components {
       number?: number | null;
       track_count: number;
     };
-    MusicDiscoverItem: {
-      artists: string[];
-      entity: string;
-      id: string;
-      in_library: boolean;
-      listens?: number | null;
-      poster: string;
-      release_date?: string | null;
-      release_type?: string | null;
-      request?: components["schemas"]["DiscoverRequest"] | null;
-      title: string;
-      year?: number | null;
-    };
-    MusicDiscoverPage: {
-      integration_id: string;
-      items: components["schemas"]["MusicDiscoverItem"][];
-      next_page?: number | null;
-      page: number;
-    };
     MusicEntityEdit: {
       overrides: {
         [key: string]: unknown;
@@ -4313,7 +4435,6 @@ export interface components {
     MusicEntityRestore: {
       revision: number;
     };
-    MusicList: "trending" | "popular" | "new";
     MusicQueue: {
       items: string[];
       position: number;
@@ -4791,6 +4912,7 @@ export interface components {
       revision: number;
       sequence: number;
     };
+    Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot";
     ProviderOperation: {
       error_code?: string | null;
       expires_at: string;
@@ -4798,6 +4920,14 @@ export interface components {
       operation: string;
       result?: components["schemas"]["OperationResult"] | null;
       state: components["schemas"]["OperationState"];
+    };
+    ProviderOption: {
+      access: components["schemas"]["Access"];
+      account: string;
+      available: boolean;
+      key_page?: string | null;
+      provider: components["schemas"]["Provider"];
+      vendor: string;
     };
     ProviderRequestInput: {
       integration_id: string;
@@ -5222,6 +5352,7 @@ export interface components {
       | "rating_metacritic";
     ServerCapabilities: {
       api_version: string;
+      assistant: boolean;
       delivery: string[];
       server_id: string;
       video_transcoding: boolean;
@@ -5247,6 +5378,14 @@ export interface components {
       language?: string | null;
       selectable: boolean;
       title: string;
+    };
+    SignInCode: {
+      code: string;
+    };
+    SignInStep: {
+      code?: string | null;
+      code_rejected?: boolean;
+      url: string;
     };
     SkippedFile: {
       path: string;
@@ -5818,6 +5957,180 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_overview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantOverview"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_activate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ActiveSelection"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_autopilot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AutopilotSetting"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_connect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectionRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantConnection"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_disconnect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_sign_in_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignInCode"];
+      };
+    };
     responses: {
       204: {
         headers: {
@@ -6592,37 +6905,6 @@ export interface operations {
       };
     };
   };
-  books_discover: {
-    parameters: {
-      query: {
-        category: components["schemas"]["BookCategory"];
-        query?: string;
-        page?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["BookDiscoverPage"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
   books_facets: {
     parameters: {
       query?: {
@@ -6703,6 +6985,69 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BookDetail"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_assistant_ask: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssistanceRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Assistance"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  books_assistant_answer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        request: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Assistance"];
         };
       };
       default: {
@@ -7441,9 +7786,10 @@ export interface operations {
     parameters: {
       query: {
         kind: string;
+        category?: components["schemas"]["BookCategory"];
         list?: string;
         query?: string;
-        genre?: number;
+        genre?: string;
         year?: number;
         sort?: string;
         language?: string;
@@ -7477,7 +7823,8 @@ export interface operations {
     parameters: {
       query: {
         kind: string;
-        id: number;
+        category?: components["schemas"]["BookCategory"];
+        id: string;
       };
       header?: never;
       path?: never;
@@ -7507,6 +7854,7 @@ export interface operations {
     parameters: {
       query: {
         kind: string;
+        category?: components["schemas"]["BookCategory"];
       };
       header?: never;
       path?: never;
@@ -9606,37 +9954,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MusicArtist"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  music_discover: {
-    parameters: {
-      query?: {
-        list?: components["schemas"]["MusicList"];
-        query?: string;
-        page?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MusicDiscoverPage"];
         };
       };
       default: {
