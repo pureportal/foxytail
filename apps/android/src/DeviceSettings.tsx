@@ -75,7 +75,9 @@ export function DeviceSettings({
       ListHeaderComponent={
         <View style={styles.form}>
           <DeviceApproval api={api} admin={admin} changed={refresh} />
-          <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
+          <View style={styles.row}>
+            <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
+          </View>
         </View>
       }
       renderItem={({ item }) => (
@@ -85,12 +87,14 @@ export function DeviceSettings({
           {item.current ? (
             <Text style={styles.text}>Current session</Text>
           ) : (
-            <Button
-              title="Revoke device"
-              label={`Revoke ${item.name}`}
-              disabled={busy}
-              action={() => revoke(item)}
-            />
+            <View style={styles.row}>
+              <Button
+                title="Revoke device"
+                label={`Revoke ${item.name}`}
+                disabled={busy}
+                action={() => revoke(item)}
+              />
+            </View>
           )}
         </View>
       )}

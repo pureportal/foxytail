@@ -93,11 +93,13 @@ export function DeviceApproval({
           setResult("");
         }}
       />
-      <Button
-        title={operation === "review" ? "Reviewing device…" : "Review device"}
-        disabled={busy || !/^[A-F0-9]{8}$/.test(code)}
-        action={() => void perform("review")}
-      />
+      <View style={styles.row}>
+        <Button
+          title={operation === "review" ? "Reviewing device…" : "Review device"}
+          disabled={busy || !/^[A-F0-9]{8}$/.test(code)}
+          action={() => void perform("review")}
+        />
+      </View>
       {!!error && (
         <Text accessibilityRole="alert" style={styles.text}>
           {error}
