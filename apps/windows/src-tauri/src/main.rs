@@ -3,6 +3,7 @@ mod activation;
 mod app_update;
 mod credentials;
 mod discovery;
+mod external_link;
 mod offline;
 mod player;
 mod server_url;
@@ -87,6 +88,7 @@ fn main() {
             } else {
                 None
             };
+            let handle = app.handle().clone();
             let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -109,6 +111,7 @@ fn main() {
                                 || (matches!(url.scheme(), "http" | "https")
                                     && url.host_str() == Some("tauri.localhost")))))
             })
+            .on_new_window(move |url, _| external_link::open(&handle, url))
             .build()?;
             let discovery = app.state::<discovery::Discovery>().inner().clone();
             window.on_window_event(move |event| {
