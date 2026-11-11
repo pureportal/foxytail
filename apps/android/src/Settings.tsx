@@ -11,6 +11,7 @@ import { PairingAdministrationPanel } from "./PairingAdministration";
 import { RequestPolicyAdministration } from "./RequestPolicy";
 import { Appearance } from "./Appearance";
 import { AppUpdateSettings } from "./AppUpdates";
+import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
 
 const titles = {
@@ -20,6 +21,7 @@ const titles = {
   pin: "PIN",
   pairing: "Device pairing",
   quotas: "Request policy",
+  assistant: "AI",
 };
 type Page = keyof typeof titles;
 
@@ -71,6 +73,7 @@ export function Settings({
                 <Button title="Device pairing" action={() => setPage("pairing")} />
               )}
               {identity.admin && <Button title="Request policy" action={() => setPage("quotas")} />}
+              {identity.admin && <Button title="AI" action={() => setPage("assistant")} />}
             </ScrollView>
           )}
           {page === "appearance" && <Appearance />}
@@ -80,6 +83,7 @@ export function Settings({
           {page === "pairing" && identity.admin && (
             <PairingAdministrationPanel api={api} run={run} />
           )}
+          {page === "assistant" && identity.admin && <AssistantSettings api={api} run={run} />}
           {page === "quotas" && identity.admin && (
             <RequestPolicyAdministration api={api} identity={identity} run={run} />
           )}
