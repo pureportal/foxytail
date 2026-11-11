@@ -710,8 +710,13 @@
 }
 @media (max-width: 600px) {
   .integration-card,
-  .account-card {
+  .account-card,
+  .library-card {
     padding: 1rem;
+  }
+  .library-card-actions,
+  .library-card-footer {
+    column-gap: 0.5rem;
   }
 }
 .settings-approval-page {

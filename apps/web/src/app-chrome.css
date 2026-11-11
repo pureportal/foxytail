@@ -564,3 +564,31 @@ main {
     transform: translate3d(6rem, 4rem, 0) scale(1.15);
   }
 }
+@media (min-width: 601px) and (max-width: 860px) and (max-height: 500px) {
+  .app-header,
+  .app-navigation {
+    position: static;
+  }
+}
+@media (min-width: 601px) and (max-width: 860px) {
+  .navigation-sidebar {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--page-x),
+      #000 calc(100% - var(--page-x)),
+      transparent
+    );
+  }
+}
+@media (min-width: 861px) {
+  [data-navigation="top"] .navigation-sidebar {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--page-x),
+      #000 calc(100% - var(--page-x)),
+      transparent
+    );
+  }
+}

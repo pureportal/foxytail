@@ -138,3 +138,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.home-shelf > .section-heading {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+.home-shelf > .section-heading h2 {
+  min-width: 0;
+}
+.home-shelf-more {
+  flex: none;
+}

@@ -110,19 +110,25 @@
 }
 .media-hero .media-facts {
   align-items: center;
+  column-gap: 1.5rem;
+  overflow: hidden;
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 550;
 }
+.media-hero .media-facts > span + span {
+  position: relative;
+}
 .media-hero .media-facts > span + span::before {
   content: "";
-  display: inline-block;
+  position: absolute;
+  inset-inline-start: -0.875rem;
+  top: 50%;
   width: 0.25rem;
   height: 0.25rem;
-  margin-inline-end: 1rem;
   border-radius: 50%;
   background: color-mix(in oklab, var(--text) 45%, transparent);
-  vertical-align: middle;
+  transform: translateY(-50%);
 }
 .media-hero .media-playback {
   margin-top: 1.75rem;
