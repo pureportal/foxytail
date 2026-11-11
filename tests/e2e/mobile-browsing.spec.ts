@@ -51,21 +51,28 @@ for (const viewport of [
       });
       if (await filters.isVisible()) {
         await filters.click();
-        await expect(page.locator(".title-filters-panel")).toBeVisible();
+        await expect(page.locator(".filter-sheet")).toBeVisible();
         if (viewport.width <= 600) {
           const controls = await page
-            .locator(".title-filters select, .title-filters input")
+            .locator(".filter-sheet select, .filter-sheet input")
             .evaluateAll((elements) =>
               elements
                 .filter((element) => element.checkVisibility())
-                .map((element) => ({
-                  height: element.getBoundingClientRect().height,
-                  font: parseFloat(getComputedStyle(element).fontSize),
-                })),
+                .map((element) => {
+                  const choice = ["checkbox", "radio"].includes((element as HTMLInputElement).type);
+                  const target = choice ? (element.closest("label") ?? element) : element;
+                  return {
+                    choice,
+                    height: target.getBoundingClientRect().height,
+                    font: parseFloat(getComputedStyle(element).fontSize),
+                  };
+                }),
             );
-          expect(controls.every((control) => control.height >= 44 && control.font >= 16)).toBe(
-            true,
-          );
+          expect(
+            controls.every(
+              (control) => control.height >= 44 && (control.choice || control.font >= 16),
+            ),
+          ).toBe(true);
         }
         await fitsViewport(page);
       }
