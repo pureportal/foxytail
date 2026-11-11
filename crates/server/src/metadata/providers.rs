@@ -251,6 +251,8 @@ pub enum ContentScope {
 
 pub(crate) const ANILIST_COVERS: &str =
     "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/";
+pub(crate) const ANILIST_BANNERS: &str =
+    "https://s4.anilist.co/file/anilistcdn/media/manga/banner/";
 
 fn anilist_authors(value: &Value) -> Result<Vec<String>> {
     let mut authors = Vec::new();
@@ -548,7 +550,7 @@ pub fn decode(
                 .as_deref()
                 .and_then(|url| url.strip_prefix(ANILIST_COVERS))
                 .map(|name| format!("anilist-{name}"))
-                .filter(|file| crate::metadata::discover::valid_image_file(file))
+                .filter(|file| crate::metadata::discover::images::valid_image_file(file))
             {
                 fields.insert("poster_file".into(), json!(file));
             }

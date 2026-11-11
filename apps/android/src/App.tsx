@@ -1181,6 +1181,7 @@ export function App() {
                   identity={identity}
                   run={run}
                   openRequests={() => selectTab("requests")}
+                  openLibrary={selectTab}
                 />
               )}
               {tab === "requests" && !identity.child && (

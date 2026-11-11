@@ -52,7 +52,7 @@ import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
-import { bookSearch, useRouter, type Screen } from "./routes";
+import { bookSearch, searchString, useRouter, type Screen } from "./routes";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
 import { Icon } from "./Icon";
@@ -1190,6 +1190,13 @@ export function App() {
                         }
                         onBack={() => back({ screen: "Books", detail: null, search: route.search })}
                         manage={(page) => show("Settings", page)}
+                        findBooks={(category) =>
+                          navigate({
+                            screen: "Discover",
+                            detail: null,
+                            search: searchString({ kind: "books", category: category || null }),
+                          })
+                        }
                       />
                     )}
                     {screen === "Downloads" && identity.admin && (

@@ -8,10 +8,10 @@ import {
 } from "motion/react";
 import type { Api } from "@foxytail/sdk";
 import type { DiscoverItem } from "@foxytail/contracts";
-import { loadDiscoverImage } from "@foxytail/features";
+import { loadDiscoverImage, type DiscoverKind } from "@foxytail/features";
 import { Icon } from "./Icon";
 
-type Slide = DiscoverItem & { backdrop: string };
+type Slide = { item: DiscoverItem; art: string };
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const swipeDistance = 60;
@@ -26,16 +26,26 @@ const copyMotion: Variants = {
   center: { opacity: 1, y: 0, transition: { duration: 0.5, delay: 0.08, ease } },
 };
 
+function spotlightSlides(items: DiscoverItem[]): { slides: Slide[]; covers: boolean } {
+  const backdrops = items.flatMap((item) => (item.backdrop ? [{ item, art: item.backdrop }] : []));
+  if (backdrops.length) return { slides: backdrops.slice(0, 5), covers: false };
+  const covers = items.flatMap((item) => (item.poster ? [{ item, art: item.poster }] : []));
+  return { slides: covers.slice(0, 5), covers: true };
+}
+
 export function DiscoverSpotlight({
   api,
+  kind,
   items,
   open,
 }: {
   api: Api;
+  kind: DiscoverKind;
   items: DiscoverItem[];
   open: (item: DiscoverItem) => void;
 }) {
-  const slides = items.filter((item): item is Slide => Boolean(item.backdrop)).slice(0, 5);
+  const { slides, covers } = spotlightSlides(items);
+  const size = covers ? "w500" : "w1280";
   const [view, setView] = useState({ index: 0, direction: 1 });
   const [paused, setPaused] = useState(false);
   const [backdrops, setBackdrops] = useState<ReadonlyMap<string, string>>(new Map());
@@ -54,16 +64,17 @@ export function DiscoverSpotlight({
   }, [paused, reduced, count, view]);
   useEffect(() => {
     for (const offset of [0, 1, -1]) {
-      const file = slides[(index + offset + count) % count]?.backdrop;
+      const file = slides[(index + offset + count) % count]?.art;
       if (!file || requested.current.has(file)) continue;
       requested.current.add(file);
-      void loadDiscoverImage(api, "w1280", file)
+      void loadDiscoverImage(api, size, file)
         .then((source) => setBackdrops((current) => new Map(current).set(file, source)))
         .catch(() => requested.current.delete(file));
     }
-  }, [api, index, count, slides]);
-  const item = slides[index];
-  if (!item) return null;
+  }, [api, index, count, slides, size]);
+  const slide = slides[index];
+  if (!slide) return null;
+  const item = slide.item;
   const show = (target: number, direction: number) =>
     setView({ index: (target + count) % count, direction });
   const step = (direction: number) => show(index + direction, direction);
@@ -81,10 +92,12 @@ export function DiscoverSpotlight({
       transition: { duration: 0.45, ease },
     }),
   };
-  const backdrop = backdrops.get(item.backdrop);
+  const backdrop = backdrops.get(slide.art);
   return (
     <section
       className="discover-spotlight"
+      data-covers={covers || undefined}
+      data-shape={covers && kind === "music" ? "square" : undefined}
       aria-roledescription="carousel"
       aria-label="Spotlight"
       onPointerEnter={() => setPaused(true)}
@@ -132,6 +145,15 @@ export function DiscoverSpotlight({
           >
             {backdrop && <img src={backdrop} alt="" decoding="async" draggable={false} />}
           </motion.span>
+          {covers && (
+            <motion.span
+              className="discover-spotlight-cover"
+              variants={copyMotion}
+              aria-hidden="true"
+            >
+              {backdrop && <img src={backdrop} alt="" decoding="async" draggable={false} />}
+            </motion.span>
+          )}
           <motion.div className="discover-spotlight-copy" variants={copyMotion}>
             <h2>{item.title}</h2>
             <p className="discover-spotlight-meta">
@@ -141,6 +163,8 @@ export function DiscoverSpotlight({
                   In library
                 </span>
               )}
+              {item.creators[0] && <span>{item.creators[0]}</span>}
+              {item.format && <span>{item.format}</span>}
               {item.year && <span>{item.year}</span>}
               {item.rating ? (
                 <span aria-label={`Rated ${item.rating.toFixed(1)} of 10`}>
@@ -167,11 +191,11 @@ export function DiscoverSpotlight({
             <Icon name="chevronLeft" />
           </button>
           <div className="discover-spotlight-dots">
-            {slides.map((slide, position) => (
+            {slides.map((entry, position) => (
               <button
-                key={slide.id}
+                key={entry.item.id}
                 type="button"
-                aria-label={slide.title}
+                aria-label={entry.item.title}
                 aria-pressed={position === index}
                 onClick={() => show(position, position >= index ? 1 : -1)}
               />

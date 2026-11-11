@@ -1,4 +1,5 @@
 import type {
+  BookCategory,
   DiscoverImage,
   DiscoverItem,
   Integration,
@@ -6,7 +7,8 @@ import type {
   RequestCreated,
   RequestScope,
 } from "@foxytail/contracts";
-import { metadata_search_providers, type Api } from "@foxytail/sdk";
+import type { Api } from "@foxytail/sdk";
+import { bookCategoryLabels } from "./books.ts";
 import { isDownloader } from "./integration-address.ts";
 import { destinationLibraries } from "./library-folders.ts";
 import { waitForProviderOperation } from "./provider-operations.ts";
@@ -22,6 +24,16 @@ export const discoverKinds = [
 ] as const;
 export type DiscoverKind = (typeof discoverKinds)[number][0];
 export const restrictedDiscoverKinds: readonly DiscoverKind[] = ["adult", "hentai"];
+export const discoverBookCategories: readonly BookCategory[] = [
+  "book",
+  "children",
+  "comic",
+  "manga",
+];
+
+export function isProviderDiscoverKind(kind: DiscoverKind) {
+  return kind === "books" || kind === "music";
+}
 
 export const discoverLists = [
   ["trending", "Trending"],
@@ -32,14 +44,28 @@ export const discoverLists = [
 ] as const;
 export type DiscoverList = (typeof discoverLists)[number][0];
 
-const kindLists: Partial<Record<DiscoverKind, readonly DiscoverList[]>> = {
-  adult: ["new"],
-  hentai: ["popular", "new", "top_rated"],
+const musicListLabels: Record<DiscoverList, string> = {
+  trending: "Trending this week",
+  popular: "Popular this year",
+  new: "New releases",
+  upcoming: "Coming soon",
+  top_rated: "All-time favorites",
 };
 
-export function discoverListsFor(kind: DiscoverKind) {
-  const allowed = kindLists[kind];
-  return allowed ? discoverLists.filter(([list]) => allowed.includes(list)) : discoverLists;
+function allowedLists(kind: DiscoverKind, category: BookCategory): readonly DiscoverList[] | null {
+  if (kind === "adult") return ["popular", "new", "top_rated"];
+  if (kind === "hentai") return ["popular", "new", "upcoming", "top_rated"];
+  if (kind === "books" && category !== "manga") return ["trending", "popular", "new", "top_rated"];
+  return null;
+}
+
+export function discoverListsFor(
+  kind: DiscoverKind,
+  category: BookCategory = "book",
+): readonly (readonly [DiscoverList, string])[] {
+  const allowed = allowedLists(kind, category);
+  const lists = allowed ? discoverLists.filter(([list]) => allowed.includes(list)) : discoverLists;
+  return kind === "music" ? lists.map(([list]) => [list, musicListLabels[list]] as const) : lists;
 }
 
 export const discoverSorts = [
@@ -49,8 +75,46 @@ export const discoverSorts = [
   ["newest", "Newest"],
 ] as const;
 
+export const discoverLanguages = [
+  ["", "Any language"],
+  ["en", "English"],
+  ["de", "German"],
+  ["fr", "French"],
+  ["es", "Spanish"],
+  ["it", "Italian"],
+  ["ja", "Japanese"],
+  ["ko", "Korean"],
+] as const;
+
+export type DiscoverFilterSupport = {
+  genre: boolean;
+  year: boolean;
+  language: boolean;
+  sort: boolean;
+};
+
+export function discoverFiltersFor(
+  kind: DiscoverKind,
+  category: BookCategory = "book",
+): DiscoverFilterSupport {
+  if (kind === "music") return { genre: false, year: false, language: false, sort: false };
+  const japanese =
+    kind === "anime" || kind === "hentai" || (kind === "books" && category === "manga");
+  return { genre: true, year: true, language: !japanese, sort: true };
+}
+
+export function discoverSearchCopy(kind: DiscoverKind, category: BookCategory = "book") {
+  if (kind === "music") return { label: "Search music", placeholder: "Albums or artists" };
+  if (kind === "books")
+    return category === "manga"
+      ? { label: "Search manga", placeholder: "Manga titles" }
+      : { label: "Search books", placeholder: "Titles or authors" };
+  return { label: "Search titles", placeholder: "Search movies and series" };
+}
+
 export type DiscoverSearch = {
   kind: DiscoverKind;
+  category: BookCategory;
   query: string;
   genre: string;
   year: string;
@@ -58,13 +122,47 @@ export type DiscoverSearch = {
   language: string;
 };
 
+function scoped(kind: DiscoverKind, category: BookCategory) {
+  const values = new URLSearchParams({ kind });
+  if (kind === "books") values.set("category", category);
+  return values;
+}
+
 export function discoverPagePath(search: DiscoverSearch, page: number, list: DiscoverList | null) {
-  const values = new URLSearchParams({ kind: search.kind, page: String(page) });
+  const values = scoped(search.kind, search.category);
+  values.set("page", String(page));
   if (search.query.trim()) values.set("query", search.query.trim());
   else if (list) values.set("list", list);
+  const supported = discoverFiltersFor(search.kind, search.category);
   for (const name of ["genre", "year", "sort", "language"] as const)
-    if (search[name]) values.set(name, search[name]);
+    if (search[name] && supported[name]) values.set(name, search[name]);
   return `/api/v1/discover?${values}`;
+}
+
+export function discoverGenresPath(kind: DiscoverKind, category: BookCategory = "book") {
+  return `/api/v1/discover/genres?${scoped(kind, category)}`;
+}
+
+export function discoverDetailsPath(kind: DiscoverKind, item: DiscoverItem) {
+  const values = scoped(kind, item.kind as BookCategory);
+  values.set("id", item.id);
+  return `/api/v1/discover/details?${values}`;
+}
+
+export function discoverProviderSetup(code: string | null, category: BookCategory) {
+  if (code === "book_provider_required") return category === "manga" ? "AniList" : "Open Library";
+  if (code === "music_provider_required" || code === "provider_contact_required")
+    return "MusicBrainz";
+  if (code === "discover_unavailable") return "TMDB";
+  return null;
+}
+
+export function discoverItemMeta(item: DiscoverItem, kind: DiscoverKind) {
+  const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
+  if (kind === "music")
+    return [item.creators[0], item.format, item.year].filter(Boolean).join(" · ");
+  if (kind === "books") return [item.creators[0], item.year, rating].filter(Boolean).join(" · ");
+  return [item.year ?? "TBA", rating].filter(Boolean).join(" · ");
 }
 
 export type DiscoverImageSize = "w185" | "w342" | "w500" | "w1280";
@@ -76,14 +174,18 @@ export async function loadDiscoverImage(api: Api, size: DiscoverImageSize, file:
   return image.data_url;
 }
 
-export function discoverRequestKind(kind: DiscoverKind) {
-  return kind === "adult" ? "movie" : kind === "hentai" ? "anime" : kind;
+export function discoverRequestKind(kind: DiscoverKind, item: DiscoverItem) {
+  if (kind === "adult") return "movie";
+  if (kind === "hentai") return "anime";
+  if (kind === "books") return item.kind;
+  return kind;
 }
 
 export function discoverItemState(item: DiscoverItem) {
   if (item.in_library) return "owned";
   if (!item.request) return null;
-  return item.request.status === "needs_attention" ? "attention" : "requested";
+  if (item.request.status === "needs_attention") return "attention";
+  return item.request.status === "available" ? "owned" : "requested";
 }
 
 export type DiscoverAcquisition = {
@@ -94,11 +196,12 @@ export type DiscoverAcquisition = {
 
 export function discoverAcquisition(
   kind: DiscoverKind,
+  item: DiscoverItem,
   libraries: Library[],
   integrations: Integration[],
 ): DiscoverAcquisition {
   const restricted = restrictedDiscoverKinds.includes(kind);
-  const targets = destinationLibraries(libraries, discoverRequestKind(kind)).filter(
+  const targets = destinationLibraries(libraries, discoverRequestKind(kind, item)).filter(
     (entry) => !restricted || entry.protected,
   );
   const enabled = integrations.filter((integration) => integration.enabled);
@@ -111,14 +214,22 @@ export function discoverAcquisition(
   };
 }
 
+function requestKindName(kind: string) {
+  if (kind === "movie" || kind === "anime" || kind === "music") return kind;
+  if (kind === "series") return "series";
+  return Object.hasOwn(bookCategoryLabels, kind)
+    ? bookCategoryLabels[kind as BookCategory].toLowerCase()
+    : kind;
+}
+
 export function discoverAcquisitionHint(
   kind: DiscoverKind,
+  item: DiscoverItem,
   missing: NonNullable<DiscoverAcquisition["missing"]>,
 ) {
   if (missing === "indexer") return "Add an indexer to download automatically.";
   if (missing === "downloader") return "Add SABnzbd to download automatically.";
-  const requestKind = discoverRequestKind(kind);
-  const name = requestKind === "movie" ? "movie" : requestKind === "anime" ? "anime" : "series";
+  const name = requestKindName(discoverRequestKind(kind, item));
   return `Allow downloads into a ${restrictedDiscoverKinds.includes(kind) ? "protected " : ""}${name} library first.`;
 }
 
@@ -185,28 +296,35 @@ export async function requestDiscoverTitle(
   {
     item,
     kind,
+    integration,
     scopes,
     automatic,
   }: {
     item: DiscoverItem;
     kind: DiscoverKind;
+    integration: string;
     scopes: RequestScope[];
     automatic: DiscoverAutomatic | null;
   },
 ) {
-  const providers = await metadata_search_providers(api);
-  const integration = providers.find((provider) => provider.provider === "tmdb")?.id;
-  if (!integration) throw new Error("discover_unavailable");
+  const created: RequestCreated[] = [];
   for (const scope of scopes)
-    await requestFromProvider(
-      api,
-      {
-        integration,
-        reference: { entity: item.entity, id: item.id, locale: "en-US" },
-        kind: discoverRequestKind(kind),
-        scope,
-        protected: restrictedDiscoverKinds.includes(kind),
-      },
-      automatic,
+    created.push(
+      await requestFromProvider(
+        api,
+        {
+          integration,
+          reference: {
+            entity: item.entity,
+            id: item.id,
+            locale: isProviderDiscoverKind(kind) ? "en" : "en-US",
+          },
+          kind: discoverRequestKind(kind, item),
+          scope,
+          protected: restrictedDiscoverKinds.includes(kind),
+        },
+        automatic,
+      ),
     );
+  return created;
 }

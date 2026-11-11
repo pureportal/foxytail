@@ -2,8 +2,11 @@
   --discover-card: clamp(9rem, 11.5vw, 11.25rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  gap: 2.25rem;
   min-width: 0;
+}
+.discover-page section {
+  margin-bottom: 0;
 }
 .discover-heading {
   display: flex;
@@ -52,8 +55,15 @@
     var(--shadow-1),
     inset 0 0 0 1px var(--hairline-strong);
 }
+.discover-page[data-kind="music"] {
+  --discover-card: clamp(10rem, 12.5vw, 12.5rem);
+}
 .discover-page > .title-filters {
   margin-bottom: 0;
+}
+.discover-categories {
+  justify-self: start;
+  margin-top: -0.75rem;
 }
 .discover-spotlight {
   position: relative;
@@ -65,6 +75,18 @@
   box-shadow:
     var(--shadow-3),
     inset 0 0 0 1px var(--hairline);
+}
+.discover-spotlight-loading {
+  min-height: clamp(19rem, 34vw, 30rem);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(
+    100deg,
+    var(--surface) 30%,
+    color-mix(in oklab, var(--surface-raised) 80%, var(--text) 6%) 50%,
+    var(--surface) 70%
+  );
+  background-size: 300% 100%;
+  animation: media-skeleton 1.4s ease-in-out infinite;
 }
 .discover-spotlight-slide {
   position: relative;
@@ -95,6 +117,31 @@
   background:
     linear-gradient(90deg, rgb(6 6 8 / 0.9) 0%, rgb(6 6 8 / 0.55) 40%, transparent 75%),
     linear-gradient(0deg, rgb(6 6 8 / 0.8) 0%, transparent 55%);
+}
+.discover-spotlight[data-covers] .discover-spotlight-backdrop img {
+  filter: blur(48px) saturate(1.5) brightness(0.72);
+  transform: scale(1.35);
+}
+.discover-spotlight-cover {
+  position: absolute;
+  inset-block: clamp(1.25rem, 3vw, 2.25rem) clamp(4.75rem, 7vw, 5.75rem);
+  inset-inline-end: clamp(1.5rem, 6vw, 5rem);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: rgb(255 255 255 / 0.06);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.8),
+    0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.discover-spotlight[data-shape="square"] .discover-spotlight-cover {
+  aspect-ratio: 1;
+}
+.discover-spotlight-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .discover-spotlight-copy {
   display: grid;
@@ -231,11 +278,43 @@
 .discover-row header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: nowrap;
-  gap: 1rem;
+  gap: 0.5rem;
+  min-width: 0;
   padding: 0;
   border: 0;
+}
+.discover-row-steps {
+  display: flex;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+.discover-row-steps:has(> button:first-child:disabled + button:disabled) {
+  visibility: hidden;
+}
+.discover-row-steps button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--surface-raised) 60%, transparent);
+  color: var(--text);
+}
+.discover-row-steps button:hover:enabled {
+  background: var(--surface-raised);
+  border-color: var(--hairline-strong);
+}
+.discover-row-steps button:disabled {
+  opacity: 0.35;
+}
+@media (hover: none) {
+  .discover-row-steps {
+    display: none;
+  }
 }
 .discover-row h2,
 .discover-grid-heading h2 {
@@ -245,7 +324,19 @@
   letter-spacing: -0.02em;
 }
 .discover-see-all {
-  margin-inline-end: -0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  flex: none;
+  padding-inline: 0.65rem 0.45rem;
+}
+.discover-see-all .app-icon {
+  width: 1rem;
+  height: 1rem;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.discover-see-all:is(:hover, :focus-visible) .app-icon {
+  transform: translateX(2px);
 }
 .discover-see-all,
 .discover-back {
@@ -342,9 +433,18 @@
 .discover-card > button:focus-visible {
   outline: none;
 }
+.discover-strip-skeleton[data-kind="music"] span,
+.discover-card[data-shape="square"] .discover-card-art,
+.discover-details[data-kind="music"] .discover-details-poster {
+  aspect-ratio: 1;
+}
+.discover-card-art:has(.discover-card-state) .book-cover-author {
+  visibility: hidden;
+}
 .discover-card-art {
   position: relative;
   display: block;
+  container-type: inline-size;
   aspect-ratio: 2 / 3;
   margin-bottom: 0.6rem;
   overflow: hidden;
@@ -468,6 +568,13 @@
   height: 100%;
   object-fit: cover;
 }
+.discover-details-wash {
+  aspect-ratio: 21 / 6;
+}
+.discover-details-wash img {
+  filter: blur(36px) saturate(1.5) brightness(0.7);
+  transform: scale(1.4);
+}
 .discover-details-body {
   position: relative;
   display: grid;
@@ -478,7 +585,9 @@
   margin-top: -6rem;
 }
 .discover-details-poster {
+  position: relative;
   display: block;
+  container-type: inline-size;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -486,6 +595,10 @@
   box-shadow:
     0 24px 50px -18px rgb(0 0 0 / 0.75),
     0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.discover-details-poster > span:not(.discover-card-missing) {
+  position: absolute;
+  inset: 0;
 }
 .discover-details-poster img {
   display: block;
@@ -499,10 +612,18 @@
 .discover-details-text p {
   margin: 0 0 0.6rem;
 }
+.discover-details-creators {
+  font-size: 1rem;
+  font-weight: 650;
+}
 .discover-details-meta {
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 600;
+}
+.discover-details-tagline {
+  color: var(--muted);
+  font-style: italic;
 }
 .discover-details-genres {
   color: var(--muted);
@@ -512,15 +633,17 @@
   color: color-mix(in oklab, var(--text) 82%, var(--muted));
   line-height: 1.65;
 }
-.discover-details-owned,
+.discover-details-owned p,
 .discover-details-sent p {
   margin: 0;
   font-weight: 600;
 }
 .discover-details-owned {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px solid color-mix(in oklab, var(--success) 35%, transparent);
   border-radius: var(--radius);
@@ -656,7 +779,14 @@
   }
   .discover-page {
     --discover-card: 8rem;
-    gap: 1.5rem;
+    gap: 1.75rem;
+  }
+  .discover-page[data-kind="music"] {
+    --discover-card: 8.75rem;
+  }
+  .discover-spotlight-loading {
+    min-height: 24rem;
+    border-radius: var(--radius-lg);
   }
   .discover-spotlight {
     min-height: 24rem;
@@ -669,6 +799,16 @@
     top: 0.25rem;
     right: 0.65rem;
     bottom: auto;
+  }
+  .discover-spotlight-cover {
+    position: relative;
+    inset: auto;
+    justify-self: start;
+    height: 8.5rem;
+    margin: 3.75rem 0 0 1.5rem;
+  }
+  .discover-categories {
+    margin-top: -0.5rem;
   }
   .discover-details-backdrop {
     margin-inline: -1rem;

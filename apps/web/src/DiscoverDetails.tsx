@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   audioLanguages,
+  bookCategoryLabels,
   discoverAcquisition,
   discoverAcquisitionHint,
+  discoverDetailsPath,
   discoverScopes,
+  isProviderDiscoverKind,
   message,
   requestDiscoverTitle,
   type DiscoverAcquisition,
@@ -11,6 +14,7 @@ import {
 } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type {
+  BookCategory,
   DecisionProfile,
   DiscoverDetails as Details,
   DiscoverItem,
@@ -18,9 +22,10 @@ import type {
   Integration,
   Library,
 } from "@foxytail/contracts";
+import { DiscoverPlaceholder } from "./DiscoverBrowse";
 import { DiscoverImageView } from "./DiscoverPoster";
-
 import { Disclosure } from "./Disclosure";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { readPlayerPreferences } from "./playerPreferences";
 
@@ -49,27 +54,54 @@ function defaultAudio(saved: string | undefined) {
   return preferred !== "en" && known(preferred) ? preferred : "";
 }
 
+function facts(kind: DiscoverKind, item: DiscoverItem, details: Details | null) {
+  const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
+  if (kind === "music") return [item.format, item.release_date ?? item.year];
+  if (kind === "books")
+    return [
+      Object.hasOwn(bookCategoryLabels, item.kind)
+        ? bookCategoryLabels[item.kind as BookCategory]
+        : null,
+      item.format,
+      item.year,
+      details?.volumes ? `${details.volumes} volumes` : null,
+      details?.pages ? `${details.pages} pages` : null,
+      rating,
+    ];
+  return [
+    item.year,
+    details?.runtime ? `${details.runtime} min` : null,
+    rating,
+    details?.status && details.status !== "Released" ? details.status : null,
+  ];
+}
+
 export function DiscoverDetails({
   api,
   identity,
   item,
+  integration,
   kind,
   run,
   onClose,
   onRequested,
   openRequests,
   openSettings,
+  openLibrary,
 }: {
   api: Api;
   identity: Identity;
   item: DiscoverItem;
+  integration: string;
   kind: DiscoverKind;
   run: (work: () => Promise<void>) => Promise<void>;
   onClose: () => void;
   onRequested: () => void;
   openRequests: () => void;
   openSettings: () => void;
+  openLibrary?: () => void;
 }) {
+  const provider = isProviderDiscoverKind(kind);
   const remembered = useMemo(readLastChoice, []);
   const [details, setDetails] = useState<Details | null>(null);
   const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
@@ -85,30 +117,31 @@ export function DiscoverDetails({
     let active = true;
     void run(async () => {
       const [details, libraries, integrations, profiles] = await Promise.all([
-        api.request<Details>(`/api/v1/discover/details?kind=${kind}&id=${item.id}`),
+        api.request<Details>(discoverDetailsPath(kind, item)),
         api.request<Library[]>("/api/v1/libraries"),
         identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
-        identity.admin
+        identity.admin && !provider
           ? api.request<DecisionProfile[]>("/api/v1/decision-profiles")
           : Promise.resolve([]),
       ]);
       if (!active) return;
       setDetails(details);
       setProfiles(profiles);
-      setAcquisition(discoverAcquisition(kind, libraries, integrations));
+      setAcquisition(discoverAcquisition(kind, item, libraries, integrations));
     });
     return () => {
       active = false;
     };
-  }, [api, identity.admin, item.id, kind, run]);
+  }, [api, identity.admin, item, kind, provider, run]);
   const seasons = details?.seasons ?? [];
   const libraries = acquisition?.libraries ?? [];
   const missing =
     identity.admin && acquisition?.missing
-      ? discoverAcquisitionHint(kind, acquisition.missing)
+      ? discoverAcquisitionHint(kind, item, acquisition.missing)
       : null;
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
   const chosenProfile = profile || profiles.find((entry) => entry.is_default)?.id || "";
+  const overview = item.overview ?? details?.overview;
   const submit = () => {
     setBusy(true);
     setProblem("");
@@ -118,12 +151,17 @@ export function DiscoverDetails({
         await requestDiscoverTitle(api, {
           item,
           kind,
+          integration,
           scopes: discoverScopes(picked, episode),
           automatic: downloader
-            ? { downloader: downloader.id, decisionProfile: chosenProfile || null, language: audio }
+            ? {
+                downloader: downloader.id,
+                decisionProfile: chosenProfile || null,
+                language: provider ? "" : audio,
+              }
             : null,
         });
-        if (identity.admin)
+        if (identity.admin && !provider)
           localStorage.setItem(lastChoiceKey, JSON.stringify({ audio } satisfies LastChoice));
         setSent(true);
         onRequested();
@@ -138,43 +176,55 @@ export function DiscoverDetails({
   const pending = item.request || sent;
   return (
     <Modal title={item.title} className="discover-modal" onClose={onClose} busy={busy}>
-      <div className="discover-details">
-        {item.backdrop && (
+      <div className="discover-details" data-kind={kind}>
+        {item.backdrop ? (
           <DiscoverImageView
             api={api}
             file={item.backdrop}
             size="w1280"
             className="discover-details-backdrop"
           />
+        ) : (
+          item.poster && (
+            <DiscoverImageView
+              api={api}
+              file={item.poster}
+              size="w342"
+              className="discover-details-backdrop discover-details-wash"
+            />
+          )
         )}
         <div className="discover-details-body">
-          <DiscoverImageView
-            api={api}
-            file={item.poster}
-            size="w342"
-            className="discover-details-poster"
-          />
+          <span className="discover-details-poster">
+            <span className="discover-card-missing" aria-hidden="true">
+              <DiscoverPlaceholder kind={kind} item={item} />
+            </span>
+            <DiscoverImageView api={api} file={item.poster} size="w342" />
+          </span>
           <div className="discover-details-text">
+            {item.creators.length > 0 && (
+              <p className="discover-details-creators">{item.creators.join(", ")}</p>
+            )}
             <p className="discover-details-meta">
-              {[
-                item.year,
-                details?.runtime ? `${details.runtime} min` : null,
-                item.rating ? `★ ${item.rating.toFixed(1)}` : null,
-                details?.status && details.status !== "Released" ? details.status : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {facts(kind, item, details).filter(Boolean).join(" · ")}
             </p>
             {details?.genres.length ? (
               <p className="discover-details-genres">{details.genres.join(", ")}</p>
             ) : null}
-            {item.overview && <p className="discover-details-overview">{item.overview}</p>}
+            {details?.tagline && <p className="discover-details-tagline">{details.tagline}</p>}
+            {overview && <p className="discover-details-overview">{overview}</p>}
           </div>
         </div>
         {owned && !sent ? (
-          <p className="discover-details-owned" role="status">
-            Already in your library.
-          </p>
+          <div className="discover-details-owned" role="status">
+            <p>Already in your library.</p>
+            {openLibrary && (
+              <button type="button" className="button-with-icon" onClick={openLibrary}>
+                <Icon name={kind === "music" ? "music" : "book"} />
+                Open in library
+              </button>
+            )}
+          </div>
         ) : null}
         {pending ? (
           <div className="discover-details-sent" role="status">
@@ -229,9 +279,15 @@ export function DiscoverDetails({
               </fieldset>
             )}
             <button className="primary" disabled={busy || acquisition === null}>
-              {busy ? "Requesting…" : owned ? "Request another version" : "Request"}
+              {busy
+                ? "Requesting…"
+                : owned
+                  ? "Request another version"
+                  : acquisition?.downloader
+                    ? "Request and download"
+                    : "Request"}
             </button>
-            {identity.admin && libraries.length > 0 && (
+            {identity.admin && !provider && libraries.length > 0 && (
               <Disclosure label="Decisions and language" expandedLabel="Decisions and language">
                 <label>
                   Decision profile

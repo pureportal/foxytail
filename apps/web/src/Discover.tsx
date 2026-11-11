@@ -1,48 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import {
-  discoverItemState,
+  bookCategoryLabels,
+  discoverBookCategories as bookCategories,
+  discoverFiltersFor as filtersFor,
+  discoverGenresPath,
   discoverKinds as kinds,
-  discoverLists as lists,
+  discoverLanguages as languages,
   discoverListsFor as listsFor,
-  discoverPagePath,
+  discoverProviderSetup,
+  discoverSearchCopy,
   discoverSorts as sorts,
   restrictedDiscoverKinds as restrictedKinds,
   type DiscoverList as List,
+  type DiscoverSearch,
 } from "@foxytail/features";
-import type {
-  BookCategory,
-  DiscoverGenre,
-  DiscoverItem,
-  DiscoverPage,
-  Identity,
-  MusicList,
-} from "@foxytail/contracts";
-import { BookDiscover } from "./books/BookDiscover";
-import { MusicDiscover } from "./MusicDiscover";
-import { DiscoverImageView } from "./DiscoverPoster";
+import type { DiscoverGenre, DiscoverItem, Identity } from "@foxytail/contracts";
 import { DiscoverDetails } from "./DiscoverDetails";
-import { DiscoverSpotlight } from "./DiscoverSpotlight";
+import { DiscoverGrid, DiscoverRow } from "./DiscoverBrowse";
 import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
 import { Icon } from "./Icon";
-import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchString } from "./routes";
-import "./discover.css";
 import { TabIndicator } from "./TabIndicator";
-
-const bookCategories: readonly BookCategory[] = ["book", "children", "comic", "manga"];
-const musicLists: readonly MusicList[] = ["trending", "popular", "new"];
-
-const languages = [
-  ["", "Any language"],
-  ["en", "English"],
-  ["de", "German"],
-  ["fr", "French"],
-  ["es", "Spanish"],
-  ["it", "Italian"],
-  ["ja", "Japanese"],
-  ["ko", "Korean"],
-] as const;
+import "./discover.css";
 
 const thisYear = new Date().getFullYear();
 const years = [
@@ -61,218 +41,21 @@ function readFilters(search: string, unlocked: boolean) {
     kinds.find(
       ([value]) => value === params.get("kind") && (unlocked || !restrictedKinds.includes(value)),
     )?.[0] ?? "movie";
+  const category = bookCategories.find((value) => value === params.get("category")) ?? "book";
+  const supported = filtersFor(kind, category);
   return {
     kind,
-    list: listsFor(kind).find(([value]) => value === params.get("list"))?.[0] ?? null,
+    category,
+    list: listsFor(kind, category).find(([value]) => value === params.get("list"))?.[0] ?? null,
     query: params.get("q") ?? "",
-    genre: params.get("genre") ?? "",
-    year: params.get("year") ?? "",
-    sort: sorts.find(([value]) => value === params.get("sort"))?.[0] ?? "",
-    language: params.get("language") ?? "",
+    genre: supported.genre ? (params.get("genre") ?? "") : "",
+    year: supported.year ? (params.get("year") ?? "") : "",
+    sort: supported.sort ? (sorts.find(([value]) => value === params.get("sort"))?.[0] ?? "") : "",
+    language: supported.language ? (params.get("language") ?? "") : "",
     hideOwned: params.get("owned") === "hide",
-    category: bookCategories.find((value) => value === params.get("category")) ?? "book",
-    musicList: musicLists.find((value) => value === params.get("list")) ?? "trending",
   };
 }
 type Filters = ReturnType<typeof readFilters>;
-
-function pageUrl(filters: Filters, page: number, list: List | null = filters.list) {
-  return discoverPagePath(filters, page, list);
-}
-
-function DiscoverCard({
-  api,
-  item,
-  open,
-}: {
-  api: Api;
-  item: DiscoverItem;
-  open: (item: DiscoverItem) => void;
-}) {
-  const state = discoverItemState(item);
-  const stateLabel =
-    state === "owned"
-      ? "In library"
-      : state === "attention"
-        ? "Needs attention"
-        : state && "Requested";
-  const label = [
-    item.title,
-    item.year ?? "TBA",
-    item.rating ? `rated ${item.rating.toFixed(1)} of 10` : null,
-    stateLabel,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <li className="discover-card" data-discover-id={`${item.entity}:${item.id}`}>
-      <button type="button" aria-label={label} onClick={() => open(item)}>
-        <span className="discover-card-art">
-          <span className="discover-card-missing" aria-hidden="true">
-            <Icon name={item.entity === "movie" ? "movies" : "series"} />
-          </span>
-          <DiscoverImageView api={api} file={item.poster} size="w342" />
-          {state && (
-            <span className="discover-card-state" data-state={state}>
-              {state === "owned" && <Icon name="check" />}
-              {stateLabel}
-            </span>
-          )}
-        </span>
-        <span className="discover-card-title" title={item.title}>
-          {item.title}
-        </span>
-        <span className="discover-card-meta">
-          {item.year ?? "TBA"}
-          {item.rating ? ` · ★ ${item.rating.toFixed(1)}` : null}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function DiscoverRow({
-  api,
-  filters,
-  list,
-  label,
-  run,
-  open,
-  seeAll,
-  version,
-  spotlight = false,
-}: {
-  api: Api;
-  filters: Filters;
-  list: List;
-  label: string;
-  run: (work: () => Promise<void>) => Promise<void>;
-  open: (item: DiscoverItem) => void;
-  seeAll: () => void;
-  version: number;
-  spotlight?: boolean;
-}) {
-  const [items, setItems] = useState<DiscoverItem[] | null>(null);
-  const url = pageUrl(filters, 1, list);
-  useEffect(() => {
-    let active = true;
-    setItems(null);
-    void run(async () => {
-      const page = await api.request<DiscoverPage>(url);
-      if (active) setItems(page.items);
-    });
-    return () => {
-      active = false;
-    };
-  }, [api, url, run, version]);
-  const visible = items?.filter((item) => !filters.hideOwned || !item.in_library);
-  if (visible && !visible.length) return null;
-  return (
-    <>
-      {spotlight && visible && <DiscoverSpotlight api={api} items={visible} open={open} />}
-      <section className="discover-row" aria-label={label}>
-        <header>
-          <h2>{label}</h2>
-          <button type="button" className="discover-see-all" onClick={seeAll}>
-            See all
-          </button>
-        </header>
-        {visible ? (
-          <ul className="discover-strip">
-            {visible.map((item) => (
-              <DiscoverCard key={item.id} api={api} item={item} open={open} />
-            ))}
-          </ul>
-        ) : (
-          <div className="discover-strip-skeleton" aria-hidden="true">
-            {Array.from({ length: 8 }, (_, index) => (
-              <span key={index} />
-            ))}
-          </div>
-        )}
-      </section>
-    </>
-  );
-}
-
-function DiscoverGrid({
-  api,
-  filters,
-  run,
-  open,
-  version,
-}: {
-  api: Api;
-  filters: Filters;
-  run: (work: () => Promise<void>) => Promise<void>;
-  open: (item: DiscoverItem) => void;
-  version: number;
-}) {
-  const [pages, setPages] = useState<DiscoverPage[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const url = pageUrl(filters, 1);
-  useEffect(() => {
-    let active = true;
-    setPages(null);
-    setLoading(true);
-    void run(async () => {
-      try {
-        const page = await api.request<DiscoverPage>(url);
-        if (active) setPages([page]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [api, url, run, version]);
-  if (!pages) return <MediaGridSkeleton />;
-  const seen = new Set<string>();
-  const items = pages
-    .flatMap((page) => page.items)
-    .filter((item) => {
-      if (seen.has(item.id) || (filters.hideOwned && item.in_library)) return false;
-      seen.add(item.id);
-      return true;
-    });
-  const last = pages[pages.length - 1]!;
-  return (
-    <>
-      {items.length ? (
-        <ul className="discover-grid">
-          {items.map((item) => (
-            <DiscoverCard key={item.id} api={api} item={item} open={open} />
-          ))}
-        </ul>
-      ) : (
-        <div className="empty-state">
-          <h2>No titles found</h2>
-        </div>
-      )}
-      {last.page < last.total_pages && (
-        <button
-          type="button"
-          className="discover-more"
-          disabled={loading}
-          onClick={() => {
-            setLoading(true);
-            void run(async () => {
-              try {
-                const next = await api.request<DiscoverPage>(pageUrl(filters, last.page + 1));
-                setPages((current) => [...(current ?? []), next]);
-              } finally {
-                setLoading(false);
-              }
-            });
-          }}
-        >
-          {loading ? "Loading…" : "More titles"}
-        </button>
-      )}
-    </>
-  );
-}
 
 export function Discover({
   api,
@@ -297,9 +80,14 @@ export function Discover({
     () => readFilters(route.search, identity.unlocked),
     [route.search, identity.unlocked],
   );
+  const supported = filtersFor(filters.kind, filters.category);
+  const lists = listsFor(filters.kind, filters.category);
   const [query, setQuery] = useState(filters.query);
   const [genres, setGenres] = useState<DiscoverGenre[]>([]);
-  const [selected, setSelected] = useState<DiscoverItem | null>(null);
+  const [selected, setSelected] = useState<{ item: DiscoverItem; integration: string } | null>(
+    null,
+  );
+  const [setup, setSetup] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const update = useCallback(
     (changes: Partial<Filters>, replace = false) => {
@@ -309,6 +97,7 @@ export function Discover({
           detail: null,
           search: searchString({
             kind: next.kind === "movie" ? null : next.kind,
+            category: next.kind === "books" && next.category !== "book" ? next.category : null,
             list: next.list,
             q: next.query.trim() || null,
             genre: next.genre || null,
@@ -331,125 +120,102 @@ export function Discover({
     const timer = setTimeout(() => update({ query }, true), 350);
     return () => clearTimeout(timer);
   }, [query, filters.query, update]);
-  const external = filters.kind === "books" || filters.kind === "music";
   useEffect(() => {
-    if (external) return;
+    setSetup(null);
+    setGenres([]);
+    if (!supported.genre) return;
     let active = true;
     void run(async () => {
       const result = await api.request<DiscoverGenre[]>(
-        `/api/v1/discover/genres?kind=${filters.kind}`,
+        discoverGenresPath(filters.kind, filters.category),
       );
       if (active) setGenres(result);
     });
     return () => {
       active = false;
     };
-  }, [api, run, filters.kind, external]);
+  }, [api, run, filters.kind, filters.category, supported.genre]);
+  const search: DiscoverSearch = filters;
   const activeFilters = [filters.genre, filters.year, filters.language].filter(Boolean).length;
   const browsing = !filters.list && !filters.query.trim() && !activeFilters && !filters.sort;
   const heading = filters.query.trim()
     ? "Search results"
     : (lists.find(([value]) => value === filters.list)?.[1] ?? (browsing ? null : "Results"));
-  const replaceRoute = (values: Record<string, string | null>) =>
-    onRoute({ detail: null, search: searchString(values) }, true);
-  const kindNavigation = (
-    <div className="discover-heading">
-      <h1>Discover</h1>
-      <nav className="discover-kinds" aria-label="Media type">
-        <TabIndicator />
-        {kinds
-          .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
-          .map(([value, label]) => (
+  const provider = discoverProviderSetup(setup, filters.category);
+  const searchCopy = discoverSearchCopy(filters.kind, filters.category);
+  return (
+    <section className="discover-page" data-kind={filters.kind}>
+      <div className="discover-heading">
+        <h1>Discover</h1>
+        <nav className="discover-kinds" aria-label="Media type">
+          <TabIndicator />
+          {kinds
+            .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
+            .map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-current={filters.kind === value ? "page" : undefined}
+                onClick={() => update({ kind: value, genre: "" })}
+              >
+                {label}
+              </button>
+            ))}
+        </nav>
+      </div>
+      {filters.kind === "books" && (
+        <nav className="view-tabs category-tabs discover-categories" aria-label="Book types">
+          <TabIndicator />
+          {bookCategories.map((category) => (
             <button
-              key={value}
+              key={category}
               type="button"
-              aria-current={filters.kind === value ? "page" : undefined}
-              onClick={() => update({ kind: value, genre: "" })}
+              aria-current={category === filters.category ? "page" : undefined}
+              onClick={() => update({ category, genre: "" })}
             >
-              {label}
+              {bookCategoryLabels[category]}
             </button>
           ))}
-      </nav>
-    </div>
-  );
-  if (filters.kind === "books")
-    return (
-      <section className="discover-page">
-        {kindNavigation}
-        <BookDiscover
-          api={api}
-          identity={identity}
-          category={filters.category}
-          query={filters.query}
-          onChange={(category, query) =>
-            replaceRoute({
-              kind: "books",
-              category: category === "book" ? null : category,
-              q: query || null,
-            })
-          }
-          onOpenLibrary={(title) => openLibrary("Books", title)}
-          onOpenSettings={() => openSettings("metadata")}
-        />
-      </section>
-    );
-  if (filters.kind === "music")
-    return (
-      <section className="discover-page">
-        {kindNavigation}
-        <MusicDiscover
-          api={api}
-          identity={identity}
-          list={filters.musicList}
-          query={filters.query}
-          onChange={(list, query) =>
-            replaceRoute({
-              kind: "music",
-              list: list === "trending" ? null : list,
-              q: query || null,
-            })
-          }
-          onOpenLibrary={(title) => openLibrary("Music", title)}
-          onOpenSettings={() => openSettings("metadata")}
-        />
-      </section>
-    );
-  return (
-    <section className="discover-page">
-      {kindNavigation}
+        </nav>
+      )}
       <TitleFilters
         label="Discover"
-        searchLabel="Search titles"
-        placeholder="Search movies and series"
+        searchLabel={searchCopy.label}
+        placeholder={searchCopy.placeholder}
         query={query}
         onQuery={setQuery}
         onSearch={() => update({ query })}
         active={activeFilters}
-        sort={{
-          value: filters.sort,
-          options: Object.fromEntries(sorts),
-          onChange: (sort) => update({ sort: sort as Filters["sort"] }),
-        }}
+        sort={
+          supported.sort
+            ? {
+                value: filters.sort,
+                options: Object.fromEntries(sorts),
+                onChange: (sort) => update({ sort: sort as Filters["sort"] }),
+              }
+            : undefined
+        }
         onClear={() => update({ genre: "", year: "", language: "" })}
       >
-        <FilterSelect
-          label="Genre"
-          value={filters.genre}
-          options={[
-            ["", "Any genre"],
-            ...genres.map((genre) => [String(genre.id), genre.name] as const),
-          ]}
-          onChange={(genre) => update({ genre })}
-        />
-        <FilterSelect
-          label="Year"
-          value={filters.year}
-          options={years}
-          onChange={(year) => update({ year })}
-        />
-        {filters.kind !== "anime" && filters.kind !== "hentai" && (
+        {supported.genre && (
           <FilterSelect
-            label="Original language"
+            label="Genre"
+            value={filters.genre}
+            options={[["", "Any genre"], ...genres.map((genre) => [genre.id, genre.name] as const)]}
+            onChange={(genre) => update({ genre })}
+          />
+        )}
+        {supported.year && (
+          <FilterSelect
+            label="Year"
+            value={filters.year}
+            options={years}
+            onChange={(year) => update({ year })}
+          />
+        )}
+        {supported.language && (
+          <FilterSelect
+            label={filters.kind === "books" ? "Language" : "Original language"}
             value={filters.language}
             options={languages}
             onChange={(language) => update({ language })}
@@ -461,50 +227,82 @@ export function Discover({
           onChange={(hideOwned) => update({ hideOwned })}
         />
       </TitleFilters>
-      {!browsing && (
-        <div className="discover-grid-heading">
-          <button
-            type="button"
-            className="discover-back"
-            onClick={() =>
-              update({ list: null, query: "", genre: "", year: "", sort: "", language: "" })
-            }
-          >
-            <Icon name="back" />
-            Discover
-          </button>
-          {heading && <h2>{heading}</h2>}
+      {provider ? (
+        <div className="empty-state">
+          <h2>{provider} isn't set up</h2>
+          {identity.admin ? (
+            <button className="primary" onClick={() => openSettings("metadata")}>
+              Add {provider}
+            </button>
+          ) : (
+            <p>Ask an administrator to add {provider} in Settings.</p>
+          )}
         </div>
-      )}
-      {browsing ? (
-        listsFor(filters.kind).map(([list, label], position) => (
-          <DiscoverRow
-            key={`${filters.kind}:${list}`}
-            api={api}
-            filters={filters}
-            list={list}
-            label={label}
-            run={run}
-            open={setSelected}
-            seeAll={() => update({ list })}
-            version={version}
-            spotlight={position === 0}
-          />
-        ))
       ) : (
-        <DiscoverGrid api={api} filters={filters} run={run} open={setSelected} version={version} />
+        <>
+          {!browsing && (
+            <div className="discover-grid-heading">
+              <button
+                type="button"
+                className="discover-back"
+                onClick={() =>
+                  update({ list: null, query: "", genre: "", year: "", sort: "", language: "" })
+                }
+              >
+                <Icon name="back" />
+                Discover
+              </button>
+              {heading && <h2>{heading}</h2>}
+            </div>
+          )}
+          {browsing ? (
+            lists.map(([list, label], position) => (
+              <DiscoverRow
+                key={`${filters.kind}:${filters.category}:${list}`}
+                api={api}
+                search={search}
+                list={list}
+                label={label}
+                hideOwned={filters.hideOwned}
+                run={run}
+                open={(item, integration) => setSelected({ item, integration })}
+                seeAll={() => update({ list: list as List })}
+                onSetup={setSetup}
+                version={version}
+                spotlight={position === 0}
+              />
+            ))
+          ) : (
+            <DiscoverGrid
+              api={api}
+              search={search}
+              list={filters.list}
+              hideOwned={filters.hideOwned}
+              run={run}
+              open={(item, integration) => setSelected({ item, integration })}
+              onSetup={setSetup}
+              version={version}
+            />
+          )}
+        </>
       )}
       {selected && (
         <DiscoverDetails
           api={api}
           identity={identity}
-          item={selected}
+          item={selected.item}
+          integration={selected.integration}
           kind={filters.kind}
           run={run}
           onClose={() => setSelected(null)}
           onRequested={() => setVersion((value) => value + 1)}
           openRequests={openRequests}
           openSettings={openSettings}
+          openLibrary={
+            filters.kind === "books" || filters.kind === "music"
+              ? () => openLibrary(filters.kind === "books" ? "Books" : "Music", selected.item.title)
+              : undefined
+          }
         />
       )}
     </section>

@@ -12,6 +12,10 @@ export function TabIndicator() {
       indicator.style.width = `${active.offsetWidth}px`;
       indicator.style.height = `${active.offsetHeight}px`;
       indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+      const start = active.offsetLeft;
+      const end = start + active.offsetWidth;
+      if (start < container.scrollLeft || end > container.scrollLeft + container.clientWidth)
+        container.scrollLeft = start - (container.clientWidth - active.offsetWidth) / 2;
     };
     place();
     const frame = requestAnimationFrame(() => (indicator.dataset.ready = "true"));

@@ -23,7 +23,6 @@ import { useCatalogFocus } from "./useCatalogFocus";
 import { BookCover } from "./books/BookCover";
 import { BookCard } from "./books/BookCard";
 import { BookDetail } from "./books/BookDetail";
-import { BookDiscover } from "./books/BookDiscover";
 import { Icon } from "./Icon";
 import { ReadingShelf } from "./books/ReadingShelf";
 import { bookFilters, bookSearch, readerFile, searchQuery } from "./routes";
@@ -77,6 +76,7 @@ export function Books({
   onRoute,
   onBack,
   manage,
+  findBooks,
 }: {
   api: Api;
   identity: Identity;
@@ -85,9 +85,9 @@ export function Books({
   onRoute: (route: BookRoute, replace?: boolean) => void;
   onBack: () => void;
   manage: (page: string) => void;
+  findBooks: (category: BookCategory | "") => void;
 }) {
   const admin = identity.admin;
-  const discovering = route.detail === "discover";
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const focus = useCatalogFocus(state.selected?.book.id);
@@ -107,8 +107,7 @@ export function Books({
   }, [model, run, filters.category, route.detail]);
   useEffect(() => {
     let disposed = false;
-    const detail = discovering ? null : route.detail;
-    if (discovering) return;
+    const detail = route.detail;
     const reload = loaded.current !== listKey;
     if (!detail) {
       if (model.getSnapshot().selected) model.close();
@@ -177,39 +176,6 @@ export function Books({
   const showSeries = filters.view === "series" && !filters.series;
   const empty = showSeries ? state.series.length === 0 : state.books.length === 0;
   const file = reading && state.selected?.files.find((entry) => entry.id === reading);
-  if (discovering)
-    return (
-      <section className="media-catalog books" aria-label="Find books">
-        <div className="detail-navigation">
-          <button className="media-back button-with-icon" onClick={onBack}>
-            <Icon name="back" />
-            Back to books
-          </button>
-        </div>
-        <div className="page-heading">
-          <h1>Find books</h1>
-        </div>
-        <BookDiscover
-          api={api}
-          identity={identity}
-          category={filters.category || "book"}
-          query={routeQuery}
-          onChange={(category, query) =>
-            onRoute(
-              {
-                detail: "discover",
-                search: bookSearch(query, { ...defaultBookFilters, category }),
-              },
-              true,
-            )
-          }
-          onOpenLibrary={(title) =>
-            onRoute({ detail: null, search: bookSearch(title, defaultBookFilters) })
-          }
-          onOpenSettings={() => manage("metadata")}
-        />
-      </section>
-    );
   return (
     <section className="media-catalog books" aria-label="Books" aria-busy={state.loading}>
       {state.selected ? (
@@ -252,18 +218,7 @@ export function Books({
             <h1>Books</h1>
             {!identity.child && (
               <div className="actions">
-                <button
-                  className="button-with-icon"
-                  onClick={() =>
-                    onRoute({
-                      detail: "discover",
-                      search: bookSearch("", {
-                        ...defaultBookFilters,
-                        category: filters.category,
-                      }),
-                    })
-                  }
-                >
+                <button className="button-with-icon" onClick={() => findBooks(filters.category)}>
                   <Icon name="discover" />
                   Find books
                 </button>

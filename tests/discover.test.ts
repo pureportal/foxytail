@@ -5,6 +5,9 @@ import { Api } from "../packages/sdk/src/index.ts";
 import {
   discoverAcquisition,
   discoverAcquisitionHint,
+  discoverDetailsPath,
+  discoverFiltersFor,
+  discoverListsFor,
   discoverPagePath,
   discoverScopes,
   requestDiscoverTitle,
@@ -30,9 +33,12 @@ const library = (changes: Partial<Library>) =>
 const integration = (kind: string, changes: Partial<Integration> = {}) =>
   ({ id: kind, kind, enabled: true, can_import: true, ...changes }) as Integration;
 
+const title = { id: "603", entity: "movie", kind: "movie", title: "Title" } as DiscoverItem;
+
 test("discover pages search before listing and keep filters", () => {
   const search = {
     kind: "series",
+    category: "book",
     query: "",
     genre: "18",
     year: "",
@@ -47,6 +53,52 @@ test("discover pages search before listing and keep filters", () => {
     discoverPagePath({ ...search, query: " dune " }, 1, "trending"),
     "/api/v1/discover?kind=series&page=1&query=dune&genre=18&sort=rating",
   );
+  assert.equal(
+    discoverPagePath({ ...search, kind: "books", category: "manga", language: "ja" }, 1, "new"),
+    "/api/v1/discover?kind=books&category=manga&page=1&list=new&genre=18&sort=rating",
+  );
+  assert.equal(
+    discoverPagePath({ ...search, kind: "music" }, 3, "upcoming"),
+    "/api/v1/discover?kind=music&page=3&list=upcoming",
+  );
+  assert.equal(
+    discoverDetailsPath("books", { ...title, id: "30664", entity: "manga", kind: "manga" }),
+    "/api/v1/discover/details?kind=books&category=manga&id=30664",
+  );
+});
+
+test("each kind offers the lists and filters its provider supports", () => {
+  const lists = (kind: Parameters<typeof discoverListsFor>[0], category?: "book" | "manga") =>
+    discoverListsFor(kind, category).map(([list]) => list);
+  assert.deepEqual(lists("movie"), ["trending", "popular", "new", "upcoming", "top_rated"]);
+  assert.deepEqual(lists("adult"), ["popular", "new", "top_rated"]);
+  assert.deepEqual(lists("hentai"), ["popular", "new", "upcoming", "top_rated"]);
+  assert.deepEqual(lists("books"), ["trending", "popular", "new", "top_rated"]);
+  assert.deepEqual(lists("books", "manga"), [
+    "trending",
+    "popular",
+    "new",
+    "upcoming",
+    "top_rated",
+  ]);
+  assert.deepEqual(
+    discoverListsFor("music").map(([, label]) => label),
+    [
+      "Trending this week",
+      "Popular this year",
+      "New releases",
+      "Coming soon",
+      "All-time favorites",
+    ],
+  );
+  assert.deepEqual(discoverFiltersFor("books", "manga"), {
+    genre: true,
+    year: true,
+    language: false,
+    sort: true,
+  });
+  assert.equal(discoverFiltersFor("books").language, true);
+  assert.equal(discoverFiltersFor("music").genre, false);
 });
 
 test("discover scopes request titles, seasons or a single episode", () => {
@@ -60,37 +112,52 @@ test("discover scopes request titles, seasons or a single episode", () => {
 
 test("automatic downloads need an indexer, an importing downloader and a library", () => {
   const libraries = [library({}), library({ id: "private", protected: true })];
-  const ready = discoverAcquisition("movie", libraries, [
+  const ready = discoverAcquisition("movie", title, libraries, [
     integration("newznab"),
     integration("sabnzbd"),
   ]);
   assert.equal(ready.downloader?.id, "sabnzbd");
   assert.equal(ready.missing, null);
   assert.deepEqual(
-    discoverAcquisition("adult", libraries, [
+    discoverAcquisition("adult", title, libraries, [
       integration("newznab"),
       integration("sabnzbd"),
     ]).libraries.map((entry) => entry.id),
     ["private"],
   );
-  const missing = discoverAcquisition("movie", libraries, [
+  const missing = discoverAcquisition("movie", title, libraries, [
     integration("newznab", { enabled: false }),
     integration("sabnzbd"),
   ]);
   assert.equal(missing.downloader, null);
   assert.equal(
-    discoverAcquisitionHint("movie", missing.missing!),
+    discoverAcquisitionHint("movie", title, missing.missing!),
     "Add an indexer to download automatically.",
   );
   const unmanaged = discoverAcquisition(
     "hentai",
+    title,
     [library({ kinds: ["anime"] })],
     [integration("newznab"), integration("sabnzbd")],
   );
   assert.equal(unmanaged.missing, "library");
   assert.equal(
-    discoverAcquisitionHint("hentai", "library"),
+    discoverAcquisitionHint("hentai", title, "library"),
     "Allow downloads into a protected anime library first.",
+  );
+  const manga = { ...title, entity: "manga", kind: "manga" };
+  assert.deepEqual(
+    discoverAcquisition(
+      "books",
+      manga,
+      [library({ kinds: ["manga"] })],
+      [integration("newznab"), integration("sabnzbd")],
+    ).missing,
+    null,
+  );
+  assert.equal(
+    discoverAcquisitionHint("books", manga, "library"),
+    "Allow downloads into a manga library first.",
   );
 });
 
@@ -100,8 +167,6 @@ test("requesting a discover title monitors each scope and starts automatic searc
   const api = new Api("", null, async (url, options) => {
     const body = options.body ? JSON.parse(String(options.body)) : null;
     calls.push({ url, method: options.method ?? "GET", body });
-    if (url === "/api/v1/metadata/search/providers")
-      return json([{ id: "tmdb-integration", provider: "tmdb" }]);
     if (url === "/api/v1/requests/from-provider") return json({ id: `operation-${++operations}` });
     if (url.startsWith("/api/v1/provider-operations/"))
       return json({
@@ -117,6 +182,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
   await requestDiscoverTitle(api, {
     item,
     kind: "hentai",
+    integration: "tmdb-integration",
     scopes: discoverScopes([1, 2], ""),
     automatic: { downloader: "sabnzbd", decisionProfile: "profile", language: "ja" },
   });
@@ -145,4 +211,37 @@ test("requesting a discover title monitors each scope and starts automatic searc
     next_search_at: null,
     automatic: { downloader_id: "sabnzbd", category: "" },
   });
+});
+
+test("books and music request through their own provider", async () => {
+  const posted: unknown[] = [];
+  const api = new Api("", null, async (url, options) => {
+    if (url === "/api/v1/requests/from-provider") {
+      posted.push(JSON.parse(String(options.body)));
+      return json({ id: "operation" });
+    }
+    if (url.startsWith("/api/v1/provider-operations/"))
+      return json({
+        id: "operation",
+        state: "ready",
+        result: { request: { id: "request", status: "awaiting_approval" } },
+      });
+    return json({ error: "not_found" }, 404);
+  });
+  await requestDiscoverTitle(api, {
+    item: { id: "30664", entity: "manga", kind: "manga", title: "Akira" } as DiscoverItem,
+    kind: "books",
+    integration: "anilist-integration",
+    scopes: discoverScopes([], ""),
+    automatic: null,
+  });
+  assert.deepEqual(posted, [
+    {
+      integration_id: "anilist-integration",
+      reference: { entity: "manga", id: "30664", locale: "en" },
+      kind: "manga",
+      scope: { type: "title" },
+      protected: false,
+    },
+  ]);
 });

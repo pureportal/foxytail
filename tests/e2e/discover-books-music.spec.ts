@@ -1,119 +1,235 @@
-import { expect, openScreen, test, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { layoutFixture } from "./support/layout-fixture";
 
 const integrationId = "2a7d0c4e-5b1f-4e3a-9c8d-7e6f5a4b3c21";
+const downloaderId = "9b1c7a2e-5d43-4a7f-8e21-3c4bd8a1e555";
 const requestId = "6c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
-const album = (id: string, title: string, artist: string, extra: Record<string, unknown> = {}) => ({
+const entry = (
+  kind: "book" | "manga" | "music",
+  id: string,
+  title: string,
+  creators: string[],
+  extra: Record<string, unknown> = {},
+) => ({
   id,
-  entity: "release-group",
+  entity: kind === "music" ? "release-group" : kind === "manga" ? "manga" : "work",
+  kind,
   title,
-  artists: [artist],
-  release_type: "Album",
-  release_date: "2026-10-30",
-  year: 2026,
-  poster: `caa-${id}.jpg`,
-  listens: 100,
+  original_title: null,
+  creators,
+  format: kind === "music" ? "Album" : null,
+  year: 1982,
+  release_date: null,
+  overview: null,
+  rating: null,
+  votes: 0,
+  poster: null,
+  backdrop: null,
+  genres: [],
+  original_language: null,
   in_library: false,
   request: null,
   ...extra,
 });
 
-async function signIn(page: Page) {
-  await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-}
+const folder = (kind: string) => ({
+  id: `${kind}-folder`,
+  kind,
+  path: `/media/${kind}`,
+  available: true,
+  free_bytes: null,
+  total_bytes: null,
+});
 
-test("discover browses music charts and books, and requests an album", async ({ page }) => {
-  const music: string[] = [];
-  const books: string[] = [];
+async function mockProviders(page: Page) {
+  const browsed: URLSearchParams[] = [];
   const posted: unknown[] = [];
-  await page.route("**/api/v1/music/discover?**", async (route) => {
-    const url = new URL(route.request().url());
-    music.push(url.search);
-    const list = url.searchParams.get("list");
-    const query = url.searchParams.get("query");
-    const items = query
-      ? [album("32e804ba-8e1f-3641-95ed-11b62d0c9157", "OK Computer", "Radiohead")]
-      : list === "new"
-        ? [album("b5fcf65b-f856-4440-bab7-c80ad53c2a46", "Works", "3kuad")]
-        : [
-            album("21159e3f-172e-43f6-aa7d-8e06a81fea49", "ARIRANG", "BTS", { in_library: true }),
-            album("4c87e1ec-5d76-4f74-a683-2177e5f0ddf1", "D-DAY", "Agust D"),
-          ];
+  const monitors: unknown[] = [];
+  await page.route("**/api/v1/discover?**", async (route) => {
+    const search = new URL(route.request().url()).searchParams;
+    browsed.push(search);
+    const query = search.get("query");
+    const items =
+      search.get("kind") === "music"
+        ? query
+          ? [entry("music", "32e804ba-8e1f-3641-95ed-11b62d0c9157", "OK Computer", ["Radiohead"])]
+          : search.get("list") === "new"
+            ? [entry("music", "b5fcf65b-f856-4440-bab7-c80ad53c2a46", "Works", ["3kuad"])]
+            : [
+                entry("music", "21159e3f-172e-43f6-aa7d-8e06a81fea49", "ARIRANG", ["BTS"], {
+                  in_library: true,
+                }),
+                entry("music", "4c87e1ec-5d76-4f74-a683-2177e5f0ddf1", "D-DAY", ["Agust D"]),
+              ]
+        : search.get("category") === "manga"
+          ? query
+            ? [entry("manga", "30664", "Akira", ["Katsuhiro Otomo"])]
+            : [
+                entry("manga", "30013", "One Piece", ["Eiichiro Oda"]),
+                entry("manga", "30664", "Akira", ["Katsuhiro Otomo"]),
+              ]
+          : [
+              entry("book", "OL893414W", "Dune", ["Frank Herbert"], { in_library: true }),
+              entry("book", "OL17930368W", "Atomic Habits", ["James Clear"]),
+            ];
     await route.fulfill({
-      json: { integration_id: integrationId, items, page: 1, next_page: null },
+      json: { integration_id: integrationId, items, page: 1, total_pages: 1 },
     });
   });
-  await page.route("**/api/v1/books/discover?**", async (route) => {
-    books.push(new URL(route.request().url()).search);
-    await route.fulfill({
+  await page.route("**/api/v1/discover/genres?**", (route) =>
+    route.fulfill({
+      json:
+        new URL(route.request().url()).searchParams.get("category") === "manga"
+          ? [{ id: "Horror", name: "Horror" }]
+          : [{ id: "fantasy", name: "Fantasy" }],
+    }),
+  );
+  await page.route("**/api/v1/discover/details?**", (route) =>
+    route.fulfill({
       json: {
-        integration_id: integrationId,
-        provider: "openlibrary",
-        items: [
-          {
-            id: "OL893414W",
-            entity: "work",
-            title: "Dune",
-            authors: ["Frank Herbert"],
-            year: 1965,
-            poster: null,
-            in_library: false,
-            request: null,
-          },
-        ],
-        page: 1,
-        next_page: null,
+        overview: "Desert planet politics.",
+        tagline: null,
+        runtime: null,
+        pages: 412,
+        volumes: null,
+        status: null,
+        genres: ["Science fiction"],
+        seasons: [],
       },
-    });
-  });
+    }),
+  );
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/api/v1/libraries", (route) =>
+    route.fulfill({
+      json: ["manga", "music"].map((kind) => ({
+        id: `${kind}-library`,
+        name: kind,
+        kinds: [kind],
+        folders: [folder(kind)],
+        managed: true,
+        protected: false,
+        available: true,
+        balanced: true,
+        count: 0,
+      })),
+    }),
+  );
+  await page.route("**/api/v1/integrations", (route) =>
+    route.fulfill({
+      json: [
+        { id: "indexer", kind: "newznab", name: "Indexer", enabled: true, can_import: false },
+        { id: downloaderId, kind: "sabnzbd", name: "SABnzbd", enabled: true, can_import: true },
+      ],
+    }),
+  );
   await page.route("**/api/v1/requests/from-provider", async (route) => {
     posted.push(route.request().postDataJSON());
-    await route.fulfill({ status: 202, json: { id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f61" } });
+    await route.fulfill({ status: 202, json: { id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f60" } });
   });
   await page.route("**/api/v1/provider-operations/*", (route) =>
     route.fulfill({
       json: {
-        id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f61",
+        id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f60",
         operation: "request",
         state: "ready",
         expires_at: "2030-01-01T00:00:00Z",
-        result: { request: { id: requestId, status: "awaiting_approval" } },
+        result: { request: { id: requestId, status: "monitoring" } },
       },
     }),
   );
+  await page.route(`**/api/v1/requests/${requestId}/search-monitor`, async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: null });
+    monitors.push(route.request().postDataJSON());
+    await route.fulfill({ json: {} });
+  });
+  return { browsed, posted, monitors };
+}
 
-  await signIn(page);
-  await openScreen(page, "Discover");
-  const kinds = page.getByRole("navigation", { name: "Media type" });
-  await kinds.getByRole("button", { name: "Music", exact: true }).click();
-  const albums = page.getByRole("list", { name: "Albums" });
-  await expect(albums.getByRole("button", { name: "ARIRANG, BTS, In library" })).toBeVisible();
-  await expect(albums.getByRole("button", { name: "D-DAY, Agust D" })).toBeVisible();
+test("finds books and manga from the library and requests a series for download", async ({
+  page,
+}) => {
+  await layoutFixture(page);
+  const { browsed, posted, monitors } = await mockProviders(page);
+  await page.goto("/books");
+  await page.getByRole("button", { name: "Find books", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible();
+  const types = page.getByRole("navigation", { name: "Book types" });
+  await expect(types.getByRole("button", { name: "Books", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const trending = page.getByRole("region", { name: "Trending", exact: true });
+  await expect(
+    trending.getByRole("button", { name: "Dune, Frank Herbert, In library" }),
+  ).toBeVisible();
+  for (const list of ["Popular", "New releases", "Top rated"])
+    await expect(page.getByRole("region", { name: list, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toHaveCount(0);
+
+  await trending.getByRole("button", { name: "Dune, Frank Herbert, In library" }).click();
+  const owned = page.getByRole("dialog", { name: "Dune" });
+  await expect(owned.getByText("412 pages", { exact: false })).toBeVisible();
+  await expect(owned.getByText("Science fiction")).toBeVisible();
+  await expect(owned.getByRole("button", { name: "Open in library", exact: true })).toBeVisible();
+  await owned.getByRole("button", { name: "Close", exact: true }).first().click();
+
+  await types.getByRole("button", { name: "Manga", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Trending", exact: true })
+      .getByRole("button", { name: "One Piece, Eiichiro Oda" }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search manga" }).fill("akira");
+  await expect(page.getByRole("heading", { name: "Search results", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "Akira, Katsuhiro Otomo" }).click();
+  expect(
+    browsed.some((search) => search.get("category") === "manga" && search.get("query") === "akira"),
+  ).toBe(true);
+  const dialog = page.getByRole("dialog", { name: "Akira" });
+  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(dialog.getByText("Requested.")).toBeVisible();
+  expect(posted).toEqual([
+    {
+      integration_id: integrationId,
+      reference: { entity: "manga", id: "30664", locale: "en" },
+      kind: "manga",
+      scope: { type: "title" },
+      protected: false,
+    },
+  ]);
+  expect(monitors).toHaveLength(1);
+  expect(monitors[0]).toMatchObject({ enabled: true, automatic: { downloader_id: downloaderId } });
+});
+
+test("browses music lists and requests an album", async ({ page }) => {
+  await layoutFixture(page);
+  const { browsed, posted } = await mockProviders(page);
+  await page.goto("/discover?kind=music");
+  const trending = page.getByRole("region", { name: "Trending this week", exact: true });
+  await expect(trending.getByRole("button", { name: "ARIRANG, BTS, In library" })).toBeVisible();
+  await expect(trending.getByRole("button", { name: "D-DAY, Agust D" })).toBeVisible();
+  for (const list of ["Popular this year", "Coming soon", "All-time favorites"])
+    await expect(page.getByRole("region", { name: list, exact: true })).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Music lists" })
-    .getByRole("button", { name: "New releases" })
+    .getByRole("region", { name: "New releases", exact: true })
+    .getByRole("button", { name: "See all", exact: true })
     .click();
-  await expect(albums.getByRole("button", { name: "Works, 3kuad" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New releases", level: 2 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Works, 3kuad" })).toBeVisible();
   expect(page.url()).toContain("kind=music");
   expect(page.url()).toContain("list=new");
 
-  await page.getByRole("searchbox", { name: "Search MusicBrainz" }).fill("radiohead");
-  await expect(albums.getByRole("button", { name: "OK Computer, Radiohead" })).toBeVisible();
-  expect(music.some((search) => search.includes("query=radiohead"))).toBe(true);
-
-  await albums.getByRole("button", { name: "OK Computer, Radiohead" }).click();
+  await page.getByRole("searchbox", { name: "Search music" }).fill("radiohead");
+  await expect(page.getByRole("heading", { name: "Search results", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "OK Computer, Radiohead" }).click();
+  expect(browsed.some((search) => search.get("query") === "radiohead")).toBe(true);
+  expect(browsed.every((search) => !search.has("genre") && !search.has("sort"))).toBe(true);
   const dialog = page.getByRole("dialog", { name: "OK Computer" });
-  await dialog.getByRole("button", { name: "Request", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(
-    albums.getByRole("button", { name: "OK Computer, Radiohead, Requested" }),
-  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(posted).toEqual([
     {
       integration_id: integrationId,
@@ -127,10 +243,4 @@ test("discover browses music charts and books, and requests an album", async ({ 
       protected: false,
     },
   ]);
-
-  await kinds.getByRole("button", { name: "Books", exact: true }).click();
-  await expect(
-    page.getByRole("list", { name: "Titles" }).getByRole("button", { name: "Dune, Frank Herbert" }),
-  ).toBeVisible();
-  expect(books.some((search) => search.includes("category=book"))).toBe(true);
 });

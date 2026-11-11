@@ -79,8 +79,20 @@ pub async fn acquire(state: &AppState, integration: &Integration) -> ApiResult<(
 }
 
 pub(crate) async fn wait_for_slot(state: &AppState, integration: &Integration) -> ApiResult<()> {
+    wait_for_turn(
+        state,
+        integration,
+        if integration.kind == "tmdb" { 40 } else { 3 },
+    )
+    .await
+}
+
+async fn wait_for_turn(
+    state: &AppState,
+    integration: &Integration,
+    attempts: u32,
+) -> ApiResult<()> {
     let interval = request_interval(integration);
-    let attempts = if integration.kind == "tmdb" { 40 } else { 3 };
     for attempt in 0..attempts {
         match acquire(state, integration).await {
             Ok(()) => return Ok(()),
@@ -327,6 +339,23 @@ pub async fn fetch(
     Ok(patch)
 }
 
+const FEED_ATTEMPTS: u32 = 15;
+
+pub(crate) async fn fetch_queued(
+    state: &AppState,
+    integration: &Integration,
+    reference: &Reference,
+) -> ApiResult<Patch> {
+    let interval = std::time::Duration::from_millis(request_interval(integration));
+    for _ in 1..FEED_ATTEMPTS {
+        match fetch(state, integration, reference, ContentScope::General).await {
+            Err(error) if error.1 == "provider_rate_limited" => tokio::time::sleep(interval).await,
+            result => return result,
+        }
+    }
+    fetch(state, integration, reference, ContentScope::General).await
+}
+
 pub(crate) struct Feed<'a> {
     pub namespace: &'static str,
     pub origin: Option<&'a str>,
@@ -357,7 +386,7 @@ pub(crate) async fn feed(
     if let Some(cached) = cached {
         return Ok(cached);
     }
-    wait_for_slot(state, integration).await?;
+    wait_for_turn(state, integration, FEED_ATTEMPTS).await?;
     let (client, mut url) =
         integrations::client(feed.origin.unwrap_or(&integration.base_url), false)
             .await

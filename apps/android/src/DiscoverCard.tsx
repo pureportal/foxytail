@@ -3,7 +3,12 @@ import { Platform, Pressable, View, type DimensionValue } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { DiscoverItem } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
-import { discoverItemState } from "@foxytail/features";
+import {
+  discoverItemMeta,
+  discoverItemState,
+  isProviderDiscoverKind,
+  type DiscoverKind,
+} from "@foxytail/features";
 import { artworkFill } from "./ArtworkImage";
 import { DiscoverImage } from "./DiscoverImage";
 import { Icon } from "./Icon";
@@ -18,19 +23,51 @@ const stateLabels = {
   requested: "Requested",
 } as const;
 
-export function useRailCardWidth() {
+export function useRailCardWidth(shape: "poster" | "square" = "poster") {
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
-  return (Platform.isTV ? metrics.posterWidth * 0.74 : metrics.posterWidth * 0.8) + metrics.gap;
+  const poster = Platform.isTV ? metrics.posterWidth * 0.74 : metrics.posterWidth * 0.8;
+  return (shape === "square" ? poster * 1.15 : poster) + metrics.gap;
+}
+
+export function DiscoverCardPlaceholder({
+  kind,
+  width,
+}: {
+  kind: DiscoverKind;
+  width: DimensionValue;
+}) {
+  const { theme } = useTheme();
+  const palette = usePalette();
+  const metrics = themeMetrics(theme);
+  const block = { backgroundColor: palette.surface, borderColor: palette.hairline };
+  return (
+    <View style={{ width, padding: metrics.gap / 2 }}>
+      <View
+        style={[
+          block,
+          {
+            aspectRatio: kind === "music" ? 1 : 2 / 3,
+            borderRadius: metrics.radius,
+            borderWidth: 1,
+          },
+        ]}
+      />
+      <View style={[block, { height: 12, width: "72%", marginTop: 12, borderRadius: 6 }]} />
+      <View style={[block, { height: 10, width: "46%", marginTop: 6, borderRadius: 5 }]} />
+    </View>
+  );
 }
 
 export function DiscoverCard({
   api,
+  kind,
   item,
   width,
   open,
 }: {
   api: Api;
+  kind: DiscoverKind;
   item: DiscoverItem;
   width: DimensionValue;
   open: () => void;
@@ -40,6 +77,7 @@ export function DiscoverCard({
   const metrics = themeMetrics(theme);
   const [focused, setFocused] = useState(false);
   const state = discoverItemState(item);
+  const provider = isProviderDiscoverKind(kind);
   const rating = item.rating ? item.rating.toFixed(1) : null;
   return (
     <View style={{ width, padding: metrics.gap / 2 }}>
@@ -47,8 +85,8 @@ export function DiscoverCard({
         accessibilityRole="button"
         accessibilityLabel={[
           item.title,
-          item.year ?? "TBA",
-          rating && `rated ${rating} of 10`,
+          provider ? item.creators[0] : (item.year ?? "TBA"),
+          !provider && rating && `rated ${rating} of 10`,
           state && stateLabels[state],
         ]
           .filter(Boolean)
@@ -60,7 +98,7 @@ export function DiscoverCard({
       >
         <View
           style={{
-            aspectRatio: 2 / 3,
+            aspectRatio: kind === "music" ? 1 : 2 / 3,
             borderRadius: metrics.radius,
             backgroundColor: palette.surface,
             borderWidth: 1,
@@ -74,7 +112,15 @@ export function DiscoverCard({
           }}
         >
           <Icon
-            name={item.entity === "movie" ? "movies" : "series"}
+            name={
+              kind === "books"
+                ? "book"
+                : kind === "music"
+                  ? "music"
+                  : item.entity === "movie"
+                    ? "movies"
+                    : "series"
+            }
             size={28}
             color={palette.muted}
           />
@@ -121,7 +167,7 @@ export function DiscoverCard({
           {item.title}
         </Text>
         <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-          {[item.year ?? "TBA", rating && `★ ${rating}`].filter(Boolean).join(" · ")}
+          {discoverItemMeta(item, kind)}
         </Text>
       </Pressable>
     </View>

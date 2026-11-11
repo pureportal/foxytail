@@ -13,6 +13,8 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
   votes: 120,
   poster: null,
   backdrop: null,
+  creators: [],
+  format: null,
   genres: [27],
   original_language: "en",
   in_library: false,
@@ -86,7 +88,7 @@ async function mockDiscover(page: Page) {
     });
   });
   await page.route("**/api/v1/discover/genres?**", (route) =>
-    route.fulfill({ json: [{ id: 27, name: "Horror" }] }),
+    route.fulfill({ json: [{ id: "27", name: "Horror" }] }),
   );
   await page.route("**/api/v1/discover/details?**", (route) =>
     route.fulfill({
@@ -165,7 +167,7 @@ test("discovers titles and requests one into the chosen library", async ({ page 
   await trending.getByRole("button", { name: /Fresh Title/ }).click();
   const dialog = page.getByRole("dialog", { name: "Fresh Title", exact: true });
   await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Request", exact: true }).click();
+  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
     integration_id: integrationId,
@@ -388,9 +390,6 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
         })
       : route.fallback(),
   );
-  await page.route("**/api/v1/metadata/search/providers", (route) =>
-    route.fulfill({ json: [{ id: integrationId, provider: "tmdb", name: "TMDB" }] }),
-  );
   await mockAcquisitionIntegrations(page);
   let requested: Record<string, unknown> | null = null;
   let monitor: Record<string, unknown> | null = null;
@@ -452,11 +451,15 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   ).toBeLessThanOrEqual(0);
   await kinds.getByRole("button", { name: "Hentai", exact: true }).click();
   await expect(page.getByRole("region", { name: "Popular", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Trending", exact: true })).toHaveCount(0);
   await kinds.getByRole("button", { name: "Adult", exact: true }).click();
   const fresh = page.getByRole("region", { name: "New releases", exact: true });
   await expect(fresh.getByText("Adult Title")).toBeVisible();
+  for (const list of ["Popular", "Top rated"])
+    await expect(page.getByRole("region", { name: list, exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Trending", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toHaveCount(0);
   expect(calls.some((search) => search.includes("kind=adult") && search.includes("list=new"))).toBe(
     true,
   );
@@ -466,9 +469,10 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   await fresh.getByRole("button", { name: /Adult Title/ }).click();
   const dialog = page.getByRole("dialog", { name: "Adult Title", exact: true });
   await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Request", exact: true }).click();
+  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
+    integration_id: integrationId,
     kind: "movie",
     protected: true,
     reference: { entity: "movie", id: "61" },

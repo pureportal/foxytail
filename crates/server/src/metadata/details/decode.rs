@@ -1,5 +1,5 @@
 use super::{Person, TitleDetails};
-use crate::metadata::discover::valid_image_file;
+use crate::metadata::discover::images::valid_image_file;
 use serde_json::Value;
 use std::collections::HashSet;
 

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import "./book-cover.css";
 
 function hue(text: string) {
   let hash = 0;

@@ -3,6 +3,7 @@ import { Modal, Platform, ScrollView, View, useWindowDimensions } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Api } from "@foxytail/sdk";
 import type {
+  BookCategory,
   DecisionProfile,
   DiscoverDetails,
   DiscoverItem,
@@ -12,9 +13,12 @@ import type {
 } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
+  bookCategoryLabels,
   discoverAcquisition,
   discoverAcquisitionHint,
+  discoverDetailsPath,
   discoverScopes,
+  isProviderDiscoverKind,
   message,
   requestDiscoverTitle,
   type DiscoverAcquisition,
@@ -29,25 +33,52 @@ import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 
+function facts(kind: DiscoverKind, item: DiscoverItem, details: DiscoverDetails | null) {
+  const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
+  if (kind === "music") return [item.format, item.release_date ?? item.year];
+  if (kind === "books")
+    return [
+      Object.hasOwn(bookCategoryLabels, item.kind)
+        ? bookCategoryLabels[item.kind as BookCategory]
+        : null,
+      item.format,
+      item.year,
+      details?.volumes ? `${details.volumes} volumes` : null,
+      details?.pages ? `${details.pages} pages` : null,
+      rating,
+    ];
+  return [
+    item.year,
+    details?.runtime ? `${details.runtime} min` : null,
+    rating,
+    details?.status && details.status !== "Released" ? details.status : null,
+  ];
+}
+
 export function DiscoverTitle({
   api,
   identity,
   item,
+  integration,
   kind,
   run,
   close,
   requested,
   openRequests,
+  openLibrary,
 }: {
   api: Api;
   identity: Identity;
   item: DiscoverItem;
+  integration: string;
   kind: DiscoverKind;
   run: (work: () => Promise<void>) => Promise<void>;
   close: () => void;
   requested: () => void;
   openRequests: () => void;
+  openLibrary?: () => void;
 }) {
+  const provider = isProviderDiscoverKind(kind);
   const styles = useStyles();
   const { theme } = useTheme();
   const palette = usePalette();
@@ -64,27 +95,28 @@ export function DiscoverTitle({
     let active = true;
     void run(async () => {
       const [details, libraries, integrations, profiles] = await Promise.all([
-        api.request<DiscoverDetails>(`/api/v1/discover/details?kind=${kind}&id=${item.id}`),
+        api.request<DiscoverDetails>(discoverDetailsPath(kind, item)),
         api.request<Library[]>("/api/v1/libraries"),
         identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
-        identity.admin
+        identity.admin && !provider
           ? api.request<DecisionProfile[]>("/api/v1/decision-profiles")
           : Promise.resolve([]),
       ]);
       if (!active) return;
       setDetails(details);
-      setAcquisition(discoverAcquisition(kind, libraries, integrations));
+      setAcquisition(discoverAcquisition(kind, item, libraries, integrations));
       setProfile(profiles.find((entry) => entry.is_default)?.id ?? null);
     });
     return () => {
       active = false;
     };
-  }, [api, identity.admin, item.id, kind, run]);
+  }, [api, identity.admin, item, kind, provider, run]);
   const seasons = (details?.seasons ?? []).filter((season) => season.episodes > 0);
   const missing =
     identity.admin && acquisition?.missing
-      ? discoverAcquisitionHint(kind, acquisition.missing)
+      ? discoverAcquisitionHint(kind, item, acquisition.missing)
       : null;
+  const overview = item.overview ?? details?.overview;
   const pending = Boolean(item.request) || sent;
   const submit = () => {
     setBusy(true);
@@ -95,6 +127,7 @@ export function DiscoverTitle({
         await requestDiscoverTitle(api, {
           item,
           kind,
+          integration,
           scopes: discoverScopes(picked, ""),
           automatic: downloader
             ? { downloader: downloader.id, decisionProfile: profile, language: "" }
@@ -145,16 +178,8 @@ export function DiscoverTitle({
             </View>
             <Hero
               title={item.title}
-              meta={
-                [
-                  item.year,
-                  details?.runtime ? `${details.runtime} min` : null,
-                  item.rating ? `★ ${item.rating.toFixed(1)}` : null,
-                  details?.status && details.status !== "Released" ? details.status : null,
-                ]
-                  .filter(Boolean)
-                  .join("  ·  ") || undefined
-              }
+              shape={kind === "music" ? "square" : "poster"}
+              meta={facts(kind, item, details).filter(Boolean).join("  ·  ") || undefined}
               poster={
                 item.poster
                   ? (style) => (
@@ -168,12 +193,17 @@ export function DiscoverTitle({
                 ) : undefined
               }
             >
+              {item.creators.length > 0 ? (
+                <Text style={[textStyles.label, { color: palette.text }]}>
+                  {item.creators.join(", ")}
+                </Text>
+              ) : null}
               {details?.tagline ? (
                 <Text style={[textStyles.body, { fontStyle: "italic", color: palette.muted }]}>
                   {details.tagline}
                 </Text>
               ) : null}
-              {item.overview ? <HeroOverview text={item.overview} /> : null}
+              {overview ? <HeroOverview text={overview} /> : null}
               {details?.genres.length ? (
                 <Text style={[textStyles.small, { color: palette.muted }]}>
                   {details.genres.join(", ")}
@@ -181,9 +211,18 @@ export function DiscoverTitle({
               ) : null}
             </Hero>
             {item.in_library && !sent && (
-              <Text accessibilityRole="text" style={styles.text}>
-                Already in your library.
-              </Text>
+              <View style={[styles.row, { gap: 8 }]}>
+                <Text accessibilityRole="text" style={styles.text}>
+                  Already in your library.
+                </Text>
+                {openLibrary && (
+                  <Button
+                    icon={kind === "music" ? "music" : "book"}
+                    title="Open in library"
+                    action={openLibrary}
+                  />
+                )}
+              </View>
             )}
             {pending ? (
               <View style={[styles.row, { gap: 8 }]}>
@@ -215,7 +254,13 @@ export function DiscoverTitle({
                   <Button
                     primary
                     preferredFocus
-                    title={item.in_library ? "Request another version" : "Request"}
+                    title={
+                      item.in_library
+                        ? "Request another version"
+                        : acquisition?.downloader
+                          ? "Request and download"
+                          : "Request"
+                    }
                     busy={busy}
                     disabled={acquisition === null}
                     action={submit}

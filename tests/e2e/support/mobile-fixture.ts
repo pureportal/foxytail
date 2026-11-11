@@ -7,7 +7,7 @@ export async function mobileFixture(page: Page) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     if (path === "/discover/genres")
-      return route.fulfill({ json: [{ id: 12, name: "Adventure" }] });
+      return route.fulfill({ json: [{ id: "12", name: "Adventure" }] });
     if (path === "/discover")
       return route.fulfill({
         json: {
@@ -28,6 +28,8 @@ export async function mobileFixture(page: Page) {
               votes: 120,
               poster: null,
               backdrop: null,
+              creators: [],
+              format: null,
               genres: [12],
               original_language: "en",
               in_library: false,
