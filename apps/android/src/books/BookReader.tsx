@@ -24,6 +24,7 @@ import Media from "../specs/NativeMedia";
 import { Text } from "../ThemedText";
 import { Button } from "../controls";
 import { useTheme } from "../ThemeProvider";
+import { ReaderAssistant, useReaderAssistant } from "./ReaderAssistant";
 
 export const androidReadable = (file: BookFile) =>
   file.available &&
@@ -183,33 +184,11 @@ function Pager({
 
 type Block = { heading: boolean; text: string; section: number };
 
-function TextReader({
-  api,
-  book,
-  file,
-  start,
-  size,
-  onLocation,
-  scroller,
-  onCenter,
-}: {
-  api: Api;
-  book: Book;
-  file: BookFile;
-  start: { locator: string | null; fraction: number };
-  size: number;
-  onLocation: (index: number, total: number) => void;
-  scroller: RefObject<((delta: number) => void) | null>;
-  onCenter: () => void;
-}) {
-  const { theme } = useTheme();
-  const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+function useBookText(api: Api, book: Book, file: BookFile, enabled: boolean) {
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [problem, setProblem] = useState("");
-  const list = useRef<FlatList<Block>>(null);
-  const offset = useRef(0);
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     api
       .request<BookText>(`${bookFileUrl(book.id, file.id)}/text`)
@@ -225,9 +204,34 @@ function TextReader({
     return () => {
       active = false;
     };
-  }, [api, book.id, file.id]);
+  }, [api, book.id, file.id, enabled]);
+  return { blocks, problem };
+}
+
+function TextReader({
+  blocks,
+  start,
+  size,
+  onLocation,
+  scroller,
+  onCenter,
+  onAssist,
+}: {
+  blocks: Block[];
+  start: { locator: string | null; fraction: number };
+  size: number;
+  onLocation: (index: number, total: number) => void;
+  scroller: RefObject<((delta: number) => void) | null>;
+  onCenter: () => void;
+  onAssist?: (index: number) => void;
+}) {
+  const { theme } = useTheme();
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const list = useRef<FlatList<Block>>(null);
+  const offset = useRef(0);
   const initial = useMemo(() => {
-    if (!blocks?.length) return 0;
+    if (!blocks.length) return 0;
     const saved = start.locator?.match(/^text:(\d+)$/);
     const index = saved ? Number(saved[1]) : Math.floor(start.fraction * blocks.length);
     return Math.min(blocks.length - 1, Math.max(0, index));
@@ -240,16 +244,13 @@ function TextReader({
   const viewable = useRef(
     ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
       const first = viewableItems.find((token) => token.isViewable)?.index;
-      if (first != null && blocksRef.current)
-        onLocationRef.current(first, blocksRef.current.length);
+      if (first != null) onLocationRef.current(first, blocksRef.current.length);
     },
   );
   const blocksRef = useRef(blocks);
   blocksRef.current = blocks;
   const onLocationRef = useRef(onLocation);
   onLocationRef.current = onLocation;
-  if (problem) return <Text style={{ padding: 24 }}>{problem}</Text>;
-  if (!blocks) return <ActivityIndicator size="large" style={{ flex: 1 }} />;
   return (
     <FlatList
       ref={list}
@@ -279,9 +280,10 @@ function TextReader({
         maxWidth: 900,
         alignSelf: "center",
       }}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <Text
           onPress={onCenter}
+          onLongPress={onAssist && (() => onAssist(index))}
           style={{
             color: theme.colors.text,
             fontSize: item.heading ? size * 1.35 : size,
@@ -321,6 +323,11 @@ export function BookReader({
   const [count, setCount] = useState(file.reader === "pages" ? (file.pages ?? 0) : 0);
   const [size, setSize] = useState(Platform.isTV ? 26 : 19);
   const [problem, setProblem] = useState("");
+  const [assisting, setAssisting] = useState<number | null>(null);
+  const textual = file.reader !== "pages" && file.reader !== "pdf";
+  const text = useBookText(api, book, file, textual);
+  const assistant = useReaderAssistant(api, book, file) && textual;
+  const reading = useRef(0);
   const pdf = useRef<Promise<string> | null>(null);
   const pager = useRef<((delta: number) => void) | null>(null);
   const insets = useSafeAreaInsets();
@@ -345,13 +352,14 @@ export function BookReader({
       .catch((error: unknown) => setProblem(message(error)));
   }, [book.id, file.id, file.reader, version]);
   useTVEventHandler((event) => {
+    if (assisting !== null) return;
     if (event.eventType === "select" || event.eventType === "playPause")
       setChrome((value) => !value);
     if (event.eventType === "left")
       pager.current?.(rightToLeft && file.reader === "pages" ? 1 : -1);
     if (event.eventType === "right")
       pager.current?.(rightToLeft && file.reader === "pages" ? -1 : 1);
-    if (file.reader !== "pages" && file.reader !== "pdf") {
+    if (textual) {
       if (event.eventType === "down") pager.current?.(1);
       if (event.eventType === "up") pager.current?.(-1);
     }
@@ -402,12 +410,12 @@ export function BookReader({
           backgroundColor: file.reader === "pages" ? "#111113" : theme.colors.background,
         }}
       >
-        {problem ? (
+        {problem || text.problem ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
-            <Text>{problem}</Text>
+            <Text>{problem || text.problem}</Text>
             <Button title="Close" action={close} />
           </View>
-        ) : file.reader === "pages" || file.reader === "pdf" ? (
+        ) : !textual ? (
           count > 0 ? (
             <Pager
               count={count}
@@ -421,16 +429,18 @@ export function BookReader({
           ) : (
             <ActivityIndicator size="large" style={{ flex: 1 }} />
           )
+        ) : !text.blocks ? (
+          <ActivityIndicator size="large" style={{ flex: 1 }} />
         ) : (
           <TextReader
-            api={api}
-            book={book}
-            file={file}
+            blocks={text.blocks}
             start={start}
             size={size}
             scroller={pager}
             onCenter={() => setChrome((value) => !value)}
+            onAssist={assistant && !Platform.isTV ? setAssisting : undefined}
             onLocation={(index, total) => {
+              reading.current = index;
               const percent = Math.round((index / Math.max(1, total - 1)) * 100);
               setPosition(`${percent}%`);
               progress.record({
@@ -468,8 +478,11 @@ export function BookReader({
                 </Text>
               )}
             </View>
-            {file.reader !== "pages" && file.reader !== "pdf" && (
+            {textual && (
               <>
+                {assistant && text.blocks && (
+                  <Button title="AI" action={() => setAssisting(reading.current)} />
+                )}
                 <Button
                   title="A−"
                   label="Smaller text"
@@ -508,6 +521,16 @@ export function BookReader({
             </Text>
             <Button title="Next" action={() => pager.current?.(1)} />
           </View>
+        )}
+        {assisting !== null && text.blocks && (
+          <ReaderAssistant
+            api={api}
+            book={book}
+            file={file}
+            blocks={text.blocks}
+            start={assisting}
+            close={() => setAssisting(null)}
+          />
         )}
       </View>
     </Modal>
