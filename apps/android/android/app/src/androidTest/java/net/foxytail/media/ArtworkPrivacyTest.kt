@@ -69,18 +69,22 @@ class ArtworkPrivacyTest {
             val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
             val imageUrl = "$origin/api/v1/artwork/item/$item"
-            val uri = http.newCall(Request.Builder().url(imageUrl).header("Authorization", "Bearer $access").build()).execute().use {
+            val fingerprint = http.newCall(Request.Builder().url(imageUrl).header("Authorization", "Bearer $access").build()).execute().use {
                 assertTrue(it.isSuccessful)
                 assertTrue(it.header("Cache-Control").orEmpty().contains("no-store"))
-                val value = JSONObject(requireNotNull(it.body).string()).getString("data_url")
+                val artwork = JSONObject(requireNotNull(it.body).string())
+                val value = artwork.getString("data_url")
                 require(value.startsWith("data:image/jpeg;base64,") && value.length <= 720000)
-                Uri.parse(value)
+                artwork.getString("fingerprint")
             }
+            val cached = File(context.cacheDir, "artwork/sensitive/$fingerprint.jpg")
+            val uri = Uri.fromFile(cached)
             val pipeline = Fresco.getImagePipeline()
             val decodeDeadline = SystemClock.elapsedRealtime() + 30000
             while (!pipeline.isInBitmapMemoryCache(uri) && SystemClock.elapsedRealtime() < decodeDeadline)
                 SystemClock.sleep(100)
             assertTrue("The actual protected artwork view did not decode into the image pipeline", pipeline.isInBitmapMemoryCache(uri))
+            assertTrue("Protected artwork was not kept in the sensitive cache", cached.isFile)
             instrumentation.runOnMainSync {
                 assertTrue(ProtectedScope.unlocked)
                 val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
@@ -100,11 +104,12 @@ class ArtworkPrivacyTest {
                 onElement(15000) { contentDescription == if (exit == Exit.HIDE) "Unlock protected libraries" else "Server URL" }
             }
             val clearDeadline = SystemClock.elapsedRealtime() + 10000
-            while ((pipeline.isInBitmapMemoryCache(uri) || pipeline.isInEncodedMemoryCache(uri) || pipeline.isInDiskCacheSync(uri)) && SystemClock.elapsedRealtime() < clearDeadline)
+            while ((pipeline.isInBitmapMemoryCache(uri) || pipeline.isInEncodedMemoryCache(uri) || pipeline.isInDiskCacheSync(uri) || cached.exists()) && SystemClock.elapsedRealtime() < clearDeadline)
                 SystemClock.sleep(100)
             assertFalse("Protected decoded pixels remained cached", pipeline.isInBitmapMemoryCache(uri))
             assertFalse("Protected image bytes remained in memory", pipeline.isInEncodedMemoryCache(uri))
             assertFalse("Protected image bytes remained on disk", pipeline.isInDiskCacheSync(uri))
+            assertFalse("Protected artwork file remained on disk", cached.exists())
             assertTrue(onElementOrNull(250) { isVisibleToUser && textAsString() == "Private Fixture" } == null)
             instrumentation.runOnMainSync { assertFalse(ProtectedScope.unlocked) }
             val expected = if (exit == Exit.REVOCATION || exit == Exit.SIGN_OUT) 401 else 404

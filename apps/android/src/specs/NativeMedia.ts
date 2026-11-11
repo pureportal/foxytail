@@ -10,6 +10,22 @@ export interface Spec extends TurboModule {
   request(url: string, options: string): Promise<string>;
   bookResource(url: string, version: string): Promise<string>;
   pdfPage(path: string, page: number, width: number): Promise<string>;
+  artwork(
+    kind: string,
+    id: string,
+    backdrop: boolean,
+    fingerprint: string,
+    profile: string,
+    permissions: string,
+    unlocked: boolean,
+  ): Promise<string>;
+  discoverImage(
+    size: string,
+    file: string,
+    profile: string,
+    permissions: string,
+    unlocked: boolean,
+  ): Promise<string>;
   selectNzb(): Promise<string | null>;
   canScanServerCode(): Promise<boolean>;
   scanServerCode(): Promise<string | null>;

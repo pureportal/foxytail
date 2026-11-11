@@ -48,6 +48,7 @@ object ProtectedScope : Application.ActivityLifecycleCallbacks {
         val exit = onExit
         onExit = null
         expiresAt = 0
+        ArtworkCache.forgetSensitive()
         if (Fresco.hasBeenInitialized()) Fresco.getImagePipeline().clearCaches()
         if (PlayerStore.sensitive) PlayerStore.stop()
         exit?.invoke()

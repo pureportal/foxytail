@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { memo } from "react";
 import { Image, type ImageStyle, type StyleProp } from "react-native";
-import { Artwork } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
+import Media from "./specs/NativeMedia";
+import { useCachedImage } from "./useCachedImage";
 
 export const artworkFill = {
   position: "absolute",
@@ -14,7 +15,7 @@ export const artworkFill = {
   height: "auto",
 } as const;
 
-export function ArtworkImage({
+export const ArtworkImage = memo(function ArtworkImage({
   api,
   artwork,
   variant = "poster",
@@ -25,20 +26,44 @@ export function ArtworkImage({
   variant?: "poster" | "backdrop";
   style?: StyleProp<ImageStyle>;
 }) {
-  const model = useMemo(() => new Artwork(api), [api]);
-  const { image } = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  useEffect(() => {
-    void model.load(artwork, variant);
-    return () => model.clear();
-  }, [model, artwork, variant]);
-  return image &&
-    image.fingerprint ===
-      (variant === "backdrop" ? artwork.backdrop_fingerprint : artwork.fingerprint) ? (
+  const identity = api.identity;
+  const fingerprint = variant === "backdrop" ? artwork.backdrop_fingerprint : artwork.fingerprint;
+  const profile = identity?.profile_id ?? "";
+  const permissions = identity?.permissions_version ?? "";
+  const unlocked = identity?.unlocked ?? false;
+  const image = useCachedImage(
+    profile && fingerprint
+      ? [
+          "artwork",
+          profile,
+          permissions,
+          unlocked,
+          artwork.kind,
+          artwork.id,
+          variant,
+          fingerprint,
+        ].join("|")
+      : "",
+    () =>
+      Media.artwork(
+        artwork.kind,
+        artwork.id,
+        variant === "backdrop",
+        fingerprint!,
+        profile,
+        permissions,
+        unlocked,
+      ),
+  );
+  if (!image.uri) return null;
+  return (
     <Image
       accessible={false}
-      source={{ uri: image.data_url }}
+      source={{ uri: image.uri }}
       resizeMode="cover"
+      resizeMethod="resize"
+      onError={image.failed}
       style={[{ width: "100%", height: 200 }, style]}
     />
-  ) : null;
-}
+  );
+});

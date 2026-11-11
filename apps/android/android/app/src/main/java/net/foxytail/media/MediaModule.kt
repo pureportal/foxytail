@@ -44,7 +44,8 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             catch (_: Exception) { promise.reject("qr_generation_failed", "The pairing QR could not be created. Use the device code.") }
         }
     }
-    private val network = Executors.newFixedThreadPool(2)
+    private val network = Executors.newFixedThreadPool(4)
+    private val artworkNetwork = Executors.newFixedThreadPool(4)
     override fun readTheme(promise: Promise) {
         try {
             promise.resolve(context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).getString("theme", null))
@@ -76,6 +77,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             .addInterceptor(DeviceAuthorizationInterceptor())
             .build()
     private val books by lazy { BookResources(context, http) }
+
+    init {
+        ArtworkCache.install(context.cacheDir)
+    }
     @Volatile private var sessionOrigin: String? = null
     @Volatile private var sessionAuthorization: String? = null
     @Volatile private var selectedOrigin: String? = null
@@ -302,6 +307,46 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 promise.resolve("file://${books.download(url, version, origin, authorization).absolutePath}")
             } catch (_: Exception) {
                 promise.reject("book_unavailable", "This book could not be opened.")
+            }
+        }
+    }
+
+    override fun artwork(
+        kind: String,
+        id: String,
+        backdrop: Boolean,
+        fingerprint: String,
+        profile: String,
+        permissions: String,
+        unlocked: Boolean,
+        promise: Promise,
+    ) {
+        cachedImage(promise) { ArtworkRequest(kind, id, backdrop, fingerprint, profile, permissions, unlocked) }
+    }
+
+    override fun discoverImage(
+        size: String,
+        file: String,
+        profile: String,
+        permissions: String,
+        unlocked: Boolean,
+        promise: Promise,
+    ) {
+        cachedImage(promise) { DiscoverImageRequest(size, file, profile, permissions, unlocked) }
+    }
+
+    private fun cachedImage(promise: Promise, request: () -> ImageRequest) {
+        val origin = selectedOrigin
+        val authorization = sessionAuthorization
+        if (origin == null || origin != sessionOrigin || authorization == null) {
+            promise.reject("session_changed", "Reconnect before loading images")
+            return
+        }
+        artworkNetwork.execute {
+            try {
+                promise.resolve("file://${ArtworkCache.file(http, origin, authorization, request()).absolutePath}")
+            } catch (_: Exception) {
+                promise.reject("image_unavailable", "Image is unavailable")
             }
         }
     }
@@ -754,6 +799,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         selectedServerId = null
         sessionOrigin = null
         sessionAuthorization = null
+        ArtworkCache.forgetAll()
         context.runOnUiQueueThread {
             ProtectedScope.close()
             PlayerStore.stop()
@@ -824,6 +870,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             ProtectedScope.close()
             if (PlayerStore.music == null) PlayerStore.stop()
             network.shutdown()
+            artworkNetwork.shutdown()
         }
         super.invalidate()
     }

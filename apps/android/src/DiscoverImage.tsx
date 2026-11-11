@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { memo } from "react";
 import { Image, type ImageStyle, type StyleProp } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import { loadDiscoverImage, type DiscoverImageSize } from "@foxytail/features";
+import type { DiscoverImageSize } from "@foxytail/features";
+import Media from "./specs/NativeMedia";
+import { useCachedImage } from "./useCachedImage";
 
-export function DiscoverImage({
+export const DiscoverImage = memo(function DiscoverImage({
   api,
   file,
   size,
@@ -14,21 +16,23 @@ export function DiscoverImage({
   size: DiscoverImageSize;
   style?: StyleProp<ImageStyle>;
 }) {
-  const [source, setSource] = useState<string | null>(null);
-  useEffect(() => {
-    setSource(null);
-    if (!file) return;
-    let active = true;
-    void loadDiscoverImage(api, size, file)
-      .then((image) => {
-        if (active) setSource(image);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [api, file, size]);
-  return source ? (
-    <Image accessible={false} source={{ uri: source }} resizeMode="cover" style={style} />
-  ) : null;
-}
+  const identity = api.identity;
+  const profile = identity?.profile_id ?? "";
+  const permissions = identity?.permissions_version ?? "";
+  const unlocked = identity?.unlocked ?? false;
+  const image = useCachedImage(
+    profile && file ? ["discover", profile, permissions, unlocked, size, file].join("|") : "",
+    () => Media.discoverImage(size, file!, profile, permissions, unlocked),
+  );
+  if (!image.uri) return null;
+  return (
+    <Image
+      accessible={false}
+      source={{ uri: image.uri }}
+      resizeMode="cover"
+      resizeMethod="resize"
+      onError={image.failed}
+      style={style}
+    />
+  );
+});
