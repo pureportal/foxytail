@@ -1,6 +1,6 @@
 {
   "name": "@foxytail/android",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
