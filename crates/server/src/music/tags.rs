@@ -28,6 +28,7 @@ pub fn fields(tags: &Value, duration: &Value) -> Value {
         ("edition", &["edition", "version"][..]),
         ("catalog_number", &["catalog_number", "catalognumber"][..]),
         ("label", &["label", "publisher"][..]),
+        ("genre", &["genre"][..]),
         ("release_date", &["date", "year"][..]),
         ("compilation", &["compilation", "cpil"][..]),
         ("musicbrainz_artistid", &["musicbrainz_artistid"][..]),

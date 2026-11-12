@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use uuid::Uuid;
 
-async fn track(ffmpeg: &str, path: &Path, tags: [(&str, &str); 7]) {
+async fn track<const N: usize>(ffmpeg: &str, path: &Path, tags: [(&str, &str); N]) {
     let mut command = tokio::process::Command::new(ffmpeg);
     command.args([
         "-hide_banner",
@@ -31,6 +31,7 @@ async fn track(ffmpeg: &str, path: &Path, tags: [(&str, &str); 7]) {
         ("COMPOSER", "Composer"),
         ("ALBUM", "Test Album"),
         ("DATE", "2026-01-01"),
+        ("GENRE", "Rock / Jazz"),
         (
             "MUSICBRAINZ_RELEASEGROUPID",
             "00000000-0000-4000-8000-000000000010",
@@ -93,7 +94,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         track(&state.config.ffmpeg,&music.join("second.flac"),[("TITLE","Second"),("MUSICBRAINZ_ALBUMID",release_a),("MUSICBRAINZ_TRACKID","00000000-0000-4000-8000-000000000031"),("DISCNUMBER","1/2"),("TRACKNUMBER","2/2"),("EDITION","Original"),("ARTIST","Track artist")]).await;
         track(&state.config.ffmpeg,&music.join("first.flac"),[("TITLE","First"),("MUSICBRAINZ_ALBUMID",release_a),("MUSICBRAINZ_TRACKID",recording_a),("DISCNUMBER","1/2"),("TRACKNUMBER","1/2"),("EDITION","Original"),("ARTIST","Track artist")]).await;
         track(&state.config.ffmpeg,&music.join("third.flac"),[("TITLE","Third"),("MUSICBRAINZ_ALBUMID",release_a),("MUSICBRAINZ_TRACKID","00000000-0000-4000-8000-000000000032"),("DISCNUMBER","2/2"),("TRACKNUMBER","1/1"),("EDITION","Original"),("ARTIST","AC/DC")]).await;
-        track(&state.config.ffmpeg,&edition.join("first.flac"),[("TITLE","First deluxe"),("MUSICBRAINZ_ALBUMID",release_b),("MUSICBRAINZ_TRACKID",recording_a),("DISCNUMBER","1/1"),("TRACKNUMBER","1/1"),("EDITION","Deluxe"),("ARTIST","Track artist")]).await;
+        track(&state.config.ffmpeg,&edition.join("first.flac"),[("TITLE","First deluxe"),("MUSICBRAINZ_ALBUMID",release_b),("MUSICBRAINZ_TRACKID",recording_a),("DISCNUMBER","1/1"),("TRACKNUMBER","1/1"),("EDITION","Deluxe"),("ARTIST","Track artist"),("LABEL","Blue Note")]).await;
         let original=jobs::fingerprint(&music.join("first.flac")).await.unwrap();
         let created=call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Music","folders":[{"kind":"music","path":music}]})).await.unwrap();
         assert_eq!(created.status(),200);
@@ -146,6 +147,14 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         assert_eq!(call(Method::GET,format!("/api/v1/music/artists?cursor={}",Uuid::new_v4()),Value::Null).await.unwrap().status(),404);
         assert_eq!(call(Method::GET,format!("/api/v1/music/releases/{album_id}/tracks?cursor={}",Uuid::new_v4()),Value::Null).await.unwrap().status(),404);
         assert_eq!(call(Method::GET,"/api/v1/music/releases?limit=201".into(),Value::Null).await.unwrap().status(),400);
+        assert_eq!(album["genres"],json!(["Jazz","Rock"]));
+        for (path,expected) in [("/api/v1/music/releases?genre=rock",2),("/api/v1/music/releases?label=blue%20note",1),("/api/v1/music/releases?year=2026&genre=jazz",2),("/api/v1/music/releases?year=1999",0)] {
+            let page:Value=call(Method::GET,path.into(),Value::Null).await.unwrap().json().await.unwrap();
+            assert_eq!(page["items"].as_array().unwrap().len(),expected,"{path}");
+        }
+        assert_eq!(call(Method::GET,"/api/v1/music/releases?year=0".into(),Value::Null).await.unwrap().status(),400);
+        let facets:Value=call(Method::GET,"/api/v1/music/facets".into(),Value::Null).await.unwrap().json().await.unwrap();
+        assert_eq!(facets["genres"],json!([{"name":"Jazz","count":2},{"name":"Rock","count":2}]));
         let first_uuid:Uuid=first_id.parse().unwrap();
         let xmin:String=sqlx::query_scalar("SELECT xmin::text FROM music_tracks WHERE item_id=$1").bind(first_uuid).fetch_one(&state.db).await.unwrap();
         jobs::scan_library(&state,library_id).await.unwrap();
@@ -176,9 +185,9 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         let denied:Value=read("/api/v1/music/artists".into()).await.unwrap().json().await.unwrap();
         assert!(denied["items"].as_array().unwrap().is_empty());
         assert_eq!(read(format!("/api/v1/music/releases/{album_id}")).await.unwrap().status(),404);
-        assert_eq!(call(Method::PUT,format!("/api/v1/libraries/{library_id}/grants"),json!({"profile_id":listener_identity["profile_id"],"allow":true})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,format!("/api/v1/libraries/{library_id}/grants"),json!({"account_id":listener_identity["account_id"],"allow":true})).await.unwrap().status(),204);
         assert_eq!(read(format!("/api/v1/music/releases/{album_id}")).await.unwrap().status(),200);
-        assert_eq!(call(Method::PUT,format!("/api/v1/libraries/{library_id}/grants"),json!({"profile_id":listener_identity["profile_id"],"allow":false})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,format!("/api/v1/libraries/{library_id}/grants"),json!({"account_id":listener_identity["account_id"],"allow":false})).await.unwrap().status(),204);
         assert_eq!(read(format!("/api/v1/music/artists/{artist_id}")).await.unwrap().status(),404);
         assert_eq!(read(format!("/api/v1/music/releases/{album_id}/tracks")).await.unwrap().status(),404);
         tokio::fs::remove_file(music.join("third.flac")).await.unwrap();

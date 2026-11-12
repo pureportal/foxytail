@@ -1,14 +1,24 @@
 import { Text } from "./ThemedText";
 import { useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
-import type { MusicLibrary as Library } from "@foxytail/features";
+import { FlatList, ScrollView, View } from "react-native";
+import {
+  albumDuration,
+  allMusic,
+  musicRoleLabels,
+  releaseCredits,
+  trackDuration,
+  trackSeconds,
+  type MusicBrowse,
+  type MusicLibrary as Library,
+} from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
-import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
+import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { useBack, type ReturnTo } from "./useBack";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 export function MusicLibrary({
   api,
@@ -27,6 +37,7 @@ export function MusicLibrary({
 }) {
   const styles = useStyles();
   const grid = usePosterColumns("square");
+  const shelfWidth = usePosterWidth("square");
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const back =
     returnTo && state.selected?.release.id === returnTo.release
@@ -34,7 +45,12 @@ export function MusicLibrary({
       : { label: "Back to albums", action: () => model.closeRelease() };
   useBack(back.action, Boolean(state.selected));
   const [editor, setEditor] = useState<string | null>(null);
-  if (state.selected)
+  const browse = (change: Partial<MusicBrowse>) => void run(() => model.browse(change));
+  const openArtist = (id: string) => void run(() => model.openArtist(id));
+  const selected = state.selected?.release;
+  const albumCredits = selected ? releaseCredits(selected.artists) : [];
+  const pullRefresh = usePullToRefresh(run, () => model.refresh());
+  if (state.selected && selected)
     return (
       <>
         <FlatList
@@ -47,15 +63,60 @@ export function MusicLibrary({
               <Button title={back.label} action={back.action} />
               <MediaHero
                 api={api}
-                artwork={state.selected.release.artwork}
-                title={state.selected.release.title}
+                artwork={selected.artwork}
+                title={selected.title}
+                meta={[
+                  selected.edition,
+                  selected.catalog_number,
+                  `${selected.track_count} ${selected.track_count === 1 ? "track" : "tracks"}`,
+                  !state.trackCursor ? albumDuration(state.tracks) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 shape="square"
               >
-                {!!state.selected.release.edition && (
-                  <Text style={styles.text}>{state.selected.release.edition}</Text>
+                {albumCredits.length > 0 && (
+                  <View style={styles.row}>
+                    {albumCredits.map((credit) => (
+                      <Button
+                        key={credit.artist_id}
+                        title={credit.name}
+                        icon="users"
+                        disabled={state.loading}
+                        action={() => openArtist(credit.artist_id)}
+                      />
+                    ))}
+                  </View>
+                )}
+                {(selected.year || selected.label || selected.genres.length > 0) && (
+                  <View style={styles.row}>
+                    {!!selected.year && (
+                      <Button
+                        title={String(selected.year)}
+                        disabled={state.loading}
+                        action={() => browse({ ...allMusic, year: selected.year! })}
+                      />
+                    )}
+                    {!!selected.label && (
+                      <Button
+                        title={selected.label}
+                        disabled={state.loading}
+                        action={() => browse({ ...allMusic, label: selected.label! })}
+                      />
+                    )}
+                    {selected.genres.map((genre) => (
+                      <Button
+                        key={genre}
+                        title={genre}
+                        disabled={state.loading}
+                        action={() => browse({ ...allMusic, genre })}
+                      />
+                    ))}
+                  </View>
                 )}
                 <Button
                   primary
+                  preferredFocus
                   title="Play album"
                   disabled={state.loading}
                   action={() => void run(async () => play(await model.albumItems()))}
@@ -93,10 +154,13 @@ export function MusicLibrary({
               <Text style={styles.text}>
                 {track.position_label ? `${track.position_label} · ` : ""}
                 {track.item.title}
+                {trackDuration(trackSeconds(track.item))
+                  ? ` · ${trackDuration(trackSeconds(track.item))}`
+                  : ""}
               </Text>
               {track.credits.map((credit) => (
                 <Text key={`${credit.role}:${credit.position}`} style={styles.text}>
-                  {credit.role !== "artist" && `${credit.role.replaceAll("_", " ")}: `}
+                  {credit.role !== "artist" && `${musicRoleLabels[credit.role]}: `}
                   {credit.name}
                   {credit.joinphrase}
                 </Text>
@@ -109,13 +173,37 @@ export function MusicLibrary({
             </View>
           )}
           ListFooterComponent={
-            state.trackCursor ? (
-              <Button
-                title="More album tracks"
-                disabled={state.loading}
-                action={() => void run(() => model.moreTracks())}
-              />
-            ) : undefined
+            <View style={styles.form}>
+              {state.trackCursor && (
+                <Button
+                  title="More album tracks"
+                  disabled={state.loading}
+                  action={() => void run(() => model.moreTracks())}
+                />
+              )}
+              {state.related.length > 0 && albumCredits[0] && (
+                <>
+                  <Text accessibilityRole="header" style={styles.heading}>
+                    More by {albumCredits[0].name}
+                  </Text>
+                  <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
+                    {state.related.map((release) => (
+                      <MediaPoster
+                        key={release.id}
+                        api={api}
+                        artwork={release.artwork}
+                        title={release.title}
+                        meta={release.year ? String(release.year) : undefined}
+                        shape="square"
+                        width={shelfWidth}
+                        disabled={state.loading}
+                        open={() => void run(() => model.selectRelease(release.id))}
+                      />
+                    ))}
+                  </ScrollView>
+                </>
+              )}
+            </View>
           }
         />
         {editor && admin && (
@@ -131,6 +219,7 @@ export function MusicLibrary({
     );
   return (
     <FlatList
+      refreshControl={pullRefresh}
       key={`albums-${grid.columns}`}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
@@ -145,12 +234,47 @@ export function MusicLibrary({
             disabled={state.loading}
             action={() => void run(() => model.refresh())}
           />
-          {state.artist && (
-            <Button
-              title="All artists"
-              disabled={state.loading}
-              action={() => void run(() => model.selectArtist(null))}
-            />
+          {(state.artist || state.genre || state.label || state.year !== null) && (
+            <View style={styles.row}>
+              {[
+                state.artist
+                  ? { key: "artist", title: state.artist.name, clear: { artist: null } }
+                  : null,
+                state.genre ? { key: "genre", title: state.genre, clear: { genre: "" } } : null,
+                state.label ? { key: "label", title: state.label, clear: { label: "" } } : null,
+                state.year !== null
+                  ? { key: "year", title: String(state.year), clear: { year: null } }
+                  : null,
+              ]
+                .filter((filter) => filter !== null)
+                .map((filter) => (
+                  <Button
+                    key={filter.key}
+                    title={filter.title}
+                    label={`Remove ${filter.key} ${filter.title}`}
+                    icon="close"
+                    selected
+                    disabled={state.loading}
+                    action={() => browse(filter.clear)}
+                  />
+                ))}
+            </View>
+          )}
+          {state.genres.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+              {state.genres.map((genre) => {
+                const pressed = genre.name.toLowerCase() === state.genre.toLowerCase();
+                return (
+                  <Button
+                    key={genre.name}
+                    title={genre.name}
+                    selected={pressed}
+                    disabled={state.loading}
+                    action={() => browse({ genre: pressed ? "" : genre.name })}
+                  />
+                );
+              })}
+            </ScrollView>
           )}
         </View>
       }
@@ -159,7 +283,7 @@ export function MusicLibrary({
           api={api}
           artwork={release.artwork}
           title={release.title}
-          meta={release.edition ?? undefined}
+          meta={[release.edition, release.year].filter(Boolean).join(" · ") || undefined}
           shape="square"
           accessibilityLabel="Open album"
           columns={grid.columns}

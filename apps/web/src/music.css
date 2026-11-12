@@ -328,24 +328,33 @@
 }
 .album-track {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) 2rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-inline-end: 0.875rem;
+  border-radius: var(--radius);
+}
+.album-track:is(:hover, :focus-within) {
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+}
+.album-track-play {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 1.25rem;
   align-items: center;
   gap: 0.75rem;
   width: 100%;
   min-height: 3.5rem;
-  padding: 0.375rem 0.875rem;
+  padding: 0.375rem 0 0.375rem 0.875rem;
   border: 0;
-  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
   font-weight: 560;
   text-align: start;
 }
-.album-track:hover:enabled,
-.album-track:focus-visible {
-  background: color-mix(in oklab, var(--text) 6%, transparent);
+.album-track-play:hover:enabled {
+  background: transparent;
 }
-.album-track:active:enabled {
+.album-track-play:active:enabled {
   transform: none;
 }
 .album-track-number {
@@ -354,30 +363,55 @@
   text-align: end;
 }
 .album-track-title {
-  display: grid;
   min-width: 0;
-}
-.album-track-title small {
   overflow: hidden;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.album-track svg {
+.album-track-duration {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.album-track-credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  grid-column: 1 / -1;
+  margin: -0.625rem 0 0.5rem calc(0.875rem + 3.25rem);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.album-track-play svg {
   width: 1.125rem;
   height: 1.125rem;
   color: var(--muted);
   opacity: 0;
 }
-.album-track:hover svg,
-.album-track:focus-visible svg {
+.album-track:is(:hover, :focus-within) .album-track-play svg {
   opacity: 1;
   color: var(--color-accent);
 }
 @media (hover: none) {
-  .album-track svg {
+  .album-track-play svg {
     opacity: 1;
   }
+}
+.album-artists {
+  margin: -0.25rem 0 0.5rem;
+  color: color-mix(in oklab, var(--text) 85%, var(--muted));
+  font-size: 1.125rem;
+  font-weight: 550;
+}
+.music-genres {
+  margin: 0 0 1.25rem;
+}
+.music-related {
+  margin-top: 2.5rem;
+}
+.music-track-copy .link-button {
+  justify-self: start;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: start;
 }

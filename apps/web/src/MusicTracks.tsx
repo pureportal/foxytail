@@ -8,12 +8,14 @@ export function MusicTracks({
   run,
   play,
   choosePlaylist,
+  openAlbum,
 }: {
   model: Playlists;
   queue: MusicQueue;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
   choosePlaylist: () => void;
+  openAlbum: (release: string) => void;
 }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const queueState = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
@@ -40,7 +42,18 @@ export function MusicTracks({
             <div className="music-track-copy">
               <h2>{track.title}</h2>
               {typeof track.metadata.artist === "string" && <span>{track.metadata.artist}</span>}
-              {typeof track.metadata.album === "string" && <span>{track.metadata.album}</span>}
+              {typeof track.metadata.album === "string" &&
+                (track.release_id ? (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => openAlbum(track.release_id!)}
+                  >
+                    {track.metadata.album}
+                  </button>
+                ) : (
+                  <span>{track.metadata.album}</span>
+                ))}
             </div>
             <div className="actions">
               <button

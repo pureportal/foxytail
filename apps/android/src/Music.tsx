@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import { MusicLibrary as Library, MusicQueue, Playlists } from "@foxytail/features";
+import { MusicLibrary as Library, MusicQueue, Playlists, allMusic } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import { MusicLibrary } from "./MusicLibrary";
 import { MusicArtists } from "./MusicArtists";
@@ -18,6 +18,7 @@ export function Music({
   run,
   play,
   queue,
+  showQueue,
   initialRelease,
   returnTo,
 }: {
@@ -26,6 +27,7 @@ export function Music({
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items?: string[], position?: number) => Promise<void>;
   queue: MusicQueue;
+  showQueue: number;
   initialRelease?: string | null;
   returnTo?: ReturnTo;
 }) {
@@ -33,6 +35,9 @@ export function Music({
   const [view, setView] = useState<MusicView>("albums");
   const library = useMemo(() => new Library(api), [api]);
   const playlists = useMemo(() => new Playlists(api), [api]);
+  useEffect(() => {
+    if (showQueue) setView("queue");
+  }, [showQueue]);
   useEffect(() => {
     void run(async () => {
       await library.refresh();
@@ -87,7 +92,7 @@ export function Music({
           run={run}
           select={(artist) => {
             setView("albums");
-            return library.selectArtist(artist);
+            return library.browse({ ...allMusic, artist });
           }}
         />
       )}

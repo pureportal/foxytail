@@ -5,11 +5,14 @@ import type { Book, BookDetail } from "@foxytail/contracts";
 import {
   Books,
   bookByline,
+  bookEditions,
   bookFilterQuery,
   bookFormatLabel,
   defaultBookFilters,
   preferredFile,
+  preferredLanguage,
   readingPercent,
+  resumeLocator,
   volumeLabel,
 } from "../packages/features/src/books.ts";
 import { isVideoKind, releaseFormatsFor } from "../packages/features/src/release-policy.ts";
@@ -29,7 +32,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   series: null,
   volume: null,
   year: 1968,
-  language: "en",
+  languages: ["en"],
   genres: [],
   formats: ["epub"],
   protected: false,
@@ -62,11 +65,16 @@ test("filters round-trip through routes and become catalog queries", () => {
     author: "Katsuhiro Otomo",
     series: "Akira",
     genres: ["Science Fiction"],
+    year: 1988,
+    publisher: "Kodansha",
     status: "in_progress" as const,
   };
   const search = bookSearch("tetsuo", filters);
   assert.deepEqual(bookFilters(search), filters);
   const query = bookFilterQuery(filters);
+  assert.equal(query.get("year"), "1988");
+  assert.equal(query.get("publisher"), "Kodansha");
+  assert.equal(bookFilters("?year=99999").year, null);
   assert.equal(query.get("category"), "manga");
   assert.equal(query.get("series"), "Akira");
   assert.equal(query.get("sort"), "series");
@@ -82,13 +90,52 @@ test("filters round-trip through routes and become catalog queries", () => {
 
 test("the preferred file skips unavailable and download-only formats", () => {
   const detail = {
+    book: book("scan"),
     files: [
       { id: "djvu", format: "djvu", reader: "download", size: 1, pages: null, available: true },
       { id: "gone", format: "epub", reader: "reflowable", size: 1, pages: null, available: false },
       { id: "pdf", format: "pdf", reader: "pdf", size: 1, pages: 3, available: true },
     ],
   } as unknown as BookDetail;
-  assert.equal(preferredFile(detail)?.id, "pdf");
+  assert.equal(preferredFile(detail, null)?.id, "pdf");
+});
+
+test("each language edition opens its own file and resumes where the reader stopped", () => {
+  const file = (id: string, format: string, language: string | null) => ({
+    id,
+    format,
+    language,
+    reader: format === "pdf" ? "pdf" : "reflowable",
+    size: 1,
+    pages: null,
+    available: true,
+  });
+  const detail = (progress: Book["progress"]) =>
+    ({
+      book: book("hobbit", { languages: ["de", "en"], progress }),
+      files: [file("de", "epub", "de"), file("en", "epub", "en"), file("scan", "pdf", null)],
+    }) as unknown as BookDetail;
+  const fresh = detail(null);
+  assert.equal(preferredLanguage(fresh, ["fr", "de"]), "de");
+  assert.equal(preferredLanguage(fresh, ["fr"]), "de");
+  assert.equal(preferredFile(fresh, "en")?.id, "en");
+  assert.deepEqual(
+    bookEditions(fresh).map((edition) => [edition.language, edition.file.id]),
+    [
+      ["de", "de"],
+      ["en", "en"],
+    ],
+  );
+  const reading = detail({
+    file_id: "en",
+    locator: "epubcfi(/6/4)",
+    fraction: 0.4,
+    finished: false,
+    updated_at: "",
+  });
+  assert.equal(preferredLanguage(reading, ["de"]), "en");
+  assert.equal(resumeLocator(reading.book.progress, reading.files[1]!), "epubcfi(/6/4)");
+  assert.equal(resumeLocator(reading.book.progress, reading.files[0]!), null);
 });
 
 test("series view loads series and marking a book read updates every visible copy", async () => {
@@ -134,4 +181,33 @@ test("book release searches offer no video or audio filters", () => {
     releaseFormatsFor("movie").map((format) => format.id),
     ["any", "video720p", "video1080p", "video2160p"],
   );
+});
+
+test("a book lists more titles by its first author outside its own series", async () => {
+  const calls: string[] = [];
+  const model = new Books(
+    api(async (path) => {
+      calls.push(path);
+      if (path === "/api/v1/books/dune")
+        return {
+          book: book("dune", { authors: ["Frank Herbert"], series: "Dune" }),
+          volumes: [],
+          files: [],
+        };
+      return {
+        items: [
+          book("dune", { series: "Dune" }),
+          book("messiah", { series: "Dune" }),
+          book("whipping-star", { series: null }),
+        ],
+        next_cursor: null,
+      };
+    }),
+  );
+  await model.select("dune");
+  assert.deepEqual(
+    model.getSnapshot().related.map((entry) => entry.id),
+    ["whipping-star"],
+  );
+  assert.equal(calls[1], "/api/v1/books?author=Frank+Herbert&sort=year_desc&limit=13");
 });

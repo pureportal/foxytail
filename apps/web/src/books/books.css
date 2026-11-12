@@ -146,47 +146,19 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.link-button {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
-  text-underline-offset: 0.2em;
-}
-.link-button:hover:enabled {
-  background: none;
-  color: var(--color-accent);
-  text-decoration-color: currentColor;
-}
 .book-kicker .link-button {
   text-transform: none;
   letter-spacing: 0;
+}
+.book-kicker .book-category {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 .book-authors {
   margin: -0.25rem 0 1rem;
   color: color-mix(in oklab, var(--text) 85%, var(--muted));
   font-size: 1.125rem;
   font-weight: 550;
-}
-.book-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.book-genres button {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: var(--pill);
-  font-size: 0.8125rem;
 }
 .book-reading-progress {
   display: flex;

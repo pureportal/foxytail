@@ -60,6 +60,24 @@ export function ai_disconnect(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
+export function ai_history(
+  api: Api,
+  query?: operations["ai_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["ai_history"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/ai/history";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["ai_history"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function ai_overview(
   api: Api,
   options?: RequestOptions,
@@ -1740,6 +1758,24 @@ export function music_delete_playlist(
   );
 }
 
+export function music_facets(
+  api: Api,
+  query?: operations["music_facets"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["music_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music/facets";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["music_facets"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function music_metadata(
   api: Api,
   parameters: operations["music_metadata"]["parameters"]["path"],
@@ -2545,6 +2581,20 @@ export function request_search_monitor_update(
   return api.request<
     operations["request_search_monitor_update"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
+}
+
+export function request_searches(
+  api: Api,
+  parameters: operations["request_searches"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["request_searches"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/searches".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["request_searches"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function requests_create(

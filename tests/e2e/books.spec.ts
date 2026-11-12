@@ -87,7 +87,16 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await expect(page.getByRole("button", { name: "Frank Herbert", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dune Chronicles · Vol. 1" })).toBeVisible();
   await expect(page.getByText("Chilton Books")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
   await shot(page, "detail");
+  await page.getByRole("button", { name: "Chilton Books", exact: true }).click();
+  await expect(grid.getByRole("listitem")).toHaveCount(1);
+  await page
+    .getByRole("group", { name: "Active filters" })
+    .getByRole("button", { name: /Chilton Books/ })
+    .click();
+  await grid.getByRole("button", { name: "Dune by Frank Herbert" }).click();
+  await expect(page.getByRole("heading", { name: "Dune", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Read", exact: true }).click();
   const reader = page.getByRole("dialog", { name: "Dune" });
   await expect(reader).toBeVisible();
@@ -110,6 +119,12 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await shot(page, "epub-settings");
   await page.keyboard.press("Escape");
   await expect(reader.getByRole("complementary", { name: "Reading settings" })).toBeHidden();
+  const reading = await percent();
+  await reader.getByRole("combobox", { name: "Language" }).selectOption("de");
+  await expect(page).toHaveURL(/read=/);
+  await expect(reader.getByRole("combobox", { name: "Language" })).toHaveValue("de");
+  await bookText(page, "Chapter 2, paragraph 1.");
+  await expect.poll(percent).toBeGreaterThanOrEqual(reading - 5);
   const saved = page.waitForResponse(
     (response) => response.url().includes("/progress") && response.request().method() === "PUT",
   );
@@ -117,6 +132,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await expect(reader).toBeHidden();
   expect((await saved).status()).toBe(200);
   await expect(page.getByRole("button", { name: "Continue reading", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("de");
   await page.getByRole("button", { name: "Back to books", exact: true }).click();
   const shelf = page.getByRole("region", { name: "Continue reading" });
   await expect(shelf.getByRole("button", { name: /^Dune, \d+% read$/ })).toBeVisible();

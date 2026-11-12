@@ -25,6 +25,8 @@ export type BookFilters = {
   series: string;
   genres: readonly string[];
   language: string;
+  year: number | null;
+  publisher: string;
   status: WatchStatus | "";
   sort: BookSort;
   view: BookView;
@@ -37,6 +39,8 @@ export const defaultBookFilters: BookFilters = {
   series: "",
   genres: [],
   language: "",
+  year: null,
+  publisher: "",
   status: "",
   sort: "title",
   view: "titles",
@@ -101,6 +105,8 @@ export function activeBookFilterCount(filters: BookFilters) {
     filters.series,
     ...filters.genres,
     filters.language,
+    filters.year,
+    filters.publisher,
     filters.status,
   ].filter(Boolean).length;
 }
@@ -113,6 +119,8 @@ export function bookFilterQuery(filters: BookFilters) {
   if (filters.series) params.set("series", filters.series);
   if (filters.genres.length) params.set("genres", JSON.stringify(filters.genres));
   if (filters.language) params.set("language", filters.language);
+  if (filters.year !== null) params.set("year", String(filters.year));
+  if (filters.publisher) params.set("publisher", filters.publisher);
   if (filters.status) params.set("status", filters.status);
   params.set("sort", filters.series && filters.sort === "title" ? "series" : filters.sort);
   return params;
@@ -136,12 +144,58 @@ export function bookByline(book: Book) {
   return [book.authors.slice(0, 2).join(", "), series].filter(Boolean).join(" — ");
 }
 
-export function readableFiles(detail: BookDetail) {
-  return detail.files.filter((file) => file.available && file.reader !== "download");
+export function editionFiles(detail: BookDetail, language: string | null) {
+  return detail.files.filter((file) => !language || !file.language || file.language === language);
 }
 
-export function preferredFile(detail: BookDetail): BookFile | null {
-  return readableFiles(detail)[0] ?? null;
+type Readable = (file: BookFile) => boolean;
+
+const readableInBrowser: Readable = (file) => file.available && file.reader !== "download";
+
+export function readableFiles(
+  detail: BookDetail,
+  language: string | null,
+  readable: Readable = readableInBrowser,
+) {
+  return editionFiles(detail, language).filter(readable);
+}
+
+export function preferredLanguage(detail: BookDetail, wanted: readonly string[]) {
+  const { languages, progress } = detail.book;
+  const reading = detail.files.find((file) => file.id === progress?.file_id)?.language;
+  return (
+    [reading, ...wanted].find((language) => language && languages.includes(language)) ??
+    languages[0] ??
+    null
+  );
+}
+
+export function preferredFile(
+  detail: BookDetail,
+  language: string | null,
+  readable: Readable = readableInBrowser,
+): BookFile | null {
+  const files = readableFiles(detail, language, readable);
+  const reading = (file: BookFile) => file.id === detail.book.progress?.file_id;
+  const matches = (file: BookFile) => (file.language ?? null) === language;
+  return (
+    files.find((file) => reading(file) && matches(file)) ??
+    files.find(matches) ??
+    files.find(reading) ??
+    files[0] ??
+    null
+  );
+}
+
+export function bookEditions(detail: BookDetail, readable: Readable = readableInBrowser) {
+  return detail.book.languages.flatMap((language) => {
+    const file = preferredFile(detail, language, readable);
+    return file ? [{ language, file }] : [];
+  });
+}
+
+export function resumeLocator(progress: BookProgress | null | undefined, file: BookFile) {
+  return progress && !progress.finished && progress.file_id === file.id ? progress.locator : null;
 }
 
 export function bookFileUrl(book: string, file: string, download = false) {
@@ -169,11 +223,14 @@ type State = {
   seriesCursor: string | null;
   facets: BookFacets;
   selected: BookDetail | null;
+  related: Book[];
   query: string;
   filters: BookFilters;
   loading: boolean;
   busy: boolean;
 };
+
+const RELATED_LIMIT = 13;
 
 const empty = (): State => ({
   books: [],
@@ -183,6 +240,7 @@ const empty = (): State => ({
   seriesCursor: null,
   facets: { categories: [], authors: [], genres: [], languages: [], years: [] },
   selected: null,
+  related: [],
   query: "",
   filters: defaultBookFilters,
   loading: false,
@@ -217,7 +275,7 @@ export class Books {
   }
   close() {
     this.generation++;
-    this.publish({ selected: null, loading: false, busy: false });
+    this.publish({ selected: null, related: [], loading: false, busy: false });
   }
   private async read(work: (generation: number) => Promise<void>) {
     const generation = this.generation;
@@ -266,6 +324,7 @@ export class Books {
       cursor: null,
       seriesCursor: null,
       selected: null,
+      related: [],
     });
     return this.read(async (generation) => {
       if (filters.view === "series" && !filters.series) {
@@ -302,10 +361,31 @@ export class Books {
   }
   async select(id: string) {
     this.generation++;
-    if (this.state.selected?.book.id !== id) this.publish({ selected: null });
+    if (this.state.selected?.book.id !== id) this.publish({ selected: null, related: [] });
     await this.read(async (generation) => {
       const detail = await this.api.request<BookDetail>(`/api/v1/books/${encodeURIComponent(id)}`);
-      if (generation === this.generation) this.publish({ selected: detail });
+      if (generation !== this.generation) return;
+      this.publish({ selected: detail });
+      const author = detail.book.authors[0];
+      if (!author) {
+        this.publish({ related: [] });
+        return;
+      }
+      const params = new URLSearchParams({
+        author,
+        sort: "year_desc",
+        limit: String(RELATED_LIMIT),
+      });
+      const page = await this.api.request<BookPage>(`/api/v1/books?${params}`);
+      if (generation === this.generation)
+        this.publish({
+          related: page.items
+            .filter(
+              (book) =>
+                book.id !== id && !(detail.book.series && book.series === detail.book.series),
+            )
+            .slice(0, RELATED_LIMIT - 1),
+        });
     });
   }
   private progressChanged(id: string, progress: BookProgress | null) {
@@ -315,6 +395,7 @@ export class Books {
       reading: progress
         ? this.state.reading.map((book) => withProgress(book, id, progress))
         : this.state.reading.filter((book) => book.id !== id),
+      related: this.state.related.map((book) => withProgress(book, id, progress)),
       selected: selected
         ? {
             ...selected,
@@ -355,6 +436,7 @@ export class Books {
     const selected = this.state.selected;
     this.publish({
       books: this.state.books.map((book) => withArtwork(book, id, artwork)),
+      related: this.state.related.map((book) => withArtwork(book, id, artwork)),
       selected: selected ? { ...selected, book: withArtwork(selected.book, id, artwork) } : null,
     });
   }

@@ -44,12 +44,22 @@ pub struct MusicRelease {
     pub catalog_number: Option<String>,
     pub label: Option<String>,
     pub year: Option<i32>,
+    pub genres: Vec<String>,
     pub external_id: Option<Uuid>,
     pub artists: Vec<MusicCredit>,
     pub track_count: i64,
     pub disc_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<crate::artwork::models::ArtworkRef>,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct MusicGenre {
+    pub name: String,
+    pub count: i64,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct MusicFacets {
+    pub genres: Vec<MusicGenre>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct MusicDisc {

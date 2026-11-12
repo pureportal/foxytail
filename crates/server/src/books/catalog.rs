@@ -34,6 +34,8 @@ pub struct BookQuery {
     #[param(value_type = String)]
     pub genres: Vec<String>,
     pub language: Option<String>,
+    pub year: Option<i32>,
+    pub publisher: Option<String>,
     pub status: Option<filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
@@ -99,7 +101,7 @@ fn text(value: Option<&str>) -> ApiResult<()> {
 
 pub(super) fn book_value() -> String {
     format!(
-        "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'language',b.language,'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at) END,'artwork',{})",
+        "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'languages',to_jsonb(b.languages),'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at,'file_id',r.file_id) END,'artwork',{})",
         crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
     )
 }
@@ -129,8 +131,12 @@ pub async fn list(
     text(input.author.as_deref())?;
     text(input.series.as_deref())?;
     text(input.language.as_deref())?;
+    text(input.publisher.as_deref())?;
+    if input.year.is_some_and(|year| !(1..=9999).contains(&year)) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
+    }
     let filter = format!(
-        "{} AND ($4::uuid IS NULL OR b.library_id=$4) AND {} AND ($6::text IS NULL OR b.category=$6) AND ($7::text IS NULL OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($7))) AND ($8::text IS NULL OR lower(b.series)=lower($8)) AND NOT EXISTS(SELECT 1 FROM unnest($9::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM unnest(b.genres) AS genre(value) WHERE lower(genre.value)=lower(wanted.value))) AND {} AND ($11::text IS NULL OR lower(b.language)=lower($11)) AND (NOT $12 OR {AVAILABLE})",
+        "{} AND ($4::uuid IS NULL OR b.library_id=$4) AND {} AND ($6::text IS NULL OR b.category=$6) AND ($7::text IS NULL OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($7))) AND ($8::text IS NULL OR lower(b.series)=lower($8)) AND NOT EXISTS(SELECT 1 FROM unnest($9::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM unnest(b.genres) AS genre(value) WHERE lower(genre.value)=lower(wanted.value))) AND {} AND ($11::text IS NULL OR lower($11)=ANY(b.languages)) AND (NOT $12 OR {AVAILABLE}) AND ($13::integer IS NULL OR b.year=$13) AND ($14::text IS NULL OR lower(i.metadata->>'publisher')=lower($14))",
         scope(),
         search("$5"),
         filters::status_condition("$10", STARTED, FINISHED),
@@ -141,7 +147,7 @@ pub async fn list(
     let anchor: Option<(String, f64, String, Uuid)> = match input.cursor {
         Some(cursor) => Some(
             sqlx::query_as(sqlx::AssertSqlSafe(format!(
-                "SELECT {primary},{number},b.sort_title,b.item_id {FROM} WHERE {filter} AND b.item_id=$13"
+                "SELECT {primary},{number},b.sort_title,b.item_id {FROM} WHERE {filter} AND b.item_id=$15"
             )))
             .bind(identity.admin)
             .bind(identity.profile_id)
@@ -155,6 +161,8 @@ pub async fn list(
             .bind(status)
             .bind(&input.language)
             .bind(input.available)
+            .bind(input.year)
+            .bind(&input.publisher)
             .bind(cursor)
             .fetch_optional(&state.db)
             .await?
@@ -163,7 +171,7 @@ pub async fn list(
         None => None,
     };
     let sql = format!(
-        "SELECT {} {FROM} WHERE {filter} AND ($16::uuid IS NULL OR ({primary},{number},b.sort_title,b.item_id)>($13::text,$14::float8,$15::text,$16::uuid)) ORDER BY {primary},{number},b.sort_title,b.item_id LIMIT $17",
+        "SELECT {} {FROM} WHERE {filter} AND ($18::uuid IS NULL OR ({primary},{number},b.sort_title,b.item_id)>($15::text,$16::float8,$17::text,$18::uuid)) ORDER BY {primary},{number},b.sort_title,b.item_id LIMIT $19",
         book_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
@@ -179,6 +187,8 @@ pub async fn list(
         .bind(status)
         .bind(&input.language)
         .bind(input.available)
+        .bind(input.year)
+        .bind(&input.publisher)
         .bind(anchor.as_ref().map(|row| &row.0))
         .bind(anchor.as_ref().map(|row| row.1))
         .bind(anchor.as_ref().map(|row| &row.2))
@@ -256,7 +266,11 @@ pub async fn facets(
         )
     };
     let mut lists = Vec::with_capacity(3);
-    for selection in ["unnest(b.authors)", "unnest(b.genres)", "b.language"] {
+    for selection in [
+        "unnest(b.authors)",
+        "unnest(b.genres)",
+        "unnest(b.languages)",
+    ] {
         let found: Vec<String> =
             sqlx::query_scalar(sqlx::AssertSqlSafe(values(selection, "lower(value)")))
                 .bind(identity.admin)
@@ -335,6 +349,7 @@ pub async fn detail(
                 "reader": BookReader::from(super::reader(format)),
                 "size": size,
                 "pages": probe["pages"].as_i64(),
+                "language": probe["language"],
                 "available": available,
             })
         })

@@ -15,7 +15,17 @@ export { Collections, collectionTargetKey, collectionChoiceLabel } from "./colle
 export { MusicQueue } from "./music-queue.ts";
 export { SleepTimer, sleepMinutes, sleepTime } from "./sleep-timer.ts";
 export { VideoQueue, type VideoQueuePlayer, type VideoQueueStart } from "./video-queue.ts";
-export { MusicLibrary } from "./music-library.ts";
+export {
+  MusicLibrary,
+  albumDuration,
+  allMusic,
+  creditNames,
+  musicRoleLabels,
+  releaseCredits,
+  trackDuration,
+  trackSeconds,
+  type MusicBrowse,
+} from "./music-library.ts";
 export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes } from "./movies.ts";
 export { TelevisionLibrary, seriesOverview } from "./television-library.ts";
 export * from "./assistant.ts";
@@ -32,6 +42,7 @@ export {
   formatBytes,
   qualityTierLabels,
   releaseFacts,
+  requestAssistantNote,
   requestProgress,
   requestStages,
   scoreLabel,
@@ -66,7 +77,7 @@ export {
 export { message } from "./api-errors.ts";
 export {
   acceptedResolutions,
-  audioLanguages,
+  mediaLanguages,
   blankCondition,
   blankRule,
   namingProblemText,

@@ -226,6 +226,7 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
 
 export function bookFilters(search: string): BookFilters {
   const params = new URLSearchParams(search);
+  const year = Number(params.get("year"));
   return {
     category: choice<BookCategory | "">(
       params.get("category"),
@@ -237,6 +238,8 @@ export function bookFilters(search: string): BookFilters {
     series: text(params, "series"),
     genres: filterValues(params.getAll("genre")),
     language: text(params, "language"),
+    year: Number.isInteger(year) && year >= 1 && year <= 9999 ? year : null,
+    publisher: text(params, "publisher"),
     status: status(params),
     sort: choice<BookSort>(params.get("sort"), bookSortLabels, defaultBookFilters.sort),
     view: params.get("view") === "series" ? "series" : "titles",
@@ -252,6 +255,8 @@ export function bookSearch(query: string, filters: BookFilters) {
     series: filters.series,
     genre: filters.genres,
     language: filters.language,
+    year: filters.year,
+    publisher: filters.publisher,
     status: filters.status,
     sort: filters.sort === defaultBookFilters.sort ? null : filters.sort,
     view: filters.view === "series" ? "series" : null,

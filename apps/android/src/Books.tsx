@@ -6,18 +6,27 @@ import {
   Books as Model,
   bookByline,
   bookCategoryLabels,
+  bookEditions,
   bookFormatLabel,
   defaultBookFilters,
   languageName,
+  languageTag,
+  preferredFile,
+  preferredLanguage,
+  readableFiles,
   readingPercent,
   volumeLabel,
+  type BookFilters,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { Button, Input, useStyles } from "./controls";
-import { MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
+import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
 import { useBack, type ReturnTo } from "./useBack";
+import { usePullToRefresh } from "./usePullToRefresh";
+
+const deviceLanguages = [languageTag(Intl.DateTimeFormat().resolvedOptions().locale)];
 
 function meta(book: Book) {
   const percent = readingPercent(book.progress);
@@ -43,13 +52,22 @@ export function Books({
   const styles = useStyles();
   const { theme } = useTheme();
   const grid = usePosterColumns();
+  const shelfWidth = usePosterWidth();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [category, setCategory] = useState<BookCategory | "">("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [reading, setReading] = useState<string | null>(null);
+  const [chosenLanguage, setChosenLanguage] = useState<string | null>(null);
+  const [browsing, setBrowsing] = useState<Partial<BookFilters>>({});
   const disabled = state.loading || state.busy;
+  const browse = (change: Partial<BookFilters>) => {
+    setBrowsing(change);
+    setQuery("");
+    setSearch("");
+    model.close();
+  };
   useEffect(() => () => model.clear(), [model]);
   useEffect(() => {
     if (initialBook) void run(() => model.select(initialBook));
@@ -61,28 +79,47 @@ export function Books({
   useEffect(() => {
     void run(async () => {
       await Promise.all([
-        model.refresh(search, { ...defaultBookFilters, category }),
+        model.refresh(search, { ...defaultBookFilters, category, ...browsing }),
         model.loadFacets(category, ""),
         model.loadReading(category),
       ]);
     });
-  }, [model, run, category, search]);
+  }, [model, run, category, search, browsing]);
   const selected = state.selected;
   const file = selected?.files.find((entry) => entry.id === reading) ?? null;
-  const readable = selected?.files.filter(androidReadable) ?? [];
+  const language = !selected
+    ? null
+    : chosenLanguage && selected.book.languages.includes(chosenLanguage)
+      ? chosenLanguage
+      : preferredLanguage(selected, deviceLanguages);
+  const readable = selected ? readableFiles(selected, language, androidReadable) : [];
+  const primary = selected ? preferredFile(selected, language, androidReadable) : null;
   const back =
     returnTo && selected?.book.id === initialBook
       ? returnTo
       : { label: "Back to books", action: () => model.close() };
   useBack(back.action, Boolean(selected));
+  const pullRefresh = usePullToRefresh(run, () =>
+    Promise.all([
+      model.refresh(search, { ...defaultBookFilters, category, ...browsing }),
+      model.loadFacets(category, ""),
+      model.loadReading(category),
+    ]),
+  );
   if (selected && file)
     return (
       <BookReader
+        key={file.id}
         api={api}
         book={selected.book}
         file={file}
+        editions={bookEditions(selected, androidReadable)}
         rightToLeft={selected.right_to_left}
         onProgress={(progress) => model.updateProgress(selected.book.id, progress)}
+        onEdition={(edition) => {
+          setChosenLanguage(selected.files.find((entry) => entry.id === edition)?.language ?? null);
+          setReading(edition);
+        }}
         onClose={() => setReading(null)}
       />
     );
@@ -92,7 +129,7 @@ export function Books({
     const facts = [
       book.year ? String(book.year) : null,
       selected.pages ? `${selected.pages} pages` : null,
-      book.language ? languageName(book.language) || book.language : null,
+      book.languages.length === 1 ? languageName(book.languages[0]) || book.languages[0] : null,
     ].filter(Boolean);
     return (
       <FlatList
@@ -111,21 +148,59 @@ export function Books({
               title={book.title}
               overview={selected.overview ?? undefined}
             >
-              {book.authors.length > 0 && (
-                <Text style={[styles.text, { fontWeight: "600" }]}>{book.authors.join(", ")}</Text>
+              {(book.authors.length > 0 || book.series) && (
+                <View style={styles.row}>
+                  {book.authors.map((author) => (
+                    <Button
+                      key={author}
+                      title={author}
+                      icon="users"
+                      disabled={disabled}
+                      action={() => browse({ author })}
+                    />
+                  ))}
+                  {book.series && (
+                    <Button
+                      title={[book.series, volumeLabel(book.volume)].filter(Boolean).join(" · ")}
+                      icon="book"
+                      disabled={disabled}
+                      action={() => browse({ series: book.series!, sort: "series" })}
+                    />
+                  )}
+                </View>
               )}
-              {book.series && (
-                <Text style={{ color: theme.colors.muted }}>
-                  {[book.series, volumeLabel(book.volume)].filter(Boolean).join(" · ")}
-                </Text>
+              {book.genres.length > 0 && (
+                <View style={styles.row}>
+                  {book.genres.slice(0, 12).map((genre) => (
+                    <Button
+                      key={genre}
+                      title={genre}
+                      disabled={disabled}
+                      action={() => browse({ genres: [genre] })}
+                    />
+                  ))}
+                </View>
               )}
               {facts.length > 0 && (
                 <Text style={{ color: theme.colors.muted }}>{facts.join(" · ")}</Text>
               )}
+              {book.languages.length > 1 && (
+                <View style={styles.row}>
+                  {book.languages.map((code) => (
+                    <Button
+                      key={code}
+                      title={languageName(code) || code}
+                      selected={code === language}
+                      action={() => setChosenLanguage(code)}
+                    />
+                  ))}
+                </View>
+              )}
               <View style={styles.row}>
-                {readable[0] && (
+                {primary && (
                   <Button
                     primary
+                    preferredFocus
                     title={
                       percent === null || percent === 0
                         ? "Read"
@@ -134,17 +209,19 @@ export function Books({
                           : `Continue · ${percent}%`
                     }
                     disabled={disabled}
-                    action={() => setReading(readable[0]!.id)}
+                    action={() => setReading(primary.id)}
                   />
                 )}
-                {readable.slice(1).map((entry) => (
-                  <Button
-                    key={entry.id}
-                    title={`Read ${bookFormatLabel(entry.format)}`}
-                    disabled={disabled}
-                    action={() => setReading(entry.id)}
-                  />
-                ))}
+                {readable
+                  .filter((entry) => entry.id !== primary?.id)
+                  .map((entry) => (
+                    <Button
+                      key={entry.id}
+                      title={`Read ${bookFormatLabel(entry.format)}`}
+                      disabled={disabled}
+                      action={() => setReading(entry.id)}
+                    />
+                  ))}
                 <Button
                   title={percent === 100 ? "Mark as unread" : "Mark as finished"}
                   disabled={disabled}
@@ -159,6 +236,27 @@ export function Books({
                 </Text>
               )}
             </MediaHero>
+            {state.related.length > 0 && book.authors[0] && (
+              <>
+                <Text accessibilityRole="header" style={styles.heading}>
+                  More by {book.authors[0]}
+                </Text>
+                <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
+                  {state.related.map((other) => (
+                    <MediaPoster
+                      key={other.id}
+                      api={api}
+                      artwork={other.artwork}
+                      title={other.title}
+                      meta={meta(other)}
+                      width={shelfWidth}
+                      disabled={disabled}
+                      open={() => void run(() => model.select(other.id))}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
             {selected.volumes.length > 1 && <Text style={styles.heading}>{book.series}</Text>}
           </>
         }
@@ -179,6 +277,7 @@ export function Books({
   const categories = state.facets.categories;
   return (
     <FlatList
+      refreshControl={pullRefresh}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
@@ -194,16 +293,50 @@ export function Books({
           <Text style={styles.heading}>Books</Text>
           {categories.length > 1 && (
             <ScrollView horizontal contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              <Button title="All" selected={!category} action={() => setCategory("")} />
+              <Button
+                title="All"
+                selected={!category}
+                action={() => {
+                  setBrowsing({});
+                  setCategory("");
+                }}
+              />
               {categories.map((entry) => (
                 <Button
                   key={entry.category}
                   title={bookCategoryLabels[entry.category]}
                   selected={category === entry.category}
-                  action={() => setCategory(entry.category)}
+                  action={() => {
+                    setBrowsing({});
+                    setCategory(entry.category);
+                  }}
                 />
               ))}
             </ScrollView>
+          )}
+          {Object.keys(browsing).length > 0 && (
+            <View style={styles.row}>
+              {[
+                browsing.author,
+                browsing.series,
+                ...(browsing.genres ?? []),
+                browsing.publisher,
+                browsing.year ? String(browsing.year) : null,
+                browsing.language ? languageName(browsing.language) || browsing.language : null,
+              ]
+                .filter((value): value is string => Boolean(value))
+                .map((value) => (
+                  <Button
+                    key={value}
+                    title={value}
+                    label={`Remove ${value}`}
+                    icon="close"
+                    selected
+                    disabled={disabled}
+                    action={() => setBrowsing({})}
+                  />
+                ))}
+            </View>
           )}
           <Input
             accessibilityLabel="Search books"

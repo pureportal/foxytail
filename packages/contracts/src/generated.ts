@@ -191,6 +191,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ai/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["ai_history"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/app-updates/android/{variant}": {
     parameters: {
       query?: never;
@@ -1791,6 +1807,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/music/facets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["music_facets"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/music/metadata/{kind}/{id}": {
     parameters: {
       query?: never;
@@ -2559,6 +2591,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/requests/{id}/searches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["request_searches"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/server/capabilities": {
     parameters: {
       query?: never;
@@ -3187,7 +3235,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    Access: "api_key" | "sign_in";
+    Access: "api_key" | "sign_in" | "redirect";
     Account: {
       admin: boolean;
       adult: boolean;
@@ -3226,7 +3274,6 @@ export interface components {
       connection: string;
       model?: string | null;
     };
-    ActivityOutcome: "imported" | "rejected" | "review";
     AndroidUpdate: {
       download_path: string;
       sha256: string;
@@ -3292,10 +3339,22 @@ export interface components {
           reference: components["schemas"]["Reference"];
         };
     Assistance: {
-      answer?: string | null;
+      answer?: components["schemas"]["AssistanceAnswer"] | null;
       error?: string | null;
       id: string;
       state: components["schemas"]["AssistanceState"];
+    };
+    AssistanceAnswer: {
+      alternatives?: string[];
+      context?: string | null;
+      kind?: components["schemas"]["SelectionKind"] | null;
+      meaning?: string | null;
+      note?: string | null;
+      source_language?: string | null;
+      sources?: components["schemas"]["WebSource"][];
+      term?: string | null;
+      text?: string | null;
+      translation?: string | null;
     };
     AssistanceRequest: {
       context?: string | null;
@@ -3308,14 +3367,6 @@ export interface components {
     };
     AssistanceState: "queued" | "running" | "done" | "failed";
     AssistanceTask: "explain" | "translate" | "recap" | "chapter" | "question";
-    AssistantActivity: {
-      created_at: string;
-      id: string;
-      outcome: components["schemas"]["ActivityOutcome"];
-      provider: components["schemas"]["Provider"];
-      reason: string;
-      title: string;
-    };
     AssistantConnection: {
       error?: string | null;
       id: string;
@@ -3327,13 +3378,41 @@ export interface components {
       sign_in?: components["schemas"]["SignInStep"] | null;
       state: components["schemas"]["ConnectionState"];
     };
+    AssistantHistory: {
+      next?: string | null;
+      runs: components["schemas"]["AssistantRun"][];
+    };
     AssistantOverview: {
       active?: string | null;
-      activity: components["schemas"]["AssistantActivity"][];
       autopilot: boolean;
       connections: components["schemas"]["AssistantConnection"][];
       providers: components["schemas"]["ProviderOption"][];
     };
+    AssistantRun: {
+      attempts: components["schemas"]["RunAttempt"][];
+      created_at: string;
+      finished_at?: string | null;
+      id: string;
+      model?: string | null;
+      provider?: components["schemas"]["Provider"] | null;
+      request_id?: string | null;
+      result?: components["schemas"]["RunResult"] | null;
+      sources: components["schemas"]["WebSource"][];
+      state: components["schemas"]["RunState"];
+      summary?: string | null;
+      task: components["schemas"]["AssistantTask"];
+      title: string;
+    };
+    AssistantTask:
+      | "import_identity"
+      | "release_names"
+      | "book_explain"
+      | "book_translate"
+      | "book_recap"
+      | "book_chapter"
+      | "book_question"
+      | "connection_test";
+    AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
     AutopilotSetting: {
       enabled: boolean;
     };
@@ -3399,7 +3478,7 @@ export interface components {
       formats: string[];
       genres: string[];
       id: string;
-      language?: string | null;
+      languages: string[];
       library_id: string;
       progress?: components["schemas"]["BookProgress"] | null;
       protected: boolean;
@@ -3434,6 +3513,7 @@ export interface components {
       available: boolean;
       format: string;
       id: string;
+      language?: string | null;
       pages?: number | null;
       reader: components["schemas"]["BookReader"];
       size: number;
@@ -3443,12 +3523,14 @@ export interface components {
       next_cursor?: string | null;
     };
     BookProgress: {
+      file_id?: string | null;
       finished: boolean;
       fraction: number;
       locator: string;
       updated_at: string;
     };
     BookProgressInput: {
+      file_id?: string | null;
       finished: boolean;
       fraction: number;
       locator: string;
@@ -3764,6 +3846,7 @@ export interface components {
         };
     DiscoverDetails: {
       genres: string[];
+      languages: string[];
       overview?: string | null;
       pages?: number | null;
       runtime?: number | null;
@@ -3788,6 +3871,7 @@ export interface components {
       id: string;
       in_library?: boolean;
       kind: string;
+      library_languages?: string[];
       original_language?: string | null;
       original_title?: string | null;
       overview?: string | null;
@@ -3807,6 +3891,7 @@ export interface components {
     };
     DiscoverRequest: {
       id: string;
+      languages?: string[];
       status: string;
     };
     DiscoverSeason: {
@@ -3932,6 +4017,13 @@ export interface components {
     FolderInput: {
       kind: string;
       path: string;
+    };
+    FoundRelease: {
+      reasons: string[];
+      score: number;
+      size?: number | null;
+      title: string;
+      usable: boolean;
     };
     GrantInput: {
       account_id: string;
@@ -4174,6 +4266,7 @@ export interface components {
     };
     MediaRequest: {
       activity?: components["schemas"]["RequestActivity"] | null;
+      assistant?: components["schemas"]["RequestAssistant"] | null;
       automatic_acquisition: boolean;
       created_at: string;
       download?: components["schemas"]["RequestDownload"] | null;
@@ -4181,6 +4274,8 @@ export interface components {
       external_id?: string | null;
       id: string;
       kind: string;
+      languages?: string[];
+      library_languages?: string[];
       poster?: string | null;
       protected: boolean;
       provider?: string | null;
@@ -4435,6 +4530,13 @@ export interface components {
     MusicEntityRestore: {
       revision: number;
     };
+    MusicFacets: {
+      genres: components["schemas"]["MusicGenre"][];
+    };
+    MusicGenre: {
+      count: number;
+      name: string;
+    };
     MusicQueue: {
       items: string[];
       position: number;
@@ -4450,6 +4552,7 @@ export interface components {
       disc_count: number;
       edition?: string | null;
       external_id?: string | null;
+      genres: string[];
       group_id: string;
       id: string;
       label?: string | null;
@@ -4912,7 +5015,7 @@ export interface components {
       revision: number;
       sequence: number;
     };
-    Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot";
+    Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot" | "openrouter";
     ProviderOperation: {
       error_code?: string | null;
       expires_at: string;
@@ -4928,10 +5031,12 @@ export interface components {
       key_page?: string | null;
       provider: components["schemas"]["Provider"];
       vendor: string;
+      web_search: boolean;
     };
     ProviderRequestInput: {
       integration_id: string;
       kind: string;
+      languages?: string[];
       protected?: boolean;
       reference: components["schemas"]["Reference"];
       scope?: components["schemas"]["RequestScope"];
@@ -4951,6 +5056,10 @@ export interface components {
       repeat_mode: string;
       revision: number;
       shuffle: boolean;
+    };
+    ReasonCount: {
+      count: number;
+      reason: string;
     };
     Reference: {
       entity: string;
@@ -5112,6 +5221,12 @@ export interface components {
       searching: boolean;
       target_library?: string | null;
     };
+    RequestAssistant: {
+      created_at: string;
+      result?: components["schemas"]["RunResult"] | null;
+      summary: string;
+      task: components["schemas"]["AssistantTask"];
+    };
     RequestCreated: {
       id: string;
       status: string;
@@ -5142,6 +5257,7 @@ export interface components {
     RequestInput: {
       episode_numbers?: number[];
       kind: string;
+      languages?: string[];
       protected?: boolean;
       scope?: components["schemas"]["RequestScope"];
       title: string;
@@ -5191,6 +5307,17 @@ export interface components {
           episode: number;
           type: "absolute_episode";
         };
+    RequestSearch: {
+      chosen?: string | null;
+      created_at: string;
+      found: number;
+      id: string;
+      indexer: string;
+      queries: string[];
+      reasons: components["schemas"]["ReasonCount"][];
+      releases: components["schemas"]["FoundRelease"][];
+      usable: number;
+    };
     RequestSearchSummary: {
       found: number;
       reason?: string | null;
@@ -5257,7 +5384,22 @@ export interface components {
       | "at_least"
       | "at_most"
       | "matches";
+    RunAttempt: {
+      duration_ms: number;
+      model?: string | null;
+      provider: components["schemas"]["Provider"];
+      status: components["schemas"]["AttemptStatus"];
+    };
     RunOutcome: "balanced" | "window_ended" | "limit_reached" | "stopped" | "failed";
+    RunResult:
+      | "imported"
+      | "rejected"
+      | "review"
+      | "names_found"
+      | "nothing_found"
+      | "answered"
+      | "passed";
+    RunState: "running" | "answered" | "failed" | "waiting";
     ScanSchedule: {
       interval_seconds?: number | null;
       next_scan_at?: string | null;
@@ -5337,6 +5479,7 @@ export interface components {
       folder_id?: string | null;
       library_id: string;
     };
+    SelectionKind: "word" | "phrase" | "sentence" | "name" | "reference";
     SeriesSort:
       | "title"
       | "added"
@@ -5382,10 +5525,13 @@ export interface components {
     SignInCode: {
       code: string;
     };
+    SignInPhase: "preparing" | "installing" | "waiting" | "testing";
     SignInStep: {
       code?: string | null;
       code_rejected?: boolean;
-      url: string;
+      phase: components["schemas"]["SignInPhase"];
+      progress?: number | null;
+      url?: string | null;
     };
     SkippedFile: {
       path: string;
@@ -5701,6 +5847,10 @@ export interface components {
     WatchlistPage: {
       items: components["schemas"]["WatchlistEntry"][];
       next_cursor?: string | null;
+    };
+    WebSource: {
+      title: string;
+      url: string;
     };
     WindowsUpdate: {
       signature: string;
@@ -6137,6 +6287,38 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  ai_history: {
+    parameters: {
+      query?: {
+        before?: string;
+        task?: components["schemas"]["AssistantTask"];
+        request?: string;
+        failed?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantHistory"];
+        };
       };
       default: {
         headers: {
@@ -6875,6 +7057,8 @@ export interface operations {
         series?: string;
         genres?: string;
         language?: string;
+        year?: number;
+        publisher?: string;
         status?: components["schemas"]["WatchStatus"];
         available?: boolean;
         sort?: components["schemas"]["BookSort"];
@@ -9966,6 +10150,35 @@ export interface operations {
       };
     };
   };
+  music_facets: {
+    parameters: {
+      query?: {
+        library_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MusicFacets"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   music_metadata: {
     parameters: {
       query?: never;
@@ -10344,6 +10557,9 @@ export interface operations {
         library_id?: string;
         artist_id?: string;
         group_id?: string;
+        genre?: string;
+        label?: string;
+        year?: number;
         cursor?: string;
         limit?: number;
       };
@@ -12149,6 +12365,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SearchMonitor"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  request_searches: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RequestSearch"][];
         };
       };
       default: {

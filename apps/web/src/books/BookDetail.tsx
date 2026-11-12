@@ -1,13 +1,15 @@
-import { useState, type RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { BookDetail as Detail, BookFile } from "@foxytail/contracts";
+import type { Book, BookDetail as Detail, BookFile } from "@foxytail/contracts";
 import {
   bookCategoryLabels,
   bookFileUrl,
   bookFormatLabel,
   formatBytes,
   languageName,
+  languageTag,
   preferredFile,
+  preferredLanguage,
   readableFiles,
   readingPercent,
   volumeLabel,
@@ -27,6 +29,7 @@ function extension(format: string) {
 export function BookDetail({
   api,
   detail,
+  related,
   busy,
   heading,
   onBack,
@@ -37,6 +40,7 @@ export function BookDetail({
 }: {
   api: Api;
   detail: Detail;
+  related: readonly Book[];
   busy: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
   onBack: () => void;
@@ -46,10 +50,17 @@ export function BookDetail({
   onFinished: (finished: boolean) => void;
 }) {
   const { book } = detail;
-  const readable = readableFiles(detail);
+  const wanted = useMemo(() => navigator.languages.map(languageTag), []);
+  const [chosenLanguage, setChosenLanguage] = useState<string | null>(null);
+  const language =
+    chosenLanguage && book.languages.includes(chosenLanguage)
+      ? chosenLanguage
+      : preferredLanguage(detail, wanted);
+  const readable = readableFiles(detail, language);
   const [chosen, setChosen] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
-  const file = readable.find((entry) => entry.id === chosen) ?? preferredFile(detail);
+  const file = readable.find((entry) => entry.id === chosen) ?? preferredFile(detail, language);
+  const multilingual = book.languages.length > 1;
   const percent = readingPercent(book.progress);
   const available = detail.files.filter((entry) => entry.available);
   const download = async (entry: BookFile) => {
@@ -59,7 +70,8 @@ export function BookDetail({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${book.title.replace(/[\\/:*?"<>|]/g, "_")}.${extension(entry.format)}`;
+      const edition = multilingual && entry.language ? ` [${entry.language}]` : "";
+      link.download = `${book.title.replace(/[\\/:*?"<>|]/g, "_")}${edition}.${extension(entry.format)}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
@@ -68,11 +80,15 @@ export function BookDetail({
       setDownloading(null);
     }
   };
-  const facts = [
-    book.year ? String(book.year) : null,
-    detail.pages ? `${detail.pages} pages` : null,
-    book.language ? languageName(book.language) || book.language : null,
-  ].filter(Boolean);
+  const facts: { label: string; browse?: Partial<BookFilters> }[] = [
+    ...(book.year ? [{ label: String(book.year), browse: { year: book.year } }] : []),
+    ...(detail.pages ? [{ label: `${detail.pages} pages` }] : []),
+    ...book.languages.map((language) => ({
+      label: languageName(language) || language,
+      browse: { language },
+    })),
+  ];
+  const author = book.authors[0];
   return (
     <>
       <div className="detail-navigation">
@@ -87,7 +103,13 @@ export function BookDetail({
         fallback={<BookCover title={book.title} authors={book.authors} />}
       >
         <p className="book-kicker">
-          <span>{bookCategoryLabels[book.category]}</span>
+          <button
+            type="button"
+            className="link-button book-category"
+            onClick={() => onBrowse({ category: book.category })}
+          >
+            {bookCategoryLabels[book.category]}
+          </button>
           {book.series && (
             <button
               type="button"
@@ -115,15 +137,26 @@ export function BookDetail({
         )}
         {facts.length > 0 && (
           <div className="media-facts">
-            {facts.map((fact) => (
-              <span key={fact}>{fact}</span>
-            ))}
+            {facts.map((fact) =>
+              fact.browse ? (
+                <button
+                  key={fact.label}
+                  type="button"
+                  className="link-button"
+                  onClick={() => onBrowse(fact.browse!)}
+                >
+                  {fact.label}
+                </button>
+              ) : (
+                <span key={fact.label}>{fact.label}</span>
+              ),
+            )}
           </div>
         )}
         {detail.overview && <p className="media-overview">{detail.overview}</p>}
         {book.genres.length > 0 && (
-          <ul className="book-genres" aria-label="Genres">
-            {book.genres.slice(0, 8).map((genre) => (
+          <ul className="tag-list" aria-label="Genres">
+            {book.genres.slice(0, 12).map((genre) => (
               <li key={genre}>
                 <button type="button" onClick={() => onBrowse({ genres: [genre] })}>
                   {genre}
@@ -155,6 +188,24 @@ export function BookDetail({
                   ? "Read again"
                   : "Continue reading"}
             </button>
+          )}
+          {multilingual && language && (
+            <label className="book-format-choice">
+              <span className="sr-only">Language</span>
+              <select
+                value={language}
+                onChange={(event) => {
+                  setChosenLanguage(event.target.value);
+                  setChosen(null);
+                }}
+              >
+                {book.languages.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {languageName(entry) || entry}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {readable.length > 1 && file && (
             <label className="book-format-choice">
@@ -204,6 +255,27 @@ export function BookDetail({
           </ul>
         </section>
       )}
+      {author && related.length > 0 && (
+        <section className="title-section" aria-labelledby="book-related">
+          <div className="section-heading">
+            <h2 id="book-related">More by {author}</h2>
+            <button type="button" className="link-button" onClick={() => onBrowse({ author })}>
+              See all
+            </button>
+          </div>
+          <ul className="media-grid book-volumes" aria-label={`More by ${author}`}>
+            {related.map((other) => (
+              <BookCard
+                key={other.id}
+                api={api}
+                book={other}
+                disabled={busy}
+                onOpen={() => onOpen(other.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="title-section" aria-labelledby="book-files">
         <h2 id="book-files">{detail.files.length > 1 ? "Formats" : "File"}</h2>
         <ul className="book-files">
@@ -212,6 +284,7 @@ export function BookDetail({
               <span className="book-file-format">{bookFormatLabel(entry.format)}</span>
               <span className="book-file-meta">
                 {[
+                  multilingual && entry.language ? languageName(entry.language) : null,
                   formatBytes(entry.size),
                   entry.pages ? `${entry.pages} pages` : null,
                   entry.reader === "download" ? "Download only" : null,
@@ -239,7 +312,15 @@ export function BookDetail({
             {detail.publisher && (
               <div>
                 <dt>Publisher</dt>
-                <dd>{detail.publisher}</dd>
+                <dd>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => onBrowse({ publisher: detail.publisher! })}
+                  >
+                    {detail.publisher}
+                  </button>
+                </dd>
               </div>
             )}
             {detail.isbn && (

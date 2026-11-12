@@ -5,6 +5,7 @@ import {
   Books as Model,
   activeBookFilterCount,
   bookCategoryLabels,
+  bookEditions,
   bookSortLabels,
   defaultBookFilters,
   languageName,
@@ -165,6 +166,11 @@ export function Books({
       detail: route.detail,
       search: `${route.search ? `${route.search}&` : "?"}read=${encodeURIComponent(file)}`,
     });
+  const switchReader = (file: string) => {
+    const params = new URLSearchParams(route.search);
+    params.set("read", file);
+    onRoute({ detail: route.detail, search: `?${params}` }, true);
+  };
   const closeReader = () => {
     const params = new URLSearchParams(route.search);
     params.delete("read");
@@ -183,6 +189,7 @@ export function Books({
           <BookDetail
             api={api}
             detail={state.selected}
+            related={state.related}
             busy={disabled}
             heading={focus.heading}
             onBack={onBack}
@@ -202,11 +209,14 @@ export function Books({
               }
             >
               <Reader
+                key={file.id}
                 api={api}
                 book={state.selected.book}
                 file={file}
+                editions={bookEditions(state.selected)}
                 rightToLeft={state.selected.right_to_left}
                 onProgress={(progress) => model.updateProgress(state.selected!.book.id, progress)}
+                onEdition={switchReader}
                 onClose={closeReader}
               />
             </Suspense>
@@ -298,8 +308,8 @@ export function Books({
                 </button>
               </div>
             }
-            selections={
-              filters.series
+            selections={[
+              ...(filters.series
                 ? [
                     {
                       kind: "series",
@@ -308,8 +318,28 @@ export function Books({
                       onRemove: () => applyFilters({ series: "" }),
                     },
                   ]
-                : []
-            }
+                : []),
+              ...(filters.publisher
+                ? [
+                    {
+                      kind: "publisher",
+                      value: filters.publisher,
+                      icon: "library" as const,
+                      onRemove: () => applyFilters({ publisher: "" }),
+                    },
+                  ]
+                : []),
+              ...(filters.year !== null
+                ? [
+                    {
+                      kind: "year",
+                      value: String(filters.year),
+                      icon: "calendar" as const,
+                      onRemove: () => applyFilters({ year: null }),
+                    },
+                  ]
+                : []),
+            ]}
             onClear={() =>
               applyFilters({
                 ...defaultBookFilters,

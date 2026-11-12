@@ -192,6 +192,28 @@ pub fn year(value: &Value) -> Result<Option<i32>> {
     Ok(None)
 }
 
+pub fn genres(value: &Value) -> Vec<String> {
+    let mut genres: Vec<String> = Vec::new();
+    for genre in value["genre"]
+        .as_str()
+        .into_iter()
+        .flat_map(|text| text.split([';', '/', ',', '|']))
+        .map(str::trim)
+    {
+        let numeric = genre
+            .chars()
+            .all(|character| character.is_ascii_digit() || matches!(character, '(' | ')'));
+        if numeric || genre.len() > 60 || genre.chars().any(char::is_control) {
+            continue;
+        }
+        if !genres.iter().any(|known| known.eq_ignore_ascii_case(genre)) {
+            genres.push(genre.to_owned());
+        }
+    }
+    genres.truncate(10);
+    genres
+}
+
 pub fn validate(value: &Value) -> Result<()> {
     credits(value)?;
     position(value, "track")?;
@@ -254,6 +276,14 @@ mod tests {
                 [0]
             .identity_review
         );
+    }
+    #[test]
+    fn genre_tags_split_into_distinct_names() {
+        assert_eq!(
+            genres(&json!({"genre":"Rock; Alternative / rock,Indie|(17)"})),
+            ["Rock", "Alternative", "Indie"]
+        );
+        assert!(genres(&json!({})).is_empty());
     }
     #[test]
     fn track_positions_keep_missing_values_and_sort_vinyl_labels_naturally() {

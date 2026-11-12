@@ -109,7 +109,7 @@ pub async fn sync(tx: &mut Transaction<'_, Postgres>, item: Uuid) -> Result<()> 
                     )
                 )
             });
-        let fields = json!({"title":album,"edition":edition,"catalog_number":catalog,"label":label,"year":year});
+        let fields = json!({"title":album,"edition":edition,"catalog_number":catalog,"label":label,"year":year,"genres":metadata::genres(&source.metadata)});
         let release:Uuid=sqlx::query_scalar("INSERT INTO music_releases(id,library_id,group_id,identity_key,source_fields,external_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(library_id,identity_key) DO UPDATE SET group_id=$3 RETURNING id")
             .bind(Uuid::new_v4()).bind(source.library_id).bind(group).bind(release_key).bind(&fields).bind(release_external).fetch_one(&mut **tx).await?;
         let disc_number = metadata::position(&source.metadata, "disc")?.0;

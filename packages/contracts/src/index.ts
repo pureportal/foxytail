@@ -86,6 +86,7 @@ export type MusicEntityHistory = components["schemas"]["MusicEntityHistory"];
 export type MusicEntityHistoryPage = components["schemas"]["MusicEntityHistoryPage"];
 export type MusicCredit = components["schemas"]["MusicCredit"];
 export type MusicRelease = components["schemas"]["MusicRelease"];
+export type MusicFacets = components["schemas"]["MusicFacets"];
 export type MusicReleaseDetail = components["schemas"]["MusicReleaseDetail"];
 export type MusicTrack = components["schemas"]["MusicTrack"];
 export type MusicArtistPage = components["schemas"]["MusicArtistPage"];

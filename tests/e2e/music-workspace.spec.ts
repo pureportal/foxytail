@@ -59,9 +59,33 @@ test("music views preserve album selections with keyboard navigation on mobile",
     await expect(library.getByRole("heading", { name: "Test Album", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "test-results/music-workspace-desktop.png", fullPage: true });
+    await expect(library.getByText("2 tracks", { exact: true })).toBeVisible();
+    await library
+      .getByRole("list", { name: "Genres" })
+      .getByRole("button", { name: "Electronic", exact: true })
+      .click();
+    await expect(
+      library
+        .getByRole("list", { name: "Genres" })
+        .getByRole("button", { name: "Electronic", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await library.getByRole("button", { name: "Open Test Album", exact: true }).click();
+    await library.getByRole("button", { name: "2024", exact: true }).click();
+    await expect(library.getByRole("button", { name: "Remove year 2024" })).toBeVisible();
+    await library.getByRole("button", { name: "Open Test Album", exact: true }).click();
+    await library
+      .locator(".album-artists")
+      .getByRole("button", { name: "Test Artist", exact: true })
+      .click();
+    await expect(
+      library.getByRole("heading", { name: "Albums by Test Artist", exact: true }),
+    ).toBeVisible();
     await navigation.getByRole("button", { name: "Tracks", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Tracks", exact: true })).toBeVisible();
+    const tracks = page.getByRole("region", { name: "Tracks", exact: true });
+    await expect(tracks).toBeVisible();
     await expect(page.getByRole("region", { name: "Music library", exact: true })).toHaveCount(0);
+    await tracks.getByRole("button", { name: "Test Album", exact: true }).first().click();
+    await expect(library.getByRole("heading", { name: "Test Album", exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });

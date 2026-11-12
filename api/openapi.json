@@ -639,6 +639,78 @@
         ]
       }
     },
+    "/api/v1/ai/history": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "ai_history",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "task",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssistantTask"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "failed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantHistory"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/app-updates/android/{variant}": {
       "get": {
         "tags": [
@@ -1794,6 +1866,23 @@
           },
           {
             "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "publisher",
             "in": "query",
             "required": false,
             "schema": {
@@ -7212,6 +7301,53 @@
         ]
       }
     },
+    "/api/v1/music/facets": {
+      "get": {
+        "tags": [
+          "music"
+        ],
+        "operationId": "music_facets",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicFacets"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/music/metadata/{kind}/{id}": {
       "get": {
         "tags": [
@@ -7889,6 +8025,31 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           },
           {
@@ -10962,6 +11123,56 @@
         ]
       }
     },
+    "/api/v1/requests/{id}/searches": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "request_searches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestSearch"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/server/capabilities": {
       "get": {
         "tags": [
@@ -13583,7 +13794,8 @@
         "type": "string",
         "enum": [
           "api_key",
-          "sign_in"
+          "sign_in",
+          "redirect"
         ]
       },
       "Account": {
@@ -13769,14 +13981,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "ActivityOutcome": {
-        "type": "string",
-        "enum": [
-          "imported",
-          "rejected",
-          "review"
-        ]
       },
       "AndroidUpdate": {
         "type": "object",
@@ -14102,9 +14306,13 @@
         ],
         "properties": {
           "answer": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AssistanceAnswer"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "error": {
@@ -14119,6 +14327,75 @@
           },
           "state": {
             "$ref": "#/components/schemas/AssistanceState"
+          }
+        }
+      },
+      "AssistanceAnswer": {
+        "type": "object",
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelectionKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meaning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            }
+          },
+          "term": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "translation": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -14187,39 +14464,6 @@
           "question"
         ]
       },
-      "AssistantActivity": {
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "outcome",
-          "provider",
-          "reason",
-          "created_at"
-        ],
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/ActivityOutcome"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        }
-      },
       "AssistantConnection": {
         "type": "object",
         "required": [
@@ -14282,13 +14526,33 @@
           }
         }
       },
+      "AssistantHistory": {
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "properties": {
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantRun"
+            }
+          }
+        }
+      },
       "AssistantOverview": {
         "type": "object",
         "required": [
           "autopilot",
           "providers",
-          "connections",
-          "activity"
+          "connections"
         ],
         "properties": {
           "active": {
@@ -14297,12 +14561,6 @@
               "null"
             ],
             "format": "uuid"
-          },
-          "activity": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AssistantActivity"
-            }
           },
           "autopilot": {
             "type": "boolean"
@@ -14320,6 +14578,118 @@
             }
           }
         }
+      },
+      "AssistantRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "task",
+          "title",
+          "state",
+          "attempts",
+          "sources",
+          "created_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunAttempt"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "$ref": "#/components/schemas/AssistantTask"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantTask": {
+        "type": "string",
+        "enum": [
+          "import_identity",
+          "release_names",
+          "book_explain",
+          "book_translate",
+          "book_recap",
+          "book_chapter",
+          "book_question",
+          "connection_test"
+        ]
+      },
+      "AttemptStatus": {
+        "type": "string",
+        "enum": [
+          "answered",
+          "signed_out",
+          "limited",
+          "failed",
+          "invalid_answer"
+        ]
       },
       "AutopilotSetting": {
         "type": "object",
@@ -14618,6 +14988,7 @@
           "title",
           "category",
           "authors",
+          "languages",
           "genres",
           "formats",
           "protected",
@@ -14662,11 +15033,11 @@
             "type": "string",
             "format": "uuid"
           },
-          "language": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "library_id": {
             "type": "string",
@@ -14852,6 +15223,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pages": {
             "type": [
               "integer",
@@ -14898,6 +15275,13 @@
           "updated_at"
         ],
         "properties": {
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "finished": {
             "type": "boolean"
           },
@@ -14922,6 +15306,13 @@
           "finished"
         ],
         "properties": {
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "finished": {
             "type": "boolean"
           },
@@ -16376,10 +16767,17 @@
         "type": "object",
         "required": [
           "genres",
-          "seasons"
+          "seasons",
+          "languages"
         ],
         "properties": {
           "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "languages": {
             "type": "array",
             "items": {
               "type": "string"
@@ -16511,6 +16909,12 @@
           "kind": {
             "type": "string"
           },
+          "library_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "original_language": {
             "type": [
               "string",
@@ -16617,6 +17021,12 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "status": {
             "type": "string"
@@ -17202,6 +17612,40 @@
           }
         },
         "additionalProperties": false
+      },
+      "FoundRelease": {
+        "type": "object",
+        "required": [
+          "title",
+          "usable",
+          "score",
+          "reasons"
+        ],
+        "properties": {
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        }
       },
       "GrantInput": {
         "type": "object",
@@ -18350,6 +18794,16 @@
               }
             ]
           },
+          "assistant": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestAssistant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "automatic_acquisition": {
             "type": "boolean"
           },
@@ -18389,6 +18843,18 @@
           },
           "kind": {
             "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "library_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "poster": {
             "type": [
@@ -19548,6 +20014,36 @@
         },
         "additionalProperties": false
       },
+      "MusicFacets": {
+        "type": "object",
+        "required": [
+          "genres"
+        ],
+        "properties": {
+          "genres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MusicGenre"
+            }
+          }
+        }
+      },
+      "MusicGenre": {
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "MusicQueue": {
         "type": "object",
         "required": [
@@ -19595,6 +20091,7 @@
           "library_id",
           "group_id",
           "title",
+          "genres",
           "artists",
           "track_count",
           "disc_count"
@@ -19638,6 +20135,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "group_id": {
             "type": "string",
@@ -21888,7 +22391,8 @@
           "openai",
           "claude_code",
           "anthropic",
-          "copilot"
+          "copilot",
+          "openrouter"
         ]
       },
       "ProviderOperation": {
@@ -21939,7 +22443,8 @@
           "vendor",
           "account",
           "access",
-          "available"
+          "available",
+          "web_search"
         ],
         "properties": {
           "access": {
@@ -21962,6 +22467,9 @@
           },
           "vendor": {
             "type": "string"
+          },
+          "web_search": {
+            "type": "boolean"
           }
         }
       },
@@ -21979,6 +22487,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "protected": {
             "type": "boolean"
@@ -22069,6 +22583,22 @@
           }
         },
         "additionalProperties": false
+      },
+      "ReasonCount": {
+        "type": "object",
+        "required": [
+          "reason",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "Reference": {
         "type": "object",
@@ -22807,6 +23337,36 @@
           }
         }
       },
+      "RequestAssistant": {
+        "type": "object",
+        "required": [
+          "task",
+          "summary",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AssistantTask"
+          }
+        }
+      },
       "RequestCreated": {
         "type": "object",
         "required": [
@@ -22965,6 +23525,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "protected": {
             "type": "boolean"
@@ -23192,6 +23758,64 @@
             }
           }
         ]
+      },
+      "RequestSearch": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "indexer",
+          "queries",
+          "found",
+          "usable",
+          "reasons",
+          "releases"
+        ],
+        "properties": {
+          "chosen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "indexer": {
+            "type": "string"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonCount"
+            }
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundRelease"
+            }
+          },
+          "usable": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RequestSearchSummary": {
         "type": "object",
@@ -23429,6 +24053,33 @@
           "matches"
         ]
       },
+      "RunAttempt": {
+        "type": "object",
+        "required": [
+          "provider",
+          "status",
+          "duration_ms"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          }
+        }
+      },
       "RunOutcome": {
         "type": "string",
         "enum": [
@@ -23437,6 +24088,27 @@
           "limit_reached",
           "stopped",
           "failed"
+        ]
+      },
+      "RunResult": {
+        "type": "string",
+        "enum": [
+          "imported",
+          "rejected",
+          "review",
+          "names_found",
+          "nothing_found",
+          "answered",
+          "passed"
+        ]
+      },
+      "RunState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "answered",
+          "failed",
+          "waiting"
         ]
       },
       "ScanSchedule": {
@@ -23801,6 +24473,16 @@
         },
         "additionalProperties": false
       },
+      "SelectionKind": {
+        "type": "string",
+        "enum": [
+          "word",
+          "phrase",
+          "sentence",
+          "name",
+          "reference"
+        ]
+      },
       "SeriesSort": {
         "type": "string",
         "enum": [
@@ -23953,10 +24635,19 @@
         },
         "additionalProperties": false
       },
+      "SignInPhase": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "installing",
+          "waiting",
+          "testing"
+        ]
+      },
       "SignInStep": {
         "type": "object",
         "required": [
-          "url"
+          "phase"
         ],
         "properties": {
           "code": {
@@ -23968,8 +24659,21 @@
           "code_rejected": {
             "type": "boolean"
           },
+          "phase": {
+            "$ref": "#/components/schemas/SignInPhase"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "url": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -25578,6 +26282,21 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "WebSource": {
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         }
       },

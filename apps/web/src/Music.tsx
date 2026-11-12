@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
-import { MusicQueue, Playlists } from "@foxytail/features";
+import { MusicLibrary as Library, MusicQueue, Playlists } from "@foxytail/features";
 import { MusicLibrary } from "./MusicLibrary";
 import { MusicPlaylists } from "./MusicPlaylists";
 import { MusicQueueView } from "./MusicQueueView";
@@ -32,6 +32,7 @@ export function Music({
   initialRelease?: string | null;
 }) {
   const model = useMemo(() => new Playlists(api), [api]);
+  const library = useMemo(() => new Library(api), [api]);
   const [view, setView] = useBrowsingChoice(api, "music-view", views, "Albums");
   const queueState = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   useEffect(() => {
@@ -60,6 +61,7 @@ export function Music({
         <MusicLibrary
           api={api}
           admin={admin}
+          model={library}
           run={run}
           play={play}
           initialRelease={initialRelease}
@@ -82,6 +84,10 @@ export function Music({
           run={run}
           play={play}
           choosePlaylist={() => setView("Playlists")}
+          openAlbum={(release) => {
+            setView("Albums");
+            void run(() => library.selectRelease(release));
+          }}
         />
       </div>
       <div hidden={view !== "Queue"}>

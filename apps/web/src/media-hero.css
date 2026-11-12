@@ -116,10 +116,10 @@
   font-size: 0.9rem;
   font-weight: 550;
 }
-.media-hero .media-facts > span + span {
+.media-hero .media-facts > :is(span, button) + :is(span, button) {
   position: relative;
 }
-.media-hero .media-facts > span + span::before {
+.media-hero .media-facts > :is(span, button) + :is(span, button)::before {
   content: "";
   position: absolute;
   inset-inline-start: -0.875rem;
@@ -207,8 +207,8 @@
   .media-hero .media-facts {
     gap: 0.5rem 0.75rem;
   }
-  .media-hero .media-facts > span + span::before {
-    margin-inline-end: 0.75rem;
+  .media-hero .media-facts > :is(span, button) + :is(span, button)::before {
+    inset-inline-start: -0.5rem;
   }
 }
 .detail-navigation:has(+ .media-hero-with-backdrop) {

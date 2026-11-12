@@ -266,7 +266,7 @@ test("album artwork updates preserve loaded tracks, discs and release paging", a
     request: async (url: string) =>
       url.includes("/tracks")
         ? { items: [{ item: { id: "track" } }], next_cursor: "next-track" }
-        : { release: { id: "album" }, discs: [{ id: "disc" }] },
+        : { release: { id: "album", artists: [] }, discs: [{ id: "disc" }] },
   } as unknown as Api);
   await model.selectRelease("album");
   const before = model.getSnapshot();

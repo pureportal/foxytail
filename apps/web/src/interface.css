@@ -191,3 +191,40 @@
 .app-update p {
   margin: 0;
 }
+.link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+.link-button:hover:enabled {
+  background: none;
+  color: var(--color-accent);
+  text-decoration-color: currentColor;
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-list button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--pill);
+  font-size: 0.8125rem;
+}
+.tag-list button[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: color-mix(in oklab, var(--color-accent) 80%, var(--text));
+}

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MusicLibrary } from "../packages/features/src/music-library.ts";
+import {
+  MusicLibrary,
+  albumDuration,
+  trackDuration,
+  trackSeconds,
+} from "../packages/features/src/music-library.ts";
 import type { Api } from "@foxytail/sdk";
 import type { MusicTrackPage } from "@foxytail/contracts";
 
@@ -141,4 +146,57 @@ test("obsolete album failures are discarded and current failures release control
   assert.equal(library.getSnapshot().selected?.release.id, "second");
   await assert.rejects(library.selectRelease("broken"), /unavailable/);
   assert.equal(library.getSnapshot().loading, false);
+});
+
+test("album metadata browses by artist, genre, label and year and lists more by the album artist", async () => {
+  const paths: string[] = [];
+  const credit = {
+    artist_id: "artist",
+    name: "Ensemble",
+    role: "album_artist",
+    position: 0,
+    joinphrase: "",
+  };
+  const api = {
+    request: async (path: string) => {
+      paths.push(path);
+      if (path === "/api/v1/music/artists/artist") return { id: "artist", name: "Ensemble" };
+      if (path.endsWith("/tracks")) return { items: [], next_cursor: null };
+      if (path.startsWith("/api/v1/music/releases/"))
+        return { ...detail("album"), release: { ...detail("album").release, artists: [credit] } };
+      return {
+        items: [{ id: "album" }, { id: "other" }],
+        next_cursor: null,
+      };
+    },
+  } as unknown as Api;
+  const library = new MusicLibrary(api);
+  await library.selectRelease("album");
+  assert.deepEqual(
+    library.getSnapshot().related.map((release) => release.id),
+    ["other"],
+  );
+  assert(paths.includes("/api/v1/music/releases?artist_id=artist&limit=13"));
+  await library.browse({ genre: "Jazz", year: 2026 });
+  assert.equal(paths.at(-1), "/api/v1/music/releases?genre=Jazz&year=2026");
+  assert.equal(library.getSnapshot().selected, null);
+  await library.browse({ label: "Blue Note" });
+  assert.equal(paths.at(-1), "/api/v1/music/releases?genre=Jazz&label=Blue+Note&year=2026");
+  await library.openArtist("artist");
+  assert.equal(paths.at(-1), "/api/v1/music/releases?artist_id=artist");
+  assert.equal(library.getSnapshot().genre, "");
+  assert.equal(library.getSnapshot().artist?.name, "Ensemble");
+});
+
+test("track and album lengths read like a player", () => {
+  assert.equal(trackDuration(65.4), "1:05");
+  assert.equal(trackDuration(3725), "1:02:05");
+  assert.equal(trackDuration(null), null);
+  assert.equal(trackSeconds({ metadata: { duration: "238.5" } } as never), 238.5);
+  assert.equal(trackSeconds({ metadata: {} } as never), null);
+  const track = (duration: number) =>
+    ({ item: { metadata: { duration: String(duration) } } }) as never;
+  assert.equal(albumDuration([track(1500), track(1320)]), "47 min");
+  assert.equal(albumDuration([track(3000), track(1500)]), "1 h 15 min");
+  assert.equal(albumDuration([track(20)]), null);
 });
