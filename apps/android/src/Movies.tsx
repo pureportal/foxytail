@@ -11,6 +11,8 @@ import {
   Movies as Model,
   type MovieFilters,
   type RelatedTitleFilter,
+  titleStateChoices,
+  type TitleTarget,
 } from "@foxytail/features";
 import { MediaPoster, usePosterColumns } from "./MediaPoster";
 import { LibraryChips } from "./LibraryChips";
@@ -33,6 +35,7 @@ export function Movies({
   play,
   initialMovie,
   returnTo,
+  openFranchise,
 }: {
   api: Api;
   admin: boolean;
@@ -40,6 +43,7 @@ export function Movies({
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
   initialMovie?: string | null;
   returnTo?: ReturnTo;
+  openFranchise: (id: string, from: TitleTarget) => void;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -104,6 +108,7 @@ export function Movies({
         play={play}
         browse={browse}
         tag={tag}
+        openFranchise={(id) => openFranchise(id, { type: "movie", id: state.selected!.movie.id })}
       />
     );
   const rows: Row[] = reviewing
@@ -271,6 +276,19 @@ export function Movies({
                   ),
               },
               { title: "Details", action: () => openMovie(row.movie.id) },
+              ...titleStateChoices("movie", {
+                favorite: row.movie.favorite,
+                watched: row.movie.watched,
+                started: false,
+              }).map((choice) => ({
+                title: choice.label,
+                action: () =>
+                  void run(() =>
+                    choice.kind === "favorite"
+                      ? model.setFavorite(row.movie.id, choice.value)
+                      : model.setWatched(row.movie.id, choice.value),
+                  ),
+              })),
               {
                 title: "Add to watchlist",
                 action: () =>

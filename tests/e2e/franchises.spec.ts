@@ -1,0 +1,152 @@
+import { test, expect, type Page } from "./fixtures";
+import { designFixture } from "./support/design-fixture";
+
+const summary = {
+  id: "collection-10",
+  kind: "collection",
+  name: "Star Wars Collection",
+  poster: null,
+  backdrop: null,
+  part_count: 4,
+  owned_count: 2,
+  watched_count: 1,
+  started: true,
+};
+
+function movie(id: string, title: string, watched: boolean) {
+  return {
+    id,
+    library_id: "films",
+    title,
+    year: null,
+    external_ids: {},
+    protected: false,
+    edition_count: 1,
+    version_count: 1,
+    available_count: 1,
+    watched,
+    favorite: false,
+    genres: [],
+  };
+}
+
+function part(key: string, title: string, date: string, owned?: ReturnType<typeof movie>) {
+  return {
+    key,
+    entity: "movie",
+    provider_id: key.split(":")[1],
+    title,
+    release_date: date,
+    overview: null,
+    poster: null,
+    backdrop: null,
+    movie: owned ?? null,
+    series: null,
+    request: null,
+  };
+}
+
+const detail = {
+  franchise: summary,
+  overview: "A galaxy far away.",
+  integration_id: "tmdb",
+  parts: [
+    part("movie:11", "A New Hope", "1977-05-25", movie("design-1", "A New Hope", true)),
+    part("movie:1891", "The Empire Strikes Back", "1980-05-20", movie("design-2", "Empire", false)),
+    part("movie:1892", "Return of the Jedi", "1983-05-25"),
+    part("movie:1893", "The Phantom Menace", "1999-05-19"),
+  ],
+  orders: [
+    {
+      key: "release",
+      label: "Release",
+      groups: [{ label: null, parts: ["movie:11", "movie:1891", "movie:1892", "movie:1893"] }],
+    },
+    {
+      key: "story",
+      label: "Story",
+      groups: [
+        { label: "Prequel trilogy", parts: ["movie:1893"] },
+        { label: "Original trilogy", parts: ["movie:11", "movie:1891", "movie:1892"] },
+      ],
+    },
+  ],
+  related: [{ id: "universe-star-wars", kind: "universe", name: "Star Wars" }],
+};
+
+async function franchiseFixture(page: Page) {
+  await designFixture(page);
+  await page.route("**/api/v1/franchises**", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: url.pathname.endsWith("/collection-10") ? detail : [summary],
+    });
+  });
+  await page.route("**/api/v1/discover/details**", (route) =>
+    route.fulfill({
+      json: {
+        overview: null,
+        tagline: null,
+        runtime: null,
+        pages: null,
+        volumes: null,
+        status: null,
+        genres: [],
+        seasons: [],
+        languages: [],
+      },
+    }),
+  );
+}
+
+function titles(page: Page) {
+  return page.locator(".franchise-part-text strong");
+}
+
+test("movie details lead to a franchise with switchable watch orders", async ({ page }) => {
+  await franchiseFixture(page);
+  await page.goto("/movies/design-1");
+  const section = page.getByRole("region", { name: "Franchises" });
+  await expect(section.getByRole("button", { name: /Star Wars Collection/ })).toContainText(
+    "1 of 4 watched",
+  );
+  await section.getByRole("button", { name: /Star Wars Collection/ }).click();
+  await expect(page).toHaveURL(/\/franchises\/collection-10$/);
+  await expect(page.getByRole("heading", { name: "Star Wars Collection", level: 1 })).toBeFocused();
+  await expect(titles(page)).toHaveText([
+    "A New Hope",
+    "The Empire Strikes Back",
+    "Return of the Jedi",
+    "The Phantom Menace",
+  ]);
+  await expect(
+    page.getByRole("button", { name: "Continue with The Empire Strikes Back" }),
+  ).toBeVisible();
+  const order = page.getByRole("navigation", { name: "Watch order" });
+  await order.getByRole("button", { name: "Story" }).click();
+  await expect(page.getByRole("heading", { name: "Prequel trilogy" })).toBeVisible();
+  await expect(titles(page).first()).toHaveText("The Phantom Menace");
+  await page.reload();
+  await expect(order.getByRole("button", { name: "Story" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("button", { name: "In library", exact: true }).click();
+  await expect(titles(page)).toHaveText(["A New Hope", "The Empire Strikes Back"]);
+  await page.getByRole("button", { name: "In library", exact: true }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Return of the Jedi" })
+    .getByRole("button", { name: "Request" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Return of the Jedi" })).toBeVisible();
+});
+
+test("franchises screen lists franchises with progress", async ({ page }) => {
+  await franchiseFixture(page);
+  await page.goto("/franchises");
+  await expect(page.getByRole("heading", { name: "Franchises", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "In progress" }).click();
+  await page.getByRole("button", { name: /Star Wars Collection/ }).click();
+  await expect(page.getByRole("button", { name: "Star Wars", exact: true })).toBeVisible();
+});

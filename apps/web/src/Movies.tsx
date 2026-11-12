@@ -26,7 +26,8 @@ import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
-import { ArtworkEditor } from "./ArtworkEditor";
+import { TitleFranchises } from "./franchises/TitleFranchises";
+import { MetadataEditor } from "./MetadataEditor";
 import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { movieActions, type ArtworkTarget } from "./catalogActions";
@@ -38,7 +39,7 @@ import { Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
-import { ActionDialog } from "./ActionDialog";
+import { TitleStateButtons } from "./TitleStateButtons";
 import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MultiValueFilter } from "./MultiValueFilter";
@@ -63,6 +64,7 @@ export function Movies({
   onBack,
   playbackOpen,
   manage,
+  openFranchise,
 }: {
   api: Api;
   admin: boolean;
@@ -73,6 +75,7 @@ export function Movies({
   onBack: () => void;
   playbackOpen: boolean;
   manage: (page: string) => void;
+  openFranchise: (id: string) => void;
 }) {
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -86,6 +89,7 @@ export function Movies({
   const [review, setReview] = useState<MovieReview | null>(null);
   const [filesOpen, setFilesOpen] = useState(false);
   const [artworkTarget, setArtworkTarget] = useState<ArtworkTarget | null>(null);
+  const [editing, setEditing] = useState(false);
   const [choices, setChoices] = useState<Movie[]>([]);
   const [movie, setMovie] = useState("");
   const [edition, setEdition] = useState("");
@@ -206,6 +210,7 @@ export function Movies({
       })),
     );
   };
+  const mainItem = state.versions.find((version) => !version.extra_type)?.item;
   const metadata = state.selected?.metadata;
   const details = state.selected?.details;
   const overview =
@@ -233,33 +238,39 @@ export function Movies({
               Back to movies
             </button>
             {admin && (
-              <ActionDialog label="Edit" title={`Edit ${state.selected.movie.title}`} icon="edit">
-                {() => (
-                  <>
-                    {!state.selected!.movie.protected && (
-                      <MovieMetadataLinks
-                        api={api}
-                        id={state.selected!.movie.id}
-                        run={run}
-                        onRefresh={() => model.select(state.selected!.movie.id)}
-                      />
-                    )}
-                    <ArtworkEditor
-                      api={api}
-                      kind="movie"
-                      id={state.selected!.movie.id}
-                      title={state.selected!.movie.title}
-                      run={run}
-                      expanded
-                      onChange={async (artwork) =>
-                        model.updateArtwork(state.selected!.movie.id, artwork)
-                      }
-                    />
-                  </>
-                )}
-              </ActionDialog>
+              <button
+                type="button"
+                className="button-with-icon"
+                disabled={!mainItem}
+                onClick={() => setEditing(true)}
+              >
+                <Icon name="edit" />
+                Edit
+              </button>
             )}
           </div>
+          {editing && mainItem && (
+            <MetadataEditor
+              api={api}
+              item={mainItem}
+              run={run}
+              error=""
+              artwork={{ kind: "movie", id: state.selected.movie.id }}
+              links={
+                <MovieMetadataLinks
+                  api={api}
+                  id={state.selected.movie.id}
+                  run={run}
+                  onRefresh={() => model.select(state.selected!.movie.id)}
+                />
+              }
+              onArtworkChange={async (artwork) =>
+                model.updateArtwork(state.selected!.movie.id, artwork)
+              }
+              onSaved={() => model.select(state.selected!.movie.id)}
+              onClose={() => setEditing(false)}
+            />
+          )}
           <DropOverlay visible={dropping} title={state.selected.movie.title} />
           <MediaHero api={api} artwork={state.selected.movie.artwork}>
             <h1 ref={focus.heading} tabIndex={-1}>
@@ -315,11 +326,32 @@ export function Movies({
                     title={state.selected.movie.title}
                   />
                 )}
+                <TitleStateButtons
+                  type="movie"
+                  favorite={state.selected.movie.favorite}
+                  watched={state.selected.movie.watched}
+                  started={state.selected.editions.some((edition) =>
+                    Boolean(edition.resume?.position),
+                  )}
+                  disabled={disabled}
+                  onFavorite={(favorite) =>
+                    void run(() => model.setFavorite(state.selected!.movie.id, favorite))
+                  }
+                  onWatched={(watched) =>
+                    void run(() => model.setWatched(state.selected!.movie.id, watched))
+                  }
+                />
                 <TrailerLink details={details} />
               </div>
             )}
           </MediaHero>
           <TitleCast api={api} details={details} onBrowse={browseRelated} />
+          <TitleFranchises
+            api={api}
+            run={run}
+            filter={{ movie_id: state.selected.movie.id }}
+            onOpen={openFranchise}
+          />
           {state.versions.length > 0 && (
             <section className="title-section" aria-labelledby="movie-versions">
               <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
@@ -537,6 +569,13 @@ export function Movies({
                       id: movie.id,
                       libraryId: movie.library_id,
                       available: movie.available_count > 0,
+                      state: {
+                        favorite: movie.favorite,
+                        watched: movie.watched,
+                        started: false,
+                        setFavorite: (favorite) => model.setFavorite(movie.id, favorite),
+                        setWatched: (watched) => model.setWatched(movie.id, watched),
+                      },
                       open: () => onRoute({ detail: movie.id, search: route.search }),
                       play: () =>
                         void run(() =>

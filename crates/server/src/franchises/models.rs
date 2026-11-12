@@ -1,0 +1,79 @@
+use crate::{
+    metadata::discover::DiscoverRequest, movies::models::Movie,
+    television::models::TelevisionSeries,
+};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+#[derive(Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum FranchiseKind {
+    Collection,
+    Universe,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct FranchiseSummary {
+    pub id: String,
+    pub kind: FranchiseKind,
+    pub name: String,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+    pub part_count: u32,
+    pub owned_count: u32,
+    pub watched_count: u32,
+    pub started: bool,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct FranchisePart {
+    pub key: String,
+    pub entity: String,
+    pub provider_id: String,
+    pub title: String,
+    pub release_date: Option<String>,
+    pub overview: Option<String>,
+    pub poster: Option<String>,
+    pub backdrop: Option<String>,
+    pub movie: Option<Movie>,
+    pub series: Option<TelevisionSeries>,
+    pub request: Option<DiscoverRequest>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct WatchOrderGroup {
+    pub label: Option<String>,
+    pub parts: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct WatchOrder {
+    pub key: String,
+    pub label: String,
+    pub groups: Vec<WatchOrderGroup>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct FranchiseLink {
+    pub id: String,
+    pub kind: FranchiseKind,
+    pub name: String,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct FranchiseDetail {
+    pub franchise: FranchiseSummary,
+    pub overview: Option<String>,
+    pub integration_id: Option<Uuid>,
+    pub parts: Vec<FranchisePart>,
+    pub orders: Vec<WatchOrder>,
+    pub related: Vec<FranchiseLink>,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct FranchiseQuery {
+    pub movie_id: Option<Uuid>,
+    pub series_id: Option<Uuid>,
+}

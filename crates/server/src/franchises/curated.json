@@ -1,0 +1,272 @@
+{
+  "universes": [
+    {
+      "slug": "marvel-cinematic-universe",
+      "name": "Marvel Cinematic Universe",
+      "collections": ["86311"],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            {
+              "label": "The Infinity Saga",
+              "titles": [
+                "movie:1771",
+                "movie:299537",
+                "movie:1726",
+                "movie:10138",
+                "movie:1724",
+                "movie:10195",
+                "movie:24428",
+                "movie:76338",
+                "movie:68721",
+                "movie:100402",
+                "movie:118340",
+                "movie:283995",
+                "movie:99861",
+                "movie:102899",
+                "movie:271110",
+                "movie:497698",
+                "movie:284054",
+                "movie:315635",
+                "movie:284052",
+                "movie:284053",
+                "movie:363088",
+                "movie:299536",
+                "movie:299534"
+              ]
+            },
+            {
+              "label": "The Multiverse Saga",
+              "titles": [
+                "tv:84958",
+                "tv:91363",
+                "tv:85271",
+                "movie:566525",
+                "tv:88396",
+                "movie:429617",
+                "movie:524434",
+                "movie:634649",
+                "tv:88329",
+                "movie:453395",
+                "tv:92749",
+                "movie:505642",
+                "tv:122226",
+                "tv:92783",
+                "tv:92782",
+                "movie:616037",
+                "tv:138501",
+                "movie:640146",
+                "movie:609681",
+                "movie:447365",
+                "tv:114472",
+                "movie:822119",
+                "tv:202555",
+                "movie:986056",
+                "tv:114471",
+                "movie:533535",
+                "movie:617126",
+                "movie:969681",
+                "movie:1003596"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "star-wars",
+      "name": "Star Wars",
+      "collections": ["10"],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            { "label": "The High Republic", "titles": ["tv:114479"] },
+            {
+              "label": "Fall of the Jedi",
+              "titles": ["movie:1893", "movie:1894", "movie:12180", "tv:4194", "tv:203085", "movie:1895"]
+            },
+            {
+              "label": "Reign of the Empire",
+              "titles": ["tv:105971", "tv:251091", "movie:348350", "tv:92830", "tv:83867", "tv:60554"]
+            },
+            {
+              "label": "Age of Rebellion",
+              "titles": ["movie:330459", "movie:11", "movie:1891", "movie:1892"]
+            },
+            {
+              "label": "The New Republic",
+              "titles": ["tv:82856", "tv:115036", "tv:114461", "tv:202879"]
+            },
+            {
+              "label": "Rise of the First Order",
+              "titles": ["movie:140607", "movie:181808", "movie:181812"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "wizarding-world",
+      "name": "Wizarding World",
+      "collections": ["1241", "435259"],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            { "label": "Fantastic Beasts", "titles": ["movie:259316", "movie:338952", "movie:338953"] },
+            {
+              "label": "Harry Potter",
+              "titles": [
+                "movie:671",
+                "movie:672",
+                "movie:673",
+                "movie:674",
+                "movie:675",
+                "movie:767",
+                "movie:12444",
+                "movie:12445"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "middle-earth",
+      "name": "Middle-earth",
+      "collections": ["119", "121938"],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            { "label": "The Second Age", "titles": ["tv:84773"] },
+            {
+              "label": "The Third Age",
+              "titles": ["movie:839033", "movie:49051", "movie:57158", "movie:122917", "movie:120", "movie:121", "movie:122"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "alien",
+      "name": "Alien",
+      "collections": ["8091"],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            {
+              "label": null,
+              "titles": [
+                "movie:70981",
+                "movie:126889",
+                "tv:157239",
+                "movie:348",
+                "movie:945961",
+                "movie:679",
+                "movie:8077",
+                "movie:8078"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "monsterverse",
+      "name": "MonsterVerse",
+      "collections": [],
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            {
+              "label": null,
+              "titles": ["movie:293167", "movie:124905", "tv:202411", "movie:373571", "movie:399566", "movie:823464"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "10",
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            { "label": "Prequel trilogy", "titles": ["movie:1893", "movie:1894", "movie:1895"] },
+            { "label": "Original trilogy", "titles": ["movie:11", "movie:1891", "movie:1892"] },
+            { "label": "Sequel trilogy", "titles": ["movie:140607", "movie:181808", "movie:181812"] }
+          ]
+        },
+        {
+          "key": "machete",
+          "label": "Machete",
+          "groups": [
+            {
+              "label": null,
+              "titles": [
+                "movie:11",
+                "movie:1891",
+                "movie:1894",
+                "movie:1895",
+                "movie:1892",
+                "movie:140607",
+                "movie:181808",
+                "movie:181812"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8650",
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            {
+              "label": null,
+              "titles": [
+                "movie:698687",
+                "movie:424783",
+                "movie:667538",
+                "movie:1858",
+                "movie:8373",
+                "movie:38356",
+                "movie:91314",
+                "movie:335988"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8091",
+      "orders": [
+        {
+          "key": "story",
+          "label": "Story",
+          "groups": [
+            { "label": null, "titles": ["movie:348", "movie:945961", "movie:679", "movie:8077", "movie:8078"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

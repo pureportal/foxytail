@@ -13,8 +13,11 @@ import {
   type SeriesFilters,
   type VideoQueue,
   type VideoQueueStart,
+  titleStateChoices,
+  type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkEditor } from "./ArtworkEditor";
+import { TitleStateButtons } from "./TitleStateButtons";
 import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { EpisodeRow } from "./EpisodeRow";
 import { LibraryChips } from "./LibraryChips";
@@ -30,6 +33,7 @@ import {
   TitleTagline,
   TrailerButton,
 } from "./TitleDetails";
+import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -46,6 +50,7 @@ export function Television({
   playNext,
   initialSeries,
   returnTo,
+  openFranchise,
 }: {
   api: Api;
   admin: boolean;
@@ -55,6 +60,7 @@ export function Television({
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   initialSeries?: string | null;
   returnTo?: ReturnTo;
+  openFranchise: (id: string, from: TitleTarget) => void;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -179,6 +185,15 @@ export function Television({
                   disabled={state.loading || playback.busy || show.available_count === 0}
                   action={() => void run(() => playNext(show.id))}
                 />
+                <TitleStateButtons
+                  type="series"
+                  favorite={show.favorite}
+                  watched={show.episode_count > 0 && show.watched_count === show.episode_count}
+                  started={show.watched_count > 0}
+                  disabled={state.loading}
+                  onFavorite={(favorite) => void run(() => model.setFavorite(show.id, favorite))}
+                  onWatched={(watched) => void run(() => model.setWatched(show.id, watched))}
+                />
                 <TrailerButton details={details} run={run} />
               </View>
             </MediaHero>
@@ -282,6 +297,12 @@ export function Television({
               />
             )}
             <TitleCast api={api} details={details} browse={browse} />
+            <TitleFranchises
+              api={api}
+              run={run}
+              filter={{ series_id: state.selected.series.id }}
+              open={(id) => openFranchise(id, { type: "series", id: state.selected!.series.id })}
+            />
             <TitleAbout details={details} browse={browse} tag={tag} />
           </>
         }
@@ -391,6 +412,19 @@ export function Television({
               disabled: item.available_count === 0,
               action: () => void run(() => playNext(item.id)),
             },
+            ...titleStateChoices("series", {
+              favorite: item.favorite,
+              watched: item.episode_count > 0 && item.watched_count === item.episode_count,
+              started: item.watched_count > 0,
+            }).map((choice) => ({
+              title: choice.label,
+              action: () =>
+                void run(() =>
+                  choice.kind === "favorite"
+                    ? model.setFavorite(item.id, choice.value)
+                    : model.setWatched(item.id, choice.value),
+                ),
+            })),
             {
               title: "Episodes",
               action: () => {

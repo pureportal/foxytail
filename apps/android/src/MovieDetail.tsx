@@ -15,6 +15,7 @@ import {
   type RelatedTitleFilter,
 } from "@foxytail/features";
 import { ArtworkEditor } from "./ArtworkEditor";
+import { TitleStateButtons } from "./TitleStateButtons";
 import { Button, useStyles } from "./controls";
 import { HeroOverview, MediaHero } from "./MediaPoster";
 import { DownloadAction } from "./offline/DownloadAction";
@@ -31,6 +32,7 @@ import {
 } from "./TitleDetails";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
+import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
 
 type MovieState = ReturnType<Movies["getSnapshot"]>;
@@ -143,6 +145,7 @@ export function MovieDetail({
   play,
   browse,
   tag,
+  openFranchise,
 }: {
   api: Api;
   admin: boolean;
@@ -153,6 +156,7 @@ export function MovieDetail({
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
   browse: (filter: RelatedTitleFilter) => void;
   tag: (tag: string) => void;
+  openFranchise: (id: string) => void;
 }) {
   const styles = useStyles();
   const [chapterVersion, setChapterVersion] = useState<MovieVersion | null>(null);
@@ -251,10 +255,20 @@ export function MovieDetail({
               title={movie.title}
             />
           )}
+          <TitleStateButtons
+            type="movie"
+            favorite={movie.favorite}
+            watched={movie.watched}
+            started={state.selected!.editions.some((entry) => Boolean(entry.resume?.position))}
+            disabled={disabled}
+            onFavorite={(favorite) => void run(() => model.setFavorite(movie.id, favorite))}
+            onWatched={(watched) => void run(() => model.setWatched(movie.id, watched))}
+          />
           <TrailerButton details={details} run={run} />
         </View>
       </MediaHero>
       <TitleCast api={api} details={details} browse={browse} />
+      <TitleFranchises api={api} run={run} filter={{ movie_id: movie.id }} open={openFranchise} />
       {state.versions.length > 0 && (
         <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
           {versions(state.versions)}

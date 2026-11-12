@@ -28,6 +28,7 @@ import { TelevisionEditor } from "./TelevisionEditor";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
+import { TitleFranchises } from "./franchises/TitleFranchises";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MediaPoster } from "./MediaPoster";
 import { Disclosure } from "./Disclosure";
@@ -39,6 +40,7 @@ import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTa
 import { ArtworkDialog } from "./ArtworkDialog";
 import { seriesActions, type ArtworkTarget } from "./catalogActions";
 import { Icon } from "./Icon";
+import { TitleStateButtons } from "./TitleStateButtons";
 import { EpisodeBrowser } from "./EpisodeBrowser";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
@@ -64,12 +66,14 @@ export function Television({
   onRoute,
   onBack,
   manage,
+  openFranchise,
 }: {
   api: Api;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
   manage: (page: string) => void;
+  openFranchise: (id: string) => void;
   queue: VideoQueue;
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   route: SeriesRoute;
@@ -206,7 +210,6 @@ export function Television({
                       id={state.selected!.series.id}
                       title={state.selected!.series.title}
                       run={run}
-                      expanded
                       onChange={async (artwork) =>
                         model.updateArtwork(state.selected!.series.id, artwork)
                       }
@@ -252,6 +255,22 @@ export function Television({
                 {playback.busy ? <Spinner /> : <Icon name="play" filled />}
                 Play next
               </button>
+              <TitleStateButtons
+                type="series"
+                favorite={state.selected.series.favorite}
+                watched={
+                  state.selected.series.episode_count > 0 &&
+                  state.selected.series.watched_count === state.selected.series.episode_count
+                }
+                started={state.selected.series.watched_count > 0}
+                disabled={state.loading}
+                onFavorite={(favorite) =>
+                  void run(() => model.setFavorite(state.selected!.series.id, favorite))
+                }
+                onWatched={(watched) =>
+                  void run(() => model.setWatched(state.selected!.series.id, watched))
+                }
+              />
               <TrailerLink details={details} />
             </div>
           </MediaHero>
@@ -307,6 +326,12 @@ export function Television({
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
           />
           <TitleCast api={api} details={details} onBrowse={browseRelated} />
+          <TitleFranchises
+            api={api}
+            run={run}
+            filter={{ series_id: state.selected.series.id }}
+            onOpen={openFranchise}
+          />
           <TitleAbout
             details={details}
             onBrowse={browseRelated}
@@ -497,6 +522,14 @@ export function Television({
                       id: series.id,
                       libraryId: series.library_id,
                       available: series.available_count > 0,
+                      state: {
+                        favorite: series.favorite,
+                        watched:
+                          series.episode_count > 0 && series.watched_count === series.episode_count,
+                        started: series.watched_count > 0,
+                        setFavorite: (favorite) => model.setFavorite(series.id, favorite),
+                        setWatched: (watched) => model.setWatched(series.id, watched),
+                      },
                       open: () => onRoute({ detail: series.id, search: route.search }),
                       playNext: () => void run(() => playNext(series.id)),
                       editArtwork: () =>

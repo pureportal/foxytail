@@ -1,0 +1,232 @@
+.franchise-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.franchise-card > button {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.franchise-card > button:hover:enabled {
+  background: transparent;
+}
+.franchise-card > button:active:enabled {
+  transform: none;
+}
+.franchise-card strong {
+  font-size: 1rem;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+}
+.franchise-card-art,
+.franchise-part-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--muted);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  box-shadow:
+    var(--shadow-2),
+    inset 0 0 0 1px var(--hairline);
+}
+.franchise-card-art {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  transition: transform 320ms var(--ease-out);
+}
+.franchise-card > button:hover:enabled .franchise-card-art,
+.franchise-card > button:focus-visible .franchise-card-art {
+  transform: translateY(-3px);
+}
+.franchise-card-art > span,
+.franchise-part-art > span,
+.franchise-part-art > img,
+.franchise-hero-backdrop {
+  position: absolute;
+  inset: 0;
+}
+.franchise-card-art img,
+.franchise-part-art img,
+.franchise-hero-backdrop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.franchise-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.franchise-progress-track {
+  display: block;
+  flex: 1;
+  max-width: 12rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--text) 12%, transparent);
+}
+.franchise-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+.franchise-hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(16rem, 38vw, 26rem);
+  margin-bottom: 1.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  isolation: isolate;
+}
+.franchise-hero-backdrop {
+  z-index: -1;
+}
+.franchise-hero-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, var(--surface) 4%, transparent 75%),
+    linear-gradient(90deg, color-mix(in oklab, var(--surface) 85%, transparent), transparent 70%);
+}
+.franchise-hero-content {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 44rem;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+.franchise-hero-content h1 {
+  margin: 0;
+}
+.franchise-hero-content .media-overview,
+.franchise-hero-content .tag-list,
+.franchise-hero-content .media-playback {
+  margin: 0;
+}
+.franchise-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.franchise-group {
+  margin-bottom: 1.75rem;
+}
+.franchise-group > h2 {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.franchise-parts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.franchise-part {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--surface-raised) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.franchise-part[data-next] {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.franchise-part[data-state="missing"],
+.franchise-part[data-state="requested"],
+.franchise-part[data-state="upcoming"],
+.franchise-part[data-state="unavailable"] {
+  background: transparent;
+}
+.franchise-part[data-state="missing"] .franchise-part-art,
+.franchise-part[data-state="requested"] .franchise-part-art,
+.franchise-part[data-state="upcoming"] .franchise-part-art {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.franchise-part-number {
+  flex: none;
+  width: 2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+}
+.franchise-part-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.franchise-part-open:hover:enabled {
+  background: transparent;
+}
+.franchise-part-open:active:enabled {
+  transform: none;
+}
+.franchise-part-art {
+  flex: none;
+  width: 3rem;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+}
+.franchise-part-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.franchise-part-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 650;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.franchise-part-text span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.franchise-part-watched {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--color-accent);
+}
+.franchise-part-watched svg {
+  width: 1rem;
+  height: 1rem;
+}

@@ -42,6 +42,8 @@ const icons = {
   pause: "Pause",
   skipBack: "SkipBack",
   skipForward: "SkipForward",
+  franchises: "GalleryHorizontalEnd",
+  plus: "Plus",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
 const size = 72;

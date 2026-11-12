@@ -108,7 +108,7 @@ async fn fetch(
     integration: &Integration,
     entity: &str,
     id: &str,
-) -> ApiResult<Option<TitleDetails>> {
+) -> ApiResult<(Option<TitleDetails>, Option<String>)> {
     let append = if entity == "movie" {
         "credits,keywords,release_dates,videos"
     } else {
@@ -124,19 +124,26 @@ async fn fetch(
         ],
     )
     .await?;
-    Ok(decode::decode(entity, id, &value))
+    let details = decode::decode(entity, id, &value);
+    let collection = details
+        .as_ref()
+        .and(value["belongs_to_collection"]["id"].as_u64())
+        .filter(|id| (1..=9_999_999_999).contains(id))
+        .map(|id| id.to_string());
+    Ok((details, collection))
 }
 
 async fn store(
     state: &AppState,
     entity: &str,
     id: &str,
-    details: Option<TitleDetails>,
+    (details, collection): (Option<TitleDetails>, Option<String>),
 ) -> Result<()> {
-    sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details,fetched_at) VALUES('tmdb',$1,$2,$3,now()) ON CONFLICT(provider,entity,provider_id) DO UPDATE SET details=excluded.details,fetched_at=excluded.fetched_at")
+    sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details,collection_id,fetched_at) VALUES('tmdb',$1,$2,$3,$4,now()) ON CONFLICT(provider,entity,provider_id) DO UPDATE SET details=excluded.details,collection_id=excluded.collection_id,fetched_at=excluded.fetched_at")
         .bind(entity)
         .bind(id)
         .bind(details.map(sqlx::types::Json))
+        .bind(collection)
         .execute(&state.db)
         .await?;
     Ok(())
@@ -174,7 +181,7 @@ pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<O
         match fetch(state, &integration, entity, id).await {
             Ok(details) => store(state, entity, id, details).await?,
             Err(ApiError(_, "provider_entity_unavailable" | "invalid_provider_response")) => {
-                store(state, entity, id, None).await?
+                store(state, entity, id, (None, None)).await?
             }
             Err(ApiError(_, "provider_rate_limited" | "provider_cooling_down")) => {
                 return Ok(Some(Duration::from_secs(30)));
@@ -182,9 +189,12 @@ pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<O
             Err(error) => anyhow::bail!(error.1),
         }
     }
+    let franchises =
+        crate::franchises::refresh::refresh_library(state, &integration, library).await?;
     let ratings = super::ratings::refresh_library(state, library).await?;
     Ok((pending.len() as i64 == BATCH)
         .then_some(Duration::from_secs(1))
+        .or(franchises)
         .or(matching)
         .or(ratings)
         .or(Some(Duration::from_secs(86400))))
