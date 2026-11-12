@@ -185,7 +185,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let indexer: Value = call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"})).await.unwrap().json().await.unwrap(); let indexer = indexer["id"].as_str().unwrap();
         let incoming = directory.path().join("incoming"); let library_root = directory.path().join("library"); tokio::fs::create_dir_all(&incoming).await.unwrap(); tokio::fs::create_dir_all(&library_root).await.unwrap();
         let downloader: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Downloader","base_url":downloader_origin,"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap(); let downloader = downloader["id"].as_str().unwrap();
-        let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Managed","managed":true,"folders":[{"kind":"music","path":library_root}]})).await.unwrap().json().await.unwrap();
+        assert_eq!(call(Method::POST, "/libraries".into(), json!({"name":"Managed","managed":true,"folders":[{"kind":"music","path":library_root}]})).await.unwrap().status(), 200);
         let request: Value = call(Method::POST, "/requests".into(), json!({"kind":"music","title":"Test Album"})).await.unwrap().json().await.unwrap(); let request = request["id"].as_str().unwrap();
         let search_path = format!("/requests/{request}/release-search"); let body = json!({"indexer_id":indexer,"policy":{"format":"flac","min_size":1024,"max_size":1024,"preferred_groups":["TEAM"]}});
         let caps = call(Method::POST, format!("/integrations/{indexer}/capabilities"), Value::Null).await.unwrap(); assert_eq!(caps.status(),202);
@@ -213,7 +213,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let monitor: Value = call(Method::GET,monitor_path.clone(),Value::Null).await.unwrap().json().await.unwrap(); assert_eq!(monitor["enabled"],true); assert!(monitor["last_search_at"].is_string()); assert!(monitor["last_error"].is_null());assert_eq!(fixture.searches.load(Ordering::SeqCst),2,"Monitor: {monitor}");
         let (queued,attempts):(String,i32)=sqlx::query_as("SELECT state,attempts FROM jobs WHERE kind='release_search'").fetch_one(&state.db).await.unwrap();assert_eq!((queued.as_str(),attempts),("queued",0));
         let selected = candidates[0]["id"].as_str().unwrap(); let rejected = candidates[1]["id"].as_str().unwrap();
-        let selection = json!({"downloader_id":downloader,"library_id":library["id"]});
+        let selection = json!({"downloader_id":downloader});
         let reject = call(Method::POST, format!("/requests/{request}/releases/{rejected}/submit"), selection.clone()).await.unwrap(); assert_eq!(reject.status(),409); assert_eq!(fixture.grabs.load(Ordering::SeqCst),0);
         let viewer_login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Release test password"})).send().await.unwrap(); let viewer_cookie = viewer_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         assert_eq!(client.get(format!("{origin}/api/v1/requests/{request}/releases")).header("Cookie",viewer_cookie).send().await.unwrap().status(),403);
@@ -269,7 +269,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(monitored.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0);
         *fixture.mode.write().await="reject-sab".into();
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
-        let rejected=call(Method::POST,format!("/integrations/{downloader}/action"),json!({"action":"submit","request_id":monitored,"library_id":library["id"],"nzb":include_str!("fixtures/valid.nzb")})).await.unwrap();assert_eq!(rejected.status(),202);
+        let rejected=call(Method::POST,format!("/integrations/{downloader}/action"),json!({"action":"submit","request_id":monitored,"nzb":include_str!("fixtures/valid.nzb")})).await.unwrap();assert_eq!(rejected.status(),202);
         let queued:Value=rejected.json().await.unwrap();
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let rejection:Value=call(Method::GET,format!("/acquisitions/{}/submission",queued["acquisition_id"].as_str().unwrap()),Value::Null).await.unwrap().json().await.unwrap();

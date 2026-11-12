@@ -65,7 +65,6 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       data: { name: title, managed: true, folders: [{ kind: "music", path: root }] },
     });
     expect(library.status()).toBe(200);
-    const libraryId = (await library.json()).id;
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
@@ -88,9 +87,6 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await review
       .getByRole("combobox", { name: "Downloader", exact: true })
       .selectOption(downloaderId);
-    await review
-      .getByRole("combobox", { name: "Import library", exact: true })
-      .selectOption(libraryId);
     indexer.pauseRetrieval();
     const acceptance = page.waitForResponse(
       (response) => response.url().endsWith("/submit") && response.request().method() === "POST",
@@ -123,9 +119,6 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     const upload = async () => {
       await page.getByRole("button", { name: "Upload NZB", exact: true }).click();
       await page.getByRole("combobox", { name: "Request", exact: true }).selectOption(requestId!);
-      await page
-        .getByRole("combobox", { name: "Import library", exact: true })
-        .selectOption(libraryId);
       await page.getByLabel("NZB file", { exact: true }).setInputFiles({
         name: "Queued.nzb",
         mimeType: "application/x-nzb",

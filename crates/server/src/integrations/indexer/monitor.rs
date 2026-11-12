@@ -45,13 +45,13 @@ pub struct SearchMonitor {
     pub next_search_at: DateTime<Utc>,
     pub last_search_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
-    pub automatic: Option<super::SelectRelease>,
+    pub automatic: Option<super::ReleaseTarget>,
     #[serde(default)]
     pub decision_profile_id: Option<Uuid>,
 }
 
 async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option<SearchMonitor>> {
-    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',CASE WHEN automatic_downloader_id IS NOT NULL THEN jsonb_build_object('downloader_id',automatic_downloader_id,'library_id',automatic_library_id,'folder_id',automatic_folder_id,'category',automatic_category) END,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
+    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',CASE WHEN automatic_downloader_id IS NOT NULL THEN jsonb_build_object('downloader_id',automatic_downloader_id,'category',coalesce(automatic_category,'')) END,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
     crate::api::response::<Option<SearchMonitor>>(json!(value)).map(|Json(value)| value)
 }
 
@@ -128,7 +128,7 @@ pub async fn update(
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
     let automatic = match input.automatic {
-        Some(target) if input.enabled || target.library_id.is_some() => {
+        Some(target) if input.enabled => {
             crate::integrations::submissions::validate_category(&target.category)?;
             Some(target.resolve(&mut tx, identity.profile_id, id).await?)
         }

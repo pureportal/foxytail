@@ -101,16 +101,14 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
                 .fetch_one(&state.db)
                 .await
                 .unwrap();
-        let library: Value = call(
+        let library = call(
             Method::POST,
             "/libraries".into(),
             json!({"name":"Music","managed":true,"folders":[{"kind":"music","path":root}]}),
         )
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
+        assert_eq!(library.status(), 200);
         let created: Value = call(
             Method::POST,
             "/requests".into(),
@@ -151,7 +149,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
             .as_str()
             .unwrap();
         let path = format!("/requests/{request}/releases/{release}/submit");
-        let selection = json!({"downloader_id":downloader,"library_id":library["id"]});
+        let selection = json!({"downloader_id":downloader});
         let (saved_origin, saved_secret, saved_options): (String, String, Value) = sqlx::query_as(
             "SELECT base_url,encrypted_secret,options FROM integrations WHERE id=$1",
         )

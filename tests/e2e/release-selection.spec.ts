@@ -59,7 +59,6 @@ test("saved release selections reject changed indexers and recover with a new se
       data: { name: title, managed: true, folders: [{ kind: "music", path: root }] },
     });
     expect(library.status()).toBe(200);
-    const libraryId = (await library.json()).id;
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
@@ -79,9 +78,6 @@ test("saved release selections reject changed indexers and recover with a new se
     await expect(candidate).toHaveCount(1);
     await candidate.getByRole("button", { name: "Select release", exact: true }).click();
     await review.getByRole("combobox", { name: "Downloader", exact: true }).selectOption(service!);
-    await review
-      .getByRole("combobox", { name: "Import library", exact: true })
-      .selectOption(libraryId);
     await db.query("UPDATE integrations SET options=$2 WHERE id=$1", [
       integration,
       { changed: true },

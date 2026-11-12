@@ -26,11 +26,12 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
-    const root = path.join(data, `standard-${randomUUID()}`);
-    await mkdir(root, { recursive: true });
+    const [disk] = await (await page.request.get("/api/v1/storage/disks")).json();
+    const libraryFolder = `standard-${randomUUID()}`;
+    const root = path.join(disk.path, libraryFolder);
     const created = await page.request.post("/api/v1/libraries/standard", {
       headers,
-      data: { name: "Uploads", roots: [root] },
+      data: { name: "Uploads", roots: [{ disk: disk.path, folder: libraryFolder }] },
     });
     expect(created.status()).toBe(200);
     const { id: library } = await created.json();
@@ -59,7 +60,7 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
       has: page.getByRole("heading", { name: "Uploads", exact: true }),
     });
     await expect(card.getByText("Movies › Anime", { exact: true })).toBeVisible();
-    await expect(card.getByText("Books", { exact: true })).toBeVisible();
+    await expect(card.getByText("Books › Books", { exact: true })).toBeVisible();
 
     await database.query(`UPDATE "${schema}".sessions SET settings_until=NULL WHERE id=$1`, [
       identity.session_id,

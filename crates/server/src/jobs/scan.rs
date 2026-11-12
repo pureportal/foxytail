@@ -84,6 +84,15 @@ async fn refresh_folder_availability(
     let mut present = Vec::new();
     let mut missing = Vec::new();
     for folder in folders {
+        if folder.section.is_some()
+            && let Some(root) = folder.root.as_deref()
+            && tokio::fs::metadata(root)
+                .await
+                .is_ok_and(|metadata| metadata.is_dir())
+            && let Err(error) = tokio::fs::create_dir_all(&folder.path).await
+        {
+            tracing::warn!(error_code = "library_section_unwritable", cause = %error, "Library section folder not created");
+        }
         if tokio::fs::metadata(&folder.path)
             .await
             .is_ok_and(|metadata| metadata.is_dir())

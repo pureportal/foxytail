@@ -123,7 +123,6 @@ pub struct Fixture {
     pub other_profile: Uuid,
     pub integration: Uuid,
     pub library: Uuid,
-    pub protected_library: Uuid,
     pub service: Downloader,
 }
 
@@ -149,8 +148,8 @@ impl Fixture {
         let value: Value = response.json().await.unwrap();
         value["id"].as_str().unwrap().parse().unwrap()
     }
-    pub async fn start(&self, request: Uuid, protected: bool) -> Uuid {
-        let response=self.call(Method::POST,&format!("/api/v1/integrations/{}/action",self.integration),json!({"action":"submit","request_id":request,"library_id":if protected{self.protected_library}else{self.library},"nzb":include_str!("../fixtures/valid.nzb"),"category":"fixture"}),&self.token).await;
+    pub async fn start(&self, request: Uuid) -> Uuid {
+        let response=self.call(Method::POST,&format!("/api/v1/integrations/{}/action",self.integration),json!({"action":"submit","request_id":request,"nzb":include_str!("../fixtures/valid.nzb"),"category":"fixture"}),&self.token).await;
         assert_eq!(response.status(), 202, "{}", response.text().await.unwrap());
         let value: Value = response.json().await.unwrap();
         assert!(value["nzo_id"].is_null());
@@ -332,7 +331,6 @@ where
         other_profile: other_identity.profile_id,
         integration,
         library: libraries[0],
-        protected_library: libraries[1],
         service: service.clone(),
     };
     let outcome = std::panic::AssertUnwindSafe(test(fixture))

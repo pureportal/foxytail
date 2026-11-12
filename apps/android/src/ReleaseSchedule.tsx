@@ -85,13 +85,6 @@ export function ReleaseSchedule({
                 change={(downloader) => model.edit({ downloader })}
                 disabled={busy}
               />
-              <Choice
-                label="Automatic import library"
-                value={value.library}
-                options={libraries.map((item) => ({ id: item.id, label: item.name }))}
-                change={(library) => model.edit({ library })}
-                disabled={busy}
-              />
               <Field
                 label="SABnzbd category"
                 value={value.category}

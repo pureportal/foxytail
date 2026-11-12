@@ -2,7 +2,7 @@ import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { ApiError, integrations_action, type Api } from "@foxytail/sdk";
-import type { Library, MediaRequest } from "@foxytail/contracts";
+import type { MediaRequest } from "@foxytail/contracts";
 import { Button, Field, useStyles } from "./controls";
 import { Choice } from "./Choice";
 
@@ -19,7 +19,6 @@ export function NzbUpload({
   api,
   service,
   requests,
-  libraries,
   busy,
   changed,
   run,
@@ -28,7 +27,6 @@ export function NzbUpload({
   api: Api;
   service: string;
   requests: MediaRequest[];
-  libraries: Library[];
   busy: boolean;
   changed: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -36,7 +34,6 @@ export function NzbUpload({
 }) {
   const styles = useStyles();
   const [request, setRequest] = useState("");
-  const [library, setLibrary] = useState("");
   const [category, setCategory] = useState("");
   const file = selection.file;
   const [working, setWorking] = useState(false);
@@ -44,12 +41,6 @@ export function NzbUpload({
   const approved = requests.filter((request) => request.status === "monitoring");
   const wanted =
     approved.find((value) => value.id === request) ?? (request || file ? undefined : approved[0]);
-  const targets = libraries.filter(
-    (library) =>
-      Boolean(wanted && library.kinds.includes(wanted.kind)) &&
-      library.protected === wanted?.protected,
-  );
-  const destination = targets.some((value) => value.id === library) ? library : "";
   useEffect(
     () => () => {
       generation.current++;
@@ -79,7 +70,6 @@ export function NzbUpload({
           request_id: wanted.id,
           nzb: file.nzb,
           category,
-          library_id: destination || null,
         },
       );
       if (
@@ -103,20 +93,7 @@ export function NzbUpload({
         value={wanted?.id ?? ""}
         options={approved.map((request) => ({ id: request.id, label: request.title }))}
         disabled={busy || working}
-        change={(id) => {
-          setRequest(id);
-          setLibrary("");
-        }}
-      />
-      <Choice
-        label="Import library"
-        value={destination}
-        disabled={busy || working}
-        options={[
-          { id: "", label: "None" },
-          ...targets.map((library) => ({ id: library.id, label: library.name })),
-        ]}
-        change={setLibrary}
+        change={setRequest}
       />
       <Button
         title={selection.unlocked ? "Lock and choose NZB" : "Choose NZB"}

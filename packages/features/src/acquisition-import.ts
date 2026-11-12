@@ -122,12 +122,10 @@ export class AcquisitionImport {
     }
   }
 
-  async submit(library: string) {
+  async submit() {
     const { review, files, confirmed, busy } = this.snapshot;
     if (busy) return false;
-    if (!review || !library || !confirmed)
-      throw new Error("Confirm the identity and coverage first.");
-    if (library !== review.library_id) throw new Error("Use the reviewed import library.");
+    if (!review || !confirmed) throw new Error("Confirm the identity and coverage first.");
     const selected = files.filter((file) => file.selected);
     if (!selected.length) throw new Error("Select at least one file to import.");
     const coverage = new Set<string>();
@@ -168,7 +166,6 @@ export class AcquisitionImport {
         {
           action: "import",
           nzo_id: this.download,
-          library_id: library,
           confirmation: {
             manifest_hash: review.manifest_hash,
             identity_confirmed: true,

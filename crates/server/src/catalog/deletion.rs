@@ -50,8 +50,7 @@ pub async fn delete(
         "SELECT EXISTS(SELECT 1 FROM acquisitions WHERE library_id=ANY($1) AND status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))
             OR EXISTS(SELECT 1 FROM automatic_acquisitions WHERE library_id=ANY($1) AND state='staged')
             OR EXISTS(SELECT 1 FROM import_journal WHERE library_id=ANY($1) AND state IN ('copying','copied'))
-            OR EXISTS(SELECT 1 FROM storage_moves WHERE library_id=ANY($1) AND state IN ('copying','publishing','cleanup'))
-            OR EXISTS(SELECT 1 FROM library_migrations WHERE (library_id=ANY($1) OR sources && $1) AND state IN ('queued','moving','cataloging'))",
+            OR EXISTS(SELECT 1 FROM storage_moves WHERE library_id=ANY($1) AND state IN ('copying','publishing','cleanup'))",
     )
     .bind(&group)
     .fetch_one(&mut *tx)

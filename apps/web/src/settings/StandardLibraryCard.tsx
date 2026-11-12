@@ -10,14 +10,47 @@ import {
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
-import { MigrationDialog } from "./MigrationDialog";
+import { DiskFields, useStorageDisks } from "./LibraryForm";
 import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
+
+function AddDisk({
+  api,
+  library,
+  refresh,
+  close,
+}: {
+  api: Api;
+  library: Library;
+  refresh: () => Promise<void>;
+  close: () => void;
+}) {
+  const { disks, error } = useStorageDisks(api);
+  if (error) return <p role="alert">{error}</p>;
+  if (!disks) return null;
+  return (
+    <ActionForm
+      label="Add disk"
+      success="Folders created. Scanning…"
+      onSaved={close}
+      action={async (data) => {
+        await api.request(`/api/v1/libraries/${library.id}/roots`, "POST", {
+          disk: data.get("disk"),
+          folder: data.get("folder") ?? "",
+        });
+        await refresh();
+      }}
+    >
+      <div className="library-folder-row full-width">
+        <DiskFields disks={disks} diskName="disk" folderName="folder" />
+      </div>
+    </ActionForm>
+  );
+}
 
 export function StandardLibraryCard({
   api,
   library,
   sections,
-  movable,
   decisionProfiles,
   scanning,
   refresh,
@@ -29,7 +62,6 @@ export function StandardLibraryCard({
   api: Api;
   library: Library;
   sections: Library[];
-  movable: Library[];
   decisionProfiles: DecisionProfile[];
   scanning: boolean;
   refresh: () => Promise<void>;
@@ -120,34 +152,8 @@ export function StandardLibraryCard({
       </ul>
       <footer className="library-card-footer">
         <ActionDialog label="Add disk" icon="plus">
-          {(close) => (
-            <ActionForm
-              label="Add disk"
-              success="Folders created. Scanning…"
-              onSaved={close}
-              action={async (data) => {
-                await api.request(`/api/v1/libraries/${library.id}/roots`, "POST", {
-                  path: data.get("path"),
-                });
-                await refresh();
-              }}
-            >
-              <label className="full-width">
-                Server folder
-                <input name="path" required maxLength={4096} spellCheck={false} />
-              </label>
-            </ActionForm>
-          )}
+          {(close) => <AddDisk api={api} library={library} refresh={refresh} close={close} />}
         </ActionDialog>
-        {movable.length > 0 && (
-          <MigrationDialog
-            api={api}
-            library={library}
-            sources={movable}
-            refresh={refresh}
-            run={run}
-          />
-        )}
         <label className="library-toggle">
           <input
             type="checkbox"

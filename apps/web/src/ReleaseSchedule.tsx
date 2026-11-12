@@ -3,11 +3,9 @@ import { message } from "@foxytail/features";
 import type { Integration, Library } from "@foxytail/contracts";
 import { ApiError } from "@foxytail/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { DestinationPicker } from "./DestinationPicker";
 
 export function ReleaseSchedule({
   model,
-  kind,
   downloaders,
   libraries,
   disabled,
@@ -15,7 +13,6 @@ export function ReleaseSchedule({
   updated,
 }: {
   model: AcquisitionSchedule;
-  kind: string;
   updated: () => Promise<void>;
   downloaders: Integration[];
   libraries: Library[];
@@ -112,16 +109,6 @@ export function ReleaseSchedule({
                   ))}
                 </select>
               </label>
-              <DestinationPicker
-                label="Automatic import library"
-                emptyLabel="Automatic"
-                libraries={libraries}
-                kind={kind}
-                library={value.library}
-                folder={value.folder}
-                disabled={working}
-                onChange={(library, folder) => model.edit({ library, folder })}
-              />
               <label>
                 SABnzbd category
                 <input

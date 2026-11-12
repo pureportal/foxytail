@@ -8,7 +8,7 @@ const reply = (body: unknown, status = 200) => ({
   status,
   json: async () => body,
 });
-const input = { downloader_id: "downloader", library_id: "library", category: "music" };
+const input = { downloader_id: "downloader", category: "music" };
 const ready = {
   state: "ready",
   result: { type: "download_queued", request_id: "request", acquisition_id: "acquisition" },

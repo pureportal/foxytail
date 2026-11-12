@@ -224,7 +224,7 @@ async fn verify_import(
         .call(
             Method::POST,
             &action,
-            json!({"action":"import","nzo_id":acquisition,"library_id":library}),
+            json!({"action":"import","nzo_id":acquisition}),
         )
         .await;
     assert_eq!(start.status(), 200);
@@ -274,9 +274,27 @@ async fn verify_import(
     );
     let mut confirmation = json!({"manifest_hash":review["manifest_hash"],"identity_confirmed":false,
         "files":[{"file_index":0,"season":if absolute { Value::Null } else { json!(1) },"episodes":numbers}]});
-    assert_eq!(api.call(Method::POST, &action, json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(), 409);
+    assert_eq!(
+        api.call(
+            Method::POST,
+            &action,
+            json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+        )
+        .await
+        .status(),
+        409
+    );
     confirmation["identity_confirmed"] = json!(true);
-    assert_eq!(api.call(Method::POST, &action, json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(), 200);
+    assert_eq!(
+        api.call(
+            Method::POST,
+            &action,
+            json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+        )
+        .await
+        .status(),
+        200
+    );
     queued::run(state, &format!("acquisition_import:{acquisition}")).await;
     let detail = api.get(&format!("/api/v1/requests/{request}")).await;
     assert_eq!(detail["request"]["status"], "available", "{detail}");

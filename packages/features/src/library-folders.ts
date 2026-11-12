@@ -1,4 +1,4 @@
-import type { Library, LibraryFolder, LibrarySection } from "@foxytail/contracts";
+import type { Library, LibraryFolder, LibrarySection, StorageDisk } from "@foxytail/contracts";
 import { formatBytes } from "./request-progress.ts";
 
 export const libraryKinds = [
@@ -40,19 +40,14 @@ export function destinationLibraries(libraries: Library[], kind: string) {
     .sort((left, right) => left.kinds.length - right.kinds.length);
 }
 
-export function destinationFolders(library: Library | undefined, kind: string): LibraryFolder[] {
-  return (library?.folders ?? []).filter((folder) => folder.kind === kind && folder.available);
-}
-
 export function displayPath(path: string) {
   if (path.toUpperCase().startsWith("\\\\?\\UNC\\")) return `\\\\${path.slice(8)}`;
   return path.startsWith("\\\\?\\") ? path.slice(4) : path;
 }
 
-export function folderName(folder: LibraryFolder) {
-  const path = displayPath(folder.path);
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts.slice(-2).join("/") || path;
+export function diskLabel(disk: StorageDisk) {
+  const free = formatBytes(disk.free_bytes) ?? "0 MB";
+  return `${disk.name} · ${free} free of ${formatBytes(disk.total_bytes)}`;
 }
 
 export function folderCapacity(folder: LibraryFolder) {
@@ -75,7 +70,10 @@ export const sectionLabels: Record<LibrarySection, string> = {
   "series/anime": "Series › Anime",
   "series/adult": "Series › Adult",
   "series/hentai": "Series › Hentai",
-  books: "Books",
+  "books/books": "Books › Books",
+  "books/children": "Books › Children",
+  "books/comics": "Books › Comics",
+  "books/manga": "Books › Manga",
   music: "Music",
 };
 

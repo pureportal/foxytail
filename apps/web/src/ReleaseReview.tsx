@@ -10,7 +10,6 @@ import {
   releasePolicy,
   releasePolicyDraft,
 } from "@foxytail/features";
-import { DestinationPicker } from "./DestinationPicker";
 import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseSchedule } from "./ReleaseSchedule";
 import { request_search_monitor, type Api } from "@foxytail/sdk";
@@ -41,7 +40,6 @@ export function ReleaseReview({
 }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [importTarget, setImportTarget] = useState({ library: "", folder: "" });
   const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -196,7 +194,6 @@ export function ReleaseReview({
         </button>
         <ReleaseSchedule
           model={schedule}
-          kind={request.kind}
           downloaders={downloaders}
           libraries={libraries}
           disabled={working}
@@ -272,8 +269,6 @@ export function ReleaseReview({
               try {
                 await queue(selected.id, {
                   downloader_id: String(data.get("downloader")),
-                  library_id: String(data.get("library")),
-                  folder_id: String(data.get("folder") ?? "") || null,
                   category: String(data.get("category") ?? ""),
                 });
               } finally {
@@ -296,18 +291,6 @@ export function ReleaseReview({
               ))}
             </select>
           </label>
-          <DestinationPicker
-            label="Import library"
-            placeholder="Select library"
-            libraryName="library"
-            folderName="folder"
-            libraries={libraries}
-            kind={request.kind}
-            library={importTarget.library}
-            folder={importTarget.folder}
-            disabled={working}
-            onChange={(library, folder) => setImportTarget({ library, folder })}
-          />
           <label>
             SABnzbd category
             <input name="category" maxLength={128} disabled={working} />

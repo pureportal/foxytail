@@ -47,8 +47,8 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   await openSettingsPage(page, "Libraries");
   await page.getByRole("button", { name: "Add library", exact: true }).click();
   const library = page.getByRole("form", { name: "Add library", exact: true });
-  await library.getByRole("textbox", { name: "Server folder", exact: true }).fill("/media");
-  await library.getByRole("textbox", { name: "Server folder", exact: true }).fill("");
+  await library.getByRole("textbox", { name: "Folder on disk", exact: true }).fill("Media");
+  await library.getByRole("textbox", { name: "Folder on disk", exact: true }).fill("");
   await page.keyboard.press("Escape");
   await expect(library).toHaveCount(0);
   await openSettingsPage(page, "Indexers");

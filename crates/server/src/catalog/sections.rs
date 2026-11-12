@@ -19,13 +19,19 @@ pub enum Section {
     SeriesAdult,
     #[serde(rename = "series/hentai")]
     SeriesHentai,
-    #[serde(rename = "books")]
-    Books,
+    #[serde(rename = "books/books")]
+    BooksBooks,
+    #[serde(rename = "books/children")]
+    BooksChildren,
+    #[serde(rename = "books/comics")]
+    BooksComics,
+    #[serde(rename = "books/manga")]
+    BooksManga,
     #[serde(rename = "music")]
     Music,
 }
 
-pub const ALL: [Section; 10] = [
+pub const ALL: [Section; 13] = [
     Section::MoviesTv,
     Section::MoviesAnime,
     Section::MoviesAdult,
@@ -34,7 +40,10 @@ pub const ALL: [Section; 10] = [
     Section::SeriesAnime,
     Section::SeriesAdult,
     Section::SeriesHentai,
-    Section::Books,
+    Section::BooksBooks,
+    Section::BooksChildren,
+    Section::BooksComics,
+    Section::BooksManga,
     Section::Music,
 ];
 
@@ -49,7 +58,10 @@ impl Section {
             Self::SeriesAnime => "series/anime",
             Self::SeriesAdult => "series/adult",
             Self::SeriesHentai => "series/hentai",
-            Self::Books => "books",
+            Self::BooksBooks => "books/books",
+            Self::BooksChildren => "books/children",
+            Self::BooksComics => "books/comics",
+            Self::BooksManga => "books/manga",
             Self::Music => "music",
         }
     }
@@ -68,7 +80,10 @@ impl Section {
             Self::SeriesAnime => &["Series", "Anime"],
             Self::SeriesAdult => &["Series", "Adult"],
             Self::SeriesHentai => &["Series", "Hentai"],
-            Self::Books => &["Books"],
+            Self::BooksBooks => &["Books", "Books"],
+            Self::BooksChildren => &["Books", "Children"],
+            Self::BooksComics => &["Books", "Comics"],
+            Self::BooksManga => &["Books", "Manga"],
             Self::Music => &["Music"],
         }
     }
@@ -78,7 +93,10 @@ impl Section {
             Self::MoviesTv | Self::MoviesAnime | Self::MoviesAdult | Self::MoviesHentai => "movie",
             Self::SeriesTv | Self::SeriesAdult => "series",
             Self::SeriesAnime | Self::SeriesHentai => "anime",
-            Self::Books => "book",
+            Self::BooksBooks => "book",
+            Self::BooksChildren => "children",
+            Self::BooksComics => "comic",
+            Self::BooksManga => "manga",
             Self::Music => "music",
         }
     }
@@ -91,15 +109,15 @@ impl Section {
     }
 
     pub fn accepts(self, kind: &str) -> bool {
-        match self {
-            Self::Books => crate::books::is_book_kind(kind),
-            section => section.kind() == kind,
-        }
+        self.kind() == kind
     }
 
     pub fn for_title(kind: &str, protected: bool, anime: bool) -> Option<Self> {
         Some(match (kind, protected, anime) {
-            (kind, _, _) if crate::books::is_book_kind(kind) => Self::Books,
+            ("book", _, _) => Self::BooksBooks,
+            ("children", _, _) => Self::BooksChildren,
+            ("comic", _, _) => Self::BooksComics,
+            ("manga", _, _) => Self::BooksManga,
             ("music", _, _) => Self::Music,
             ("movie", false, false) => Self::MoviesTv,
             ("movie", false, true) => Self::MoviesAnime,
@@ -195,7 +213,19 @@ mod tests {
         );
         assert_eq!(
             Section::for_title("manga", false, false),
-            Some(Section::Books)
+            Some(Section::BooksManga)
+        );
+        assert_eq!(
+            Section::for_title("children", false, false),
+            Some(Section::BooksChildren)
+        );
+        assert_eq!(
+            Section::for_title("comic", false, false),
+            Some(Section::BooksComics)
+        );
+        assert_eq!(
+            Section::for_title("book", false, false),
+            Some(Section::BooksBooks)
         );
         assert_eq!(
             Section::for_title("music", false, false),
@@ -214,7 +244,9 @@ mod tests {
             assert_eq!(Section::parse(section.value()), Some(section));
             assert!(section.accepts(section.kind()));
         }
-        assert!(Section::Books.accepts("comic"));
+        assert!(Section::BooksComics.accepts("comic"));
+        assert!(!Section::BooksBooks.accepts("manga"));
+        assert_eq!(Section::BooksManga.directories(), ["Books", "Manga"]);
         assert!(!Section::MoviesTv.accepts("series"));
     }
 

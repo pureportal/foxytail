@@ -31,7 +31,7 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
             .bind(indexer).bind(security::encrypt("schedule-key",&fixture.state.config.master_key).unwrap()).execute(&fixture.state.db).await.unwrap();
         sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,indexer_id,policy,enabled,interval_seconds,next_search_at) VALUES($1,$2,$3,$4,'{}',true,3600,now()+interval '1 hour')")
             .bind(request).bind(Uuid::new_v4()).bind(fixture.identity.profile_id).bind(indexer).execute(&fixture.state.db).await.unwrap();
-        let acquisition=fixture.start(request,false).await;
+        let acquisition=fixture.start(request).await;
         assert_eq!(fixture.posts(),0);
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&fixture.state.db).await.unwrap(),"selected");
         assert_eq!(fixture.inspect(acquisition).await["status"],"pending_submission");
@@ -53,7 +53,7 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
         fixture.dispatch(acquisition).await;
         assert_eq!(fixture.posts(),0);
         assert_eq!(fixture.inspect(acquisition).await["status"],"cancelled");
-        let resumed=fixture.start(request,false).await;
+        let resumed=fixture.start(request).await;
         let restarted=media_server::connect((*fixture.state.config).clone(),true).await.unwrap();
         assert_eq!(restarted.server_id,fixture.state.server_id);
         fixture.select_job(&format!("download_submit:{resumed}")).await;
@@ -82,7 +82,7 @@ async fn changed_access_sources_targets_and_configuration_cannot_reach_the_downl
         let options:Value=sqlx::query_scalar("SELECT options FROM integrations WHERE id=$1").bind(fixture.integration).fetch_one(&fixture.state.db).await.unwrap();
         for change in ["revoked","administration","profile","protected","library","downloader","expiry","payload","exhausted"] {
             let request=fixture.request(false).await;
-            let acquisition=fixture.start(request,false).await;
+            let acquisition=fixture.start(request).await;
             match change {
                 "revoked"=>{sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1").bind(fixture.identity.session_id).execute(&fixture.state.db).await.unwrap();}
                 "administration"=>{sqlx::query("UPDATE sessions SET administration=false WHERE id=$1").bind(fixture.identity.session_id).execute(&fixture.state.db).await.unwrap();}
@@ -114,7 +114,7 @@ async fn uncertain_posts_and_worker_restart_reconcile_without_posting_again() {
         for mode in [Mode::LostReply,Mode::Hold] {
             *fixture.service.mode.write().await=mode;
             let request=fixture.request(false).await;
-            let acquisition=fixture.start(request,false).await;
+            let acquisition=fixture.start(request).await;
             if matches!(mode,Mode::Hold) {
                 fixture.select_job(&format!("download_submit:{acquisition}")).await;
                 let worker_state=fixture.state.clone();
@@ -155,7 +155,7 @@ async fn uncertain_posts_and_worker_restart_reconcile_without_posting_again() {
 async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_recoverable() {
     run_case(|fixture|async move {
         let request=fixture.request(false).await;
-        let acquisition=fixture.start(request,false).await;
+        let acquisition=fixture.start(request).await;
         fixture.select_job(&format!("download_submit:{acquisition}")).await;
         let mut hold=fixture.state.db.begin().await.unwrap();
         sqlx::query("SELECT id FROM acquisitions WHERE id=$1 FOR UPDATE").bind(acquisition).fetch_one(&mut *hold).await.unwrap();
@@ -180,7 +180,7 @@ async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_reco
         assert_eq!(fixture.posts(),1);
         *fixture.service.mode.write().await=Mode::Reject;
         let rejected=fixture.request(false).await;
-        let acquisition=fixture.start(rejected,false).await;
+        let acquisition=fixture.start(rejected).await;
         fixture.dispatch(acquisition).await;
         let value=fixture.inspect(acquisition).await;
         assert_eq!(value["status"],"needs_attention");
@@ -190,7 +190,7 @@ async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_reco
         assert_eq!(request["request"]["status"],"needs_attention");
         assert_eq!(fixture.call(Method::PATCH,&format!("/api/v1/requests/{rejected}"),json!({"status":"monitoring"}),&fixture.token).await.status(),204);
         *fixture.service.mode.write().await=Mode::Normal;
-        let retry=fixture.start(rejected,false).await;
+        let retry=fixture.start(rejected).await;
         fixture.dispatch(retry).await;
         assert_eq!(fixture.inspect(retry).await["status"],"submitted");
     }).await;
@@ -201,7 +201,7 @@ async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_reco
 async fn protected_queued_submissions_are_owner_scoped_and_stop_after_locking() {
     run_case(|fixture| async move {
         let request = fixture.request(true).await;
-        let acquisition = fixture.start(request, true).await;
+        let acquisition = fixture.start(request).await;
         let job: Uuid = sqlx::query_scalar("SELECT id FROM jobs WHERE idempotency_key=$1")
             .bind(format!("download_submit:{acquisition}"))
             .fetch_one(&fixture.state.db)
@@ -293,7 +293,7 @@ async fn an_unconfirmed_submission_requires_attention_without_success_or_resubmi
     run_case(|fixture| async move {
         *fixture.service.mode.write().await = Mode::Unconfirmed;
         let request = fixture.request(false).await;
-        let acquisition = fixture.start(request, false).await;
+        let acquisition = fixture.start(request).await;
         fixture.dispatch(acquisition).await;
         assert_eq!(
             fixture.inspect(acquisition).await["status"],

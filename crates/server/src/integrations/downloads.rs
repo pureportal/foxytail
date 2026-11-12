@@ -82,8 +82,6 @@ pub struct Action {
     request_id: Option<Uuid>,
     nzb: Option<String>,
     category: Option<String>,
-    library_id: Option<Uuid>,
-    folder_id: Option<Uuid>,
     confirmation: Option<crate::acquisition_import::ImportConfirmation>,
 }
 
@@ -119,16 +117,11 @@ pub async fn action(
         if !valid_download_id(&nzo) {
             return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_download_id"));
         }
-        let library = input
-            .library_id
-            .ok_or(ApiError(StatusCode::BAD_REQUEST, "import_library_required"))?;
         let acquisition = crate::acquisition_import::schedule(
             &state,
             &integration,
             &identity,
             &nzo,
-            library,
-            input.folder_id,
             input.confirmation,
         )
         .await?;
@@ -144,6 +137,20 @@ pub async fn action(
         let nzb = input
             .nzb
             .ok_or(ApiError(StatusCode::BAD_REQUEST, "nzb_required"))?;
+        let library = {
+            let mut connection = state.db.acquire().await?;
+            match crate::catalog::destinations::for_request(
+                &mut connection,
+                identity.profile_id,
+                request_id,
+            )
+            .await
+            {
+                Ok(destination) => Some(destination.library),
+                Err(ApiError(_, "library_folder_unavailable")) => None,
+                Err(error) => return Err(error),
+            }
+        };
         super::submissions::submit(
             &state,
             &headers,
@@ -152,8 +159,8 @@ pub async fn action(
                 request_id,
                 nzb,
                 category: input.category.unwrap_or_default(),
-                library_id: input.library_id,
-                folder_id: input.folder_id,
+                library_id: library,
+                folder_id: None,
                 release_id: None,
             },
         )

@@ -27,7 +27,6 @@ export function ReleaseTarget({
   const styles = useStyles();
   useBack(close);
   const [downloader, setDownloader] = useState(downloaders[0]?.id ?? "");
-  const [library, setLibrary] = useState(libraries[0]?.id ?? "");
   const [category, setCategory] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   return (
@@ -47,16 +46,6 @@ export function ReleaseTarget({
           setConfirmed(false);
         }}
       />
-      <Choice
-        label="Import library"
-        value={library}
-        options={libraries.map((library) => ({ id: library.id, label: library.name }))}
-        disabled={busy}
-        change={(id) => {
-          setLibrary(id);
-          setConfirmed(false);
-        }}
-      />
       <Field
         label="Category"
         value={category}
@@ -72,8 +61,8 @@ export function ReleaseTarget({
       />
       <Button
         title="Download release"
-        disabled={busy || !confirmed || !downloader || !library}
-        action={() => submit({ downloader_id: downloader, library_id: library, category })}
+        disabled={busy || !confirmed || !downloader || !libraries.length}
+        action={() => submit({ downloader_id: downloader, category })}
       />
     </ScrollView>
   );

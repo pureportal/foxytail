@@ -74,7 +74,6 @@ export function LibrarySettings({
             api={api}
             library={library}
             sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
-            movable={custom}
             decisionProfiles={decisionProfiles}
             scanning={scanning === library.id}
             refresh={refresh}

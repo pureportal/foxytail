@@ -33,7 +33,6 @@ export function ImportReview({
   useBack(close);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const destination = libraries.find((library) => library.id === state.review?.library_id);
-  const library = destination?.id ?? "";
   const [episodes, setEpisodes] = useState(false);
   const { review, busy } = state;
   useEffect(() => {
@@ -155,11 +154,11 @@ export function ImportReview({
           <Button
             title="Confirm import"
             disabled={
-              busy || !library || !state.confirmed || !state.files.some((file) => file.selected)
+              busy || !destination || !state.confirmed || !state.files.some((file) => file.selected)
             }
             action={() =>
               void run(async () => {
-                if (await model.submit(library)) {
+                if (await model.submit()) {
                   await changed();
                   close();
                 }

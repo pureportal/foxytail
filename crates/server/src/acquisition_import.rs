@@ -41,7 +41,7 @@ async fn target(
     kind: &str,
 ) -> ApiResult<Target> {
     let (holds_kind, managed, protected): (bool, bool, bool) =
-        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND (f.kind=$2 OR (f.section='books' AND $2 IN ('book','children','comic','manga')))),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
             .bind(library)
             .bind(kind)
             .fetch_one(&mut **tx)
@@ -111,8 +111,6 @@ pub(crate) async fn schedule(
     integration: &Integration,
     identity: &Identity,
     nzo: &str,
-    library: Uuid,
-    folder: Option<Uuid>,
     confirmation: Option<ImportConfirmation>,
 ) -> ApiResult<Uuid> {
     let mut tx = state.db.begin().await?;
@@ -120,6 +118,14 @@ pub(crate) async fn schedule(
         .bind(integration.id).bind(nzo).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&mut *tx).await?;
     let (id,status,source,previous,details):(Uuid,String,Option<String>,Option<Uuid>,Value)=sqlx::query_as("SELECT id,status,source_directory,library_id,details FROM acquisitions WHERE integration_id=$1 AND nzo_id=$2 FOR UPDATE").bind(integration.id).bind(nzo).fetch_one(&mut *tx).await?;
     ready_for_import(&status, &request_status, source.as_ref())?;
+    let library = match previous {
+        Some(library) => library,
+        None => {
+            crate::catalog::destinations::for_request(&mut tx, identity.profile_id, request)
+                .await?
+                .library
+        }
+    };
     authorize_target(&mut tx, identity, library, &kind, protected).await?;
     let pending = Pending {
         id,
@@ -128,7 +134,7 @@ pub(crate) async fn schedule(
         library: previous,
         details,
     };
-    queue(&mut tx, integration, pending, library, folder, confirmation).await?;
+    queue(&mut tx, integration, pending, library, None, confirmation).await?;
     tx.commit().await?;
     Ok(id)
 }

@@ -16,8 +16,6 @@ export type AcquisitionScheduleDraft = {
   start: string;
   automatic: boolean;
   downloader: string;
-  library: string;
-  folder: string;
   category: string;
 };
 
@@ -31,8 +29,6 @@ function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionSched
     start: monitor && Date.parse(monitor.next_search_at) > Date.now() ? monitor.next_search_at : "",
     automatic: !!(monitor?.enabled && monitor.automatic),
     downloader: monitor?.automatic?.downloader_id ?? "",
-    library: monitor?.automatic?.library_id ?? "",
-    folder: monitor?.automatic?.folder_id ?? "",
     category: monitor?.automatic?.category ?? "",
   };
 }
@@ -180,8 +176,6 @@ export class AcquisitionSchedule {
       automatic: draft.automatic
         ? {
             downloader_id: draft.downloader,
-            library_id: draft.library || null,
-            folder_id: draft.folder || null,
             category: draft.category,
           }
         : null,

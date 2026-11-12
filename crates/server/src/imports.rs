@@ -187,10 +187,10 @@ pub async fn retry(
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let query = format!(
-        "SELECT j.library_id,j.acquisition_id FROM import_journal j JOIN libraries l ON l.id=j.library_id WHERE {} AND j.id=$4",
+        "SELECT j.acquisition_id FROM import_journal j JOIN libraries l ON l.id=j.library_id WHERE {} AND j.id=$4",
         crate::catalog::ACCESS
     );
-    let (library, acquisition): (Uuid, Option<Uuid>) = sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let acquisition: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
         .bind(identity.admin)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
@@ -202,16 +202,7 @@ pub async fn retry(
             .bind(acquisition).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&state.db).await?;
         let integration: crate::integrations::Integration = sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1 AND enabled")
             .bind(integration_id).fetch_one(&state.db).await?;
-        crate::acquisition_import::schedule(
-            &state,
-            &integration,
-            &identity,
-            &nzo,
-            library,
-            None,
-            None,
-        )
-        .await?;
+        crate::acquisition_import::schedule(&state, &integration, &identity, &nzo, None).await?;
         return Ok(StatusCode::ACCEPTED);
     }
     jobs::enqueue(

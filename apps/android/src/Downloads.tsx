@@ -246,7 +246,6 @@ export function Downloads({
                   api={api}
                   service={selected}
                   requests={requests}
-                  libraries={libraries}
                   busy={busy}
                   run={run}
                   changed={refresh}
@@ -313,12 +312,12 @@ export function Downloads({
             busy={busy}
             action={(actionName) => action(item.value, actionName)}
             review={() => setReview(item.value)}
-            importFile={(library) =>
+            importFile={() =>
               change(() =>
                 integrations_action(
                   api,
                   { id: selected },
-                  { action: "import", nzo_id: item.value.nzo_id, library_id: library },
+                  { action: "import", nzo_id: item.value.nzo_id },
                 ),
               )
             }

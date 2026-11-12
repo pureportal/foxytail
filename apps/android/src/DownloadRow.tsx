@@ -1,10 +1,8 @@
 import { Text } from "./ThemedText";
-import { useState } from "react";
 import { View } from "react-native";
 import { downloadStatus } from "@foxytail/features";
 import type { Download, Library } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
-import { Choice } from "./Choice";
 
 export function DownloadRow({
   download,
@@ -23,13 +21,9 @@ export function DownloadRow({
   busy: boolean;
   action: (action: "pause" | "resume" | "cancel" | "retry") => void;
   review: () => void;
-  importFile: (library: string) => void;
+  importFile: () => void;
 }) {
   const styles = useStyles();
-  const [library, setLibrary] = useState("");
-  const destination = libraries.some((value) => value.id === library)
-    ? library
-    : (libraries[0]?.id ?? "");
   const importable =
     history &&
     download.status === "Completed" &&
@@ -54,17 +48,10 @@ export function DownloadRow({
       {importable && (
         <>
           {!libraries.length && <Text style={styles.text}>No matching managed library.</Text>}
-          <Choice
-            label="Import library"
-            options={libraries.map((library) => ({ id: library.id, label: library.name }))}
-            value={destination}
-            change={setLibrary}
-            disabled={busy}
-          />
           <Button
             title={download.import_state === "needs_attention" ? "Retry import" : "Import download"}
-            disabled={busy || !destination}
-            action={() => importFile(destination)}
+            disabled={busy || !libraries.length}
+            action={importFile}
           />
         </>
       )}

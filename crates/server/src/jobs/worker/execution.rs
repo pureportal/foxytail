@@ -78,6 +78,7 @@ pub(super) async fn execute(
         "release_history_maintenance" => {
             crate::integrations::indexer::maintenance::maintain(state).await
         }
+        "artwork_refresh" => crate::artwork::refresh::run(state).await,
         "artwork_repair" => {
             crate::artwork::repair::run(state, serde_json::from_value(payload["target"].clone())?)
                 .await
@@ -120,12 +121,6 @@ pub(super) async fn execute(
                 .await
                 .map(|_| None)
         }
-        "library_migration" => crate::catalog::migration::run(
-            state,
-            serde_json::from_value(payload["migration_id"].clone())?,
-        )
-        .await
-        .map(|_| None),
         "upload_import" => {
             crate::uploads::run(state, serde_json::from_value(payload["upload_id"].clone())?)
                 .await

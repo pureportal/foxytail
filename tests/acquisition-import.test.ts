@@ -53,14 +53,13 @@ test("manifest-bound import uses reviewed indices, selected coverage and explici
     model.confirm(true);
     model.edit(12, { selected: false });
     assert.equal(model.getSnapshot().confirmed, false);
-    await assert.rejects(model.submit("library"), /Confirm the identity/);
+    await assert.rejects(model.submit(), /Confirm the identity/);
     model.confirm(true);
-    assert.equal(await model.submit("library"), true);
+    assert.equal(await model.submit(), true);
     assert.deepEqual(writes, [
       {
         action: "import",
         nzo_id: "download",
-        library_id: "library",
         confirmation: {
           manifest_hash: "a".repeat(64),
           identity_confirmed: true,
@@ -102,10 +101,10 @@ test("filename hints prefill review without changing claims or bypassing confirm
     assert.equal(model.getSnapshot().files[0]!.episodes, numbering === "season" ? "3,4" : "12,13");
     assert.equal(model.getSnapshot().files[0]!.season, numbering === "season" ? "2" : "1");
     assert.equal(model.getSnapshot().confirmed, false);
-    await assert.rejects(model.submit("library"), /Confirm the identity/);
+    await assert.rejects(model.submit(), /Confirm the identity/);
     assert.equal(writes.length, 0);
     model.confirm(true);
-    assert.equal(await model.submit("library"), true);
+    assert.equal(await model.submit(), true);
     assert.deepEqual(value.files[0]!.claims.episodes, []);
     assert.deepEqual(value.files[0]!.claims.absolute_episodes, []);
   }
@@ -122,27 +121,14 @@ test("invalid or overlapping coverage cannot start an import", async () => {
   for (const value of ["", "0", "-1", "1,1", "1, 2.5", "10001", "1,2,"]) {
     model.edit(7, { episodes: value });
     model.confirm(true);
-    await assert.rejects(model.submit("library"));
+    await assert.rejects(model.submit());
   }
   model.edit(7, { episodes: "2" });
   model.confirm(true);
-  await assert.rejects(model.submit("library"), /only once/);
+  await assert.rejects(model.submit(), /only once/);
   model.edit(7, { season: "1001", episodes: "1" });
   model.confirm(true);
-  await assert.rejects(model.submit("library"), /season/);
-  assert.equal(posts, 0);
-});
-
-test("a reviewed manifest cannot switch its destination library", async () => {
-  let posts = 0;
-  const api = new Api("", null, async (_url, options) => {
-    if (options.method === "POST") posts++;
-    return reply(review());
-  });
-  const model = new AcquisitionImport(api, "service", "download");
-  await model.load();
-  model.confirm(true);
-  await assert.rejects(model.submit("another-library"), /reviewed import library/);
+  await assert.rejects(model.submit(), /season/);
   assert.equal(posts, 0);
 });
 
@@ -168,7 +154,7 @@ test("mixed season files retain selected coordinates and invalidate confirmation
   });
   assert.equal(model.getSnapshot().confirmed, false);
   model.confirm(true);
-  await model.submit("library");
+  await model.submit();
   assert.deepEqual((writes[0] as { confirmation: { files: unknown[] } }).confirmation.files, [
     {
       file_index: 7,
@@ -226,7 +212,7 @@ test("late import reviews and writes cannot restore a closed or replaced review"
   assert.equal(await first, null);
   assert.equal(model.getSnapshot().review!.title, "Current review");
   model.confirm(true);
-  const write = model.submit("library");
+  const write = model.submit();
   model.clear();
   accept(reply({}));
   assert.equal(await write, false);
@@ -248,10 +234,10 @@ test("an import rejection retains edits for recovery and serializes duplicate co
   const model = new AcquisitionImport(api, "service", "download");
   await model.load();
   model.confirm(true);
-  await assert.rejects(model.submit("library"), { code: "import_manifest_changed" });
+  await assert.rejects(model.submit(), { code: "import_manifest_changed" });
   assert.equal(model.getSnapshot().confirmed, true);
-  const write = model.submit("library");
-  assert.equal(await model.submit("library"), false);
+  const write = model.submit();
+  assert.equal(await model.submit(), false);
   assert.equal(posts, 2);
   finish(reply({}));
   assert.equal(await write, true);

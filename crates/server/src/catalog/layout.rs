@@ -1,4 +1,4 @@
-use super::{roots, sections};
+use super::{disks, roots, sections};
 use crate::{
     AppState,
     auth::{self, Identity},
@@ -26,17 +26,20 @@ pub(crate) fn private_name(name: &str) -> String {
 #[serde(deny_unknown_fields)]
 pub struct StandardLibraryInput {
     name: String,
-    roots: Vec<String>,
+    roots: Vec<LibraryRootInput>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LibraryRootInput {
-    path: String,
+    disk: String,
+    #[serde(default)]
+    folder: String,
 }
 
-async fn resolve_root(state: &AppState, path: &str) -> ApiResult<PathBuf> {
-    let path = roots::resolve_library(&state.config, std::path::Path::new(path))
+async fn resolve_root(state: &AppState, input: &LibraryRootInput) -> ApiResult<PathBuf> {
+    let path = disks::folder_on(state, &input.disk, &input.folder).await?;
+    let path = roots::resolve_library(&state.config, &path)
         .await
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_library_path"))?;
     if !path.is_dir() {
@@ -194,7 +197,7 @@ pub async fn add_root(
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
-    let root = resolve_root(&state, &input.path).await?;
+    let root = resolve_root(&state, &input).await?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
     let (name, managed, standard): (String, bool, bool) = sqlx::query_as("SELECT l.name,l.managed,EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1 AND l.parent_id IS NULL AND NOT l.protected FOR UPDATE")

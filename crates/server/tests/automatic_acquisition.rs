@@ -163,7 +163,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic movies","managed":true,"folders":[{"kind":"movie","path":root}]})).await.unwrap().json().await.unwrap();
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let series_root=directory.path().join("series");tokio::fs::create_dir_all(&series_root).await.unwrap();
-        let series_library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic series","managed":true,"folders":[{"kind":"series","path":series_root}]})).await.unwrap().json().await.unwrap();
+        assert_eq!(call(Method::POST,"/libraries".into(),json!({"name":"Automatic series","managed":true,"folders":[{"kind":"series","path":series_root}]})).await.unwrap().status(),200);
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let catalog_file=root.join("existing.mp4");
         assert!(tokio::process::Command::new(&state.config.ffmpeg).args(["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x90:rate=10:duration=0.2","-c:v","libx264","-threads","1"]).arg(&catalog_file).status().await.unwrap().success());
@@ -182,9 +182,8 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             if television {source["reference"]["entity"]=json!("tv");source["external_ids"]=json!({"imdb:tv":{"id":"tt0012345"}});}
             sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,source_metadata) VALUES($1,$2,$3,'Automatic Movie','monitoring',$4)").bind(request).bind(profile).bind(if television {"series"}else{"movie"}).bind(source).execute(&state.db).await.unwrap();
             if television {sqlx::query("INSERT INTO request_episodes(request_id,season,episode,air_date) VALUES($1,1,2,CURRENT_DATE+1)").bind(request).execute(&state.db).await.unwrap();}
-            let destination=if television{&series_library}else{&library};
             let path=format!("/requests/{request}/search-monitor");
-            let input=json!({"generation":null,"policy":{"format":"video1080p","preferred_groups":["TEAM"]},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":destination["id"],"category":"movies"}});
+            let input=json!({"generation":null,"policy":{"format":"video1080p","preferred_groups":["TEAM"]},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}});
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),200,"{mode}: {}",response.text().await.unwrap());
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),409,"stale overwrite: {mode}");
             let original_generation:Uuid=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();

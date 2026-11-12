@@ -241,16 +241,14 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         .await
         .unwrap();
         let downloader = &created["id"].as_str().unwrap().to_owned();
-        let library: &Value = &call(
+        let library = call(
             Method::POST,
             "/libraries".into(),
             json!({"name":"Movies","managed":true,"folders":[{"kind":"movie","path":root}]}),
         )
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
+        assert_eq!(library.status(), 200);
         sqlx::query("UPDATE jobs SET state='done'")
             .execute(&state.db)
             .await
@@ -267,7 +265,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let saved = call(
                 Method::PUT,
                 format!("/requests/{request}/search-monitor"),
-                json!({"generation":null,"policy":{"format":"video1080p"},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":library["id"],"category":"movies"}}),
+                json!({"generation":null,"policy":{"format":"video1080p"},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}}),
             )
             .await
             .unwrap();

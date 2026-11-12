@@ -113,7 +113,7 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
             let unbound:bool=sqlx::query_scalar("SELECT configuration_signature IS NULL AND request_fingerprint IS NULL FROM release_searches WHERE id=$1").bind(prior_search).fetch_one(&state.db).await.unwrap();
             assert!(unbound);
             sqlx::query("UPDATE requests SET status='monitoring' WHERE id=$1").bind(prior_request).execute(&state.db).await.unwrap();
-            let stale=client.post(format!("{origin}/api/v1/requests/{prior_request}/releases/{prior_release}/submit")).bearer_auth(&token).json(&json!({"downloader_id":prior_downloader,"library_id":library})).send().await.unwrap();
+            let stale=client.post(format!("{origin}/api/v1/requests/{prior_request}/releases/{prior_release}/submit")).bearer_auth(&token).json(&json!({"downloader_id":prior_downloader})).send().await.unwrap();
             assert_eq!(stale.status(),409);
             assert_eq!(stale.json::<Value>().await.unwrap()["error"],"release_search_stale");
             let accepted=client.post(format!("{origin}/api/v1/integrations/{integration}/metadata")).bearer_auth(&token).json(&json!({"entity":"movie","id":"42","locale":"en"})).send().await.unwrap();

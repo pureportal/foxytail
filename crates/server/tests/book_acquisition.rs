@@ -186,7 +186,7 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
         let source = json!({"provider":"openlibrary","reference":{"entity":"work","id":"OL893415W","locale":"en"},"fields":{"title":"Dune","author":"Frank Herbert","authors":["Frank Herbert"],"year":1965},"external_ids":{"openlibrary:work":{"entity":"work","id":"OL893415W"}},"fetched_at":chrono::Utc::now(),"attribution":"Open Library"});
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,status,source_metadata) VALUES($1,$2,'book','Dune','openlibrary','OL893415W','monitoring',$3)").bind(request).bind(profile).bind(source).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
-        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":library["id"],"category":"books"}})).await.unwrap();
+        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
         run_kind(&state, "release_search").await;
         let search = boundary.searches.lock().unwrap()[0].clone();
@@ -306,7 +306,7 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
         let source = json!({"provider":"openlibrary","reference":{"entity":"work","id":"OL893415W","locale":"en"},"fields":{"title":"Dune","author":"Frank Herbert","authors":["Frank Herbert"],"year":1965,"edition_titles":{"de":"Der Wüstenplanet","en":"Dune"}},"external_ids":{"openlibrary:work":{"entity":"work","id":"OL893415W"}},"fetched_at":chrono::Utc::now(),"attribution":"Open Library"});
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,status,source_metadata,languages) VALUES($1,$2,'book','Dune','openlibrary','OL893415W','monitoring',$3,ARRAY['de','en'])").bind(request).bind(profile).bind(source).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
-        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"library_id":library_id,"category":"books"}})).await.unwrap();
+        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
         let mut imported = Vec::new();
         for round in 0..2 {

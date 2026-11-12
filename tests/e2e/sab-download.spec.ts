@@ -235,9 +235,6 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
         await page
           .getByRole("combobox", { name: "Request", exact: true })
           .selectOption({ label: title });
-        await page
-          .getByRole("combobox", { name: "Import library", exact: true })
-          .selectOption(delayed ? "" : library.id);
 
         await page.getByLabel("NZB file", { exact: true }).setInputFiles({
           name: "download.nzb",
@@ -302,9 +299,6 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
           await review
             .getByRole("combobox", { name: "Downloader", exact: true })
             .selectOption(integration.id);
-          await review
-            .getByRole("combobox", { name: "Import library", exact: true })
-            .selectOption(library.id);
           const selection = page.waitForResponse(
             (reply) =>
               reply.url().includes(`/api/v1/requests/${request.id}/releases/`) &&
@@ -360,24 +354,23 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
           history.some((entry: { reason: string }) => entry.reason === "download_failed"),
         ).toBe(true);
         expect(proxy.retryCount).toBe(1);
-      } else {
-        await expect
-          .poll(async () => (await detail()).request.reason, { timeout: 90000, intervals: [1000] })
-          .toBe("import_identity_review");
-        await openDownloads(page, integration.id);
-        await page.getByRole("button", { name: "History", exact: true }).click();
-        const row = page
-          .locator("li")
-          .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-        await row.getByRole("button", { name: "Review import", exact: true }).click();
-        const review = page.getByRole("dialog", { name: "Review import", exact: true });
-        await expect(review.locator(".import-review-destination")).toContainText(library.name);
-        await review.getByLabel("These files match the requested title", { exact: true }).check();
-        await review.getByRole("button", { name: "Import files", exact: true }).click();
-        await expect
-          .poll(async () => (await detail()).request.status, { timeout: 90000, intervals: [1000] })
-          .toBe("available");
       }
+      await expect
+        .poll(async () => (await detail()).request.reason, { timeout: 90000, intervals: [1000] })
+        .toBe("import_identity_review");
+      await openDownloads(page, integration.id);
+      await page.getByRole("button", { name: "History", exact: true }).click();
+      const row = page
+        .locator("li")
+        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      await row.getByRole("button", { name: "Review import", exact: true }).click();
+      const review = page.getByRole("dialog", { name: "Review import", exact: true });
+      await expect(review.locator(".import-review-destination")).toContainText(library.name);
+      await review.getByLabel("These files match the requested title", { exact: true }).check();
+      await review.getByRole("button", { name: "Import files", exact: true }).click();
+      await expect
+        .poll(async () => (await detail()).request.status, { timeout: 90000, intervals: [1000] })
+        .toBe("available");
       const downloads = await (await page.request.get(`${route}/queue`)).json();
       expect(
         downloads.history.filter(
@@ -385,21 +378,6 @@ test("reviewed Newznab release imports real NNTP media and recovers a lost retry
         ),
       ).toEqual([expect.objectContaining({ nzo_id: nzo, title, status: "Completed" })]);
       await verifyBytes(nzo);
-      if (delayed) {
-        const download = page.locator("li").filter({
-          has: page.getByRole("heading", { name: title, exact: true }),
-        });
-        await page.getByRole("button", { name: "History", exact: true }).click();
-        await download.getByRole("button", { name: "Import download", exact: true }).click();
-        const importing = page.getByRole("dialog", { name: "Import download", exact: true });
-        await importing
-          .getByRole("combobox", { name: "Library", exact: true })
-          .selectOption(library.id);
-        await importing.getByRole("button", { name: "Import download", exact: true }).click();
-        await expect
-          .poll(async () => (await detail()).request.status, { timeout: 30000, intervals: [500] })
-          .toBe("available");
-      }
       const available = await detail();
       expect(available.items).toHaveLength(1);
       expect(available.history.map((entry: { reason: string }) => entry.reason)).toEqual(

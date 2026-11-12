@@ -283,7 +283,16 @@ async fn imports(
             )
             .await
             .unwrap();
-            assert_eq!(api.call(Method::POST,&action,json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(),200);
+            assert_eq!(
+                api.call(
+                    Method::POST,
+                    &action,
+                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                )
+                .await
+                .status(),
+                200
+            );
             queued::run(state, &format!("acquisition_import:{acquisition}")).await;
             assert_eq!(
                 sqlx::query_scalar::<_, i64>(
@@ -322,11 +331,29 @@ async fn imports(
             queued::run(state, &format!("acquisition_inspect:{acquisition}")).await;
             fresh = api.get(&review_route).await;
             assert_ne!(fresh["manifest_hash"], first_hash);
-            assert_eq!(api.call(Method::POST,&action,json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(),409);
+            assert_eq!(
+                api.call(
+                    Method::POST,
+                    &action,
+                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                )
+                .await
+                .status(),
+                409
+            );
             let mut confirmation = confirmation;
             confirmation["manifest_hash"] = fresh["manifest_hash"].clone();
             sqlx::query("UPDATE request_episodes SET provider_id='999' WHERE request_id=$1 AND season=1 AND episode=12").bind(request).execute(&state.db).await.unwrap();
-            assert_eq!(api.call(Method::POST,&action,json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(),200);
+            assert_eq!(
+                api.call(
+                    Method::POST,
+                    &action,
+                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                )
+                .await
+                .status(),
+                200
+            );
             queued::run(state, &format!("acquisition_import:{acquisition}")).await;
             assert_eq!(
                 sqlx::query_scalar::<_, String>("SELECT reason FROM requests WHERE id=$1")
@@ -347,7 +374,16 @@ async fn imports(
                 0
             );
             sqlx::query("UPDATE request_episodes SET provider_id='101' WHERE request_id=$1 AND season=1 AND episode=12").bind(request).execute(&state.db).await.unwrap();
-            assert_eq!(api.call(Method::POST,&action,json!({"action":"import","nzo_id":acquisition,"library_id":library,"confirmation":confirmation})).await.status(),200);
+            assert_eq!(
+                api.call(
+                    Method::POST,
+                    &action,
+                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                )
+                .await
+                .status(),
+                200
+            );
             queued::run(state, &format!("acquisition_import:{acquisition}")).await;
         } else {
             acquisition_import::run(state, acquisition).await.unwrap();

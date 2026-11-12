@@ -13,7 +13,7 @@ async fn accepted_device_submissions_survive_access_expiry_and_reject_expired_gr
             let mut device = fixture.clone();
             device.token = credential["access_token"].as_str().unwrap().to_owned();
             let request = device.request(false).await;
-            let acquisition = device.start(request,false).await;
+            let acquisition = device.start(request).await;
             let previous_posts = fixture.posts();
             sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
                 .bind(session).execute(&fixture.state.db).await.unwrap();

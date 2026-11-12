@@ -86,21 +86,13 @@ pub async fn destination(
             .filter(|folder| folder.available)
             .ok_or(ApiError(StatusCode::CONFLICT, "library_folder_unavailable"));
     }
-    let strategy: String = sqlx::query_scalar("SELECT strategy FROM storage_balance WHERE id")
-        .fetch_one(&mut *connection)
-        .await?;
-    let mut best: Option<(f64, Folder)> = None;
+    let mut best: Option<(u64, Folder)> = None;
     for folder in folders.into_iter().filter(|folder| folder.available) {
-        let Ok(usage) = crate::media::disk::usage(Path::new(&folder.path)).await else {
+        let Ok(available) = crate::media::disk::available(Path::new(&folder.path)).await else {
             continue;
         };
-        let score = if strategy == "free_space" || usage.total == 0 {
-            usage.available as f64
-        } else {
-            usage.available as f64 / usage.total as f64
-        };
-        if best.as_ref().is_none_or(|(most, _)| score > *most) {
-            best = Some((score, folder));
+        if best.as_ref().is_none_or(|(most, _)| available > *most) {
+            best = Some((available, folder));
         }
     }
     best.map(|(_, folder)| folder)

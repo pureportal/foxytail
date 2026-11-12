@@ -172,15 +172,7 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.getByRole("button", { name: "Import download", exact: true }).click();
-    dialog = page.getByRole("dialog", { name: "Import download", exact: true });
-    await expect(dialog.getByRole("combobox", { name: "Library", exact: true })).toHaveValue(
-      "films",
-    );
-    await dialog.getByRole("button", { name: "Import download", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    expect(importActions).toEqual([
-      { action: "import", nzo_id: "ready", library_id: "films", folder_id: null },
-    ]);
+    await expect.poll(() => importActions).toEqual([{ action: "import", nzo_id: "ready" }]);
     await page.getByRole("button", { name: "Review import", exact: true }).click();
     dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Nightfall.mkv", { exact: true })).toBeVisible();

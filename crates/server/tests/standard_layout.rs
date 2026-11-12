@@ -77,7 +77,7 @@ async fn files(root: &Path) -> Vec<String> {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis, ffmpeg and temporary folders"]
-async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatically() {
+async fn standard_libraries_create_disk_layout_and_place_uploads_automatically() {
     dotenvy::dotenv().ok();
     let directory = tempfile::tempdir().unwrap();
     let mut config = Config::load().unwrap();
@@ -123,16 +123,39 @@ async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatic
                 .send()
         };
         let call = &call;
-        let root = directory.path().join("Media");
-        tokio::fs::create_dir_all(&root).await.unwrap();
+        let disks: Vec<Value> = call(Method::GET, "/storage/disks".into(), Value::Null)
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(disks.len(), 1, "{disks:?}");
+        let disk = disks[0]["path"].as_str().unwrap().to_owned();
+        let unknown = call(
+            Method::POST,
+            "/libraries/standard".into(),
+            json!({"name":"Media","roots":[{"disk":directory.path().join("elsewhere"),"folder":"Media"}]}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(unknown.status(), 400);
+        let escaping = call(
+            Method::POST,
+            "/libraries/standard".into(),
+            json!({"name":"Media","roots":[{"disk":disk,"folder":"../Media"}]}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(escaping.status(), 400);
         let created = call(
             Method::POST,
             "/libraries/standard".into(),
-            json!({"name":"Media","roots":[root]}),
+            json!({"name":"Media","roots":[{"disk":disk,"folder":"Media"}]}),
         )
         .await
         .unwrap();
         assert_eq!(created.status(), 200);
+        let root = Path::new(&disk).join("Media");
         let library: Value = created.json().await.unwrap();
         let library = library["id"].as_str().unwrap().to_owned();
         for section in [
@@ -144,7 +167,10 @@ async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatic
             "Series/Anime",
             "Series/Adult",
             "Series/Hentai",
-            "Books",
+            "Books/Books",
+            "Books/Children",
+            "Books/Comics",
+            "Books/Manga",
             "Music",
         ] {
             assert!(root.join(section).is_dir(), "{section} missing");
@@ -164,7 +190,7 @@ async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatic
             .unwrap();
         let libraries = listed().await;
         let media = libraries.iter().find(|entry| entry["id"] == library.as_str()).unwrap();
-        assert_eq!(media["folders"].as_array().unwrap().len(), 6);
+        assert_eq!(media["folders"].as_array().unwrap().len(), 9);
         assert!(media["kinds"].as_array().unwrap().contains(&json!("comic")));
         assert_eq!(media["protected"], false);
         let private = libraries
@@ -183,18 +209,6 @@ async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatic
             sections,
             ["movies/adult", "movies/hentai", "series/adult", "series/hentai"]
         );
-        let folder_of = |section: &str| {
-            media["folders"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|folder| folder["section"] == section)
-                .unwrap()["id"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        };
-
         let integration: media_server::integrations::Integration = sqlx::query_as(
             "SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1::uuid",
         )
@@ -344,118 +358,8 @@ async fn standard_libraries_place_uploads_requests_and_migrated_titles_automatic
         .unwrap();
         assert_eq!(saved.status(), 200);
         let saved: Value = saved.json().await.unwrap();
-        assert_eq!(saved["automatic"]["library_id"], library.as_str());
-        assert_eq!(saved["automatic"]["folder_id"], folder_of("movies/anime").as_str());
+        assert_eq!(saved["automatic"]["downloader_id"], downloader["id"]);
 
-        let old = directory.path().join("Old");
-        for name in ["Movies", "Movies 4K", "Series"] {
-            tokio::fs::create_dir_all(old.join(name)).await.unwrap();
-        }
-        video(state, &old.join("Movies/Alien (1979) [tmdbid=348]/Alien.1979.1080p.BluRay.mkv"), 320, 180).await;
-        video(state, &old.join("Movies 4K/Alien (1979) [tmdbid=348]/Alien.1979.2160p.UHD.BluRay.mkv"), 320, 180).await;
-        video(state, &old.join("Series/Arcane (2021) [tmdbid=94605]/Arcane.S01E01.1080p.mkv"), 320, 180).await;
-        let mut sources = Vec::new();
-        for (name, kind) in [("Movies", "movie"), ("Movies 4K", "movie"), ("Series", "series")] {
-            let created: Value = call(
-                Method::POST,
-                "/libraries".into(),
-                json!({"name":name,"managed":true,"folders":[{"kind":kind,"path":old.join(name)}]}),
-            )
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-            let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
-            media_server::jobs::scan_library(state, id).await.unwrap();
-            sources.push(id);
-        }
-        let watched: Uuid = sqlx::query_scalar("SELECT item_id FROM media_files WHERE path LIKE '%Alien.1979.1080p%'")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO progress(profile_id,item_id,position,duration,watched) VALUES($1,$2,1,1,true)")
-            .bind(profile)
-            .bind(watched)
-            .execute(&state.db)
-            .await
-            .unwrap();
-        let episode: Uuid = sqlx::query_scalar("SELECT item_id FROM media_files WHERE path LIKE '%Arcane.S01E01%'")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2)")
-            .bind(profile)
-            .bind(episode)
-            .execute(&state.db)
-            .await
-            .unwrap();
-        let preview = call(
-            Method::POST,
-            format!("/libraries/{library}/migration/preview"),
-            json!({"sources":sources}),
-        )
-        .await
-        .unwrap();
-        assert_eq!(preview.status(), 200);
-        let preview: Value = preview.json().await.unwrap();
-        assert_eq!(preview["total"], 3, "{preview}");
-        assert_eq!(preview["merging"], 1, "{preview}");
-        assert_eq!(preview["skipped"], 0, "{preview}");
-        sqlx::query("UPDATE jobs SET state='done'")
-            .execute(&state.db)
-            .await
-            .unwrap();
-        let started = call(
-            Method::POST,
-            format!("/libraries/{library}/migration"),
-            json!({"sources":sources}),
-        )
-        .await
-        .unwrap();
-        assert_eq!(started.status(), 200);
-        run_kind(state, "library_migration").await;
-        let status: Value = call(Method::GET, format!("/libraries/{library}/migration"), Value::Null)
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(status["state"], "done", "{status}");
-        assert_eq!(status["moved"], 3);
-        let movies = files(&root.join("Movies").join("TV")).await;
-        assert!(movies.contains(&"Alien (1979) [tmdbid=348]/Alien.1979.1080p.BluRay.mkv".to_owned()), "{movies:?}");
-        assert!(movies.contains(&"Alien (1979) [tmdbid=348]/Alien.1979.2160p.UHD.BluRay.mkv".to_owned()), "{movies:?}");
-        assert_eq!(
-            files(&root.join("Series").join("TV")).await,
-            ["Arcane (2021) [tmdbid=94605]/Arcane.S01E01.1080p.mkv"]
-        );
-        assert!(files(&old).await.is_empty());
-        let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM libraries WHERE id=ANY($1)")
-            .bind(&sources)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        assert_eq!(remaining, 0);
-        let carried: bool = sqlx::query_scalar("SELECT p.watched FROM progress p JOIN media_files f ON f.item_id=p.item_id WHERE p.profile_id=$1 AND f.path LIKE '%Media%Alien.1979.1080p%'")
-            .bind(profile)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        assert!(carried);
-        let favorite: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM favorites v JOIN media_files f ON f.item_id=v.item_id JOIN items i ON i.id=f.item_id WHERE v.profile_id=$1 AND f.path LIKE '%Media%Arcane.S01E01%' AND i.library_id=$2::uuid)")
-            .bind(profile)
-            .bind(&library)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        assert!(favorite);
-        let alien_versions: i64 = sqlx::query_scalar("SELECT count(*) FROM movie_items m JOIN movie_works w ON w.id=m.movie_id WHERE w.library_id=$1::uuid AND w.title ILIKE 'Alien%'")
-            .bind(&library)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        assert_eq!(alien_versions, 2);
     })
     .catch_unwind()
     .await;

@@ -99,16 +99,39 @@ export async function layoutFixture(
     "/auth/me": identity,
     "/setup": { required: false, password_min_length: 12 },
     "/libraries": libraries,
+    "/storage/disks": [
+      {
+        path: "/data/media/Media1",
+        name: "Media1",
+        total_bytes: 18 * 1024 ** 4,
+        free_bytes: 2 * 1024 ** 4,
+      },
+    ],
     "/devices": [],
     "/decision-profiles": [],
     "/accounts": [],
     "/integrations": [],
     "/server/connection-options": { public_url: "" },
+    "/server/artwork-refresh": {
+      policy: { interval_days: 30, revision: 1 },
+      refreshing: 12,
+      due: 2,
+      kept: 1,
+    },
+    "/server/capabilities": {
+      server_id: "layout-server",
+      api_version: "1",
+      delivery: ["original"],
+      video_transcoding: false,
+      assistant: false,
+    },
     "/music/queue": { items: [], position: 0, repeat_mode: "off", shuffle: false, revision: 0 },
     "/television/queue": null,
     "/music/playlists": emptyPage,
     "/music/artists": emptyPage,
     "/music/releases": emptyPage,
+    "/music/facets": { genres: [] },
+    "/franchises": [],
     "/music/tracks": emptyPage,
     "/collections": emptyPage,
     "/uploads": [],
@@ -249,6 +272,18 @@ export async function layoutFixture(
       const item = items.find((item) => item.id === favorite[1])!;
       item.favorite = request.method() === "PUT";
       await route.fulfill({ json: {} });
+      return;
+    }
+    const state = pathname.match(/^\/(movies|television\/series)\/([^/]+)\/state$/);
+    if (state && request.method() === "PUT") {
+      const change = request.postDataJSON() as { favorite?: boolean; watched?: boolean };
+      for (const item of items.filter(
+        (item) => (state[1] === "movies" ? item.movie_id : item.series_id) === state[2],
+      )) {
+        if (change.favorite !== undefined) item.favorite = change.favorite;
+        if (change.watched !== undefined) item.watched = change.watched;
+      }
+      await route.fulfill({ status: 204 });
       return;
     }
     const watched = pathname.match(/^\/items\/([^/]+)\/watched$/);

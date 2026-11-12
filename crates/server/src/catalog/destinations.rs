@@ -44,14 +44,6 @@ async fn candidates(
         .await
 }
 
-fn score(free: u64, total: u64, strategy: &str) -> f64 {
-    if strategy == "free_space" || total == 0 {
-        free as f64
-    } else {
-        free as f64 / total as f64
-    }
-}
-
 pub(crate) async fn resolve(
     connection: &mut PgConnection,
     profile: Uuid,
@@ -82,17 +74,13 @@ pub(crate) async fn resolve(
             }
         }
     }
-    let strategy: String = sqlx::query_scalar("SELECT strategy FROM storage_balance WHERE id")
-        .fetch_one(&mut *connection)
-        .await?;
-    let mut best: Option<(f64, &Folder)> = None;
+    let mut best: Option<(u64, &Folder)> = None;
     for folder in &accepting {
-        let Ok(usage) = crate::media::disk::usage(Path::new(&folder.path)).await else {
+        let Ok(available) = crate::media::disk::available(Path::new(&folder.path)).await else {
             continue;
         };
-        let value = score(usage.available, usage.total, &strategy);
-        if best.as_ref().is_none_or(|(most, _)| value > *most) {
-            best = Some((value, folder));
+        if best.as_ref().is_none_or(|(most, _)| available > *most) {
+            best = Some((available, folder));
         }
     }
     best.map(|(_, folder)| Destination {

@@ -147,7 +147,7 @@ async fn verify_case(
                 "/api/v1/integrations/{integration}/downloads/{acquisition}/import-review"
             ))
             .await;
-        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","nzo_id":acquisition.to_string(),"library_id":library,"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":case.season,"episodes":[case.episode]}]}})).await;
+        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","nzo_id":acquisition.to_string(),"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":case.season,"episodes":[case.episode]}]}})).await;
         assert_eq!(confirmed.status(), 200);
         queued::run(state, &format!("acquisition_import:{acquisition}")).await;
         let detail = api.get(&format!("/api/v1/requests/{request_id}")).await;
@@ -184,7 +184,7 @@ async fn verify_case(
                 "season"
             }
         );
-        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","nzo_id":acquisition.to_string(),"library_id":library,"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":if case.kind=="anime" {Value::Null}else{json!(case.season)},"episodes":[case.episode]}]}})).await;
+        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","nzo_id":acquisition.to_string(),"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":if case.kind=="anime" {Value::Null}else{json!(case.season)},"episodes":[case.episode]}]}})).await;
         assert_eq!(confirmed.status(), 200);
         queued::run(state, &format!("acquisition_import:{acquisition}")).await;
     } else {

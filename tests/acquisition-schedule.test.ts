@@ -22,8 +22,6 @@ function saved(): SearchMonitor {
     last_error: null,
     automatic: {
       downloader_id: "downloader",
-      library_id: "library",
-      folder_id: null,
       category: "movies",
     },
     policy: {
@@ -119,7 +117,7 @@ test("turning off repeated searches also turns off automatic selection and valid
   model.edit({ repeat: true, automatic: true });
   await assert.rejects(model.save(), /downloader/);
   assert.equal(calls, 0);
-  model.edit({ downloader: "sab", library: "library", category: "é".repeat(65) });
+  model.edit({ downloader: "sab", category: "é".repeat(65) });
   await assert.rejects(model.save(), /128 bytes/);
   assert.equal(calls, 0);
   model.edit({ category: "x\u0085y" });

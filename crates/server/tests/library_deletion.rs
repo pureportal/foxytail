@@ -140,12 +140,18 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
         );
         assert_eq!(tokio::fs::read(&file).await.unwrap(), b"movie");
 
-        let root = directory.path().join("Media");
-        tokio::fs::create_dir_all(&root).await.unwrap();
+        let disks: Vec<Value> = call(Method::GET, "/storage/disks".into(), Value::Null)
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let disk = disks[0]["path"].as_str().unwrap();
+        let root = std::path::Path::new(disk).join("Media");
         let standard: Value = call(
             Method::POST,
             "/libraries/standard".into(),
-            json!({"name":"Media","roots":[root]}),
+            json!({"name":"Media","roots":[{"disk":disk,"folder":"Media"}]}),
         )
         .await
         .unwrap()

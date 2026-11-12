@@ -262,39 +262,25 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         .json()
         .await
         .unwrap();
-        let mut libraries = Vec::new();
         for (name, root, protected) in [("Private", &private_root, true), ("Public", &public_root, false)] {
-            let library: Value = call(
+            let library = call(
                 Method::POST,
                 "/libraries".into(),
                 json!({"name":name,"managed":true,"protected":protected,"folders":[{"kind":"anime","path":root}]}),
             )
             .await
-            .unwrap()
-            .json()
-            .await
             .unwrap();
-            libraries.push(library["id"].as_str().unwrap().to_owned());
+            assert_eq!(library.status(), 200);
         }
-        let monitor = |library: &str| {
-            json!({
-                "generation":null,
-                "policy":{},
-                "enabled":true,
-                "interval_seconds":3600,
-                "next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),
-                "automatic":{"downloader_id":downloader["id"],"library_id":library}
-            })
-        };
-        let monitor_path = format!("/requests/{request}/search-monitor");
-        assert_eq!(
-            call(Method::PUT, monitor_path.clone(), monitor(&libraries[1]))
-                .await
-                .unwrap()
-                .status(),
-            404
-        );
-        let saved = call(Method::PUT, monitor_path.clone(), monitor(&libraries[0]))
+        let monitor = json!({
+            "generation":null,
+            "policy":{},
+            "enabled":true,
+            "interval_seconds":3600,
+            "next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),
+            "automatic":{"downloader_id":downloader["id"]}
+        });
+        let saved = call(Method::PUT, format!("/requests/{request}/search-monitor"), monitor)
             .await
             .unwrap();
         assert_eq!(saved.status(), 200);

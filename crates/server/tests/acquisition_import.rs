@@ -90,7 +90,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,'release',$4,'validating',$5)").bind(acquisition).bind(request).bind(integration).bind(nzo.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
         let route=format!("/api/v1/integrations/{integration}/action");
-        assert_eq!(call(Method::POST,route.clone(),json!({"action":"import","nzo_id":nzo,"library_id":library})).await.unwrap().status(),200);
+        assert_eq!(call(Method::POST,route.clone(),json!({"action":"import","nzo_id":nzo})).await.unwrap().status(),200);
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let detail:Value=call(Method::GET,format!("/api/v1/requests/{request}"),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(detail["request"]["status"],"available"); assert_eq!(detail["items"].as_array().unwrap().len(),2);

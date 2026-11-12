@@ -6,7 +6,6 @@ import { Spinner } from "./Spinner";
 import { ActionDialog } from "./ActionDialog";
 import "./downloads.css";
 import { message, downloadStatus, holdsKind, submissionStatus } from "@foxytail/features";
-import { DestinationFields } from "./DestinationPicker";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { ApiError } from "@foxytail/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -182,53 +181,21 @@ export function Downloads({
             download.status === "Completed" &&
             !download.import_state &&
             integrations.find((integration) => integration.id === selected)?.can_import && (
-              <ActionDialog label="Import download" disabled={busy}>
-                {(close) => (
-                  <form
-                    aria-busy={busy}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const data = new FormData(event.currentTarget);
-                      change(async () => {
-                        await integrations_action(
-                          api,
-                          { id: selected },
-                          {
-                            action: "import",
-                            nzo_id: download.nzo_id,
-                            library_id: String(data.get("library")),
-                            folder_id: String(data.get("folder") ?? "") || null,
-                          },
-                        );
-                        close();
-                      });
-                    }}
-                  >
-                    <DestinationFields
-                      label="Library"
-                      libraryName="library"
-                      folderName="folder"
-                      disabled={busy}
-                      kind={
-                        requests.find((request) => request.id === download.request_id)?.kind ?? ""
-                      }
-                      libraries={libraries.filter((library) => {
-                        const request = requests.find(
-                          (request) => request.id === download.request_id,
-                        );
-                        return (
-                          request &&
-                          holdsKind(library, request.kind) &&
-                          library.protected === request.protected
-                        );
-                      })}
-                    />
-                    <button className="primary" disabled={busy}>
-                      Import download
-                    </button>
-                  </form>
-                )}
-              </ActionDialog>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  change(async () => {
+                    await integrations_action(
+                      api,
+                      { id: selected },
+                      { action: "import", nzo_id: download.nzo_id },
+                    );
+                  })
+                }
+              >
+                Import download
+              </button>
             )}
           {history && download.import_state === "needs_attention" && (
             <ActionDialog label="Review import">
@@ -306,8 +273,6 @@ export function Downloads({
                         request_id: String(data.get("request")),
                         nzb: await file.text(),
                         category: String(data.get("category")),
-                        library_id: String(data.get("library") ?? "") || null,
-                        folder_id: String(data.get("folder") ?? "") || null,
                       },
                     );
                     form.reset();
@@ -333,25 +298,6 @@ export function Downloads({
                       ))}
                   </select>
                 </label>
-                {integrations.find((integration) => integration.id === selected)?.can_import && (
-                  <DestinationFields
-                    key={effectiveWanted}
-                    label="Import library"
-                    emptyLabel="Download only"
-                    libraryName="library"
-                    folderName="folder"
-                    disabled={busy}
-                    kind={requests.find((request) => request.id === effectiveWanted)?.kind ?? ""}
-                    libraries={libraries.filter((library) => {
-                      const request = requests.find((request) => request.id === effectiveWanted);
-                      return (
-                        request &&
-                        holdsKind(library, request.kind) &&
-                        request.protected === library.protected
-                      );
-                    })}
-                  />
-                )}
                 <label>
                   NZB file
                   <input

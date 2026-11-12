@@ -28,7 +28,7 @@ export class ReleaseSubmission {
   clear() {
     this.task.clear();
   }
-  submit(release: string, input: components["schemas"]["SelectRelease"]) {
+  submit(release: string, input: components["schemas"]["ReleaseTarget"]) {
     return this.task.start(() =>
       request_release_submit(this.api, { id: this.request, release_id: release }, input),
     );

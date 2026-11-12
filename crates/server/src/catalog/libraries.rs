@@ -45,7 +45,7 @@ pub async fn list(
         .fetch_all(&state.db)
         .await?;
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-    let all: Vec<folders::Folder> = sqlx::query_as("SELECT id,library_id,kind,path,available,section,root FROM library_folders WHERE library_id=ANY($1) ORDER BY root NULLS FIRST,array_position(ARRAY['movies/tv','movies/anime','movies/adult','movies/hentai','series/tv','series/anime','series/adult','series/hentai','books','music']::text[],section),created_at,id")
+    let all: Vec<folders::Folder> = sqlx::query_as("SELECT id,library_id,kind,path,available,section,root FROM library_folders WHERE library_id=ANY($1) ORDER BY root NULLS FIRST,array_position(ARRAY['movies/tv','movies/anime','movies/adult','movies/hentai','series/tv','series/anime','series/adult','series/hentai','books/books','books/children','books/comics','books/manga','music']::text[],section),created_at,id")
         .bind(&ids)
         .fetch_all(&state.db)
         .await?;

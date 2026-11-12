@@ -102,9 +102,6 @@ for (const unconfirmed of [false, true])
         await review
           .getByRole("combobox", { name: "Automatic downloader", exact: true })
           .selectOption(downloader!);
-        await review
-          .getByRole("combobox", { name: "Automatic import library", exact: true })
-          .selectOption(library);
         const saved = page.waitForResponse(
           (response) =>
             response.url().endsWith("/search-monitor") && response.request().method() === "PUT",

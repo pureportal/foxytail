@@ -130,10 +130,6 @@ pub struct SelectRelease {
 pub struct ReleaseTarget {
     pub downloader_id: Uuid,
     #[serde(default)]
-    pub library_id: Option<Uuid>,
-    #[serde(default)]
-    pub folder_id: Option<Uuid>,
-    #[serde(default)]
     pub category: String,
 }
 
@@ -144,18 +140,12 @@ impl ReleaseTarget {
         profile: Uuid,
         request: Uuid,
     ) -> ApiResult<SelectRelease> {
-        let (library_id, folder_id) = match self.library_id {
-            Some(library) => (library, self.folder_id),
-            None => {
-                let destination =
-                    crate::catalog::destinations::for_request(connection, profile, request).await?;
-                (destination.library, Some(destination.folder))
-            }
-        };
+        let destination =
+            crate::catalog::destinations::for_request(connection, profile, request).await?;
         Ok(SelectRelease {
             downloader_id: self.downloader_id,
-            library_id,
-            folder_id,
+            library_id: destination.library,
+            folder_id: None,
             category: self.category,
         })
     }

@@ -256,7 +256,7 @@ impl LibraryScan<'_> {
         }
         let comic = books::format(&primary.path)
             .is_some_and(|format| books::reader(format) == books::Reader::Pages);
-        let kind = if self.section == Some("books") && comic {
+        let kind = if self.section == Some("books/books") && comic {
             "comic"
         } else {
             self.kind

@@ -61,7 +61,7 @@ export function ImportReview({
           onSubmit={(event) => {
             event.preventDefault();
             void run(async () => {
-              if (await model.submit(destination?.id ?? "")) await changed();
+              if (await model.submit()) await changed();
             });
           }}
         >
