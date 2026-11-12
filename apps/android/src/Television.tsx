@@ -32,6 +32,7 @@ import {
 } from "./TitleDetails";
 import { useBack, type ReturnTo } from "./useBack";
 import { useListMemory } from "./useListMemory";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 const seriesKinds = ["series", "anime"] as const;
 const categoryLabels = { standard: "Series", anime: "Anime" } as const;
@@ -114,6 +115,9 @@ export function Television({
       model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
     );
   };
+  const pullRefresh = usePullToRefresh(run, () =>
+    Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
+  );
   if (state.selected && editingCatalog)
     return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
   if (state.selected) {
@@ -287,6 +291,7 @@ export function Television({
   return (
     <FlatList
       {...memory.listProps}
+      refreshControl={pullRefresh}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}

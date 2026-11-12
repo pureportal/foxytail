@@ -15,7 +15,7 @@ export interface VideoSnapshot {
 }
 export interface MusicSnapshot {
   id: string;
-  source: { session_id: string; file_id: string; source_fingerprint: string };
+  source: { session_id: string; item_id: string; file_id: string; source_fingerprint: string };
   playback: PlaybackSnapshot;
   sleep: { minutes: number; remaining_ms: number };
 }
@@ -27,6 +27,7 @@ export function musicPlaybackSnapshot(text: string): MusicSnapshot | null {
   if (
     value.active !== true ||
     !("playback_id" in value) ||
+    !("item_id" in value) ||
     !("file_id" in value) ||
     !("source_fingerprint" in value) ||
     !("playback" in value) ||
@@ -56,6 +57,7 @@ export function musicPlaybackSnapshot(text: string): MusicSnapshot | null {
     id: nativePlaybackId(value.playback_id),
     source: {
       session_id,
+      item_id: nativePlaybackId(value.item_id),
       file_id: nativePlaybackId(value.file_id),
       source_fingerprint: value.source_fingerprint,
     },

@@ -74,6 +74,7 @@ export interface Spec extends TurboModule {
   musicSnapshot(): Promise<string>;
   musicPlaybackSnapshot(): Promise<string>;
   setMusicSleepTimer(playbackId: string, minutes: number): Promise<void>;
+  controlMusic(playbackId: string, command: string): Promise<void>;
   syncMusicQueue(): Promise<void>;
   stop(): Promise<void>;
   playbackForeground(): Promise<boolean>;

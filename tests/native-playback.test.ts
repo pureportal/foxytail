@@ -22,6 +22,7 @@ test("native music telemetry binds lyric file identity without transporting a qu
   const value = {
     active: true,
     playback_id: id,
+    item_id: id,
     file_id: id,
     source_fingerprint: "a".repeat(64),
     sleep_minutes: 0,
@@ -29,6 +30,8 @@ test("native music telemetry binds lyric file identity without transporting a qu
     playback: { ...snapshot, session_id: id },
   };
   assert.equal(musicPlaybackSnapshot(JSON.stringify(value))?.source.file_id, id);
+  assert.equal(musicPlaybackSnapshot(JSON.stringify(value))?.source.item_id, id);
+  assert.throws(() => musicPlaybackSnapshot(JSON.stringify({ ...value, item_id: "track" })));
   assert.throws(() =>
     musicPlaybackSnapshot(JSON.stringify({ ...value, source_fingerprint: "wrong" })),
   );

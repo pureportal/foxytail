@@ -9,6 +9,7 @@ import {
   collectionTargetKey,
 } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 export function Collections({
   api,
@@ -27,6 +28,7 @@ export function Collections({
   const [rename, setRename] = useState("");
   const [query, setQuery] = useState("");
   const disabled = state.loading || state.busy;
+  const pullRefresh = usePullToRefresh(run, () => model.refresh());
   useEffect(() => {
     void run(() => model.refresh());
     return () => model.clear();
@@ -59,6 +61,7 @@ export function Collections({
       : [];
   return (
     <FlatList
+      refreshControl={pullRefresh}
       data={[...saved, ...choices]}
       keyExtractor={(entry) => `${entry.saved ? "saved" : "choice"}:${entry.id}`}
       ListHeaderComponent={

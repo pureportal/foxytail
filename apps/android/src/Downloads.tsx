@@ -27,6 +27,7 @@ import { Button, useStyles } from "./controls";
 import { DownloadRow } from "./DownloadRow";
 import { ImportReview } from "./ImportReview";
 import { NzbUpload, type NzbSelection } from "./NzbUpload";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 type Row =
   | { type: "heading"; id: string; title: string }
@@ -156,6 +157,7 @@ export function Downloads({
         library.protected === request?.protected,
     );
   }
+  const pullRefresh = usePullToRefresh(run, refresh);
   if (review)
     return (
       <ImportReview
@@ -196,6 +198,7 @@ export function Downloads({
   );
   return (
     <FlatList
+      refreshControl={pullRefresh}
       data={rows}
       keyExtractor={(row) => `${row.type}:${row.id}`}
       ListHeaderComponent={

@@ -19,6 +19,7 @@ import { TitleBrowsing } from "./TitleBrowsing";
 import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { useBack, type ReturnTo } from "./useBack";
 import { useListMemory } from "./useListMemory";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 const movieKinds = ["movie"] as const;
 const categoryLabels = { standard: "Movies", anime: "Anime" } as const;
@@ -84,6 +85,9 @@ export function Movies({
       model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
     );
   };
+  const pullRefresh = usePullToRefresh(run, () =>
+    Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
+  );
   if (state.selected)
     return (
       <MovieDetail
@@ -109,6 +113,7 @@ export function Movies({
   return (
     <FlatList
       {...memory.listProps}
+      refreshControl={pullRefresh}
       key={columns}
       numColumns={columns}
       onLayout={grid.onLayout}

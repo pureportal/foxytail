@@ -27,6 +27,7 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 import type { NativeTab } from "./Navigation";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -360,6 +361,9 @@ export function Home({
     );
   };
   const empty = content !== null && content.shelves.length === 0 && content.reading.length === 0;
+  const pullRefresh = usePullToRefresh(run, async () =>
+    setContent(await loadHome(api, { requests: !identity.child })),
+  );
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       <View
@@ -403,7 +407,7 @@ export function Home({
           renderItem={({ item }) => poster(item, { columns: grid.columns })}
         />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 32 }} refreshControl={pullRefresh}>
           {content?.requests && (
             <RequestStatus summary={content.requests} open={() => show("requests")} />
           )}

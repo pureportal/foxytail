@@ -660,6 +660,26 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
+    override fun controlMusic(playbackId: String, command: String, promise: Promise) {
+        context.runOnUiQueueThread {
+            val music = PlayerStore.music
+            if (music == null || music.id != playbackId || music.apiOrigin != selectedOrigin) {
+                promise.reject("music_session_changed", "Playback session changed")
+                return@runOnUiQueueThread
+            }
+            when (command) {
+                "toggle" -> if (music.controls.playWhenReady) music.controls.pause() else music.controls.play()
+                "next" -> music.controls.seekToNext()
+                "previous" -> music.controls.seekToPrevious()
+                else -> {
+                    promise.reject("invalid_music_command", "Unknown music command")
+                    return@runOnUiQueueThread
+                }
+            }
+            promise.resolve(null)
+        }
+    }
+
     override fun stop(promise: Promise) {
         nextPlayback()
         context.runOnUiQueueThread {

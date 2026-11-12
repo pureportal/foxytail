@@ -61,6 +61,7 @@ import { Offline } from "./Offline";
 import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
 import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
+import { NowPlaying } from "./NowPlaying";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
 import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } from "./Navigation";
@@ -132,6 +133,7 @@ export function App() {
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
   const [bookTarget, setBookTarget] = useState<string | null>(null);
+  const [queueRequest, setQueueRequest] = useState(0);
   const selectTab = useCallback((value: NativeTab) => {
     setReturnTab(null);
     setSeriesTarget(null);
@@ -1253,6 +1255,7 @@ export function App() {
                   run={run}
                   play={startMusic}
                   queue={musicQueue!}
+                  showQueue={queueRequest}
                   initialRelease={releaseTarget}
                   returnTo={returnTo}
                 />
@@ -1288,6 +1291,9 @@ export function App() {
                     await acceptIdentity(await api!.approveSettings(secret), generation, api!);
                   }}
                   expire={refreshIdentity}
+                  updateAccount={(changes) =>
+                    updateSession((client) => client.updateAccount(changes))
+                  }
                   savePin={(pin, password) =>
                     updateSession(async (client) => {
                       await client.request("/api/v1/protected/pin", "PUT", { pin, password });
@@ -1296,18 +1302,15 @@ export function App() {
                   }
                 />
               )}
-              {video && (
-                <View style={styles.row}>
-                  <Button
-                    title="Open player"
-                    action={() => void run(() => Media.showVideo(video.id))}
-                  />
-                  <Button
-                    title="Stop video"
-                    action={() => void run(() => Media.stopPlayback(video.id))}
-                  />
-                </View>
-              )}
+              <NowPlaying
+                api={api!}
+                video={video}
+                run={run}
+                openMusic={() => {
+                  selectTab("music");
+                  setQueueRequest((value) => value + 1);
+                }}
+              />
             </View>
             {layout === "bar" && (
               <Navigation

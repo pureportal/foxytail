@@ -14,12 +14,14 @@ import { Appearance } from "./Appearance";
 import { AppUpdateSettings } from "./AppUpdates";
 import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
+import { AccountSettings } from "./AccountSettings";
 import { Icon, type IconName } from "./Icon";
 import { usePalette } from "./palette";
 import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 
 const titles = {
+  account: "Account",
   updates: "App updates",
   appearance: "Appearance",
   devices: "Devices",
@@ -35,6 +37,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     name: "Personal",
     admin: false,
     pages: [
+      ["account", "users"],
       ["appearance", "palette"],
       ["pin", "lock"],
     ],
@@ -140,6 +143,7 @@ export function Settings({
   approve,
   expire,
   savePin,
+  updateAccount,
 }: {
   api: Api;
   identity: Identity;
@@ -147,6 +151,7 @@ export function Settings({
   approve: (secret: { pin: string } | { password: string }) => Promise<void>;
   expire: () => Promise<void>;
   savePin: (pin: string, password: string) => Promise<void>;
+  updateAccount: (changes: { name?: string; unlock_minutes?: number }) => Promise<void>;
 }) {
   const styles = useStyles();
   const [page, setPage] = useState<Page | null>(null);
@@ -176,6 +181,9 @@ export function Settings({
       ) : (
         <>
           {page === null && <SettingsIndex admin={identity.admin} open={setPage} />}
+          {page === "account" && (
+            <AccountSettings identity={identity} run={run} update={updateAccount} />
+          )}
           {page === "appearance" && <Appearance />}
           {page === "updates" && <AppUpdateSettings />}
           {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}

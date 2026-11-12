@@ -32,6 +32,9 @@ const drawings = {
   devices: require("./assets/icons/devices.png"),
   sparkles: require("./assets/icons/sparkles.png"),
   key: require("./assets/icons/key.png"),
+  pause: require("./assets/icons/pause.png"),
+  skipBack: require("./assets/icons/skipBack.png"),
+  skipForward: require("./assets/icons/skipForward.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;

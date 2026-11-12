@@ -39,8 +39,11 @@ const icons = {
   devices: "MonitorSmartphone",
   sparkles: "Sparkles",
   key: "KeyRound",
+  pause: "Pause",
+  skipBack: "SkipBack",
+  skipForward: "SkipForward",
 };
-const filled = new Set(["play"]);
+const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
 const size = 72;
 const target = new URL("../apps/android/src/assets/icons/", import.meta.url);
 

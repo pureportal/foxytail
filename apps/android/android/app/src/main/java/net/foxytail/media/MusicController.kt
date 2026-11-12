@@ -79,6 +79,7 @@ internal class MusicController(
                 val current = player.currentMediaItem?.mediaId?.let(tracks::get)
                 if (current != null) {
                     put("playback", playbackSnapshot(current.sessionId, player))
+                    put("item_id", current.itemId)
                     put("file_id", current.fileId)
                     put("source_fingerprint", current.sourceFingerprint)
                 }
