@@ -233,6 +233,11 @@ export function SelectionAnswer({
   );
 }
 
+const readingTasks = [
+  { task: "recap", label: "Story so far", icon: "book" },
+  { task: "chapter", label: "This chapter", icon: "contents" },
+] as const;
+
 export function AssistantPanel({
   result,
   onAsk,
@@ -243,47 +248,86 @@ export function AssistantPanel({
   onClose: () => void;
 }) {
   const [question, setQuestion] = useState("");
+  const [asked, setAsked] = useState("");
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   const busy = result?.state === "loading";
+  const heading =
+    result?.task === "question"
+      ? asked
+      : readingTasks.find((entry) => entry.task === result?.task)?.label;
   return (
     <aside className="reader-panel reader-assistant" aria-label="AI">
       <header>
-        <h2>AI</h2>
+        <h2 className="reader-assistant-title">
+          <Icon name="sparkles" />
+          AI
+        </h2>
         <button type="button" className="reader-icon" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>
       </header>
       <div className="reader-assistant-body">
         <div className="reader-assistant-actions">
-          <button ref={first} type="button" disabled={busy} onClick={() => onAsk("recap")}>
-            Story so far
-          </button>
-          <button type="button" disabled={busy} onClick={() => onAsk("chapter")}>
-            This chapter
-          </button>
+          {readingTasks.map((entry, index) => (
+            <button
+              key={entry.task}
+              ref={index === 0 ? first : undefined}
+              type="button"
+              aria-pressed={result?.task === entry.task}
+              disabled={busy}
+              onClick={() => onAsk(entry.task)}
+            >
+              <Icon name={entry.icon} />
+              {entry.label}
+            </button>
+          ))}
         </div>
         <form
           className="reader-assistant-question"
           onSubmit={(event) => {
             event.preventDefault();
-            if (question.trim()) onAsk("question", question.trim());
+            const text = question.trim();
+            if (!text) return;
+            setAsked(text);
+            setQuestion("");
+            onAsk("question", text);
           }}
         >
-          <label>
+          <label className="sr-only" htmlFor="reader-assistant-question">
             Ask about the book
-            <input
-              value={question}
-              maxLength={500}
-              enterKeyHint="send"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
           </label>
-          <button type="submit" disabled={busy || !question.trim()}>
-            Ask
+          <input
+            id="reader-assistant-question"
+            value={question}
+            maxLength={500}
+            enterKeyHint="send"
+            placeholder="Ask about the book"
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+          <button
+            type="submit"
+            className="reader-assistant-send"
+            aria-label="Ask"
+            disabled={busy || !question.trim()}
+          >
+            <Icon name="arrowUp" />
           </button>
         </form>
-        {result && <Answer result={result} />}
+        {result && (
+          <section className="reader-assistant-answer" aria-live="polite" aria-busy={busy}>
+            {heading && <h3 data-question={result.task === "question" || undefined}>{heading}</h3>}
+            {busy ? (
+              <div className="reader-assistant-thinking" role="status" aria-label="Thinking">
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : (
+              <Answer result={result} />
+            )}
+          </section>
+        )}
       </div>
     </aside>
   );

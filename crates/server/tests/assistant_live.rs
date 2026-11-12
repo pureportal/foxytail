@@ -267,7 +267,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
                 json!({"kind":"sabnzbd","name":"Fixture downloader","base_url":format!("{boundary}/downloader"),"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}}),
             )
             .await;
-        let library = harness
+        harness
             .post(
                 "/api/v1/libraries",
                 json!({"name":"Anime","managed":true,"folders":[{"kind":"anime","path":root}]}),
@@ -302,7 +302,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
             .call(
                 Method::PUT,
                 &format!("/api/v1/requests/{request}/search-monitor"),
-                json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"library_id":library["id"],"category":"anime"}}),
+                json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"category":"anime"}}),
             )
             .await;
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
@@ -482,7 +482,7 @@ async fn identity_review(
     harness
         .post(
             &format!("/api/v1/integrations/{integration}/action"),
-            json!({"action":"import","nzo_id":acquisition,"library_id":library}),
+            json!({"action":"import","nzo_id":acquisition}),
         )
         .await;
     harness
@@ -783,5 +783,116 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
     .catch_unwind()
     .await;
     worker.abort();
+    harness.finish(outcome).await;
+}
+
+async fn library_movie(
+    harness: &Harness,
+    library: Uuid,
+    tmdb: &str,
+    title: &str,
+    year: i32,
+) -> Uuid {
+    let (movie, item, edition) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($1,$2,'movie',$3,lower($3))",
+    )
+    .bind(item)
+    .bind(library)
+    .bind(title)
+    .execute(&harness.state.db)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO movie_works(id,library_id,identity_key,title,sort_title,year,external_ids) VALUES($1,$2,$3,$3,lower($3),$4,$5)")
+        .bind(movie).bind(library).bind(title).bind(year)
+        .bind(json!({"tmdb:movie":{"id":tmdb,"entity":"movie","locale":"en-US"}}))
+        .execute(&harness.state.db).await.unwrap();
+    sqlx::query("INSERT INTO movie_editions(id,movie_id,library_id,identity_key) VALUES($1,$2,$3,'default')")
+        .bind(edition).bind(movie).bind(library).execute(&harness.state.db).await.unwrap();
+    sqlx::query(
+        "INSERT INTO movie_items(item_id,library_id,movie_id,edition_id) VALUES($1,$2,$3,$4)",
+    )
+    .bind(item)
+    .bind(library)
+    .bind(movie)
+    .bind(edition)
+    .execute(&harness.state.db)
+    .await
+    .unwrap();
+    item
+}
+
+async fn recommend(harness: &Harness, body: Value) -> Value {
+    let mut answer = harness.post("/api/v1/recommendations", body).await;
+    for _ in 0..240 {
+        if answer["state"] != "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        answer = harness
+            .get(&format!(
+                "/api/v1/recommendations/{}",
+                answer["id"].as_str().unwrap()
+            ))
+            .await;
+    }
+    assert_eq!(answer["state"], "done", "{answer}");
+    answer["answer"].clone()
+}
+
+fn titles(answer: &Value) -> Vec<String> {
+    answer["picks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pick| pick["title"].as_str().unwrap().to_lowercase())
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis, TMDB and a live OpenAI API key"]
+async fn recommendations_prefer_the_library_skip_watched_titles_and_refine() {
+    let harness = Harness::start("assistant_recommend").await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        let library = Uuid::new_v4();
+        sqlx::query("INSERT INTO libraries(id,name) VALUES($1,'Films')")
+            .bind(library).execute(&harness.state.db).await.unwrap();
+        library_movie(&harness, library, "27205", "Inception", 2010).await;
+        let watched = library_movie(&harness, library, "157336", "Interstellar", 2014).await;
+        let favorite = library_movie(&harness, library, "603", "The Matrix", 1999).await;
+        library_movie(&harness, library, "8587", "The Lion King", 1994).await;
+        library_movie(&harness, library, "313369", "La La Land", 2016).await;
+        sqlx::query("INSERT INTO progress(profile_id,item_id,watched) VALUES($1,$2,true)")
+            .bind(harness.profile).bind(watched).execute(&harness.state.db).await.unwrap();
+        sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2)")
+            .bind(harness.profile).bind(favorite).execute(&harness.state.db).await.unwrap();
+        let request = json!({"question":"A mind-bending science fiction movie for tonight","language":"en","kind":"movie","previous":[]});
+        let unavailable = harness.call(Method::POST, "/api/v1/recommendations", request.clone()).await;
+        assert_eq!(unavailable.status(), 409);
+        harness.connect_openai().await;
+        let first = recommend(&harness, request.clone()).await;
+        let picked = titles(&first);
+        println!("first: {picked:?}\n{first}");
+        assert!(picked.iter().any(|title| title == "inception"), "{first}");
+        assert!(!picked.iter().any(|title| title == "interstellar"), "{first}");
+        let inception = first["picks"].as_array().unwrap().iter().find(|pick| pick["title"].as_str().unwrap().eq_ignore_ascii_case("inception")).unwrap();
+        assert_eq!(inception["movie"]["title"], "Inception", "{inception}");
+        assert!(first["picks"].as_array().unwrap().iter().all(|pick| pick["kind"] == "movie" && !pick["reason"].as_str().unwrap().is_empty()));
+        assert!(first["picks"].as_array().unwrap().iter().any(|pick| pick["discover"]["id"].is_string()), "{first}");
+        assert_eq!(recommend(&harness, request).await["picks"], first["picks"]);
+        let refined = recommend(&harness, json!({
+            "question":"Something lighter and funnier, a series this time",
+            "language":"de-DE",
+            "kind":"series",
+            "previous":[{"question":"A mind-bending science fiction movie for tonight","titles":first["picks"].as_array().unwrap().iter().map(|pick| pick["title"].clone()).collect::<Vec<_>>()}],
+        })).await;
+        println!("refined: {:?}\n{refined}", titles(&refined));
+        assert!(refined["picks"].as_array().unwrap().iter().all(|pick| pick["kind"] == "series"), "{refined}");
+        assert!(titles(&refined).iter().all(|title| !picked.contains(title)), "{refined}");
+        let runs = harness.runs().await;
+        assert!(runs.iter().any(|run| run["task"] == "recommendations" && run["state"] == "answered"), "{runs:?}");
+    })
+    .catch_unwind()
+    .await;
     harness.finish(outcome).await;
 }

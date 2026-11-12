@@ -571,11 +571,21 @@ html[data-reading] body {
   display: grid;
   gap: 0.625rem;
 }
+.reader-assistant-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.reader-assistant-title svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-accent);
+}
 .reader-assistant-body {
   display: grid;
   align-content: start;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 1rem 1.25rem 1.5rem;
   overflow-y: auto;
 }
 .reader-assistant-actions {
@@ -583,17 +593,152 @@ html[data-reading] body {
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
 }
-.reader-assistant-question {
+.reader .reader-assistant-actions button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  justify-items: start;
+  align-content: center;
   gap: 0.5rem;
-}
-.reader-assistant-question label {
-  display: grid;
-  gap: 0.375rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--reader-line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--reader-color) 4%, var(--reader-background));
+  box-shadow: none;
+  color: var(--reader-color);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 650;
+  text-align: start;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+.reader .reader-assistant-actions button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.reader .reader-assistant-actions button:hover:enabled {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--reader-line));
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--reader-background));
+}
+.reader .reader-assistant-actions button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--reader-background));
+}
+.reader .reader-assistant-actions button:disabled {
+  opacity: 0.55;
+}
+.reader-assistant-question {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+.reader .reader-assistant-question input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 3.25rem 0 1.125rem;
+  border-radius: var(--pill);
+}
+.reader .reader-assistant-question input::placeholder {
+  color: var(--reader-soft);
+}
+.reader .reader-assistant-question input:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+.reader .reader-assistant-send {
+  position: absolute;
+  inset-inline-end: 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  min-width: 0;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--on-accent);
+}
+.reader .reader-assistant-send:disabled {
+  background: color-mix(in srgb, var(--reader-color) 10%, transparent);
+  color: var(--reader-soft);
+  opacity: 1;
+}
+.reader-assistant-send svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.reader-assistant-answer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--reader-line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--reader-color) 3%, var(--reader-background));
+  animation: reader-panel-in 200ms var(--ease-out);
+}
+.reader-assistant-answer h3 {
+  margin: 0;
+  color: var(--reader-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.reader-assistant-thinking {
+  display: grid;
+  gap: 0.625rem;
+  padding-block: 0.25rem;
+}
+.reader-assistant-thinking span {
+  height: 0.75rem;
+  border-radius: var(--pill);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--reader-color) 8%, transparent),
+    color-mix(in srgb, var(--color-accent) 22%, transparent),
+    color-mix(in srgb, var(--reader-color) 8%, transparent)
+  );
+  background-size: 200% 100%;
+  animation: reader-thinking 1.4s ease-in-out infinite;
+}
+.reader-assistant-thinking span:nth-child(2) {
+  width: 88%;
+  animation-delay: 120ms;
+}
+.reader-assistant-thinking span:nth-child(3) {
+  width: 64%;
+  animation-delay: 240ms;
+}
+@keyframes reader-thinking {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-assistant-thinking span {
+    animation: none;
+  }
+}
+.reader-assistant-answer h3[data-question] {
+  color: var(--reader-color);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.reader-assistant-answer .reader-answer-text p {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+  line-height: 1.65;
 }
 .reader select,
 .reader input:not([type="range"]):not([type="checkbox"]) {

@@ -25,6 +25,7 @@ export function CommandPalette({
   actions,
   onOpenChange,
   onNavigate,
+  onAsk,
 }: {
   api: Api;
   open: boolean;
@@ -32,6 +33,7 @@ export function CommandPalette({
   actions: PaletteAction[];
   onOpenChange: (open: boolean) => void;
   onNavigate: (screen: Screen, detail?: string) => void;
+  onAsk?: (question: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Results>({
@@ -139,6 +141,23 @@ export function CommandPalette({
       </div>
       <Command.List className="command-list">
         <Command.Empty>No results</Command.Empty>
+        {onAsk && query.length >= 3 && (
+          <Command.Group heading="Ask AI">
+            <Command.Item
+              value={`ask ${query}`}
+              keywords={[query]}
+              onSelect={() => {
+                onOpenChange(false);
+                onAsk(query);
+              }}
+            >
+              <span className="command-icon">
+                <Icon name="sparkles" />
+              </span>
+              <span className="command-title">Ask AI: {query}</span>
+            </Command.Item>
+          </Command.Group>
+        )}
         {titles && titles.movies.length > 0 && (
           <Command.Group heading="Movies">
             {titles.movies.map((movie) => title("Movies", movie))}
@@ -156,7 +175,9 @@ export function CommandPalette({
         )}
         <Command.Group heading="Go to">
           {destinations
-            .filter(([screen]) => screen !== "Downloads" || admin)
+            .filter(
+              ([screen]) => (screen !== "Downloads" || admin) && (screen !== "Ask AI" || onAsk),
+            )
             .map(([screen, icon]) => (
               <Command.Item key={screen} value={`go ${screen}`} onSelect={() => go(screen)}>
                 <span className="command-icon">

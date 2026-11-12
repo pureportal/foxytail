@@ -42,6 +42,7 @@ export const assistantTaskLabels: Record<AssistantTask, string> = {
   book_recap: "Story so far",
   book_chapter: "Chapter summary",
   book_question: "Answered a question",
+  recommendations: "Recommended titles",
   connection_test: "Connection test",
 };
 

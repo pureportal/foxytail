@@ -17,11 +17,12 @@ pub enum Task {
     BookRecap,
     BookChapter,
     BookQuestion,
+    Recommendations,
     ConnectionTest,
 }
 
 impl Task {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::ImportIdentity,
         Self::ReleaseNames,
         Self::BookExplain,
@@ -29,6 +30,7 @@ impl Task {
         Self::BookRecap,
         Self::BookChapter,
         Self::BookQuestion,
+        Self::Recommendations,
         Self::ConnectionTest,
     ];
 
@@ -41,6 +43,7 @@ impl Task {
             Self::BookRecap => "book_recap",
             Self::BookChapter => "book_chapter",
             Self::BookQuestion => "book_question",
+            Self::Recommendations => "recommendations",
             Self::ConnectionTest => "connection_test",
         }
     }
