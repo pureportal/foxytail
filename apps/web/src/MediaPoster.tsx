@@ -13,6 +13,7 @@ export function MediaPoster({
   label = title,
   artwork,
   icon = "movies",
+  square = false,
   watched = false,
   progress,
   unavailable = false,
@@ -28,6 +29,7 @@ export function MediaPoster({
   label?: string;
   artwork?: ArtworkRef | null;
   icon?: IconName;
+  square?: boolean;
   watched?: boolean;
   progress?: number;
   unavailable?: boolean;
@@ -39,7 +41,12 @@ export function MediaPoster({
 }) {
   const context = useContextMenu(`${title} actions`, actions ?? (() => []));
   return (
-    <li className="media-poster" data-media-id={id} data-unavailable={unavailable || undefined}>
+    <li
+      className="media-poster"
+      data-media-id={id}
+      data-square={square || undefined}
+      data-unavailable={unavailable || undefined}
+    >
       <button
         className="media-poster-button"
         aria-label={label}
@@ -51,7 +58,7 @@ export function MediaPoster({
           <span className="media-poster-missing" aria-hidden="true">
             {fallback ?? <Icon name={icon} />}
           </span>
-          {artwork && <ArtworkImage api={api} artwork={artwork} />}
+          {artwork && <ArtworkImage api={api} artwork={artwork} square={square} />}
           {watched && (
             <span className="media-poster-watched" title="Watched">
               <Icon name="check" />

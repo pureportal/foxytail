@@ -1,5 +1,6 @@
 import type { Artwork as ArtworkAsset, ArtworkRef } from "@foxytail/contracts";
 import { artwork_get, type Api } from "@foxytail/sdk";
+import { cachedImage, imageCacheKey } from "./image-cache.ts";
 
 type State = {
   image: ArtworkAsset | null;
@@ -66,10 +67,14 @@ export class Artwork {
         this.publish({ image: null, status: "unavailable" });
         return;
       }
-      const image = await artwork_get(
-        this.api,
-        { kind, id },
-        variant === "backdrop" ? { variant } : undefined,
+      const image = await cachedImage(
+        imageCacheKey(this.api, "artwork", kind, id, variant, fingerprint),
+        (value): value is ArtworkAsset =>
+          typeof value === "object" &&
+          value !== null &&
+          (value as ArtworkAsset).fingerprint === fingerprint &&
+          typeof (value as ArtworkAsset).data_url === "string",
+        () => artwork_get(this.api, { kind, id }, variant === "backdrop" ? { variant } : undefined),
       );
       if (generation !== this.generation) return;
       if (

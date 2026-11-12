@@ -50,7 +50,7 @@ pub struct ArtworkRef {
     pub backdrop_fingerprint: Option<String>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ArtworkVariant {
     #[default]
@@ -90,6 +90,7 @@ pub struct ArtworkCredit {
 pub enum ArtworkMode {
     Local,
     Provider,
+    Custom,
     None,
 }
 
@@ -120,6 +121,8 @@ pub struct ArtworkSelection {
     pub reference: Option<crate::metadata::providers::Reference>,
     pub providers: Vec<ArtworkProviderChoice>,
     pub artwork: Option<ArtworkRef>,
+    pub refreshed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub refreshes: bool,
     pub scan: Option<crate::api::models::Job>,
     pub pending: Option<crate::provider_operations::models::ProviderOperation>,
 }
@@ -127,4 +130,36 @@ pub struct ArtworkSelection {
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct ArtworkSelectionChanged {
     pub operation_id: Option<Uuid>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct ArtworkCandidate {
+    pub file: String,
+    pub width: u32,
+    pub height: u32,
+    pub language: Option<String>,
+    pub rating: f64,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct ArtworkCandidates {
+    pub posters: Vec<ArtworkCandidate>,
+    pub backdrops: Vec<ArtworkCandidate>,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub struct ArtworkCandidateQuery {
+    pub integration_id: Uuid,
+    pub entity: String,
+    pub provider_id: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArtworkImageInput {
+    pub integration_id: Uuid,
+    pub reference: crate::metadata::providers::Reference,
+    pub file: String,
 }

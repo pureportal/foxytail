@@ -8,6 +8,7 @@ import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
 import { AccountSettings } from "./Account";
 import { AssistantSettings } from "./Assistant";
+import { YoutubeSettings } from "./YouTube";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
 import { DecisionSettings } from "./Decisions";
@@ -19,6 +20,7 @@ import { MimoriiSettings } from "./Mimorii";
 import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
 import { PlaybackCacheSettings } from "./PlaybackCache";
+import { ArtworkRefreshSettings } from "./ArtworkRefresh";
 import { DownloaderSettings } from "./Downloaders";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
@@ -92,7 +94,12 @@ export function SettingsPanel({
     case "Storage":
       return <StorageSettings api={api} run={run} refreshLibraries={refresh} />;
     case "Metadata":
-      return <MetadataSettings api={api} run={run} />;
+      return (
+        <>
+          <MetadataSettings api={api} run={run} />
+          <ArtworkRefreshSettings api={api} run={run} />
+        </>
+      );
     case "Downloaders":
       return <DownloaderSettings api={api} run={run} />;
     case "Indexers":
@@ -137,6 +144,8 @@ export function SettingsPanel({
       );
     case "AI":
       return <AssistantSettings api={api} run={run} />;
+    case "YouTube":
+      return <YoutubeSettings api={api} run={run} />;
     case "Monitoring":
       return <MimoriiSettings api={api} />;
     case "About":

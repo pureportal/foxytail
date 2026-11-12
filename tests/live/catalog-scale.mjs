@@ -28,10 +28,7 @@ await withLiveSession(async ({ api, token }) => {
   try {
     await page.goto("http://127.0.0.1:43991/");
     await page.getByLabel("Search", { exact: true }).fill(series.title);
-    const card = page
-      .locator("article.catalog-card")
-      .filter({ has: page.getByRole("heading", { name: series.title, exact: true }) });
-    await card.getByRole("button", { name: "Episodes", exact: true }).click();
+    await page.getByRole("button", { name: series.title, exact: true }).first().click();
     const seasons = page.getByRole("group", { name: "Season", exact: true });
     await expect(seasons.getByRole("button", { name: "Season 1", exact: true })).toHaveAttribute(
       "aria-pressed",

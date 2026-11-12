@@ -117,7 +117,7 @@ impl Scan {
         );
         let (table, _, column) = target.kind.relation();
         let sql = format!(
-            "INSERT INTO artwork_links({column},library_id,fingerprint,source_key,source_revision) SELECT t.id,t.library_id,$3,$4,$5 FROM {table} t LEFT JOIN artwork_selections s ON s.target_kind=$6 AND s.target_id=t.id WHERE t.id=$1 AND t.library_id=$2 AND coalesce(s.mode,'local')='local' AND s.generation IS NOT DISTINCT FROM $7::uuid ON CONFLICT(target_kind,target_id) DO UPDATE SET library_id=excluded.library_id,fingerprint=excluded.fingerprint,source_key=excluded.source_key,source_revision=excluded.source_revision,credit=NULL"
+            "INSERT INTO artwork_links({column},library_id,fingerprint,source_key,source_revision) SELECT t.id,t.library_id,$3,$4,$5 FROM {table} t LEFT JOIN artwork_selections s ON s.target_kind=$6 AND s.target_id=t.id WHERE t.id=$1 AND t.library_id=$2 AND coalesce(s.mode,'local')='local' AND s.generation IS NOT DISTINCT FROM $7::uuid ON CONFLICT(target_kind,target_id) DO UPDATE SET library_id=excluded.library_id,fingerprint=excluded.fingerprint,source_key=excluded.source_key,source_revision=excluded.source_revision,credit=NULL,refreshed_at=now()"
         );
         sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(target.id)

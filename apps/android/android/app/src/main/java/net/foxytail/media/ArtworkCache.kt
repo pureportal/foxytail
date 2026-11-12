@@ -91,6 +91,7 @@ internal object ArtworkCache {
     private const val SENSITIVE = "sensitive"
     private const val BUDGET = 192L * 1024 * 1024
     private const val PARTIAL = ".partial"
+    private const val REFRESH_MILLIS = 30L * 24 * 60 * 60 * 1000
 
     @Volatile private var root: File? = null
     private var shared: String? = null
@@ -124,11 +125,15 @@ internal object ArtworkCache {
                 File(sharedDirectory, request.name),
                 if (sensitive) File(sensitiveDirectory, request.name) else null,
             )
-        candidates.firstOrNull { it.isFile && it.length() > 0 }?.let { cached ->
-            cached.setLastModified(System.currentTimeMillis())
-            return cached
-        }
-        val bytes = request.decode(JSONObject(download(http, origin, authorization, request)))
+        val cached = candidates.firstOrNull { it.isFile && it.length() > 0 }
+        if (cached != null && System.currentTimeMillis() - cached.lastModified() < REFRESH_MILLIS) return cached
+        val bytes =
+            try {
+                request.decode(JSONObject(download(http, origin, authorization, request)))
+            } catch (error: Exception) {
+                if (cached != null) return cached
+                throw error
+            }
         val directory = if (sensitive) sensitiveDirectory else sharedDirectory
         directory.mkdirs()
         val partial = File.createTempFile("image", PARTIAL, directory)
@@ -137,7 +142,8 @@ internal object ArtworkCache {
             synchronized(this) {
                 require(generation == started && (sensitive || shared == sharedDirectory.name)) { "image_scope_changed" }
                 val target = File(directory, request.name)
-                require(partial.renameTo(target) || target.isFile) { "image_unavailable" }
+                target.delete()
+                require(partial.renameTo(target)) { "image_unavailable" }
                 trim(directory)
                 return target
             }

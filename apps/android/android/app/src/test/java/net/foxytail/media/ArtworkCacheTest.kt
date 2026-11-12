@@ -31,6 +31,7 @@ class ArtworkCacheTest {
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
     private val requests = mutableListOf<String>()
     private var served = fingerprint
+    private var failing = false
     private lateinit var root: File
 
     private val http =
@@ -38,6 +39,15 @@ class ArtworkCacheTest {
             .addInterceptor { chain ->
                 val request = chain.request()
                 requests += request.url.encodedPath + (request.url.encodedQuery?.let { "?$it" } ?: "")
+                if (failing) {
+                    return@addInterceptor Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(503)
+                        .message("Unavailable")
+                        .body("{}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
                 val type = if (request.url.encodedPath.startsWith("/api/v1/discover/")) "image/png" else "image/jpeg"
                 val body =
                     JSONObject()
@@ -79,6 +89,24 @@ class ArtworkCacheTest {
         assertEquals(listOf("/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e"), requests)
         ArtworkCache.file(http, origin, authorization, artwork(backdrop = true))
         assertEquals("/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e?variant=backdrop", requests.last())
+    }
+
+    @Test
+    fun outdatedImagesAreRefreshedAndKeptWhenTheServerIsUnreachable() {
+        val cached = ArtworkCache.file(http, origin, authorization, artwork())
+        val outdated = System.currentTimeMillis() - 31L * 24 * 60 * 60 * 1000
+        cached.setLastModified(outdated)
+        val refreshed = ArtworkCache.file(http, origin, authorization, artwork())
+        assertEquals(2, requests.size)
+        assertTrue(refreshed.lastModified() > outdated)
+        refreshed.setLastModified(outdated)
+        failing = true
+        val stale = ArtworkCache.file(http, origin, authorization, artwork())
+        assertEquals(3, requests.size)
+        assertArrayEquals(jpeg, stale.readBytes())
+        failing = false
+        ArtworkCache.file(http, origin, authorization, artwork())
+        assertEquals(4, requests.size)
     }
 
     @Test

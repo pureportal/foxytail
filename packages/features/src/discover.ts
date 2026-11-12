@@ -14,6 +14,7 @@ import { mediaLanguages } from "./decision-profiles.ts";
 import { isDownloader } from "./integration-address.ts";
 import { destinationLibraries } from "./library-folders.ts";
 import { waitForProviderOperation } from "./provider-operations.ts";
+import { cachedImage, imageCacheKey } from "./image-cache.ts";
 
 export const discoverKinds = [
   ["movie", "Movies"],
@@ -167,11 +168,16 @@ export function discoverItemMeta(item: DiscoverItem, kind: DiscoverKind) {
   return [item.year ?? "TBA", rating].filter(Boolean).join(" · ");
 }
 
-export type DiscoverImageSize = "w185" | "w342" | "w500" | "w1280";
+export type DiscoverImageSize = "w185" | "w342" | "w500" | "w780" | "w1280";
 
 export async function loadDiscoverImage(api: Api, size: DiscoverImageSize, file: string) {
-  const image = await api.request<DiscoverImage>(
-    `/api/v1/discover/images/${size}/${encodeURIComponent(file)}`,
+  const image = await cachedImage(
+    imageCacheKey(api, "discover", size, file),
+    (value): value is DiscoverImage =>
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as DiscoverImage).data_url === "string",
+    () => api.request<DiscoverImage>(`/api/v1/discover/images/${size}/${encodeURIComponent(file)}`),
   );
   return image.data_url;
 }

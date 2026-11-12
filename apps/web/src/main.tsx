@@ -6,12 +6,15 @@ import { ScreenLoader } from "./ScreenLoader";
 import { ConfirmationProvider } from "./Confirmation";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { WindowTitlebar } from "./WindowTitlebar";
+import { installImageStore } from "@foxytail/features";
+import { indexedImageStore } from "./imageStore";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./interface.css";
 const InvitationLink = lazy(() =>
   import("./InvitationLink").then(({ InvitationLink }) => ({ default: InvitationLink })),
 );
+installImageStore(indexedImageStore());
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
     {!isWindows() && window.location.pathname === "/pair" ? (

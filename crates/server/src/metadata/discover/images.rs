@@ -101,6 +101,23 @@ async fn download_image(size: &str, file: &str) -> anyhow::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+async fn store_image(directory: &std::path::Path, path: &std::path::Path, bytes: &[u8]) {
+    let temporary = directory.join(format!(".{}.partial", Uuid::new_v4()));
+    let stored = async {
+        tokio::fs::create_dir_all(directory).await?;
+        tokio::fs::write(&temporary, bytes).await?;
+        tokio::fs::rename(&temporary, path).await
+    }
+    .await;
+    if stored.is_err() {
+        tracing::warn!(
+            error_code = "discover_image_cache_failed",
+            "Artwork not cached"
+        );
+        let _ = tokio::fs::remove_file(&temporary).await;
+    }
+}
+
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DiscoverImage {
     pub data_url: String,
@@ -118,28 +135,36 @@ pub async fn image(
     }
     let directory = state.config.data_root.join("discover-images").join(&size);
     let path = directory.join(&file);
-    let bytes = match tokio::fs::read(&path).await {
-        Ok(bytes) => bytes,
-        Err(_) => {
-            let bytes = download_image(&size, &file)
-                .await
-                .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_artwork_unavailable"))?;
-            let temporary = directory.join(format!(".{}.partial", Uuid::new_v4()));
-            let stored = async {
-                tokio::fs::create_dir_all(&directory).await?;
-                tokio::fs::write(&temporary, &bytes).await?;
-                tokio::fs::rename(&temporary, &path).await
-            }
-            .await;
-            if stored.is_err() {
-                tracing::warn!(
-                    error_code = "discover_image_cache_failed",
-                    "Artwork not cached"
-                );
-                let _ = tokio::fs::remove_file(&temporary).await;
-            }
-            bytes
+    let days = crate::artwork::refresh::interval_days(&state).await?;
+    let cached = match tokio::fs::metadata(&path).await {
+        Ok(metadata) => {
+            let age = metadata
+                .modified()
+                .ok()
+                .and_then(|modified| modified.elapsed().ok())
+                .unwrap_or_default();
+            let fresh = days == 0 || age.as_secs() < u64::from(days.unsigned_abs()) * 86400;
+            Some((tokio::fs::read(&path).await, fresh))
         }
+        Err(_) => None,
+    };
+    let bytes = match cached {
+        Some((Ok(bytes), true)) => bytes,
+        cached => match download_image(&size, &file).await {
+            Ok(bytes) => {
+                store_image(&directory, &path, &bytes).await;
+                bytes
+            }
+            Err(_) => match cached {
+                Some((Ok(bytes), false)) => bytes,
+                _ => {
+                    return Err(ApiError(
+                        StatusCode::BAD_GATEWAY,
+                        "provider_artwork_unavailable",
+                    ));
+                }
+            },
+        },
     };
     let content_type = match file.rsplit_once('.').map(|(_, extension)| extension) {
         Some("png") => "image/png",

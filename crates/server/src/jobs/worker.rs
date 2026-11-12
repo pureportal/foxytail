@@ -76,7 +76,7 @@ async fn run_with_capacity(
         return recovery::run(capacity).await;
     }
     let owner = Uuid::new_v4();
-    let job:Option<(Uuid,String,Value,i32)>=control_query(sqlx::query_as("UPDATE jobs SET state='running',lease_owner=$1,lease_until=now()+interval '60 seconds',attempts=LEAST(attempts+1,10),reschedule_requested=false WHERE id=(SELECT id FROM jobs WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND (attempts<5 OR kind IN ('reconcile','release_history_maintenance','title_details')) AND workload=$2 ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,kind,payload,attempts").bind(owner).bind(workload.value()).fetch_optional(&mut *capacity)).await?;
+    let job:Option<(Uuid,String,Value,i32)>=control_query(sqlx::query_as("UPDATE jobs SET state='running',lease_owner=$1,lease_until=now()+interval '60 seconds',attempts=LEAST(attempts+1,10),reschedule_requested=false WHERE id=(SELECT id FROM jobs WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND (attempts<5 OR kind IN ('reconcile','release_history_maintenance','title_details','artwork_refresh')) AND workload=$2 ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,kind,payload,attempts").bind(owner).bind(workload.value()).fetch_optional(&mut *capacity)).await?;
     let Some((id, kind, payload, attempts)) = job else {
         return Ok(false);
     };
@@ -108,7 +108,10 @@ async fn run_with_capacity(
             && (attempts < 5
                 || matches!(
                     kind.as_str(),
-                    "reconcile" | "release_history_maintenance" | "title_details"
+                    "reconcile"
+                        | "release_history_maintenance"
+                        | "title_details"
+                        | "artwork_refresh"
                 )) {
         "queued"
     } else if success {

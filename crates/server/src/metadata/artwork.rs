@@ -165,6 +165,70 @@ async fn download(state: &AppState, integration: &Integration, mut url: Url) -> 
     Err(unavailable())
 }
 
+fn tmdb_credit(reference: &Reference, attribution: String) -> ArtworkCredit {
+    ArtworkCredit {
+        provider: "tmdb".into(),
+        attribution,
+        source_url: format!(
+            "https://www.themoviedb.org/{}/{}",
+            reference.entity, reference.id
+        ),
+        terms_url: "https://www.themoviedb.org/api-terms-of-use".into(),
+    }
+}
+
+fn tmdb_reference(integration: &Integration, reference: &Reference) -> ApiResult<()> {
+    if integration.kind != "tmdb" || !matches!(reference.entity.as_str(), "movie" | "tv") {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "provider_artwork_unsupported",
+        ));
+    }
+    reference
+        .validate("tmdb")
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_provider_reference"))
+}
+
+pub(crate) async fn tmdb_images(
+    state: &AppState,
+    integration: &Integration,
+    reference: &Reference,
+) -> ApiResult<Value> {
+    tmdb_reference(integration, reference)?;
+    json_response(
+        state,
+        integration,
+        Some(&format!("/3/{}/{}/images", reference.entity, reference.id)),
+        None,
+        None,
+    )
+    .await
+}
+
+pub(crate) async fn tmdb_image(
+    state: &AppState,
+    integration: &Integration,
+    reference: &Reference,
+    file: &str,
+    backdrop: bool,
+) -> ApiResult<(Vec<u8>, ArtworkCredit)> {
+    tmdb_reference(integration, reference)?;
+    let configuration =
+        json_response(state, integration, Some("/3/configuration"), None, None).await?;
+    let bytes = download(
+        state,
+        integration,
+        tmdb_url(&configuration, &format!("/{file}"), backdrop)?,
+    )
+    .await?;
+    let attribution = providers::manifests()
+        .into_iter()
+        .find(|manifest| manifest.provider == "tmdb")
+        .map(|manifest| manifest.attribution)
+        .ok_or_else(unavailable)?;
+    Ok((bytes, tmdb_credit(reference, attribution)))
+}
+
 pub(crate) async fn fetch(
     state: &AppState,
     integration: &Integration,
@@ -204,15 +268,7 @@ pub(crate) async fn fetch(
             }
             (
                 tmdb_url(&configuration, poster, false)?,
-                ArtworkCredit {
-                    provider: "tmdb".into(),
-                    attribution: patch.attribution,
-                    source_url: format!(
-                        "https://www.themoviedb.org/{}/{}",
-                        reference.entity, reference.id
-                    ),
-                    terms_url: "https://www.themoviedb.org/api-terms-of-use".into(),
-                },
+                tmdb_credit(reference, patch.attribution),
             )
         }
         "anilist" if reference.entity == "media" => {
