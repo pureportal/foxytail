@@ -1,5 +1,5 @@
 use super::{
-    AssistanceTask, TEXT_FORMATS,
+    AssistanceAnswer, AssistanceTask, TEXT_FORMATS,
     prompts::{self, Reading},
 };
 use crate::{AppState, ai, catalog};
@@ -13,12 +13,6 @@ use uuid::Uuid;
 const CONCURRENCY: usize = 4;
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Reply {
-    answer: String,
-}
-
-#[derive(Deserialize)]
 struct Input {
     language: String,
     child: bool,
@@ -28,9 +22,22 @@ struct Input {
     fraction: Option<f64>,
 }
 
+#[derive(sqlx::FromRow)]
+struct Pending {
+    task: String,
+    input: Value,
+    book_id: Uuid,
+    title: String,
+    authors: Vec<String>,
+    book_language: Option<String>,
+    path: String,
+    format: Option<String>,
+    protected: bool,
+}
+
 enum Answered {
     Done {
-        answer: String,
+        answer: Box<AssistanceAnswer>,
         provider: &'static str,
         model: Option<String>,
     },
@@ -124,7 +131,7 @@ async fn finish(state: &AppState, id: Uuid, owner: Uuid, outcome: Result<Answere
             sqlx::query("UPDATE book_assistance SET state='done',answer=$3,provider=$4,model=$5,finished_at=now(),owner=NULL,lease_until=NULL WHERE id=$1 AND owner=$2")
                 .bind(id)
                 .bind(owner)
-                .bind(answer.trim().chars().take(20_000).collect::<String>())
+                .bind(json!(answer))
                 .bind(provider)
                 .bind(model)
                 .execute(&state.db)
@@ -143,7 +150,17 @@ async fn finish(state: &AppState, id: Uuid, owner: Uuid, outcome: Result<Answere
 }
 
 async fn answer(state: &AppState, id: Uuid) -> Result<Answered> {
-    let (task, input, title, authors, path, format, protected): (String, Value, String, Vec<String>, String, Option<String>, bool) = sqlx::query_as("SELECT a.task,a.input,b.title,b.authors,f.path,f.probe->'book'->>'format',l.protected FROM book_assistance a JOIN book_entries b ON b.item_id=a.book_id JOIN items i ON i.id=a.book_id JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.id=a.file_id AND f.item_id=a.book_id WHERE a.id=$1")
+    let Pending {
+        task,
+        input,
+        book_id,
+        title,
+        authors,
+        book_language,
+        path,
+        format,
+        protected,
+    } = sqlx::query_as("SELECT a.task,a.input,a.book_id,b.title,b.authors,f.probe->'book'->>'language' AS book_language,f.path,f.probe->'book'->>'format' AS format,l.protected FROM book_assistance a JOIN book_entries b ON b.item_id=a.book_id JOIN items i ON i.id=a.book_id JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.id=a.file_id AND f.item_id=a.book_id WHERE a.id=$1")
         .bind(id)
         .fetch_one(&state.db)
         .await?;
@@ -155,6 +172,7 @@ async fn answer(state: &AppState, id: Uuid) -> Result<Answered> {
     let reading = Reading {
         title: &title,
         authors: &authors,
+        book_language: book_language.as_deref(),
         language: &input.language,
         child: input.child,
     };
@@ -198,15 +216,35 @@ async fn answer(state: &AppState, id: Uuid) -> Result<Answered> {
     let prompt = ai::Prompt {
         instructions: &instructions,
         input: request.to_string(),
-        schema: prompts::schema(),
+        schema: prompts::schema(task),
+        web_search: prompts::searches_web(task),
     };
-    Ok(match ai::complete::<Reply>(state, &prompt).await? {
-        ai::Outcome::Answered(decision) => Answered::Done {
-            answer: decision.value.answer,
-            provider: decision.provider.key(),
-            model: decision.model,
+    let subject = ai::Subject {
+        book: Some(book_id),
+        ..ai::Subject::new(task.history(), &title)
+    };
+    Ok(
+        match ai::complete::<AssistanceAnswer>(state, &subject, &prompt).await? {
+            ai::Outcome::Answered(decision) => {
+                let answer = AssistanceAnswer {
+                    sources: decision.sources,
+                    ..decision.value
+                };
+                match answer.normalized(task) {
+                    Some(answer) => {
+                        ai::history::settle(state, decision.run, ai::RunResult::Answered, None)
+                            .await?;
+                        Answered::Done {
+                            answer: Box::new(answer),
+                            provider: decision.provider.key(),
+                            model: decision.model,
+                        }
+                    }
+                    None => Answered::Failed("assistant_failed"),
+                }
+            }
+            ai::Outcome::Wait(_) => Answered::Failed("assistant_busy"),
+            ai::Outcome::Unavailable => Answered::Failed("assistant_unavailable"),
         },
-        ai::Outcome::Wait(_) => Answered::Failed("assistant_busy"),
-        ai::Outcome::Unavailable => Answered::Failed("assistant_unavailable"),
-    })
+    )
 }

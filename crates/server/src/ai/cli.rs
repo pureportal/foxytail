@@ -2,7 +2,7 @@ pub(super) mod claude_code;
 pub(super) mod codex;
 pub(super) mod copilot;
 
-use super::{Answer, Failure, Prompt, Provider, install};
+use super::{Answer, Failure, Provider, Query, install};
 use crate::AppState;
 use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
@@ -92,7 +92,7 @@ pub(super) trait Tool: Sync {
     fn recommended_model(&self, models: &[String]) -> Option<String>;
     fn invocation(
         &self,
-        prompt: &Prompt<'_>,
+        query: &Query<'_>,
         model: Option<&str>,
         workspace: &Path,
     ) -> Result<Invocation>;
@@ -187,11 +187,11 @@ pub(super) async fn complete(
     provider: Provider,
     tool: &dyn Tool,
     model: Option<&str>,
-    prompt: &Prompt<'_>,
+    query: &Query<'_>,
 ) -> Result<Answer, Failure> {
     let program = match install::installed(state, provider, tool) {
         Some(program) => program,
-        None => install::install(state, provider, tool).await?,
+        None => install::install(state, provider, tool, None).await?,
     };
     let home = home(state, provider);
     prepare_home(tool, &home).context("Tool home unavailable")?;
@@ -199,7 +199,7 @@ pub(super) async fn complete(
     tokio::fs::create_dir_all(&workspace)
         .await
         .context("Workspace unavailable")?;
-    let outcome = answer(&program, tool, &home, &workspace, model, prompt).await;
+    let outcome = answer(&program, tool, &home, &workspace, model, query).await;
     if let Err(error) = tokio::fs::remove_dir_all(&workspace).await {
         tracing::warn!(error_code = "ai_workspace_cleanup_failed", cause = %error, "AI workspace cleanup failed");
     }
@@ -212,9 +212,9 @@ async fn answer(
     home: &Path,
     workspace: &Path,
     model: Option<&str>,
-    prompt: &Prompt<'_>,
+    query: &Query<'_>,
 ) -> Result<Answer, Failure> {
-    let invocation = tool.invocation(prompt, model, workspace)?;
+    let invocation = tool.invocation(query, model, workspace)?;
     let (success, output, errors) = execute(
         command(program, tool, home, workspace).args(&invocation.arguments),
         &invocation.input,

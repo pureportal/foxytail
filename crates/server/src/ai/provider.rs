@@ -1,7 +1,7 @@
 use super::{
-    Answer, Failure, Prompt, anthropic,
+    Answer, Failure, Query, anthropic,
     cli::{self, Tool},
-    openai,
+    openai, openrouter,
 };
 use crate::AppState;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ pub enum Provider {
     ClaudeCode,
     Anthropic,
     Copilot,
+    Openrouter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -21,15 +22,17 @@ pub enum Provider {
 pub enum Access {
     ApiKey,
     SignIn,
+    Redirect,
 }
 
 impl Provider {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Codex,
         Self::Openai,
         Self::ClaudeCode,
         Self::Anthropic,
         Self::Copilot,
+        Self::Openrouter,
     ];
 
     pub(crate) fn key(self) -> &'static str {
@@ -39,6 +42,7 @@ impl Provider {
             Self::Anthropic => "anthropic",
             Self::ClaudeCode => "claude_code",
             Self::Copilot => "copilot",
+            Self::Openrouter => "openrouter",
         }
     }
 
@@ -53,6 +57,7 @@ impl Provider {
             Self::Codex | Self::Openai => "OpenAI",
             Self::ClaudeCode | Self::Anthropic => "Anthropic",
             Self::Copilot => "GitHub",
+            Self::Openrouter => "OpenRouter",
         }
     }
 
@@ -62,6 +67,7 @@ impl Provider {
             Self::Codex => "ChatGPT account",
             Self::ClaudeCode => "Claude account",
             Self::Copilot => "GitHub account",
+            Self::Openrouter => "OpenRouter account",
         }
     }
 
@@ -69,20 +75,25 @@ impl Provider {
         match self {
             Self::Openai => Some("https://platform.openai.com/api-keys"),
             Self::Anthropic => Some("https://platform.claude.com/settings/keys"),
-            Self::Codex | Self::ClaudeCode | Self::Copilot => None,
+            Self::Codex | Self::ClaudeCode | Self::Copilot | Self::Openrouter => None,
         }
     }
 
     pub fn access(self) -> Access {
-        match self.tool() {
-            Some(_) => Access::SignIn,
-            None => Access::ApiKey,
+        match (self, self.tool()) {
+            (Self::Openrouter, _) => Access::Redirect,
+            (_, Some(_)) => Access::SignIn,
+            (_, None) => Access::ApiKey,
         }
+    }
+
+    pub fn searches_web(self) -> bool {
+        !matches!(self, Self::Codex | Self::Copilot)
     }
 
     pub(super) fn tool(self) -> Option<&'static dyn Tool> {
         match self {
-            Self::Openai | Self::Anthropic => None,
+            Self::Openai | Self::Anthropic | Self::Openrouter => None,
             Self::Codex => Some(&cli::codex::Codex),
             Self::ClaudeCode => Some(&cli::claude_code::ClaudeCode),
             Self::Copilot => Some(&cli::copilot::Copilot),
@@ -97,6 +108,7 @@ impl Provider {
         match (self, self.tool()) {
             (Self::Openai, _) => Some(openai::MODEL.into()),
             (Self::Anthropic, _) => Some(anthropic::MODEL.into()),
+            (Self::Openrouter, _) => Some(openrouter::MODEL.into()),
             (_, Some(tool)) => tool.recommended_model(models),
             _ => None,
         }
@@ -106,6 +118,7 @@ impl Provider {
         match self {
             Self::Openai => openai::models(key).await,
             Self::Anthropic => anthropic::models(key).await,
+            Self::Openrouter => openrouter::models().await,
             Self::Codex | Self::ClaudeCode | Self::Copilot => Ok(Vec::new()),
         }
     }
@@ -115,12 +128,13 @@ impl Provider {
         state: &AppState,
         key: Option<&str>,
         model: Option<&str>,
-        prompt: &Prompt<'_>,
+        query: &Query<'_>,
     ) -> Result<Answer, Failure> {
         match (self, self.tool(), key) {
-            (Self::Openai, _, Some(key)) => openai::complete(key, model, prompt).await,
-            (Self::Anthropic, _, Some(key)) => anthropic::complete(key, model, prompt).await,
-            (_, Some(tool), None) => cli::complete(state, self, tool, model, prompt).await,
+            (Self::Openai, _, Some(key)) => openai::complete(key, model, query).await,
+            (Self::Anthropic, _, Some(key)) => anthropic::complete(key, model, query).await,
+            (Self::Openrouter, _, Some(key)) => openrouter::complete(key, model, query).await,
+            (_, Some(tool), None) => cli::complete(state, self, tool, model, query).await,
             _ => Err(Failure::SignedOut),
         }
     }
@@ -146,6 +160,10 @@ mod tests {
     fn command_line_providers_sign_in_and_api_providers_use_keys() {
         assert_eq!(Provider::Openai.access(), Access::ApiKey);
         assert_eq!(Provider::Anthropic.access(), Access::ApiKey);
+        assert_eq!(Provider::Openrouter.access(), Access::Redirect);
+        assert!(!Provider::Copilot.searches_web());
+        assert!(!Provider::Codex.searches_web());
+        assert!(Provider::ClaudeCode.searches_web());
         for provider in [Provider::Codex, Provider::ClaudeCode, Provider::Copilot] {
             assert_eq!(provider.access(), Access::SignIn);
         }

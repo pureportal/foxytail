@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import "foliate-js/view.js";
 import type { FoliateLocation, FoliateTocItem, View } from "foliate-js/view.js";
 import { bookFileUrl } from "@foxytail/features";
-import { tapSide, type ContentsEntry, type EngineProps, type ReaderSelection } from "./engine";
+import { tapSide, type ContentsEntry, type EngineProps } from "./engine";
+import { attachSelection, type SelectionController } from "./selection";
 import type { ReaderPreferences } from "./preferences";
 import { readerThemes } from "./themes";
 
@@ -74,28 +75,6 @@ function fictionBook(text: string, title: string) {
   return `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>${escape(title)}</book-title></title-info></description><body>${sections.join("")}</body></FictionBook>`;
 }
 
-function selected(doc: Document): ReaderSelection | null {
-  const selection = doc.getSelection();
-  const text = selection?.toString().replace(/\s+/g, " ").trim() ?? "";
-  if (!selection || selection.isCollapsed || !text || text.length > 3000) return null;
-  const range = selection.getRangeAt(0);
-  const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
-  const bounds = range.getBoundingClientRect();
-  if (!frame) return null;
-  const start =
-    range.startContainer instanceof doc.defaultView!.Element
-      ? range.startContainer
-      : range.startContainer.parentElement;
-  const block = start?.closest("p, li, blockquote, dd, dt, td, h1, h2, h3, h4, h5, h6, div");
-  return {
-    text,
-    context: (block?.textContent ?? text).replace(/\s+/g, " ").trim().slice(0, 3000),
-    left: frame.left + bounds.left + bounds.width / 2,
-    top: frame.top + bounds.top,
-    bottom: frame.top + bounds.bottom,
-  };
-}
-
 function applyLayout(view: View, preferences: ReaderPreferences) {
   const layout = layouts[preferences.margins];
   view.renderer.setAttribute("flow", preferences.flow);
@@ -114,6 +93,7 @@ export function EpubView(props: EngineProps) {
   useEffect(() => {
     const element = document.createElement("foliate-view") as View;
     const controller = new AbortController();
+    const selections = new Set<SelectionController>();
     view.current = element;
     host.current!.append(element);
     const { api, book, file } = latest.current;
@@ -131,6 +111,7 @@ export function EpubView(props: EngineProps) {
       await element.open(source);
       if (controller.signal.aborted) return;
       element.addEventListener("relocate", (event) => {
+        for (const selection of selections) selection.clear();
         const detail = (event as CustomEvent<FoliateLocation>).detail;
         const fraction = Math.min(1, Math.max(0, detail.fraction ?? 0));
         const page = detail.pageItem?.label;
@@ -151,14 +132,15 @@ export function EpubView(props: EngineProps) {
       element.addEventListener("load", (event) => {
         const doc = (event as CustomEvent<{ doc: Document }>).detail.doc;
         doc.addEventListener("keydown", (key) => latest.current.onKey(key));
-        let pending: number | undefined;
-        doc.addEventListener("selectionchange", () => {
-          window.clearTimeout(pending);
-          pending = window.setTimeout(() => latest.current.onSelection(selected(doc)), 300);
+        const selection = attachSelection(doc, (selected) => latest.current.onSelection(selected));
+        selections.add(selection);
+        doc.defaultView?.addEventListener("unload", () => {
+          selection.dispose();
+          selections.delete(selection);
         });
         doc.addEventListener("click", (click) => {
           const target = click.target as Element | null;
-          if (target?.closest("a[href]") || !doc.getSelection()?.isCollapsed) return;
+          if (selection.consumeClick() || target?.closest("a[href]")) return;
           const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
           const stage = host.current?.getBoundingClientRect();
           if (!frame || !stage) return;
@@ -182,6 +164,9 @@ export function EpubView(props: EngineProps) {
         step: (delta) => void (delta > 0 ? element.next() : element.prev()),
         seek: (fraction) => void element.goToFraction(fraction),
         open: (target) => void element.goTo(target),
+        deselect: () => {
+          for (const selection of selections) selection.clear();
+        },
       });
     })().catch((error: unknown) => {
       if (!controller.signal.aborted)
@@ -193,6 +178,7 @@ export function EpubView(props: EngineProps) {
     });
     return () => {
       controller.abort();
+      for (const selection of selections) selection.dispose();
       element.close();
       element.remove();
       view.current = null;

@@ -1,4 +1,4 @@
-use super::{Answer, Failure, Prompt, http_client, status_failure};
+use super::{Answer, Failure, Query, http_client, status_failure};
 use anyhow::anyhow;
 use serde_json::{Value, json};
 
@@ -55,20 +55,24 @@ fn listed(body: &Value) -> Vec<String> {
 pub(super) async fn complete(
     key: &str,
     model: Option<&str>,
-    prompt: &Prompt<'_>,
+    query: &Query<'_>,
 ) -> Result<Answer, Failure> {
+    let mut body = json!({
+        "model": model.unwrap_or(MODEL),
+        "instructions": query.instructions,
+        "input": query.input,
+        "store": false,
+        "reasoning": {"effort": "low"},
+        "max_output_tokens": 12000,
+        "text": {"format": {"type": "json_schema", "name": "answer", "strict": true, "schema": query.schema}},
+    });
+    if query.web_search {
+        body["tools"] = json!([{"type": "web_search"}]);
+    }
     let response = http_client()?
         .post(format!("{API}/responses"))
         .bearer_auth(key)
-        .json(&json!({
-            "model": model.unwrap_or(MODEL),
-            "instructions": prompt.instructions,
-            "input": prompt.input,
-            "store": false,
-            "reasoning": {"effort": "low"},
-            "max_output_tokens": 8000,
-            "text": {"format": {"type": "json_schema", "name": "answer", "strict": true, "schema": prompt.schema}},
-        }))
+        .json(&body)
         .send()
         .await?;
     if !response.status().is_success() {
@@ -77,7 +81,7 @@ pub(super) async fn complete(
     answer(&crate::integrations::response_json(response).await?)
 }
 
-fn answer(body: &Value) -> Result<Answer, Failure> {
+pub(super) fn answer(body: &Value) -> Result<Answer, Failure> {
     if body["status"] != "completed" {
         return Err(anyhow!("Response incomplete").into());
     }

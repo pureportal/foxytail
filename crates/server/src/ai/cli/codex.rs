@@ -1,5 +1,5 @@
 use super::{Invocation, Models, Package, SignInPrompt, Tool, failure, https_link, package};
-use crate::ai::{Answer, Failure, Prompt, json_in_text};
+use crate::ai::{Answer, Failure, Query, json_in_text};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::{ffi::OsString, path::Path};
@@ -95,12 +95,12 @@ impl Tool for Codex {
 
     fn invocation(
         &self,
-        prompt: &Prompt<'_>,
+        query: &Query<'_>,
         model: Option<&str>,
         workspace: &Path,
     ) -> Result<Invocation> {
         let schema = workspace.join("schema.json");
-        std::fs::write(&schema, prompt.schema.to_string()).context("Schema unavailable")?;
+        std::fs::write(&schema, query.schema.to_string()).context("Schema unavailable")?;
         let mut arguments: Vec<OsString> = [
             "exec",
             "--ephemeral",
@@ -132,7 +132,7 @@ impl Tool for Codex {
         arguments.push("-".into());
         Ok(Invocation {
             arguments,
-            input: format!("{}\n\n{}", prompt.instructions, prompt.input),
+            input: format!("{}\n\n{}", query.instructions, query.input),
         })
     }
 

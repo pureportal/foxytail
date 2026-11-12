@@ -7,12 +7,14 @@ import {
   assistantActive,
   assistantConnectionLabel,
   assistantConnectionStatus,
+  assistantRunOutcome,
   assistantVendors,
   bookAssistantScope,
   preferredTranslationLanguage,
   textFraction,
   type AssistantConnection,
   type AssistantOverview,
+  type AssistantRun,
 } from "../packages/features/src/assistant.ts";
 
 function connection(change: Partial<AssistantConnection>): AssistantConnection {
@@ -41,6 +43,7 @@ const overview: AssistantOverview = {
       access: "sign_in",
       key_page: null,
       available: true,
+      web_search: true,
     },
     {
       provider: "openai",
@@ -49,6 +52,7 @@ const overview: AssistantOverview = {
       access: "api_key",
       key_page: "https://platform.openai.com/api-keys",
       available: true,
+      web_search: true,
     },
     {
       provider: "claude_code",
@@ -57,6 +61,7 @@ const overview: AssistantOverview = {
       access: "sign_in",
       key_page: null,
       available: true,
+      web_search: true,
     },
     {
       provider: "copilot",
@@ -65,6 +70,7 @@ const overview: AssistantOverview = {
       access: "sign_in",
       key_page: null,
       available: false,
+      web_search: false,
     },
   ],
   connections: [
@@ -72,7 +78,6 @@ const overview: AssistantOverview = {
     connection({ id: "claude-id", provider: "claude_code" }),
     connection({ id: "key-id", provider: "openai", state: "failed", error: "ai_signed_out" }),
   ],
-  activity: [],
 };
 
 test("providers are grouped by vendor with their connections and unavailable ones hidden", () => {
@@ -106,16 +111,27 @@ test("connection states describe sign-in, failure and pauses", () => {
   assert.equal(assistantConnectionLabel(connection({ state: "signing_in" })), "Preparing…");
   assert.equal(
     assistantConnectionLabel(
+      connection({ state: "signing_in", sign_in: { phase: "installing", progress: 0.424 } }),
+    ),
+    "Downloading 42%",
+  );
+  assert.equal(
+    assistantConnectionLabel(
       connection({
         state: "signing_in",
         sign_in: {
+          phase: "waiting",
           url: "https://github.com/login/device",
           code: "ABCD-1234",
           code_rejected: false,
         },
       }),
     ),
-    "Signing in…",
+    "Waiting for sign-in",
+  );
+  assert.equal(
+    assistantConnectionLabel(connection({ state: "signing_in", sign_in: { phase: "testing" } })),
+    "Testing connection…",
   );
   assert.equal(assistantConnectionStatus(connection({ state: "failed" })), "failed");
   const paused = connection({ paused_until: new Date(Date.now() + 60_000).toISOString() });
@@ -165,7 +181,7 @@ test("answers are polled until the worker finishes and stale requests are droppe
       return {
         id: "request-id",
         state,
-        answer: state === "done" ? "Friendly." : null,
+        answer: state === "done" ? { term: "amiable", meaning: "Friendly." } : null,
         error: null,
       };
     },
@@ -177,7 +193,11 @@ test("answers are polled until the worker finishes and stale requests are droppe
     { task: "explain", language: "en", text: "amiable" },
     () => true,
   );
-  assert.deepEqual(answered, { task: "explain", state: "done", answer: "Friendly." });
+  assert.deepEqual(answered, {
+    task: "explain",
+    state: "done",
+    answer: { term: "amiable", meaning: "Friendly." },
+  });
   assert.deepEqual(calls, [
     "POST /api/v1/books/book-id/assistant",
     "GET /api/v1/books/book-id/assistant/request-id",
@@ -219,5 +239,40 @@ test("failed answers explain what went wrong", async () => {
     task: "recap",
     state: "failed",
     error: "AI is busy. Try again in a few minutes.",
+  });
+});
+
+test("history entries say what Foxytail did with each answer", () => {
+  const run = (change: Partial<AssistantRun>): AssistantRun => ({
+    id: "run-id",
+    task: "import_identity",
+    title: "Alien 3",
+    state: "answered",
+    result: null,
+    summary: null,
+    provider: "codex",
+    model: null,
+    attempts: [],
+    sources: [],
+    request_id: null,
+    created_at: new Date().toISOString(),
+    finished_at: null,
+    ...change,
+  });
+  assert.deepEqual(assistantRunOutcome(run({ result: "imported" })), {
+    label: "Imported",
+    status: "done",
+  });
+  assert.deepEqual(assistantRunOutcome(run({ result: "review" })), {
+    label: "Left for review",
+    status: "neutral",
+  });
+  assert.deepEqual(assistantRunOutcome(run({ state: "failed" })), {
+    label: "Failed",
+    status: "failed",
+  });
+  assert.deepEqual(assistantRunOutcome(run({ state: "waiting" })), {
+    label: "Usage limit reached",
+    status: "failed",
   });
 });

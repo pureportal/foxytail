@@ -394,6 +394,15 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     let fallback = unmatched
         .then(|| priority::after(&order, step.indexer))
         .flatten();
+    if unmatched
+        && result.is_ok()
+        && next_season.is_none()
+        && fallback.is_none()
+        && let Err(error) =
+            super::names::schedule(&mut *state.db.acquire().await?, request_id).await
+    {
+        tracing::warn!(error_code = "ai_release_names_unavailable", cause = %error, "Release name lookup not scheduled");
+    }
     let (cursor, season, delay) = match (next_season, fallback) {
         (Some(season), _) => (Some(step.indexer), Some(season), NEXT_STEP_DELAY),
         (None, Some(next)) => (Some(next), None, NEXT_STEP_DELAY),

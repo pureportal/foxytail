@@ -1,4 +1,4 @@
-use super::{Answer, Failure, Prompt, http_client, status_failure};
+use super::{Answer, Failure, Query, http_client, json_in_text, status_failure};
 use anyhow::anyhow;
 use serde_json::{Value, json};
 
@@ -68,32 +68,64 @@ fn listed(page: &Value) -> Vec<String> {
 pub(super) async fn complete(
     key: &str,
     model: Option<&str>,
-    prompt: &Prompt<'_>,
+    query: &Query<'_>,
 ) -> Result<Answer, Failure> {
     let model = model.unwrap_or(MODEL);
     let mut body = json!({
         "model": model,
         "max_tokens": 16000,
-        "system": prompt.instructions,
-        "messages": [{"role": "user", "content": prompt.input}],
-        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": prompt.schema}},
+        "system": query.instructions,
+        "messages": [{"role": "user", "content": query.input}],
+        "output_config": {"effort": "low"},
     });
-    let mut request = http_client()?
-        .post(format!("{API}/messages"))
-        .header("x-api-key", key)
-        .header("anthropic-version", VERSION);
+    if query.web_search {
+        body["system"] = json!(format!(
+            "{}
+
+Reply with only one JSON object that matches this JSON schema: {}",
+            query.instructions, query.schema
+        ));
+        body["tools"] = json!([{"type": search_tool(model), "name": "web_search", "max_uses": 5}]);
+    } else {
+        body["output_config"]["format"] = json!({"type": "json_schema", "schema": query.schema});
+    }
     if FALLBACK_MODELS.contains(&model) {
         body["fallbacks"] = json!("default");
-        request = request.header("anthropic-beta", FALLBACK_BETA);
     }
-    let response = request.json(&body).send().await?;
-    if !response.status().is_success() {
-        return Err(status_failure(response.status()));
+    let client = http_client()?;
+    for _ in 0..4 {
+        let mut request = client
+            .post(format!("{API}/messages"))
+            .header("x-api-key", key)
+            .header("anthropic-version", VERSION);
+        if FALLBACK_MODELS.contains(&model) {
+            request = request.header("anthropic-beta", FALLBACK_BETA);
+        }
+        let response = request.json(&body).send().await?;
+        if !response.status().is_success() {
+            return Err(status_failure(response.status()));
+        }
+        let reply = crate::integrations::response_json(response).await?;
+        if reply["stop_reason"] != "pause_turn" {
+            return answer(&reply, query.web_search);
+        }
+        body["messages"]
+            .as_array_mut()
+            .ok_or_else(|| anyhow!("Conversation missing"))?
+            .push(json!({"role": "assistant", "content": reply["content"]}));
     }
-    answer(&crate::integrations::response_json(response).await?)
+    Err(anyhow!("Search did not finish").into())
 }
 
-fn answer(body: &Value) -> Result<Answer, Failure> {
+fn search_tool(model: &str) -> &'static str {
+    if model.starts_with("claude-opus") || model.starts_with("claude-sonnet") {
+        "web_search_20260209"
+    } else {
+        "web_search_20250305"
+    }
+}
+
+fn answer(body: &Value, searched: bool) -> Result<Answer, Failure> {
     if body["stop_reason"] != "end_turn" {
         return Err(anyhow!("Message stopped early").into());
     }
@@ -104,8 +136,13 @@ fn answer(body: &Value) -> Result<Answer, Failure> {
         .filter(|block| block["type"] == "text")
         .filter_map(|block| block["text"].as_str())
         .collect();
+    let value = if searched {
+        json_in_text(&text).ok_or_else(|| anyhow!("Answer is not JSON"))?
+    } else {
+        serde_json::from_str(&text).map_err(|_| anyhow!("Answer is not JSON"))?
+    };
     Ok(Answer {
-        value: serde_json::from_str(&text).map_err(|_| anyhow!("Answer is not JSON"))?,
+        value,
         model: body["model"].as_str().map(str::to_owned),
     })
 }
@@ -132,12 +169,29 @@ mod tests {
             {"type":"thinking","thinking":""},
             {"type":"text","text":"{\"verdict\":\"unsure\"}"}
         ]});
-        let answer = answer(&body).unwrap();
+        let answer = answer(&body, false).unwrap();
         assert_eq!(answer.value, json!({"verdict":"unsure"}));
         assert_eq!(answer.model.as_deref(), Some("claude-opus-5-5"));
         for stopped in ["refusal", "max_tokens"] {
             let body = json!({"stop_reason":stopped,"content":[{"type":"text","text":"{}"}]});
-            assert!(matches!(super::answer(&body), Err(Failure::Unavailable(_))));
+            assert!(matches!(
+                super::answer(&body, false),
+                Err(Failure::Unavailable(_))
+            ));
         }
+    }
+
+    #[test]
+    fn searched_messages_read_the_json_after_the_search_results() {
+        let body = json!({"model":"claude-sonnet-5-5","stop_reason":"end_turn","content":[
+            {"type":"text","text":"I'll look that up."},
+            {"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{"query":"Alien 3"}},
+            {"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[]},
+            {"type":"text","text":"{\"names\":[\"Alien³\"],\"sources\":[]}"}
+        ]});
+        let answer = answer(&body, true).unwrap();
+        assert_eq!(answer.value, json!({"names":["Alien³"],"sources":[]}));
+        assert_eq!(search_tool("claude-haiku-5-5"), "web_search_20250305");
+        assert_eq!(search_tool("claude-opus-5-5"), "web_search_20260209");
     }
 }

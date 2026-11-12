@@ -5,12 +5,16 @@ import { message } from "./api-errors.ts";
 export type AssistantOverview = components["schemas"]["AssistantOverview"];
 export type AssistantProvider = components["schemas"]["ProviderOption"];
 export type AssistantConnection = components["schemas"]["AssistantConnection"];
-export type AssistantActivity = components["schemas"]["AssistantActivity"];
+export type AssistantRun = components["schemas"]["AssistantRun"];
+export type AssistantHistory = components["schemas"]["AssistantHistory"];
+export type AssistantTask = components["schemas"]["AssistantTask"];
 export type AssistanceTask = components["schemas"]["AssistanceTask"];
+export type AssistanceAnswer = components["schemas"]["AssistanceAnswer"];
+export type RequestSearch = components["schemas"]["RequestSearch"];
 
 export type AssistanceResult =
   | { task: AssistanceTask; state: "loading" }
-  | { task: AssistanceTask; state: "done"; answer: string }
+  | { task: AssistanceTask; state: "done"; answer: AssistanceAnswer }
   | { task: AssistanceTask; state: "failed"; error: string };
 
 export type AssistanceQuestion = {
@@ -27,13 +31,59 @@ const connectionErrors: Record<string, string> = {
   ai_sign_in_failed: "Sign-in did not finish. Try again.",
   ai_sign_in_expired: "Sign-in timed out. Try again.",
   ai_install_failed: "The download failed. Check the server's internet connection and try again.",
+  ai_test_failed: "Signed in, but the account could not answer. Check its plan and try again.",
 };
 
-export const assistantOutcomes: Record<AssistantActivity["outcome"], string> = {
+export const assistantTaskLabels: Record<AssistantTask, string> = {
+  import_identity: "Checked a download",
+  release_names: "Looked for other release names",
+  book_explain: "Explained text",
+  book_translate: "Translated text",
+  book_recap: "Story so far",
+  book_chapter: "Chapter summary",
+  book_question: "Answered a question",
+  connection_test: "Connection test",
+};
+
+const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
   imported: "Imported",
   rejected: "Wrong file, searching again",
-  review: "Needs your review",
+  review: "Left for review",
+  names_found: "Searching with new names",
+  nothing_found: "No other names found",
+  answered: "Answered",
+  passed: "Working",
 };
+
+export const assistantAttemptLabels: Record<AssistantRun["attempts"][number]["status"], string> = {
+  answered: "Answered",
+  signed_out: "Signed out",
+  limited: "Usage limit reached",
+  failed: "No answer",
+  invalid_answer: "Unusable answer",
+};
+
+export const assistantProviderNames: Record<AssistantConnection["provider"], string> = {
+  codex: "ChatGPT",
+  openai: "OpenAI API",
+  claude_code: "Claude",
+  anthropic: "Anthropic API",
+  copilot: "GitHub Copilot",
+  openrouter: "OpenRouter",
+};
+
+export function assistantRunOutcome(run: AssistantRun) {
+  if (run.state === "running") return { label: "Working…", status: "running" as const };
+  if (run.state === "waiting") return { label: "Usage limit reached", status: "failed" as const };
+  if (run.state === "failed") return { label: "Failed", status: "failed" as const };
+  return {
+    label: run.result ? runResults[run.result] : "Answered",
+    status:
+      run.result === "review" || run.result === "nothing_found"
+        ? ("neutral" as const)
+        : ("done" as const),
+  };
+}
 
 export const assistantTextFormats = ["epub", "fb2", "fbz", "txt"];
 
@@ -67,10 +117,24 @@ export function assistantConnectionError(connection: AssistantConnection) {
   return connectionErrors[connection.error ?? ""] ?? "Connection failed. Try again.";
 }
 
+export function assistantSignInLabel(connection: AssistantConnection) {
+  const step = connection.sign_in;
+  switch (step?.phase) {
+    case "installing":
+      return `Downloading ${Math.round((step.progress ?? 0) * 100)}%`;
+    case "waiting":
+      return "Waiting for sign-in";
+    case "testing":
+      return "Testing connection…";
+    default:
+      return "Preparing…";
+  }
+}
+
 export function assistantConnectionLabel(connection: AssistantConnection | undefined) {
   if (!connection) return null;
   if (connection.state === "failed") return "Not connected";
-  if (connection.state === "signing_in") return connection.sign_in ? "Signing in…" : "Preparing…";
+  if (connection.state === "signing_in") return assistantSignInLabel(connection);
   if (connection.paused_until)
     return `Paused until ${new Date(connection.paused_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   return "Connected";

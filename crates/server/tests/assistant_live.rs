@@ -1,0 +1,787 @@
+#[path = "support/job_dispatch.rs"]
+mod job_dispatch;
+
+use axum::{
+    extract::{Query, State},
+    http::header,
+    response::IntoResponse,
+    routing::{get, post},
+};
+use futures_util::FutureExt;
+use media_server::{
+    AppState,
+    auth::{self, AccountInput},
+    config::Config,
+    jobs, security,
+};
+use reqwest::{Client, Method, Response};
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    future::IntoFuture,
+    io::Write,
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use uuid::Uuid;
+
+struct Harness {
+    state: AppState,
+    origin: String,
+    token: String,
+    profile: Uuid,
+    directory: tempfile::TempDir,
+    schema: String,
+    server: tokio::task::JoinHandle<Result<(), std::io::Error>>,
+}
+
+impl Harness {
+    async fn start(name: &str) -> Self {
+        dotenvy::dotenv().ok();
+        let mut config = Config::load().unwrap();
+        config.schema = format!("{name}_{}", Uuid::new_v4().simple());
+        let schema = config.schema.clone();
+        let directory = tempfile::tempdir().unwrap();
+        config.data_root = directory.path().into();
+        config.library_roots = vec![directory.path().into()];
+        config.download_roots = vec![directory.path().into()];
+        config.local_http = true;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        config.public_url = Some(origin.parse().unwrap());
+        let state = media_server::connect(config, true).await.unwrap();
+        let server =
+            tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+        let account = auth::insert_account(
+            &state,
+            AccountInput {
+                name: None,
+                child: false,
+                username: "assistant-owner".into(),
+                password: security::token(),
+                admin: true,
+                adult: true,
+            },
+        )
+        .await
+        .unwrap();
+        let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
+            .bind(account)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        let token = auth::new_session(&state, account, profile, "Assistant live test", false)
+            .await
+            .unwrap()
+            .0;
+        sqlx::query("UPDATE sessions SET settings_until=now()+interval '1 hour'")
+            .execute(&state.db)
+            .await
+            .unwrap();
+        Self {
+            state,
+            origin,
+            token,
+            profile,
+            directory,
+            schema,
+            server,
+        }
+    }
+
+    async fn call(&self, method: Method, route: &str, body: Value) -> Response {
+        let builder = Client::new()
+            .request(method, format!("{}{route}", self.origin))
+            .bearer_auth(&self.token)
+            .timeout(Duration::from_secs(60));
+        let builder = if body.is_null() {
+            builder
+        } else {
+            builder.json(&body)
+        };
+        builder.send().await.unwrap()
+    }
+
+    async fn get(&self, route: &str) -> Value {
+        let response = self.call(Method::GET, route, Value::Null).await;
+        assert_eq!(response.status(), 200, "{route}");
+        response.json().await.unwrap()
+    }
+
+    async fn post(&self, route: &str, body: Value) -> Value {
+        let response = self.call(Method::POST, route, body).await;
+        let status = response.status();
+        let text = response.text().await.unwrap();
+        assert!(status.is_success(), "{route}: {status} {text}");
+        serde_json::from_str(&text).unwrap_or(Value::Null)
+    }
+
+    async fn connect_openai(&self) {
+        let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY is required");
+        let connection = self
+            .post(
+                "/api/v1/ai/connections",
+                json!({"provider": "openai", "api_key": key}),
+            )
+            .await;
+        assert_eq!(connection["state"], "ready", "{connection}");
+        assert!(
+            connection["models"].as_array().unwrap().len() > 1,
+            "{connection}"
+        );
+    }
+
+    async fn run_kind(&self, kind: &str) -> bool {
+        sqlx::query("UPDATE jobs SET available_at=CASE WHEN kind=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'")
+            .bind(kind)
+            .execute(&self.state.db)
+            .await
+            .unwrap();
+        let queued: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM jobs WHERE kind=$1 AND state='queued')",
+        )
+        .bind(kind)
+        .fetch_one(&self.state.db)
+        .await
+        .unwrap();
+        queued && job_dispatch::run_next(&self.state).await.unwrap()
+    }
+
+    async fn run_key(&self, key: &str) {
+        let updated = sqlx::query("UPDATE jobs SET available_at=CASE WHEN idempotency_key=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'")
+            .bind(key)
+            .execute(&self.state.db)
+            .await
+            .unwrap()
+            .rows_affected();
+        assert!(updated > 0, "{key} is not queued");
+        assert!(
+            job_dispatch::run_next(&self.state).await.unwrap(),
+            "{key} did not run"
+        );
+    }
+
+    async fn runs(&self) -> Vec<Value> {
+        self.get("/api/v1/ai/history").await["runs"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+
+    async fn finish(self, outcome: std::thread::Result<()>) {
+        self.server.abort();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DROP SCHEMA {} CASCADE",
+            self.schema
+        )))
+        .execute(&self.state.db)
+        .await
+        .unwrap();
+        self.state.db.close().await;
+        drop(self.directory);
+        if let Err(panic) = outcome {
+            std::panic::resume_unwind(panic);
+        }
+    }
+}
+
+type Searches = Arc<Mutex<Vec<String>>>;
+
+fn release(guid: &str, title: &str, category: u32) -> String {
+    format!(
+        "<item><title>{title}</title><guid>{guid}</guid><n:attr name='category' value='{category}'/><n:attr name='size' value='1500000000'/></item>"
+    )
+}
+
+async fn indexer(
+    State(searches): State<Searches>,
+    Query(query): Query<HashMap<String, String>>,
+) -> axum::response::Response {
+    let body = match query["t"].as_str() {
+        "caps" => "<caps><limits max='100' default='50'/><searching><search available='yes' supportedParams='q'/><tv-search available='yes' supportedParams='q,season,ep'/><movie-search available='yes' supportedParams='q'/></searching><categories><category id='2000' name='Movies'/><category id='5000' name='TV'><subcat id='5070' name='Anime'/></category></categories></caps>".to_owned(),
+        "tvsearch" | "search" => {
+            let wanted = query.get("q").cloned().unwrap_or_default();
+            searches.lock().unwrap().push(wanted.clone());
+            let wanted = wanted.to_lowercase();
+            let items = if wanted.contains("shingeki") {
+                [
+                    release("aot-1", "Shingeki.no.Kyojin.S01E01.1080p.BluRay.x264-GRP", 5070),
+                    release("aot-2", "Shingeki.no.Kyojin.S01E02.1080p.BluRay.x264-GRP", 5070),
+                ]
+                .concat()
+            } else if wanted.contains("attack on titan") {
+                release("junior", "Attack.on.Titan.Junior.High.S01E01.1080p.WEB.H264-GRP", 5070)
+            } else {
+                String::new()
+            };
+            let total = items.matches("<item>").count();
+            format!(
+                "<rss xmlns:n='http://www.newznab.com/DTD/2010/feeds/attributes/'><channel><n:response offset='0' total='{total}'/>{items}</channel></rss>"
+            )
+        }
+        function => panic!("Unexpected indexer function {function}"),
+    };
+    ([(header::CONTENT_TYPE, "application/xml")], body).into_response()
+}
+
+async fn downloader() -> axum::Json<Value> {
+    axum::Json(json!({"status": true, "nzo_ids": ["SABnzbd_nzo_fixture"]}))
+}
+
+async fn search_now(harness: &Harness, request: Uuid) {
+    sqlx::query("UPDATE request_search_monitors SET next_search_at=now() WHERE request_id=$1")
+        .bind(request)
+        .execute(&harness.state.db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis, a controlled Newznab boundary and a live OpenAI API key"]
+async fn ai_finds_a_series_released_under_its_romanized_title() {
+    let harness = Harness::start("assistant_names").await;
+    let searches: Searches = Arc::default();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let boundary = format!("http://{}", listener.local_addr().unwrap());
+    let router = axum::Router::new()
+        .route("/indexer/api", get(indexer))
+        .route("/downloader/api", post(downloader))
+        .with_state(searches.clone());
+    let fixture = tokio::spawn(axum::serve(listener, router).into_future());
+    let outcome = std::panic::AssertUnwindSafe(async {
+        harness.connect_openai().await;
+        harness
+            .post(
+                "/api/v1/integrations",
+                json!({"kind":"newznab","name":"Fixture indexer","base_url":format!("{boundary}/indexer"),"secret":"indexer-secret"}),
+            )
+            .await;
+        let incoming = harness.directory.path().join("incoming");
+        let root = harness.directory.path().join("anime");
+        tokio::fs::create_dir_all(&incoming).await.unwrap();
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        let downloader = harness
+            .post(
+                "/api/v1/integrations",
+                json!({"kind":"sabnzbd","name":"Fixture downloader","base_url":format!("{boundary}/downloader"),"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}}),
+            )
+            .await;
+        let library = harness
+            .post(
+                "/api/v1/libraries",
+                json!({"name":"Anime","managed":true,"folders":[{"kind":"anime","path":root}]}),
+            )
+            .await;
+        sqlx::query("UPDATE jobs SET state='done'")
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let request = Uuid::new_v4();
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,'anime','Attack on Titan','monitoring','{\"type\":\"title\"}',$3)")
+            .bind(request)
+            .bind(harness.profile)
+            .bind(json!({
+                "provider": "tmdb",
+                "reference": {"entity": "tv", "id": "1429", "locale": "en-US"},
+                "fields": {"title": "Attack on Titan", "original_title": "進撃の巨人", "original_language": "ja", "year": 2013, "seasons": [{"number": 1}]},
+                "external_ids": {},
+                "aliases": [],
+                "fetched_at": chrono::Utc::now(),
+                "attribution": "TMDB"
+            }))
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO request_episodes(request_id,season,episode,air_date) VALUES($1,1,1,'2013-04-07'),($1,1,2,'2013-04-14')")
+            .bind(request)
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let monitor = harness
+            .call(
+                Method::PUT,
+                &format!("/api/v1/requests/{request}/search-monitor"),
+                json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"library_id":library["id"],"category":"anime"}}),
+            )
+            .await;
+        assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
+        let mut cycles = 0;
+        while !harness.run_kind("ai_release_names").await {
+            search_now(&harness, request).await;
+            assert!(harness.run_kind("release_search").await, "The search stopped without asking the AI");
+            cycles += 1;
+            assert!(cycles < 8, "The AI was never asked for other names");
+        }
+        let names: Vec<String> =
+            sqlx::query_scalar("SELECT search_names FROM requests WHERE id=$1")
+                .bind(request)
+                .fetch_one(&harness.state.db)
+                .await
+                .unwrap();
+        let runs = harness.runs().await;
+        let lookup = runs
+            .iter()
+            .find(|run| run["task"] == "release_names")
+            .expect("The release name lookup is in the history");
+        eprintln!("AI names: {names:?}\nAI run: {lookup:#}");
+        assert_eq!(lookup["result"], "names_found");
+        assert!(
+            names
+                .iter()
+                .any(|name| name.to_lowercase().contains("shingeki no kyojin")),
+            "{names:?}"
+        );
+        assert!(!lookup["sources"].as_array().unwrap().is_empty(), "{lookup}");
+        let mut chosen = None;
+        for _ in 0..8 {
+            chosen = sqlx::query_scalar::<_, String>("SELECT c.release->>'title' FROM automatic_acquisitions a JOIN release_candidates c ON c.id=a.release_id WHERE a.request_id=$1")
+                .bind(request)
+                .fetch_optional(&harness.state.db)
+                .await
+                .unwrap();
+            search_now(&harness, request).await;
+            if chosen.is_some() || !harness.run_kind("release_search").await {
+                break;
+            }
+        }
+        eprintln!("Searched for: {:?}", searches.lock().unwrap());
+        let chosen = chosen.expect("A release was chosen after the AI found the other name");
+        assert!(chosen.starts_with("Shingeki.no.Kyojin.S01E0"), "{chosen}");
+        let history = harness
+            .get(&format!("/api/v1/requests/{request}/searches"))
+            .await;
+        assert!(
+            history
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|search| search["queries"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|query| query.as_str().unwrap().to_lowercase().contains("shingeki"))),
+            "{history:#}"
+        );
+        let detail = harness.get(&format!("/api/v1/requests/{request}")).await;
+        assert!(
+            detail["request"]["assistant"]["summary"]
+                .as_str()
+                .unwrap()
+                .starts_with("Searching for "),
+            "{detail}"
+        );
+        assert!(!harness.run_kind("ai_release_names").await);
+    })
+    .catch_unwind()
+    .await;
+    fixture.abort();
+    harness.finish(outcome).await;
+}
+
+async fn movie(state: &AppState, path: &Path, minutes: u32) {
+    assert!(
+        tokio::process::Command::new(&state.config.ffmpeg)
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                &format!("color=c=black:size=64x36:rate=1:duration={}", minutes * 60),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+            ])
+            .arg(path)
+            .status()
+            .await
+            .unwrap()
+            .success()
+    );
+}
+
+struct Download<'a> {
+    title: &'a str,
+    year: u32,
+    runtime: u32,
+    original: &'a str,
+    release: &'a str,
+    file: &'a str,
+    minutes: u32,
+}
+
+async fn identity_review(
+    harness: &Harness,
+    integration: Uuid,
+    indexer: Uuid,
+    library: Uuid,
+    incoming: &Path,
+    download: &Download<'_>,
+) -> (Uuid, Uuid) {
+    let acquisition = Uuid::new_v4();
+    let request = Uuid::new_v4();
+    let folder = format!("foxytail-{acquisition}");
+    let source = incoming.join(&folder);
+    tokio::fs::create_dir_all(&source).await.unwrap();
+    movie(
+        &harness.state,
+        &source.join(download.file),
+        download.minutes,
+    )
+    .await;
+    sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,'movie',$3,'validating','{\"type\":\"title\"}',$4)")
+        .bind(request)
+        .bind(harness.profile)
+        .bind(download.title)
+        .bind(json!({
+            "provider": "tmdb",
+            "reference": {"entity": "movie", "id": download.year.to_string(), "locale": "en-US"},
+            "fields": {"title": download.title, "original_title": download.original, "year": download.year, "runtime": download.runtime},
+            "external_ids": {},
+            "aliases": [],
+            "fetched_at": chrono::Utc::now(),
+            "attribution": "TMDB"
+        }))
+        .execute(&harness.state.db)
+        .await
+        .unwrap();
+    let search = Uuid::new_v4();
+    sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total) VALUES($1,$2,$3,$4,'{}',1)")
+        .bind(search)
+        .bind(request)
+        .bind(indexer)
+        .bind(harness.profile)
+        .execute(&harness.state.db)
+        .await
+        .unwrap();
+    let candidate = Uuid::new_v4();
+    sqlx::query("INSERT INTO release_candidates(id,search_id,guid,release,assessment) VALUES($1,$2,'fixture',$3,'{\"eligible\":true,\"score\":100,\"reasons\":[]}')")
+        .bind(candidate)
+        .bind(search)
+        .bind(json!({"title": download.release, "size": 4_000_000_000u64}))
+        .execute(&harness.state.db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory,release_id) VALUES($1,$2,$3,$4,$5,$5,'validating',$6,$7)")
+        .bind(acquisition)
+        .bind(request)
+        .bind(integration)
+        .bind(library)
+        .bind(acquisition.to_string())
+        .bind(format!("/downloads/{folder}"))
+        .bind(candidate)
+        .execute(&harness.state.db)
+        .await
+        .unwrap();
+    harness
+        .post(
+            &format!("/api/v1/integrations/{integration}/action"),
+            json!({"action":"import","nzo_id":acquisition,"library_id":library}),
+        )
+        .await;
+    harness
+        .run_key(&format!("acquisition_import:{acquisition}"))
+        .await;
+    let detail = harness.get(&format!("/api/v1/requests/{request}")).await;
+    assert_eq!(
+        detail["request"]["reason"], "import_identity_review",
+        "{detail}"
+    );
+    jobs::enqueue(
+        &harness.state,
+        "ai_import_review",
+        json!({"acquisition_id": acquisition}),
+        format!("ai_import_review:{acquisition}"),
+    )
+    .await
+    .unwrap();
+    harness
+        .run_key(&format!("ai_import_review:{acquisition}"))
+        .await;
+    (request, acquisition)
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis, FFmpeg and a live OpenAI API key"]
+async fn ai_imports_translated_movie_names_and_holds_other_movies() {
+    let harness = Harness::start("assistant_imports").await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        harness.connect_openai().await;
+        let incoming = harness.directory.path().join("incoming");
+        let root = harness.directory.path().join("movies");
+        tokio::fs::create_dir_all(&incoming).await.unwrap();
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        let root = tokio::fs::canonicalize(root).await.unwrap();
+        let library = Uuid::new_v4();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Movies',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+            .bind(library)
+            .bind(root.to_str().unwrap())
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let integration = Uuid::new_v4();
+        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,'sabnzbd','Fixture downloads','http://127.0.0.1:9',$2,$3)")
+            .bind(integration)
+            .bind(security::encrypt("fixture", &harness.state.config.master_key).unwrap())
+            .bind(json!({"download_path":{"remote_root":"/downloads","local_root":incoming}}))
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE jobs SET state='done'")
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let indexer = Uuid::new_v4();
+        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,priority) VALUES($1,'newznab','Fixture indexer','https://indexer.example','sealed',1)")
+            .bind(indexer)
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let (translated, translated_acquisition) = identity_review(
+            &harness,
+            integration,
+            indexer,
+            library,
+            &incoming,
+            &Download {
+                title: "Spirited Away",
+                year: 2001,
+                runtime: 125,
+                original: "千と千尋の神隠し",
+                release: "Sen.to.Chihiro.no.Kamikakushi.2001.1080p.BluRay.x264-GRP",
+                file: "sen.to.chihiro.no.kamikakushi.2001.1080p.mp4",
+                minutes: 125,
+            },
+        )
+        .await;
+        let (other, _) = identity_review(
+            &harness,
+            integration,
+            indexer,
+            library,
+            &incoming,
+            &Download {
+                title: "Alien 3",
+                year: 1992,
+                runtime: 114,
+                original: "Alien³",
+                release: "Aliens.1986.Special.Edition.1080p.BluRay.x264-GRP",
+                file: "aliens.1986.special.edition.1080p.mp4",
+                minutes: 154,
+            },
+        )
+        .await;
+        let runs = harness.runs().await;
+        for run in &runs {
+            eprintln!("AI run: {run:#}");
+        }
+        let result = |request: Uuid| {
+            runs.iter()
+                .find(|run| run["request_id"] == request.to_string())
+                .map(|run| run["result"].clone())
+        };
+        assert_eq!(result(translated), Some(json!("imported")));
+        assert_eq!(result(other), Some(json!("review")));
+        harness
+            .run_key(&format!("acquisition_import:{translated_acquisition}"))
+            .await;
+        let imported = harness.get(&format!("/api/v1/requests/{translated}")).await;
+        assert_eq!(imported["request"]["status"], "available", "{imported}");
+        let held = harness.get(&format!("/api/v1/requests/{other}")).await;
+        assert_eq!(held["request"]["reason"], "import_identity_review", "{held}");
+        assert!(
+            held["request"]["assistant"]["summary"]
+                .as_str()
+                .unwrap()
+                .contains("Aliens"),
+            "{held}"
+        );
+    })
+    .catch_unwind()
+    .await;
+    harness.finish(outcome).await;
+}
+
+fn epub(path: &Path) {
+    let package = r##"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="id">urn:uuid:5f1c3a1e-7d3a-4e8f-9a7b-1f2e3d4c5b6a</dc:identifier>
+    <dc:title>Pride and Prejudice</dc:title>
+    <dc:creator>Jane Austen</dc:creator>
+    <dc:language>en</dc:language>
+    <dc:date>1813</dc:date>
+  </metadata>
+  <manifest>
+    <item id="one" href="one.xhtml" media-type="application/xhtml+xml"/>
+    <item id="two" href="two.xhtml" media-type="application/xhtml+xml"/>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+  </manifest>
+  <spine><itemref idref="one"/><itemref idref="two"/></spine>
+</package>"##;
+    let one = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 1</title></head><body><h1>Chapter 1</h1><p>It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.</p><p>However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters.</p><p>"My dear Mr. Bennet," said his lady to him one day, "have you heard that Netherfield Park is let at last?"</p><p>Mr. Bennet replied that he had not.</p><p>"Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it, that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week."</p><p>"What is his name?"</p><p>"Bingley."</p><p>"Is he married or single?"</p><p>"Oh! Single, my dear, to be sure! A single man of large fortune; four or five thousand a year. What a fine thing for our girls!"</p></body></html>"#;
+    let two = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 2</title></head><body><h1>Chapter 2</h1><p>Mr. Bennet was among the earliest of those who waited on Mr. Bingley. He had always intended to visit him, though to the last always assuring his wife that he should not go; and till the evening after the visit was paid she had no knowledge of it.</p><p>It was then disclosed in the following manner. Observing his second daughter employed in trimming a hat, he suddenly addressed her with, "I hope Mr. Bingley will like it, Lizzy."</p></body></html>"#;
+    let nav = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="one.xhtml">Chapter 1</a></li><li><a href="two.xhtml">Chapter 2</a></li></ol></nav></body></html>"#;
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, bytes) in [
+        ("mimetype", b"application/epub+zip".as_slice()),
+        ("META-INF/container.xml", br#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.as_slice()),
+        ("OEBPS/content.opf", package.as_bytes()),
+        ("OEBPS/one.xhtml", one.as_bytes()),
+        ("OEBPS/two.xhtml", two.as_bytes()),
+        ("OEBPS/nav.xhtml", nav.as_bytes()),
+    ] {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap();
+}
+
+async fn ask(harness: &Harness, book: &str, body: Value) -> Value {
+    let route = format!("/api/v1/books/{book}/assistant");
+    let mut answer = harness.post(&route, body).await;
+    for _ in 0..240 {
+        if matches!(answer["state"].as_str(), Some("done" | "failed")) {
+            return answer;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        answer = harness
+            .get(&format!("{route}/{}", answer["id"].as_str().unwrap()))
+            .await;
+    }
+    panic!("No answer: {answer}");
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and a live OpenAI API key"]
+async fn reader_explains_translates_and_summarizes_without_spoilers() {
+    let harness = Harness::start("assistant_reader").await;
+    let worker_state = harness.state.clone();
+    let worker =
+        tokio::spawn(async move { media_server::books::assistant::run(&worker_state).await });
+    let outcome = std::panic::AssertUnwindSafe(async {
+        let books = harness.directory.path().join("books");
+        tokio::fs::create_dir_all(&books).await.unwrap();
+        epub(&books.join("Pride and Prejudice.epub"));
+        let library = harness
+            .post(
+                "/api/v1/libraries",
+                json!({"name":"Reading","folders":[{"kind":"book","path":books}]}),
+            )
+            .await;
+        jobs::scan_library(&harness.state, library["id"].as_str().unwrap().parse().unwrap())
+            .await
+            .unwrap();
+        let listed = harness.get("/api/v1/books").await;
+        let book = listed["items"][0]["id"].as_str().unwrap().to_owned();
+        let detail = harness.get(&format!("/api/v1/books/{book}")).await;
+        let file = detail["files"][0]["id"].as_str().unwrap().to_owned();
+        let unavailable = harness
+            .call(
+                Method::POST,
+                &format!("/api/v1/books/{book}/assistant"),
+                json!({"file":file,"task":"explain","language":"en","text":"Michaelmas"}),
+            )
+            .await;
+        assert_eq!(unavailable.status(), 409);
+        harness.connect_openai().await;
+        sqlx::query("INSERT INTO ai_connections(id,provider,priority,state,encrypted_secret) VALUES(gen_random_uuid(),'anthropic',-10,'ready',$1)")
+            .bind(security::encrypt("sk-ant-invalid-key-for-failover", &harness.state.config.master_key).unwrap())
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+        let passage = "Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it, that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week.";
+        let explained = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"explain","language":"en","text":"Michaelmas","context":passage}),
+        )
+        .await;
+        eprintln!("Explain: {explained:#}");
+        assert_eq!(explained["state"], "done", "{explained}");
+        assert!(explained["answer"]["meaning"].as_str().unwrap().to_lowercase().contains("michael"));
+        let carriage = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"explain","language":"de-DE","text":"chaise and four","context":passage}),
+        )
+        .await;
+        eprintln!("Explain in German: {carriage:#}");
+        assert_eq!(carriage["state"], "done", "{carriage}");
+        assert_eq!(carriage["answer"]["kind"], "phrase");
+        assert!(
+            carriage["answer"]["alternatives"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|alternative| alternative.as_str().unwrap().is_ascii()),
+            "{carriage}"
+        );
+        let translated = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"translate","language":"de","text":"It is a truth universally acknowledged","context":"It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife."}),
+        )
+        .await;
+        eprintln!("Translate: {translated:#}");
+        assert_eq!(translated["answer"]["source_language"], "en");
+        assert!(translated["answer"]["translation"].as_str().unwrap().to_lowercase().contains("wahrheit"));
+        let again = harness
+            .post(
+                &format!("/api/v1/books/{book}/assistant"),
+                json!({"file":file,"task":"translate","language":"de","text":"It is a truth universally acknowledged","context":"It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife."}),
+            )
+            .await;
+        assert_eq!(again["id"], translated["id"]);
+        assert_eq!(again["state"], "done");
+        let recap = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"recap","language":"en","fraction":0.8}),
+        )
+        .await;
+        eprintln!("Recap: {recap:#}");
+        assert!(recap["answer"]["text"].as_str().unwrap().contains("Bingley"));
+        let spoiler = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"question","language":"en","fraction":0.4,"question":"Did Mr. Bennet visit Mr. Bingley?"}),
+        )
+        .await;
+        eprintln!("Question before the answer is in the text: {spoiler:#}");
+        let answered = ask(
+            &harness,
+            &book,
+            json!({"file":file,"task":"question","language":"en","fraction":1.0,"question":"Did Mr. Bennet visit Mr. Bingley?"}),
+        )
+        .await;
+        eprintln!("Question after reading it: {answered:#}");
+        assert!(answered["answer"]["text"].as_str().unwrap().to_lowercase().contains("yes")
+            || answered["answer"]["text"].as_str().unwrap().to_lowercase().contains("visit"));
+        let failed: String = sqlx::query_scalar("SELECT state FROM ai_connections WHERE provider='anthropic'")
+            .fetch_one(&harness.state.db)
+            .await
+            .unwrap();
+        assert_eq!(failed, "failed");
+        let runs = harness.runs().await;
+        let first = runs.last().unwrap();
+        eprintln!("First reader run: {first:#}");
+        assert_eq!(first["attempts"][0]["provider"], "anthropic");
+        assert_eq!(first["attempts"][0]["status"], "signed_out");
+        assert_eq!(first["attempts"][1]["status"], "answered");
+        assert!(runs.iter().all(|run| run["state"] == "answered"), "{runs:#?}");
+        assert_eq!(runs.len(), 6);
+    })
+    .catch_unwind()
+    .await;
+    worker.abort();
+    harness.finish(outcome).await;
+}

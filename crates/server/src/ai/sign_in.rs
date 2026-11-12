@@ -1,17 +1,27 @@
 use super::{
-    Provider,
+    Failure, Provider, Query,
     cli::{self, SignInPrompt, Tool},
+    history::{self, AttemptStatus, RunAttempt, RunResult, Subject, Task},
     install,
 };
 use crate::{AppState, security};
 use anyhow::{Context, Result, anyhow};
 use serde_json::json;
-use std::{collections::HashSet, path::Path, time::Duration};
+use std::{
+    collections::HashSet,
+    path::Path,
+    time::{Duration, Instant},
+};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
-    sync::mpsc,
+    sync::{mpsc, watch},
 };
 use uuid::Uuid;
+
+enum Signed {
+    Ready(Vec<String>),
+    Limited(Vec<String>),
+}
 
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 const OUTPUT_LIMIT: usize = 1024 * 1024;
@@ -27,9 +37,18 @@ pub async fn run(state: &AppState) -> Result<()> {
 
 async fn tick(state: &AppState) -> Result<()> {
     remove_unused(state).await?;
+    sqlx::query("UPDATE ai_connections SET state='failed',error_code='ai_sign_in_expired',sign_in=NULL,encrypted_verifier=NULL,sign_in_state=NULL,updated_at=now() WHERE state='signing_in' AND sign_in_state IS NOT NULL AND updated_at<now()-interval '15 minutes'")
+        .execute(&state.db)
+        .await?;
     let owner = Uuid::new_v4();
-    let claimed: Option<(Uuid, String)> = sqlx::query_as("UPDATE ai_connections SET sign_in_owner=$1,sign_in_lease_until=now()+interval '60 seconds' WHERE id=(SELECT id FROM ai_connections WHERE state='signing_in' AND (sign_in_lease_until IS NULL OR sign_in_lease_until<now()) ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id,provider")
+    let tools: Vec<&str> = Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.tool().is_some())
+        .map(Provider::key)
+        .collect();
+    let claimed: Option<(Uuid, String)> = sqlx::query_as("UPDATE ai_connections SET sign_in_owner=$1,sign_in_lease_until=now()+interval '60 seconds',sign_in=coalesce(sign_in,jsonb_build_object('phase','preparing')) WHERE id=(SELECT id FROM ai_connections WHERE state='signing_in' AND provider=ANY($2) AND (sign_in_lease_until IS NULL OR sign_in_lease_until<now()) ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id,provider")
         .bind(owner)
+        .bind(&tools)
         .fetch_optional(&state.db)
         .await?;
     let Some((id, key)) = claimed else {
@@ -51,7 +70,7 @@ async fn supervise(
     id: Uuid,
     provider: Provider,
     owner: Uuid,
-) -> Result<Vec<String>, &'static str> {
+) -> Result<Signed, &'static str> {
     let Some(tool) = provider.tool() else {
         return Err("ai_sign_in_failed");
     };
@@ -77,7 +96,7 @@ async fn finish(
     state: &AppState,
     id: Uuid,
     owner: Uuid,
-    outcome: Result<Vec<String>, &'static str>,
+    outcome: Result<Signed, &'static str>,
 ) -> Result<()> {
     match outcome {
         Err("ai_sign_in_cancelled") => {}
@@ -85,9 +104,13 @@ async fn finish(
             sqlx::query("UPDATE ai_connections SET state='failed',error_code=$3,sign_in=NULL,encrypted_sign_in_code=NULL,sign_in_owner=NULL,sign_in_lease_until=NULL,updated_at=now() WHERE id=$1 AND sign_in_owner=$2")
                 .bind(id).bind(owner).bind(code).execute(&state.db).await?;
         }
-        Ok(models) => {
-            sqlx::query("UPDATE ai_connections SET state='ready',models=$3,model=CASE WHEN model=ANY($3) THEN model END,error_code=NULL,sign_in=NULL,encrypted_sign_in_code=NULL,paused_until=NULL,sign_in_owner=NULL,sign_in_lease_until=NULL,updated_at=now() WHERE id=$1 AND sign_in_owner=$2")
-                .bind(id).bind(owner).bind(models).execute(&state.db).await?;
+        Ok(signed) => {
+            let (models, limited) = match signed {
+                Signed::Ready(models) => (models, false),
+                Signed::Limited(models) => (models, true),
+            };
+            sqlx::query("UPDATE ai_connections SET state='ready',models=$3,model=CASE WHEN model=ANY($3) THEN model END,error_code=NULL,sign_in=NULL,encrypted_sign_in_code=NULL,paused_until=CASE WHEN $4 THEN now()+interval '30 minutes' END,sign_in_owner=NULL,sign_in_lease_until=NULL,updated_at=now() WHERE id=$1 AND sign_in_owner=$2")
+                .bind(id).bind(owner).bind(models).bind(limited).execute(&state.db).await?;
         }
     }
     Ok(())
@@ -99,11 +122,14 @@ async fn sign_in(
     provider: Provider,
     tool: &dyn Tool,
     owner: Uuid,
-) -> Result<Vec<String>, &'static str> {
-    let program = install::install(state, provider, tool).await.map_err(|error| {
-        tracing::warn!(provider = provider.key(), error_code = "ai_install_failed", cause = %error, "AI tool installation failed");
-        "ai_install_failed"
-    })?;
+) -> Result<Signed, &'static str> {
+    let program = match install::installed(state, provider, tool) {
+        Some(program) => program,
+        None => install_reporting(state, id, owner, provider, tool).await.map_err(|error| {
+            tracing::warn!(provider = provider.key(), error_code = "ai_install_failed", cause = %error, "AI tool installation failed");
+            "ai_install_failed"
+        })?,
+    };
     let home = cli::home(state, provider);
     let outcome = tokio::time::timeout(
         SIGN_IN_TIMEOUT,
@@ -112,13 +138,26 @@ async fn sign_in(
     .await
     .map_err(|_| "ai_sign_in_expired")?;
     match outcome {
-        Ok(true) => Ok(match cli::models(&program, tool, &home).await {
-            Ok(models) => models,
-            Err(error) => {
-                tracing::warn!(provider = provider.key(), error_code = "ai_models_unavailable", cause = %error, "AI model list unavailable");
-                Vec::new()
+        Ok(true) => {
+            let models = match cli::models(&program, tool, &home).await {
+                Ok(models) => models,
+                Err(error) => {
+                    tracing::warn!(provider = provider.key(), error_code = "ai_models_unavailable", cause = %error, "AI model list unavailable");
+                    Vec::new()
+                }
+            };
+            sqlx::query("UPDATE ai_connections SET sign_in=jsonb_build_object('phase','testing'),updated_at=now() WHERE id=$1 AND sign_in_owner=$2")
+                .bind(id)
+                .bind(owner)
+                .execute(&state.db)
+                .await
+                .map_err(|_| "ai_sign_in_failed")?;
+            match test(state, provider).await {
+                Ok(true) => Ok(Signed::Ready(models)),
+                Ok(false) => Ok(Signed::Limited(models)),
+                Err(code) => Err(code),
             }
-        }),
+        }
         Ok(false) => Err("ai_sign_in_failed"),
         Err(error) => {
             tracing::warn!(provider = provider.key(), error_code = "ai_sign_in_failed", cause = %error, "AI sign-in failed");
@@ -167,7 +206,7 @@ async fn converse(
                 let lines = &text[..text.rfind('\n').map_or(0, |end| end + 1)];
                 if prompt.is_none() && let Some(found) = tool.sign_in_prompt(lines) {
                     sqlx::query("UPDATE ai_connections SET sign_in=$3,updated_at=now() WHERE id=$1 AND sign_in_owner=$2")
-                        .bind(id).bind(owner).bind(json!(found)).execute(&state.db).await?;
+                        .bind(id).bind(owner).bind(json!({"phase":"waiting","url":found.url,"code":found.code})).execute(&state.db).await?;
                     prompt = Some(found);
                 }
                 if let Some(start) = submitted
@@ -191,6 +230,83 @@ async fn converse(
             }
         }
     }
+}
+
+async fn install_reporting(
+    state: &AppState,
+    id: Uuid,
+    owner: Uuid,
+    provider: Provider,
+    tool: &dyn Tool,
+) -> Result<std::path::PathBuf> {
+    let (sender, mut progress) = watch::channel(0.0);
+    let work = install::install(state, provider, tool, Some(&sender));
+    tokio::pin!(work);
+    let mut reported = -1.0;
+    loop {
+        tokio::select! {
+            result = &mut work => return result,
+            changed = progress.changed() => {
+                changed?;
+                let value = (*progress.borrow_and_update() * 100.0).floor() / 100.0;
+                if value - reported >= 0.02 {
+                    reported = value;
+                    sqlx::query("UPDATE ai_connections SET sign_in=jsonb_build_object('phase','installing','progress',$3::float8) WHERE id=$1 AND sign_in_owner=$2")
+                        .bind(id).bind(owner).bind(value).execute(&state.db).await?;
+                }
+            }
+        }
+    }
+}
+
+async fn test(state: &AppState, provider: Provider) -> Result<bool, &'static str> {
+    let schema = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {"status": {"type": "string", "enum": ["ready"]}},
+    });
+    let query = Query {
+        instructions: "This is a connection check for a home media server. Reply with status ready.",
+        input: "Are you ready?",
+        schema: &schema,
+        web_search: false,
+    };
+    let subject = Subject::new(Task::ConnectionTest, provider.account());
+    let run = history::start(state, &subject)
+        .await
+        .map_err(|_| "ai_sign_in_failed")?;
+    let started = Instant::now();
+    let outcome = provider.complete(state, None, None, &query).await;
+    let (status, result) = match outcome {
+        Ok(answer) if answer.value["status"] == "ready" => (AttemptStatus::Answered, Ok(true)),
+        Ok(_) => (AttemptStatus::InvalidAnswer, Err("ai_test_failed")),
+        Err(Failure::SignedOut) => (AttemptStatus::SignedOut, Err("ai_signed_out")),
+        Err(Failure::Limited) => (AttemptStatus::Limited, Ok(false)),
+        Err(Failure::Unavailable(error)) => {
+            tracing::warn!(provider = provider.key(), error_code = "ai_test_failed", cause = %error, "AI connection test failed");
+            (AttemptStatus::Failed, Err("ai_test_failed"))
+        }
+    };
+    let attempt = RunAttempt {
+        provider,
+        model: None,
+        status,
+        duration_ms: started.elapsed().as_millis() as u64,
+    };
+    let recorded = async {
+        history::attempt(state, run, &attempt).await?;
+        if status == AttemptStatus::Answered {
+            history::answered(state, run, provider, None, &[]).await?;
+            history::settle(state, run, RunResult::Passed, None).await
+        } else {
+            history::unanswered(state, run, status == AttemptStatus::Limited).await
+        }
+    };
+    if let Err(error) = recorded.await {
+        tracing::warn!(error_code = "ai_history_unrecorded", cause = %error, "AI connection test not recorded");
+    }
+    result
 }
 
 async fn forward(mut stream: impl AsyncRead + Unpin, sender: mpsc::Sender<String>) {

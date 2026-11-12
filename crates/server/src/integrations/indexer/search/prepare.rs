@@ -13,7 +13,10 @@ use crate::{
     requests::scope::RequestScope,
 };
 use axum::http::StatusCode;
+use std::collections::HashSet;
 use uuid::Uuid;
+
+const NAME_QUERIES: usize = 3;
 
 pub(crate) async fn prepare(
     state: &AppState,
@@ -51,6 +54,7 @@ pub(super) struct Found {
     pub releases: Vec<(String, IndexedRelease)>,
     pub allowed_categories: Vec<u32>,
     pub next_offset: Option<u32>,
+    pub queries: Vec<String>,
 }
 
 pub(super) async fn fetch_page(
@@ -112,6 +116,7 @@ pub(super) async fn fetch_page(
         next_offset: found.next_offset,
         search_id,
         season_focus,
+        queries: found.queries,
     })
 }
 
@@ -294,7 +299,20 @@ async fn standard(
         }
         _ => {}
     }
-    let (total, releases) = fetch(state, integration, &parameters, offset, page_size).await?;
+    let mut queries = vec![
+        parameters
+            .iter()
+            .find(|(key, _)| *key == parameter || *key == "imdbid")
+            .map(|(key, value)| {
+                if *key == "imdbid" {
+                    format!("tt{value}")
+                } else {
+                    value.clone()
+                }
+            })
+            .unwrap_or_default(),
+    ];
+    let (total, mut releases) = fetch(state, integration, &parameters, offset, page_size).await?;
     let end = offset.checked_add(releases.len() as u32).ok_or(ApiError(
         StatusCode::BAD_GATEWAY,
         "invalid_indexer_response",
@@ -305,10 +323,27 @@ async fn standard(
             "indexer_pagination_stalled",
         ));
     }
+    if offset == 0 {
+        let mut guids: HashSet<String> = releases.iter().map(|(guid, _)| guid.clone()).collect();
+        for name in snapshot.names.iter().take(NAME_QUERIES) {
+            let mut named = parameters.clone();
+            named.retain(|(key, _)| *key != parameter && *key != "imdbid" && *key != "offset");
+            named.push((parameter, name.clone()));
+            named.push(("offset", "0".into()));
+            let (_, found) = fetch(state, integration, &named, 0, page_size).await?;
+            releases.extend(
+                found
+                    .into_iter()
+                    .filter(|(guid, _)| guids.insert(guid.clone())),
+            );
+            queries.push(name.clone());
+        }
+    }
     Ok(Found {
         total,
         releases,
         allowed_categories,
         next_offset: (u64::from(end) < total).then_some(end),
+        queries,
     })
 }

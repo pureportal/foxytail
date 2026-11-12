@@ -139,3 +139,26 @@ fn translated_titles_and_country_suffixes_identify_a_release() {
     assert!(check("tv", "Office.S01E01.1080p.WEB-DL.H.264-GRP"));
     assert!(!check("movie", "The.Office.US.1968.1080p.WEB-DL.H.264-GRP"));
 }
+
+#[test]
+fn foreign_titles_reject_same_named_country_versions_and_other_years() {
+    let check = |title: &str| {
+        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"tv","id":"45789","locale":"en-US"},"fields":{"title":"Euphoria","original_title":"ユーフォリア","original_language":"ja","year":2011},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[5070],"passworded":false,"inner_archive":false,"season":1})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[5070], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Title,
+        );
+        (assessment.eligible, assessment.reasons)
+    };
+    let (eligible, reasons) = check("Euphoria.US.S01E01.1080p.WEB.H264-GRP");
+    assert!(!eligible);
+    assert!(reasons.contains(&"title_mismatch".to_owned()));
+    let (eligible, reasons) = check("Euphoria.2019.S01E01.1080p.WEB.H264-GRP");
+    assert!(!eligible);
+    assert!(reasons.contains(&"year_mismatch".to_owned()));
+    assert!(check("Euphoria.2011.S01E01.1080p.BluRay.x264-GRP").0);
+}

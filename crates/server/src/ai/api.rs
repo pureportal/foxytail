@@ -1,4 +1,8 @@
-use super::{Access, Failure, Provider};
+use super::{
+    Access, Failure, Provider, WebSource,
+    history::{RunAttempt, RunResult, Task},
+    openrouter,
+};
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
@@ -6,12 +10,13 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{Html, IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -20,7 +25,6 @@ pub struct AssistantOverview {
     pub active: Option<Uuid>,
     pub providers: Vec<ProviderOption>,
     pub connections: Vec<AssistantConnection>,
-    pub activity: Vec<AssistantActivity>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -31,6 +35,7 @@ pub struct ProviderOption {
     pub access: Access,
     pub key_page: Option<String>,
     pub available: bool,
+    pub web_search: bool,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -41,9 +46,23 @@ pub enum ConnectionState {
     Failed,
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInPhase {
+    Preparing,
+    Installing,
+    Waiting,
+    Testing,
+}
+
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
 pub struct SignInStep {
-    pub url: String,
+    pub phase: SignInPhase,
+    #[serde(default)]
+    pub progress: Option<f64>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
     pub code: Option<String>,
     #[serde(default)]
     pub code_rejected: bool,
@@ -64,20 +83,44 @@ pub struct AssistantConnection {
 
 #[derive(Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum ActivityOutcome {
-    Imported,
-    Rejected,
-    Review,
+pub enum RunState {
+    Running,
+    Answered,
+    Failed,
+    Waiting,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
-pub struct AssistantActivity {
+pub struct AssistantRun {
     pub id: Uuid,
+    pub task: Task,
     pub title: String,
-    pub outcome: ActivityOutcome,
-    pub provider: Provider,
-    pub reason: String,
+    pub state: RunState,
+    pub result: Option<RunResult>,
+    pub summary: Option<String>,
+    pub provider: Option<Provider>,
+    pub model: Option<String>,
+    pub attempts: Vec<RunAttempt>,
+    pub sources: Vec<WebSource>,
+    pub request_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct AssistantHistory {
+    pub runs: Vec<AssistantRun>,
+    pub next: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct HistoryQuery {
+    pub before: Option<DateTime<Utc>>,
+    pub task: Option<Task>,
+    pub request: Option<Uuid>,
+    #[serde(default)]
+    pub failed: bool,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -106,6 +149,19 @@ pub struct AutopilotSetting {
     pub enabled: bool,
 }
 
+#[derive(Deserialize)]
+pub struct Callback {
+    pub code: Option<String>,
+    pub state: Option<String>,
+}
+
+fn contract_failure() -> ApiError {
+    ApiError(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "response_contract_failure",
+    )
+}
+
 type ConnectionRow = (
     Uuid,
     String,
@@ -117,15 +173,11 @@ type ConnectionRow = (
     Vec<String>,
 );
 
+const CONNECTION_COLUMNS: &str = "id,provider,state,sign_in,error_code,paused_until,model,models";
+
 fn connection(row: ConnectionRow) -> ApiResult<AssistantConnection> {
     let (id, provider, state, sign_in, error, paused_until, model, models) = row;
-    let invalid = || {
-        ApiError(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "response_contract_failure",
-        )
-    };
-    let provider = Provider::from_key(&provider).ok_or_else(invalid)?;
+    let provider = Provider::from_key(&provider).ok_or_else(contract_failure)?;
     Ok(AssistantConnection {
         id,
         provider,
@@ -133,12 +185,12 @@ fn connection(row: ConnectionRow) -> ApiResult<AssistantConnection> {
             "signing_in" => ConnectionState::SigningIn,
             "ready" => ConnectionState::Ready,
             "failed" => ConnectionState::Failed,
-            _ => return Err(invalid()),
+            _ => return Err(contract_failure()),
         },
         sign_in: sign_in
             .map(serde_json::from_value)
             .transpose()
-            .map_err(|_| invalid())?,
+            .map_err(|_| contract_failure())?,
         error,
         paused_until: paused_until.filter(|until| *until > Utc::now()),
         recommended_model: provider.recommended_model(&models),
@@ -148,43 +200,14 @@ fn connection(row: ConnectionRow) -> ApiResult<AssistantConnection> {
 }
 
 async fn connections(state: &AppState) -> ApiResult<Vec<AssistantConnection>> {
-    sqlx::query_as::<_, ConnectionRow>(
-        "SELECT id,provider,state,sign_in,error_code,paused_until,model,models FROM ai_connections ORDER BY priority,created_at",
-    )
+    sqlx::query_as::<_, ConnectionRow>(sqlx::AssertSqlSafe(format!(
+        "SELECT {CONNECTION_COLUMNS} FROM ai_connections ORDER BY priority,created_at"
+    )))
     .fetch_all(&state.db)
     .await?
     .into_iter()
     .map(connection)
     .collect()
-}
-
-async fn activity(state: &AppState) -> ApiResult<Vec<AssistantActivity>> {
-    let rows: Vec<(Uuid, String, String, String, String, DateTime<Utc>)> = sqlx::query_as("SELECT a.id,a.title,a.outcome,a.provider,a.reason,a.created_at FROM ai_activity a JOIN requests r ON r.id=a.request_id WHERE NOT r.protected ORDER BY a.created_at DESC,a.id DESC LIMIT 30")
-        .fetch_all(&state.db)
-        .await?;
-    rows.into_iter()
-        .map(|(id, title, outcome, provider, reason, created_at)| {
-            let invalid = || {
-                ApiError(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "response_contract_failure",
-                )
-            };
-            Ok(AssistantActivity {
-                id,
-                title,
-                outcome: match outcome.as_str() {
-                    "imported" => ActivityOutcome::Imported,
-                    "rejected" => ActivityOutcome::Rejected,
-                    "review" => ActivityOutcome::Review,
-                    _ => return Err(invalid()),
-                },
-                provider: Provider::from_key(&provider).ok_or_else(invalid)?,
-                reason,
-                created_at,
-            })
-        })
-        .collect()
 }
 
 #[utoipa::path(get, path = "/api/v1/ai", operation_id = "ai_overview", tag = "ai", responses((status = 200, body = AssistantOverview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -214,10 +237,103 @@ pub async fn overview(
                 access: provider.access(),
                 key_page: provider.key_page().map(str::to_owned),
                 available: provider.available(),
+                web_search: provider.searches_web(),
             })
             .collect(),
         connections,
-        activity: activity(&state).await?,
+    }))
+}
+
+type RunRow = (
+    Uuid,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Value,
+    Value,
+    Option<Uuid>,
+    DateTime<Utc>,
+    Option<DateTime<Utc>>,
+);
+
+fn assistant_run(row: RunRow) -> ApiResult<AssistantRun> {
+    let (
+        id,
+        task,
+        title,
+        state,
+        result,
+        summary,
+        provider,
+        model,
+        attempts,
+        sources,
+        request_id,
+        created_at,
+        finished_at,
+    ) = row;
+    Ok(AssistantRun {
+        id,
+        task: Task::from_key(&task).ok_or_else(contract_failure)?,
+        title,
+        state: match state.as_str() {
+            "running" => RunState::Running,
+            "answered" => RunState::Answered,
+            "failed" => RunState::Failed,
+            "waiting" => RunState::Waiting,
+            _ => return Err(contract_failure()),
+        },
+        result: result
+            .map(|result| RunResult::from_key(&result).ok_or_else(contract_failure))
+            .transpose()?,
+        summary,
+        provider: provider
+            .map(|provider| Provider::from_key(&provider).ok_or_else(contract_failure))
+            .transpose()?,
+        model,
+        attempts: serde_json::from_value(attempts).map_err(|_| contract_failure())?,
+        sources: serde_json::from_value(sources).map_err(|_| contract_failure())?,
+        request_id,
+        created_at,
+        finished_at,
+    })
+}
+
+const HISTORY_PAGE: i64 = 40;
+
+#[utoipa::path(get, path = "/api/v1/ai/history", operation_id = "ai_history", tag = "ai", params(HistoryQuery), responses((status = 200, body = AssistantHistory), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn history(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<HistoryQuery>,
+) -> ApiResult<Json<AssistantHistory>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_admin()?;
+    let rows: Vec<RunRow> = sqlx::query_as("SELECT a.id,a.task,a.title,a.state,a.result,a.summary,a.provider,a.model,a.attempts,a.sources,a.request_id,a.created_at,a.finished_at FROM ai_runs a LEFT JOIN requests r ON r.id=a.request_id WHERE (r.id IS NULL OR NOT r.protected OR (r.profile_id=$5 AND $6)) AND ($1::timestamptz IS NULL OR a.created_at<$1) AND ($2::text IS NULL OR a.task=$2) AND ($3::uuid IS NULL OR a.request_id=$3) AND (NOT $4 OR a.state='failed') ORDER BY a.created_at DESC,a.id DESC LIMIT $7")
+        .bind(query.before)
+        .bind(query.task.map(Task::key))
+        .bind(query.request)
+        .bind(query.failed)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(HISTORY_PAGE + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let mut runs = rows
+        .into_iter()
+        .map(assistant_run)
+        .collect::<ApiResult<Vec<_>>>()?;
+    let next = (runs.len() as i64 > HISTORY_PAGE).then(|| {
+        runs.truncate(HISTORY_PAGE as usize);
+        runs.last().map(|run| run.created_at)
+    });
+    Ok(Json(AssistantHistory {
+        runs,
+        next: next.flatten(),
     }))
 }
 
@@ -227,6 +343,14 @@ fn api_key(value: &str) -> ApiResult<&str> {
         return Err(ApiError(StatusCode::BAD_REQUEST, "ai_key_invalid"));
     }
     Ok(key)
+}
+
+fn callback_url(state: &AppState, headers: &HeaderMap) -> ApiResult<url::Url> {
+    state
+        .config
+        .public_origin(headers)
+        .and_then(|origin| origin.join("/api/v1/ai/callback").ok())
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))
 }
 
 #[utoipa::path(post, path = "/api/v1/ai/connections", operation_id = "ai_connect", tag = "ai", request_body = ConnectionRequest, responses((status = 200, body = AssistantConnection), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -239,10 +363,15 @@ pub async fn connect(
         .await?
         .require_settings()?;
     let provider = input.provider;
-    let (secret, models) = match (provider.access(), input.api_key.as_deref()) {
+    let mut secret = None;
+    let mut models = Vec::new();
+    let mut sign_in = None;
+    let mut verifier = None;
+    let mut sign_in_state = None;
+    match (provider.access(), input.api_key.as_deref()) {
         (Access::ApiKey, Some(value)) => {
             let key = api_key(value)?;
-            let models = match provider.models(key).await {
+            models = match provider.models(key).await {
                 Ok(models) => models,
                 Err(Failure::Limited) => Vec::new(),
                 Err(Failure::SignedOut) => {
@@ -252,25 +381,113 @@ pub async fn connect(
                     return Err(ApiError(StatusCode::BAD_GATEWAY, "ai_unreachable"));
                 }
             };
-            let sealed = security::encrypt(key, &state.config.master_key)
-                .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))?;
-            (Some(sealed), models)
+            secret = Some(seal(&state, key)?);
         }
-        (Access::SignIn, None) if provider.available() => (None, Vec::new()),
+        (Access::Redirect, None) => {
+            let token = security::token();
+            let authorization = openrouter::authorize(&callback_url(&state, &headers)?, &token);
+            verifier = Some(seal(&state, &authorization.verifier)?);
+            sign_in_state = Some(security::digest(&token));
+            sign_in = Some(json!({"phase": "waiting", "url": authorization.url}));
+        }
+        (Access::SignIn, None) if provider.available() => {}
         (Access::SignIn, None) => {
             return Err(ApiError(StatusCode::BAD_REQUEST, "ai_provider_unavailable"));
         }
         _ => return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request")),
-    };
-    let row: ConnectionRow = sqlx::query_as("INSERT INTO ai_connections(id,provider,priority,state,encrypted_secret,models) SELECT $1,$2,coalesce(max(priority),0)+1,$3,$4,$5 FROM ai_connections ON CONFLICT(provider) DO UPDATE SET state=EXCLUDED.state,encrypted_secret=EXCLUDED.encrypted_secret,models=CASE WHEN EXCLUDED.encrypted_secret IS NULL THEN ai_connections.models ELSE EXCLUDED.models END,model=CASE WHEN EXCLUDED.encrypted_secret IS NULL OR ai_connections.model=ANY(EXCLUDED.models) THEN ai_connections.model END,sign_in=NULL,encrypted_sign_in_code=NULL,sign_in_owner=NULL,sign_in_lease_until=NULL,error_code=NULL,paused_until=NULL,updated_at=now() RETURNING id,provider,state,sign_in,error_code,paused_until,model,models")
+    }
+    let row: ConnectionRow = sqlx::query_as(sqlx::AssertSqlSafe(format!("INSERT INTO ai_connections(id,provider,priority,state,encrypted_secret,models,sign_in,encrypted_verifier,sign_in_state) SELECT $1,$2,coalesce(max(priority),0)+1,$3,$4,$5,$6,$7,$8 FROM ai_connections ON CONFLICT(provider) DO UPDATE SET state=EXCLUDED.state,encrypted_secret=EXCLUDED.encrypted_secret,models=CASE WHEN EXCLUDED.encrypted_secret IS NULL THEN ai_connections.models ELSE EXCLUDED.models END,model=CASE WHEN EXCLUDED.encrypted_secret IS NULL OR ai_connections.model=ANY(EXCLUDED.models) THEN ai_connections.model END,sign_in=EXCLUDED.sign_in,encrypted_verifier=EXCLUDED.encrypted_verifier,sign_in_state=EXCLUDED.sign_in_state,encrypted_sign_in_code=NULL,sign_in_owner=NULL,sign_in_lease_until=NULL,error_code=NULL,paused_until=NULL,updated_at=now() RETURNING {CONNECTION_COLUMNS}")))
         .bind(Uuid::new_v4())
         .bind(provider.key())
         .bind(if secret.is_some() { "ready" } else { "signing_in" })
         .bind(secret)
         .bind(models)
+        .bind(sign_in)
+        .bind(verifier)
+        .bind(sign_in_state)
         .fetch_one(&state.db)
         .await?;
     Ok(Json(connection(row)?))
+}
+
+fn seal(state: &AppState, value: &str) -> ApiResult<String> {
+    security::encrypt(value, &state.config.master_key)
+        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))
+}
+
+fn callback_page(connected: bool) -> Response {
+    let message = if connected {
+        "Connected. You can close this window."
+    } else {
+        "Sign-in did not finish. Close this window and try again."
+    };
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Html(format!(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Foxytail</title><style>body{{margin:0;min-height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;background:#0f1115;color:#f4f4f5}}</style></head><body><p>{message}</p></body></html>"
+        )),
+    )
+        .into_response()
+}
+
+pub async fn callback(State(state): State<AppState>, Query(input): Query<Callback>) -> Response {
+    let Some(token) = input.state.filter(|token| token.len() <= 200) else {
+        return callback_page(false);
+    };
+    let pending: Option<(Uuid, String)> = match sqlx::query_as("UPDATE ai_connections SET sign_in_state=NULL,sign_in=jsonb_build_object('phase','testing'),updated_at=now() WHERE sign_in_state=$1 AND state='signing_in' AND provider='openrouter' AND encrypted_verifier IS NOT NULL AND updated_at>now()-interval '15 minutes' RETURNING id,encrypted_verifier")
+        .bind(security::digest(&token))
+        .fetch_optional(&state.db)
+        .await
+    {
+        Ok(pending) => pending,
+        Err(error) => {
+            tracing::warn!(error_code = "ai_sign_in_unavailable", cause = %error, "AI sign-in callback failed");
+            return callback_page(false);
+        }
+    };
+    let Some((id, verifier)) = pending else {
+        return callback_page(false);
+    };
+    let finished = finish_redirect(&state, input.code.as_deref(), &verifier).await;
+    let saved = match &finished {
+        Ok((secret, models)) => sqlx::query("UPDATE ai_connections SET state='ready',encrypted_secret=$2,models=$3,model=CASE WHEN model=ANY($3) THEN model END,sign_in=NULL,encrypted_verifier=NULL,error_code=NULL,paused_until=NULL,updated_at=now() WHERE id=$1 AND state='signing_in'")
+            .bind(id).bind(secret).bind(models).execute(&state.db).await,
+        Err(code) => sqlx::query("UPDATE ai_connections SET state='failed',error_code=$2,sign_in=NULL,encrypted_verifier=NULL,updated_at=now() WHERE id=$1 AND state='signing_in'")
+            .bind(id).bind(*code).execute(&state.db).await,
+    };
+    match saved {
+        Ok(result) => callback_page(finished.is_ok() && result.rows_affected() == 1),
+        Err(error) => {
+            tracing::warn!(error_code = "ai_sign_in_unrecorded", cause = %error, "AI sign-in result not saved");
+            callback_page(false)
+        }
+    }
+}
+
+async fn finish_redirect(
+    state: &AppState,
+    code: Option<&str>,
+    verifier: &str,
+) -> Result<(String, Vec<String>), &'static str> {
+    let code = code
+        .filter(|code| !code.is_empty() && code.len() <= 2048)
+        .ok_or("ai_sign_in_failed")?;
+    let verifier =
+        security::decrypt(verifier, &state.config.master_key).map_err(|_| "ai_sign_in_failed")?;
+    let key = openrouter::exchange(code, &verifier).await.map_err(|error| {
+        tracing::warn!(error_code = "ai_sign_in_failed", cause = ?error, "OpenRouter key exchange failed");
+        "ai_sign_in_failed"
+    })?;
+    openrouter::verify(&key)
+        .await
+        .map_err(|error| match error {
+            Failure::SignedOut => "ai_signed_out",
+            _ => "ai_test_failed",
+        })?;
+    let models = Provider::Openrouter.models(&key).await.unwrap_or_default();
+    let secret =
+        security::encrypt(&key, &state.config.master_key).map_err(|_| "ai_sign_in_failed")?;
+    Ok((secret, models))
 }
 
 #[utoipa::path(post, path = "/api/v1/ai/connections/{id}/code", operation_id = "ai_sign_in_code", tag = "ai", params(("id" = Uuid, Path)), request_body = SignInCode, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -283,13 +500,10 @@ pub async fn code(
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
-    let code = input.code.trim();
-    if code.is_empty() || code.len() > 2048 || code.chars().any(char::is_control) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "ai_code_invalid"));
-    }
-    let sealed = security::encrypt(code, &state.config.master_key)
-        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))?;
-    let updated = sqlx::query("UPDATE ai_connections SET encrypted_sign_in_code=$2,sign_in=sign_in-'code_rejected',updated_at=now() WHERE id=$1 AND state='signing_in' AND sign_in IS NOT NULL AND sign_in->>'code' IS NULL")
+    let code =
+        pasted_code(&input.code).ok_or(ApiError(StatusCode::BAD_REQUEST, "ai_code_invalid"))?;
+    let sealed = seal(&state, &code)?;
+    let updated = sqlx::query("UPDATE ai_connections SET encrypted_sign_in_code=$2,sign_in=sign_in-'code_rejected',updated_at=now() WHERE id=$1 AND state='signing_in' AND sign_in->>'phase'='waiting' AND sign_in->>'code' IS NULL AND sign_in_state IS NULL")
         .bind(id)
         .bind(sealed)
         .execute(&state.db)
@@ -298,6 +512,25 @@ pub async fn code(
         return Err(ApiError(StatusCode::CONFLICT, "ai_code_not_expected"));
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn pasted_code(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.is_empty() || value.len() > 2048 || value.chars().any(char::is_control) {
+        return None;
+    }
+    let code = url::Url::parse(value)
+        .ok()
+        .and_then(|url| {
+            let pairs: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+            let code = pairs.get("code")?.clone();
+            Some(match pairs.get("state") {
+                Some(state) if !code.contains('#') => format!("{code}#{state}"),
+                _ => code,
+            })
+        })
+        .unwrap_or_else(|| value.to_owned());
+    (!code.is_empty()).then_some(code)
 }
 
 #[utoipa::path(delete, path = "/api/v1/ai/connections/{id}", operation_id = "ai_disconnect", tag = "ai", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -373,5 +606,30 @@ mod tests {
         for key in ["short", "sk-0123456789 abcdef", &"x".repeat(513)] {
             assert_eq!(api_key(key).unwrap_err().1, "ai_key_invalid");
         }
+    }
+
+    #[test]
+    fn pasted_codes_accept_the_code_or_the_whole_return_address() {
+        assert_eq!(pasted_code("  abc#xyz ").as_deref(), Some("abc#xyz"));
+        assert_eq!(
+            pasted_code("https://platform.claude.com/oauth/code/callback?code=abc&state=xyz")
+                .as_deref(),
+            Some("abc#xyz")
+        );
+        assert_eq!(
+            pasted_code("https://platform.claude.com/oauth/code/callback?code=abc").as_deref(),
+            Some("abc")
+        );
+        assert_eq!(pasted_code(""), None);
+        assert_eq!(pasted_code("bad\ncode"), None);
+    }
+
+    #[test]
+    fn sign_in_steps_follow_their_phase() {
+        let step: SignInStep =
+            serde_json::from_value(json!({"phase":"installing","progress":0.42})).unwrap();
+        assert!(matches!(step.phase, SignInPhase::Installing));
+        assert_eq!(step.progress, Some(0.42));
+        assert!(serde_json::from_value::<SignInStep>(json!({"url":"https://x"})).is_err());
     }
 }

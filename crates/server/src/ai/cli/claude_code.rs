@@ -1,5 +1,5 @@
 use super::{Invocation, Models, Package, SignInPrompt, Tool, failure, https_link, package};
-use crate::ai::{Answer, Failure, Prompt};
+use crate::ai::{Answer, Failure, Query};
 use anyhow::Result;
 use serde_json::Value;
 use std::{ffi::OsString, path::Path};
@@ -73,20 +73,20 @@ impl Tool for ClaudeCode {
 
     fn invocation(
         &self,
-        prompt: &Prompt<'_>,
+        query: &Query<'_>,
         model: Option<&str>,
         _workspace: &Path,
     ) -> Result<Invocation> {
+        let tools = if query.web_search { "WebSearch" } else { "" };
         let arguments = ["-p", "--output-format", "json", "--model"]
             .into_iter()
             .map(OsString::from)
             .chain([OsString::from(model.unwrap_or(MODELS[0]))])
+            .chain(["--tools", tools, "--allowedTools", tools].map(OsString::from))
             .chain(
                 [
                     "--effort",
                     "low",
-                    "--tools",
-                    "",
                     "--strict-mcp-config",
                     "--mcp-config",
                     "{\"mcpServers\":{}}",
@@ -100,14 +100,14 @@ impl Tool for ClaudeCode {
                 .map(OsString::from),
             )
             .chain([
-                prompt.schema.to_string().into(),
+                query.schema.to_string().into(),
                 "--system-prompt".into(),
-                prompt.instructions.into(),
+                query.instructions.into(),
             ])
             .collect();
         Ok(Invocation {
             arguments,
-            input: prompt.input.clone(),
+            input: query.input.to_owned(),
         })
     }
 

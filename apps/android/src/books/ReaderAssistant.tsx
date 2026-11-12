@@ -50,7 +50,7 @@ function Answer({ result }: { result: AssistanceResult }) {
   if (result.state === "failed") return <Text style={styles.error}>{result.error}</Text>;
   return (
     <View style={{ gap: 10 }}>
-      {result.answer
+      {(result.answer.text ?? "")
         .split(/\n\s*\n/)
         .map((paragraph) => paragraph.trim())
         .filter(Boolean)

@@ -27,6 +27,7 @@ pub(crate) struct Prepared {
     next_offset: Option<u32>,
     search_id: Option<Uuid>,
     season_focus: Option<u32>,
+    queries: Vec<String>,
 }
 
 async fn monitor_profile(

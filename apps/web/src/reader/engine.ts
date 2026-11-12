@@ -25,6 +25,7 @@ export type ReaderEngine = {
   step: (delta: 1 | -1) => void;
   seek: (fraction: number) => void;
   open: (target: string) => void;
+  deselect?: () => void;
 };
 
 export type EngineProps = {

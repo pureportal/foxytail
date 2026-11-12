@@ -56,6 +56,16 @@ impl AssistanceTask {
     fn reads_book(self) -> bool {
         matches!(self, Self::Recap | Self::Chapter | Self::Question)
     }
+
+    fn history(self) -> crate::ai::Task {
+        match self {
+            Self::Explain => crate::ai::Task::BookExplain,
+            Self::Translate => crate::ai::Task::BookTranslate,
+            Self::Recap => crate::ai::Task::BookRecap,
+            Self::Chapter => crate::ai::Task::BookChapter,
+            Self::Question => crate::ai::Task::BookQuestion,
+        }
+    }
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -79,11 +89,91 @@ pub enum AssistanceState {
     Failed,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectionKind {
+    Word,
+    Phrase,
+    Sentence,
+    Name,
+    Reference,
+}
+
+#[derive(Debug, Default, PartialEq, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct AssistanceAnswer {
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub term: Option<String>,
+    #[serde(default)]
+    pub kind: Option<SelectionKind>,
+    #[serde(default)]
+    pub meaning: Option<String>,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub translation: Option<String>,
+    #[serde(default)]
+    pub source_language: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub alternatives: Vec<String>,
+    #[serde(default)]
+    pub sources: Vec<crate::ai::WebSource>,
+}
+
+fn clean(value: Option<String>, limit: usize) -> Option<String> {
+    value
+        .map(|text| text.trim().chars().take(limit).collect::<String>())
+        .filter(|text| !text.is_empty())
+}
+
+impl AssistanceAnswer {
+    pub(super) fn normalized(self, task: AssistanceTask) -> Option<Self> {
+        let mut alternatives: Vec<String> = Vec::new();
+        for alternative in self.alternatives {
+            let alternative: String = alternative.trim().chars().take(120).collect();
+            if !alternative.is_empty()
+                && !alternatives
+                    .iter()
+                    .any(|known| known.eq_ignore_ascii_case(&alternative))
+            {
+                alternatives.push(alternative);
+            }
+        }
+        alternatives.truncate(3);
+        let answer = Self {
+            text: clean(self.text, 20_000),
+            term: clean(self.term, 200),
+            kind: self.kind,
+            meaning: clean(self.meaning, 2000),
+            context: clean(self.context, 2000),
+            translation: clean(self.translation, 6000),
+            source_language: clean(self.source_language, 35).filter(|tag| {
+                tag.bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            }),
+            note: clean(self.note, 1000),
+            alternatives,
+            sources: self.sources,
+        };
+        let complete = match task {
+            AssistanceTask::Explain => answer.meaning.is_some() && answer.term.is_some(),
+            AssistanceTask::Translate => answer.translation.is_some(),
+            AssistanceTask::Recap | AssistanceTask::Chapter | AssistanceTask::Question => {
+                answer.text.is_some()
+            }
+        };
+        complete.then_some(answer)
+    }
+}
+
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct Assistance {
     pub id: Uuid,
     pub state: AssistanceState,
-    pub answer: Option<String>,
+    pub answer: Option<AssistanceAnswer>,
     pub error: Option<String>,
 }
 
@@ -138,7 +228,7 @@ fn input(request: &AssistanceRequest, child: bool) -> ApiResult<Value> {
     }))
 }
 
-type AssistanceRow = (Uuid, String, Option<String>, Option<String>);
+type AssistanceRow = (Uuid, String, Option<Value>, Option<String>);
 
 fn assistance(row: AssistanceRow) -> ApiResult<Assistance> {
     let (id, state, answer, error) = row;
@@ -156,7 +246,15 @@ fn assistance(row: AssistanceRow) -> ApiResult<Assistance> {
                 ));
             }
         },
-        answer,
+        answer: answer
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|_| {
+                ApiError(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "response_contract_failure",
+                )
+            })?,
         error,
     })
 }
@@ -295,6 +393,42 @@ mod tests {
         assert!(input(&question, false).is_err());
         question.question = Some("Who is Momo?".into());
         assert!(input(&question, false).is_ok());
+    }
+
+    #[test]
+    fn answers_are_trimmed_and_must_hold_what_the_task_shows() {
+        let explained = AssistanceAnswer {
+            term: Some(" amiable ".into()),
+            kind: Some(SelectionKind::Word),
+            meaning: Some(" Friendly and pleasant. ".into()),
+            context: Some("  ".into()),
+            alternatives: vec![
+                " friendly".into(),
+                "Friendly".into(),
+                "kind".into(),
+                "nice".into(),
+                "warm".into(),
+            ],
+            ..AssistanceAnswer::default()
+        }
+        .normalized(AssistanceTask::Explain)
+        .unwrap();
+        assert_eq!(explained.term.as_deref(), Some("amiable"));
+        assert_eq!(explained.context, None);
+        assert_eq!(explained.alternatives, ["friendly", "kind", "nice"]);
+        let untranslated = AssistanceAnswer {
+            translation: Some(" ".into()),
+            ..AssistanceAnswer::default()
+        };
+        assert_eq!(untranslated.normalized(AssistanceTask::Translate), None);
+        let tagged = AssistanceAnswer {
+            translation: Some("freundlich".into()),
+            source_language: Some("en; drop".into()),
+            ..AssistanceAnswer::default()
+        }
+        .normalized(AssistanceTask::Translate)
+        .unwrap();
+        assert_eq!(tagged.source_language, None);
     }
 
     #[test]

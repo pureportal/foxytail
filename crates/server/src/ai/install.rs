@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use tokio::io::AsyncWriteExt;
+use tokio::{io::AsyncWriteExt, sync::watch};
 
 const DOWNLOAD_LIMIT: u64 = 1024 * 1024 * 1024;
 
@@ -35,6 +35,7 @@ pub(super) async fn install(
     state: &AppState,
     provider: Provider,
     tool: &dyn Tool,
+    progress: Option<&watch::Sender<f64>>,
 ) -> Result<PathBuf> {
     let package = tool
         .package()
@@ -45,7 +46,7 @@ pub(super) async fn install(
     let directory = directory(state, provider, package);
     tokio::fs::create_dir_all(&directory).await?;
     let archive = directory.join("package.tgz");
-    download(package, &archive).await?;
+    download(package, &archive, progress).await?;
     let target = directory.join(executable_name(package));
     let (source, entry, destination) = (archive.clone(), package.entry, target.clone());
     tokio::task::spawn_blocking(move || extract(&source, entry, &destination)).await??;
@@ -58,7 +59,11 @@ pub(super) async fn install(
     Ok(target)
 }
 
-async fn download(package: &Package, path: &Path) -> Result<()> {
+async fn download(
+    package: &Package,
+    path: &Path,
+    progress: Option<&watch::Sender<f64>>,
+) -> Result<()> {
     let expected = base64::engine::general_purpose::STANDARD.decode(
         package
             .integrity
@@ -85,10 +90,14 @@ async fn download(package: &Package, path: &Path) -> Result<()> {
     let partial = path.with_extension("partial");
     let mut file = tokio::fs::File::create(&partial).await?;
     let mut hash = Sha512::new();
+    let total = response.content_length().filter(|length| *length > 0);
     let mut size = 0u64;
     while let Some(chunk) = response.chunk().await? {
         size += chunk.len() as u64;
         ensure!(size <= DOWNLOAD_LIMIT, "Package too large");
+        if let (Some(progress), Some(total)) = (progress, total) {
+            progress.send_replace((size as f64 / total as f64).min(1.0));
+        }
         hash.update(&chunk);
         file.write_all(&chunk).await?;
     }

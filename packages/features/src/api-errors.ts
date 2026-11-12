@@ -27,6 +27,8 @@ const errorText: Record<string, string> = {
   ai_provider_unavailable: "This provider is not available on this server.",
   ai_code_invalid: "Paste the code shown after signing in.",
   ai_code_not_expected: "Sign-in moved on. Connect again if it does not finish.",
+  ai_test_failed: "Signed in, but the account could not answer. Check its plan and try again.",
+  ai_signed_out: "Signed out. Sign in again.",
   sign_in_required: "Session expired. Sign in or reconnect.",
   access_token_expired: "Device sign-in expired. Connect again.",
   refresh_credential_reused: "Device access was revoked. Connect again.",

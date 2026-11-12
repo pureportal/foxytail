@@ -1,5 +1,5 @@
 use super::{Invocation, Models, Package, SignInPrompt, Tool, failure, https_link, package};
-use crate::ai::{Answer, Failure, Prompt, json_in_text};
+use crate::ai::{Answer, Failure, Query, json_in_text};
 use anyhow::Result;
 use serde_json::Value;
 use std::{ffi::OsString, path::Path};
@@ -77,7 +77,7 @@ impl Tool for Copilot {
 
     fn invocation(
         &self,
-        prompt: &Prompt<'_>,
+        query: &Query<'_>,
         model: Option<&str>,
         _workspace: &Path,
     ) -> Result<Invocation> {
@@ -104,7 +104,7 @@ impl Tool for Copilot {
             arguments,
             input: format!(
                 "{}\n\nReply with only one JSON object that matches this JSON Schema:\n{}\n\n{}",
-                prompt.instructions, prompt.schema, prompt.input
+                query.instructions, query.schema, query.input
             ),
         })
     }

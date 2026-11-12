@@ -19,11 +19,14 @@ fn without_article(title: &str) -> &str {
 
 fn title_matches(source: &Patch, parsed: &str) -> bool {
     let parsed = without_article(parsed);
+    let english = source.fields["original_language"]
+        .as_str()
+        .is_none_or(|language| language == "en");
     let without_country = parsed
         .rsplit_once(' ')
         .filter(|(_, country)| matches!(*country, "us" | "uk" | "au" | "nz" | "ca"))
         .map(|(name, _)| name)
-        .filter(|_| source.reference.entity == "tv");
+        .filter(|_| source.reference.entity == "tv" && english);
     ["title", "original_title"]
         .iter()
         .filter_map(|field| source.fields[*field].as_str())
@@ -51,8 +54,11 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
     let title_matched = title_matches(source, &parsed);
     let known_title = source.fields["title"].is_string();
     let movie = source.reference.entity == "movie";
+    let dated = matches!(source.reference.entity.as_str(), "movie" | "tv" | "anime");
     let expected_year = source.fields["year"].as_u64();
-    let year_conflict = movie
+    let identity_matched = imdb_state == Some(true) || tmdb_state == Some(true);
+    let year_conflict = dated
+        && (movie || !identity_matched)
         && assessment
             .traits
             .year
@@ -63,7 +69,7 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
         assessment.reasons.push("year_mismatch".into());
         return;
     }
-    if imdb_state == Some(true) || tmdb_state == Some(true) {
+    if identity_matched {
         assessment.score += 200;
         assessment.reasons.push("provider_identity_matched".into());
         clear_review(assessment, release);

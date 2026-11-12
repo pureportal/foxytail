@@ -98,10 +98,11 @@ pub(super) async fn search(
     }
     let mut guids = HashSet::new();
     let mut releases = Vec::new();
-    for query in queries(snapshot) {
+    let queries = queries(snapshot);
+    for query in &queries {
         let parameters = [
             ("t", "search".to_owned()),
-            ("q", query),
+            ("q", query.clone()),
             ("cat", categories.filter.clone()),
             ("o", "xml".into()),
             ("extended", "1".into()),
@@ -120,6 +121,7 @@ pub(super) async fn search(
         releases,
         allowed_categories: categories.allowed,
         next_offset: None,
+        queries,
     })
 }
 
@@ -185,6 +187,7 @@ mod tests {
                 fetched_at: chrono::Utc::now(),
                 attribution: String::new(),
             }),
+            names: Vec::new(),
         }
     }
 

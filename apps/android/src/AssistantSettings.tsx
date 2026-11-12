@@ -5,6 +5,7 @@ import {
   ai_autopilot,
   ai_connect,
   ai_disconnect,
+  ai_history,
   ai_overview,
   ai_sign_in_code,
   type Api,
@@ -15,12 +16,15 @@ import {
   assistantConnectionLabel,
   assistantConnectionName,
   assistantConnectionStatus,
-  assistantOutcomes,
   assistantRecommendedLabel,
+  assistantRunOutcome,
+  assistantSignInLabel,
+  assistantTaskLabels,
   assistantVendors,
   type AssistantConnection,
   type AssistantOverview,
   type AssistantProvider,
+  type AssistantRun,
 } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 import { Choice } from "./Choice";
@@ -58,7 +62,9 @@ function SignInStep({
       active = false;
     };
   }, [url, run]);
-  if (!step) return null;
+  if (!step || step.phase !== "waiting" || !url)
+    return <Text style={styles.muted}>{assistantSignInLabel(connection)}</Text>;
+  const redirect = connection.provider === "openrouter";
   return (
     <View style={styles.form}>
       <View style={[styles.row, { gap: 16 }]}>
@@ -82,19 +88,19 @@ function SignInStep({
           )}
           {Platform.isTV && (
             <Text selectable={false} style={styles.muted}>
-              {step.url}
+              {url}
             </Text>
           )}
         </View>
       </View>
       {!Platform.isTV && (
         <Button
-          title="Open sign-in page"
+          title={redirect ? "Continue to OpenRouter" : "Open sign-in page"}
           primary
-          action={() => void run(() => Linking.openURL(step.url))}
+          action={() => void run(() => Linking.openURL(url))}
         />
       )}
-      {!step.code && (
+      {!step.code && !redirect && (
         <>
           <Field
             label="Code"
@@ -350,8 +356,11 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const palette = usePalette();
   const [overview, setOverview] = useState<AssistantOverview | null>(null);
   const [stale, setStale] = useState(false);
+  const [history, setHistory] = useState<AssistantRun[]>([]);
   const refresh = useCallback(async () => {
-    setOverview(await ai_overview(api));
+    const [current, runs] = await Promise.all([ai_overview(api), ai_history(api, {})]);
+    setOverview(current);
+    setHistory(runs.runs.slice(0, 20));
     setStale(false);
   }, [api]);
   const signingIn = overview?.connections.some((connection) => connection.state === "signing_in");
@@ -402,20 +411,29 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
               ))}
             </View>
           ))}
-          {overview.activity.length > 0 && (
+          {history.length > 0 && (
             <View style={{ gap: 8 }}>
               <Text accessibilityRole="header" style={styles.section}>
-                Activity
+                History
               </Text>
-              {overview.activity.map((entry) => (
-                <View key={entry.id} style={{ gap: 2, paddingVertical: 6 }}>
-                  <Text style={[styles.label, { fontWeight: "700" }]}>{entry.title}</Text>
-                  <Text style={styles.muted}>
-                    {`${assistantOutcomes[entry.outcome]} · ${new Date(entry.created_at).toLocaleString()}`}
-                  </Text>
-                  <Text style={styles.text}>{entry.reason}</Text>
-                </View>
-              ))}
+              {history.map((entry) => {
+                const outcome = assistantRunOutcome(entry);
+                return (
+                  <View key={entry.id} style={{ gap: 2, paddingVertical: 6 }}>
+                    <Text style={[styles.label, { fontWeight: "700" }]}>{entry.title}</Text>
+                    <Text
+                      style={[
+                        styles.muted,
+                        outcome.status === "failed" && { color: palette.danger },
+                        outcome.status === "done" && { color: palette.success },
+                      ]}
+                    >
+                      {`${assistantTaskLabels[entry.task]} · ${outcome.label} · ${new Date(entry.created_at).toLocaleString()}`}
+                    </Text>
+                    {entry.summary && <Text style={styles.text}>{entry.summary}</Text>}
+                  </View>
+                );
+              })}
             </View>
           )}
         </>

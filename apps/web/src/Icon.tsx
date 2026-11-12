@@ -94,6 +94,7 @@ const drawings = {
   minimize: Minus,
   maximize: Square,
   restore: Copy,
+  copy: Copy,
   arrowUp: ArrowUp,
   arrowDown: ArrowDown,
   palette: Palette,

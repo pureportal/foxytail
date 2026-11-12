@@ -3,14 +3,20 @@ use super::{
     identity::{ImportChoice, ImportConfirmation},
     review::manifest_hash,
 };
-use crate::{AppState, ai, metadata::providers::Patch, requests::scope::RequestScope, security};
+use crate::{
+    AppState, ai,
+    catalog::sections::{self, Section},
+    metadata::providers::Patch,
+    requests::scope::RequestScope,
+    security,
+};
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library. Decide whether the downloaded files contain the requested movie. File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Answer \"different\" only when the files clearly hold another movie, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Write the reason as one short sentence for the library owner.";
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library. Decide whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. When the names alone leave doubt, look up the movie's other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,9 +38,11 @@ enum Judgement {
 struct Requested {
     title: String,
     original_title: Option<String>,
+    original_language: Option<String>,
     aliases: Vec<String>,
     year: Option<u32>,
     runtime: Option<u32>,
+    section: Option<Section>,
 }
 
 #[derive(Debug)]
@@ -60,6 +68,8 @@ impl Case {
             "requested": {
                 "title": self.requested.title,
                 "original_title": self.requested.original_title,
+                "original_language": self.requested.original_language,
+                "library_section": self.requested.section.map(|section| section.directories().join(" / ")),
                 "also_known_as": self.requested.aliases,
                 "year": self.requested.year,
                 "runtime_minutes": self.requested.runtime,
@@ -115,20 +125,24 @@ pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration
     };
     let evidence = case.evidence();
     let evidence_hash = security::digest(&json!([evidence, case.manifest_hash]).to_string());
-    let recorded: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM ai_activity WHERE task='import_identity' AND subject_id=$1 AND evidence_hash=$2)")
-        .bind(id)
-        .bind(&evidence_hash)
-        .fetch_one(&state.db)
-        .await?;
-    if recorded || case.candidates.is_empty() {
+    if case.candidates.is_empty()
+        || ai::history::answered_before(state, ai::Task::ImportIdentity, id, &evidence_hash).await?
+    {
         return Ok(None);
     }
     let prompt = ai::Prompt {
         instructions: INSTRUCTIONS,
         input: evidence.to_string(),
         schema: case.schema(),
+        web_search: true,
     };
-    let decision = match ai::complete::<Verdict>(state, &prompt).await? {
+    let subject = ai::Subject {
+        request: Some(case.request),
+        subject: Some(id),
+        evidence: Some(&evidence_hash),
+        ..ai::Subject::new(ai::Task::ImportIdentity, &case.title)
+    };
+    let decision = match ai::complete::<Verdict>(state, &subject, &prompt).await? {
         ai::Outcome::Answered(decision) => decision,
         ai::Outcome::Wait(delay) => return Ok(Some(delay)),
         ai::Outcome::Unavailable => return Ok(None),
@@ -149,28 +163,19 @@ pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration
                 }],
             };
             match super::confirm_identity(state, id, confirmation).await {
-                Ok(()) => "imported",
+                Ok(()) => ai::RunResult::Imported,
                 Err(error) => {
                     tracing::info!(error_code = error.1, "Autopilot import skipped");
-                    return Ok(None);
+                    ai::RunResult::Review
                 }
             }
         }
-        (Judgement::Different, _) if reject(state, id, case.request).await? => "rejected",
-        _ => "review",
+        (Judgement::Different, _) if reject(state, id, case.request).await? => {
+            ai::RunResult::Rejected
+        }
+        _ => ai::RunResult::Review,
     };
-    sqlx::query("INSERT INTO ai_activity(id,task,subject_id,evidence_hash,request_id,title,outcome,provider,model,reason) VALUES($1,'import_identity',$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(task,subject_id,evidence_hash) DO NOTHING")
-        .bind(Uuid::new_v4())
-        .bind(id)
-        .bind(&evidence_hash)
-        .bind(case.request)
-        .bind(&case.title)
-        .bind(outcome)
-        .bind(decision.provider.key())
-        .bind(&decision.model)
-        .bind(verdict.reason.trim().chars().take(600).collect::<String>())
-        .execute(&state.db)
-        .await?;
+    ai::history::settle(state, decision.run, outcome, Some(&verdict.reason)).await?;
     Ok(None)
 }
 
@@ -182,6 +187,7 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
     let Some((request, title, scope, source, release, details)) = row else {
         return Ok(None);
     };
+    let section = sections::of_request(&mut *state.db.acquire().await?, request).await?;
     if serde_json::from_value::<RequestScope>(scope)? != RequestScope::Title {
         return Ok(None);
     }
@@ -205,6 +211,9 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
         Some(source) => Requested {
             title: source.fields["title"].as_str().unwrap_or(&title).to_owned(),
             original_title: source.fields["original_title"].as_str().map(str::to_owned),
+            original_language: source.fields["original_language"]
+                .as_str()
+                .map(str::to_owned),
             aliases: source.aliases.into_iter().take(15).collect(),
             year: source.fields["year"]
                 .as_u64()
@@ -212,9 +221,11 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
             runtime: source.fields["runtime"]
                 .as_u64()
                 .and_then(|runtime| u32::try_from(runtime).ok()),
+            section,
         },
         None => Requested {
             title: title.clone(),
+            section,
             ..Requested::default()
         },
     };
