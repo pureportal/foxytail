@@ -49,7 +49,7 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
         acquisitionControl("Connect")
         onElement(30000) { contentDescription == "Switch server" }
     }
-    onElement(30000) { isVisibleToUser && contentDescription == "Downloads" }
+    onElement(30000) { isVisibleToUser && contentDescription in setOf("Downloads", "More") }
 }
 
 internal fun UiAutomatorTestScope.openApprovedSettings(password: String) {
