@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
-import { ArtworkSelection as Model } from "@foxytail/features";
+import {
+  ArtworkSelection as Model,
+  artworkGallerySource,
+  artworkRefreshedLabel,
+} from "@foxytail/features";
+import { ArtworkPicker } from "./artwork/ArtworkPicker";
+import { Icon } from "./Icon";
 import "./artwork-editor.css";
 
 export function ArtworkEditor({
@@ -11,7 +17,7 @@ export function ArtworkEditor({
   title,
   run,
   onChange,
-  expanded = false,
+  square = false,
 }: {
   api: Api;
   kind: ArtworkKind;
@@ -19,11 +25,11 @@ export function ArtworkEditor({
   title: string;
   run: (work: () => Promise<void>) => Promise<void>;
   onChange: (artwork: ArtworkRef | null) => Promise<void>;
-  expanded?: boolean;
+  square?: boolean;
 }) {
   const model = useMemo(() => new Model(api, kind, id), [api, kind, id]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [mode, setMode] = useState<"local" | "provider" | "none">("local");
+  const [mode, setMode] = useState<"local" | "provider" | "custom" | "none">("local");
   const [providerId, setProviderId] = useState("");
   const [entity, setEntity] = useState("");
   const [providerReference, setProviderReference] = useState("");
@@ -37,7 +43,14 @@ export function ArtworkEditor({
   const provider = state.selection?.providers.find(
     (choice) => choice.integration_id === providerId,
   );
-  useEffect(() => () => model.clear(), [model]);
+  useEffect(() => {
+    void run(async () => {
+      await model.load();
+      const selection = model.getSnapshot().selection;
+      if (selection) await onChange(selection.artwork ?? null);
+    });
+    return () => model.clear();
+  }, [model]);
   useEffect(() => {
     if (!state.selection) return;
     const source = state.selection;
@@ -53,6 +66,7 @@ export function ArtworkEditor({
   }, [state.selection]);
   const apply = (reference?: { entity: string; id: string; locale: string }) =>
     run(async () => {
+      if (mode === "custom") return;
       const changed = await model.apply(
         mode === "provider"
           ? {
@@ -66,9 +80,9 @@ export function ArtworkEditor({
       if (changed && selection) await onChange(selection.artwork ?? null);
     });
   return (
-    <details
+    <section
       className="artwork-editor"
-      open={expanded || undefined}
+      aria-label="Artwork"
       aria-busy={state.saving || state.running}
       data-unsaved={
         Boolean(
@@ -81,18 +95,48 @@ export function ArtworkEditor({
                 locale !== state.selection.reference?.locale))),
         ) || undefined
       }
-      onToggle={(event) => {
-        if (event.target === event.currentTarget && event.currentTarget.open)
-          void run(async () => {
-            await model.load();
-            const selection = model.getSnapshot().selection;
-            if (selection) await onChange(selection.artwork ?? null);
-          });
-      }}
     >
-      <summary>Artwork</summary>
       {state.selection && (
-        <>
+        <ArtworkPicker
+          api={api}
+          kind={kind}
+          id={id}
+          artwork={state.selection.artwork ?? null}
+          source={artworkGallerySource(state.selection)}
+          square={square}
+          disabled={disabled}
+          run={run}
+          onChange={async (artwork) => {
+            await model.load();
+            await onChange(artwork);
+          }}
+        />
+      )}
+      {state.selection && (
+        <div className="artwork-source">
+          {state.selection.artwork && state.selection.refreshed_at && (
+            <div className="artwork-refreshed">
+              <span className="muted">{artworkRefreshedLabel(state.selection.refreshed_at)}</span>
+              {state.selection.refreshes && (
+                <button
+                  type="button"
+                  className="button-with-icon"
+                  disabled={disabled}
+                  onClick={() =>
+                    void run(async () => {
+                      if (await model.refresh()) {
+                        const selection = model.getSnapshot().selection;
+                        if (selection) await onChange(selection.artwork ?? null);
+                      }
+                    })
+                  }
+                >
+                  <Icon name="refresh" />
+                  {state.saving ? "Updating…" : "Update artwork"}
+                </button>
+              )}
+            </div>
+          )}
           <label>
             Artwork source
             <select
@@ -104,6 +148,7 @@ export function ArtworkEditor({
               }}
             >
               <option value="local">Local</option>
+              {mode === "custom" && <option value="custom">Chosen images</option>}
               {(state.selection.providers.length > 0 || mode === "provider") && (
                 <option value="provider">Provider</option>
               )}
@@ -303,7 +348,7 @@ export function ArtworkEditor({
                 <p>Enable a provider in Settings to replace this artwork.</p>
               )}
             </>
-          ) : (
+          ) : mode === "custom" ? null : (
             <button disabled={disabled} onClick={() => void apply()}>
               {mode === "local"
                 ? scanning
@@ -312,7 +357,7 @@ export function ArtworkEditor({
                 : "Hide artwork"}
             </button>
           )}
-        </>
+        </div>
       )}
       {state.loading && <p role="status">Loading artwork…</p>}
       {state.running && (
@@ -337,6 +382,6 @@ export function ArtworkEditor({
           {state.cancellingSearch ? "Cancelling…" : "Cancel artwork search"}
         </button>
       )}
-    </details>
+    </section>
   );
 }

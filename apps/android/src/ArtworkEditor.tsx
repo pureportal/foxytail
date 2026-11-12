@@ -5,9 +5,10 @@ import { FlatList, Keyboard, Modal, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
-import { ArtworkSelection as Model, message } from "@foxytail/features";
+import { ArtworkSelection as Model, artworkRefreshedLabel, message } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import { Choice } from "./Choice";
+import { ArtworkImages } from "./ArtworkImages";
 
 type ArtworkTarget = {
   api: Api;
@@ -51,7 +52,7 @@ export function ArtworkDialog({
         setError(message(error));
       }
     });
-  const [mode, setMode] = useState<"local" | "provider" | "none">("local");
+  const [mode, setMode] = useState<"local" | "provider" | "custom" | "none">("local");
   const [providerId, setProviderId] = useState("");
   const [entity, setEntity] = useState("");
   const [referenceId, setReferenceId] = useState("");
@@ -91,6 +92,7 @@ export function ArtworkDialog({
   const apply = (reference?: { entity: string; id: string; locale: string }) =>
     run(async () => {
       Keyboard.dismiss();
+      if (mode === "custom") return;
       const changed = await model.apply(
         mode === "provider"
           ? {
@@ -153,6 +155,40 @@ export function ArtworkDialog({
               {state.loading && <Text style={styles.text}>Loading artwork…</Text>}
               {state.selection && (
                 <>
+                  <ArtworkImages
+                    api={api}
+                    kind={kind}
+                    id={id}
+                    selection={state.selection}
+                    disabled={disabled}
+                    run={run}
+                    onChange={async (artwork) => {
+                      await model.load();
+                      await onChange(artwork);
+                    }}
+                  />
+                  {state.selection.artwork && state.selection.refreshed_at && (
+                    <View style={[styles.row, { gap: 8 }]}>
+                      <Text style={styles.muted}>
+                        {artworkRefreshedLabel(state.selection.refreshed_at)}
+                      </Text>
+                      {state.selection.refreshes && (
+                        <Button
+                          icon="refresh"
+                          title={state.saving ? "Updating…" : "Update artwork"}
+                          disabled={disabled}
+                          action={() =>
+                            void run(async () => {
+                              if (await model.refresh()) {
+                                const selection = model.getSnapshot().selection;
+                                if (selection) await onChange(selection.artwork ?? null);
+                              }
+                            })
+                          }
+                        />
+                      )}
+                    </View>
+                  )}
                   <Text style={styles.text}>Artwork source</Text>
                   <View style={styles.row}>
                     {(
@@ -161,6 +197,7 @@ export function ArtworkDialog({
                         ...(state.selection.providers.length || mode === "provider"
                           ? [["provider", "Provider"]]
                           : []),
+                        ...(mode === "custom" ? [["custom", "Chosen images"]] : []),
                         ["none", "None"],
                       ] as [typeof mode, string][]
                     ).map(([value, label]) => (
@@ -300,7 +337,7 @@ export function ArtworkDialog({
                         <Text style={styles.text}>Enable a provider to replace this artwork.</Text>
                       )}
                     </>
-                  ) : (
+                  ) : mode === "custom" ? null : (
                     <Button
                       title={
                         mode === "local"

@@ -83,13 +83,12 @@ export async function providerMetadataWorkflow(page: Page) {
     await page.goto("/");
     const movie = page
       .getByRole("region", { name: "Recently added movies", exact: true })
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-    await movie.hover();
-    await movie.getByRole("button", { name: "Edit metadata", exact: true }).click();
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+    await movie.getByRole("button", { name: /^More for / }).click();
+    await page.getByRole("menuitem", { name: "Edit metadata", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Edit metadata", exact: true });
     for (const field of ["Overview", "Year"]) {
-      await editor.getByRole("button", { name: "Advanced options", exact: true }).click();
       const reset = editor.getByRole("button", { name: `Use sources for ${field}`, exact: true });
       await expect(reset).toBeVisible();
       await reset.click();
@@ -101,11 +100,15 @@ export async function providerMetadataWorkflow(page: Page) {
       .selectOption({ label: title });
     await editor.getByLabel("Movie ID", { exact: true }).fill("42");
     await editor.getByRole("button", { name: "Refresh metadata", exact: true }).click();
+    await expect(
+      editor.getByRole("button", { name: "Refresh metadata", exact: true }),
+    ).toBeEnabled();
+    await editor.getByRole("button", { name: "Details", exact: true }).click();
     await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
       "Fetched movie overview",
     );
     await expect(editor.getByLabel("Year", { exact: true })).toHaveValue("2026");
-    await editor.getByText("Sources", { exact: true }).click();
+    await editor.getByRole("button", { name: "History", exact: true }).click();
     await expect(
       editor
         .getByRole("row")
@@ -171,8 +174,8 @@ export async function providerMetadataWorkflow(page: Page) {
     const storedPolicy = await page.request.get(`/api/v1/libraries/${library}/metadata-policy`);
     expect((await storedPolicy.json()).order).toEqual(["file", "nfo", "tags", "provider", "user"]);
     await page.getByRole("button", { name: "Home", exact: true }).click();
-    await movie.hover();
-    await movie.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await movie.getByRole("button", { name: /^More for / }).click();
+    await page.getByRole("menuitem", { name: "Edit metadata", exact: true }).click();
     await editor.getByText("History", { exact: true }).click();
     await editor
       .getByRole("button", { name: `Restore ${title}`, exact: true })

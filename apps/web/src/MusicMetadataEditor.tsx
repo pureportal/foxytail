@@ -140,6 +140,7 @@ export function MusicMetadataEditor({
         id={id}
         title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
         run={run}
+        square
         onChange={onArtworkChange}
       />
       {historyOpen && (

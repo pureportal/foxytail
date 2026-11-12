@@ -96,6 +96,11 @@ for (const width of [1440, 390, 320]) {
       });
       const edit = page.getByRole("button", { name: "Edit", exact: true });
       await edit.click();
+      if (screen === "Movies")
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Artwork", exact: true })
+          .click();
       await expect(
         page.getByRole("dialog").getByRole("combobox", { name: "Artwork source", exact: true }),
       ).toBeVisible();

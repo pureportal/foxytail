@@ -15,7 +15,7 @@ pub struct Fixture {
     pub viewer: String,
     pub viewer_profile: Uuid,
     pub password: String,
-    origin: String,
+    pub origin: String,
     schema: String,
     server: tokio::task::JoinHandle<std::io::Result<()>>,
     http: Client,

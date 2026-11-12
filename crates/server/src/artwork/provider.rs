@@ -151,7 +151,7 @@ impl Staged {
     ) -> ApiResult<()> {
         let (table, _, column) = target.kind.relation();
         let sql = format!(
-            "INSERT INTO artwork_links({column},library_id,fingerprint,source_key,source_revision,credit,backdrop_fingerprint) SELECT id,library_id,$3,$4,$5,$6,$7 FROM {table} WHERE id=$1 AND library_id=$2 ON CONFLICT(target_kind,target_id) DO UPDATE SET library_id=excluded.library_id,fingerprint=excluded.fingerprint,source_key=excluded.source_key,source_revision=excluded.source_revision,credit=excluded.credit,backdrop_fingerprint=excluded.backdrop_fingerprint"
+            "INSERT INTO artwork_links({column},library_id,fingerprint,source_key,source_revision,credit,backdrop_fingerprint,refreshed_at,refresh_attempted_at) SELECT id,library_id,$3,$4,$5,$6,$7,now(),now() FROM {table} WHERE id=$1 AND library_id=$2 ON CONFLICT(target_kind,target_id) DO UPDATE SET library_id=excluded.library_id,fingerprint=excluded.fingerprint,source_key=excluded.source_key,source_revision=excluded.source_revision,credit=excluded.credit,backdrop_fingerprint=excluded.backdrop_fingerprint,refreshed_at=excluded.refreshed_at,refresh_attempted_at=excluded.refresh_attempted_at"
         );
         let source = format!(
             "provider:{}:{}:{}:{}",

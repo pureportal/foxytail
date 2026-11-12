@@ -3,6 +3,7 @@ import {
   expect,
   type Page,
   type BrowserContext,
+  cardAction,
   createCollection,
   openScreen,
   openSettingsPage,
@@ -73,7 +74,7 @@ async function signIn(page: Page) {
     seeded = true;
     await page.reload();
   }
-  await expect(page.getByRole("heading", { name: "Synthetic Movie", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Synthetic Movie", exact: true })).toBeVisible();
 }
 
 async function navigate(page: Page, name: string) {
@@ -380,21 +381,13 @@ test.describe.serial("Modernized interface", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const card = await recentlyAdded(page, "movies", "Interface Movie");
-    await expect(card).toHaveAttribute("data-item-id", item.id);
-    await card.locator(".catalog-card-art").hover();
-    await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await expect(card).toHaveAttribute("data-media-id", item.id);
+    await cardAction(page, card, "Edit metadata");
     const dialog = page.getByRole("dialog", { name: "Edit metadata", exact: true });
     await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Interface Movie");
-    const advanced = dialog.getByRole("button", { name: "Advanced options", exact: true });
-    await advanced.click();
-    await expect(
-      dialog.getByRole("button", { name: "Hide advanced options", exact: true }),
-    ).toHaveAttribute("aria-expanded", "true");
     await expect(dialog.getByLabel("Lock title", { exact: true })).toBeVisible();
-    await expect(dialog).toHaveScreenshot("metadata-advanced-390.png", { animations: "disabled" });
+    await expect(dialog).toHaveScreenshot("metadata-editor-390.png", { animations: "disabled" });
     await accessible(page);
-    await dialog.getByRole("button", { name: "Hide advanced options", exact: true }).click();
-    await expect(dialog.getByLabel("Lock title", { exact: true })).toBeHidden();
     await dialog.getByLabel("Title", { exact: true }).fill("");
     await dialog.getByRole("button", { name: "Save metadata", exact: true }).click();
     await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused();
@@ -402,7 +395,9 @@ test.describe.serial("Modernized interface", () => {
     await dialog.getByRole("button", { name: "Save metadata", exact: true }).click();
     await expect(dialog.getByRole("status")).toHaveText("Metadata saved.");
     await page.keyboard.press("Escape");
-    await expect(card.getByRole("button", { name: "Edit metadata", exact: true })).toBeFocused();
+    await expect(
+      card.getByRole("button", { name: "More for Interface Movie", exact: true }),
+    ).toBeFocused();
     await playFromCard(page, card);
     const player = page.getByRole("main", { name: "Video player" });
     await expect

@@ -192,9 +192,17 @@ pub async fn inspect(
         (!supported.is_empty()).then(||json!({"integration_id":integration_id,"name":name,"provider":provider,"entities":supported,"references":references.iter().filter(|reference|supported.contains(&reference.entity.as_str())&&reference.validate(&provider).is_ok()).collect::<Vec<_>>()}))
     }).collect::<Vec<_>>();
     let artwork:Option<Value>=sqlx::query_scalar("SELECT jsonb_build_object('kind',a.target_kind,'id',a.target_id,'fingerprint',a.fingerprint,'backdrop_fingerprint',a.backdrop_fingerprint) FROM artwork_links a JOIN artwork_blobs b USING(library_id,fingerprint) WHERE a.target_kind=$1 AND a.target_id=$2 AND b.ready AND (a.credit IS NULL OR NOT $3)").bind(kind.value()).bind(id).bind(protected).fetch_optional(&mut *connection).await?;
+    let refreshed_at: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
+        "SELECT refreshed_at FROM artwork_links WHERE target_kind=$1 AND target_id=$2",
+    )
+    .bind(kind.value())
+    .bind(id)
+    .fetch_optional(&mut *connection)
+    .await?;
+    let refreshes = mode == "provider" && super::refresh::interval_days(&state).await? > 0;
     let pending:Option<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'operation',operation,'state',state,'result',result,'error_code',error_code,'expires_at',expires_at) FROM provider_operations WHERE artwork_kind=$1 AND artwork_id=$2 AND profile_id=$3 AND session_id=$4 AND NOT $5 AND state IN ('queued','running') AND expires_at>now() ORDER BY created_at DESC,id DESC LIMIT 1").bind(kind.value()).bind(id).bind(identity.profile_id).bind(identity.session_id).bind(protected).fetch_optional(&mut *connection).await?;
     crate::api::response(
-        json!({"mode":mode,"integration_id":integration_id,"reference":reference,"providers":providers,"artwork":artwork,"scan":scan,"pending":pending}),
+        json!({"mode":mode,"integration_id":integration_id,"reference":reference,"providers":providers,"artwork":artwork,"refreshed_at":refreshed_at,"refreshes":refreshes,"scan":scan,"pending":pending}),
     )
 }
 

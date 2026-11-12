@@ -25,7 +25,6 @@ export function ArtworkDialog({
         id={target.id}
         title={target.title}
         run={run}
-        expanded
         onChange={onChange}
       />
     </Modal>

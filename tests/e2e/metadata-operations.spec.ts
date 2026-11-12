@@ -1,5 +1,5 @@
 import { providerCacheSignature } from "../fixtures/provider-cache";
-import { test, expect, recentlyAdded } from "./fixtures";
+import { test, expect, cardAction, recentlyAdded } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -86,10 +86,9 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     const shelf = page.getByRole("region", { name: "Recently added movies", exact: true });
     const open = async (title: string) => {
       const card = shelf
-        .locator("article")
-        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-      await card.hover();
-      await card.getByRole("button", { name: "Edit metadata", exact: true }).click();
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+      await cardAction(page, card, "Edit metadata");
       await expect(editor.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title);
     };
     await recentlyAdded(page, "movies", `${name}-second`);
@@ -131,13 +130,18 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     expect(completed).not.toBe(cancelled);
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
     locked = false;
-    await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
-      "First fetched overview",
+    await expect(editor.getByRole("button", { name: "Refresh metadata", exact: true })).toBeEnabled(
       { timeout: 20000 },
     );
-    await expect(
-      editor.getByRole("button", { name: "Refresh metadata", exact: true }),
-    ).toBeEnabled();
+    await editor.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
+      "First fetched overview",
+    );
+    await editor.getByRole("button", { name: "Provider", exact: true }).click();
+    await editor
+      .getByRole("combobox", { name: "Metadata provider", exact: true })
+      .selectOption(integration!);
+    await editor.getByLabel("Movie ID", { exact: true }).fill("42");
     await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
     locked = true;
     patch.fields.overview = "Refresh finished after closing";
@@ -172,6 +176,9 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       `https://changed-${integration}.test`,
     ]);
     await open(`${name}-first`);
+    await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
+      "Refresh finished after closing",
+    );
     await editor.getByText("Provider", { exact: true }).click();
     await editor
       .getByRole("combobox", { name: "Metadata provider", exact: true })
@@ -184,9 +191,6 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       .poll(async () => (await operation()).error_code, { timeout: 30000 })
       .toBe("provider_unavailable");
     expect((await operation()).state).toBe("queued");
-    await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
-      "Refresh finished after closing",
-    );
     await editor.getByRole("button", { name: "Cancel refresh", exact: true }).click();
     await expect(
       editor.getByRole("button", { name: "Refresh metadata", exact: true }),
@@ -199,9 +203,12 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       [integration, patch, currentSignature],
     );
     await start();
+    await expect(editor.getByRole("button", { name: "Refresh metadata", exact: true })).toBeEnabled(
+      { timeout: 30000 },
+    );
+    await editor.getByRole("button", { name: "Details", exact: true }).click();
     await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue(
       "Current configuration response",
-      { timeout: 30000 },
     );
     await editor.getByRole("button", { name: "Close metadata", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);

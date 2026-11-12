@@ -3,6 +3,7 @@ import {
   ApiError,
   artwork_selection,
   artwork_select,
+  artwork_refresh_one,
   metadata_search_start,
   type Api,
 } from "@foxytail/sdk";
@@ -202,6 +203,29 @@ export class ArtworkSelection {
       let selection = await this.read(generation);
       if (input.mode === "local") selection = await this.waitForScan(generation, selection);
       return generation === this.generation && selection !== null;
+    } catch (error) {
+      if (generation === this.generation) throw error;
+      return false;
+    } finally {
+      if (generation === this.generation) this.publish({ saving: false });
+    }
+  }
+
+  async refresh(): Promise<boolean> {
+    if (this.snapshot.saving || this.snapshot.loading || this.snapshot.running) return false;
+    const before = this.snapshot.selection?.refreshed_at ?? null;
+    const generation = ++this.generation;
+    this.publish({ saving: true });
+    try {
+      await artwork_refresh_one(this.api, { kind: this.kind, id: this.id });
+      for (let attempt = 0; attempt < 60; attempt++) {
+        await this.delay();
+        if (generation !== this.generation) return false;
+        const selection = await this.read(generation);
+        if (!selection) return false;
+        if ((selection.refreshed_at ?? null) !== before) return true;
+      }
+      return false;
     } catch (error) {
       if (generation === this.generation) throw error;
       return false;

@@ -22,7 +22,7 @@ export function MetadataProvider({
   run: (work: () => Promise<void>) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [integrations, setIntegrations] = useState<Integration[] | null>(null);
   const [selected, setSelected] = useState("");
   const refresh = useMemo(() => new MetadataRefresh(api, item.id), [api, item.id]);
   const state = useSyncExternalStore(refresh.subscribe, refresh.getSnapshot);
@@ -46,14 +46,17 @@ export function MetadataProvider({
       disposed = true;
     };
   }, [api, item.kind, run]);
+  if (!integrations) return null;
   const integration = integrations.find((integration) => integration.id === selected);
-  if (!integration) return null;
+  if (!integration)
+    return (
+      <p className="muted">Enable TMDB, MusicBrainz or AniList in Settings to match metadata.</p>
+    );
   const entityName = entity(integration.kind, item.kind);
   const idLabel =
     entityName === "recording" ? "Recording ID" : entityName === "movie" ? "Movie ID" : "Series ID";
   return (
-    <details>
-      <summary>Provider</summary>
+    <section className="metadata-provider" aria-label="Metadata provider">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -125,6 +128,6 @@ export function MetadataProvider({
           </button>
         )}
       </form>
-    </details>
+    </section>
   );
 }

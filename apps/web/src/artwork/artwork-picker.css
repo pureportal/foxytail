@@ -1,0 +1,200 @@
+.artwork-picker {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.artwork-slots {
+  display: grid;
+  grid-template-columns: minmax(11rem, 2fr) minmax(14rem, 5fr);
+  align-items: start;
+  gap: 1rem;
+}
+.artwork-slots[data-square] {
+  grid-template-columns: minmax(8rem, 14rem);
+}
+.artwork-slot {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--surface-raised) 55%, transparent);
+  transition:
+    border-color var(--duration-fast) ease,
+    background var(--duration-fast) ease;
+}
+.artwork-slot[data-dragging] {
+  border-color: var(--color-accent);
+  background: var(--accent-tint);
+}
+.artwork-slot-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.artwork-slot[data-variant="backdrop"] .artwork-slot-preview {
+  align-self: start;
+  aspect-ratio: 16 / 9;
+}
+.artwork-slot[data-square] .artwork-slot-preview {
+  aspect-ratio: 1;
+}
+.artwork-slot-preview > img,
+.artwork-slot-preview > span:not(.artwork-slot-busy),
+.artwork-slot-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.artwork-slot-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+}
+.artwork-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: 0.5rem;
+}
+.artwork-slot-actions strong {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+}
+.artwork-slot-actions button {
+  min-height: 2.25rem;
+  padding-block: 0.3rem;
+  font-size: 0.8125rem;
+}
+.artwork-slot-actions button[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+}
+.artwork-browser {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--surface-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.artwork-browser-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.artwork-browser-heading h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.artwork-gallery {
+  display: grid;
+  gap: 0.75rem;
+}
+.artwork-gallery .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.artwork-gallery .chip-row button {
+  min-height: 2rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: var(--pill);
+  font-size: 0.8125rem;
+}
+.artwork-gallery .chip-row button[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: color-mix(in oklab, var(--color-accent) 80%, var(--text));
+}
+.artwork-gallery ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.75rem;
+  max-height: min(26rem, 50vh);
+  margin: 0;
+  padding: 0.15rem;
+  overflow-y: auto;
+  list-style: none;
+}
+.artwork-gallery[data-variant="backdrop"] ul {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+.artwork-gallery li > button {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.artwork-gallery li > button:hover:enabled,
+.artwork-gallery li > button:active:enabled {
+  background: transparent;
+  transform: none;
+}
+.artwork-gallery-image {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  transition: transform 220ms var(--ease-out);
+}
+.artwork-gallery[data-variant="backdrop"] .artwork-gallery-image {
+  aspect-ratio: 16 / 9;
+}
+.artwork-gallery li > button:hover:enabled .artwork-gallery-image,
+.artwork-gallery li > button:focus-visible .artwork-gallery-image {
+  transform: translateY(-2px);
+  box-shadow:
+    var(--shadow-2),
+    inset 0 0 0 2px var(--color-accent);
+}
+.artwork-gallery-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.artwork-gallery-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.artwork-gallery-empty {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .artwork-slots {
+    grid-template-columns: 1fr;
+  }
+  .artwork-slot {
+    grid-template-columns: 6rem 1fr;
+    grid-template-rows: none;
+    align-items: start;
+  }
+  .artwork-slot[data-variant="backdrop"] {
+    grid-template-columns: 9rem 1fr;
+  }
+}
