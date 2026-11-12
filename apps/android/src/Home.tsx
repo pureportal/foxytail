@@ -8,11 +8,16 @@ import {
   loadHome,
   readingPercent,
   requestGroupLabels,
+  setTitleFavorite,
+  setTitleWatched,
+  titleStateChoices,
   titleTargetLabels,
   volumeLabel,
   type HomeContent,
   type HomeShelf,
   type RequestSummary,
+  type StatefulTitle,
+  type TitleStateChoice,
   type TitleTarget,
 } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
@@ -225,6 +230,34 @@ function Shelf<Entry extends { id: string }>({
   );
 }
 
+function statefulTitle(item: Item, target: TitleTarget | null): StatefulTitle | null {
+  if (target?.type === "movie" || target?.type === "series" || target?.type === "book")
+    return { type: target.type, id: target.id };
+  return null;
+}
+
+function stateChoices(item: Item, target: TitleTarget | null) {
+  if (target?.type === "release") return [];
+  const title = statefulTitle(item, target);
+  const known = !title || title.type === "movie";
+  return titleStateChoices(title?.type ?? "movie", {
+    favorite: item.favorite === true,
+    watched: known ? item.watched === true : null,
+    started: known && Boolean(item.position),
+  });
+}
+
+function applyChoice(api: Api, item: Item, target: TitleTarget | null, choice: TitleStateChoice) {
+  const title = statefulTitle(item, target);
+  if (title)
+    return choice.kind === "favorite"
+      ? setTitleFavorite(api, title, choice.value)
+      : setTitleWatched(api, title, choice.value);
+  return choice.kind === "favorite"
+    ? api.request(`/api/v1/items/${item.id}/favorite`, choice.value ? "PUT" : "DELETE")
+    : api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched: choice.value });
+}
+
 export function Home({
   api,
   identity,
@@ -288,7 +321,6 @@ export function Home({
     open(target);
   };
   const itemActions = (item: Item, target: TitleTarget | null): PosterAction[] => {
-    const completion = item.kind === "music" ? "played" : "watched";
     const playable = !titleOnly(target);
     return [
       ...(playable
@@ -303,29 +335,10 @@ export function Home({
       ...(target
         ? [{ title: titleTargetLabels[target.type], action: () => openItem(item, target) }]
         : []),
-      ...(playable
-        ? [
-            {
-              title: item.favorite ? "Remove from favorites" : "Add to favorites",
-              action: () =>
-                change(() =>
-                  api.request(
-                    `/api/v1/items/${item.id}/favorite`,
-                    item.favorite ? "DELETE" : "PUT",
-                  ),
-                ),
-            },
-            {
-              title: item.watched ? `Mark as not ${completion}` : `Mark as ${completion}`,
-              action: () =>
-                change(() =>
-                  api.request(`/api/v1/items/${item.id}/watched`, "PUT", {
-                    watched: !item.watched,
-                  }),
-                ),
-            },
-          ]
-        : []),
+      ...stateChoices(item, target).map((choice) => ({
+        title: choice.label,
+        action: () => change(() => applyChoice(api, item, target, choice)),
+      })),
       ...(identity.admin
         ? [
             { title: "Artwork", action: () => setArtwork(item) },

@@ -134,8 +134,8 @@ async function playTitle(page: Page, title: string) {
     page,
     page
       .getByRole("region", { name: "Recently added movies", exact: true })
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: title, exact: true }) }),
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: title, exact: true }) }),
   );
 }
 

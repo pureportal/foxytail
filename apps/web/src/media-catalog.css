@@ -38,6 +38,9 @@
   position: relative;
   min-width: 0;
 }
+.media-poster[data-square] .media-poster-art {
+  aspect-ratio: 1;
+}
 .media-poster > .more-button {
   position: absolute;
   top: 0.5rem;

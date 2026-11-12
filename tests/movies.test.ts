@@ -4,6 +4,7 @@ import type { Api } from "@foxytail/sdk";
 import type { MoviePlaybackInput } from "@foxytail/contracts";
 import { Movies } from "../packages/features/src/movies.ts";
 import { defaultMovieFilters } from "../packages/features/src/title-filters.ts";
+import { titleStateChoices } from "../packages/features/src/title-state.ts";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -169,4 +170,27 @@ test("clearing during matching refresh prevents review reads in the old scope", 
   await pending;
   assert.equal(paths.includes("/api/v1/movies/reviews"), false);
   assert.deepEqual(model.getSnapshot().movies, []);
+});
+
+test("title menus offer favorites and only the watch changes that apply", () => {
+  const labels = (watched: boolean | null, started: boolean, favorite = false) =>
+    titleStateChoices("movie", { favorite, watched, started }).map((choice) => choice.label);
+  assert.deepEqual(labels(false, false), ["Add to favorites", "Mark as watched"]);
+  assert.deepEqual(labels(false, true, true), [
+    "Remove from favorites",
+    "Mark as watched",
+    "Reset watch state",
+  ]);
+  assert.deepEqual(labels(true, false), ["Add to favorites", "Reset watch state"]);
+  assert.deepEqual(labels(null, false), [
+    "Add to favorites",
+    "Mark as watched",
+    "Reset watch state",
+  ]);
+  assert.deepEqual(
+    titleStateChoices("book", { favorite: false, watched: true, started: true }).map(
+      (choice) => choice.label,
+    ),
+    ["Add to favorites", "Mark as unread"],
+  );
 });

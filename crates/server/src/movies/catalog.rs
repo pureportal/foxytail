@@ -143,19 +143,18 @@ fn metadata() -> String {
         crate::metadata::details::genres_sql("movie", "w.external_ids")
     )
 }
-const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
-const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
+pub(crate) const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
+pub(crate) const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
 fn anime() -> String {
     catalog::filters::category::anime("movie", "w.external_ids")
 }
 const RESOLUTION: &str = "($11::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution=$11)))";
-pub(super) fn movie_value() -> String {
+pub(crate) fn movie_value() -> String {
     format!(
-        "{} || jsonb_build_object('artwork',{},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {} AS g(genre)))",
-        "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched))",
-        crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Movie),
-        catalog::filters::genre_values(&metadata())
+        "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched),'favorite',{FAVORITE}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))",
+        artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Movie),
+        genres = catalog::filters::genre_values(&metadata())
     )
 }
 pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {

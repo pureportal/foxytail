@@ -37,6 +37,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   formats: ["epub"],
   protected: false,
   available: true,
+  favorite: false,
   progress: null,
   ...extra,
 });

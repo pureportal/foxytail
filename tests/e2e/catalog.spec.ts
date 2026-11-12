@@ -1,4 +1,4 @@
-import { test, expect, browseLibrary, openScreen, playFromCard } from "./fixtures";
+import { test, expect, browseLibrary, cardAction, openScreen, playFromCard } from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -67,16 +67,15 @@ test("movie paging, search and favorites reach actual media and keep multilingua
     await expect(search).toHaveValue(lastTitle);
     const recent = page
       .getByRole("region", { name: "Recently added movies", exact: true })
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: /^Page Movie \d{2}$/ }) })
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: /^Page Movie \d{2}$/ }) })
       .first();
     await openScreen(page, "Home");
-    const title = await recent.getByRole("heading").innerText();
+    const title = await recent.locator(".media-poster-title").innerText();
     const savedFavorite = page.waitForResponse(
-      (response) => response.url().endsWith("/favorite") && response.request().method() === "PUT",
+      (response) => response.url().endsWith("/state") && response.request().method() === "PUT",
     );
-    await recent.locator(".catalog-card-art").hover();
-    await recent.getByRole("button", { name: `Add ${title} to favorites`, exact: true }).click();
+    await cardAction(page, recent, "Add to favorites");
     expect((await savedFavorite).status()).toBe(204);
     await browseLibrary(page, "Movies", library.id);
     await page.getByRole("button", { name: "Favorites", exact: true }).click();

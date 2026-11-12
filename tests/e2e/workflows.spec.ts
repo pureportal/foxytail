@@ -1,4 +1,5 @@
 import {
+  cardAction,
   openDockExtras,
   changeServer,
   respondToConfirmation,
@@ -46,8 +47,8 @@ async function signIn(
 function shelfCard(page: Page, shelf: "movies" | "music", title: string) {
   return page
     .getByRole("region", { name: `Recently added ${shelf}`, exact: true })
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
 }
 function moviePoster(page: Page, title: string) {
   return page
@@ -103,7 +104,7 @@ test.describe.serial("Real server workflows", () => {
       ).toEqual([]);
       await page.reload();
       await expect(
-        movies.getByRole("heading", { name: "Synthetic Movie", exact: true }),
+        movies.getByRole("button", { name: "Synthetic Movie", exact: true }),
       ).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 30000 });
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
@@ -111,7 +112,7 @@ test.describe.serial("Real server workflows", () => {
   test("home cards open the title details instead of playing", async ({ page }) => {
     await signIn(page);
     await shelfCard(page, "movies", "Synthetic Movie")
-      .getByRole("button", { name: "Details", exact: true })
+      .getByRole("button", { name: "Synthetic Movie", exact: true })
       .click();
     await expect(page).toHaveURL(/\/movies\/[0-9a-f-]{36}$/);
     await expect(
@@ -121,7 +122,7 @@ test.describe.serial("Real server workflows", () => {
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await shelfCard(page, "music", "Test Album")
-      .getByRole("button", { name: "Album", exact: true })
+      .getByRole("button", { name: "Test Album", exact: true })
       .click();
     await expect(
       page
@@ -133,15 +134,14 @@ test.describe.serial("Real server workflows", () => {
   test("favorites, watched state and actual playback", async ({ page }) => {
     await signIn(page);
     const movie = shelfCard(page, "movies", "Synthetic Movie");
-    await movie.hover();
-    await movie.getByRole("button", { name: "Add Synthetic Movie to favorites" }).click();
-    await expect(
-      movie.getByRole("button", { name: "Remove Synthetic Movie from favorites" }),
-    ).toBeVisible();
-    const watched = movie.getByRole("checkbox", { name: "Synthetic Movie watched", exact: true });
-    await watched.check();
-    await expect(watched).toBeEnabled();
-    await expect(watched).toBeChecked();
+    await cardAction(page, movie, "Add to favorites");
+    await cardAction(page, movie, "Mark as watched");
+    await expect(movie.locator(".media-poster-watched")).toBeVisible();
+    await cardAction(page, movie, "Reset watch state");
+    await expect(movie.locator(".media-poster-watched")).toHaveCount(0);
+    await movie.getByRole("button", { name: "More for Synthetic Movie" }).click();
+    await expect(page.getByRole("menuitem", { name: "Remove from favorites" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await playFromCard(page, movie);
     await expect(videoPlayer(page)).toBeVisible();
     await expect(async () => {
@@ -154,9 +154,7 @@ test.describe.serial("Real server workflows", () => {
     });
     await page.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(videoPlayer(page)).toHaveCount(0);
-    await expect(
-      movie.getByRole("progressbar", { name: "Synthetic Movie playback progress", exact: true }),
-    ).toBeVisible();
+    await expect(movie.locator(".media-poster-progress")).toBeVisible();
   });
   test("Windows native failure starts compatible browser playback after shutdown", async ({
     page,
@@ -512,13 +510,11 @@ test.describe.serial("Real server workflows", () => {
   test("metadata edits, field locks, and history restoration persist", async ({ page }) => {
     await signIn(page);
     const movie = shelfCard(page, "movies", "Synthetic Movie");
-    await movie.hover();
-    await movie.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await cardAction(page, movie, "Edit metadata");
     const editor = page.getByRole("dialog", { name: "Edit metadata", exact: true });
     await editor.getByLabel("Title", { exact: true }).fill("Renamed Movie");
     await editor.getByLabel("Overview", { exact: true }).fill("Local movie overview");
     await editor.getByLabel("Year", { exact: true }).fill("2025");
-    await editor.getByRole("button", { name: "Advanced options", exact: true }).click();
     await editor.getByLabel("Lock title", { exact: true }).check();
     const saved = page.waitForResponse(
       (response) =>
@@ -532,18 +528,15 @@ test.describe.serial("Real server workflows", () => {
     const renamed = shelfCard(page, "movies", "Renamed Movie");
     await expect(renamed).toBeVisible();
     await page.reload();
-    await renamed.hover();
-    await renamed.getByRole("button", { name: "Edit metadata", exact: true }).click();
+    await cardAction(page, renamed, "Edit metadata");
     await expect(editor.getByLabel("Title", { exact: true })).toHaveValue("Renamed Movie");
-    await editor.getByRole("button", { name: "Advanced options", exact: true }).click();
     await expect(editor.getByLabel("Lock title", { exact: true })).toBeChecked();
-    await editor.getByText("Sources", { exact: true }).click();
+    await editor.getByRole("button", { name: "History", exact: true }).click();
     await expect(
       editor
         .getByRole("row")
         .filter({ has: page.getByRole("cell", { name: "Title", exact: true }) }),
     ).toContainText("Your edits");
-    await editor.getByText("History", { exact: true }).click();
     await editor
       .getByRole("button", { name: "Restore Synthetic Movie", exact: true })
       .first()
@@ -567,7 +560,7 @@ test.describe.serial("Real server workflows", () => {
     await expect(library.getByRole("button", { name: /^Open / })).toBeEnabled();
     await library.getByRole("button", { name: /^Open / }).click();
     await expect(library.getByRole("button", { name: "Play album", exact: true })).toBeEnabled();
-    const titles = await library.locator("li").allTextContents();
+    const titles = await library.locator(".album-track").allTextContents();
     expect(titles[0]).toContain("Synthetic Track");
     expect(titles[1]).toContain("Second Track");
     await library.getByRole("button", { name: "Play album", exact: true }).click();
@@ -795,7 +788,7 @@ test.describe.serial("Real server workflows", () => {
     await signOut(page);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     await signIn(page, "e2e-viewer", process.env.E2E_VIEWER_PASSWORD!);
-    await expect(page.locator("article")).toHaveCount(0);
+    await expect(page.locator(".media-poster")).toHaveCount(0);
     const viewer = await (await page.request.get("/api/v1/auth/me")).json();
     expect(
       (

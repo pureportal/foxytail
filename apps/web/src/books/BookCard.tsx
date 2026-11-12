@@ -2,6 +2,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Book } from "@foxytail/contracts";
 import { bookByline, bookCategoryLabels, readingPercent } from "@foxytail/features";
 import { MediaPoster } from "../MediaPoster";
+import type { MenuAction } from "../ContextMenu";
 import { BookCover } from "./BookCover";
 
 function bookCardMeta(book: Book) {
@@ -20,11 +21,13 @@ export function BookCard({
   book,
   disabled,
   onOpen,
+  actions,
 }: {
   api: Api;
   book: Book;
   disabled: boolean;
   onOpen: () => void;
+  actions?: () => MenuAction[];
 }) {
   const percent = readingPercent(book.progress);
   return (
@@ -41,6 +44,7 @@ export function BookCard({
       unavailable={!book.available}
       disabled={disabled}
       onOpen={onOpen}
+      actions={actions}
     >
       {bookCardMeta(book)}
     </MediaPoster>

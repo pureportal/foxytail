@@ -106,14 +106,14 @@ pub struct NextQuery {
     pub order_revision: Option<i64>,
 }
 
-const PRESENT: &str = "(EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_episode_expectations x WHERE x.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_order_members m WHERE m.episode_id=e.id))";
-const WATCHED: &str = "EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched)";
+pub(crate) const PRESENT: &str = "(EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_episode_expectations x WHERE x.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_order_members m WHERE m.episode_id=e.id))";
+pub(crate) const WATCHED: &str = "EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched)";
 const AVAILABLE: &str = "l.available AND EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.episode_id=e.id AND f.available)";
 
 const RESOLUTION: &str = "($10::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN media_files f ON f.item_id=m.item_id WHERE e.series_id=s.id AND f.available AND f.video_resolution=$10)))";
 
 const SERIES_ITEMS: &str = "(SELECT item_id FROM catalog_imports WHERE series_id=s.id UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=s.id)";
-const STARTED: &str = "EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE e.series_id=s.id AND (p.watched OR p.position>0))";
+pub(crate) const STARTED: &str = "EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE e.series_id=s.id AND (p.watched OR p.position>0))";
 fn added() -> String {
     format!("(SELECT max(i.created_at) FROM items i WHERE i.id IN {SERIES_ITEMS})")
 }
@@ -192,11 +192,12 @@ impl SeriesSort {
         (number, "s.sort_title")
     }
 }
-fn series_value() -> String {
+pub(crate) fn series_value() -> String {
     let artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Series);
     let genres = catalog::filters::genre_values(&series_metadata());
+    let favorite = favorite();
     format!(
-        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED})) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))"
+        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED}),'favorite',{favorite}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))"
     )
 }
 pub(crate) fn series_filter() -> String {
@@ -212,7 +213,7 @@ fn limit(value: Option<u32>) -> ApiResult<i64> {
     }
     Ok(value.into())
 }
-pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
+pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(
         "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {} AND s.id=$4",
         series_value(),

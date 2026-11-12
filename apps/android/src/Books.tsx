@@ -23,6 +23,7 @@ import { Button, Input, useStyles } from "./controls";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
+import { TitleStateButtons } from "./TitleStateButtons";
 import { useBack, type ReturnTo } from "./useBack";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -222,10 +223,14 @@ export function Books({
                       action={() => setReading(entry.id)}
                     />
                   ))}
-                <Button
-                  title={percent === 100 ? "Mark as unread" : "Mark as finished"}
+                <TitleStateButtons
+                  type="book"
+                  favorite={book.favorite}
+                  watched={percent === 100}
+                  started={percent !== null && percent > 0}
                   disabled={disabled}
-                  action={() => void run(() => model.markFinished(book, percent !== 100))}
+                  onFavorite={(favorite) => void run(() => model.setFavorite(book, favorite))}
+                  onWatched={(finished) => void run(() => model.markFinished(book, finished))}
                 />
               </View>
               {readable.length === 0 && (

@@ -1,4 +1,4 @@
-import { test, expect, changeServer, openScreen, recentlyAdded } from "./fixtures";
+import { test, expect, cardAction, changeServer, openScreen, recentlyAdded } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "@foxytail/contracts";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
@@ -48,41 +48,20 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
       )
       .toBeTruthy();
     const card = await recentlyAdded(page, "movies", "Navigation Movie");
-    const watched = card.getByRole("checkbox", { name: "Navigation Movie watched", exact: true });
-    await expect(watched).not.toBeChecked();
-    let rejectWrite!: () => void;
-    const heldWrite = new Promise<void>((resolve) => {
-      rejectWrite = resolve;
-    });
-    await page.route("**/api/v1/items/*/watched", async (route) => {
-      await heldWrite;
-      await route.abort("failed");
-    });
+    await page.route("**/api/v1/movies/*/state", (route) => route.abort("failed"));
     try {
-      await card.hover();
-      await watched.check();
-      await expect(watched).toBeChecked();
-      await expect(watched).toBeDisabled();
-      rejectWrite();
-      await expect(watched).toBeEnabled();
-      await expect(watched).not.toBeChecked();
+      await cardAction(page, card, "Mark as watched");
       await expect(page.getByRole("alert")).toBeVisible();
     } finally {
-      rejectWrite();
-      await page.unroute("**/api/v1/items/*/watched");
+      await page.unroute("**/api/v1/movies/*/state");
     }
     await page.getByRole("button", { name: "Dismiss error", exact: true }).click();
     const saved = page.waitForResponse(
-      (response) =>
-        response.url().includes("/items/") &&
-        response.url().endsWith("/watched") &&
-        response.request().method() === "PUT",
+      (response) => response.url().endsWith("/state") && response.request().method() === "PUT",
     );
-    await card.hover();
-    await watched.check();
+    await cardAction(page, card, "Mark as watched");
     expect((await saved).ok()).toBeTruthy();
-    await expect(watched).toBeEnabled();
-    await expect(watched).toBeChecked();
+    await cardAction(page, card, "Reset watch state");
     const marker = randomUUID();
     await page.evaluate((marker) => {
       (window as unknown as { navigationMarker: string }).navigationMarker = marker;

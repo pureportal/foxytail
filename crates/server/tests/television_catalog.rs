@@ -271,6 +271,14 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         let viewer_choice:Value=view(route.clone()).await.unwrap().json().await.unwrap();
         assert!(viewer_choice["selected_order"]["order_id"].is_null());
         assert_eq!(view("/api/v1/television/reviews".into()).await.unwrap().status(),403);
+        assert_eq!(call(Method::PUT,format!("{route}/state"),json!({"favorite":true,"watched":true})).await.unwrap().status(),204);
+        let marked: Value = call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
+        assert_eq!(marked["series"]["favorite"],true);
+        assert_eq!(marked["series"]["watched_count"],marked["series"]["episode_count"]);
+        assert_eq!(call(Method::PUT,format!("{route}/state"),json!({"favorite":false,"watched":false})).await.unwrap().status(),204);
+        let reset: Value = call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
+        assert_eq!(reset["series"]["favorite"],false);
+        assert_eq!(reset["series"]["watched_count"],0);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library_id).execute(&state.db).await.unwrap();
         for suffix in ["","/episodes","/next"] { assert_eq!(call(Method::GET,format!("{route}{suffix}"),Value::Null).await.unwrap().status(),404); }
         for suffix in ["/orders","/expected","/order-members","/expected/history"] {assert_eq!(call(Method::GET,format!("{route}{suffix}"),Value::Null).await.unwrap().status(),404);}

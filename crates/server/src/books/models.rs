@@ -80,6 +80,7 @@ pub struct Book {
     pub formats: Vec<String>,
     pub protected: bool,
     pub available: bool,
+    pub favorite: bool,
     pub progress: Option<BookProgress>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<ArtworkRef>,

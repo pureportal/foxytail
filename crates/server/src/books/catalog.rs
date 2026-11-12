@@ -101,7 +101,7 @@ fn text(value: Option<&str>) -> ApiResult<()> {
 
 pub(super) fn book_value() -> String {
     format!(
-        "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'languages',to_jsonb(b.languages),'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at,'file_id',r.file_id) END,'artwork',{})",
+        "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'languages',to_jsonb(b.languages),'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'favorite',EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=b.item_id AND f.profile_id=$2),'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at,'file_id',r.file_id) END,'artwork',{})",
         crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
     )
 }

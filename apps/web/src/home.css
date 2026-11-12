@@ -114,8 +114,9 @@
   width: 1rem;
   height: 1rem;
 }
-.grid.catalog-grid.home-shelf-items {
+.media-grid.home-shelf-items {
   grid-template-columns: none;
+  list-style: none;
   grid-auto-flow: column;
   grid-auto-columns: var(--poster-width);
   gap: var(--layout-gap);
@@ -131,7 +132,7 @@
   scroll-snap-align: start;
 }
 @media (max-width: 600px) {
-  .grid.catalog-grid.home-shelf-items {
+  .media-grid.home-shelf-items {
     grid-auto-columns: min(42vw, var(--poster-width));
   }
   .home-status {

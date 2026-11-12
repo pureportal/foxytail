@@ -5,10 +5,7 @@ import { layoutFixture } from "./support/layout-fixture";
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const card = (page: Page, title: string) =>
-  page
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
-    .locator(".catalog-card-play");
+  page.locator(".media-poster-button").filter({ hasText: title }).first();
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Main", exact: true });
 
@@ -73,7 +70,6 @@ test("arrow keys move focus across navigation and shelves and remember the last 
   const missing = card(page, "A Film with a Longer Title That Wraps Across Several Lines");
   await page.keyboard.press("ArrowRight");
   await expect(missing).toBeFocused();
-  await expect(missing).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("ArrowDown");
   await expect(card(page, "Quiet Hours")).toBeFocused();
   await page.keyboard.press("ArrowUp");
@@ -82,7 +78,10 @@ test("arrow keys move focus across navigation and shelves and remember the last 
   await expect(home).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(card(page, "The Long Journey Home")).toBeFocused();
-  await expect(card(page, "The Long Journey Home")).toHaveCSS("outline-style", "solid");
+  await expect(card(page, "The Long Journey Home").locator(".media-poster-art")).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
   expect(unhandled).toEqual([]);
 });
 
@@ -123,9 +122,8 @@ test("a mouse long press opens the card actions instead of playing", async ({ pa
   await expect(menu).toBeVisible();
   await expect(page.getByRole("main", { name: "Video player" })).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Add to favorites" }).click();
-  await expect(
-    page.getByRole("button", { name: "Remove Nightfall from favorites", exact: true }),
-  ).toBeVisible();
+  await card(page, "Nightfall").click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "Remove from favorites" })).toBeVisible();
   expect(unhandled).toEqual([]);
 });
 

@@ -142,10 +142,12 @@ test("discard confirmation isolates edits and restores the draft, scroll and tri
   const unhandled = await designFixture(page);
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto("/");
-  const card = page.getByRole("article", { name: "The Long Journey Home", exact: true });
-  await card.hover();
-  const trigger = card.getByRole("button", { name: "Edit metadata", exact: true });
+  const card = page
+    .locator(".media-poster")
+    .filter({ has: page.getByRole("button", { name: "The Long Journey Home", exact: true }) });
+  const trigger = card.getByRole("button", { name: "More for The Long Journey Home", exact: true });
   await trigger.click();
+  await page.getByRole("menuitem", { name: "Edit metadata", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit metadata", exact: true });
   const overview = dialog.getByLabel("Overview", { exact: true });
   await overview.fill("An unfinished overview.");
@@ -178,6 +180,7 @@ test("discard confirmation isolates edits and restores the draft, scroll and tri
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
+  await page.getByRole("menuitem", { name: "Edit metadata", exact: true }).click();
   await expect(overview).toHaveValue("");
   expect(unhandled).toEqual([]);
 });

@@ -25,7 +25,7 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(
       page.getByRole("heading", { name: "Recently added music", exact: true }),
     ).toBeVisible();
-    await expect(page.locator(".catalog-card")).toHaveCount(4);
+    await expect(page.locator(".home-shelf .media-poster")).toHaveCount(4);
     await fitsViewport(page);
     await page.screenshot({ path: testInfo.outputPath(`home-${width}.png`), fullPage: true });
     for (const screen of [
@@ -109,48 +109,30 @@ test("compact filters keep names, chips and keyboard focus", async ({ page }) =>
 
 test("library posters and protected access fit the desktop window", async ({ page }, testInfo) => {
   const unhandled = await designFixture(page, { adult: true, artwork: true });
-  let finishFavorite!: () => void;
-  const favoriteResponse = new Promise<void>((resolve) => {
-    finishFavorite = resolve;
-  });
-  await page.route("**/api/v1/items/*/favorite", async (route) => {
-    await favoriteResponse;
-    await route.fallback();
-  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const first = page.getByRole("article", { name: "The Long Journey Home", exact: true });
+  const first = page
+    .locator(".media-poster")
+    .filter({ has: page.getByRole("button", { name: "The Long Journey Home", exact: true }) });
   await expect(first.locator("img")).toBeVisible();
-  const art = first.locator(".catalog-card-art");
+  const art = first.locator(".media-poster-art");
   await expect.poll(async () => (await art.boundingBox())!.y).toBeLessThan(240);
   await expect(first).toBeInViewport({ ratio: 1 });
   await fitsViewport(page);
   await page.screenshot({ path: testInfo.outputPath("library-1280.png") });
-  await first.getByRole("button", { name: "Details", exact: true }).focus();
+  await first.getByRole("button", { name: "The Long Journey Home", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(
-    first.getByRole("button", { name: "More for The Long Journey Home", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  const favorite = first.getByRole("button", { name: "Add The Long Journey Home to favorites" });
-  await expect(favorite).toBeFocused();
-  await expect(first.locator(".catalog-card-actions")).toHaveCSS("opacity", "1");
+  const more = first.getByRole("button", { name: "More for The Long Journey Home", exact: true });
+  await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
-  const selectedFavorite = first.getByRole("button", {
-    name: "Remove The Long Journey Home from favorites",
-  });
-  await expect(selectedFavorite).toHaveAttribute("aria-pressed", "true");
-  await expect(selectedFavorite).toHaveAttribute("aria-disabled", "true");
-  await expect(selectedFavorite).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(first.getByRole("checkbox")).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(first.getByRole("checkbox")).not.toBeChecked();
-  finishFavorite();
-  await expect(first.getByRole("checkbox")).toHaveAttribute("aria-disabled", "false");
-  await page.keyboard.press("Space");
-  await expect(first.getByRole("checkbox")).toBeChecked();
+  const menu = page.getByRole("menu", { name: "The Long Journey Home actions" });
+  await menu.getByRole("menuitem", { name: "Add to favorites", exact: true }).click();
+  await more.click();
+  await expect(
+    menu.getByRole("menuitem", { name: "Remove from favorites", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   const unlock = page.getByRole("button", { name: "Unlock protected libraries", exact: true });
   await unlock.click();
   const dialog = page.getByRole("dialog", { name: "Unlock protected libraries", exact: true });
@@ -179,15 +161,19 @@ test.describe("touch library", () => {
   test("poster actions remain visible and tappable", async ({ page }, testInfo) => {
     const unhandled = await designFixture(page, { adult: true, artwork: true });
     await page.goto("/");
-    const first = page.getByRole("article", { name: "The Long Journey Home", exact: true });
+    const first = page
+      .locator(".media-poster")
+      .filter({ has: page.getByRole("button", { name: "The Long Journey Home", exact: true }) });
     await expect(first.locator("img")).toBeVisible();
-    await expect(first.locator(".catalog-card-actions")).toHaveCSS("opacity", "1");
-    await first.getByRole("button", { name: "Add The Long Journey Home to favorites" }).tap();
+    const more = first.getByRole("button", { name: "More for The Long Journey Home", exact: true });
+    await expect(more).toHaveCSS("opacity", "1");
+    await more.tap();
+    await page.getByRole("menuitem", { name: "Mark as watched", exact: true }).tap();
+    await more.tap();
     await expect(
-      first.getByRole("button", { name: "Remove The Long Journey Home from favorites" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await first.getByRole("checkbox").tap();
-    await expect(first.getByRole("checkbox")).toBeChecked();
+      page.getByRole("menuitem", { name: "Reset watch state", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await fitsViewport(page);
     await page.screenshot({ path: testInfo.outputPath("library-touch.png") });
     await page.setViewportSize({ width: 320, height: 844 });

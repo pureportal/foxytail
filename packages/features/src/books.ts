@@ -15,6 +15,7 @@ import type {
   WatchStatus,
 } from "@foxytail/contracts";
 import { withArtwork } from "./artwork.ts";
+import { setTitleFavorite } from "./title-state.ts";
 
 export type BookView = "titles" | "series";
 
@@ -427,6 +428,21 @@ export class Books {
         finished: true,
       });
       this.progressChanged(book.id, progress);
+    });
+  }
+  setFavorite(book: Book, favorite: boolean) {
+    return this.mutation(async () => {
+      await setTitleFavorite(this.api, { type: "book", id: book.id }, favorite);
+      const patch = (entry: Book) => (entry.id === book.id ? { ...entry, favorite } : entry);
+      const selected = this.state.selected;
+      this.publish({
+        books: this.state.books.map(patch),
+        reading: this.state.reading.map(patch),
+        related: this.state.related.map(patch),
+        selected: selected
+          ? { ...selected, book: patch(selected.book), volumes: selected.volumes.map(patch) }
+          : null,
+      });
     });
   }
   updateProgress(id: string, progress: BookProgress) {

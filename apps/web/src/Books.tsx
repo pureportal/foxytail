@@ -9,11 +9,13 @@ import {
   bookSortLabels,
   defaultBookFilters,
   languageName,
+  readingPercent,
   readingStatusLabels,
   type BookFilters,
 } from "@foxytail/features";
 import { ManageLibrariesButton } from "./CategoryTabs";
 import { MediaPoster } from "./MediaPoster";
+import { bookActions } from "./catalogActions";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { TabIndicator } from "./TabIndicator";
@@ -198,6 +200,9 @@ export function Books({
             onBrowse={browse}
             onFinished={(finished) =>
               void run(() => model.markFinished(state.selected!.book, finished))
+            }
+            onFavorite={(favorite) =>
+              void run(() => model.setFavorite(state.selected!.book, favorite))
             }
           />
           {file && (
@@ -423,6 +428,23 @@ export function Books({
                   book={book}
                   disabled={state.busy}
                   onOpen={() => open(book.id)}
+                  actions={() =>
+                    bookActions({
+                      api,
+                      admin,
+                      run,
+                      manage,
+                      libraryId: book.library_id,
+                      open: () => open(book.id),
+                      state: {
+                        favorite: book.favorite,
+                        watched: readingPercent(book.progress) === 100,
+                        started: (readingPercent(book.progress) ?? 0) > 0,
+                        setFavorite: (favorite) => model.setFavorite(book, favorite),
+                        setWatched: (finished) => model.markFinished(book, finished),
+                      },
+                    })
+                  }
                 />
               ))}
             </ul>

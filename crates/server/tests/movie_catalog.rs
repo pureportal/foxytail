@@ -189,6 +189,12 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let orphan_id=orphan_row["item"]["id"].as_str().unwrap();assert_eq!(call(&origin,token,Method::PUT,&format!("/api/v1/movies/items/{orphan_id}/match"),json!({"movie_id":movie_id,"extra_type":"featurette","edition":null})).await.status(),204);
         assert_eq!(value(&origin,token,Method::GET,&route,Value::Null).await["extra_count"],2);
         jobs::scan_library(&state,library_id).await.unwrap();assert_eq!(value(&origin,token,Method::GET,&route,Value::Null).await["extra_count"],2);
+        assert_eq!(call(&origin,token,Method::PUT,&format!("{route}/state"),json!({"favorite":true,"watched":true})).await.status(),204);
+        let marked=value(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(marked["movie"]["favorite"],true);assert_eq!(marked["movie"]["watched"],true);
+        assert_eq!(call(&origin,token,Method::PUT,&format!("{route}/state"),json!({"favorite":false,"watched":false})).await.status(),204);
+        let reset=value(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(reset["movie"]["favorite"],false);assert_eq!(reset["movie"]["watched"],false);
+        assert!(reset["editions"].as_array().unwrap().iter().all(|edition|edition["resume"].is_null()||edition["resume"]["position"].as_f64()==Some(0.)));
+        assert_eq!(call(&origin,token,Method::PUT,&format!("{route}/state"),json!({})).await.status(),400);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library_id).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);assert_eq!(call(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps})).await.status(),404);
         assert_eq!(call(&origin,token,Method::GET,&entries,Value::Null).await.status(),404);

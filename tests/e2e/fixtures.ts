@@ -32,10 +32,19 @@ export async function recentlyAdded(
   await page.goto("/");
   const card = page
     .getByRole("region", { name: `Recently added ${shelf}`, exact: true })
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
   await expect(card).toBeVisible();
   return card;
+}
+
+export async function cardAction(page: Page, card: Locator, name: string) {
+  const action = page.getByRole("menuitem", { name, exact: true });
+  await expect(async () => {
+    if (!(await action.isVisible())) await card.getByRole("button", { name: /^More for / }).click();
+    await expect(action).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await action.click();
 }
 
 export async function openSettingsPage(page: Page, name: string) {

@@ -1,5 +1,6 @@
 import type { Api } from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
+import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
   Movie,
   MoviePage,
@@ -98,6 +99,35 @@ export class Movies {
         ? { ...this.state.selected, movie: withArtwork(this.state.selected.movie, id, artwork) }
         : null,
     });
+  }
+  private patchMovie(id: string, patch: Partial<Movie>) {
+    const selected = this.state.selected;
+    this.publish({
+      movies: this.state.movies.map((movie) => (movie.id === id ? { ...movie, ...patch } : movie)),
+      selected:
+        selected?.movie.id === id
+          ? {
+              ...selected,
+              movie: { ...selected.movie, ...patch },
+              editions:
+                patch.watched === undefined
+                  ? selected.editions
+                  : selected.editions.map((edition) => ({
+                      ...edition,
+                      watched: patch.watched!,
+                      resume: null,
+                    })),
+            }
+          : selected,
+    });
+  }
+  async setFavorite(id: string, favorite: boolean) {
+    await setTitleFavorite(this.api, { type: "movie", id }, favorite);
+    this.patchMovie(id, { favorite });
+  }
+  async setWatched(id: string, watched: boolean) {
+    await setTitleWatched(this.api, { type: "movie", id }, watched);
+    this.patchMovie(id, { watched });
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

@@ -2,13 +2,27 @@ import { useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, Item } from "@foxytail/contracts";
 import {
+  isBookKind,
+  itemTitle,
   loadHome,
   requestGroupLabels,
+  setTitleFavorite,
+  setTitleWatched,
   type HomeContent,
   type HomeShelf,
+  type StatefulTitle,
   type TitleTarget,
 } from "@foxytail/features";
-import { CatalogCard } from "./CatalogCard";
+import {
+  albumActions,
+  bookActions,
+  movieActions,
+  seriesActions,
+  stateActions,
+} from "./catalogActions";
+import { AskComposer } from "./recommendations/AskComposer";
+import type { MenuAction } from "./ContextMenu";
+import { MediaPoster } from "./MediaPoster";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
@@ -23,6 +37,21 @@ const shelves: Record<HomeShelf["section"], { title: string; screen: Screen }> =
   music: { title: "Recently added music", screen: "Music" },
   books: { title: "Recently added books", screen: "Books" },
 };
+
+const posterIcons = {
+  movie: "movies",
+  series: "series",
+  release: "music",
+  book: "book",
+} as const satisfies Record<TitleTarget["type"], IconName>;
+
+function shelfMeta(item: Item) {
+  const year = typeof item.metadata.year === "number" ? item.metadata.year : null;
+  const genre = Array.isArray(item.metadata.genres)
+    ? item.metadata.genres.find((value) => typeof value === "string")
+    : null;
+  return [year, genre].filter(Boolean).join(" · ");
+}
 
 function StatusTile({
   icon,
@@ -63,6 +92,8 @@ export function Home({
   show,
   onEdit,
   onError,
+  assistant,
+  ask,
 }: {
   api: Api;
   identity: Identity;
@@ -74,6 +105,8 @@ export function Home({
   show: (screen: Screen, detail?: string | null) => void;
   onEdit: (item: Item) => void;
   onError: (error: unknown) => void;
+  assistant: boolean;
+  ask: (question: string) => void;
 }) {
   const [content, setContent] = useState<HomeContent | null>(null);
   const [reload, setReload] = useState(0);
@@ -88,12 +121,97 @@ export function Home({
     };
   }, [api, run, identity.child, version, reload]);
   const requests = content?.requests;
+  const changed = async () => setReload((value) => value + 1);
+  const itemActions = (item: Item, target: TitleTarget | null): MenuAction[] => {
+    const common = {
+      api,
+      admin: identity.admin,
+      run,
+      libraryId: item.library_id,
+      manage: (page: string) => show("Settings", page),
+      editMetadata: () => onEdit(item),
+    };
+    const state = (title: StatefulTitle, known: boolean) => ({
+      favorite: item.favorite === true,
+      watched: known ? item.watched === true : null,
+      started: known && Boolean(item.position),
+      setFavorite: async (favorite: boolean) => {
+        await setTitleFavorite(api, title, favorite);
+        await changed();
+      },
+      setWatched: async (watched: boolean) => {
+        await setTitleWatched(api, title, watched);
+        await changed();
+      },
+    });
+    const open = () => target && openTitle(target);
+    switch (target?.type) {
+      case "movie":
+        return movieActions({
+          ...common,
+          id: target.id,
+          available: item.available !== false,
+          state: state({ type: "movie", id: target.id }, true),
+          play: () => playItem(item),
+          open,
+        });
+      case "series":
+        return seriesActions({
+          ...common,
+          id: target.id,
+          available: item.available !== false,
+          state: state({ type: "series", id: target.id }, false),
+          playNext: () => playSeries(target.id),
+          open,
+        });
+      case "book":
+        return bookActions({
+          ...common,
+          state: state({ type: "book", id: target.id }, false),
+          open,
+        });
+      case "release":
+        return albumActions({ ...common, open });
+      default:
+        return [
+          {
+            label: item.position && !item.watched ? "Resume" : "Play",
+            icon: "play",
+            disabled: item.available === false,
+            onSelect: () => playItem(item),
+          },
+          ...stateActions("movie", run, {
+            favorite: item.favorite === true,
+            watched: item.watched === true,
+            started: Boolean(item.position),
+            setFavorite: async (favorite) => {
+              await api.request(`/api/v1/items/${item.id}/favorite`, favorite ? "PUT" : "DELETE");
+              await changed();
+            },
+            setWatched: async (watched) => {
+              await api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched });
+              await changed();
+            },
+          }),
+        ];
+    }
+  };
   const empty = content !== null && content.shelves.length === 0 && content.reading.length === 0;
   return (
     <div className="home">
       <div className="page-heading">
         <h1>Home</h1>
       </div>
+      {assistant && (
+        <div className="home-ask">
+          <AskComposer
+            label="Ask AI what to watch"
+            placeholder="Ask AI what to watch"
+            disabled={false}
+            onAsk={ask}
+          />
+        </div>
+      )}
       {requests && requests.active + requests.attention + requests.approval > 0 && (
         <ul className="home-status" aria-label="Requests">
           <StatusTile
@@ -149,23 +267,40 @@ export function Home({
               <Icon name="chevronRight" />
             </button>
           </div>
-          <div className="grid catalog-grid home-shelf-items">
-            {shelf.items.map((item) => (
-              <CatalogCard
-                key={item.id}
-                api={api}
-                item={item}
-                admin={identity.admin}
-                grouped
-                onPlay={() => playItem(item)}
-                onOpen={openTitle}
-                onEdit={() => onEdit(item)}
-                onChanged={async () => setReload((value) => value + 1)}
-                run={run}
-                manage={(page) => show("Settings", page)}
-              />
-            ))}
-          </div>
+          <ul className="media-grid home-shelf-items" aria-labelledby={`shelf-${shelf.section}`}>
+            {shelf.items.map((item) => {
+              const target = itemTitle(item);
+              const title = item.parent_title ?? item.title;
+              const meta = shelfMeta(item);
+              const unavailable = target?.type !== "release" && item.available === false;
+              return (
+                <MediaPoster
+                  key={item.id}
+                  api={api}
+                  id={item.id}
+                  title={title}
+                  artwork={item.artwork}
+                  icon={
+                    target ? posterIcons[target.type] : isBookKind(item.kind) ? "book" : "music"
+                  }
+                  square={item.kind === "music"}
+                  watched={target?.type === "movie" && item.watched === true}
+                  progress={
+                    target?.type === "movie" && item.duration
+                      ? (item.position ?? 0) / item.duration
+                      : undefined
+                  }
+                  unavailable={unavailable}
+                  disabled={false}
+                  onOpen={() => (target ? openTitle(target) : playItem(item))}
+                  actions={() => itemActions(item, target)}
+                >
+                  {meta && <span>{meta}</span>}
+                  {unavailable && <span>Not on disk</span>}
+                </MediaPoster>
+              );
+            })}
+          </ul>
         </section>
       ))}
       {empty && (

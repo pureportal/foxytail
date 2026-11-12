@@ -1,6 +1,8 @@
 import type { Api } from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
+import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
+  TelevisionSeries,
   TelevisionSeriesPage,
   TelevisionSeriesDetail,
   TelevisionEpisodePage,
@@ -73,6 +75,32 @@ export class TelevisionLibrary {
         ? { ...this.state.selected, series: withArtwork(this.state.selected.series, id, artwork) }
         : null,
     });
+  }
+  private patchSeries(id: string, patch: Partial<TelevisionSeries>) {
+    const selected = this.state.selected;
+    this.publish({
+      series: this.state.series.map((series) =>
+        series.id === id ? { ...series, ...patch } : series,
+      ),
+      selected:
+        selected?.series.id === id
+          ? { ...selected, series: { ...selected.series, ...patch } }
+          : selected,
+    });
+  }
+  async setFavorite(id: string, favorite: boolean) {
+    await setTitleFavorite(this.api, { type: "series", id }, favorite);
+    this.patchSeries(id, { favorite });
+  }
+  async setWatched(id: string, watched: boolean) {
+    await setTitleWatched(this.api, { type: "series", id }, watched);
+    const series =
+      this.state.selected?.series.id === id
+        ? this.state.selected.series
+        : this.state.series.find((entry) => entry.id === id);
+    this.patchSeries(id, { watched_count: watched ? (series?.episode_count ?? 0) : 0 });
+    if (this.state.selected?.series.id === id)
+      await this.filter(this.state.order, this.state.season);
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

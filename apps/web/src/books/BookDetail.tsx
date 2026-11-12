@@ -21,6 +21,7 @@ import { Spinner } from "../Spinner";
 import { notify } from "../Toasts";
 import { BookCover } from "./BookCover";
 import { BookCard } from "./BookCard";
+import { TitleStateButtons } from "../TitleStateButtons";
 
 function extension(format: string) {
   return format === "fbz" ? "fb2.zip" : format;
@@ -37,6 +38,7 @@ export function BookDetail({
   onOpen,
   onBrowse,
   onFinished,
+  onFavorite,
 }: {
   api: Api;
   detail: Detail;
@@ -48,6 +50,7 @@ export function BookDetail({
   onOpen: (book: string) => void;
   onBrowse: (filters: Partial<BookFilters>) => void;
   onFinished: (finished: boolean) => void;
+  onFavorite: (favorite: boolean) => void;
 }) {
   const { book } = detail;
   const wanted = useMemo(() => navigator.languages.map(languageTag), []);
@@ -229,14 +232,15 @@ export function BookDetail({
               Download
             </button>
           )}
-          <button
-            className="button-with-icon"
+          <TitleStateButtons
+            type="book"
+            favorite={book.favorite}
+            watched={percent === 100}
+            started={percent !== null && percent > 0}
             disabled={busy}
-            onClick={() => onFinished(percent !== 100)}
-          >
-            <Icon name={percent === 100 ? "replay" : "check"} />
-            {percent === 100 ? "Mark as unread" : "Mark as finished"}
-          </button>
+            onFavorite={onFavorite}
+            onWatched={onFinished}
+          />
         </div>
       </MediaHero>
       {detail.volumes.length > 1 && (

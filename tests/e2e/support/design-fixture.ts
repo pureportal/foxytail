@@ -85,6 +85,9 @@ export async function designFixture(
     external_ids: {},
     artists: [],
     track_count: 0,
+    disc_count: 1,
+    genres: [],
+    group_id: "design-album-group",
   };
   const empty = { items: [], next_cursor: null };
   const overview =
@@ -145,7 +148,39 @@ export async function designFixture(
           extra_count: 0,
         },
       });
-    } else if (path.match(/^\/movies\/design-\d+\/versions$/)) await route.fulfill({ json: empty });
+    } else if (path.match(/^\/movies\/design-\d+\/versions$/))
+      await route.fulfill({
+        json:
+          url.searchParams.get("extras") === "true"
+            ? empty
+            : {
+                items: [
+                  {
+                    file_id: `${path.split("/")[2]}-file`,
+                    fingerprint: "f".repeat(64),
+                    edition_id: "edition",
+                    item: {
+                      id: "one",
+                      library_id: "films",
+                      title: "The Long Journey Home",
+                      kind: "movie",
+                      metadata: { year: 2025, genres: ["Adventure"] },
+                      protected: false,
+                    },
+                    available: true,
+                    filename: "The Long Journey Home (2025).mkv",
+                    container: "matroska",
+                    size: 4_000_000_000,
+                    duration: 7200,
+                    bitrate: 4_000_000,
+                    resolution: 1080,
+                    tracks: [],
+                    chapters: [],
+                  },
+                ],
+                next_cursor: null,
+              },
+      });
     else if (path === "/television/series")
       await route.fulfill({
         json: {
