@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { TitleDetails } from "@foxytail/contracts";
 import {
   crewByRole,
@@ -8,6 +8,8 @@ import {
   type RelatedTitleFilter,
 } from "@foxytail/features";
 import { Icon } from "./Icon";
+import { Modal } from "./Modal";
+import { YoutubePlayer } from "./youtube/YoutubePlayer";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
@@ -116,17 +118,24 @@ export function KeyCrew({
 }
 
 export function TrailerLink({ details }: { details?: TitleDetails | null }) {
+  const [playing, setPlaying] = useState(false);
   if (!details?.trailer) return null;
   return (
-    <a
-      className="button button-with-icon media-trailer"
-      href={`https://www.youtube.com/watch?v=${encodeURIComponent(details.trailer)}`}
-      target="_blank"
-      rel="noreferrer"
-    >
-      <Icon name="play" />
-      Trailer
-    </a>
+    <>
+      <button
+        type="button"
+        className="button-with-icon media-trailer"
+        onClick={() => setPlaying(true)}
+      >
+        <Icon name="play" />
+        Trailer
+      </button>
+      {playing && (
+        <Modal title="Trailer" className="trailer-modal" onClose={() => setPlaying(false)}>
+          <YoutubePlayer video={details.trailer} title="Trailer" start={null} />
+        </Modal>
+      )}
+    </>
   );
 }
 

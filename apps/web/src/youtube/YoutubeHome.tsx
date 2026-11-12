@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+import { youtube_dismiss_progress, youtube_feed, youtube_home, type Api } from "@foxytail/sdk";
+import type { YoutubeHome as Home, YoutubeVideo } from "@foxytail/contracts";
+import { youtubeFeedGroups, youtubeRegion } from "@foxytail/features";
+import { Shelf, VideoGrid, VideoRow, YoutubeSkeleton, type OpenView } from "./YoutubeCards";
+
+const FEED_PREVIEW = 24;
+
+export function YoutubeHome({
+  api,
+  open,
+  run,
+}: {
+  api: Api;
+  open: OpenView;
+  run: (work: () => Promise<void>) => Promise<void>;
+}) {
+  const [home, setHome] = useState<Home | null>(null);
+  const [feed, setFeed] = useState<YoutubeVideo[] | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    void run(async () =>
+      setHome(await youtube_home(api, { region: youtubeRegion(navigator.language) })),
+    );
+    void run(async () => setFeed(await youtube_feed(api)));
+  }, [api, run]);
+  const dismiss = (video: YoutubeVideo) =>
+    run(async () => {
+      await youtube_dismiss_progress(api, { id: video.id });
+      setHome(
+        (current) =>
+          current && {
+            ...current,
+            continue_watching: current.continue_watching.filter((item) => item.id !== video.id),
+          },
+      );
+    });
+  return (
+    <div className="yt-home">
+      {home && home.continue_watching.length > 0 && (
+        <Shelf title="Continue watching">
+          <VideoRow
+            videos={home.continue_watching}
+            open={open}
+            label="Continue watching"
+            onDismiss={(video) => void dismiss(video)}
+          />
+        </Shelf>
+      )}
+      {feed === null ? (
+        <Shelf title="New from subscriptions">
+          <YoutubeSkeleton />
+        </Shelf>
+      ) : (
+        feed.length > 0 && (
+          <Shelf
+            title="New from subscriptions"
+            action={
+              <button type="button" onClick={() => open({ kind: "subscriptions" })}>
+                All channels
+              </button>
+            }
+          >
+            {youtubeFeedGroups(expanded ? feed : feed.slice(0, FEED_PREVIEW)).map((group) => (
+              <div key={group.label} className="yt-feed-group">
+                <h3>{group.label}</h3>
+                <VideoGrid videos={group.videos} open={open} label={group.label} />
+              </div>
+            ))}
+            {!expanded && feed.length > FEED_PREVIEW && (
+              <button type="button" className="yt-show-more" onClick={() => setExpanded(true)}>
+                Show more
+              </button>
+            )}
+          </Shelf>
+        )
+      )}
+      {home && home.popular.length > 0 && (
+        <Shelf title="Popular">
+          <VideoRow videos={home.popular} open={open} label="Popular" />
+        </Shelf>
+      )}
+    </div>
+  );
+}

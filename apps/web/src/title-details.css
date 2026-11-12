@@ -58,7 +58,7 @@
   margin: 0;
   font-weight: 600;
 }
-a.media-trailer {
+.media-trailer {
   display: inline-flex;
   align-items: center;
   min-height: 3.125rem;
@@ -72,7 +72,7 @@ a.media-trailer {
   text-decoration: none;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
-a.media-trailer:hover {
+.media-trailer:hover:enabled {
   background: color-mix(in oklab, var(--surface) 85%, transparent);
 }
 .title-section {
@@ -195,7 +195,7 @@ a.media-trailer:hover {
   .title-facts > div:has(.title-detail-link:nth-child(2)) dt {
     padding-bottom: 0.25rem;
   }
-  a.media-trailer {
+  .media-trailer {
     justify-content: center;
     width: 100%;
   }
