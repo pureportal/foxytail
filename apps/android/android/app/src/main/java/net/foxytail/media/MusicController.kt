@@ -86,6 +86,16 @@ internal class MusicController(
             }
     }
 
+    fun control(command: String): Boolean {
+        when (command) {
+            "toggle" -> if (controls.playWhenReady) controls.pause() else controls.play()
+            "next" -> controls.seekToNext()
+            "previous" -> controls.seekToPrevious()
+            else -> return false
+        }
+        return true
+    }
+
     fun setSleepTimer(minutes: Int) {
         check(!closed && !failed && player.mediaItemCount > 0)
         sleepTimer.setMinutes(minutes)

@@ -667,16 +667,8 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 promise.reject("music_session_changed", "Playback session changed")
                 return@runOnUiQueueThread
             }
-            when (command) {
-                "toggle" -> if (music.controls.playWhenReady) music.controls.pause() else music.controls.play()
-                "next" -> music.controls.seekToNext()
-                "previous" -> music.controls.seekToPrevious()
-                else -> {
-                    promise.reject("invalid_music_command", "Unknown music command")
-                    return@runOnUiQueueThread
-                }
-            }
-            promise.resolve(null)
+            if (music.control(command)) promise.resolve(null)
+            else promise.reject("invalid_music_command", "Unknown music command")
         }
     }
 
