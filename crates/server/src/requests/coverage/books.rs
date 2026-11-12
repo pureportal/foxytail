@@ -3,6 +3,7 @@ use crate::{error::ApiResult, metadata::providers::Patch};
 
 pub(super) async fn discover(
     connection: &mut sqlx::PgConnection,
+    request: uuid::Uuid,
     kind: &str,
     source: &Patch,
     protected: bool,
@@ -10,6 +11,19 @@ pub(super) async fn discover(
     let Some(title) = source.fields["title"].as_str() else {
         return Ok(None);
     };
+    let titles: Vec<String> = std::iter::once(title)
+        .chain(
+            source.fields["edition_titles"]
+                .as_object()
+                .into_iter()
+                .flat_map(|titles| titles.values().filter_map(serde_json::Value::as_str)),
+        )
+        .map(str::to_lowercase)
+        .collect();
+    let wanted: Vec<String> = sqlx::query_scalar("SELECT languages FROM requests WHERE id=$1")
+        .bind(request)
+        .fetch_one(&mut *connection)
+        .await?;
     let author = source.fields["author"].as_str();
     let series = matches!(kind, "comic" | "manga");
     let kinds = if series {
@@ -17,16 +31,16 @@ pub(super) async fn discover(
     } else {
         ["book", "children"]
     };
-    let found: Vec<(uuid::Uuid, Option<f64>)> = sqlx::query_as(r#"
-        SELECT b.item_id,b.volume FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
+    let found: Vec<(uuid::Uuid, Option<f64>, Vec<String>)> = sqlx::query_as(r#"
+        SELECT b.item_id,b.volume,b.languages FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
         WHERE i.kind=ANY($1) AND l.available AND l.protected=$5
-          AND (CASE WHEN $4 THEN lower(coalesce(b.series,b.title))=lower($2) ELSE lower(b.title)=lower($2) END)
+          AND (CASE WHEN $4 THEN lower(coalesce(b.series,b.title))=ANY($2) ELSE lower(b.title)=ANY($2) END)
           AND ($3::text IS NULL OR cardinality(b.authors)=0 OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($3)))
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)
         ORDER BY b.volume NULLS LAST,b.item_id LIMIT 1000 FOR SHARE OF l
     "#)
     .bind(&kinds[..])
-    .bind(title)
+    .bind(&titles)
     .bind(author)
     .bind(series)
     .bind(protected)
@@ -34,7 +48,7 @@ pub(super) async fn discover(
     .await?;
     let volumes: std::collections::HashSet<u64> = found
         .iter()
-        .filter_map(|(_, volume)| {
+        .filter_map(|(_, volume, _)| {
             volume
                 .filter(|volume| volume.fract() == 0.0)
                 .map(|volume| volume as u64)
@@ -43,10 +57,14 @@ pub(super) async fn discover(
     let complete = match source.fields["volume_count"].as_u64().filter(|_| series) {
         Some(count) => (1..=count).all(|volume| volumes.contains(&volume)),
         None => !found.is_empty(),
-    };
+    } && wanted.iter().all(|language| {
+        found
+            .iter()
+            .any(|(_, _, languages)| languages.contains(language))
+    });
     Ok(Some(Coverage {
         complete,
-        items: found.into_iter().map(|(item, _)| item).collect(),
+        items: found.into_iter().map(|(item, _, _)| item).collect(),
         episodes: Vec::new(),
     }))
 }

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  audioLanguages,
+  mediaLanguages,
   bookCategoryLabels,
+  bookRequestLanguages,
   discoverAcquisition,
   discoverAcquisitionHint,
   discoverDetailsPath,
   discoverScopes,
   isProviderDiscoverKind,
+  languageTag,
   message,
   requestDiscoverTitle,
   type DiscoverAcquisition,
@@ -23,15 +25,17 @@ import type {
   Library,
 } from "@foxytail/contracts";
 import { DiscoverPlaceholder } from "./DiscoverBrowse";
+import "./chips.css";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Disclosure } from "./Disclosure";
+import { LanguageChoices } from "./LanguageChoices";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { readPlayerPreferences } from "./playerPreferences";
 
 const audioOptions: readonly (readonly [string, string])[] = [
   ["", "Profile default"],
-  ...audioLanguages.slice(0, 6),
+  ...mediaLanguages.slice(0, 6),
 ];
 
 const lastChoiceKey = "foxytail.request-choice";
@@ -110,6 +114,8 @@ export function DiscoverDetails({
   const [audio, setAudio] = useState(() => defaultAudio(remembered.audio));
   const [picked, setPicked] = useState<number[]>([]);
   const [episode, setEpisode] = useState("");
+  const wanted = useMemo(() => navigator.languages.map(languageTag), []);
+  const [languages, setLanguages] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [sent, setSent] = useState(false);
@@ -142,6 +148,13 @@ export function DiscoverDetails({
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
   const chosenProfile = profile || profiles.find((entry) => entry.is_default)?.id || "";
   const overview = item.overview ?? details?.overview;
+  const languageChoices = kind === "books" ? bookRequestLanguages(item, details, wanted) : [];
+  const chosenLanguages =
+    languages ??
+    wanted
+      .filter((code) => languageChoices.some((choice) => choice.code === code && !choice.held))
+      .slice(0, 1);
+  const addingLanguages = Boolean(item.request) && languageChoices.some((choice) => !choice.held);
   const submit = () => {
     setBusy(true);
     setProblem("");
@@ -153,6 +166,7 @@ export function DiscoverDetails({
           kind,
           integration,
           scopes: discoverScopes(picked, episode),
+          languages: chosenLanguages,
           automatic: downloader
             ? {
                 downloader: downloader.id,
@@ -173,7 +187,7 @@ export function DiscoverDetails({
     })();
   };
   const owned = item.in_library;
-  const pending = item.request || sent;
+  const pending = (item.request && !addingLanguages) || sent;
   return (
     <Modal title={item.title} className="discover-modal" onClose={onClose} busy={busy}>
       <div className="discover-details" data-kind={kind}>
@@ -243,10 +257,10 @@ export function DiscoverDetails({
             }}
           >
             {item.entity === "tv" && availableSeasons.length > 0 && (
-              <fieldset className="discover-seasons">
+              <fieldset className="chips">
                 <legend>Seasons</legend>
                 <div>
-                  <label className="discover-season">
+                  <label className="chip">
                     <input
                       type="checkbox"
                       checked={!picked.length}
@@ -258,7 +272,7 @@ export function DiscoverDetails({
                     <span>All</span>
                   </label>
                   {availableSeasons.map((season) => (
-                    <label key={season.number} className="discover-season">
+                    <label key={season.number} className="chip">
                       <input
                         type="checkbox"
                         checked={picked.includes(season.number)}
@@ -278,7 +292,21 @@ export function DiscoverDetails({
                 </div>
               </fieldset>
             )}
-            <button className="primary" disabled={busy || acquisition === null}>
+            {languageChoices.length > 0 && (
+              <LanguageChoices
+                choices={languageChoices}
+                chosen={chosenLanguages}
+                onChange={setLanguages}
+              />
+            )}
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                acquisition === null ||
+                (languageChoices.length > 0 && !chosenLanguages.length)
+              }
+            >
               {busy
                 ? "Requesting…"
                 : owned

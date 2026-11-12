@@ -133,6 +133,7 @@ export async function createBookLibrary(root: string, ffmpeg: string) {
     await mkdir(folder, { recursive: true });
   const cover = await image(ffmpeg, path.join(root, "pages", "cover.jpg"), "0x8a5a2b", "c");
   await writeFile(path.join(dune, "Dune.epub"), epub(cover));
+  await writeFile(path.join(dune, "Dune [de].epub"), epub(cover));
   await writeFile(
     path.join(books, "The Field Guide.pdf"),
     pdf(["Field guide page one", "Field guide page two", "Field guide page three"]),

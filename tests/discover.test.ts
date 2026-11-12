@@ -9,6 +9,7 @@ import {
   discoverFiltersFor,
   discoverListsFor,
   discoverPagePath,
+  bookRequestLanguages,
   discoverScopes,
   requestDiscoverTitle,
 } from "../packages/features/src/discover.ts";
@@ -184,6 +185,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
     kind: "hentai",
     integration: "tmdb-integration",
     scopes: discoverScopes([1, 2], ""),
+    languages: [],
     automatic: { downloader: "sabnzbd", decisionProfile: "profile", language: "ja" },
   });
   const requests = calls.filter((call) => call.url === "/api/v1/requests/from-provider");
@@ -195,6 +197,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
       kind: "anime",
       scope: { type: "season", season },
       protected: true,
+      languages: [],
     })),
   );
   const monitors = calls.filter((call) => call.method === "PUT");
@@ -233,6 +236,7 @@ test("books and music request through their own provider", async () => {
     kind: "books",
     integration: "anilist-integration",
     scopes: discoverScopes([], ""),
+    languages: ["de", "en"],
     automatic: null,
   });
   assert.deepEqual(posted, [
@@ -242,6 +246,37 @@ test("books and music request through their own provider", async () => {
       kind: "manga",
       scope: { type: "title" },
       protected: false,
+      languages: ["de", "en"],
     },
   ]);
+});
+
+test("book requests offer the languages a work exists in and mark the ones already held", () => {
+  const item = {
+    id: "OL27482W",
+    entity: "work",
+    kind: "book",
+    title: "The Hobbit",
+    library_languages: ["en"],
+    request: { id: "request", status: "monitoring", languages: ["fr"] },
+  } as DiscoverItem;
+  const choices = bookRequestLanguages(
+    item,
+    { genres: [], seasons: [], languages: ["en", "de", "fr", "xx"] },
+    ["de"],
+  );
+  assert.deepEqual(
+    choices.map((choice) => [choice.code, choice.held]),
+    [
+      ["de", false],
+      ["en", true],
+      ["fr", true],
+    ],
+  );
+  assert.deepEqual(
+    bookRequestLanguages({ ...item, library_languages: [], request: null }, null, ["sv"]).map(
+      (choice) => choice.code,
+    ),
+    ["de", "en", "fr", "es", "it", "ja", "sv"],
+  );
 });

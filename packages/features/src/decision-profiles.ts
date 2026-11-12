@@ -16,7 +16,7 @@ import {
   sourceLabels,
 } from "./request-progress.ts";
 
-export const audioLanguages = [
+export const mediaLanguages = [
   ["de", "German"],
   ["en", "English"],
   ["fr", "French"],
@@ -193,7 +193,7 @@ export function profileSummary(policy: ReleasePolicy) {
       ? "4K"
       : `${policy.target_resolution}p`
     : null;
-  const language = audioLanguages.find(([code]) => code === policy.language)?.[1] ?? null;
+  const language = mediaLanguages.find(([code]) => code === policy.language)?.[1] ?? null;
   return [qualityTierLabels[policy.tier ?? "balanced"], resolution, language]
     .filter(Boolean)
     .join(" · ");

@@ -224,3 +224,21 @@ test("conflicting season definitions preserve the complete draft for recovery", 
   assert.match(model.getSnapshot().error!, /different episode list/);
   model.clear();
 });
+
+test("manual book requests name at least one language", async () => {
+  const { model, calls } = fixture();
+  model.setTitle("Der Wüstenplanet");
+  model.setKind("book");
+  assert.equal(model.getSnapshot().canSubmit, false);
+  model.setLanguages(["de", "en"]);
+  assert.equal(await model.submit(), true);
+  assert.deepEqual(calls, [
+    {
+      title: "Der Wüstenplanet",
+      kind: "book",
+      scope: { type: "title" },
+      languages: ["de", "en"],
+    },
+  ]);
+  model.clear();
+});

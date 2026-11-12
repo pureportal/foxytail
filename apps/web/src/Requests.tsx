@@ -6,10 +6,12 @@ import {
   isBookKind,
   isVideoKind,
   itemTitles,
+  languageName,
   releaseFacts,
   skippedFileText,
   requestGroup,
   requestGroupLabels,
+  requestAssistantNote,
   requestProgress,
   requestQuotaMessage,
   requestStages,
@@ -24,6 +26,7 @@ import {
 } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import { ReleaseReview } from "./ReleaseReview";
+import { RequestSearches } from "./RequestSearches";
 import { RequestComposer } from "./RequestComposer";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
@@ -73,6 +76,7 @@ function RequestTitles({ items, open }: { items: Item[]; open: (target: TitleTar
 
 function RequestProgressView({ request }: { request: MediaRequest }) {
   const progress = requestProgress(request);
+  const note = requestAssistantNote(request);
   const closed = request.status === "cancelled" || request.status === "rejected";
   return (
     <div className="request-progress" data-attention={progress.attention || undefined}>
@@ -104,6 +108,12 @@ function RequestProgressView({ request }: { request: MediaRequest }) {
         </ol>
       )}
       {progress.detail && <p className="request-progress-detail">{progress.detail}</p>}
+      {note && (
+        <p className="request-assistant-note">
+          <Icon name="sparkles" />
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -124,6 +134,7 @@ export function Requests({
   discover?: () => void;
 }) {
   const [review, setReview] = useState<string | null>(null);
+  const [searches, setSearches] = useState<MediaRequest | null>(null);
   const [episodes, setEpisodes] = useState<string | null>(null);
   const [disabling, setDisabling] = useState<string | null>(null);
   const [requests, setRequests] = useState<MediaRequest[]>([]);
@@ -297,6 +308,15 @@ export function Requests({
           <button onClick={clearFilters}>Clear filters</button>
         </div>
       )}
+      {searches && (
+        <Modal
+          title={`Search history for ${searches.title}`}
+          className="release-modal"
+          onClose={() => setSearches(null)}
+        >
+          <RequestSearches api={api} request={searches.id} />
+        </Modal>
+      )}
       <ul className="request-list">
         {visible.map((request) => (
           <li key={request.id} data-request-id={request.id}>
@@ -324,6 +344,11 @@ export function Requests({
                   )}
                   {request.scope.type === "absolute_episode" && (
                     <span>Absolute episode {request.scope.episode}</span>
+                  )}
+                  {(request.languages ?? []).length > 0 && (
+                    <span>
+                      {request.languages!.map((code) => languageName(code) || code).join(", ")}
+                    </span>
                   )}
                 </div>
                 <RequestProgressView request={request} />
@@ -389,7 +414,9 @@ export function Requests({
                   </button>
                 )}
               {(request.status === "available" ||
-                ["episodes_pending", "media_pending"].includes(request.reason ?? "")) &&
+                ["episodes_pending", "media_pending", "languages_pending"].includes(
+                  request.reason ?? "",
+                )) &&
                 !(
                   selected?.id === request.id &&
                   selected.items?.length === 1 &&
@@ -452,6 +479,11 @@ export function Requests({
                 ) : (
                   <p>Playback unavailable. Ask an administrator to check the library.</p>
                 ))}
+              {identity.admin && request.activity?.last_search_at && (
+                <button type="button" onClick={() => setSearches(request)}>
+                  Search history
+                </button>
+              )}
               {identity.admin && request.status === "monitoring" && (
                 <>
                   <button

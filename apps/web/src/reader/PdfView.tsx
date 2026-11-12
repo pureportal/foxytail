@@ -85,7 +85,11 @@ export function PdfView(props: EngineProps) {
       const loaded = await task.promise;
       if (controller.signal.aborted) return;
       setPdf(loaded);
-      setPage((current) => Math.min(current, loaded.numPages));
+      setPage((current) =>
+        latest.current.locator === null
+          ? Math.round(latest.current.fraction * (loaded.numPages - 1)) + 1
+          : Math.min(current, loaded.numPages),
+      );
       latest.current.onContents(await outline(loaded, await loaded.getOutline()));
     })().catch(() => {
       if (!controller.signal.aborted) latest.current.onError("This PDF could not be opened.");

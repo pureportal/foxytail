@@ -50,6 +50,7 @@ fn plan(
     kind: &str,
     source: Option<&Patch>,
     title: &str,
+    language: Option<&str>,
     files: &[PathBuf],
 ) -> (PathBuf, Vec<String>) {
     let fields = source.map(|source| &source.fields);
@@ -85,12 +86,15 @@ fn plan(
     for file in files {
         *formats.entry(extension(file)).or_default() += 1;
     }
+    let tag = language
+        .map(|language| format!(" [{language}]"))
+        .unwrap_or_default();
     let names = files
         .iter()
         .map(|file| {
             let format = extension(file);
             if !comics && formats[&format] == 1 {
-                format!("{title}.{format}")
+                format!("{title}{tag}.{format}")
             } else {
                 let stem = file
                     .file_name()
@@ -99,11 +103,31 @@ fn plan(
                     .map(clean)
                     .filter(|stem| !stem.is_empty())
                     .unwrap_or_else(|| title.clone());
-                format!("{stem}.{format}")
+                format!("{stem}{tag}.{format}")
             }
         })
         .collect();
     (directory, names)
+}
+
+async fn download_language(
+    state: &AppState,
+    acquisition: Uuid,
+    request: Uuid,
+) -> Result<Option<String>> {
+    let (wanted, found): (Vec<String>, Option<Value>) = sqlx::query_as("SELECT r.languages,c.assessment->'traits'->'languages' FROM requests r JOIN acquisitions a ON a.request_id=r.id LEFT JOIN release_candidates c ON c.id=a.release_id WHERE a.id=$1 AND r.id=$2")
+        .bind(acquisition)
+        .bind(request)
+        .fetch_one(&state.db)
+        .await?;
+    let found: Vec<String> = found
+        .map(serde_json::from_value)
+        .transpose()?
+        .unwrap_or_default();
+    Ok(found
+        .into_iter()
+        .find(|language| wanted.contains(language))
+        .or_else(|| (wanted.len() == 1).then(|| wanted[0].clone())))
 }
 
 pub(super) async fn import(
@@ -133,7 +157,14 @@ pub(super) async fn import(
     .fetch_one(&state.db)
     .await?;
     let source_metadata: Option<Patch> = serde_json::from_value(metadata)?;
-    let (relative, names) = plan(&acquisition.kind, source_metadata.as_ref(), &title, &files);
+    let language = download_language(state, id, acquisition.request_id).await?;
+    let (relative, names) = plan(
+        &acquisition.kind,
+        source_metadata.as_ref(),
+        &title,
+        language.as_deref(),
+        &files,
+    );
     let target = root.join(&relative);
     let mut tx = state.db.begin().await?;
     let status: String = sqlx::query_scalar("SELECT status FROM requests WHERE id=$1 FOR UPDATE")
@@ -243,13 +274,37 @@ pub(super) async fn import(
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    requests::record_change(
-        &mut tx,
-        acquisition.request_id,
-        "available",
-        Some("import_completed"),
-    )
-    .await?;
+    let missing = requests::coverage::missing_languages(&mut tx, acquisition.request_id)
+        .await
+        .map_err(|error| anyhow::anyhow!(error.1))?;
+    if missing.is_empty() {
+        requests::record_change(
+            &mut tx,
+            acquisition.request_id,
+            "available",
+            Some("import_completed"),
+        )
+        .await?;
+    } else {
+        requests::record_change(
+            &mut tx,
+            acquisition.request_id,
+            "monitoring",
+            Some("languages_pending"),
+        )
+        .await?;
+        if crate::integrations::indexer::monitor::search_now(&mut tx, acquisition.request_id)
+            .await?
+        {
+            jobs::enqueue_in(
+                &mut tx,
+                "release_search",
+                json!({"request_id": acquisition.request_id}),
+                format!("release_search:{}", acquisition.request_id),
+            )
+            .await?;
+        }
+    }
     tx.commit().await?;
     if super::selected_release(state, id)
         .await?
@@ -285,6 +340,7 @@ mod tests {
             "book",
             Some(&dune),
             "Dune",
+            None,
             &[
                 PathBuf::from("dl/Herbert.Dune.epub"),
                 PathBuf::from("dl/Herbert.Dune.mobi"),
@@ -303,6 +359,7 @@ mod tests {
             "manga",
             Some(&akira),
             "Akira",
+            None,
             &[
                 PathBuf::from("dl/Akira v01.cbz"),
                 PathBuf::from("dl/Akira v02.cbz"),
@@ -310,5 +367,18 @@ mod tests {
         );
         assert_eq!(directory, PathBuf::from("Akira"));
         assert_eq!(names, ["Akira v01.cbz", "Akira v02.cbz"]);
+        let hobbit = source(json!({"title":"The Hobbit","author":"J.R.R. Tolkien","year":1937}));
+        let (directory, names) = plan(
+            "book",
+            Some(&hobbit),
+            "The Hobbit",
+            Some("de"),
+            &[PathBuf::from("dl/Der.kleine.Hobbit.epub")],
+        );
+        assert_eq!(
+            directory,
+            Path::new("J.R.R. Tolkien").join("The Hobbit (1937)")
+        );
+        assert_eq!(names, ["The Hobbit [de].epub"]);
     }
 }

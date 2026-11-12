@@ -184,6 +184,12 @@ pub struct MediaRequest {
     #[serde(default)]
     pub activity: Option<RequestActivity>,
     #[serde(default)]
+    pub assistant: Option<RequestAssistant>,
+    #[serde(default)]
+    pub languages: Vec<String>,
+    #[serde(default)]
+    pub library_languages: Vec<String>,
+    #[serde(default)]
     pub download: Option<RequestDownload>,
     #[serde(default)]
     pub poster: Option<String>,
@@ -205,6 +211,13 @@ pub struct MediaRequest {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub scope: crate::requests::scope::RequestScope,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct RequestAssistant {
+    pub task: crate::ai::Task,
+    pub result: Option<crate::ai::RunResult>,
+    pub summary: String,
+    pub created_at: DateTime<Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestHistory {

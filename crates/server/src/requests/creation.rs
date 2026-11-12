@@ -8,10 +8,33 @@ pub(crate) struct ResolvedRequest {
     pub scope: RequestScope,
     pub source: Option<Patch>,
     pub episodes: Vec<ExpectedEpisode>,
+    pub languages: Vec<String>,
 }
-use crate::{AppState, api::models::RequestCreated, auth::Identity, error::ApiResult};
+use crate::{
+    AppState,
+    api::models::RequestCreated,
+    auth::Identity,
+    error::{ApiError, ApiResult},
+};
+use axum::http::StatusCode;
 use serde_json::json;
 use uuid::Uuid;
+
+pub(crate) fn languages(kind: &str, values: &[String]) -> ApiResult<Vec<String>> {
+    if values.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !crate::books::is_book_kind(kind) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "invalid_request_languages",
+        ));
+    }
+    crate::books::languages::requested(values).ok_or(ApiError(
+        StatusCode::BAD_REQUEST,
+        "invalid_request_languages",
+    ))
+}
 
 pub(crate) async fn create(
     state: &AppState,
@@ -126,6 +149,35 @@ pub(crate) async fn create_in(
             super::record_change(connection, existing.0, "monitoring", None).await?;
             existing.1 = "monitoring".into();
         }
+        let added: Vec<String> = sqlx::query_scalar("SELECT wanted FROM requests r CROSS JOIN unnest($2::text[]) AS wanted WHERE r.id=$1 AND NOT wanted=ANY(r.languages)")
+            .bind(existing.0)
+            .bind(&input.languages)
+            .fetch_all(&mut *connection)
+            .await?;
+        if !added.is_empty() {
+            let titles = input
+                .source
+                .as_ref()
+                .map(|source| source.fields["edition_titles"].clone())
+                .filter(serde_json::Value::is_object)
+                .unwrap_or_else(|| json!({}));
+            sqlx::query("UPDATE requests SET languages=languages||$2,source_metadata=CASE WHEN source_metadata IS NULL THEN NULL ELSE jsonb_set(source_metadata,'{fields,edition_titles}',coalesce(source_metadata->'fields'->'edition_titles','{}'::jsonb)||$3) END WHERE id=$1")
+                .bind(existing.0)
+                .bind(&added)
+                .bind(titles)
+                .execute(&mut *connection)
+                .await?;
+            if existing.1 == "available" {
+                super::record_change(
+                    connection,
+                    existing.0,
+                    "monitoring",
+                    Some("languages_pending"),
+                )
+                .await?;
+                existing.1 = "monitoring".into();
+            }
+        }
         existing
     } else {
         let id = Uuid::new_v4();
@@ -136,9 +188,9 @@ pub(crate) async fn create_in(
             "awaiting_approval"
         }
         .to_owned();
-        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata,languages) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
             .bind(id).bind(identity.profile_id).bind(&input.kind).bind(title)
-            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source)))
+            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source))).bind(&input.languages)
             .execute(&mut *connection).await?;
         for episode in &input.episodes {
             sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title,air_date) VALUES($1,$2,$3,$4,$5,$6)")

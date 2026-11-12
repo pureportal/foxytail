@@ -62,6 +62,7 @@ pub struct BookProgress {
     pub fraction: f64,
     pub finished: bool,
     pub updated_at: DateTime<Utc>,
+    pub file_id: Option<Uuid>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
@@ -74,7 +75,7 @@ pub struct Book {
     pub series: Option<String>,
     pub volume: Option<f64>,
     pub year: Option<i32>,
-    pub language: Option<String>,
+    pub languages: Vec<String>,
     pub genres: Vec<String>,
     pub formats: Vec<String>,
     pub protected: bool,
@@ -131,6 +132,7 @@ pub struct BookFile {
     pub reader: BookReader,
     pub size: i64,
     pub pages: Option<i64>,
+    pub language: Option<String>,
     pub available: bool,
 }
 
@@ -166,6 +168,8 @@ pub struct BookText {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BookProgressInput {
+    #[serde(default)]
+    pub file_id: Option<Uuid>,
     pub locator: String,
     pub fraction: f64,
     pub finished: bool,

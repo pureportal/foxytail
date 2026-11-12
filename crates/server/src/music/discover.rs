@@ -247,6 +247,7 @@ async fn annotate(
         item.request = requests.get(&item.id).map(|(id, status)| DiscoverRequest {
             id: *id,
             status: status.clone(),
+            languages: Vec::new(),
         });
     }
     Ok(())

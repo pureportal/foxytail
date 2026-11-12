@@ -20,6 +20,7 @@ pub(crate) struct Subject<'a> {
     pub source: Option<&'a Patch>,
     pub scope: &'a RequestScope,
     pub episodes: &'a [EpisodeState],
+    pub languages: &'a [String],
     pub now: DateTime<Utc>,
 }
 
@@ -166,7 +167,13 @@ pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> R
         }
     }
     if crate::books::is_book_kind(subject.kind) {
-        crate::books::release::assess(&mut assessment, release, subject.source, subject.kind);
+        crate::books::release::assess(
+            &mut assessment,
+            release,
+            subject.source,
+            subject.kind,
+            subject.languages,
+        );
     } else {
         request_identity::assess(&mut assessment, release, subject.source, subject.scope);
     }
@@ -250,6 +257,7 @@ mod tests {
                 source: Some(&source),
                 scope,
                 episodes,
+                languages: &[],
                 now: Utc::now(),
             },
         );
@@ -371,6 +379,7 @@ mod tests {
                 source: Some(&source),
                 scope: &scope,
                 episodes: &episodes,
+                languages: &[],
                 now: Utc::now(),
             },
         );
@@ -430,6 +439,7 @@ mod tests {
                         source: Some(&source),
                         scope: &scope,
                         episodes: &episodes,
+                        languages: &[],
                         now: Utc::now(),
                     },
                 );
@@ -565,6 +575,7 @@ mod tests {
                     source: Some(&source),
                     scope: &RequestScope::Title,
                     episodes: &episodes,
+                    languages: &[],
                     now: Utc::now(),
                 },
             );

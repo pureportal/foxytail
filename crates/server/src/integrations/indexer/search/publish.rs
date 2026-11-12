@@ -32,6 +32,7 @@ pub(crate) async fn publish(
         next_offset,
         search_id,
         season_focus,
+        queries,
     } = prepared;
     let current = snapshot::read(tx, id).await?;
     if current.fingerprint() != expected.fingerprint() {
@@ -48,12 +49,17 @@ pub(crate) async fn publish(
     } else {
         let search_id = Uuid::new_v4();
         let created_at = Utc::now();
-        sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total,created_at,configuration_signature,request_fingerprint,page_size,next_offset,season_focus) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)").bind(search_id).bind(id).bind(indexer_id).bind(profile_id).bind(json!(policy)).bind(total as i64).bind(created_at).bind(configuration_signature).bind(request_fingerprint).bind(page_size as i32).bind(next_offset.map(i64::from)).bind(season_focus.map(|season| season as i32)).execute(&mut **tx).await?;
+        sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total,created_at,configuration_signature,request_fingerprint,page_size,next_offset,season_focus,queries) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)").bind(search_id).bind(id).bind(indexer_id).bind(profile_id).bind(json!(policy)).bind(total as i64).bind(created_at).bind(configuration_signature).bind(request_fingerprint).bind(page_size as i32).bind(next_offset.map(i64::from)).bind(season_focus.map(|season| season as i32)).bind(&queries).execute(&mut **tx).await?;
         (search_id, created_at)
     };
     let mut candidates = Vec::new();
     let episodes = if matches!(current.kind.as_str(), "series" | "anime") {
         coverage::episode_states(tx, id).await?
+    } else {
+        Vec::new()
+    };
+    let languages = if crate::books::is_book_kind(&current.kind) {
+        coverage::missing_languages(tx, id).await?
     } else {
         Vec::new()
     };
@@ -67,6 +73,7 @@ pub(crate) async fn publish(
         source: source.as_ref(),
         scope: &scope,
         episodes: &episodes,
+        languages: &languages,
         now,
     };
     for (guid, mut release) in releases {

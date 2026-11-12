@@ -17,7 +17,7 @@ use crate::{
 };
 use axum::http::StatusCode;
 use chrono::Utc;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use uuid::Uuid;
 
 const PAGE_SIZE: u32 = 24;
@@ -56,23 +56,33 @@ async fn annotate(
         }
     );
     let ids: Vec<String> = page.items.iter().map(|item| item.id.clone()).collect();
-    let requests: HashMap<String, (Uuid, String)> = sqlx::query_as::<_, (String, Uuid, String)>(
-        "SELECT DISTINCT ON (external_id) external_id,id,status FROM requests WHERE provider=$1 AND external_id=ANY($2) AND NOT protected AND status NOT IN ('cancelled','rejected') ORDER BY external_id,created_at DESC",
-    )
-    .bind(&namespace)
-    .bind(&ids)
-    .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .map(|(id, request, status)| (id, (request, status)))
-    .collect();
+    let requests: HashMap<String, DiscoverRequest> =
+        sqlx::query_as::<_, (String, Uuid, String, Vec<String>)>(
+            "SELECT DISTINCT ON (external_id) external_id,id,status,languages FROM requests WHERE provider=$1 AND external_id=ANY($2) AND NOT protected AND status NOT IN ('cancelled','rejected') ORDER BY external_id,created_at DESC",
+        )
+        .bind(&namespace)
+        .bind(&ids)
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .map(|(external, id, status, languages)| {
+            (
+                external,
+                DiscoverRequest {
+                    id,
+                    status,
+                    languages,
+                },
+            )
+        })
+        .collect();
     let titles: Vec<String> = page
         .items
         .iter()
         .map(|item| item.title.to_lowercase())
         .collect();
-    let owned: Vec<(String, Vec<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title)),b.authors FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id WHERE {} AND l.available AND lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title))=ANY($4) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)",
+    let owned: Vec<(String, Vec<String>, Vec<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title)),b.authors,b.languages FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id WHERE {} AND l.available AND lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title))=ANY($4) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)",
         crate::catalog::ACCESS
     )))
     .bind(identity.admin)
@@ -83,7 +93,8 @@ async fn annotate(
     .await?;
     for item in &mut page.items {
         let title = item.title.to_lowercase();
-        item.in_library = owned.iter().any(|(owned, authors)| {
+        let mut languages = BTreeSet::new();
+        for (_, _, owned_languages) in owned.iter().filter(|(owned, authors, _)| {
             *owned == title
                 && (authors.is_empty()
                     || item.creators.is_empty()
@@ -92,11 +103,12 @@ async fn annotate(
                             .iter()
                             .any(|wanted| wanted.eq_ignore_ascii_case(author))
                     }))
-        });
-        item.request = requests.get(&item.id).map(|(id, status)| DiscoverRequest {
-            id: *id,
-            status: status.clone(),
-        });
+        }) {
+            item.in_library = true;
+            languages.extend(owned_languages.iter().cloned());
+        }
+        item.library_languages = languages.into_iter().collect();
+        item.request = requests.get(&item.id).cloned();
     }
     Ok(())
 }

@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Book, BookFile, BookProgress } from "@foxytail/contracts";
-import { saveBookProgress, volumeLabel } from "@foxytail/features";
+import { languageName, resumeLocator, saveBookProgress, volumeLabel } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import type { ContentsEntry, ReaderEngine, ReaderLocation, ReaderSelection } from "./engine";
@@ -33,21 +33,25 @@ const EpubView = lazy(() => import("./EpubView").then(({ EpubView }) => ({ defau
 const PdfView = lazy(() => import("./PdfView").then(({ PdfView }) => ({ default: PdfView })));
 
 type Panel = "contents" | "settings" | "assistant" | null;
-type Asked = { text: string; context: string };
+type Asked = { text: string; context: string; top: number };
 
 export function Reader({
   api,
   book,
   file,
+  editions,
   rightToLeft,
   onProgress,
+  onEdition,
   onClose,
 }: {
   api: Api;
   book: Book;
   file: BookFile;
+  editions: readonly { language: string; file: BookFile }[];
   rightToLeft: boolean;
   onProgress: (progress: BookProgress) => void;
+  onEdition: (file: string) => void;
   onClose: () => void;
 }) {
   const [preferences, setPreferences] = useReaderPreferences();
@@ -69,26 +73,32 @@ export function Reader({
   const hide = useRef<number | undefined>(undefined);
   const pending = useRef<ReaderLocation | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const initial = useRef(book.progress?.finished ? null : (book.progress?.locator ?? null));
+  const initial = useRef(resumeLocator(book.progress, file));
   const closeAnswer = useCallback(() => {
     selectionAnswer.clear();
     setAsked(null);
+    latest.current.engine?.deselect?.();
   }, [selectionAnswer.clear]);
-  const latest = useRef({ onProgress, engine, panel, onClose, asked, closeAnswer });
-  latest.current = { onProgress, engine, panel, onClose, asked, closeAnswer };
+  const deselect = useCallback(() => {
+    setSelection(null);
+    latest.current.engine?.deselect?.();
+  }, []);
+  const latest = useRef({ onProgress, engine, panel, onClose, asked, closeAnswer, selection });
+  latest.current = { onProgress, engine, panel, onClose, asked, closeAnswer, selection };
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const next = pending.current;
     pending.current = null;
     if (!next) return;
     void saveBookProgress(api, book.id, {
+      file_id: file.id,
       locator: next.locator,
       fraction: next.atEnd ? 1 : next.fraction,
       finished: next.atEnd,
     })
       .then((progress) => latest.current.onProgress(progress))
       .catch(() => undefined);
-  }, [api, book.id]);
+  }, [api, book.id, file.id]);
   const showChrome = useCallback(() => {
     setChrome(true);
     window.clearTimeout(hide.current);
@@ -102,12 +112,26 @@ export function Reader({
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     latest.current.onClose();
   }, [flush]);
+  const switchEdition = (language: string) => {
+    const target = editions.find((edition) => edition.language === language)?.file;
+    if (!target) return;
+    if (location)
+      onProgress({
+        file_id: file.id,
+        locator: location.locator,
+        fraction: location.fraction,
+        finished: false,
+        updated_at: new Date().toISOString(),
+      });
+    onEdition(target.id);
+  };
   const key = useCallback(
     (event: KeyboardEvent) => {
       const engine = latest.current.engine;
       if (event.key === "Escape") {
         event.preventDefault();
         if (latest.current.panel) setPanel(null);
+        else if (latest.current.selection) deselect();
         else if (latest.current.asked) latest.current.closeAnswer();
         else close();
         return;
@@ -133,7 +157,7 @@ export function Reader({
       event.stopPropagation();
       action();
     },
-    [close, showChrome],
+    [close, deselect, showChrome],
   );
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -244,6 +268,20 @@ export function Reader({
           <strong>{book.title}</strong>
           <span>{location?.chapter ?? subtitle}</span>
         </div>
+        {editions.length > 1 && file.language && (
+          <select
+            className="reader-language"
+            aria-label="Language"
+            value={file.language}
+            onChange={(event) => switchEdition(event.target.value)}
+          >
+            {editions.map((edition) => (
+              <option key={edition.language} value={edition.language}>
+                {languageName(edition.language) || edition.language}
+              </option>
+            ))}
+          </select>
+        )}
         {contents.length > 0 && (
           <button
             type="button"
@@ -380,19 +418,28 @@ export function Reader({
           onClose={() => setPanel(null)}
         />
       )}
-      {assistant.selection && selection && !panel && (
+      {selection && !panel && (
         <SelectionActions
           selection={selection}
-          onAsk={(task) =>
-            askAboutSelection({ text: selection.text, context: selection.context }, task)
+          onAsk={
+            assistant.selection
+              ? (task) =>
+                  askAboutSelection(
+                    { text: selection.text, context: selection.context, top: selection.top },
+                    task,
+                  )
+              : undefined
           }
+          onClose={deselect}
         />
       )}
       {asked && selectionAnswer.result && (
         <SelectionAnswer
           quote={asked.text}
+          placement={asked.top > window.innerHeight / 2 ? "top" : "bottom"}
           result={selectionAnswer.result}
           language={translation}
+          onTask={(task) => askAboutSelection(asked, task)}
           onLanguage={(language) => {
             setTranslation(language);
             askAboutSelection(asked, "translate", language);

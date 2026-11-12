@@ -16,7 +16,9 @@ import type { Book, BookFile, BookProgress, BookText } from "@foxytail/contracts
 import {
   bookFileUrl,
   bookPageUrl,
+  languageName,
   message,
+  resumeLocator,
   saveBookProgress,
   volumeLabel,
 } from "@foxytail/features";
@@ -34,8 +36,14 @@ export const androidReadable = (file: BookFile) =>
 
 type Location = { locator: string; fraction: number; atEnd: boolean; position: string };
 
-function useProgress(api: Api, book: Book, onProgress: (progress: BookProgress) => void) {
+function useProgress(
+  api: Api,
+  book: Book,
+  file: BookFile,
+  onProgress: (progress: BookProgress) => void,
+) {
   const pending = useRef<Location | null>(null);
+  const last = useRef<Location | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef(onProgress);
   latest.current = onProgress;
@@ -45,17 +53,19 @@ function useProgress(api: Api, book: Book, onProgress: (progress: BookProgress) 
     pending.current = null;
     if (!next) return;
     void saveBookProgress(api, book.id, {
+      file_id: file.id,
       locator: next.locator,
       fraction: next.atEnd ? 1 : next.fraction,
       finished: next.atEnd,
     })
       .then((progress) => latest.current(progress))
       .catch(() => undefined);
-  }, [api, book.id]);
+  }, [api, book.id, file.id]);
   useEffect(() => flush, [flush]);
   const opened = useRef(false);
   const record = useCallback(
     (location: Location) => {
+      last.current = location;
       if (!opened.current) {
         opened.current = true;
         return;
@@ -66,7 +76,7 @@ function useProgress(api: Api, book: Book, onProgress: (progress: BookProgress) 
     },
     [flush],
   );
-  return { record, flush };
+  return { record, flush, last };
 }
 
 function PageImage({
@@ -305,19 +315,23 @@ export function BookReader({
   api,
   book,
   file,
+  editions,
   rightToLeft,
   onProgress,
+  onEdition,
   onClose,
 }: {
   api: Api;
   book: Book;
   file: BookFile;
+  editions: readonly { language: string; file: BookFile }[];
   rightToLeft: boolean;
   onProgress: (progress: BookProgress) => void;
+  onEdition: (file: string) => void;
   onClose: () => void;
 }) {
   const { theme } = useTheme();
-  const progress = useProgress(api, book, onProgress);
+  const progress = useProgress(api, book, file, onProgress);
   const [chrome, setChrome] = useState(true);
   const [position, setPosition] = useState("");
   const [count, setCount] = useState(file.reader === "pages" ? (file.pages ?? 0) : 0);
@@ -333,7 +347,7 @@ export function BookReader({
   const insets = useSafeAreaInsets();
   const start = useMemo(
     () => ({
-      locator: book.progress?.finished ? null : (book.progress?.locator ?? null),
+      locator: resumeLocator(book.progress, file),
       fraction: book.progress?.finished ? 0 : (book.progress?.fraction ?? 0),
     }),
     [],
@@ -343,6 +357,20 @@ export function BookReader({
     progress.flush();
     onClose();
   }, [progress, onClose]);
+  const switchEdition = () => {
+    const current = editions.findIndex((edition) => edition.language === file.language);
+    const next = editions[(current + 1) % editions.length]!;
+    const location = progress.last.current;
+    if (location)
+      onProgress({
+        file_id: file.id,
+        locator: location.locator,
+        fraction: location.fraction,
+        finished: false,
+        updated_at: new Date().toISOString(),
+      });
+    onEdition(next.file.id);
+  };
   useEffect(() => {
     if (file.reader !== "pdf") return;
     pdf.current = Media.bookResource(bookFileUrl(book.id, file.id), version);
@@ -478,6 +506,13 @@ export function BookReader({
                 </Text>
               )}
             </View>
+            {editions.length > 1 && file.language && (
+              <Button
+                title={languageName(file.language) || file.language}
+                label="Language"
+                action={switchEdition}
+              />
+            )}
             {textual && (
               <>
                 {assistant && text.blocks && (

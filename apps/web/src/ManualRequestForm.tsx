@@ -1,10 +1,14 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
+  bookRequestLanguages,
+  isBookKind,
+  languageTag,
   type ManualRequestDraft,
   type ManualRequestKind,
   type ManualEpisodeNumbering,
   type ManualRequestExtent,
 } from "@foxytail/features";
+import { LanguageChoices } from "./LanguageChoices";
 
 export function ManualRequestForm({
   model,
@@ -16,6 +20,12 @@ export function ManualRequestForm({
   created: () => Promise<void>;
 }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const wanted = useMemo(() => navigator.languages.map(languageTag), []);
+  const choices = useMemo(() => bookRequestLanguages(null, null, wanted), [wanted]);
+  useEffect(() => {
+    if (!model.getSnapshot().languages.length)
+      model.setLanguages(wanted.filter(Boolean).slice(0, 1));
+  }, [model, wanted]);
   const episodic = state.kind === "series" || state.kind === "anime";
   const seasonal = state.kind === "series" || state.numbering === "season";
   return (
@@ -60,6 +70,14 @@ export function ManualRequestForm({
             <option value="manga">Manga</option>
           </select>
         </label>
+        {isBookKind(state.kind) && (
+          <LanguageChoices
+            choices={choices}
+            chosen={state.languages}
+            disabled={state.busy}
+            onChange={(languages) => model.setLanguages(languages)}
+          />
+        )}
         {state.kind === "anime" && (
           <label className="request-numbering-field">
             Numbering

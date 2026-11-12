@@ -9,7 +9,7 @@ import type {
 } from "@foxytail/contracts";
 import {
   acceptedResolutions,
-  audioLanguages,
+  mediaLanguages,
   packPreferences,
   parseWordList,
   preferenceCategories,
@@ -115,7 +115,7 @@ function LanguageChips({
     <fieldset className="decision-chips">
       <legend>{label}</legend>
       <div>
-        {audioLanguages.map(([code, name]) => (
+        {mediaLanguages.map(([code, name]) => (
           <label key={code} className="decision-chip">
             <input
               type="checkbox"

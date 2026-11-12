@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ProviderRequests } from "@foxytail/features";
+import {
+  ProviderRequests,
+  bookRequestLanguages,
+  isBookKind,
+  languageTag,
+} from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import { Disclosure } from "./Disclosure";
+import { LanguageChoices } from "./LanguageChoices";
 import type { RequestScope, SearchHit, SearchProvider } from "@foxytail/contracts";
 
 export function ProviderRequestForm({
@@ -29,6 +35,9 @@ export function ProviderRequestForm({
   const [scope, setScope] = useState<RequestScope["type"]>("title");
   const [season, setSeason] = useState("1");
   const [episode, setEpisode] = useState("1");
+  const wanted = useMemo(() => navigator.languages.map(languageTag), []);
+  const languageChoices = useMemo(() => bookRequestLanguages(null, null, wanted), [wanted]);
+  const [languages, setLanguages] = useState(() => wanted.filter(Boolean).slice(0, 1));
   const validScope =
     ((scope !== "season" && scope !== "episode") ||
       (/^\d{1,4}$/.test(season) && Number(season) <= 1000)) &&
@@ -63,6 +72,7 @@ export function ProviderRequestForm({
       reference: hit.reference,
       kind: hit.kind,
       scope: selected,
+      languages: isBookKind(hit.kind) ? languages : [],
     });
     if (result) await created();
   }
@@ -244,6 +254,14 @@ export function ProviderRequestForm({
               />
             </label>
           )}
+          {isBookKind(kind) && (
+            <LanguageChoices
+              choices={languageChoices}
+              chosen={languages}
+              disabled={busy}
+              onChange={setLanguages}
+            />
+          )}
           {!snapshot.page.items.length && <p>No titles found.</p>}
           <ul>
             {snapshot.page.items.map((hit) => (
@@ -257,7 +275,10 @@ export function ProviderRequestForm({
                 )}
                 {(hit.artist ?? hit.author) && <span>{hit.artist ?? hit.author}</span>}
                 {hit.disambiguation && <p>{hit.disambiguation}</p>}
-                <button disabled={busy || !validScope} onClick={() => void run(() => request(hit))}>
+                <button
+                  disabled={busy || !validScope || (isBookKind(hit.kind) && !languages.length)}
+                  onClick={() => void run(() => request(hit))}
+                >
                   Request title
                 </button>
               </li>

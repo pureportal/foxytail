@@ -44,6 +44,7 @@ export const releaseReasons: Record<string, string> = {
   excluded_words_present: "Excluded words present",
   preferred_format: "Preferred format +100",
   preferred_language: "Preferred language +25",
+  requested_language: "Requested language +40",
   required_words_matched: "Required words +20",
   preferred_group: "Preferred group +80",
   blocked_group: "Blocked group",

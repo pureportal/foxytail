@@ -584,6 +584,21 @@ pub fn decode(
                     json!(format!("openlibrary-{cover}.jpg")),
                 );
             }
+            let mut languages: Vec<&str> = Vec::new();
+            for code in value["language"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter_map(crate::integrations::indexer::release_name::language_code)
+            {
+                if !languages.contains(&code) {
+                    languages.push(code);
+                }
+            }
+            if !languages.is_empty() {
+                fields.insert("languages".into(), json!(languages));
+            }
             if let Some(pages) = value["number_of_pages_median"]
                 .as_u64()
                 .filter(|pages| (1..=100000).contains(pages))

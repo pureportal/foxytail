@@ -96,6 +96,7 @@ async function mockProviders(page: Page) {
         status: null,
         genres: ["Science fiction"],
         seasons: [],
+        languages: ["en", "de", "ja"],
       },
     }),
   );
@@ -188,6 +189,9 @@ test("finds books and manga from the library and requests a series for download"
     browsed.some((search) => search.get("category") === "manga" && search.get("query") === "akira"),
   ).toBe(true);
   const dialog = page.getByRole("dialog", { name: "Akira" });
+  const languages = dialog.getByRole("group", { name: "Languages" });
+  await expect(languages.getByRole("checkbox", { name: "English" })).toBeChecked();
+  await languages.getByRole("checkbox", { name: "German" }).check();
   await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(posted).toEqual([
@@ -197,6 +201,7 @@ test("finds books and manga from the library and requests a series for download"
       kind: "manga",
       scope: { type: "title" },
       protected: false,
+      languages: ["en", "de"],
     },
   ]);
   expect(monitors).toHaveLength(1);
@@ -241,6 +246,7 @@ test("browses music lists and requests an album", async ({ page }) => {
       kind: "music",
       scope: { type: "title" },
       protected: false,
+      languages: [],
     },
   ]);
 });

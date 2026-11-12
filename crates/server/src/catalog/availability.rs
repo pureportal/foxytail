@@ -27,9 +27,15 @@ pub async fn reconcile(state: &AppState, snapshot: Snapshot, seen: &HashSet<Stri
             fingerprints.push(fingerprint);
         }
     }
-    if !ids.is_empty() {
-        sqlx::query("UPDATE media_files f SET available=false FROM unnest($1::uuid[],$2::text[]) AS previous(id,fingerprint) WHERE f.id=previous.id AND f.fingerprint=previous.fingerprint")
-            .bind(ids).bind(fingerprints).execute(&state.db).await?;
+    if ids.is_empty() {
+        return Ok(());
     }
+    let mut tx = state.db.begin().await?;
+    let books: Vec<Uuid> = sqlx::query_scalar("WITH gone AS (UPDATE media_files f SET available=false FROM unnest($1::uuid[],$2::text[]) AS previous(id,fingerprint) WHERE f.id=previous.id AND f.fingerprint=previous.fingerprint RETURNING f.item_id) SELECT DISTINCT b.item_id FROM gone JOIN book_entries b ON b.item_id=gone.item_id")
+        .bind(ids).bind(fingerprints).fetch_all(&mut *tx).await?;
+    for book in books {
+        crate::books::index::sync(&mut tx, book).await?;
+    }
+    tx.commit().await?;
     Ok(())
 }

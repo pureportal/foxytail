@@ -1,5 +1,6 @@
 import type {
   BookCategory,
+  DiscoverDetails,
   DiscoverImage,
   DiscoverItem,
   Integration,
@@ -9,6 +10,7 @@ import type {
 } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { bookCategoryLabels } from "./books.ts";
+import { mediaLanguages } from "./decision-profiles.ts";
 import { isDownloader } from "./integration-address.ts";
 import { destinationLibraries } from "./library-folders.ts";
 import { waitForProviderOperation } from "./provider-operations.ts";
@@ -240,6 +242,22 @@ export function discoverScopes(seasons: readonly number[], episode: string): Req
   return seasons.map((season) => ({ type: "season", season }));
 }
 
+export type RequestLanguage = { code: string; name: string; held: boolean };
+
+export function bookRequestLanguages(
+  item: DiscoverItem | null,
+  details: DiscoverDetails | null,
+  preferred: readonly string[],
+): RequestLanguage[] {
+  const held = new Set([...(item?.library_languages ?? []), ...(item?.request?.languages ?? [])]);
+  const editions = details?.languages.length
+    ? details.languages
+    : mediaLanguages.slice(0, 6).map(([code]) => code);
+  return mediaLanguages
+    .filter(([code]) => held.has(code) || preferred.includes(code) || editions.includes(code))
+    .map(([code, name]) => ({ code, name, held: held.has(code) }));
+}
+
 export type DiscoverAutomatic = {
   downloader: string;
   decisionProfile: string | null;
@@ -252,6 +270,7 @@ export type ProviderRequest = {
   kind: string;
   scope: RequestScope;
   protected: boolean;
+  languages: readonly string[];
 };
 
 export async function requestFromProvider(
@@ -265,6 +284,7 @@ export async function requestFromProvider(
     kind: request.kind,
     scope: request.scope,
     protected: request.protected,
+    languages: request.languages,
   });
   const finished = await waitForProviderOperation(
     api,
@@ -298,12 +318,14 @@ export async function requestDiscoverTitle(
     kind,
     integration,
     scopes,
+    languages,
     automatic,
   }: {
     item: DiscoverItem;
     kind: DiscoverKind;
     integration: string;
     scopes: RequestScope[];
+    languages: readonly string[];
     automatic: DiscoverAutomatic | null;
   },
 ) {
@@ -322,6 +344,7 @@ export async function requestDiscoverTitle(
           kind: discoverRequestKind(kind, item),
           scope,
           protected: restrictedDiscoverKinds.includes(kind),
+          languages,
         },
         automatic,
       ),

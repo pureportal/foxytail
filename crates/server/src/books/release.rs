@@ -1,5 +1,8 @@
 use crate::{
-    integrations::indexer::models::{IndexedRelease, ReleaseAssessment, ScoreLine},
+    integrations::indexer::{
+        models::{IndexedRelease, ReleaseAssessment, ScoreLine},
+        release_name,
+    },
     metadata::providers::Patch,
 };
 
@@ -40,8 +43,33 @@ const NOISE: [&str; 33] = [
     "complete",
 ];
 
+fn transliterated(character: char) -> Option<&'static str> {
+    Some(match character {
+        'ä' | 'æ' => "ae",
+        'ö' | 'œ' => "oe",
+        'ü' => "ue",
+        'ß' => "ss",
+        'à' | 'á' | 'â' | 'ã' | 'å' => "a",
+        'ç' => "c",
+        'è' | 'é' | 'ê' | 'ë' => "e",
+        'ì' | 'í' | 'î' | 'ï' => "i",
+        'ñ' => "n",
+        'ò' | 'ó' | 'ô' | 'õ' | 'ø' => "o",
+        'ù' | 'ú' | 'û' => "u",
+        'ý' | 'ÿ' => "y",
+        _ => return None,
+    })
+}
+
 fn words(text: &str) -> Vec<String> {
-    text.to_lowercase()
+    let mut plain = String::with_capacity(text.len());
+    for character in text.to_lowercase().chars() {
+        match transliterated(character) {
+            Some(latin) => plain.push_str(latin),
+            None => plain.push(character),
+        }
+    }
+    plain
         .split(|character: char| !character.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
@@ -83,11 +111,58 @@ fn add(assessment: &mut ReleaseAssessment, code: &str, points: i32, label: Optio
     });
 }
 
+fn release_languages(assessment: &ReleaseAssessment, release: &IndexedRelease) -> Vec<String> {
+    let mut languages = assessment.traits.languages.clone();
+    for code in release_name::language_codes(release.language.as_deref().unwrap_or_default()) {
+        if !languages.contains(&code) {
+            languages.push(code);
+        }
+    }
+    languages
+}
+
+fn judge_language(
+    assessment: &mut ReleaseAssessment,
+    release: &IndexedRelease,
+    edition: Option<&str>,
+    wanted: &[String],
+) -> bool {
+    let mut languages = release_languages(assessment, release);
+    if languages.is_empty() {
+        match edition {
+            Some(language) => languages.push(language.to_owned()),
+            None if wanted.iter().any(|language| language == "en") => languages.push("en".into()),
+            None => {}
+        }
+    }
+    assessment.traits.languages = languages.clone();
+    if wanted.is_empty() {
+        return true;
+    }
+    match languages.iter().find(|language| wanted.contains(language)) {
+        Some(language) => {
+            add(
+                assessment,
+                "requested_language",
+                40,
+                Some(language.to_uppercase()),
+            );
+            true
+        }
+        None => {
+            assessment.eligible = false;
+            assessment.reasons.push("language_mismatch".into());
+            false
+        }
+    }
+}
+
 pub(crate) fn assess(
     assessment: &mut ReleaseAssessment,
     release: &IndexedRelease,
     source: Option<&Patch>,
     kind: &str,
+    wanted: &[String],
 ) {
     let tokens = words(&release.title);
     if tokens.iter().any(|token| {
@@ -109,26 +184,43 @@ pub(crate) fn assess(
         );
     }
     let Some(source) = source else {
+        judge_language(assessment, release, None, wanted);
         return;
     };
-    let titles: Vec<Vec<String>> = ["title", "original_title"]
+    let editions = source.fields["edition_titles"].as_object();
+    let titles: Vec<(Vec<String>, Option<&str>)> = ["title", "original_title"]
         .iter()
         .filter_map(|field| source.fields[*field].as_str())
-        .map(|title| {
-            words(title)
+        .map(|title| (title, None))
+        .chain(
+            editions
                 .into_iter()
-                .filter(|word| !IGNORED.contains(&word.as_str()))
-                .collect::<Vec<_>>()
+                .flatten()
+                .filter_map(|(language, title)| Some((title.as_str()?, Some(language.as_str())))),
+        )
+        .chain(source.aliases.iter().map(|alias| (alias.as_str(), None)))
+        .map(|(title, language)| {
+            (
+                words(title)
+                    .into_iter()
+                    .filter(|word| !IGNORED.contains(&word.as_str()))
+                    .collect::<Vec<_>>(),
+                language,
+            )
         })
-        .filter(|wanted| !wanted.is_empty())
+        .filter(|(wanted, _)| !wanted.is_empty())
         .collect();
-    let matched_title = titles
+    let matched = titles
         .iter()
-        .find(|wanted| wanted.iter().all(|word| tokens.contains(word)));
-    let title_matched = matched_title.is_some();
-    if !title_matched {
+        .filter(|(wanted, _)| wanted.iter().all(|word| tokens.contains(word)))
+        .max_by_key(|(wanted, edition)| (wanted.len(), edition.is_some()));
+    let Some((matched_title, edition)) = matched else {
         assessment.eligible = false;
         assessment.reasons.push("title_mismatch".into());
+        return;
+    };
+    let matched_title = Some(matched_title);
+    if !judge_language(assessment, release, *edition, wanted) {
         return;
     }
     let authors: Vec<Vec<String>> = source.fields["authors"]
@@ -163,6 +255,7 @@ pub(crate) fn assess(
                 && token.chars().all(char::is_alphabetic)
                 && !known.contains(token)
                 && !NOISE.contains(&token.as_str())
+                && !IGNORED.contains(&token.as_str())
         })
         .count();
     let volume_conflict = matches!(kind, "comic" | "manga")
@@ -257,6 +350,7 @@ mod tests {
             &release("Frank.Herbert-Dune.1965.RETAIL.EPUB-GROUP"),
             Some(&dune),
             "book",
+            &[],
         );
         assert!(matched.eligible);
         assert!(!matched.review_required);
@@ -267,6 +361,7 @@ mod tests {
             &release("Frank Herbert - Children of Arrakis (epub)"),
             Some(&dune),
             "book",
+            &[],
         );
         assert!(!other.eligible);
         let mut sequel = assessment();
@@ -275,6 +370,7 @@ mod tests {
             &release("Brian Herbert - Dune House Atreides EPUB"),
             Some(&dune),
             "book",
+            &[],
         );
         assert!(sequel.eligible && sequel.review_required);
         assert!(sequel.score < matched.score);
@@ -284,6 +380,7 @@ mod tests {
             &release("Herbert, Frank - Dune (Dune Chronicles #1) [epub]"),
             Some(&dune),
             "book",
+            &[],
         );
         assert!(!catalogued.review_required);
         let mut audio = assessment();
@@ -292,6 +389,7 @@ mod tests {
             &release("Frank Herbert - Dune (Unabridged) MP3"),
             Some(&dune),
             "book",
+            &[],
         );
         assert_eq!(audio.reasons.last().unwrap(), "audiobook_release");
         let mut unknown_author = assessment();
@@ -300,6 +398,7 @@ mod tests {
             &release("Dune [PDF]"),
             Some(&dune),
             "book",
+            &[],
         );
         assert!(unknown_author.eligible && unknown_author.review_required);
         let akira = source(json!({"title":"Akira","author":"Katsuhiro Otomo","volume_count":6}));
@@ -309,11 +408,50 @@ mod tests {
             &release("Akira v07 (Digital) CBZ"),
             Some(&akira),
             "manga",
+            &[],
         );
         assert_eq!(volume.reasons.last().unwrap(), "volume_mismatch");
         assert_eq!(
             format("Akira Vol 01 (2001) (Digital) [CBR]", "manga"),
             Some("cbr")
         );
+    }
+
+    #[test]
+    fn requested_languages_choose_tagged_releases_and_translated_titles() {
+        let mut hobbit = source(json!({
+            "title":"The Hobbit","author":"J.R.R. Tolkien","authors":["J.R.R. Tolkien"],
+            "edition_titles":{"de":"Der kleine Hobbit"}
+        }));
+        hobbit.aliases.push("Der kleine Hobbit".into());
+        let judged = |title: &str, wanted: &[&str]| {
+            let wanted: Vec<String> = wanted.iter().map(|code| (*code).to_owned()).collect();
+            let mut judged = assessment();
+            judged.traits = crate::integrations::indexer::release_name::parse(title);
+            assess(&mut judged, &release(title), Some(&hobbit), "book", &wanted);
+            judged
+        };
+        let german = judged("J.R.R. Tolkien - Der kleine Hobbit (German) EPUB", &["de"]);
+        assert!(german.eligible, "{:?}", german.reasons);
+        assert!(german.reasons.contains(&"requested_language".to_owned()));
+        let transliterated = judged("J.R.R.Tolkien-Der.kleine.Hobbit.GERMAN.EPUB-GRP", &["de"]);
+        assert!(transliterated.eligible, "{:?}", transliterated.reasons);
+        assert!(
+            !transliterated.review_required,
+            "{:?}",
+            transliterated.reasons
+        );
+        let untagged_german = judged("Tolkien - Der kleine Hobbit EPUB", &["de", "en"]);
+        assert!(untagged_german.eligible);
+        assert_eq!(untagged_german.traits.languages, ["de"]);
+        let english = judged("J.R.R. Tolkien - The Hobbit EPUB", &["de"]);
+        assert!(!english.eligible);
+        assert_eq!(english.reasons.last().unwrap(), "language_mismatch");
+        let untagged = judged("J.R.R. Tolkien - The Hobbit EPUB", &["en"]);
+        assert!(untagged.eligible);
+        assert_eq!(untagged.traits.languages, ["en"]);
+        let any = judged("J.R.R. Tolkien - The Hobbit (German) EPUB", &[]);
+        assert!(any.eligible);
+        assert!(!any.reasons.contains(&"requested_language".to_owned()));
     }
 }

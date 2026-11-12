@@ -58,7 +58,7 @@ async fn discover(
         }
         "music" => music::discover(connection, request, &source, protected).await,
         kind if crate::books::is_book_kind(kind) => {
-            books::discover(connection, kind, &source, protected).await
+            books::discover(connection, request, kind, &source, protected).await
         }
         _ => Ok(None),
     }
@@ -101,6 +101,16 @@ pub(crate) async fn link_in(
     sqlx::query("INSERT INTO request_items(request_id,item_id) SELECT $1,unnest($2::uuid[]) ON CONFLICT DO NOTHING")
         .bind(request).bind(coverage.items).execute(connection).await?;
     Ok(Some(coverage.complete))
+}
+
+pub(crate) async fn missing_languages(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+) -> ApiResult<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT wanted FROM requests r CROSS JOIN unnest(r.languages) AS wanted WHERE r.id=$1 AND NOT EXISTS(SELECT 1 FROM request_items ri JOIN book_entries b ON b.item_id=ri.item_id JOIN libraries l ON l.id=b.library_id WHERE ri.request_id=r.id AND l.available AND wanted=ANY(b.languages)) ORDER BY array_position(r.languages,wanted)")
+        .bind(request)
+        .fetch_all(connection)
+        .await?)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -173,7 +183,14 @@ pub(crate) async fn refresh_in(
                 .bind(request)
                 .fetch_one(&mut *connection)
                 .await?;
-        let next = partial.then_some(if kind == "music" {
+        let languages: bool =
+            sqlx::query_scalar("SELECT cardinality(languages)>0 FROM requests WHERE id=$1")
+                .bind(request)
+                .fetch_one(&mut *connection)
+                .await?;
+        let next = partial.then_some(if languages {
+            "languages_pending"
+        } else if kind == "music" || crate::books::is_book_kind(&kind) {
             "media_pending"
         } else {
             "episodes_pending"
@@ -181,7 +198,7 @@ pub(crate) async fn refresh_in(
         if (partial
             || matches!(
                 reason.as_deref(),
-                Some("episodes_pending" | "media_pending")
+                Some("episodes_pending" | "media_pending" | "languages_pending")
             ))
             && reason.as_deref() != next
         {

@@ -14,11 +14,13 @@ import type {
 import { themeMetrics } from "@foxytail/design";
 import {
   bookCategoryLabels,
+  bookRequestLanguages,
   discoverAcquisition,
   discoverAcquisitionHint,
   discoverDetailsPath,
   discoverScopes,
   isProviderDiscoverKind,
+  languageTag,
   message,
   requestDiscoverTitle,
   type DiscoverAcquisition,
@@ -32,6 +34,8 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
+
+const deviceLanguages = [languageTag(Intl.DateTimeFormat().resolvedOptions().locale)];
 
 function facts(kind: DiscoverKind, item: DiscoverItem, details: DiscoverDetails | null) {
   const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
@@ -88,6 +92,7 @@ export function DiscoverTitle({
   const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
   const [profile, setProfile] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
+  const [languages, setLanguages] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [sent, setSent] = useState(false);
@@ -117,7 +122,15 @@ export function DiscoverTitle({
       ? discoverAcquisitionHint(kind, item, acquisition.missing)
       : null;
   const overview = item.overview ?? details?.overview;
-  const pending = Boolean(item.request) || sent;
+  const languageChoices =
+    kind === "books" ? bookRequestLanguages(item, details, deviceLanguages) : [];
+  const chosenLanguages =
+    languages ??
+    deviceLanguages.filter((code) =>
+      languageChoices.some((choice) => choice.code === code && !choice.held),
+    );
+  const addingLanguages = Boolean(item.request) && languageChoices.some((choice) => !choice.held);
+  const pending = (Boolean(item.request) && !addingLanguages) || sent;
   const submit = () => {
     setBusy(true);
     setProblem("");
@@ -129,6 +142,7 @@ export function DiscoverTitle({
           kind,
           integration,
           scopes: discoverScopes(picked, ""),
+          languages: chosenLanguages,
           automatic: downloader
             ? { downloader: downloader.id, decisionProfile: profile, language: "" }
             : null,
@@ -250,6 +264,28 @@ export function DiscoverTitle({
                     </View>
                   </View>
                 )}
+                {languageChoices.length > 0 && (
+                  <View style={{ gap: 4 }}>
+                    <Text style={styles.label}>Languages</Text>
+                    <View style={styles.row}>
+                      {languageChoices.map((choice) => (
+                        <Button
+                          key={choice.code}
+                          title={choice.name}
+                          selected={choice.held || chosenLanguages.includes(choice.code)}
+                          disabled={choice.held}
+                          action={() =>
+                            setLanguages(
+                              chosenLanguages.includes(choice.code)
+                                ? chosenLanguages.filter((code) => code !== choice.code)
+                                : [...chosenLanguages, choice.code],
+                            )
+                          }
+                        />
+                      ))}
+                    </View>
+                  </View>
+                )}
                 <View style={styles.row}>
                   <Button
                     primary
@@ -262,7 +298,10 @@ export function DiscoverTitle({
                           : "Request"
                     }
                     busy={busy}
-                    disabled={acquisition === null}
+                    disabled={
+                      acquisition === null ||
+                      (languageChoices.length > 0 && !chosenLanguages.length)
+                    }
                     action={submit}
                   />
                 </View>

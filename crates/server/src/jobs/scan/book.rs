@@ -35,6 +35,25 @@ struct CachedFile {
     fingerprint: String,
 }
 
+static TITLE_FOLDER: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^.+\s\((?:1[5-9]|20)\d{2}\)$").unwrap());
+
+fn title_folder(directory: &Path) -> bool {
+    directory
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| TITLE_FOLDER.is_match(name))
+}
+
+fn titles_in(directory: &Path, paths: Vec<PathBuf>, comics: bool) -> Vec<Vec<PathBuf>> {
+    if comics || !title_folder(directory) {
+        return group(paths);
+    }
+    let mut members = paths;
+    members.sort_by_key(|path| books::format(path).map_or(usize::MAX, books::rank));
+    vec![members]
+}
+
 fn group(paths: Vec<PathBuf>) -> Vec<Vec<PathBuf>> {
     let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for path in paths {
@@ -77,7 +96,11 @@ pub(super) async fn scan(
             .or_default()
             .push(path);
     }
-    let titles: Vec<Vec<PathBuf>> = directories.into_values().flat_map(group).collect();
+    let comics = matches!(scan.kind, "comic" | "manga");
+    let titles: Vec<Vec<PathBuf>> = directories
+        .into_iter()
+        .flat_map(|(directory, paths)| titles_in(&directory, paths, comics))
+        .collect();
     let discovered: usize = titles.iter().map(Vec::len).sum();
     tracing::info!(library_id=%id, discovered, "Library books discovered");
     let mut results = futures_util::stream::iter(titles)
@@ -238,11 +261,30 @@ impl LibraryScan<'_> {
         } else {
             self.kind
         };
-        let filename = books::inspect::filename_fields(root, &primary.path, kind);
+        let mut filename = books::inspect::filename_fields(root, &primary.path, kind);
+        let languages: Vec<Option<&str>> = files
+            .iter()
+            .map(|indexed| books::languages::of_file(&indexed.path, &indexed.fields))
+            .collect();
+        let multilingual = languages.iter().flatten().collect::<HashSet<_>>().len() > 1;
         let mut embedded = primary.fields.clone();
         for other in &files[1..] {
             for (key, value) in &other.fields {
                 embedded.entry(key.clone()).or_insert_with(|| value.clone());
+            }
+        }
+        if multilingual {
+            embedded.remove("title");
+            embedded.remove("language");
+            if let Some((name, _)) = primary
+                .path
+                .parent()
+                .filter(|parent| title_folder(parent))
+                .and_then(|parent| parent.file_name())
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.rsplit_once(" ("))
+            {
+                filename["fields"]["title"] = json!(name);
             }
         }
         let title = embedded
@@ -279,7 +321,9 @@ impl LibraryScan<'_> {
             ],
         )
         .await?;
-        for indexed in files {
+        for (indexed, language) in files.iter().zip(&languages) {
+            let mut probe = indexed.probe.clone();
+            probe["book"]["language"] = json!(language);
             sqlx::query("INSERT INTO media_files(id,item_id,path,size,file_revision,fingerprint,probe) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(path) DO UPDATE SET item_id=$2,size=$4,file_revision=$5,fingerprint=$6,probe=$7,available=true")
                 .bind(indexed.file_id)
                 .bind(item)
@@ -287,7 +331,7 @@ impl LibraryScan<'_> {
                 .bind(indexed.snapshot.size)
                 .bind(&indexed.snapshot.revision)
                 .bind(&indexed.fingerprint)
-                .bind(&indexed.probe)
+                .bind(&probe)
                 .execute(&mut *tx)
                 .await?;
         }
@@ -325,6 +369,45 @@ impl LibraryScan<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_folder_holds_one_book_in_every_language() {
+        let folder = Path::new("/books/J.R.R. Tolkien/The Hobbit (1937)");
+        assert_eq!(
+            titles_in(
+                folder,
+                vec![
+                    folder.join("Der Hobbit.pdf"),
+                    folder.join("The Hobbit [en].epub")
+                ],
+                false
+            ),
+            vec![vec![
+                folder.join("The Hobbit [en].epub"),
+                folder.join("Der Hobbit.pdf")
+            ]]
+        );
+        let shelf = Path::new("/books/J.R.R. Tolkien");
+        assert_eq!(
+            titles_in(
+                shelf,
+                vec![shelf.join("Der Hobbit.epub"), shelf.join("The Hobbit.epub")],
+                false
+            )
+            .len(),
+            2
+        );
+        let series = Path::new("/comics/Saga (2012)");
+        assert_eq!(
+            titles_in(
+                series,
+                vec![series.join("Saga 01.cbz"), series.join("Saga 02.cbz")],
+                true
+            )
+            .len(),
+            2
+        );
+    }
 
     #[test]
     fn formats_of_one_title_share_an_item_in_preference_order() {

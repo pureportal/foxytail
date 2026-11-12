@@ -38,6 +38,7 @@ pub(super) async fn verify(state: &AppState, identity: &auth::Identity, root: &s
         scope: RequestScope::Title,
         source: Some(patch),
         episodes: Vec::new(),
+        languages: Vec::new(),
     };
     let created = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(created.status, "monitoring");

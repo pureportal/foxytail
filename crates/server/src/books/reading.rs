@@ -222,15 +222,16 @@ pub async fn save_progress(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_progress"));
     }
     super::catalog::authorize(&state, &identity, id).await?;
-    let saved: Value = sqlx::query_scalar("INSERT INTO book_progress(profile_id,item_id,locator,fraction,finished) VALUES($1,$2,$3,$4,$5) ON CONFLICT(profile_id,item_id) DO UPDATE SET locator=excluded.locator,fraction=excluded.fraction,finished=excluded.finished,updated_at=clock_timestamp() RETURNING jsonb_build_object('locator',locator,'fraction',fraction,'finished',finished,'updated_at',updated_at)")
+    let saved: Option<Value> = sqlx::query_scalar("INSERT INTO book_progress(profile_id,item_id,locator,fraction,finished,file_id) SELECT $1,$2,$3,$4,$5,$6 WHERE $6::uuid IS NULL OR EXISTS(SELECT 1 FROM media_files f WHERE f.id=$6 AND f.item_id=$2) ON CONFLICT(profile_id,item_id) DO UPDATE SET locator=excluded.locator,fraction=excluded.fraction,finished=excluded.finished,file_id=coalesce(excluded.file_id,book_progress.file_id),updated_at=clock_timestamp() RETURNING jsonb_build_object('locator',locator,'fraction',fraction,'finished',finished,'updated_at',updated_at,'file_id',file_id)")
         .bind(identity.profile_id)
         .bind(id)
         .bind(&input.locator)
         .bind(input.fraction)
         .bind(input.finished)
-        .fetch_one(&state.db)
+        .bind(input.file_id)
+        .fetch_optional(&state.db)
         .await?;
-    crate::api::response(saved)
+    crate::api::response(saved.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?)
 }
 
 #[utoipa::path(delete, path = "/api/v1/books/{id}/progress", operation_id = "books_clear_progress", tag = "books", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]

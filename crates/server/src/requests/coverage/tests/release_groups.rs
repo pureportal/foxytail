@@ -73,6 +73,7 @@ pub(super) async fn verify(state: &AppState, identity: &auth::Identity, root: &F
             json!({"title":"Group catalog album"}),
         )),
         episodes: Vec::new(),
+        languages: Vec::new(),
     };
     let request = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(request.status, "monitoring");

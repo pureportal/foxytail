@@ -661,66 +661,6 @@
   border-radius: var(--radius);
   background: var(--accent-tint);
 }
-.discover-seasons {
-  flex-basis: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.discover-seasons legend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.discover-seasons > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.discover-request .discover-season {
-  position: relative;
-  display: block;
-  flex: none;
-  min-height: 0;
-}
-.discover-season input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.discover-season span {
-  display: block;
-  min-width: 2.5rem;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--pill);
-  background: var(--field);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-align: center;
-  transition:
-    background-color var(--duration-fast),
-    border-color var(--duration-fast),
-    color var(--duration-fast);
-}
-.discover-season input:hover + span {
-  border-color: color-mix(in oklab, var(--text) 26%, transparent);
-}
-.discover-season input:checked + span {
-  border-color: var(--accent-border);
-  background: var(--accent-tint);
-  color: color-mix(in oklab, var(--color-accent) 80%, var(--text));
-}
-.discover-season input:focus-visible + span {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
 .discover-request {
   display: flex;
   flex-wrap: wrap;

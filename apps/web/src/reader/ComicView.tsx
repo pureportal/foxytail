@@ -74,7 +74,15 @@ export function ComicView(props: EngineProps) {
   const latest = useRef(props);
   latest.current = props;
   const [page, setPage] = useState(() =>
-    Math.min(Math.max(0, Number(props.locator) || 0), Math.max(0, count - 1)),
+    Math.min(
+      Math.max(
+        0,
+        props.locator === null
+          ? Math.round(props.fraction * (count - 1))
+          : Number(props.locator) || 0,
+      ),
+      Math.max(0, count - 1),
+    ),
   );
   const [wide, setWide] = useState<Record<number, boolean>>({});
   const [landscape, setLandscape] = useState(false);

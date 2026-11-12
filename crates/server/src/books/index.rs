@@ -52,7 +52,7 @@ pub async fn sync(tx: &mut Transaction<'_, Postgres>, item: Uuid) -> anyhow::Res
         .as_str()
         .map(str::trim)
         .filter(|series| !series.is_empty());
-    sqlx::query("INSERT INTO book_entries(item_id,library_id,category,title,sort_title,authors,sort_author,series,volume,year,language,genres) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(item_id) DO UPDATE SET library_id=excluded.library_id,category=excluded.category,title=excluded.title,sort_title=excluded.sort_title,authors=excluded.authors,sort_author=excluded.sort_author,series=excluded.series,volume=excluded.volume,year=excluded.year,language=excluded.language,genres=excluded.genres")
+    sqlx::query("INSERT INTO book_entries(item_id,library_id,category,title,sort_title,authors,sort_author,series,volume,year,languages,genres) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,ARRAY(SELECT DISTINCT f.probe->'book'->>'language' FROM media_files f WHERE f.item_id=$1 AND f.available AND f.probe->'book'->>'language' IS NOT NULL ORDER BY 1),$11) ON CONFLICT(item_id) DO UPDATE SET library_id=excluded.library_id,category=excluded.category,title=excluded.title,sort_title=excluded.sort_title,authors=excluded.authors,sort_author=excluded.sort_author,series=excluded.series,volume=excluded.volume,year=excluded.year,languages=excluded.languages,genres=excluded.genres")
         .bind(item)
         .bind(library)
         .bind(super::category(&kind, &metadata))
@@ -63,7 +63,6 @@ pub async fn sync(tx: &mut Transaction<'_, Postgres>, item: Uuid) -> anyhow::Res
         .bind(series)
         .bind(metadata["volume"].as_f64().filter(|volume| volume.is_finite()))
         .bind(metadata["year"].as_i64().and_then(|year| i32::try_from(year).ok()))
-        .bind(metadata["language"].as_str())
         .bind(strings(&metadata["genres"]))
         .execute(&mut **tx)
         .await?;

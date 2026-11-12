@@ -8,6 +8,8 @@ import {
   isBookKind,
   isVideoKind,
   itemTitles,
+  languageName,
+  requestAssistantNote,
   requestStatus,
   requestQuotaMessage,
   type TitleTarget,
@@ -26,6 +28,7 @@ import { RequestMedia } from "./RequestMedia";
 import { RequestEpisodes } from "./RequestEpisodes";
 
 import { ManualRequestForm } from "./ManualRequestForm";
+import { usePullToRefresh } from "./usePullToRefresh";
 export function Requests({
   api,
   identity,
@@ -124,6 +127,7 @@ export function Requests({
   const selected = requests.find((request) => request.id === review);
   const media = requests.find((request) => request.id === available);
   const episodeRequest = requests.find((request) => request.id === episodes);
+  const pullRefresh = usePullToRefresh(run, refresh);
   if (episodeRequest)
     return (
       <RequestEpisodes
@@ -174,6 +178,7 @@ export function Requests({
   }
   return (
     <FlatList
+      refreshControl={pullRefresh}
       keyboardShouldPersistTaps="handled"
       removeClippedSubviews={!Platform.isTV}
       data={requests}
@@ -213,7 +218,15 @@ export function Requests({
               Absolute episode {item.scope.episode}
             </Text>
           )}
+          {(item.languages ?? []).length > 0 && (
+            <Text style={[styles.text, requestStyles.detail]}>
+              {item.languages!.map((code) => languageName(code) || code).join(", ")}
+            </Text>
+          )}
           <Text style={[styles.text, requestStyles.status]}>{requestStatus(item)}</Text>
+          {requestAssistantNote(item) && (
+            <Text style={[styles.text, requestStyles.detail]}>{requestAssistantNote(item)}</Text>
+          )}
           <View style={styles.row}>
             {item.scope.type === "season" && (
               <Button
@@ -240,7 +253,9 @@ export function Requests({
               />
             )}
             {(item.status === "available" ||
-              ["episodes_pending", "media_pending"].includes(item.reason ?? "")) &&
+              ["episodes_pending", "media_pending", "languages_pending"].includes(
+                item.reason ?? "",
+              )) &&
               (isVideoKind(item.kind) ? (
                 <Button title="View media" action={() => setAvailable(item.id)} />
               ) : (

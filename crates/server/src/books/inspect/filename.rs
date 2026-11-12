@@ -56,7 +56,7 @@ pub fn fields(root: &Path, path: &Path, kind: &str) -> Value {
     }
     name = YEAR.replace_all(&name, " ").into_owned();
     name = TAGS.replace_all(&name, " ").into_owned();
-    let name = tidy(&name);
+    let name = tidy(&crate::books::languages::without_tags(&name));
     let folders: Vec<String> = path
         .parent()
         .and_then(|parent| parent.strip_prefix(root).ok())
@@ -169,6 +169,13 @@ mod tests {
         assert_eq!(
             parse("Frank Herbert/Dune/Dune.azw3", "book"),
             json!({"title":"Dune","authors":["Frank Herbert"]})
+        );
+        assert_eq!(
+            parse(
+                "J.R.R. Tolkien/The Hobbit (1937)/The Hobbit [de].epub",
+                "book"
+            ),
+            json!({"title":"The Hobbit","authors":["J.R.R. Tolkien"],})
         );
     }
 

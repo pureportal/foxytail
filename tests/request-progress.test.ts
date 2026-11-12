@@ -6,6 +6,7 @@ import {
   formatBytes,
   packLabel,
   releaseFacts,
+  requestAssistantNote,
   requestProgress,
   scoreLabel,
 } from "../packages/features/src/request-progress.ts";
@@ -189,6 +190,29 @@ test("partly finished requests say what is still missing", () => {
   assert.equal(label({ total: 6, released: 4, available: 4 }), "Waiting for new episodes");
 });
 
+test("a book still missing a requested language names it", () => {
+  const activity = {
+    monitor_error: null,
+    target_library: "Books",
+    last_search: null,
+    last_search_at: "2026-01-01T10:00:00Z",
+    next_search_at: null,
+    policy: {},
+  } as never;
+  const label = (library_languages: string[]) =>
+    requestProgress(
+      request({
+        kind: "book",
+        status: "monitoring",
+        activity,
+        languages: ["de", "en"],
+        library_languages,
+      }),
+    ).label;
+  assert.equal(label([]), "No matching release yet");
+  assert.equal(label(["de"]), "Looking for English");
+});
+
 test("names every kind of pack", () => {
   const traits = (value: object) =>
     ({ season: null, last_season: null, complete_series: false, episodes: [], ...value }) as never;
@@ -234,4 +258,20 @@ test("describes releases in plain terms", () => {
   assert.equal(formatBytes(7_200_000_000), "7.2 GB");
   assert.equal(formatBytes(300_000_000), "300 MB");
   assert.equal(scoreLabel("language_dub_only"), "Dub only");
+});
+
+test("the latest AI note shows while a request is still being worked on", () => {
+  const assistant = {
+    task: "release_names" as const,
+    result: "names_found" as const,
+    summary: "Searching for Shingeki no Kyojin.",
+    created_at: "2026-11-12T00:00:00Z",
+  };
+  assert.equal(requestAssistantNote(request({ assistant })), "Searching for Shingeki no Kyojin.");
+  assert.equal(
+    requestAssistantNote(request({ status: "needs_attention", assistant })),
+    "Searching for Shingeki no Kyojin.",
+  );
+  assert.equal(requestAssistantNote(request({ status: "available", assistant })), null);
+  assert.equal(requestAssistantNote(request({})), null);
 });

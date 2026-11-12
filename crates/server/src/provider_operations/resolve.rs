@@ -124,8 +124,20 @@ pub(super) async fn resolve(
             } else {
                 ContentScope::General
             };
-            let source =
+            let languages = crate::requests::creation::languages(&input.kind, &input.languages)?;
+            let mut source =
                 provider_transport::fetch(state, integration, &input.reference, scope).await?;
+            if !languages.is_empty() && integration.kind == "openlibrary" {
+                source.fields["edition_titles"] = serde_json::json!(
+                    crate::books::editions::titles(
+                        state,
+                        integration,
+                        &input.reference.id,
+                        &languages
+                    )
+                    .await?
+                );
+            }
             let title = source.fields["title"]
                 .as_str()
                 .filter(|title| {
@@ -146,6 +158,7 @@ pub(super) async fn resolve(
                 scope: input.scope,
                 source: Some(source),
                 episodes,
+                languages,
             })))
         }
         "fetch" | "refresh" => {

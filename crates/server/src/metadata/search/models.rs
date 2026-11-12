@@ -56,4 +56,6 @@ pub struct ProviderRequestInput {
     pub scope: RequestScope,
     #[serde(default)]
     pub protected: bool,
+    #[serde(default)]
+    pub languages: Vec<String>,
 }

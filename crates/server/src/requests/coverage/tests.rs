@@ -120,6 +120,7 @@ async fn verify_movies(
             json!({"title":"Catalog movie"}),
         )),
         episodes: Vec::new(),
+        languages: Vec::new(),
     };
     let created = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(created.status, "available");

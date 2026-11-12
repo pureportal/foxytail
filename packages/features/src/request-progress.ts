@@ -1,5 +1,6 @@
 import type { MediaRequest } from "@foxytail/contracts";
 import { isBookKind } from "./books.ts";
+import { languageName } from "./playback-tracks.ts";
 import { releaseReasons } from "./release-policy.ts";
 
 export const requestStages = ["Search", "Download", "Import", "Ready"] as const;
@@ -61,6 +62,10 @@ function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: st
 }
 
 function waitingLabel(request: MediaRequest) {
+  const held = request.library_languages ?? [];
+  const wanted = (request.languages ?? []).filter((language) => !held.includes(language));
+  if (held.length && wanted.length)
+    return `Looking for ${wanted.map((language) => languageName(language) || language).join(", ")}`;
   const summary = request.episode_summary;
   if (!summary || summary.available === 0) return "No matching release yet";
   const missing = summary.released - summary.available;
@@ -297,4 +302,9 @@ export function formatBytes(bytes: number | null | undefined) {
   return gigabytes >= 1
     ? `${gigabytes.toFixed(gigabytes >= 10 ? 0 : 1)} GB`
     : `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+export function requestAssistantNote(request: MediaRequest) {
+  const note = request.assistant;
+  return note && ["monitoring", "needs_attention"].includes(request.status) ? note.summary : null;
 }

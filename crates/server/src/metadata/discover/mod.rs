@@ -102,10 +102,12 @@ impl DiscoverQuery {
     }
 }
 
-#[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DiscoverRequest {
     pub id: Uuid,
     pub status: String,
+    #[serde(default)]
+    pub languages: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
@@ -130,6 +132,8 @@ pub struct DiscoverItem {
     pub in_library: bool,
     #[serde(default)]
     pub request: Option<DiscoverRequest>,
+    #[serde(default)]
+    pub library_languages: Vec<String>,
 }
 
 impl DiscoverItem {
@@ -153,6 +157,7 @@ impl DiscoverItem {
             original_language: None,
             in_library: false,
             request: None,
+            library_languages: Vec::new(),
         }
     }
 }
@@ -189,6 +194,7 @@ pub struct DiscoverDetails {
     pub status: Option<String>,
     pub genres: Vec<String>,
     pub seasons: Vec<DiscoverSeason>,
+    pub languages: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -238,6 +244,12 @@ pub(crate) fn patch_details(fields: &Value) -> DiscoverDetails {
             .flatten()
             .filter_map(text)
             .take(8)
+            .collect(),
+        languages: fields["languages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(text)
             .collect(),
         ..DiscoverDetails::default()
     }

@@ -62,16 +62,18 @@ fn archive(path: &Path, entries: &[(&str, &[u8])]) {
     writer.finish().unwrap();
 }
 
-fn epub(path: &Path, cover: &[u8]) {
-    let package = r##"<?xml version="1.0"?>
+fn epub(path: &Path, cover: &[u8], title: &str, language: &str) {
+    let package = format!(
+        r##"<?xml version="1.0"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="id">urn:isbn:9780441172719</dc:identifier>
-    <dc:title>Dune</dc:title>
+    <dc:title>{title}</dc:title>
     <dc:creator>Frank Herbert</dc:creator>
     <dc:description>A desert planet.</dc:description>
-    <dc:language>en</dc:language>
+    <dc:language>{language}</dc:language>
     <dc:date>1965</dc:date>
+    <dc:publisher>Chilton Books</dc:publisher>
     <dc:subject>Science Fiction</dc:subject>
     <meta property="belongs-to-collection" id="series">Dune Chronicles</meta>
     <meta refines="#series" property="group-position">1</meta>
@@ -81,7 +83,8 @@ fn epub(path: &Path, cover: &[u8]) {
     <item id="one" href="one.xhtml" media-type="application/xhtml+xml"/>
   </manifest>
   <spine><itemref idref="one"/></spine>
-</package>"##;
+</package>"##
+    );
     archive(
         path,
         &[
@@ -145,7 +148,8 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             tokio::fs::create_dir_all(folder).await.unwrap();
         }
         let cover = image(&state, &directory.path().join("cover.jpg"), "navy").await;
-        epub(&dune.join("Dune.epub"), &cover);
+        epub(&dune.join("Dune.epub"), &cover, "Dune", "en");
+        epub(&dune.join("Der Wüstenplanet [de].epub"), &cover, "Der Wüstenplanet", "de");
         tokio::fs::write(
             dune.join("Dune.pdf"),
             b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 412 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
@@ -221,6 +225,24 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             .collect();
         formats.sort();
         assert_eq!(formats, ["epub", "pdf"]);
+        assert_eq!(dune_book["languages"], json!(["de", "en"]));
+        let german = value(&origin, &owner, "/api/v1/books?language=de").await;
+        assert_eq!(german["items"].as_array().unwrap().len(), 1);
+        assert_eq!(german["items"][0]["title"], "Dune");
+        for (route, expected) in [
+            ("/api/v1/books?publisher=chilton%20books", "Dune"),
+            ("/api/v1/books?year=1972", "Roadside Picnic"),
+        ] {
+            let found = value(&origin, &owner, route).await;
+            assert_eq!(found["items"].as_array().unwrap().len(), 1, "{route}");
+            assert_eq!(found["items"][0]["title"], expected, "{route}");
+        }
+        assert_eq!(
+            request(&origin, &owner, Method::GET, "/api/v1/books?year=0", Value::Null)
+                .await
+                .status(),
+            400
+        );
         assert!(dune_book["artwork"]["fingerprint"].is_string());
         assert_eq!(find("Roadside Picnic")["authors"], json!(["Arkady Strugatsky"]));
         let first = listed["items"]
@@ -265,10 +287,12 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
         assert_eq!(detail["isbn"], "9780441172719");
         assert_eq!(detail["files"][0]["format"], "epub");
         assert_eq!(detail["files"][0]["reader"], "reflowable");
-        assert_eq!(detail["files"][1]["format"], "pdf");
-        assert_eq!(detail["files"][1]["pages"], 412);
+        assert_eq!(detail["files"][0]["language"], "de");
+        assert_eq!(detail["files"][1]["language"], "en");
+        assert_eq!(detail["files"][2]["format"], "pdf");
+        assert_eq!(detail["files"][2]["pages"], 412);
         assert_eq!(detail["right_to_left"], false);
-        let file = detail["files"][0]["id"].as_str().unwrap();
+        let file = detail["files"][1]["id"].as_str().unwrap();
         let text = value(&origin, &owner, &format!("/api/v1/books/{id}/files/{file}/text")).await;
         assert_eq!(text["sections"][0]["blocks"][0]["text"], "Arrakis.");
         let route = format!("/api/v1/books/{id}/files/{file}");
@@ -327,13 +351,26 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             &owner,
             Method::PUT,
             &format!("/api/v1/books/{id}/progress"),
-            json!({"locator":"epubcfi(/6/2!/4/2)","fraction":0.25,"finished":false}),
+            json!({"file_id":file,"locator":"epubcfi(/6/2!/4/2)","fraction":0.25,"finished":false}),
         )
         .await;
         assert_eq!(saved.status(), 200);
         let reading = value(&origin, &owner, "/api/v1/books?status=in_progress&sort=recent").await;
         assert_eq!(reading["items"].as_array().unwrap().len(), 1);
         assert_eq!(reading["items"][0]["progress"]["fraction"], 0.25);
+        assert_eq!(reading["items"][0]["progress"]["file_id"], file);
+        let finished = request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"locator":"","fraction":1.0,"finished":true}))
+            .await
+            .json::<Value>()
+            .await
+            .unwrap();
+        assert_eq!(finished["file_id"], file);
+        assert_eq!(
+            request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"file_id":comic["files"][0]["id"],"locator":"","fraction":0.5,"finished":false}))
+                .await
+                .status(),
+            404
+        );
         assert_eq!(
             request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"locator":"x","fraction":1.5,"finished":false}))
                 .await
@@ -377,7 +414,37 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
         tokio::fs::remove_file(dune.join("Dune.epub")).await.unwrap();
         jobs::scan_library(&state, library).await.unwrap();
         let remaining = value(&origin, &owner, "/api/v1/books?available=true").await;
-        assert_eq!(remaining["items"].as_array().unwrap().len(), 4);
+        assert_eq!(remaining["items"].as_array().unwrap().len(), 5);
+        let german = value(&origin, &owner, "/api/v1/books?language=de").await;
+        assert_eq!(german["items"][0]["title"], "Der Wüstenplanet");
+        assert_eq!(german["items"][0]["languages"], json!(["de"]));
+
+        let wanted = |languages: Value| {
+            request(
+                &origin,
+                &owner,
+                Method::POST,
+                "/api/v1/requests",
+                json!({"kind":"book","title":"Solaris","scope":{"type":"title"},"languages":languages}),
+            )
+        };
+        let first: Value = wanted(json!(["de"])).await.json().await.unwrap();
+        let second: Value = wanted(json!(["en", "de"])).await.json().await.unwrap();
+        assert_eq!(first["id"], second["id"]);
+        let requested = value(&origin, &owner, &format!("/api/v1/requests/{}", first["id"].as_str().unwrap())).await;
+        assert_eq!(requested["request"]["languages"], json!(["de", "en"]));
+        for (kind, languages) in [("movie", json!(["de"])), ("book", json!(["deu"]))] {
+            let refused = request(
+                &origin,
+                &owner,
+                Method::POST,
+                "/api/v1/requests",
+                json!({"kind":kind,"title":"Solaris","scope":{"type":"title"},"languages":languages}),
+            )
+            .await;
+            assert_eq!(refused.status(), 400);
+            assert_eq!(refused.json::<Value>().await.unwrap()["error"], "invalid_request_languages");
+        }
     })
     .catch_unwind()
     .await;

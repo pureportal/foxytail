@@ -1,6 +1,7 @@
 import type { RequestScope } from "@foxytail/contracts";
 import { ApiError, requests_create, type Api } from "@foxytail/sdk";
 import { message } from "./api-errors.ts";
+import { isBookKind } from "./books.ts";
 
 export type ManualRequestKind =
   | "movie"
@@ -23,6 +24,7 @@ interface Snapshot {
   episode: string;
   episodes: string;
   episodeNumbers: number[];
+  languages: string[];
   busy: boolean;
   error: string | null;
   scopeError: string | null;
@@ -39,6 +41,7 @@ const initial: Snapshot = {
   episode: "",
   episodes: "",
   episodeNumbers: [],
+  languages: [],
   busy: false,
   error: null,
   scopeError: null,
@@ -124,7 +127,11 @@ export class ManualRequestDraft {
   private publish(change: Partial<Snapshot>) {
     const state = { ...this.state, ...change };
     Object.assign(state, scope(state));
-    state.canSubmit = !!state.title.trim() && state.scope != null && !state.busy;
+    state.canSubmit =
+      !!state.title.trim() &&
+      state.scope != null &&
+      (!isBookKind(state.kind) || state.languages.length > 0) &&
+      !state.busy;
     this.state = state;
     for (const listener of this.listeners) listener();
   }
@@ -149,6 +156,9 @@ export class ManualRequestDraft {
   setEpisodes(episodes: string) {
     if (!this.state.busy) this.publish({ episodes, error: null });
   }
+  setLanguages(languages: string[]) {
+    if (!this.state.busy) this.publish({ languages, error: null });
+  }
   dismissError() {
     this.publish({ error: null });
   }
@@ -171,6 +181,7 @@ export class ManualRequestDraft {
       kind: this.state.kind,
       scope: this.state.scope,
       ...(this.state.scope.type === "season" ? { episode_numbers: this.state.episodeNumbers } : {}),
+      ...(isBookKind(this.state.kind) ? { languages: this.state.languages } : {}),
     };
     this.publish({ busy: true, error: null });
     try {

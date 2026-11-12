@@ -332,6 +332,7 @@ fn decode_page(
             original_language: text(&result["original_language"], 16),
             in_library: false,
             request: None,
+            library_languages: Vec::new(),
         });
     }
     Ok(DiscoverPage {
@@ -398,6 +399,7 @@ async fn annotate(
         item.request = requests.get(&item.id).map(|(id, status)| DiscoverRequest {
             id: *id,
             status: status.clone(),
+            languages: Vec::new(),
         });
     }
     Ok(())

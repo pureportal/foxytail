@@ -110,6 +110,7 @@ fn test_pasted(input: &DecisionTestInput) -> ApiResult<DecisionTestResult> {
         source: None,
         scope: &RequestScope::Title,
         episodes: &[],
+        languages: &[],
         now: Utc::now(),
     };
     let mut items = Vec::with_capacity(input.releases.len());
@@ -178,6 +179,7 @@ async fn test_saved(
                 source: source.as_ref(),
                 scope: &scope,
                 episodes: &episodes,
+                languages: &[],
                 now,
             },
         );
