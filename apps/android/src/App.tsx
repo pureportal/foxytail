@@ -26,6 +26,7 @@ import {
   parseDeviceCredential,
   type SavedServer,
   type ServerConnection,
+  serverCapabilities,
 } from "@foxytail/sdk";
 import type {
   Identity,
@@ -43,6 +44,8 @@ import type { NzbFile } from "./NzbUpload";
 import { Music } from "./Music";
 import { Television } from "./Television";
 import { Collections } from "./Collections";
+import { Franchises } from "./Franchises";
+import { AskAi } from "./AskAi";
 import { Movies } from "./Movies";
 import { Home } from "./Home";
 import { Books } from "./Books";
@@ -115,6 +118,19 @@ export function App() {
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("home");
+  const [assistant, setAssistant] = useState(false);
+  useEffect(() => {
+    setAssistant(false);
+    if (!api || !identity) return;
+    let active = true;
+    serverCapabilities(api).then(
+      (capabilities) => active && setAssistant(capabilities.assistant),
+      () => active && setAssistant(false),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, identity?.session_id, identity?.profile_id]);
   const [returnTab, setReturnTab] = useState<NativeTab | null>(null);
   const [offlineLibrary] = useState(
     () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
@@ -133,6 +149,7 @@ export function App() {
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
   const [bookTarget, setBookTarget] = useState<string | null>(null);
+  const [franchiseTarget, setFranchiseTarget] = useState<string | null>(null);
   const [queueRequest, setQueueRequest] = useState(0);
   const selectTab = useCallback((value: NativeTab) => {
     setReturnTab(null);
@@ -140,6 +157,7 @@ export function App() {
     setReleaseTarget(null);
     setMovieTarget(null);
     setBookTarget(null);
+    setFranchiseTarget(null);
     setTab(value);
   }, []);
   const leaveTab = useRef<(() => boolean) | null>(null);
@@ -945,6 +963,13 @@ export function App() {
       setTab("music");
     }
   }
+  function openFranchise(id: string, from: TitleTarget) {
+    setReturnTab(tab);
+    if (from.type === "movie") setMovieTarget(from.id);
+    if (from.type === "series") setSeriesTarget(from.id);
+    setFranchiseTarget(id);
+    setTab("franchises");
+  }
   async function openSaved({ target }: CollectionChoice) {
     if (!api) return;
     if (target.type !== "item") {
@@ -1052,7 +1077,13 @@ export function App() {
   const returnTo = returnTab
     ? {
         label: `Back to ${tabLabel(returnTab).toLowerCase()}`,
-        action: () => selectTab(returnTab),
+        action: () => {
+          const targets = { movie: movieTarget, series: seriesTarget, franchise: franchiseTarget };
+          selectTab(returnTab);
+          if (returnTab === "movies") setMovieTarget(targets.movie);
+          if (returnTab === "series") setSeriesTarget(targets.series);
+          if (returnTab === "franchises") setFranchiseTarget(targets.franchise);
+        },
       }
     : undefined;
   const offlineValue = {
@@ -1170,6 +1201,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
+                assistant={assistant}
                 select={selectTab}
               />
             )}
@@ -1232,6 +1264,7 @@ export function App() {
                   play={playMovie}
                   initialMovie={movieTarget}
                   returnTo={returnTo}
+                  openFranchise={openFranchise}
                 />
               )}
               {tab === "series" && (
@@ -1245,6 +1278,34 @@ export function App() {
                   playNext={playSeries}
                   initialSeries={seriesTarget}
                   returnTo={returnTo}
+                  openFranchise={openFranchise}
+                />
+              )}
+              {tab === "ask" && (
+                <AskAi
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  openTitle={openTitle}
+                  playMovie={(id) => playMovie(id, { resume: true })}
+                  playSeries={(id) => playSeries(id)}
+                  openRequests={() => selectTab("requests")}
+                />
+              )}
+              {tab === "franchises" && (
+                <Franchises
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  selected={franchiseTarget}
+                  select={setFranchiseTarget}
+                  returnTo={returnTab === "franchises" ? undefined : returnTo}
+                  openTitle={openTitle}
+                  playMovie={(id) => playMovie(id, { resume: true })}
+                  playSeries={(id) => playSeries(id)}
+                  openRequests={() => selectTab("requests")}
                 />
               )}
               {tab === "music" && (
@@ -1318,6 +1379,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
+                assistant={assistant}
                 select={selectTab}
               />
             )}

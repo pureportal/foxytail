@@ -7,6 +7,8 @@ const drawings = {
   music: require("./assets/icons/music.png"),
   book: require("./assets/icons/book.png"),
   collections: require("./assets/icons/collections.png"),
+  franchises: require("./assets/icons/franchises.png"),
+  plus: require("./assets/icons/plus.png"),
   offline: require("./assets/icons/offline.png"),
   requests: require("./assets/icons/requests.png"),
   download: require("./assets/icons/download.png"),

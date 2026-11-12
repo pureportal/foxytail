@@ -737,7 +737,7 @@ form label {
     transform: translateY(6px);
   }
 }
-:is(.media-grid, .grid.catalog-grid) > * {
+.media-grid > * {
   animation: grid-item-in 460ms var(--ease-out) backwards;
   animation-delay: calc(min(mod(sibling-index() - 1, 50), 14) * 24ms);
 }

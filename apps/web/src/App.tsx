@@ -16,6 +16,8 @@ import {
   deviceActivationUrl,
   savedServers,
   renameSavedServer,
+  movies_playback,
+  serverCapabilities,
   type SavedServer,
   type ServerConnection,
 } from "@foxytail/sdk";
@@ -36,6 +38,7 @@ import {
   defaultBookFilters,
   episodeLabel,
   message,
+  clearImageCache,
 } from "@foxytail/features";
 import { Player } from "./Player";
 import {
@@ -90,8 +93,17 @@ const Television = lazy(() =>
 const Collections = lazy(() =>
   import("./Collections").then(({ Collections }) => ({ default: Collections })),
 );
+const AskAi = lazy(() =>
+  import("./recommendations/AskAi").then(({ AskAi }) => ({ default: AskAi })),
+);
+const Franchises = lazy(() =>
+  import("./franchises/Franchises").then(({ Franchises }) => ({ default: Franchises })),
+);
 const Movies = lazy(() => import("./Movies").then(({ Movies }) => ({ default: Movies })));
 const Books = lazy(() => import("./Books").then(({ Books }) => ({ default: Books })));
+const YouTube = lazy(() =>
+  import("./youtube/YouTube").then(({ YouTube }) => ({ default: YouTube })),
+);
 const OfflineScreen = lazy(() =>
   import("./offline/OfflineScreen").then(({ OfflineScreen }) => ({ default: OfflineScreen })),
 );
@@ -115,6 +127,19 @@ export function App() {
   const scope = useRef(0);
   const videoAction = useRef(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  const [assistant, setAssistant] = useState(false);
+  useEffect(() => {
+    setAssistant(false);
+    if (!identity) return;
+    let active = true;
+    serverCapabilities(api).then(
+      (capabilities) => active && setAssistant(capabilities.assistant),
+      () => active && setAssistant(false),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, identity?.session_id, identity?.profile_id]);
   const activeSession = useRef<string | null>(null);
   activeSession.current = identity?.session_id ?? null;
   const [loading, setLoading] = useState(true);
@@ -318,7 +343,7 @@ export function App() {
   useEffect(() => {
     if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
-    if (identity?.child && (screen === "Discover" || screen === "Requests"))
+    if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
       show("Home", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
@@ -373,6 +398,25 @@ export function App() {
     const generation = scope.current;
     const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
     if (generation === scope.current) playItem(item);
+  }
+  function askAi(question: string) {
+    navigate({
+      screen: "Ask AI",
+      detail: null,
+      search: `?${new URLSearchParams({ q: question })}`,
+    });
+  }
+  function playMovieById(id: string) {
+    return playMovie(async () =>
+      movies_playback(
+        api,
+        { id },
+        {
+          capabilities: (await capabilities(document.createElement("video"))).supported,
+          resume: true,
+        },
+      ),
+    );
   }
   async function playMovie(resolve: () => Promise<MoviePlayback | null>) {
     const generation = scope.current;
@@ -514,6 +558,7 @@ export function App() {
     setEditing(null);
     setIdentity(null);
     clearBrowsing();
+    void clearImageCache();
     show("Home", null, true);
     setChallenge(null);
     setPin("");
@@ -789,6 +834,7 @@ export function App() {
             admin={Boolean(identity?.admin)}
             child={Boolean(identity?.child)}
             offline={Boolean(owner)}
+            assistant={assistant}
             navigate={(name) => leaveTo(name)}
             onSearch={() => setSearching(true)}
           >
@@ -836,6 +882,7 @@ export function App() {
               admin={identity.admin}
               onOpenChange={setSearching}
               onNavigate={leaveTo}
+              onAsk={assistant ? askAi : undefined}
               actions={[
                 ...(identity.adult
                   ? [
@@ -1080,6 +1127,22 @@ export function App() {
                         show={show}
                         onEdit={setEditing}
                         onError={playbackError}
+                        assistant={assistant}
+                        ask={askAi}
+                      />
+                    )}
+                    {screen === "Ask AI" && (
+                      <AskAi
+                        key={`${identity.profile_id}:${identity.unlocked}:${route.search}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        initialQuestion={new URLSearchParams(route.search).get("q") ?? ""}
+                        openTitle={openTitle}
+                        playMovie={playMovieById}
+                        playSeries={(id) => startVideo(id)}
+                        openRequests={() => show("Requests")}
+                        openSettings={() => show("Settings")}
                       />
                     )}
                     {screen === "Discover" && (
@@ -1134,7 +1197,24 @@ export function App() {
                         onBack={() =>
                           back({ screen: "Series", detail: null, search: route.search })
                         }
+                        openFranchise={(id) => show("Franchises", id)}
                         manage={(page) => show("Settings", page)}
+                      />
+                    )}
+                    {screen === "Franchises" && (
+                      <Franchises
+                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        selected={route.detail}
+                        onOpen={(id) => show("Franchises", id)}
+                        onBack={() => back({ screen: "Franchises", detail: null, search: "" })}
+                        openTitle={openTitle}
+                        playMovie={playMovieById}
+                        playSeries={(id) => startVideo(id)}
+                        openRequests={() => show("Requests")}
+                        openSettings={() => show("Settings")}
                       />
                     )}
                     {screen === "Movies" && (
@@ -1151,6 +1231,7 @@ export function App() {
                         onBack={() =>
                           back({ screen: "Movies", detail: null, search: route.search })
                         }
+                        openFranchise={(id) => show("Franchises", id)}
                         playbackOpen={Boolean(playing)}
                         manage={(page) => show("Settings", page)}
                       />
@@ -1197,6 +1278,20 @@ export function App() {
                             search: searchString({ kind: "books", category: category || null }),
                           })
                         }
+                      />
+                    )}
+                    {screen === "YouTube" && !identity.child && (
+                      <YouTube
+                        key={identity.profile_id}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        detail={route.detail}
+                        search={route.search}
+                        onRoute={(next, replace) =>
+                          navigate({ screen: "YouTube", ...next }, { replace })
+                        }
+                        openSettings={() => show("Settings", "youtube")}
                       />
                     )}
                     {screen === "Downloads" && identity.admin && (

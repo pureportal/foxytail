@@ -17,15 +17,16 @@ pub mod browse;
 pub mod continue_watching;
 pub mod deletion;
 pub(crate) mod destinations;
+pub mod disks;
 pub mod filters;
 pub mod folders;
 pub mod import;
 pub mod layout;
 pub mod libraries;
-pub mod migration;
 pub(crate) mod roots;
 pub mod schedule;
 pub mod sections;
+pub mod title_state;
 pub mod watch;
 
 pub const ACCESS: &str = "((NOT l.protected AND ($1 OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2))) OR (l.protected AND $3 AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2)))";

@@ -13,6 +13,7 @@ mod database;
 pub mod decisions;
 pub mod discovery;
 pub mod error;
+pub mod franchises;
 pub mod hardware;
 pub mod imports;
 pub mod integrations;
@@ -27,10 +28,12 @@ pub mod naming;
 pub mod pairing;
 pub mod playback;
 pub mod provider_operations;
+pub mod recommendations;
 pub mod requests;
 pub mod security;
 pub mod television;
 pub mod uploads;
+pub mod youtube;
 
 use axum::{
     Json, Router,
@@ -228,10 +231,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/devices/{id}",delete(pairing::revoke))
         .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
         .route("/api/v1/libraries/{id}",patch(catalog::libraries::update).delete(catalog::deletion::delete))
+        .route("/api/v1/storage/disks",get(catalog::disks::inspect))
         .route("/api/v1/libraries/standard",post(catalog::layout::create))
         .route("/api/v1/libraries/{id}/roots",post(catalog::layout::add_root))
-        .route("/api/v1/libraries/{id}/migration",get(catalog::migration::inspect).post(catalog::migration::start))
-        .route("/api/v1/libraries/{id}/migration/preview",post(catalog::migration::preview))
         .route("/api/v1/libraries/{id}/folders",post(catalog::libraries::add_folder))
         .route("/api/v1/libraries/{id}/folders/{folder_id}",delete(catalog::libraries::remove_folder))
         .route("/api/v1/discover",get(metadata::discover::browse))
@@ -256,6 +258,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/television/reviews",get(television::matching::reviews))
         .route("/api/v1/television/items/{id}/match",put(television::matching::assign))
         .route("/api/v1/television/series/{id}",get(television::catalog::detail))
+        .route("/api/v1/television/series/{id}/state",put(catalog::title_state::series))
         .route("/api/v1/television/series/{id}/episodes",get(television::catalog::episodes))
         .route("/api/v1/television/series/{id}/next",get(television::catalog::next))
         .route("/api/v1/television/episodes/{id}/watched",put(television::catalog::watched))
@@ -275,11 +278,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/books/{id}/files/{file}/text",get(books::text::text))
         .route("/api/v1/books/{id}/assistant",post(books::assistant::ask))
         .route("/api/v1/books/{id}/assistant/{request}",get(books::assistant::answer))
+        .route("/api/v1/franchises",get(franchises::api::list))
+        .route("/api/v1/franchises/{id}",get(franchises::api::detail))
         .route("/api/v1/movies",get(movies::catalog::list))
         .route("/api/v1/movies/facets",get(movies::catalog::facets))
         .route("/api/v1/movies/reviews",get(movies::matching::reviews))
         .route("/api/v1/movies/items/{id}/match",put(movies::matching::assign))
         .route("/api/v1/movies/{id}",get(movies::catalog::detail))
+        .route("/api/v1/movies/{id}/state",put(catalog::title_state::movie))
         .route("/api/v1/movies/{id}/metadata-links",get(metadata::ratings::links::inspect).put(metadata::ratings::links::update).delete(metadata::ratings::links::automatic))
         .route("/api/v1/movies/{id}/versions",get(movies::catalog::versions))
         .route("/api/v1/movies/{id}/edition",put(movies::catalog::select_edition))
@@ -292,6 +298,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/items/{id}",get(catalog::item).patch(catalog::edit_item))
         .route("/api/v1/artwork/{kind}/{id}",get(artwork::get))
         .route("/api/v1/artwork/{kind}/{id}/selection",get(artwork::selection::inspect).put(artwork::selection::select))
+        .route("/api/v1/artwork/{kind}/{id}/images",get(artwork::images::candidates))
+        .route("/api/v1/artwork/{kind}/{id}/refresh",post(artwork::refresh::refresh_one))
+        .route("/api/v1/server/artwork-refresh",get(artwork::refresh::inspect).put(artwork::refresh::update).post(artwork::refresh::refresh_all))
+        .route("/api/v1/artwork/{kind}/{id}/images/{variant}",put(artwork::images::choose).delete(artwork::images::remove))
+        .route("/api/v1/artwork/{kind}/{id}/images/{variant}/upload",put(artwork::images::upload).layer(axum::extract::DefaultBodyLimit::max(artwork::images::UPLOAD_LIMIT)))
         .route("/api/v1/items/{id}/tracks",get(playback::tracks::list))
         .route("/api/v1/items/{id}/metadata",get(metadata::inspect))
         .route("/api/v1/libraries/{id}/catalog",post(catalog::import::import))
@@ -299,6 +310,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/items/{id}/metadata/history/{history_id}/restore",post(metadata::restore))
         .route("/api/v1/items/{id}/favorite",put(catalog::favorite).delete(catalog::unfavorite))
         .route("/api/v1/items/{id}/watched",put(catalog::watched))
+        .route("/api/v1/recommendations",post(recommendations::api::ask))
+        .route("/api/v1/recommendations/{id}",get(recommendations::api::answer))
         .route("/api/v1/requests",get(requests::list).post(requests::create))
         .route("/api/v1/requests/quota",get(requests::policy::api::inspect_usage))
         .route("/api/v1/request-policy-profiles",get(requests::policy::profiles::list))
@@ -378,6 +391,24 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/uploads/{id}/episode",put(uploads::episode))
         .route("/api/v1/imports",get(imports::list).post(imports::create))
         .route("/api/v1/imports/{id}/retry",post(imports::retry))
+        .route("/api/v1/youtube/setup",get(youtube::setup::inspect).put(youtube::setup::update).delete(youtube::setup::remove))
+        .route("/api/v1/youtube/account",get(youtube::account::inspect).delete(youtube::account::sign_out))
+        .route("/api/v1/youtube/sign-in",post(youtube::account::start).delete(youtube::account::cancel))
+        .route("/api/v1/youtube/sign-in/poll",post(youtube::account::poll))
+        .route("/api/v1/youtube/home",get(youtube::browse::home))
+        .route("/api/v1/youtube/feed",get(youtube::browse::feed))
+        .route("/api/v1/youtube/subscriptions",get(youtube::browse::subscriptions))
+        .route("/api/v1/youtube/library",get(youtube::browse::library))
+        .route("/api/v1/youtube/history",get(youtube::browse::history))
+        .route("/api/v1/youtube/search",get(youtube::browse::search))
+        .route("/api/v1/youtube/playlists/{id}",get(youtube::browse::playlist))
+        .route("/api/v1/youtube/channels/{id}",get(youtube::channels::detail))
+        .route("/api/v1/youtube/channels/{id}/videos",get(youtube::channels::videos))
+        .route("/api/v1/youtube/channels/{id}/playlists",get(youtube::channels::playlists))
+        .route("/api/v1/youtube/channels/{id}/subscription",put(youtube::channels::subscribe))
+        .route("/api/v1/youtube/videos/{id}",get(youtube::watch::detail))
+        .route("/api/v1/youtube/videos/{id}/rating",put(youtube::watch::rate))
+        .route("/api/v1/youtube/videos/{id}/progress",put(youtube::watch::save_progress).delete(youtube::watch::dismiss_progress))
         .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))
         .fallback_service(assets)
         .layer(axum::extract::DefaultBodyLimit::max(1024*1024))
@@ -387,7 +418,7 @@ pub fn router(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::CACHE_CONTROL,HeaderValue::from_static("private, no-store")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
-        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
+        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob: https://www.youtube.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
         .merge(integrations::gateway::router())
         .with_state(state)
 }

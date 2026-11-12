@@ -1003,6 +1003,349 @@
         ]
       }
     },
+    "/api/v1/artwork/{kind}/{id}/images": {
+      "get": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_candidates",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkKind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "integration_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkCandidates"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artwork/{kind}/{id}/images/{variant}": {
+      "put": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_choose_image",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkKind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkVariant"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtworkImageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRef"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_remove_image",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkKind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkVariant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRef"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artwork/{kind}/{id}/images/{variant}/upload": {
+      "put": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_upload_image",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkKind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkVariant"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRef"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artwork/{kind}/{id}/refresh": {
+      "post": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_refresh_one",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkKind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/artwork/{kind}/{id}/selection": {
       "get": {
         "tags": [
@@ -3847,6 +4190,111 @@
         ]
       }
     },
+    "/api/v1/franchises": {
+      "get": {
+        "tags": [
+          "franchises"
+        ],
+        "operationId": "franchises_list",
+        "parameters": [
+          {
+            "name": "movie_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FranchiseSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/franchises/{id}": {
+      "get": {
+        "tags": [
+          "franchises"
+        ],
+        "operationId": "franchises_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/imports": {
       "get": {
         "tags": [
@@ -5957,174 +6405,6 @@
         ]
       }
     },
-    "/api/v1/libraries/{id}/migration": {
-      "get": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_migration_status",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/MigrationStatus"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_migration_start",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MigrationInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MigrationStatus"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/libraries/{id}/migration/preview": {
-      "post": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_migration_preview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MigrationInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MigrationPreview"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
     "/api/v1/libraries/{id}/roots": {
       "post": {
         "tags": [
@@ -7076,6 +7356,56 @@
               }
             }
           },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movies/{id}/state": {
+      "put": {
+        "tags": [
+          "movies"
+        ],
+        "operationId": "movies_state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleStateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "content": {
               "application/json": {
@@ -10371,6 +10701,100 @@
         ]
       }
     },
+    "/api/v1/recommendations": {
+      "post": {
+        "tags": [
+          "recommendations"
+        ],
+        "operationId": "recommendations_ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendation"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recommendations/{id}": {
+      "get": {
+        "tags": [
+          "recommendations"
+        ],
+        "operationId": "recommendations_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendation"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/request-policy-profiles": {
       "get": {
         "tags": [
@@ -11173,6 +11597,122 @@
         ]
       }
     },
+    "/api/v1/server/artwork-refresh": {
+      "get": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_refresh_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRefreshStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_refresh_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtworkRefreshPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRefreshStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "metadata"
+        ],
+        "operationId": "artwork_refresh_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkRefreshStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/server/capabilities": {
       "get": {
         "tags": [
@@ -11856,6 +12396,45 @@
           {
             "cookie": [],
             "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/storage/disks": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "storage_disks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageDisk"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -13355,6 +13934,56 @@
         ]
       }
     },
+    "/api/v1/television/series/{id}/state": {
+      "put": {
+        "tags": [
+          "television"
+        ],
+        "operationId": "television_state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleStateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/uploads": {
       "get": {
         "tags": [
@@ -13758,6 +14387,986 @@
         ]
       }
     },
+    "/api/v1/youtube/account": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_account",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_sign_out",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/channels/{id}": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_channel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Channel ID or @handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeChannelPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/channels/{id}/playlists": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_channel_playlists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubePlaylists"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/channels/{id}/subscription": {
+      "put": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_subscribe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YoutubeSubscriptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeSubscription"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/channels/{id}/videos": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_channel_videos",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/YoutubeUploadKind"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeVideoPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/feed": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_feed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YoutubeVideo"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/history": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_history",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YoutubeVideo"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/home": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_home",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeHome"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/library": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeLibrary"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/playlists/{id}": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_playlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubePlaylistPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/search": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeSearchResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/setup": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_setup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_configure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YoutubeSetupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_remove_setup",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/sign-in": {
+      "post": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_sign_in",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_cancel_sign_in",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/sign-in/poll": {
+      "post": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_sign_in_poll",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/subscriptions": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_subscriptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YoutubeChannel"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/videos/{id}": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_video",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeVideoDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/videos/{id}/progress": {
+      "put": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_save_progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YoutubeProgressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_dismiss_progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/youtube/videos/{id}/rating": {
+      "put": {
+        "tags": [
+          "youtube"
+        ],
+        "operationId": "youtube_rate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YoutubeRatingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -13928,20 +15537,6 @@
               }
             ]
           },
-          "folder_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "library_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "nzb": {
             "type": [
               "string",
@@ -14065,6 +15660,61 @@
           }
         }
       },
+      "ArtworkCandidate": {
+        "type": "object",
+        "required": [
+          "file",
+          "width",
+          "height",
+          "rating"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": "number",
+            "format": "double"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ArtworkCandidates": {
+        "type": "object",
+        "required": [
+          "posters",
+          "backdrops"
+        ],
+        "properties": {
+          "backdrops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtworkCandidate"
+            }
+          },
+          "posters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtworkCandidate"
+            }
+          }
+        }
+      },
       "ArtworkCredit": {
         "type": "object",
         "required": [
@@ -14088,6 +15738,27 @@
           }
         }
       },
+      "ArtworkImageInput": {
+        "type": "object",
+        "required": [
+          "integration_id",
+          "reference",
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "integration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/Reference"
+          }
+        },
+        "additionalProperties": false
+      },
       "ArtworkKind": {
         "type": "string",
         "enum": [
@@ -14103,6 +15774,7 @@
         "enum": [
           "local",
           "provider",
+          "custom",
           "none"
         ]
       },
@@ -14166,11 +15838,56 @@
           }
         }
       },
+      "ArtworkRefreshPolicy": {
+        "type": "object",
+        "required": [
+          "interval_days",
+          "revision"
+        ],
+        "properties": {
+          "interval_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ArtworkRefreshStatus": {
+        "type": "object",
+        "required": [
+          "policy",
+          "refreshing",
+          "due",
+          "kept"
+        ],
+        "properties": {
+          "due": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ArtworkRefreshPolicy"
+          },
+          "refreshing": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ArtworkSelection": {
         "type": "object",
         "required": [
           "mode",
-          "providers"
+          "providers",
+          "refreshes"
         ],
         "properties": {
           "artwork": {
@@ -14218,6 +15935,16 @@
                 "type": "null"
               }
             ]
+          },
+          "refreshed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "refreshes": {
+            "type": "boolean"
           },
           "scan": {
             "oneOf": [
@@ -14296,6 +16023,13 @@
               }
             }
           }
+        ]
+      },
+      "ArtworkVariant": {
+        "type": "string",
+        "enum": [
+          "poster",
+          "backdrop"
         ]
       },
       "Assistance": {
@@ -14678,6 +16412,7 @@
           "book_recap",
           "book_chapter",
           "book_question",
+          "recommendations",
           "connection_test"
         ]
       },
@@ -14992,7 +16727,8 @@
           "genres",
           "formats",
           "protected",
-          "available"
+          "available",
+          "favorite"
         ],
         "properties": {
           "artwork": {
@@ -15016,6 +16752,9 @@
           },
           "category": {
             "$ref": "#/components/schemas/BookCategory"
+          },
+          "favorite": {
+            "type": "boolean"
           },
           "formats": {
             "type": "array",
@@ -17647,6 +19386,207 @@
           }
         }
       },
+      "FranchiseDetail": {
+        "type": "object",
+        "required": [
+          "franchise",
+          "parts",
+          "orders",
+          "related"
+        ],
+        "properties": {
+          "franchise": {
+            "$ref": "#/components/schemas/FranchiseSummary"
+          },
+          "integration_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchOrder"
+            }
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchisePart"
+            }
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseLink"
+            }
+          }
+        }
+      },
+      "FranchiseKind": {
+        "type": "string",
+        "enum": [
+          "collection",
+          "universe"
+        ]
+      },
+      "FranchiseLink": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FranchiseKind"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FranchisePart": {
+        "type": "object",
+        "required": [
+          "key",
+          "entity",
+          "provider_id",
+          "title"
+        ],
+        "properties": {
+          "backdrop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entity": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "movie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Movie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TelevisionSeries"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "FranchiseSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "part_count",
+          "owned_count",
+          "watched_count",
+          "started"
+        ],
+        "properties": {
+          "backdrop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FranchiseKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owned_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "part_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started": {
+            "type": "boolean"
+          },
+          "watched_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "GrantInput": {
         "type": "object",
         "required": [
@@ -18616,10 +20556,13 @@
       "LibraryRootInput": {
         "type": "object",
         "required": [
-          "path"
+          "disk"
         ],
         "properties": {
-          "path": {
+          "disk": {
+            "type": "string"
+          },
+          "folder": {
             "type": "string"
           }
         },
@@ -19012,139 +20955,6 @@
           }
         }
       },
-      "MigrationInput": {
-        "type": "object",
-        "required": [
-          "sources"
-        ],
-        "properties": {
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "MigrationPreview": {
-        "type": "object",
-        "required": [
-          "total",
-          "moving",
-          "merging",
-          "skipped",
-          "steps"
-        ],
-        "properties": {
-          "merging": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "moving": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "skipped": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MigrationStep"
-            }
-          },
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          }
-        }
-      },
-      "MigrationStatus": {
-        "type": "object",
-        "required": [
-          "id",
-          "state",
-          "total",
-          "moved",
-          "skipped",
-          "updated_at"
-        ],
-        "properties": {
-          "error_code": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "moved": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "skipped": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "state": {
-            "type": "string"
-          },
-          "total": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "MigrationStep": {
-        "type": "object",
-        "required": [
-          "name",
-          "source",
-          "merge"
-        ],
-        "properties": {
-          "destination": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "merge": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          },
-          "section": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Section"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "skipped": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "source": {
-            "type": "string"
-          }
-        }
-      },
       "MoveState": {
         "type": "string",
         "enum": [
@@ -19168,6 +20978,7 @@
           "version_count",
           "available_count",
           "watched",
+          "favorite",
           "genres"
         ],
         "properties": {
@@ -19190,6 +21001,9 @@
             "format": "int64"
           },
           "external_ids": {},
+          "favorite": {
+            "type": "boolean"
+          },
           "genres": {
             "type": "array",
             "items": {
@@ -22600,6 +24414,193 @@
           }
         }
       },
+      "Recommendation": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RecommendationState"
+          }
+        }
+      },
+      "RecommendationAnswer": {
+        "type": "object",
+        "required": [
+          "intro",
+          "picks",
+          "sources"
+        ],
+        "properties": {
+          "integration_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedTitle"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            }
+          }
+        }
+      },
+      "RecommendationKind": {
+        "type": "string",
+        "enum": [
+          "any",
+          "movie",
+          "series"
+        ]
+      },
+      "RecommendationRequest": {
+        "type": "object",
+        "required": [
+          "question",
+          "language",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RecommendationKind"
+          },
+          "language": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendationTurn"
+            }
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecommendationState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "done",
+          "failed"
+        ]
+      },
+      "RecommendationTurn": {
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecommendedKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
+      "RecommendedTitle": {
+        "type": "object",
+        "required": [
+          "title",
+          "kind",
+          "reason"
+        ],
+        "properties": {
+          "discover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RecommendedKind"
+          },
+          "movie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Movie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "series": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TelevisionSeries"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "Reference": {
         "type": "object",
         "required": [
@@ -23103,20 +25104,6 @@
           },
           "downloader_id": {
             "type": "string",
-            "format": "uuid"
-          },
-          "folder_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "library_id": {
-            "type": [
-              "string",
-              "null"
-            ],
             "format": "uuid"
           }
         },
@@ -24271,7 +26258,7 @@
           "automatic": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/SelectRelease"
+                "$ref": "#/components/schemas/ReleaseTarget"
               },
               {
                 "type": "null"
@@ -24441,37 +26428,12 @@
           "series/anime",
           "series/adult",
           "series/hentai",
-          "books",
+          "books/books",
+          "books/children",
+          "books/comics",
+          "books/manga",
           "music"
         ]
-      },
-      "SelectRelease": {
-        "type": "object",
-        "required": [
-          "downloader_id",
-          "library_id"
-        ],
-        "properties": {
-          "category": {
-            "type": "string"
-          },
-          "downloader_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "folder_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "library_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "additionalProperties": false
       },
       "SelectionKind": {
         "type": "string",
@@ -24734,7 +26696,7 @@
           "roots": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/LibraryRootInput"
             }
           }
         },
@@ -24793,6 +26755,33 @@
           },
           "settings": {
             "$ref": "#/components/schemas/BalanceSettings"
+          }
+        }
+      },
+      "StorageDisk": {
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "total_bytes",
+          "free_bytes"
+        ],
+        "properties": {
+          "free_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -25259,6 +27248,7 @@
           "episode_count",
           "available_count",
           "watched_count",
+          "favorite",
           "genres"
         ],
         "properties": {
@@ -25281,6 +27271,9 @@
             "format": "int64"
           },
           "external_ids": {},
+          "favorite": {
+            "type": "boolean"
+          },
           "genres": {
             "type": "array",
             "items": {
@@ -25585,6 +27578,24 @@
             "minimum": 0
           }
         }
+      },
+      "TitleStateInput": {
+        "type": "object",
+        "properties": {
+          "favorite": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "watched": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "Track": {
         "type": "object",
@@ -26213,6 +28224,48 @@
           "complete"
         ]
       },
+      "WatchOrder": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "groups"
+        ],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchOrderGroup"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "WatchOrderGroup": {
+        "type": "object",
+        "required": [
+          "parts"
+        ],
+        "properties": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "WatchStatus": {
         "type": "string",
         "enum": [
@@ -26322,6 +28375,628 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "YoutubeAccount": {
+        "type": "object",
+        "required": [
+          "configured"
+        ],
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/YoutubeProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sign_in": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/YoutubeSignIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "YoutubeChannel": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "banner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "subscriber_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "video_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "YoutubeChannelPage": {
+        "type": "object",
+        "required": [
+          "channel",
+          "subscribed",
+          "videos"
+        ],
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/YoutubeChannel"
+          },
+          "subscribed": {
+            "type": "boolean"
+          },
+          "videos": {
+            "$ref": "#/components/schemas/YoutubeVideoPage"
+          }
+        }
+      },
+      "YoutubeChapter": {
+        "type": "object",
+        "required": [
+          "start_seconds",
+          "title"
+        ],
+        "properties": {
+          "start_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "YoutubeHome": {
+        "type": "object",
+        "required": [
+          "continue_watching",
+          "popular"
+        ],
+        "properties": {
+          "continue_watching": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "popular": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          }
+        }
+      },
+      "YoutubeLibrary": {
+        "type": "object",
+        "required": [
+          "history",
+          "liked",
+          "playlists"
+        ],
+        "properties": {
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "liked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "playlists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubePlaylist"
+            }
+          }
+        }
+      },
+      "YoutubeLive": {
+        "type": "string",
+        "enum": [
+          "none",
+          "live",
+          "upcoming"
+        ]
+      },
+      "YoutubePlaylist": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "YoutubePlaylistPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "playlist": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/YoutubePlaylist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "YoutubePlaylists": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubePlaylist"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "YoutubeProfile": {
+        "type": "object",
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "YoutubeProgressInput": {
+        "type": "object",
+        "required": [
+          "position_seconds"
+        ],
+        "properties": {
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YoutubeRating": {
+        "type": "string",
+        "enum": [
+          "like",
+          "dislike",
+          "none"
+        ]
+      },
+      "YoutubeRatingInput": {
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/YoutubeRating"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YoutubeSearchResults": {
+        "type": "object",
+        "required": [
+          "channels",
+          "playlists",
+          "videos"
+        ],
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeChannel"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "playlists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubePlaylist"
+            }
+          },
+          "videos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          }
+        }
+      },
+      "YoutubeSetup": {
+        "type": "object",
+        "required": [
+          "configured"
+        ],
+        "properties": {
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "YoutubeSetupInput": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "client_secret"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YoutubeSignIn": {
+        "type": "object",
+        "required": [
+          "code",
+          "url",
+          "expires_at",
+          "interval_seconds"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "YoutubeSubscription": {
+        "type": "object",
+        "required": [
+          "subscribed"
+        ],
+        "properties": {
+          "subscribed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "YoutubeSubscriptionInput": {
+        "type": "object",
+        "required": [
+          "subscribed"
+        ],
+        "properties": {
+          "subscribed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YoutubeUploadKind": {
+        "type": "string",
+        "enum": [
+          "videos",
+          "shorts",
+          "live"
+        ]
+      },
+      "YoutubeVideo": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "channel_id",
+          "channel_title",
+          "live",
+          "watched"
+        ],
+        "properties": {
+          "channel_avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "channel_title": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "live": {
+            "$ref": "#/components/schemas/YoutubeLive"
+          },
+          "progress_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "view_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "watched": {
+            "type": "boolean"
+          }
+        }
+      },
+      "YoutubeVideoDetail": {
+        "type": "object",
+        "required": [
+          "video",
+          "description",
+          "tags",
+          "chapters",
+          "embeddable",
+          "channel",
+          "subscribed",
+          "rating",
+          "more_from_channel"
+        ],
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/YoutubeChannel"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeChapter"
+            }
+          },
+          "comment_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "embeddable": {
+            "type": "boolean"
+          },
+          "like_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "more_from_channel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "rating": {
+            "$ref": "#/components/schemas/YoutubeRating"
+          },
+          "subscribed": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "video": {
+            "$ref": "#/components/schemas/YoutubeVideo"
+          }
+        }
+      },
+      "YoutubeVideoPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YoutubeVideo"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

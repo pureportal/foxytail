@@ -24,6 +24,7 @@ export function AppChrome({
   admin,
   child,
   offline,
+  assistant,
   onSearch,
   children,
 }: {
@@ -33,6 +34,7 @@ export function AppChrome({
   admin: boolean;
   child: boolean;
   offline: boolean;
+  assistant: boolean;
   onSearch: () => void;
   children: ReactNode;
 }) {
@@ -46,7 +48,8 @@ export function AppChrome({
     !(
       (name === "Downloads" && !admin) ||
       (name === "Offline" && !offline) ||
-      (child && (name === "Discover" || name === "Requests"))
+      (name === "Ask AI" && !assistant) ||
+      (child && (name === "Discover" || name === "Requests" || name === "YouTube"))
     );
   const groups = navigationGroups
     .map((group) => ({ ...group, destinations: group.destinations.filter(allowed) }))

@@ -287,6 +287,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/artwork/{kind}/{id}/images": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["artwork_candidates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/artwork/{kind}/{id}/images/{variant}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["artwork_choose_image"];
+    post?: never;
+    delete: operations["artwork_remove_image"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/artwork/{kind}/{id}/images/{variant}/upload": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["artwork_upload_image"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/artwork/{kind}/{id}/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["artwork_refresh_one"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/artwork/{kind}/{id}/selection": {
     parameters: {
       query?: never;
@@ -959,6 +1023,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/franchises": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["franchises_list"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/franchises/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["franchises_detail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/imports": {
     parameters: {
       query?: never;
@@ -1487,38 +1583,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/libraries/{id}/migration": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["catalog_migration_status"];
-    put?: never;
-    post: operations["catalog_migration_start"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/libraries/{id}/migration/preview": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["catalog_migration_preview"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/libraries/{id}/roots": {
     parameters: {
       query?: never;
@@ -1753,6 +1817,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["movies_playback"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/movies/{id}/state": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["movies_state"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2415,6 +2495,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/recommendations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["recommendations_ask"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recommendations/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["recommendations_answer"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/request-policy-profiles": {
     parameters: {
       query?: never;
@@ -2607,6 +2719,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/server/artwork-refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["artwork_refresh_status"];
+    put: operations["artwork_refresh_update"];
+    post: operations["artwork_refresh_all"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/server/capabilities": {
     parameters: {
       query?: never;
@@ -2777,6 +2905,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["storage_balance_stop"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/storage/disks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["storage_disks"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3119,6 +3263,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/television/series/{id}/state": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["television_state"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/uploads": {
     parameters: {
       query?: never;
@@ -3199,6 +3359,294 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/youtube/account": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_account"];
+    put?: never;
+    post?: never;
+    delete: operations["youtube_sign_out"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/channels/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_channel"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/channels/{id}/playlists": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_channel_playlists"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/channels/{id}/subscription": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["youtube_subscribe"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/channels/{id}/videos": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_channel_videos"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/feed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_feed"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_history"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/home": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_home"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/library": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_library"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/playlists/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_playlist"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_search"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_setup"];
+    put: operations["youtube_configure"];
+    post?: never;
+    delete: operations["youtube_remove_setup"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/sign-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["youtube_sign_in"];
+    delete: operations["youtube_cancel_sign_in"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/sign-in/poll": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["youtube_sign_in_poll"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/subscriptions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_subscriptions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/videos/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["youtube_video"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/videos/{id}/progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["youtube_save_progress"];
+    post?: never;
+    delete: operations["youtube_dismiss_progress"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/youtube/videos/{id}/rating": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["youtube_rate"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health/live": {
     parameters: {
       query?: never;
@@ -3264,8 +3712,6 @@ export interface components {
       action: string;
       category?: string | null;
       confirmation?: components["schemas"]["ImportConfirmation"] | null;
-      folder_id?: string | null;
-      library_id?: string | null;
       nzb?: string | null;
       nzo_id?: string | null;
       request_id?: string | null;
@@ -3293,14 +3739,30 @@ export interface components {
       height: number;
       width: number;
     };
+    ArtworkCandidate: {
+      file: string;
+      height: number;
+      language?: string | null;
+      rating: number;
+      width: number;
+    };
+    ArtworkCandidates: {
+      backdrops: components["schemas"]["ArtworkCandidate"][];
+      posters: components["schemas"]["ArtworkCandidate"][];
+    };
     ArtworkCredit: {
       attribution: string;
       provider: string;
       source_url: string;
       terms_url: string;
     };
+    ArtworkImageInput: {
+      file: string;
+      integration_id: string;
+      reference: components["schemas"]["Reference"];
+    };
     ArtworkKind: "item" | "movie" | "series" | "release" | "artist";
-    ArtworkMode: "local" | "provider" | "none";
+    ArtworkMode: "local" | "provider" | "custom" | "none";
     ArtworkProviderChoice: {
       entities: string[];
       integration_id: string;
@@ -3314,6 +3776,16 @@ export interface components {
       id: string;
       kind: components["schemas"]["ArtworkKind"];
     };
+    ArtworkRefreshPolicy: {
+      interval_days: number;
+      revision: number;
+    };
+    ArtworkRefreshStatus: {
+      due: number;
+      kept: number;
+      policy: components["schemas"]["ArtworkRefreshPolicy"];
+      refreshing: number;
+    };
     ArtworkSelection: {
       artwork?: components["schemas"]["ArtworkRef"] | null;
       integration_id?: string | null;
@@ -3321,6 +3793,8 @@ export interface components {
       pending?: components["schemas"]["ProviderOperation"] | null;
       providers: components["schemas"]["ArtworkProviderChoice"][];
       reference?: components["schemas"]["Reference"] | null;
+      refreshed_at?: string | null;
+      refreshes: boolean;
       scan?: components["schemas"]["Job"] | null;
     };
     ArtworkSelectionChanged: {
@@ -3338,6 +3812,7 @@ export interface components {
           mode: "provider";
           reference: components["schemas"]["Reference"];
         };
+    ArtworkVariant: "poster" | "backdrop";
     Assistance: {
       answer?: components["schemas"]["AssistanceAnswer"] | null;
       error?: string | null;
@@ -3411,6 +3886,7 @@ export interface components {
       | "book_recap"
       | "book_chapter"
       | "book_question"
+      | "recommendations"
       | "connection_test";
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
     AutopilotSetting: {
@@ -3475,6 +3951,7 @@ export interface components {
       authors: string[];
       available: boolean;
       category: components["schemas"]["BookCategory"];
+      favorite: boolean;
       formats: string[];
       genres: string[];
       id: string;
@@ -4025,6 +4502,44 @@ export interface components {
       title: string;
       usable: boolean;
     };
+    FranchiseDetail: {
+      franchise: components["schemas"]["FranchiseSummary"];
+      integration_id?: string | null;
+      orders: components["schemas"]["WatchOrder"][];
+      overview?: string | null;
+      parts: components["schemas"]["FranchisePart"][];
+      related: components["schemas"]["FranchiseLink"][];
+    };
+    FranchiseKind: "collection" | "universe";
+    FranchiseLink: {
+      id: string;
+      kind: components["schemas"]["FranchiseKind"];
+      name: string;
+    };
+    FranchisePart: {
+      backdrop?: string | null;
+      entity: string;
+      key: string;
+      movie?: components["schemas"]["Movie"] | null;
+      overview?: string | null;
+      poster?: string | null;
+      provider_id: string;
+      release_date?: string | null;
+      request?: components["schemas"]["DiscoverRequest"] | null;
+      series?: components["schemas"]["TelevisionSeries"] | null;
+      title: string;
+    };
+    FranchiseSummary: {
+      backdrop?: string | null;
+      id: string;
+      kind: components["schemas"]["FranchiseKind"];
+      name: string;
+      owned_count: number;
+      part_count: number;
+      poster?: string | null;
+      started: boolean;
+      watched_count: number;
+    };
     GrantInput: {
       account_id: string;
       allow: boolean;
@@ -4230,7 +4745,8 @@ export interface components {
       protected?: boolean;
     };
     LibraryRootInput: {
-      path: string;
+      disk: string;
+      folder?: string;
     };
     LibraryUpdate: {
       balanced?: boolean | null;
@@ -4316,39 +4832,13 @@ export interface components {
       key: string;
       label: string;
     };
-    MigrationInput: {
-      sources: string[];
-    };
-    MigrationPreview: {
-      merging: number;
-      moving: number;
-      skipped: number;
-      steps: components["schemas"]["MigrationStep"][];
-      total: number;
-    };
-    MigrationStatus: {
-      error_code?: string | null;
-      id: string;
-      moved: number;
-      skipped: number;
-      state: string;
-      total: number;
-      updated_at: string;
-    };
-    MigrationStep: {
-      destination?: string | null;
-      merge: boolean;
-      name: string;
-      section?: components["schemas"]["Section"] | null;
-      skipped?: string | null;
-      source: string;
-    };
     MoveState: "copying" | "publishing" | "cleanup" | "done" | "failed" | "cancelled";
     Movie: {
       artwork?: components["schemas"]["ArtworkRef"] | null;
       available_count: number;
       edition_count: number;
       external_ids: unknown;
+      favorite: boolean;
       genres: string[];
       id: string;
       library_id: string;
@@ -5061,6 +5551,40 @@ export interface components {
       count: number;
       reason: string;
     };
+    Recommendation: {
+      answer?: components["schemas"]["RecommendationAnswer"] | null;
+      error?: string | null;
+      id: string;
+      state: components["schemas"]["RecommendationState"];
+    };
+    RecommendationAnswer: {
+      integration_id?: string | null;
+      intro: string;
+      picks: components["schemas"]["RecommendedTitle"][];
+      sources: components["schemas"]["WebSource"][];
+    };
+    RecommendationKind: "any" | "movie" | "series";
+    RecommendationRequest: {
+      kind: components["schemas"]["RecommendationKind"];
+      language: string;
+      previous?: components["schemas"]["RecommendationTurn"][];
+      question: string;
+    };
+    RecommendationState: "running" | "done" | "failed";
+    RecommendationTurn: {
+      question: string;
+      titles?: string[];
+    };
+    RecommendedKind: "movie" | "series";
+    RecommendedTitle: {
+      discover?: components["schemas"]["DiscoverItem"] | null;
+      kind: components["schemas"]["RecommendedKind"];
+      movie?: components["schemas"]["Movie"] | null;
+      reason: string;
+      series?: components["schemas"]["TelevisionSeries"] | null;
+      title: string;
+      year?: number | null;
+    };
     Reference: {
       entity: string;
       id: string;
@@ -5178,8 +5702,6 @@ export interface components {
     ReleaseTarget: {
       category?: string;
       downloader_id: string;
-      folder_id?: string | null;
-      library_id?: string | null;
     };
     ReleaseTraits: {
       audio: components["schemas"]["ReleaseAudio"];
@@ -5431,7 +5953,7 @@ export interface components {
       year?: number | null;
     };
     SearchMonitor: {
-      automatic?: components["schemas"]["SelectRelease"] | null;
+      automatic?: components["schemas"]["ReleaseTarget"] | null;
       decision_profile_id?: string | null;
       enabled: boolean;
       generation: string;
@@ -5471,14 +5993,11 @@ export interface components {
       | "series/anime"
       | "series/adult"
       | "series/hentai"
-      | "books"
+      | "books/books"
+      | "books/children"
+      | "books/comics"
+      | "books/manga"
       | "music";
-    SelectRelease: {
-      category?: string;
-      downloader_id: string;
-      folder_id?: string | null;
-      library_id: string;
-    };
     SelectionKind: "word" | "phrase" | "sentence" | "name" | "reference";
     SeriesSort:
       | "title"
@@ -5544,7 +6063,7 @@ export interface components {
     Source: "file" | "provider" | "tags" | "nfo" | "user";
     StandardLibraryInput: {
       name: string;
-      roots: string[];
+      roots: components["schemas"]["LibraryRootInput"][];
     };
     Start: {
       device_name: string;
@@ -5556,6 +6075,12 @@ export interface components {
       next_run_at?: string | null;
       run?: components["schemas"]["BalanceRun"] | null;
       settings: components["schemas"]["BalanceSettings"];
+    };
+    StorageDisk: {
+      free_bytes: number;
+      name: string;
+      path: string;
+      total_bytes: number;
     };
     SubmissionKey: {
       key: string;
@@ -5649,6 +6174,7 @@ export interface components {
       available_count: number;
       episode_count: number;
       external_ids: unknown;
+      favorite: boolean;
       genres: string[];
       id: string;
       kind: string;
@@ -5703,6 +6229,10 @@ export interface components {
       source: string;
       value: number;
       votes?: number | null;
+    };
+    TitleStateInput: {
+      favorite?: boolean | null;
+      watched?: boolean | null;
     };
     Track: {
       channels?: number | null;
@@ -5832,6 +6362,15 @@ export interface components {
       queue: components["schemas"]["VideoQueue"];
     };
     VideoQueueStatus: "idle" | "ready" | "playing" | "blocked" | "complete";
+    WatchOrder: {
+      groups: components["schemas"]["WatchOrderGroup"][];
+      key: string;
+      label: string;
+    };
+    WatchOrderGroup: {
+      label?: string | null;
+      parts: string[];
+    };
     WatchStatus: "unwatched" | "in_progress" | "watched";
     Watched: {
       watched: boolean;
@@ -5857,6 +6396,130 @@ export interface components {
       size: number;
       url: string;
       version: string;
+    };
+    YoutubeAccount: {
+      configured: boolean;
+      profile?: components["schemas"]["YoutubeProfile"] | null;
+      sign_in?: components["schemas"]["YoutubeSignIn"] | null;
+    };
+    YoutubeChannel: {
+      avatar?: string | null;
+      banner?: string | null;
+      description?: string | null;
+      handle?: string | null;
+      id: string;
+      subscriber_count?: number | null;
+      title: string;
+      video_count?: number | null;
+    };
+    YoutubeChannelPage: {
+      channel: components["schemas"]["YoutubeChannel"];
+      subscribed: boolean;
+      videos: components["schemas"]["YoutubeVideoPage"];
+    };
+    YoutubeChapter: {
+      start_seconds: number;
+      title: string;
+    };
+    YoutubeHome: {
+      continue_watching: components["schemas"]["YoutubeVideo"][];
+      popular: components["schemas"]["YoutubeVideo"][];
+    };
+    YoutubeLibrary: {
+      history: components["schemas"]["YoutubeVideo"][];
+      liked: components["schemas"]["YoutubeVideo"][];
+      playlists: components["schemas"]["YoutubePlaylist"][];
+    };
+    YoutubeLive: "none" | "live" | "upcoming";
+    YoutubePlaylist: {
+      channel_id?: string | null;
+      channel_title?: string | null;
+      description?: string | null;
+      id: string;
+      item_count?: number | null;
+      thumbnail?: string | null;
+      title: string;
+    };
+    YoutubePlaylistPage: {
+      items: components["schemas"]["YoutubeVideo"][];
+      next?: string | null;
+      playlist?: components["schemas"]["YoutubePlaylist"] | null;
+    };
+    YoutubePlaylists: {
+      items: components["schemas"]["YoutubePlaylist"][];
+      next?: string | null;
+    };
+    YoutubeProfile: {
+      avatar?: string | null;
+      channel_id?: string | null;
+      name?: string | null;
+    };
+    YoutubeProgressInput: {
+      duration_seconds?: number | null;
+      position_seconds: number;
+    };
+    YoutubeRating: "like" | "dislike" | "none";
+    YoutubeRatingInput: {
+      rating: components["schemas"]["YoutubeRating"];
+    };
+    YoutubeSearchResults: {
+      channels: components["schemas"]["YoutubeChannel"][];
+      next?: string | null;
+      playlists: components["schemas"]["YoutubePlaylist"][];
+      videos: components["schemas"]["YoutubeVideo"][];
+    };
+    YoutubeSetup: {
+      client_id?: string | null;
+      configured: boolean;
+    };
+    YoutubeSetupInput: {
+      client_id: string;
+      client_secret: string;
+    };
+    YoutubeSignIn: {
+      code: string;
+      expires_at: string;
+      interval_seconds: number;
+      url: string;
+    };
+    YoutubeSubscription: {
+      subscribed: boolean;
+    };
+    YoutubeSubscriptionInput: {
+      subscribed: boolean;
+    };
+    YoutubeUploadKind: "videos" | "shorts" | "live";
+    YoutubeVideo: {
+      channel_avatar?: string | null;
+      channel_id: string;
+      channel_title: string;
+      duration_seconds?: number | null;
+      id: string;
+      live: components["schemas"]["YoutubeLive"];
+      progress_seconds?: number | null;
+      published_at?: string | null;
+      scheduled_at?: string | null;
+      thumbnail?: string | null;
+      title: string;
+      view_count?: number | null;
+      watched: boolean;
+    };
+    YoutubeVideoDetail: {
+      channel: components["schemas"]["YoutubeChannel"];
+      chapters: components["schemas"]["YoutubeChapter"][];
+      comment_count?: number | null;
+      description: string;
+      embeddable: boolean;
+      like_count?: number | null;
+      more_from_channel: components["schemas"]["YoutubeVideo"][];
+      rating: components["schemas"]["YoutubeRating"];
+      subscribed: boolean;
+      tags: string[];
+      video: components["schemas"]["YoutubeVideo"];
+    };
+    YoutubeVideoPage: {
+      items: components["schemas"]["YoutubeVideo"][];
+      next?: string | null;
     };
   };
   responses: never;
@@ -6475,6 +7138,169 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Artwork"] | null;
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_candidates: {
+    parameters: {
+      query: {
+        integration_id: string;
+        entity: string;
+        provider_id: string;
+      };
+      header?: never;
+      path: {
+        kind: components["schemas"]["ArtworkKind"];
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkCandidates"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_choose_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: components["schemas"]["ArtworkKind"];
+        id: string;
+        variant: components["schemas"]["ArtworkVariant"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ArtworkImageInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRef"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_remove_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: components["schemas"]["ArtworkKind"];
+        id: string;
+        variant: components["schemas"]["ArtworkVariant"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRef"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_upload_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: components["schemas"]["ArtworkKind"];
+        id: string;
+        variant: components["schemas"]["ArtworkVariant"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": number[];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRef"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_refresh_one: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: components["schemas"]["ArtworkKind"];
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {
@@ -8123,6 +8949,65 @@ export interface operations {
       };
     };
   };
+  franchises_list: {
+    parameters: {
+      query?: {
+        movie_id?: string;
+        series_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FranchiseSummary"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  franchises_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FranchiseDetail"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   imports_list: {
     parameters: {
       query?: never;
@@ -9413,101 +10298,6 @@ export interface operations {
       };
     };
   };
-  catalog_migration_status: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MigrationStatus"] | null;
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  catalog_migration_start: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["MigrationInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MigrationStatus"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  catalog_migration_preview: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["MigrationInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MigrationPreview"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
   catalog_add_library_root: {
     parameters: {
       query?: never;
@@ -10044,6 +10834,37 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["MoviePlayback"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movies_state: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TitleStateInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {
@@ -11945,6 +12766,66 @@ export interface operations {
       };
     };
   };
+  recommendations_ask: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecommendationRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Recommendation"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  recommendations_answer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Recommendation"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   requests_policy_profiles: {
     parameters: {
       query?: {
@@ -12394,6 +13275,91 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RequestSearch"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_refresh_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRefreshStatus"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_refresh_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ArtworkRefreshPolicy"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRefreshStatus"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  artwork_refresh_all: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArtworkRefreshStatus"];
         };
       };
       default: {
@@ -12909,6 +13875,33 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  storage_disks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StorageDisk"][];
+        };
       };
       default: {
         headers: {
@@ -13731,6 +14724,37 @@ export interface operations {
       };
     };
   };
+  television_state: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TitleStateInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   uploads_list: {
     parameters: {
       query?: never;
@@ -13953,6 +14977,661 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["WatchlistInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_account: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeAccount"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_sign_out: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_channel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeChannelPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_channel_playlists: {
+    parameters: {
+      query?: {
+        page?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubePlaylists"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_subscribe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["YoutubeSubscriptionInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeSubscription"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_channel_videos: {
+    parameters: {
+      query?: {
+        kind?: components["schemas"]["YoutubeUploadKind"];
+        page?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeVideoPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_feed: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeVideo"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_history: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeVideo"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_home: {
+    parameters: {
+      query?: {
+        region?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeHome"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_library: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeLibrary"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_playlist: {
+    parameters: {
+      query?: {
+        page?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubePlaylistPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_search: {
+    parameters: {
+      query: {
+        q: string;
+        page?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeSearchResults"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeSetup"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_configure: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["YoutubeSetupInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeSetup"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_remove_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_sign_in: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeAccount"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_cancel_sign_in: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_sign_in_poll: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeAccount"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_subscriptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeChannel"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_video: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YoutubeVideoDetail"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_save_progress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["YoutubeProgressInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_dismiss_progress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  youtube_rate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["YoutubeRatingInput"];
       };
     };
     responses: {

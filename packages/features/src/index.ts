@@ -30,6 +30,7 @@ export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes }
 export { TelevisionLibrary, seriesOverview } from "./television-library.ts";
 export * from "./assistant.ts";
 export * from "./books.ts";
+export * from "./title-state.ts";
 export * from "./uploads.ts";
 export * from "./discover.ts";
 export * from "./title-filters.ts";
@@ -163,3 +164,10 @@ export {
   type HomeShelf,
   type RequestSummary,
 } from "./home.ts";
+export * from "./franchises.ts";
+export * from "./artwork-images.ts";
+export * from "./metadata-fields.ts";
+export * from "./youtube.ts";
+export * from "./recommendations.ts";
+export * from "./image-cache.ts";
+export * from "./artwork-refresh.ts";

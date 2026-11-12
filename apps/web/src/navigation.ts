@@ -13,13 +13,16 @@ export const navigationGroups: ReadonlyArray<{
     destinations: [
       ["Movies", "movies"],
       ["Series", "series"],
+      ["Franchises", "franchises"],
       ["Music", "music"],
       ["Books", "book"],
+      ["YouTube", "youtube"],
     ],
   },
   {
     label: "Explore",
     destinations: [
+      ["Ask AI", "sparkles"],
       ["Discover", "discover"],
       ["Requests", "requests"],
       ["Downloads", "download"],

@@ -23,8 +23,10 @@ const destinations = [
   ["home", "Home", "home", "home"],
   ["movies", "Movies", "movies", "media"],
   ["series", "Series", "series", "media"],
+  ["franchises", "Franchises", "franchises", "media"],
   ["music", "Music", "music", "media"],
   ["books", "Books", "book", "media"],
+  ["ask", "Ask AI", "sparkles", "explore"],
   ["discover", "Discover", "discover", "explore"],
   ["requests", "Requests", "requests", "explore"],
   ["downloads", "Downloads", "download", "explore"],
@@ -260,12 +262,14 @@ export function Navigation({
   tab,
   admin,
   child,
+  assistant,
   select,
 }: {
   layout: NavigationLayout;
   tab: NativeTab;
   admin: boolean;
   child: boolean;
+  assistant: boolean;
   select: (tab: NativeTab) => void;
 }) {
   const styles = useNavigationStyles();
@@ -274,6 +278,7 @@ export function Navigation({
   const visible = destinations.filter(
     ([value]) =>
       (value !== "downloads" || admin) &&
+      (value !== "ask" || assistant) &&
       ((value !== "requests" && value !== "discover") || !child),
   );
   if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;
