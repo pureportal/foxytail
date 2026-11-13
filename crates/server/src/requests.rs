@@ -101,7 +101,7 @@ pub async fn list(
     crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
             .bind(identity.profile_id)
-            .bind(identity.age_limit)
+            .bind(identity.admin)
             .bind(identity.unlocked)
             .bind(identity.session_id)
             .fetch_all(&state.db)
@@ -122,7 +122,7 @@ pub async fn detail(
     let request: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(identity.profile_id)
-        .bind(identity.age_limit)
+        .bind(identity.admin)
         .bind(identity.unlocked)
         .bind(identity.session_id)
         .fetch_one(&state.db)

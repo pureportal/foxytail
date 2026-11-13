@@ -101,7 +101,7 @@ pub async fn list(
     );
     crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql.as_str()))
-            .bind(identity.age_limit)
+            .bind(identity.admin)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(identity.session_id)
