@@ -23,7 +23,7 @@
 - 🎬 **One library for everything** — movies with editions and extras, series and anime with proper episode numbering, and music with albums, playlists and lyrics.
 - ▶️ **Plays on every device** — in the browser, on Windows, on Android phones and tablets, and on Android TV. Files play directly whenever possible and are only converted when a device needs it.
 - 🔎 **Discover and request** — browse what's new and popular, request a movie or a season, and follow it until it's ready to watch.
-- ⬇️ **Automatic downloads** — connect SABnzbd and Foxytail finds, downloads, renames and files new releases into the right library for you.
+- ⬇️ **Automatic downloads** — the built-in Usenet downloader (with optional NordVPN or WireGuard VPN) finds, downloads, renames and files new releases into the right library for you.
 - 💾 **As many disks as you like** — a library can span several folders and drives. Foxytail can keep your drives evenly filled and moves titles between them at night.
 - 👨‍👩‍👧 **Profiles for the whole family** — every person gets their own watch progress, favorites and access rights. Private libraries stay hidden behind a PIN.
 - 🔒 **Private by design** — everything runs at home. Nothing is sent to a third party except the metadata lookups and AI connections you enable.
@@ -103,10 +103,10 @@ Foxytail automatically uses the address you open it with. If your proxy rewrites
       MEDIA_PUBLIC_BASE_URL: https://media.example.com
 ```
 
-## ⬇️ Downloads with SABnzbd
+## ⬇️ Downloads
 
-1. Mount SABnzbd's completed-downloads folder into Foxytail by changing the `downloads` line in `docker-compose.yml`, for example `- /srv/sabnzbd/complete:/data/downloads`.
-2. In Foxytail, open **Settings → SABnzbd**, enter its address and API key and choose a default category. Foxytail finds the completed folder by itself; if it can't, it asks for SABnzbd's completed folder and the same folder on this server (`/data/downloads`).
+1. Open **Settings → Downloader** and enter your Usenet news server login.
+2. Optionally pick a VPN for downloads: **NordVPN** (paste an access token) or **WireGuard** (paste the provider's `.conf` file). Nothing else to install or configure.
 3. Add your indexers under **Settings → Indexers**.
 4. Request something — Foxytail takes it from there.
 
