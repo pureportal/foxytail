@@ -27,6 +27,41 @@
 .command-dialog:focus {
   outline: none;
 }
+.command-dialog [cmdk-root] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.command-scopes {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+  padding: 0.6rem 1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--hairline);
+  scrollbar-width: none;
+}
+.command-scopes button {
+  flex: none;
+  min-height: 2rem;
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.8125rem;
+}
+.command-scopes button:hover:enabled {
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+}
+.command-scopes button[aria-pressed="true"],
+.command-scopes button[aria-pressed="true"]:hover:enabled {
+  border-color: var(--accent-border);
+  color: var(--text);
+  background: var(--accent-tint);
+}
 .command-input {
   display: flex;
   align-items: center;
@@ -54,6 +89,8 @@
   box-shadow: none;
 }
 .command-list {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.5rem;

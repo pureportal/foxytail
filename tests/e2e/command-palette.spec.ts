@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { designFixture } from "./support/design-fixture";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -75,4 +76,82 @@ test("command palette opens from the keyboard and the header and navigates to pa
   await expect(input).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
+});
+
+test("command palette finds franchises, filters by category and scrolls long results", async ({
+  page,
+}) => {
+  const unhandled = await designFixture(page);
+  const movie = (index: number) => ({
+    id: `star-${index}`,
+    library_id: "films",
+    title: `Star Wars Episode ${index}`,
+    year: 1976 + index,
+    external_ids: {},
+    protected: false,
+    edition_count: 1,
+    version_count: 1,
+    available_count: 1,
+    watched: false,
+    favorite: false,
+    genres: [],
+    artwork: null,
+  });
+  const empty = { json: { items: [], next_cursor: null } };
+  await page.route("**/api/v1/movies?**", (route) =>
+    route.fulfill({
+      json: {
+        items: Array.from(
+          { length: Number(new URL(route.request().url()).searchParams.get("limit")) },
+          (_, index) => movie(index + 1),
+        ),
+        next_cursor: null,
+      },
+    }),
+  );
+  await page.route("**/api/v1/television/series?**", (route) => route.fulfill(empty));
+  await page.route("**/api/v1/books?**", (route) => route.fulfill(empty));
+  await page.route("**/api/v1/music/releases?**", (route) => route.fulfill(empty));
+  const franchiseQueries: string[] = [];
+  await page.route("**/api/v1/franchises?**", (route) => {
+    franchiseQueries.push(new URL(route.request().url()).searchParams.get("query") ?? "");
+    return route.fulfill({
+      json: [
+        {
+          id: "tmdb:10",
+          kind: "collection",
+          name: "Star Wars Collection",
+          poster: null,
+          backdrop: null,
+          part_count: 9,
+          owned_count: 6,
+          watched_count: 2,
+          started: true,
+        },
+      ],
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search titles and pages", exact: true }).click();
+  const palette = page.getByRole("dialog", { name: "Search" });
+  await palette.getByRole("combobox").fill("star wars");
+  await expect(palette.getByRole("option", { name: /Star Wars Collection/ })).toBeVisible();
+  await palette
+    .getByRole("group", { name: "Search in" })
+    .getByRole("button", { name: "Movies" })
+    .click();
+  await expect(palette.getByRole("combobox")).toHaveAttribute("placeholder", "Search movies");
+  await expect(palette.getByRole("option")).toHaveCount(20);
+  const last = palette.getByRole("option", { name: /Star Wars Episode 20/ });
+  await palette.locator(".command-list").hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(last).toBeInViewport();
+  await palette
+    .getByRole("group", { name: "Search in" })
+    .getByRole("button", { name: "Franchises" })
+    .click();
+  await palette.getByRole("option", { name: /Star Wars Collection/ }).click();
+  await expect(page).toHaveURL(/\/franchises\/tmdb%3A10$/);
+  expect(franchiseQueries).toContain("star wars");
+  expect(unhandled.filter((request) => !request.includes("/franchises/"))).toEqual([]);
 });
