@@ -18,6 +18,8 @@ React Native TV 0.87.1-1 and its virtualized list package use the [MIT license](
 
 Android and Android TV bundle the Inter 4.1 typeface, Copyright (c) 2016 The Inter Project Authors, under the [SIL Open Font License 1.1](licenses/inter-OFL.txt). The bundled weights are subset to Latin, Greek and Cyrillic. The license is bundled in Android APK assets.
 
+The web and Windows clients bundle Inter through `@fontsource-variable/inter` 5.3.0 under the same SIL Open Font License 1.1.
+
 ## Windows activation links
 
 The Windows client uses `tauri-plugin-opener` 2.7.2 under [MIT](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_MIT.txt) or [Apache-2.0](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_APACHE-2.0.txt), and its `open` 5.4.4 dependency under [MIT](../apps/windows/src-tauri/licenses/open-5.4.4-LICENSE.md.txt). These exact upstream notices are included in Windows installer resources. The application's activation command validates its HTTPS route and public device code before calling the [Rust opener API](https://v2.tauri.app/plugin/opener/).
@@ -38,9 +40,32 @@ The server uses SQLx 0.9.0 with a [vendored PostgreSQL driver patch](../vendor/s
 
 `scripts/build-test-ffmpeg.sh` builds checksum-pinned FFmpeg 9.0.2 with GPL-enabled libx264 for synthetic video fixtures, plus OpenH264 and zimg for software-encoding tests. It installs FFmpeg's GPL notices with those test tools. The production server image uses its separate LGPL configuration; its build does not include libx264.
 
-## Server FFmpeg codecs
+## Server FFmpeg
 
-The server image links FFmpeg against Debian's OpenH264 (BSD-2-Clause) for software H.264 encoding and zimg (WTFPL) for HDR tone mapping. Their Debian copyright files are installed under `/usr/share/doc/libopenh264-7/` and `/usr/share/doc/libzimg2/`. Qualifying a test tool does not establish the licensing or hardware qualification of a release artifact.
+The server image contains FFmpeg 9.0.2 under the [GNU LGPL 2.1 or later](https://ffmpeg.org/legal.html). It is built from the checksum-pinned upstream source `https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz` with the configure options in [`deploy/Dockerfile.server`](../deploy/Dockerfile.server), without `--enable-gpl` or `--enable-nonfree`. FFmpeg's license texts are installed under `/usr/share/licenses/ffmpeg/`.
+
+FFmpeg links against Debian's OpenH264 (BSD-2-Clause) for software H.264 encoding, zimg (WTFPL) for HDR tone mapping, dav1d (BSD-2-Clause) for AV1 decoding, and libva and libvpl (MIT) for hardware acceleration. Their Debian copyright files are installed under `/usr/share/doc/`. Debian builds OpenH264 from source, so Cisco's H.264 patent license, which covers only Cisco's own binaries, does not apply to it. Qualifying a test tool does not establish the licensing or hardware qualification of a release artifact.
+
+## Download tools
+
+The server image runs these as separate executables:
+
+- [7-Zip](https://github.com/ip7z/7zip) 26.05 extracts downloaded archives. It is licensed under the GNU LGPL 2.1 or later with BSD-3-Clause parts, plus the unRAR license restriction: its RAR code may not be used to recreate the RAR compression algorithm.
+- [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) 1.5.0 verifies and repairs downloads under the GNU GPL 2.0 or later.
+
+Their license texts and the exact source archives are installed under `/usr/share/licenses/download-tools/`.
+
+## Other Rust dependencies
+
+The server, worker and Windows client use crates with the following licenses, in addition to the many crates licensed under MIT and/or Apache-2.0:
+
+- BSD-3-Clause: `boringtun` 0.7.1 (WireGuard VPN), `curve25519-dalek` 4.1.3, `x25519-dalek` 2.0.1, `subtle` 2.6.1, `redis` 0.32.7 and `sha1_smol` 1.0.1.
+- Unicode-3.0: the ICU4X crates (`icu_*`, `zerovec`, `yoke`, `tinystr` and related) used for URL and text normalization.
+- ISC: `ring` 0.17.14 (also Apache-2.0), `rustls-webpki` 0.103.15, `untrusted` 0.9.0 and `inotify` 0.11.5.
+- CDLA-Permissive-2.0: `webpki-roots` 1.0.9, which contains Mozilla's root certificate data.
+- MPL-2.0, Windows client only: `cssparser` 0.37.0, `cssparser-macros` 0.7.1, `selectors` 0.38.0, `dtoa-short` 0.3.5 and `option-ext` 0.2.0. They are used unmodified, and their source is available from crates.io.
+
+`Cargo.lock` and `apps/windows/src-tauri/Cargo.lock` pin the exact versions. Each crate's license text is published with its source on crates.io.
 
 ## TMDB
 
