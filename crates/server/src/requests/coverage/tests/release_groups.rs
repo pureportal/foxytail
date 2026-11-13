@@ -176,11 +176,8 @@ async fn verify_receipts(state: &AppState, request: Uuid, root: &FilePath) {
         .unwrap();
     jobs::scan_library(state, library).await.unwrap();
     let acquisition = Uuid::new_v4();
-    let integration = Uuid::new_v4();
-    sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'sabnzbd','Receipt authority','https://localhost:9',$2)")
-        .bind(integration).bind(crate::security::encrypt(&crate::security::token(), &state.config.master_key).unwrap()).execute(&state.db).await.unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,status,library_id,details) VALUES($1,$2,$3,$1::text,'imported',$4,$5)")
-        .bind(acquisition).bind(request).bind(integration).bind(library)
+    sqlx::query("INSERT INTO acquisitions(id,request_id,fingerprint,status,library_id,details) VALUES($1,$2,$1::text,'imported',$3,$4)")
+        .bind(acquisition).bind(request).bind(library)
         .bind(json!({"import_selection":[{"file_index":0},{"file_index":1}],"import_confirmation":{"identity_confirmed":true}})).execute(&state.db).await.unwrap();
     for file in [&first, &second] {
         let (path, fingerprint): (String, String) = sqlx::query_as("SELECT f.path,f.fingerprint FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1 AND f.path LIKE $2")
@@ -239,11 +236,6 @@ async fn verify_receipts(state: &AppState, request: Uuid, root: &FilePath) {
         .unwrap();
     sqlx::query("DELETE FROM acquisitions WHERE id=$1")
         .bind(acquisition)
-        .execute(&state.db)
-        .await
-        .unwrap();
-    sqlx::query("DELETE FROM integrations WHERE id=$1")
-        .bind(integration)
         .execute(&state.db)
         .await
         .unwrap();

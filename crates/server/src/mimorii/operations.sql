@@ -1,13 +1,13 @@
 WITH downloads AS (
     SELECT
-        count(*) FILTER (WHERE a.status IN ('submitting','submitted','queued','submission_unknown','retry_unknown')) AS downloads_queued,
+        count(*) FILTER (WHERE a.status IN ('submitting','submitted','queued','retry_unknown')) AS downloads_queued,
         count(*) FILTER (WHERE a.status='downloading') AS downloads_active,
         count(*) FILTER (WHERE a.status='paused') AS downloads_paused,
         count(*) FILTER (WHERE a.status='post_processing') AS downloads_processing,
         count(*) FILTER (WHERE a.status='needs_attention' AND a.details->>'status'='Failed') AS downloads_failed,
         count(*) FILTER (WHERE a.status='needs_attention') AS downloads_attention,
         count(*) FILTER (WHERE a.status='missing') AS downloads_missing,
-        count(*) FILTER (WHERE a.status IN ('submitting','submitted','queued','downloading','post_processing','submission_unknown','retry_unknown') AND a.last_seen_at<now()-interval '5 minutes') AS downloads_stale,
+        count(*) FILTER (WHERE a.status IN ('submitting','submitted','queued','downloading','post_processing','retry_unknown') AND a.last_seen_at<now()-interval '5 minutes') AS downloads_stale,
         count(*) FILTER (WHERE a.status IN ('validating','importing')) AS imports_pending,
         count(*) FILTER (WHERE a.status='needs_attention' AND a.details->>'status'='Completed') AS imports_attention
     FROM acquisitions a JOIN requests r ON r.id=a.request_id

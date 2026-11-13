@@ -45,7 +45,6 @@ impl Harness {
         let directory = tempfile::tempdir().unwrap();
         config.data_root = directory.path().into();
         config.library_roots = vec![directory.path().into()];
-        config.download_roots = vec![directory.path().into()];
         config.local_http = true;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -226,7 +225,7 @@ async fn indexer(
 }
 
 async fn downloader() -> axum::Json<Value> {
-    axum::Json(json!({"status": true, "nzo_ids": ["SABnzbd_nzo_fixture"]}))
+    axum::Json(json!({"status": true, "download_ids": ["SABnzbd_nzo_fixture"]}))
 }
 
 async fn search_now(harness: &Harness, request: Uuid) {
@@ -468,7 +467,7 @@ async fn identity_review(
         .execute(&harness.state.db)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory,release_id) VALUES($1,$2,$3,$4,$5,$5,'validating',$6,$7)")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory,release_id) VALUES($1,$2,$3,$4,$5,$5,'validating',$6,$7)")
         .bind(acquisition)
         .bind(request)
         .bind(integration)
@@ -482,7 +481,7 @@ async fn identity_review(
     harness
         .post(
             &format!("/api/v1/integrations/{integration}/action"),
-            json!({"action":"import","nzo_id":acquisition}),
+            json!({"action":"import","download_id":acquisition}),
         )
         .await;
     harness

@@ -2,7 +2,6 @@ use crate::{
     AppState,
     auth::Identity,
     error::{ApiError, ApiResult},
-    integrations::Integration,
     jobs, requests,
 };
 use axum::http::StatusCode;
@@ -11,15 +10,15 @@ use uuid::Uuid;
 
 pub(crate) async fn schedule(
     state: &AppState,
-    integration: &Integration,
     identity: &Identity,
-    nzo: &str,
+    download: Uuid,
 ) -> ApiResult<Uuid> {
+    let download = download.to_string();
     let mut tx = state.db.begin().await?;
-    let (request,status):(Uuid,String)=sqlx::query_as("SELECT r.id,r.status FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id=$2 AND (NOT r.protected OR ($3 AND r.profile_id=$4)) FOR UPDATE OF r")
-        .bind(integration.id).bind(nzo).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&mut *tx).await?;
-    let (id,library,kind,protected,acquisition_status,mut details):(Uuid,Uuid,String,bool,String,Value)=sqlx::query_as("SELECT a.id,a.library_id,r.kind,r.protected,a.status,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id=$2 FOR UPDATE OF a")
-        .bind(integration.id).bind(nzo).fetch_one(&mut *tx).await?;
+    let (request,status):(Uuid,String)=sqlx::query_as("SELECT r.id,r.status FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id=$1 AND (NOT r.protected OR ($2 AND r.profile_id=$3)) FOR UPDATE OF r")
+        .bind(&download).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&mut *tx).await?;
+    let (id,library,kind,protected,acquisition_status,mut details):(Uuid,Uuid,String,bool,String,Value)=sqlx::query_as("SELECT a.id,a.library_id,r.kind,r.protected,a.status,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id=$1 FOR UPDATE OF a")
+        .bind(&download).fetch_one(&mut *tx).await?;
     super::authorize_target(&mut tx, identity, library, &kind, protected).await?;
     if status != "needs_attention" || acquisition_status != "needs_attention" {
         return Err(ApiError(StatusCode::CONFLICT, "import_not_ready"));

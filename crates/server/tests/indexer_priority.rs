@@ -94,7 +94,7 @@ async fn second(
 
 async fn downloader(State(provider): State<Provider>) -> axum::response::Response {
     *provider.posts.lock().unwrap() += 1;
-    Json(json!({"status":true,"nzo_ids":[Uuid::new_v4()]})).into_response()
+    Json(json!({"status":true,"download_ids":[Uuid::new_v4()]})).into_response()
 }
 
 async fn run_kind(state: &media_server::AppState, kind: &str) {
@@ -137,7 +137,6 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
     config.schema = format!("indexer_priority_{}", Uuid::new_v4().simple());
     config.data_root = directory.path().into();
     config.library_roots = vec![directory.path().into()];
-    config.download_roots = vec![directory.path().into()];
     config.local_http = true;
     let schema = config.schema.clone();
     let state = media_server::connect(config, true).await.unwrap();

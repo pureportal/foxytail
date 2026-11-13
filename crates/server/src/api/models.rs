@@ -197,6 +197,7 @@ pub struct MediaRequest {
     pub year: Option<u16>,
     #[serde(default)]
     pub episode_summary: Option<EpisodeSummary>,
+    pub retry_at: Option<DateTime<Utc>>,
     pub automatic_acquisition: bool,
     pub submission_pending: bool,
     pub submission_operation_id: Option<Uuid>,
@@ -294,20 +295,10 @@ pub struct Integration {
     pub kind: String,
     pub base_url: String,
     pub enabled: bool,
-    pub can_import: bool,
-    #[serde(default)]
-    pub download_path: Option<DownloadFolders>,
-    #[serde(default)]
-    pub category: Option<String>,
     #[serde(default)]
     pub contact: Option<String>,
     #[serde(default)]
     pub cache_ttl_seconds: Option<u32>,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct DownloadFolders {
-    pub remote_root: String,
-    pub local_root: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Account {

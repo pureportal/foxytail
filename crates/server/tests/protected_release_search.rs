@@ -71,7 +71,6 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
     let directory = tempfile::tempdir().unwrap();
     config.data_root = directory.path().into();
     config.library_roots = vec![directory.path().into()];
-    config.download_roots = vec![directory.path().into()];
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());

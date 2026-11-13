@@ -26,21 +26,12 @@ fn search_roots(state: &AppState) -> Vec<PathBuf> {
     }
 }
 
-async fn reserved(state: &AppState) -> sqlx::Result<Vec<PathBuf>> {
-    let downloads: Vec<String> = sqlx::query_scalar("SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL")
-        .fetch_all(&state.db)
-        .await?;
-    Ok(state
-        .config
-        .download_roots
-        .iter()
-        .cloned()
-        .chain(downloads.into_iter().map(PathBuf::from))
-        .chain([
-            state.config.artwork_directory(),
-            state.config.data_root.join("cache"),
-        ])
-        .collect())
+fn reserved(state: &AppState) -> [PathBuf; 3] {
+    [
+        state.config.downloads_directory(),
+        state.config.artwork_directory(),
+        state.config.data_root.join("cache"),
+    ]
 }
 
 async fn children(path: &Path) -> Vec<PathBuf> {
@@ -90,7 +81,7 @@ async fn mounts_below(root: &Path, reserved: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 pub(crate) async fn list(state: &AppState) -> ApiResult<Vec<StorageDisk>> {
-    let reserved = reserved(state).await?;
+    let reserved = reserved(state);
     let mut paths = Vec::new();
     for root in search_roots(state) {
         let Ok(root) = crate::jobs::safe_path(&root, &root).await else {

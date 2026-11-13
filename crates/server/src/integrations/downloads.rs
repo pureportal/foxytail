@@ -1,11 +1,11 @@
-use super::{Integration, download_controls, get, slots::valid_download_id};
+use super::download_controls;
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::State,
     http::{HeaderMap, StatusCode},
 };
 use serde::{Deserialize, Serialize};
@@ -15,12 +15,16 @@ use uuid::Uuid;
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
 pub struct Download {
     acquisition_id: Uuid,
-    nzo_id: String,
+    download_id: String,
     request_id: Uuid,
     title: String,
     status: String,
     stale: bool,
     percentage: Option<f64>,
+    size: Option<u64>,
+    downloaded: Option<u64>,
+    speed: Option<f64>,
+    error: Option<String>,
     import_state: Option<String>,
 }
 
@@ -31,25 +35,15 @@ pub struct Downloads {
     submissions: Vec<super::submissions::review::SubmissionStatus>,
 }
 
-async fn sab_integration(state: &AppState, id: Uuid) -> ApiResult<Integration> {
-    let integration = get(state, id).await?;
-    if !crate::integrations::is_downloader(&integration.kind) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
-    }
-    Ok(integration)
-}
-
-#[utoipa::path(get, path = "/api/v1/integrations/{id}/queue", operation_id = "integrations_queue", tag = "integrations", params(("id" = Uuid, Path)), responses((status = 200, body = Downloads), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(get, path = "/api/v1/downloads", operation_id = "downloads_list", tag = "downloads", responses((status = 200, body = Downloads), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn queue(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Downloads>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let integration = sab_integration(&state, id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('acquisition_id',a.id,'nzo_id',a.nzo_id,'request_id',r.id,'title',r.title,'status',CASE a.status WHEN 'paused' THEN 'Paused' WHEN 'queued' THEN 'Queued' WHEN 'submitted' THEN 'Queued' WHEN 'downloading' THEN 'Downloading' WHEN 'post_processing' THEN coalesce(a.details->>'status','Running') WHEN 'cancelled' THEN 'Deleted' WHEN 'needs_attention' THEN coalesce(a.details->>'status','Failed') WHEN 'missing' THEN 'Missing' WHEN 'validating' THEN 'Completed' WHEN 'importing' THEN 'Completed' WHEN 'imported' THEN 'Completed' WHEN 'available' THEN 'Completed' ELSE initcap(replace(a.status,'_',' ')) END,'stale',a.status IN ('submitted','queued','paused','downloading','post_processing') AND a.last_seen_at<now()-interval '90 seconds','percentage',a.details->'percentage','import_state',CASE WHEN a.library_id IS NOT NULL THEN a.status END,'history',a.status IN ('validating','importing','imported','available','needs_attention','missing','cancelled')) FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id IS NOT NULL AND (NOT r.protected OR ($2 AND r.profile_id=$3)) ORDER BY a.submitted_at DESC,a.id LIMIT 1000")
-        .bind(integration.id).bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?;
+    let rows:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('acquisition_id',a.id,'download_id',a.download_id,'request_id',r.id,'title',r.title,'status',CASE a.status WHEN 'paused' THEN 'Paused' WHEN 'queued' THEN 'Queued' WHEN 'submitted' THEN 'Queued' WHEN 'downloading' THEN 'Downloading' WHEN 'post_processing' THEN coalesce(a.details->>'status','Running') WHEN 'cancelled' THEN 'Deleted' WHEN 'needs_attention' THEN coalesce(a.details->>'status','Failed') WHEN 'missing' THEN 'Missing' WHEN 'validating' THEN 'Completed' WHEN 'importing' THEN 'Completed' WHEN 'imported' THEN 'Completed' WHEN 'available' THEN 'Completed' ELSE initcap(replace(a.status,'_',' ')) END,'stale',a.status IN ('submitted','queued','paused','downloading','post_processing') AND a.last_seen_at<now()-interval '90 seconds','percentage',a.details->'percentage','size',a.details->'size','downloaded',a.details->'downloaded','speed',CASE WHEN a.status='downloading' THEN a.details->'speed' END,'error',a.details->>'download_error','import_state',CASE WHEN a.library_id IS NOT NULL THEN a.status END,'history',a.status IN ('validating','importing','imported','available','needs_attention','missing','cancelled')) FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id IS NOT NULL AND (NOT r.protected OR ($1 AND r.profile_id=$2)) ORDER BY a.submitted_at DESC,a.id LIMIT 1000")
+        .bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?;
     let mut queue = Vec::new();
     let mut history = Vec::new();
     for row in rows {
@@ -66,8 +60,7 @@ pub async fn queue(
             queue.push(download);
         }
     }
-    let submissions =
-        super::submissions::review::pending(&state, &identity, integration.id).await?;
+    let submissions = super::submissions::review::pending(&state, &identity).await?;
     Ok(Json(Downloads {
         queue,
         history,
@@ -76,60 +69,23 @@ pub async fn queue(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Action {
     action: String,
-    nzo_id: Option<String>,
+    download_id: Option<Uuid>,
     request_id: Option<Uuid>,
     nzb: Option<String>,
-    category: Option<String>,
     confirmation: Option<crate::acquisition_import::ImportConfirmation>,
 }
 
-#[utoipa::path(post, path = "/api/v1/integrations/{id}/action", operation_id = "integrations_action", tag = "integrations", request_body = Action, params(("id" = Uuid, Path)), responses((status = 200, body = Value), (status = 202, body = super::submissions::SubmissionStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(post, path = "/api/v1/downloads/action", operation_id = "downloads_action", tag = "downloads", request_body = Action, responses((status = 200, body = Value), (status = 202, body = super::submissions::SubmissionStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn action(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<Uuid>,
     Json(input): Json<Action>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let integration = sab_integration(&state, id).await?;
-    if input.action == "reinspect" {
-        let nzo = input
-            .nzo_id
-            .ok_or(ApiError(StatusCode::BAD_REQUEST, "download_id_required"))?;
-        if !valid_download_id(&nzo) {
-            return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_download_id"));
-        }
-        let acquisition =
-            crate::acquisition_import::reinspect::schedule(&state, &integration, &identity, &nzo)
-                .await?;
-        return Ok((
-            StatusCode::OK,
-            Json(json!({"acquisition_id":acquisition,"status":true})),
-        ));
-    }
-    if input.action == "import" {
-        let nzo = input
-            .nzo_id
-            .ok_or(ApiError(StatusCode::BAD_REQUEST, "download_id_required"))?;
-        if !valid_download_id(&nzo) {
-            return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_download_id"));
-        }
-        let acquisition = crate::acquisition_import::schedule(
-            &state,
-            &integration,
-            &identity,
-            &nzo,
-            input.confirmation,
-        )
-        .await?;
-        return Ok((
-            StatusCode::OK,
-            Json(json!({"acquisition_id":acquisition,"status":true})),
-        ));
-    }
     if input.action == "submit" {
         let request_id = input
             .request_id
@@ -151,48 +107,37 @@ pub async fn action(
                 Err(error) => return Err(error),
             }
         };
-        super::submissions::submit(
+        return super::submissions::submit(
             &state,
             &headers,
-            &integration,
             super::submissions::Submission {
                 request_id,
                 nzb,
-                category: input.category.unwrap_or_default(),
                 library_id: library,
                 folder_id: None,
                 release_id: None,
             },
         )
-        .await
-    } else {
-        let nzo = input
-            .nzo_id
-            .ok_or(ApiError(StatusCode::BAD_REQUEST, "download_id_required"))?;
-        download_controls::perform(&state, &integration, &identity, &input.action, &nzo)
-            .await
-            .map(|value| (StatusCode::OK, value))
+        .await;
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn actions_accept_only_one_download_identifier() {
-        assert!(valid_download_id("b9d4a2fb-79e5-49e3-9f82-18a66d592f7a"));
-        for value in [
-            "",
-            "all",
-            "*",
-            "SABnzbd_nzo_a,SABnzbd_nzo_b",
-            "SABnzbd_nzo_a\n",
-            "SABnzbd_nzo_ü",
-            "SABnzbd_nzo_a&mode=purge",
-        ] {
-            assert!(!valid_download_id(value), "Accepted {value:?}");
+    let download = input
+        .download_id
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "download_id_required"))?;
+    let acquisition = match input.action.as_str() {
+        "reinspect" => {
+            crate::acquisition_import::reinspect::schedule(&state, &identity, download).await?
         }
-        assert!(!valid_download_id(&"a".repeat(161)));
-    }
+        "import" => {
+            crate::acquisition_import::schedule(&state, &identity, download, input.confirmation)
+                .await?
+        }
+        action => {
+            download_controls::perform(&state, &identity, action, download).await?;
+            return Ok((StatusCode::OK, Json(json!({"status":true}))));
+        }
+    };
+    Ok((
+        StatusCode::OK,
+        Json(json!({"acquisition_id":acquisition,"status":true})),
+    ))
 }

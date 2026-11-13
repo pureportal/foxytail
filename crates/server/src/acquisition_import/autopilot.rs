@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library. Decide whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. When the names alone leave doubt, look up the movie's other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library. Decide whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. When the names alone leave doubt, look up the movie's other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -113,7 +113,7 @@ async fn enqueue_pending(state: &AppState) -> Result<()> {
     if !ai::autopilot_active(&mut connection).await? {
         return Ok(());
     }
-    sqlx::query("INSERT INTO jobs(id,kind,payload,idempotency_key) SELECT gen_random_uuid(),'ai_import_review',jsonb_build_object('acquisition_id',a.id),'ai_import_review:'||a.id::text||':'||h.id::text FROM requests r JOIN LATERAL (SELECT id FROM acquisitions WHERE request_id=r.id ORDER BY submitted_at DESC,id DESC LIMIT 1) latest ON true JOIN acquisitions a ON a.id=latest.id JOIN LATERAL (SELECT id FROM request_history WHERE request_id=r.id ORDER BY id DESC LIMIT 1) h ON true WHERE r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie' AND NOT r.protected AND a.status='needs_attention' AND a.details ? 'import_manifest' ON CONFLICT(idempotency_key) DO NOTHING")
+    sqlx::query("INSERT INTO jobs(id,kind,payload,idempotency_key) SELECT gen_random_uuid(),'ai_import_review',jsonb_build_object('acquisition_id',a.id),'ai_import_review:'||a.id::text||':'||h.id::text FROM requests r JOIN LATERAL (SELECT id FROM acquisitions WHERE request_id=r.id ORDER BY submitted_at DESC,id DESC LIMIT 1) latest ON true JOIN acquisitions a ON a.id=latest.id JOIN LATERAL (SELECT id FROM request_history WHERE request_id=r.id ORDER BY id DESC LIMIT 1) h ON true WHERE r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie' AND a.status='needs_attention' AND a.details ? 'import_manifest' ON CONFLICT(idempotency_key) DO NOTHING")
         .execute(&mut *connection)
         .await?;
     Ok(())
@@ -180,7 +180,7 @@ pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration
 }
 
 async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
-    let row: Option<(Uuid, String, Value, Value, Option<Value>, Value)> = sqlx::query_as("SELECT r.id,r.title,r.scope,coalesce(r.source_metadata,'null'::jsonb),c.release,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id LEFT JOIN release_candidates c ON c.id=a.release_id WHERE a.id=$1 AND a.status='needs_attention' AND r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie' AND NOT r.protected")
+    let row: Option<(Uuid, String, Value, Value, Option<Value>, Value)> = sqlx::query_as("SELECT r.id,r.title,r.scope,coalesce(r.source_metadata,'null'::jsonb),c.release,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id LEFT JOIN release_candidates c ON c.id=a.release_id WHERE a.id=$1 AND a.status='needs_attention' AND r.status='needs_attention' AND r.reason='import_identity_review' AND r.kind='movie'")
         .bind(id)
         .fetch_optional(&state.db)
         .await?;

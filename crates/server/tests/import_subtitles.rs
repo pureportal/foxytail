@@ -44,7 +44,7 @@ async fn acquisition(
     let id = Uuid::new_v4();
     sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'movie','Caption import','validating')")
         .bind(request).bind(profile).execute(&state.db).await.unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
         .bind(id).bind(request).bind(integration).bind(library).bind(id.to_string()).bind(source).execute(&state.db).await.unwrap();
     (id, request)
 }
@@ -166,8 +166,8 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         let confirmation = json!({"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":review["files"].as_array().unwrap().iter().rev().map(|file| json!({"file_index":file["file_index"],"season":null,"episodes":[]})).collect::<Vec<_>>()});
         let mut changed_selection = confirmation.clone();
         changed_selection["files"].as_array_mut().unwrap().pop();
-        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","nzo_id":id,"confirmation":changed_selection})).await.status(), 409);
-        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","nzo_id":id,"confirmation":confirmation})).await.status(), 200);
+        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","download_id":id,"confirmation":changed_selection})).await.status(), 409);
+        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","download_id":id,"confirmation":confirmation})).await.status(), 200);
         assert!(job_dispatch::run_next(&state).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(), "available");
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1 AND state='published'").bind(id).fetch_one(&state.db).await.unwrap(), 5);

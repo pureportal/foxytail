@@ -96,7 +96,7 @@ pub async fn list(
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let sql = format!(
-        "SELECT jsonb_build_object('id',j.id,'kind',j.kind,'state',j.state,'attempts',j.attempts,'error_code',j.error_code) FROM jobs j LEFT JOIN import_journal ij ON ij.id::text=j.payload->>'import_id' LEFT JOIN playback_sessions ps ON ps.id::text=j.payload->>'session_id' LEFT JOIN media_files f ON f.id=ps.file_id LEFT JOIN items i ON i.id=f.item_id LEFT JOIN libraries l ON l.id::text=COALESCE(j.payload->>'library_id',ij.library_id::text,i.library_id::text) WHERE (l.id IS NOT NULL AND {}) OR (j.kind='provider_operation' AND EXISTS(SELECT 1 FROM provider_operations o WHERE o.id::text=j.payload->>'operation_id' AND o.profile_id=$2 AND o.session_id=$4 AND (o.item_id IS NULL OR EXISTS(SELECT 1 FROM items oi JOIN libraries ol ON ol.id=oi.library_id WHERE oi.id=o.item_id AND NOT ol.protected)) AND (o.request_id IS NULL OR EXISTS(SELECT 1 FROM requests r WHERE r.id=o.request_id AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) AND (o.artwork_id IS NULL OR EXISTS(SELECT 1 FROM artwork_selections art JOIN libraries al ON al.id=art.library_id WHERE art.target_kind=o.artwork_kind AND art.target_id=o.artwork_id AND NOT al.protected)))) OR (j.kind='download_submit' AND EXISTS(SELECT 1 FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id::text=j.payload->>'acquisition_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='release_search' AND EXISTS(SELECT 1 FROM requests r WHERE r.id::text=j.payload->>'request_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='reconcile' AND ($3 OR NOT EXISTS(SELECT 1 FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id::text=j.payload->>'integration_id' AND r.protected))) ORDER BY j.created_at DESC LIMIT 100",
+        "SELECT jsonb_build_object('id',j.id,'kind',j.kind,'state',j.state,'attempts',j.attempts,'error_code',j.error_code) FROM jobs j LEFT JOIN import_journal ij ON ij.id::text=j.payload->>'import_id' LEFT JOIN playback_sessions ps ON ps.id::text=j.payload->>'session_id' LEFT JOIN media_files f ON f.id=ps.file_id LEFT JOIN items i ON i.id=f.item_id LEFT JOIN libraries l ON l.id::text=COALESCE(j.payload->>'library_id',ij.library_id::text,i.library_id::text) WHERE (l.id IS NOT NULL AND {}) OR (j.kind='provider_operation' AND EXISTS(SELECT 1 FROM provider_operations o WHERE o.id::text=j.payload->>'operation_id' AND o.profile_id=$2 AND o.session_id=$4 AND (o.item_id IS NULL OR EXISTS(SELECT 1 FROM items oi JOIN libraries ol ON ol.id=oi.library_id WHERE oi.id=o.item_id AND NOT ol.protected)) AND (o.request_id IS NULL OR EXISTS(SELECT 1 FROM requests r WHERE r.id=o.request_id AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) AND (o.artwork_id IS NULL OR EXISTS(SELECT 1 FROM artwork_selections art JOIN libraries al ON al.id=art.library_id WHERE art.target_kind=o.artwork_kind AND art.target_id=o.artwork_id AND NOT al.protected)))) OR (j.kind='download_submit' AND EXISTS(SELECT 1 FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id::text=j.payload->>'acquisition_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='release_search' AND EXISTS(SELECT 1 FROM requests r WHERE r.id::text=j.payload->>'request_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='reconcile' AND $1) ORDER BY j.created_at DESC LIMIT 100",
         crate::catalog::ACCESS
     );
     crate::api::response(json!(
@@ -166,21 +166,8 @@ pub use worker::{Workload, run_one};
 
 pub async fn run(state: AppState) -> Result<()> {
     crate::integrations::indexer::maintenance::schedule(&state).await?;
-    let integrations: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND enabled",
-    )
-    .fetch_all(&state.db)
-    .await?;
-    for id in integrations {
-        enqueue(
-            &state,
-            "reconcile",
-            json!({"integration_id":id}),
-            format!("reconcile:{id}"),
-        )
-        .await
-        .map_err(|_| anyhow::anyhow!("Reconciliation scheduling failed"))?;
-    }
+    crate::requests::recovery::schedule(&state).await?;
+    crate::integrations::schedule_reconcile(&state).await?;
     let monitors: Vec<Uuid> = sqlx::query_scalar("SELECT m.request_id FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.enabled AND r.status='monitoring'").fetch_all(&state.db).await?;
     for id in monitors {
         enqueue(
@@ -210,7 +197,8 @@ pub async fn run(state: AppState) -> Result<()> {
         crate::ai::sign_in::run(&state),
         crate::ai::history::run(&state),
         crate::books::assistant::run(&state),
-        crate::acquisition_import::autopilot::schedule(&state)
+        crate::acquisition_import::autopilot::schedule(&state),
+        crate::downloader::run(&state)
     )?;
     Ok(())
 }

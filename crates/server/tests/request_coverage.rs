@@ -143,7 +143,7 @@ async fn verify_episode_imports(
             .execute(&state.db)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory,library_id) VALUES($1,$2,$3,$4,$5,'validating',$6,$7)").bind(acquisition).bind(request).bind(integration).bind(format!("release-{episode}")).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{folder}")).bind(library).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory,library_id) VALUES($1,$2,$3,$4,$5,'validating',$6,$7)").bind(acquisition).bind(request).bind(integration).bind(format!("release-{episode}")).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{folder}")).bind(library).execute(&state.db).await.unwrap();
 
         acquisition_import::run(state, acquisition).await.unwrap();
         let (status, reason): (String, String) =
@@ -211,11 +211,12 @@ async fn verify_episode_imports(
 
     let acquisition = Uuid::new_v4();
     let source = incoming.join(format!("foxytail-{acquisition}"));
+    let review_download = Uuid::new_v4();
     tokio::fs::create_dir(&source).await.unwrap();
     tokio::fs::copy(&originals[0].0, source.join("unidentified.mp4"))
         .await
         .unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory,library_id) VALUES($1,$2,$3,'unidentified',$4,'validating',$5,$6)").bind(acquisition).bind(request).bind(integration).bind("review-full-series").bind(format!("/downloads/foxytail-{acquisition}")).bind(library).execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory,library_id) VALUES($1,$2,$3,'unidentified',$4,'validating',$5,$6)").bind(acquisition).bind(request).bind(integration).bind(review_download.to_string()).bind(format!("/downloads/foxytail-{acquisition}")).bind(library).execute(&state.db).await.unwrap();
     assert!(acquisition_import::run(state, acquisition).await.is_err());
     let reason: String = sqlx::query_scalar("SELECT reason FROM requests WHERE id=$1")
         .bind(request)
@@ -243,7 +244,7 @@ async fn verify_episode_imports(
     let axum::Json(review) = acquisition_import::review::inspect(
         axum::extract::State(state.clone()),
         headers,
-        axum::extract::Path((integration, "review-full-series".into())),
+        axum::extract::Path(review_download),
     )
     .await
     .unwrap();
@@ -302,7 +303,7 @@ async fn verify_episode_imports(
         .await
         .unwrap();
     tokio::fs::write(source.join("conflicting.nfo"),"<episodedetails><season>1</season><episode>1</episode><uniqueid type='tmdb'>4202</uniqueid></episodedetails>").await.unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory,library_id) VALUES($1,$2,$3,'conflicting',$4,'validating',$5,$6)")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory,library_id) VALUES($1,$2,$3,'conflicting',$4,'validating',$5,$6)")
             .bind(conflicting_acquisition).bind(conflicting_request).bind(integration).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{folder}")).bind(library).execute(&state.db).await.unwrap();
     assert!(
         acquisition_import::run(state, conflicting_acquisition)

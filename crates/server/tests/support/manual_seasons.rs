@@ -72,7 +72,7 @@ pub(super) async fn verify(
             .execute(&state.db)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
             .bind(acquisition).bind(request).bind(integration).bind(library).bind(acquisition.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
         let result = media_server::acquisition_import::run(state, acquisition).await;
         let detail = api.get(&format!("/api/v1/requests/{request}")).await;

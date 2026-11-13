@@ -33,11 +33,6 @@ pub(crate) async fn resolve_download(
     config: &crate::config::Config,
     path: &Path,
 ) -> anyhow::Result<PathBuf> {
-    for root in &config.download_roots {
-        if let Ok(path) = crate::jobs::safe_path(root, path).await {
-            return Ok(path);
-        }
-    }
     crate::jobs::safe_path(&config.data_root, path).await
 }
 
@@ -58,29 +53,10 @@ pub(crate) async fn validate_library(
     let libraries: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders")
         .fetch_all(&mut **tx)
         .await?;
-    let downloads:Vec<String>=sqlx::query_scalar("SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL").fetch_all(&mut **tx).await?;
-    if libraries
-        .iter()
-        .chain(downloads.iter())
-        .any(|existing| overlaps(root, Path::new(existing)))
-    {
-        return Err(ApiError(StatusCode::CONFLICT, "overlapping_storage_root"));
-    }
-    Ok(())
-}
-
-pub(crate) async fn validate_downloads(
-    state: &AppState,
-    tx: &mut Transaction<'_, Postgres>,
-    root: &Path,
-) -> ApiResult<()> {
-    validate_reserved(state, root).await?;
-    let libraries: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders")
-        .fetch_all(&mut **tx)
-        .await?;
-    if libraries
-        .iter()
-        .any(|existing| overlaps(root, Path::new(existing)))
+    if overlaps(root, &state.config.downloads_directory())
+        || libraries
+            .iter()
+            .any(|existing| overlaps(root, Path::new(existing)))
     {
         return Err(ApiError(StatusCode::CONFLICT, "overlapping_storage_root"));
     }

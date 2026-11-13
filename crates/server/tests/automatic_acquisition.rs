@@ -95,7 +95,7 @@ async fn downloader(State(provider): State<Provider>, body: String) -> axum::res
     if *provider.mode.read().await == "lost-response" {
         return ([(header::CONTENT_TYPE, "application/json")], "{").into_response();
     }
-    Json(json!({"status":true,"nzo_ids":[Uuid::new_v4()]})).into_response()
+    Json(json!({"status":true,"download_ids":[Uuid::new_v4()]})).into_response()
 }
 
 async fn run_kind(state: &media_server::AppState, kind: &str) {

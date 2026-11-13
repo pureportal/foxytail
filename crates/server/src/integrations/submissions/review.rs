@@ -17,17 +17,16 @@ pub struct SubmissionStatus {
     pub request_id: Uuid,
     pub title: String,
     pub status: String,
-    pub nzo_id: Option<String>,
+    pub download_id: Option<String>,
     pub error_code: Option<String>,
 }
 
 pub(crate) async fn pending(
     state: &AppState,
     identity: &auth::Identity,
-    integration: Uuid,
 ) -> ApiResult<Vec<SubmissionStatus>> {
-    Ok(sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.nzo_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id IS NULL AND a.status IN ('pending_submission','submitting','submission_unknown','needs_attention','missing') AND (a.status<>'needs_attention' OR a.details ? 'submission_error') AND (NOT r.protected OR ($2 AND r.profile_id=$3)) ORDER BY a.submitted_at DESC,a.id LIMIT 100")
-        .bind(integration).bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?)
+    Ok(sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.download_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id IS NULL AND a.status IN ('pending_submission','submitting','needs_attention','missing') AND (a.status<>'needs_attention' OR a.details ? 'submission_error') AND (NOT r.protected OR ($1 AND r.profile_id=$2)) ORDER BY a.submitted_at DESC,a.id LIMIT 100")
+        .bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?)
 }
 
 #[utoipa::path(get,path="/api/v1/acquisitions/{id}/submission",operation_id="download_submission",tag="acquisition",params(("id"=Uuid,Path)),responses((status=200,body=SubmissionStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
@@ -38,7 +37,7 @@ pub async fn inspect(
 ) -> ApiResult<Json<SubmissionStatus>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let value=sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.nzo_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND (NOT r.protected OR ($2 AND r.profile_id=$3))")
+    let value=sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.download_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND (NOT r.protected OR ($2 AND r.profile_id=$3))")
         .bind(id).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&state.db).await?;
     Ok(Json(value))
 }

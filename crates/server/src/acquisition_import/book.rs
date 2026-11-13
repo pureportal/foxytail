@@ -46,14 +46,13 @@ fn extension(path: &Path) -> String {
     }
 }
 
-fn plan(
+pub(crate) fn plan(
     kind: &str,
-    source: Option<&Patch>,
+    fields: Option<&Value>,
     title: &str,
     language: Option<&str>,
     files: &[PathBuf],
 ) -> (PathBuf, Vec<String>) {
-    let fields = source.map(|source| &source.fields);
     let title = clean(
         fields
             .and_then(|fields| fields["title"].as_str())
@@ -160,7 +159,7 @@ pub(super) async fn import(
     let language = download_language(state, id, acquisition.request_id).await?;
     let (relative, names) = plan(
         &acquisition.kind,
-        source_metadata.as_ref(),
+        source_metadata.as_ref().map(|source| &source.fields),
         &title,
         language.as_deref(),
         &files,
@@ -338,7 +337,7 @@ mod tests {
             source(json!({"title":"Dune: Deluxe Edition","author":"Frank Herbert","year":1965}));
         let (directory, names) = plan(
             "book",
-            Some(&dune),
+            Some(&dune.fields),
             "Dune",
             None,
             &[
@@ -357,7 +356,7 @@ mod tests {
         let akira = source(json!({"title":"Akira","author":"Katsuhiro Otomo"}));
         let (directory, names) = plan(
             "manga",
-            Some(&akira),
+            Some(&akira.fields),
             "Akira",
             None,
             &[
@@ -370,7 +369,7 @@ mod tests {
         let hobbit = source(json!({"title":"The Hobbit","author":"J.R.R. Tolkien","year":1937}));
         let (directory, names) = plan(
             "book",
-            Some(&hobbit),
+            Some(&hobbit.fields),
             "The Hobbit",
             Some("de"),
             &[PathBuf::from("dl/Der.kleine.Hobbit.epub")],

@@ -2,7 +2,7 @@ use super::client;
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    jobs, security,
+    security,
 };
 use axum::{
     Json,
@@ -21,7 +21,7 @@ pub async fn list(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'can_import',kind IN ('foxytail','sabnzbd') AND options ? 'download_path','download_path',options->'download_path','category',options->>'category','contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'foxytail' THEN 0 WHEN 'sabnzbd' THEN 1 WHEN 'newznab' THEN 2 ELSE 3 END,priority,name").fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'newznab' THEN 0 ELSE 1 END,priority,name").fetch_all(&state.db).await?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -38,7 +38,7 @@ pub struct IntegrationInput {
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(mut input): Json<IntegrationInput>,
+    Json(input): Json<IntegrationInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
     auth::authenticate(&state, &headers)
         .await?
@@ -59,24 +59,8 @@ pub async fn create(
     }
     let secret = encrypt(&state, &input.secret)?;
     let id = Uuid::new_v4();
-    let download_root = download_options(
-        &state,
-        id,
-        &input.kind,
-        &input.base_url,
-        &secret,
-        &mut input.options,
-    )
-    .await?;
     let mut tx = state.db.begin().await?;
-    if let Some(root) = download_root {
-        crate::catalog::roots::lock(&state, &mut tx).await?;
-        crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
-    }
     sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options,priority) SELECT $1,$2,$3,$4,$5,$6,CASE WHEN $2='newznab' THEN COALESCE(max(priority),0)+1 END FROM integrations WHERE kind='newznab'").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
-    if crate::integrations::is_downloader(&input.kind) {
-        reconcile(&mut tx, id).await?;
-    }
     if matches!(input.kind.as_str(), "tmdb" | "omdb") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
@@ -133,13 +117,7 @@ pub async fn update(
         Some(secret) => encrypt(&state, secret)?,
         None => stored_secret,
     };
-    let download_root =
-        download_options(&state, id, &kind, &input.base_url, &secret, &mut options).await?;
     let mut tx = state.db.begin().await?;
-    if let Some(root) = download_root {
-        crate::catalog::roots::lock(&state, &mut tx).await?;
-        crate::catalog::roots::validate_downloads(&state, &mut tx, &root).await?;
-    }
     sqlx::query(
         "UPDATE integrations SET name=$2,base_url=$3,encrypted_secret=$4,options=$5 WHERE id=$1",
     )
@@ -150,9 +128,6 @@ pub async fn update(
     .bind(options)
     .execute(&mut *tx)
     .await?;
-    if crate::integrations::is_downloader(&kind) {
-        reconcile(&mut tx, id).await?;
-    }
     if matches!(kind.as_str(), "tmdb" | "omdb") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
@@ -173,14 +148,7 @@ async fn validate(
         || base_url.len() > 2048
         || !matches!(
             kind,
-            "foxytail"
-                | "sabnzbd"
-                | "tmdb"
-                | "omdb"
-                | "musicbrainz"
-                | "anilist"
-                | "openlibrary"
-                | "newznab"
+            "tmdb" | "omdb" | "musicbrainz" | "anilist" | "openlibrary" | "newznab"
         )
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
@@ -197,17 +165,7 @@ async fn validate(
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_cache_duration"));
     }
-    if let Some(category) = options.get("category") {
-        let category = category
-            .as_str()
-            .filter(|_| crate::integrations::is_downloader(kind))
-            .ok_or(ApiError(
-                StatusCode::BAD_REQUEST,
-                "invalid_download_category",
-            ))?;
-        super::submissions::validate_category(category)?;
-    }
-    client(base_url, matches!(kind, "foxytail" | "sabnzbd" | "newznab"))
+    client(base_url, kind == "newznab")
         .await
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_integration_url"))?;
     Ok(())
@@ -216,55 +174,6 @@ async fn validate(
 fn encrypt(state: &AppState, secret: &str) -> ApiResult<String> {
     security::encrypt(secret, &state.config.master_key)
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))
-}
-
-async fn download_options(
-    state: &AppState,
-    id: Uuid,
-    kind: &str,
-    base_url: &str,
-    encrypted_secret: &str,
-    options: &mut Value,
-) -> ApiResult<Option<std::path::PathBuf>> {
-    if !crate::integrations::is_downloader(kind) {
-        return Ok(None);
-    }
-    if options.get("download_path").is_none() {
-        let candidate = super::Integration {
-            id,
-            kind: kind.to_owned(),
-            base_url: base_url.to_owned(),
-            encrypted_secret: encrypted_secret.to_owned(),
-            options: options.clone(),
-        };
-        if let Ok(detected) = super::download_paths::DownloadPath::detect(state, &candidate).await {
-            let mut detected_options = options.clone();
-            detected_options["download_path"] = json!(detected);
-            if super::download_paths::DownloadPath::normalize(state, &mut detected_options)
-                .await
-                .is_ok()
-            {
-                *options = detected_options;
-            }
-        }
-    }
-    super::download_paths::DownloadPath::normalize(state, options)
-        .await
-        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_download_path"))
-}
-
-async fn reconcile(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    integration: Uuid,
-) -> ApiResult<()> {
-    jobs::enqueue_in(
-        tx,
-        "reconcile",
-        json!({"integration_id":integration}),
-        format!("reconcile:{integration}"),
-    )
-    .await?;
-    Ok(())
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -290,9 +199,6 @@ pub async fn set_enabled(
             .bind(input.enabled)
             .fetch_one(&mut *tx)
             .await?;
-    if crate::integrations::is_downloader(&kind) {
-        reconcile(&mut tx, id).await?;
-    }
     if matches!(kind.as_str(), "tmdb" | "omdb") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }

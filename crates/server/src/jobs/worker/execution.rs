@@ -97,6 +97,14 @@ pub(super) async fn execute(
             )
             .await
         }
+        "ai_request_recovery" => {
+            crate::requests::recovery::review(
+                state,
+                serde_json::from_value(payload["request_id"].clone())?,
+            )
+            .await
+        }
+        "request_recovery" => crate::requests::recovery::sweep(state).await,
         "ai_release_names" => {
             crate::integrations::indexer::names::review(
                 state,
@@ -126,13 +134,8 @@ pub(super) async fn execute(
                 .await
                 .map(|_| None)
         }
-        "reconcile" => {
-            crate::integrations::reconcile(
-                state,
-                serde_json::from_value(payload["integration_id"].clone())?,
-            )
-            .await
-        }
+        "reconcile" => crate::integrations::reconcile(state).await,
+        "download_control" => crate::integrations::download_controls::execute(state, payload).await,
         _ => Err(anyhow::anyhow!("Unknown job kind")),
     }
 }

@@ -105,7 +105,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
                     .bind(candidate).bind(search).bind(&guid).execute(&state.db).await.unwrap();
                 let acquisition = Uuid::new_v4();
                 let nzo = Uuid::new_v4().to_string();
-                sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,release_id,library_id) VALUES($1,$2,$3,$4,$5,'downloading',$6,$7)")
+                sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,release_id,library_id) VALUES($1,$2,$3,$4,$5,'downloading',$6,$7)")
                     .bind(acquisition).bind(request).bind(downloader).bind(format!("fingerprint-{acquisition}")).bind(&nzo).bind(candidate).bind(library).execute(&state.db).await.unwrap();
                 if automatic {
                     sqlx::query("INSERT INTO automatic_acquisitions(id,request_id,generation,profile_id,indexer_id,release_id,guid_hash,downloader_id,downloader_signature,library_id,category,state,acquisition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'movies','dispatched',$11)")
@@ -113,7 +113,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
                 }
                 sqlx::query("UPDATE requests SET status='downloading',reason='download_active' WHERE id=$1")
                     .bind(request).execute(&state.db).await.unwrap();
-                *replies.write().await = json!({"queue":{"slots":[]},"history":{"slots":[{"nzo_id":nzo,"status":"Failed","loaded":false,"percentage":"0","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"storage":null}]}});
+                *replies.write().await = json!({"queue":{"slots":[]},"history":{"slots":[{"download_id":nzo,"status":"Failed","loaded":false,"percentage":"0","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"storage":null}]}});
                 sqlx::query("UPDATE jobs SET available_at=now() WHERE id=$1").bind(reconcile).execute(&state.db).await.unwrap();
                 assert!(job_dispatch::run_next(state).await.unwrap());
                 let acquisition_status: String = sqlx::query_scalar("SELECT status FROM acquisitions WHERE id=$1")

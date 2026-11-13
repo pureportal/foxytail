@@ -216,7 +216,7 @@ async fn verify_import(
             .await
             .unwrap();
     }
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)")
         .bind(acquisition).bind(request).bind(integration).bind(library).bind(acquisition.to_string())
         .bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
     let action = format!("/api/v1/integrations/{integration}/action");
@@ -224,7 +224,7 @@ async fn verify_import(
         .call(
             Method::POST,
             &action,
-            json!({"action":"import","nzo_id":acquisition}),
+            json!({"action":"import","download_id":acquisition}),
         )
         .await;
     assert_eq!(start.status(), 200);
@@ -278,7 +278,7 @@ async fn verify_import(
         api.call(
             Method::POST,
             &action,
-            json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+            json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
         )
         .await
         .status(),
@@ -289,7 +289,7 @@ async fn verify_import(
         api.call(
             Method::POST,
             &action,
-            json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+            json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
         )
         .await
         .status(),

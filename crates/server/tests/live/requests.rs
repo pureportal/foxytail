@@ -186,7 +186,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
         .execute(&state.db)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status) VALUES($1,$2,$3,$4,'83d4c5e7-708f-49c5-b0ee-64d53564337c','submitted')")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status) VALUES($1,$2,$3,$4,'83d4c5e7-708f-49c5-b0ee-64d53564337c','submitted')")
         .bind(Uuid::new_v4()).bind(private_id).bind(integration_id).bind(Uuid::new_v4().to_string()).execute(&state.db).await.unwrap();
     let action_path = format!("/api/v1/integrations/{integration_id}/action");
     assert_eq!(
@@ -206,7 +206,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
                 .call(
                     Method::POST,
                     &action_path,
-                    json!({"action":action,"nzo_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c"})
+                    json!({"action":action,"download_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c"})
                 )
                 .await
                 .status(),
@@ -218,7 +218,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &action_path,
-                json!({"action":"pause","nzo_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c,dc021f6e-baf0-4b49-86ea-957973f1347a"})
+                json!({"action":"pause","download_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c,dc021f6e-baf0-4b49-86ea-957973f1347a"})
             )
             .await
             .status(),
@@ -229,7 +229,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &action_path,
-                json!({"action":"pause","nzo_id":"all"})
+                json!({"action":"pause","download_id":"all"})
             )
             .await
             .status(),

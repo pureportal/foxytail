@@ -86,7 +86,7 @@ async fn edition_indexer(Query(query): Query<HashMap<String, String>>) -> axum::
 
 async fn downloader(body: String) -> axum::response::Response {
     assert!(body.contains("test-downloader-key"));
-    Json(json!({"status":true,"nzo_ids":[Uuid::new_v4()]})).into_response()
+    Json(json!({"status":true,"download_ids":[Uuid::new_v4()]})).into_response()
 }
 
 fn epub(path: &std::path::Path) {

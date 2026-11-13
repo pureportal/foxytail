@@ -3,7 +3,7 @@ use crate::{
     AppState,
     auth::Identity,
     error::{ApiError, ApiResult},
-    integrations::{self, Integration, nzb, submissions},
+    integrations::{Integration, nzb, submissions},
     metadata,
 };
 use axum::http::StatusCode;
@@ -14,13 +14,11 @@ use uuid::Uuid;
 pub(crate) struct Input {
     pub release_id: Uuid,
     pub target: SelectRelease,
-    pub downloader_signature: String,
 }
 
 pub(crate) struct Prepared {
     request_id: Uuid,
     input: Input,
-    downloader: Integration,
     nzb: String,
 }
 
@@ -31,15 +29,6 @@ pub(crate) async fn prepare(
     request_id: Uuid,
     input: Input,
 ) -> ApiResult<Prepared> {
-    let downloader = integrations::get(state, input.target.downloader_id).await?;
-    if !crate::integrations::is_downloader(&downloader.kind)
-        || downloader.configuration_signature() != input.downloader_signature
-    {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "provider_configuration_changed",
-        ));
-    }
     let mut tx = state.db.begin().await?;
     let selected = selection::authorize(&mut tx, request_id, input.release_id).await?;
     if selected.indexer.id != indexer.id
@@ -60,15 +49,11 @@ pub(crate) async fn prepare(
         protected,
     )
     .await?;
-    if downloader.options.get("download_path").is_none() {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
-    }
     tx.commit().await?;
     let nzb = fetch(state, indexer, &selected.guid).await?;
     Ok(Prepared {
         request_id,
         input,
-        downloader,
         nzb,
     })
 }
@@ -104,11 +89,9 @@ pub(crate) async fn publish(
         state,
         tx,
         identity,
-        &prepared.downloader,
         submissions::Submission {
             request_id,
             nzb: prepared.nzb,
-            category: prepared.input.target.category,
             library_id: Some(prepared.input.target.library_id),
             folder_id: prepared.input.target.folder_id,
             release_id: Some(prepared.input.release_id),

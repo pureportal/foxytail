@@ -184,7 +184,7 @@ pub async fn delete_account(
         return Err(ApiError(StatusCode::FORBIDDEN, "adult_account_required"));
     }
     let duplicates: Vec<(Uuid, bool)> = sqlx::query_as(
-        "SELECT r.id,EXISTS(SELECT 1 FROM acquisitions a WHERE a.request_id=r.id AND a.status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))
+        "SELECT r.id,EXISTS(SELECT 1 FROM acquisitions a WHERE a.request_id=r.id AND a.status IN ('pending_submission','submitting','submitted','queued','paused','downloading','post_processing','validating','importing'))
          FROM requests r WHERE r.profile_id=ANY($1) AND r.external_id IS NOT NULL AND r.status NOT IN ('cancelled','rejected')
            AND EXISTS(SELECT 1 FROM requests mine WHERE mine.profile_id=$2 AND mine.kind=r.kind AND mine.provider=r.provider AND mine.external_id=r.external_id AND mine.scope=r.scope AND mine.status NOT IN ('cancelled','rejected'))",
     )

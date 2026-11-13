@@ -12,6 +12,7 @@ pub mod config;
 mod database;
 pub mod decisions;
 pub mod discovery;
+pub mod downloader;
 pub mod error;
 pub mod franchises;
 pub mod hardware;
@@ -61,6 +62,7 @@ pub struct AppState {
     pub server_id: Uuid,
     pub(crate) app_updates: Arc<app_updates::ReleaseSource>,
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
+    pub(crate) downloader: Arc<downloader::Host>,
 }
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
     let schema = config.schema.clone();
@@ -95,6 +97,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         redis,
         server_id,
         encoder_identity: Arc::new(tokio::sync::OnceCell::new()),
+        downloader: Arc::new(downloader::Host::default()),
     })
 }
 #[utoipa::path(get, path = "/.well-known/media-platform", operation_id = "discovery", responses((status = 200, body = api::models::Discovery), (status = "default", body = api::models::Error)), security(()))]
@@ -321,11 +324,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/integrations/{id}",patch(integrations::configuration::set_enabled).put(integrations::configuration::update).delete(integrations::configuration::delete))
         .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
         .route("/api/v1/indexer-priority",put(integrations::indexer::priority::update))
-        .route("/api/v1/integrations/{id}/downloads/{nzo_id}/import-review",get(acquisition_import::review::inspect))
-        .route("/api/v1/integrations/{id}/queue",get(integrations::downloads::queue))
-        .route("/api/v1/integrations/{id}/native-settings",get(integrations::native::settings).put(integrations::native::update))
-        .route("/api/v1/integrations/{id}/submission-key",get(integrations::native::submission_key))
-        .route("/api/v1/integrations/{id}/action",post(integrations::downloads::action))
+        .route("/api/v1/downloader",get(downloader::settings::view).put(downloader::settings::update))
+        .route("/api/v1/downloader/reconnect",post(downloader::settings::reconnect))
+        .route("/api/v1/downloads",get(integrations::downloads::queue))
+        .route("/api/v1/downloads/{download_id}/import-review",get(acquisition_import::review::inspect))
+        .route("/api/v1/downloads/action",post(integrations::downloads::action))
         .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
         .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
         .route("/api/v1/decision-profiles",get(decisions::list).post(decisions::create))
@@ -419,6 +422,5 @@ pub fn router(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob: https://www.youtube.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
-        .merge(integrations::gateway::router())
         .with_state(state)
 }

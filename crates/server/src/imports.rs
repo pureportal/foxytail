@@ -155,9 +155,12 @@ pub async fn create(
     .ok_or(ApiError(StatusCode::BAD_REQUEST, "library_folder_required"))?
     .path
     .clone();
-    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders UNION ALL SELECT options->'download_path'->>'local_root' FROM integrations WHERE kind IN ('foxytail','sabnzbd') AND options->'download_path'->>'local_root' IS NOT NULL")
-        .fetch_all(&mut *tx).await?;
-    if roots.iter().any(|root| source.starts_with(root)) {
+    let roots: Vec<String> = sqlx::query_scalar("SELECT path FROM library_folders")
+        .fetch_all(&mut *tx)
+        .await?;
+    if source.starts_with(state.config.downloads_directory())
+        || roots.iter().any(|root| source.starts_with(root))
+    {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_import_path"));
     }
     let filename = source
@@ -198,11 +201,11 @@ pub async fn retry(
         .fetch_one(&state.db)
         .await?;
     if let Some(acquisition) = acquisition {
-        let (integration_id, nzo): (Uuid, String) = sqlx::query_as("SELECT a.integration_id,a.nzo_id FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND (NOT r.protected OR ($2 AND r.profile_id=$3))")
+        let download: String = sqlx::query_scalar("SELECT a.download_id FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND (NOT r.protected OR ($2 AND r.profile_id=$3))")
             .bind(acquisition).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&state.db).await?;
-        let integration: crate::integrations::Integration = sqlx::query_as("SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1 AND enabled")
-            .bind(integration_id).fetch_one(&state.db).await?;
-        crate::acquisition_import::schedule(&state, &integration, &identity, &nzo, None).await?;
+        let download = Uuid::parse_str(&download)
+            .map_err(|_| ApiError(StatusCode::CONFLICT, "download_not_ready"))?;
+        crate::acquisition_import::schedule(&state, &identity, download, None).await?;
         return Ok(StatusCode::ACCEPTED);
     }
     jobs::enqueue(

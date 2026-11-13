@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::{collections::HashSet, time::Duration};
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You help a home media server find downloads for a requested title. Downloads on Usenet indexers are named the way the release scene knows the title: usually the English or the romanized original title, sometimes the original-language title in Latin script, with dots for spaces and with year, season, quality and group tags after it. The last searches found nothing usable for this request. Use web search to find the names this exact title is released under, such as its official English title, romanized title, alternative and earlier titles and common scene spellings. Never suggest names of other works that merely share or resemble the name, for example a live-action series with the same title as an anime; the library section, original language and year tell them apart. Look at the releases the search found: if some of them are this title under another name, include that name. Return at most five names, each only as the title part that starts a release name, without year, season, quality or group tags, and only names that differ from the ones already searched. Write reason as one short sentence for the library owner that says why, without repeating the names.";
+const INSTRUCTIONS: &str = "You help a home media server find downloads for a requested title. Downloads on Usenet indexers are named the way the release scene knows the title: usually the English or the romanized original title, sometimes the original-language title in Latin script, with dots for spaces and with year, season, quality and group tags after it. The last searches found nothing usable for this request. Use web search to find the names this exact title is released under, such as its official English title, romanized title, alternative and earlier titles and common scene spellings. Never suggest names of other works that merely share or resemble the name, for example a live-action series with the same title as an anime; the library section, original language and year tell them apart. Look at the releases the search found: if some of them are this title under another name, include that name. Return at most five names, each only as the title part that starts a release name, without year, season, quality or group tags, and only names that differ from the ones already searched. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write reason as one short sentence for the library owner that says why, without repeating the names.";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,7 +19,7 @@ pub(crate) async fn schedule(connection: &mut sqlx::PgConnection, request: Uuid)
     if !ai::autopilot_active(connection).await? {
         return Ok(());
     }
-    let eligible: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND NOT protected AND status='monitoring' AND kind IN ('movie','series','anime') AND cardinality(search_names)<8)")
+    let eligible: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND status='monitoring' AND kind IN ('movie','series','anime') AND cardinality(search_names)<8)")
         .bind(request)
         .fetch_one(&mut *connection)
         .await?;
@@ -66,7 +66,7 @@ fn accepted(suggested: &[String], known: &[String]) -> Vec<String> {
 }
 
 pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Duration>> {
-    let row: Option<(String, String, Value, Vec<String>)> = sqlx::query_as("SELECT title,kind,coalesce(source_metadata,'null'::jsonb),search_names FROM requests WHERE id=$1 AND NOT protected AND status='monitoring' AND kind IN ('movie','series','anime')")
+    let row: Option<(String, String, Value, Vec<String>)> = sqlx::query_as("SELECT title,kind,coalesce(source_metadata,'null'::jsonb),search_names FROM requests WHERE id=$1 AND status='monitoring' AND kind IN ('movie','series','anime')")
         .bind(request)
         .fetch_optional(&state.db)
         .await?;
@@ -131,7 +131,7 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
         return Ok(None);
     }
     let mut tx = state.db.begin().await?;
-    let updated = sqlx::query("UPDATE requests SET search_names=(search_names||$2::text[])[1:8] WHERE id=$1 AND status='monitoring' AND NOT protected")
+    let updated = sqlx::query("UPDATE requests SET search_names=(search_names||$2::text[])[1:8] WHERE id=$1 AND status='monitoring'")
         .bind(request)
         .bind(&added)
         .execute(&mut *tx)

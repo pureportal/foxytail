@@ -5,7 +5,7 @@ ARG CARGO_BUILD_JOBS=2
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY vendor ./vendor
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server -p foxytail-downloader && mkdir /out && cp target/release/media-server target/release/foxytail-downloader /out/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/
 
 FROM node:24.14.1-bookworm-slim AS web
 RUN npm install -g pnpm@11.25.0
@@ -18,11 +18,11 @@ COPY apps/android/package.json ./apps/android/package.json
 RUN pnpm install --frozen-lockfile --filter @foxytail/web... && pnpm build
 
 FROM debian:bookworm-slim AS ffmpeg
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev libopenh264-dev libzimg-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev libopenh264-dev libzimg-dev libdav1d-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 RUN curl -fsSLO https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  ffmpeg-9.0.2.tar.xz" | sha256sum -c - && tar -xf ffmpeg-9.0.2.tar.xz
 WORKDIR /build/ffmpeg-9.0.2
-RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl --enable-libopenh264 --enable-libzimg && make -j2 && make install
+RUN ./configure --prefix=/usr/local --disable-debug --disable-doc --enable-vaapi --enable-libvpl --enable-libopenh264 --enable-libzimg --enable-libdav1d && make -j2 && make install
 
 FROM debian:bookworm-slim AS download-tools
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip xz-utils && rm -rf /var/lib/apt/lists/*
@@ -31,11 +31,10 @@ RUN mkdir -p 7zip par2 licenses/7zip licenses/par2 && curl -fsSL https://github.
 RUN curl -fsSL https://github.com/animetosho/par2cmdline-turbo/releases/download/v1.5.0/par2cmdline-turbo-1.5.0-linux-amd64.zip -o par2.zip && echo "5a9f64386813456693c2ea1fb7649436fe7544bbdf97fd73b3483dfcc8aca464  par2.zip" | sha256sum -c - && unzip par2.zip -d par2 && chmod 755 par2/par2 && curl -fsSL https://github.com/animetosho/par2cmdline-turbo/releases/download/v1.5.0/par2cmdline-turbo-1.5.0.tar.xz -o licenses/par2/source.tar.xz && echo "035584144d3ac3b08fb5d7d4b844f60cf97404b6469f6aed7d9b9430a25bef0e  licenses/par2/source.tar.xz" | sha256sum -c - && tar -xJOf licenses/par2/source.tar.xz par2cmdline-turbo-1.5.0/COPYING > licenses/par2/COPYING
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 libopenh264-7 libzimg2 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 libopenh264-7 libzimg2 libdav1d6 zlib1g && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 media && useradd -u 1000 -g media -M media && mkdir -p /data /secrets && chown 1000:1000 /data /secrets
 COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffprobe /usr/local/bin/
 COPY --from=ffmpeg /build/ffmpeg-9.0.2/COPYING.LGPLv2.1 /build/ffmpeg-9.0.2/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/
 COPY --from=build /out/media-server /usr/local/bin/media-server
-COPY --from=build /out/foxytail-downloader /usr/local/bin/foxytail-downloader
 COPY --from=download-tools /tools/7zip/7zzs /usr/local/bin/7zz
 COPY --from=download-tools /tools/par2/par2 /usr/local/bin/par2
 COPY --from=download-tools /tools/licenses/ /usr/share/licenses/download-tools/

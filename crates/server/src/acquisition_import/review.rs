@@ -82,16 +82,16 @@ pub struct ImportReview {
     pub can_reinspect: bool,
 }
 
-#[utoipa::path(get, path = "/api/v1/integrations/{id}/downloads/{nzo_id}/import-review", operation_id = "acquisition_import_review", tag = "acquisition", params(("id" = Uuid, Path), ("nzo_id" = String, Path)), responses((status = 200, body = ImportReview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(get, path = "/api/v1/downloads/{download_id}/import-review", operation_id = "acquisition_import_review", tag = "acquisition", params(("download_id" = Uuid, Path)), responses((status = 200, body = ImportReview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((integration, nzo)): Path<(Uuid, String)>,
+    Path(download): Path<Uuid>,
 ) -> ApiResult<Json<ImportReview>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let (id,library_id,request_id,title,kind,scope,details):(Uuid,Uuid,Uuid,String,String,Value,Value)=sqlx::query_as("SELECT a.id,a.library_id,r.id,r.title,r.kind,r.scope,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.integration_id=$1 AND a.nzo_id=$2 AND a.status='needs_attention' AND (NOT r.protected OR ($3 AND r.profile_id=$4))")
-        .bind(integration).bind(nzo).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&state.db).await?;
+    let (id,library_id,request_id,title,kind,scope,details):(Uuid,Uuid,Uuid,String,String,Value,Value)=sqlx::query_as("SELECT a.id,a.library_id,r.id,r.title,r.kind,r.scope,a.details FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id=$1 AND a.status='needs_attention' AND (NOT r.protected OR ($2 AND r.profile_id=$3))")
+        .bind(download.to_string()).bind(identity.unlocked).bind(identity.profile_id).fetch_one(&state.db).await?;
     let manifest = &details["import_manifest"];
     let entries = manifest
         .as_array()

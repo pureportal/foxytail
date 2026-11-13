@@ -84,7 +84,6 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
     config.schema = format!("standard_{}", Uuid::new_v4().simple());
     config.data_root = directory.path().into();
     config.library_roots = vec![directory.path().into()];
-    config.download_roots = vec![directory.path().into()];
     config.local_http = true;
     let schema = config.schema.clone();
     let state = media_server::connect(config, true).await.unwrap();

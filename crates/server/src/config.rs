@@ -14,7 +14,6 @@ pub struct Config {
     pub public_url: Option<Url>,
     pub data_root: PathBuf,
     pub library_roots: Vec<PathBuf>,
-    pub download_roots: Vec<PathBuf>,
     pub artwork_root: PathBuf,
     pub web_root: PathBuf,
     pub database: PgConnectOptions,
@@ -116,6 +115,10 @@ fn value(name: &str, default: &str) -> String {
 impl Config {
     pub fn artwork_directory(&self) -> PathBuf {
         self.data_root.join(&self.artwork_root)
+    }
+
+    pub fn downloads_directory(&self) -> PathBuf {
+        self.data_root.join("downloads")
     }
 
     pub(crate) fn public_origin(&self, headers: &HeaderMap) -> Option<Url> {
@@ -254,11 +257,6 @@ impl Config {
             library_roots.iter().all(|path| path.is_absolute()),
             "MEDIA_LIBRARY_ROOTS must contain absolute paths"
         );
-        let download_roots = configured_paths("MEDIA_DOWNLOAD_ROOTS");
-        ensure!(
-            download_roots.iter().all(|path| path.is_absolute()),
-            "MEDIA_DOWNLOAD_ROOTS must contain absolute paths"
-        );
         let artwork_root = PathBuf::from(value("MEDIA_ARTWORK_ROOT", "artwork"));
         ensure!(
             !artwork_root.as_os_str().is_empty(),
@@ -269,7 +267,6 @@ impl Config {
             public_url,
             data_root: PathBuf::from(value("MEDIA_DATA_ROOT", "./data")),
             library_roots,
-            download_roots,
             artwork_root,
             web_root: PathBuf::from(value("MEDIA_WEB_ROOT", "apps/web/dist")),
             database,

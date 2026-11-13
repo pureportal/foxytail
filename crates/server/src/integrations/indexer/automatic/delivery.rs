@@ -3,7 +3,6 @@ use crate::{
     AppState,
     error::{ApiError, ApiResult},
     integrations::{
-        self,
         indexer::{search::snapshot, selection, submission},
         submissions,
     },
@@ -21,10 +20,7 @@ struct Pending {
     profile_id: Uuid,
     indexer_id: Uuid,
     release_id: Uuid,
-    downloader_id: Uuid,
-    downloader_signature: String,
     library_id: Uuid,
-    category: String,
 }
 
 async fn fail(
@@ -67,7 +63,6 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
         pending.id,
         pending.request_id,
         pending.profile_id,
-        pending.downloader_id,
         pending.library_id,
         None,
     )
@@ -76,14 +71,6 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
     if selected.indexer.id != pending.indexer_id {
         return Err(ApiError(StatusCode::CONFLICT, "release_search_stale"));
     }
-    let downloader = integrations::get(state, pending.downloader_id).await?;
-    if downloader.configuration_signature() != pending.downloader_signature {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "provider_configuration_changed",
-        ));
-    }
-    downloader.verify_configuration(&mut tx).await?;
     tx.commit().await?;
     let nzb = submission::fetch(state, &selected.indexer, &selected.guid).await?;
     let mut tx = state.db.begin().await?;
@@ -114,11 +101,9 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
         &mut tx,
         pending.id,
         pending.profile_id,
-        &downloader,
         submissions::Submission {
             request_id: pending.request_id,
             nzb,
-            category: pending.category.clone(),
             library_id: Some(pending.library_id),
             folder_id: folder,
             release_id: Some(pending.release_id),
@@ -149,7 +134,7 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
 }
 
 pub(crate) async fn run(state: &AppState, id: Uuid, owner: Uuid) -> anyhow::Result<()> {
-    let pending:Option<Pending>=sqlx::query_as("SELECT id,request_id,generation,profile_id,indexer_id,release_id,downloader_id,downloader_signature,library_id,category FROM automatic_acquisitions WHERE id=$1 AND state='queued'").bind(id).fetch_optional(&state.db).await?;
+    let pending:Option<Pending>=sqlx::query_as("SELECT id,request_id,generation,profile_id,indexer_id,release_id,library_id FROM automatic_acquisitions WHERE id=$1 AND state='queued'").bind(id).fetch_optional(&state.db).await?;
     let Some(pending) = pending else {
         return Ok(());
     };

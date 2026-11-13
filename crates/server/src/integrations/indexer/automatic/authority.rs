@@ -43,12 +43,11 @@ pub(crate) async fn authorize(
     id: Uuid,
     request: Uuid,
     profile: Uuid,
-    downloader: Uuid,
     library: Uuid,
     acquisition: Option<Uuid>,
 ) -> ApiResult<()> {
-    let actor:Option<(String,bool)>=sqlx::query_as("SELECT r.kind,r.protected FROM automatic_acquisitions selected JOIN request_search_monitors m ON m.request_id=selected.request_id AND m.generation=selected.generation JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE selected.id=$1 AND selected.request_id=$2 AND selected.profile_id=$3 AND m.profile_id=$3 AND selected.downloader_id=$4 AND m.automatic_downloader_id=$4 AND selected.library_id=$5 AND m.automatic_library_id=$5 AND selected.category=m.automatic_category AND m.enabled AND (NOT r.protected OR r.profile_id=m.profile_id) AND a.adult AND a.admin AND (($6::uuid IS NULL AND selected.state='queued' AND selected.acquisition_id IS NULL) OR ($6 IS NOT NULL AND selected.state='staged' AND selected.acquisition_id=$6)) FOR SHARE OF m,p,a")
-        .bind(id).bind(request).bind(profile).bind(downloader).bind(library).bind(acquisition).fetch_optional(&mut *connection).await?;
+    let actor:Option<(String,bool)>=sqlx::query_as("SELECT r.kind,r.protected FROM automatic_acquisitions selected JOIN request_search_monitors m ON m.request_id=selected.request_id AND m.generation=selected.generation JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE selected.id=$1 AND selected.request_id=$2 AND selected.profile_id=$3 AND m.profile_id=$3 AND selected.library_id=$4 AND m.automatic_library_id=$4 AND m.enabled AND (NOT r.protected OR r.profile_id=m.profile_id) AND a.adult AND a.admin AND (($5::uuid IS NULL AND selected.state='queued' AND selected.acquisition_id IS NULL) OR ($5 IS NOT NULL AND selected.state='staged' AND selected.acquisition_id=$5)) FOR SHARE OF m,p,a")
+        .bind(id).bind(request).bind(profile).bind(library).bind(acquisition).fetch_optional(&mut *connection).await?;
     let (kind, protected) = actor.ok_or(ApiError(
         StatusCode::FORBIDDEN,
         "automatic_authorization_expired",
@@ -63,14 +62,7 @@ pub(crate) async fn configuration(
     protected: bool,
     profile: Uuid,
 ) -> ApiResult<()> {
-    crate::integrations::submissions::validate_category(&target.category)?;
-    self::target(connection, target.library_id, kind, protected, profile).await?;
-    let configured:bool=sqlx::query_scalar("SELECT kind IN ('foxytail','sabnzbd') AND enabled AND options ? 'download_path' FROM integrations WHERE id=$1 FOR SHARE")
-        .bind(target.downloader_id).fetch_one(connection).await?;
-    if !configured {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
-    }
-    Ok(())
+    self::target(connection, target.library_id, kind, protected, profile).await
 }
 
 pub(crate) async fn needed(

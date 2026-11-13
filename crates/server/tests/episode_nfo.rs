@@ -250,7 +250,7 @@ async fn imports(
         for (season, episode, provider) in [(1, 12, "101"), (2, 1, "102")] {
             sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title) VALUES($1,$2,$3,$4,'Provider title')").bind(request).bind(season).bind(episode).bind((!reviewed).then_some(provider)).execute(&state.db).await.unwrap();
         }
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)").bind(acquisition).bind(request).bind(integration).bind(library).bind(acquisition.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)").bind(acquisition).bind(request).bind(integration).bind(library).bind(acquisition.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
         let action = format!("/api/v1/integrations/{integration}/action");
         if reviewed {
             assert!(acquisition_import::run(state, acquisition).await.is_err());
@@ -287,7 +287,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -308,7 +308,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"reinspect","nzo_id":acquisition})
+                    json!({"action":"reinspect","download_id":acquisition})
                 )
                 .await
                 .status(),
@@ -322,7 +322,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"reinspect","nzo_id":acquisition})
+                    json!({"action":"reinspect","download_id":acquisition})
                 )
                 .await
                 .status(),
@@ -335,7 +335,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -348,7 +348,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -378,7 +378,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","nzo_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -433,7 +433,7 @@ async fn imports(
             api.call(
                 Method::POST,
                 &action,
-                json!({"action":"reinspect","nzo_id":acquisition})
+                json!({"action":"reinspect","download_id":acquisition})
             )
             .await
             .status(),
@@ -454,7 +454,7 @@ async fn imports(
             .call(
                 Method::POST,
                 &action,
-                json!({"action":"reinspect","nzo_id":acquisition}),
+                json!({"action":"reinspect","download_id":acquisition}),
             )
             .await;
         assert_eq!(locked.status(), 409);

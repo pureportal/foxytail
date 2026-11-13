@@ -71,7 +71,7 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
             return StatusCode::BAD_GATEWAY.into_response();
         }
         let nzo = Uuid::new_v4().to_string();
-        service.slots.lock().await.push(json!({"nzo_id":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
+        service.slots.lock().await.push(json!({"download_id":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
         if matches!(mode, Mode::Hold) {
             service.started.notify_one();
             service.resume.acquire().await.unwrap().forget();
@@ -79,7 +79,7 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
         if matches!(mode, Mode::LostReply) {
             return (StatusCode::BAD_GATEWAY, "private-provider-path").into_response();
         }
-        return axum::Json(json!({"status":true,"nzo_ids":[nzo]})).into_response();
+        return axum::Json(json!({"status":true,"download_ids":[nzo]})).into_response();
     }
     service.reads.fetch_add(1, Ordering::SeqCst);
     let form: HashMap<String, String> = url::form_urlencoded::parse(body.as_bytes())
@@ -97,8 +97,9 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
             .filter(|slot| {
                 if let Some(search) = form.get("search") {
                     slot["name"].as_str() == Some(search.as_str())
-                } else if let Some(ids) = form.get("nzo_ids") {
-                    ids.split(',').any(|id| slot["nzo_id"].as_str() == Some(id))
+                } else if let Some(ids) = form.get("download_ids") {
+                    ids.split(',')
+                        .any(|id| slot["download_id"].as_str() == Some(id))
                 } else {
                     true
                 }
@@ -152,7 +153,7 @@ impl Fixture {
         let response=self.call(Method::POST,&format!("/api/v1/integrations/{}/action",self.integration),json!({"action":"submit","request_id":request,"nzb":include_str!("../fixtures/valid.nzb"),"category":"fixture"}),&self.token).await;
         assert_eq!(response.status(), 202, "{}", response.text().await.unwrap());
         let value: Value = response.json().await.unwrap();
-        assert!(value["nzo_id"].is_null());
+        assert!(value["download_id"].is_null());
         value["acquisition_id"].as_str().unwrap().parse().unwrap()
     }
     pub async fn inspect(&self, id: Uuid) -> Value {

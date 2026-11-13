@@ -155,7 +155,7 @@ pub(crate) async fn refresh_in(
     let Some((kind, status, reason)) = row else {
         return Ok(false);
     };
-    let active: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))")
+    let active: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submitted','queued','paused','downloading','post_processing','validating','importing'))")
         .bind(request).fetch_one(&mut *connection).await?;
     if active {
         return Ok(false);

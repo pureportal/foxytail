@@ -88,9 +88,9 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         }
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Requested album','validating')").bind(request).bind(profile).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,'release',$4,'validating',$5)").bind(acquisition).bind(request).bind(integration).bind(nzo.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,'release',$4,'validating',$5)").bind(acquisition).bind(request).bind(integration).bind(nzo.to_string()).bind(format!("/downloads/{folder}")).execute(&state.db).await.unwrap();
         let route=format!("/api/v1/integrations/{integration}/action");
-        assert_eq!(call(Method::POST,route.clone(),json!({"action":"import","nzo_id":nzo})).await.unwrap().status(),200);
+        assert_eq!(call(Method::POST,route.clone(),json!({"action":"import","download_id":nzo})).await.unwrap().status(),200);
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let detail:Value=call(Method::GET,format!("/api/v1/requests/{request}"),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(detail["request"]["status"],"available"); assert_eq!(detail["items"].as_array().unwrap().len(),2);
@@ -110,7 +110,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         let failed=Uuid::new_v4();let failed_request=Uuid::new_v4();let failed_folder=format!("foxytail-{failed}");let failed_source=incoming.join(&failed_folder);tokio::fs::create_dir(&failed_source).await.unwrap();
         tokio::fs::write(failed_source.join("invalid.flac"),b"This is not media").await.unwrap();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Bad download','validating')").bind(failed_request).bind(profile).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory,library_id) VALUES($1,$2,$3,'bad',$4,'validating',$5,$6)").bind(failed).bind(failed_request).bind(integration).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{failed_folder}")).bind(library).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory,library_id) VALUES($1,$2,$3,'bad',$4,'validating',$5,$6)").bind(failed).bind(failed_request).bind(integration).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{failed_folder}")).bind(library).execute(&state.db).await.unwrap();
         assert!(media_server::acquisition_import::run(&state,failed).await.is_err());
         assert!(!root.join(&failed_folder).exists());
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(failed_request).fetch_one(&state.db).await.unwrap(),"needs_attention");
@@ -123,7 +123,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         for name in ["one.flac","two.flac"] {tokio::fs::copy(pristine.join(name),interrupted_source.join(name)).await.unwrap();}
         tokio::fs::write(interrupted_target.join("two.flac"),b"Existing destination must be retained").await.unwrap();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Interrupted import','validating')").bind(interrupted_request).bind(profile).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status,source_directory,library_id) VALUES($1,$2,$3,'interrupted',$4,'validating',$5,$6)").bind(interrupted).bind(interrupted_request).bind(integration).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{interrupted_folder}")).bind(library).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status,source_directory,library_id) VALUES($1,$2,$3,'interrupted',$4,'validating',$5,$6)").bind(interrupted).bind(interrupted_request).bind(integration).bind(Uuid::new_v4().to_string()).bind(format!("/downloads/{interrupted_folder}")).bind(library).execute(&state.db).await.unwrap();
         assert!(media_server::acquisition_import::run(&state,interrupted).await.is_err());
         assert_eq!(jobs::fingerprint(&interrupted_target.join("one.flac")).await.unwrap(),original);
         assert_eq!(tokio::fs::read(interrupted_target.join("two.flac")).await.unwrap(),b"Existing destination must be retained");

@@ -42,7 +42,7 @@ async fn download(
     }
     let collection = form["mode"].as_str();
     let slots = if collection == "queue" {
-        json!([{"nzo_id":state.nzo,"status":"Downloading","percentage":"50"}])
+        json!([{"download_id":state.nzo,"status":"Downloading","percentage":"50"}])
     } else {
         json!([])
     };
@@ -79,7 +79,7 @@ async fn an_enqueue_during_execution_survives_the_workers_completion_update() {
         let integration = Uuid::new_v4();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'movie','Job fixture','submitted')").bind(request).bind(profile).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'sabnzbd','Job fixture',$2,$3)").bind(integration).bind(origin).bind(security::encrypt("test-only-key", &state.config.master_key).unwrap()).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,nzo_id,status) VALUES($1,$2,$3,'job-fixture',$4,'submitted')").bind(Uuid::new_v4()).bind(request).bind(integration).bind(downloader.nzo.to_string()).execute(&state.db).await.unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status) VALUES($1,$2,$3,'job-fixture',$4,'submitted')").bind(Uuid::new_v4()).bind(request).bind(integration).bind(downloader.nzo.to_string()).execute(&state.db).await.unwrap();
         let key = format!("reconcile:{integration}");
         let job = jobs::enqueue(&state, "reconcile", json!({"integration_id":integration}), key.clone()).await.unwrap();
         let worker_state = state.clone();

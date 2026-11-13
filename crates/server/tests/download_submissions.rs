@@ -60,7 +60,7 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
         assert!(job_dispatch::run_next(&restarted).await.unwrap());
         let submitted=fixture.inspect(resumed).await;
         assert_eq!(submitted["status"],"submitted");
-        assert!(submitted["nzo_id"].is_string());
+        assert!(submitted["download_id"].is_string());
         assert_eq!(fixture.posts(),1);
         sqlx::query("UPDATE acquisitions SET last_seen_at=now()-interval '2 minutes' WHERE id=$1").bind(resumed).execute(&fixture.state.db).await.unwrap();
         let queue:Value=fixture.call(Method::GET,&format!("/api/v1/integrations/{}/queue",fixture.integration),Value::Null,&fixture.token).await.json().await.unwrap();
@@ -143,7 +143,7 @@ async fn uncertain_posts_and_worker_restart_reconcile_without_posting_again() {
             assert!(job_dispatch::run_next(&restarted).await.unwrap());
             let recovered=fixture.inspect(acquisition).await;
             assert_eq!(recovered["status"],"queued");
-            assert!(recovered["nzo_id"].is_string());
+            assert!(recovered["download_id"].is_string());
             assert_eq!(fixture.posts(),posts);
             restarted.db.close().await;
         }
@@ -311,7 +311,7 @@ async fn an_unconfirmed_submission_requires_attention_without_success_or_resubmi
         let missing = fixture.inspect(acquisition).await;
         assert_eq!(missing["status"], "missing");
         assert_eq!(missing["error_code"], "submission_unconfirmed");
-        assert!(missing["nzo_id"].is_null());
+        assert!(missing["download_id"].is_null());
         let detail: Value = fixture
             .call(
                 Method::GET,

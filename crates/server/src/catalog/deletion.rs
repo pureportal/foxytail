@@ -47,7 +47,7 @@ pub async fn delete(
     }
     let group: Vec<Uuid> = members.iter().map(|member| member.id).collect();
     let busy: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM acquisitions WHERE library_id=ANY($1) AND status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))
+        "SELECT EXISTS(SELECT 1 FROM acquisitions WHERE library_id=ANY($1) AND status IN ('pending_submission','submitting','submitted','queued','paused','downloading','post_processing','validating','importing'))
             OR EXISTS(SELECT 1 FROM automatic_acquisitions WHERE library_id=ANY($1) AND state='staged')
             OR EXISTS(SELECT 1 FROM import_journal WHERE library_id=ANY($1) AND state IN ('copying','copied'))
             OR EXISTS(SELECT 1 FROM storage_moves WHERE library_id=ANY($1) AND state IN ('copying','publishing','cleanup'))",
@@ -65,7 +65,7 @@ pub async fn delete(
     .bind(&group)
     .fetch_all(&mut *tx)
     .await?;
-    sqlx::query("UPDATE request_search_monitors SET automatic_downloader_id=NULL,automatic_library_id=NULL,automatic_folder_id=NULL,automatic_category=NULL,active_search_id=NULL,generation=gen_random_uuid(),updated_at=now() WHERE automatic_library_id=ANY($1)")
+    sqlx::query("UPDATE request_search_monitors SET automatic_library_id=NULL,automatic_folder_id=NULL,active_search_id=NULL,generation=gen_random_uuid(),updated_at=now() WHERE automatic_library_id=ANY($1)")
         .bind(&group)
         .execute(&mut *tx)
         .await?;

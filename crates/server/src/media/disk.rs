@@ -17,6 +17,10 @@ pub(crate) async fn available(path: &Path) -> Result<u64> {
     Ok(usage(path).await?.available)
 }
 
+pub(crate) fn available_now(path: &Path) -> Result<u64> {
+    Ok(space(path)?.available)
+}
+
 pub(crate) async fn usage(path: &Path) -> Result<Usage> {
     let path = path.to_owned();
     tokio::task::spawn_blocking(move || space(&path)).await?

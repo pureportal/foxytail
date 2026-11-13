@@ -1,21 +1,13 @@
 pub(crate) mod bundled;
 pub mod configuration;
 pub mod diagnostics;
-mod download_controls;
-pub(crate) mod download_paths;
+pub(crate) mod download_controls;
 pub mod downloads;
-pub mod gateway;
 pub mod indexer;
-pub mod native;
 mod nzb;
 mod reconciliation;
-mod slots;
 pub(crate) mod submissions;
-pub use reconciliation::reconcile;
-
-pub(crate) fn is_downloader(kind: &str) -> bool {
-    matches!(kind, "foxytail" | "sabnzbd")
-}
+pub use reconciliation::{reconcile, schedule as schedule_reconcile};
 
 use crate::{
     AppState,
@@ -156,27 +148,6 @@ pub(crate) async fn client(base: &str, private: bool) -> Result<(reqwest::Client
         .resolve_to_addrs(host, &addresses)
         .build()?;
     Ok((client, url))
-}
-async fn sab(
-    state: &AppState,
-    integration: &Integration,
-    params: Vec<(&str, String)>,
-) -> Result<Value> {
-    ensure!(
-        crate::integrations::is_downloader(&integration.kind),
-        "Not a downloader integration"
-    );
-    let (client, mut url) = client(&integration.base_url, true).await?;
-    url.set_path(&format!("{}/api", url.path().trim_end_matches('/')));
-    let key = security::decrypt(&integration.encrypted_secret, &state.config.master_key)?;
-    let mut form = vec![
-        ("apikey".to_owned(), key),
-        ("output".to_owned(), "json".to_owned()),
-    ];
-    form.extend(params.into_iter().map(|(k, v)| (k.to_owned(), v)));
-    let response = client.post(url).form(&form).send().await?;
-    ensure!(response.status().is_success(), "SABnzbd request failed");
-    response_json(response).await
 }
 #[cfg(test)]
 mod tests {

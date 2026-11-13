@@ -30,7 +30,8 @@ pub struct SearchMonitorInput {
     pub enabled: bool,
     pub interval_seconds: u32,
     pub next_search_at: Option<DateTime<Utc>>,
-    pub automatic: Option<super::ReleaseTarget>,
+    #[serde(default)]
+    pub automatic: bool,
     #[serde(default)]
     pub decision_profile_id: Option<Uuid>,
 }
@@ -45,13 +46,14 @@ pub struct SearchMonitor {
     pub next_search_at: DateTime<Utc>,
     pub last_search_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
-    pub automatic: Option<super::ReleaseTarget>,
+    #[serde(default)]
+    pub automatic: bool,
     #[serde(default)]
     pub decision_profile_id: Option<Uuid>,
 }
 
 async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option<SearchMonitor>> {
-    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',CASE WHEN automatic_downloader_id IS NOT NULL THEN jsonb_build_object('downloader_id',automatic_downloader_id,'category',coalesce(automatic_category,'')) END,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
+    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',automatic_library_id IS NOT NULL,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
     crate::api::response::<Option<SearchMonitor>>(json!(value)).map(|Json(value)| value)
 }
 
@@ -127,12 +129,15 @@ pub async fn update(
     if existing != input.generation {
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
-    let automatic = match input.automatic {
-        Some(target) if input.enabled => {
-            crate::integrations::submissions::validate_category(&target.category)?;
-            Some(target.resolve(&mut tx, identity.profile_id, id).await?)
-        }
-        _ => None,
+    let automatic = if input.enabled && input.automatic {
+        let destination =
+            crate::catalog::destinations::for_request(&mut tx, identity.profile_id, id).await?;
+        Some(super::SelectRelease {
+            library_id: destination.library,
+            folder_id: None,
+        })
+    } else {
+        None
     };
     if let Some(target) = automatic.as_ref().filter(|_| input.enabled) {
         super::automatic::authority::configuration(
@@ -156,9 +161,9 @@ pub async fn update(
         }
         None => input.policy,
     };
-    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_downloader_id,automatic_library_id,automatic_category,decision_profile_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_downloader_id=excluded.automatic_downloader_id,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,automatic_category=excluded.automatic_category,decision_profile_id=excluded.decision_profile_id,language_override=excluded.language_override,season_cursor=NULL,last_error=NULL,active_search_id=NULL,updated_at=now()")
+    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_library_id,decision_profile_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,decision_profile_id=excluded.decision_profile_id,language_override=excluded.language_override,season_cursor=NULL,miss_streak=0,last_error=NULL,active_search_id=NULL,updated_at=now()")
         .bind(id).bind(Uuid::new_v4()).bind(identity.profile_id).bind(json!(policy)).bind(input.enabled).bind(input.interval_seconds as i32).bind(next)
-        .bind(automatic.as_ref().map(|target|target.downloader_id)).bind(automatic.as_ref().map(|target|target.library_id)).bind(automatic.as_ref().map(|target|target.category.as_str())).bind(input.decision_profile_id).bind(&language_override).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *tx).await?;
+        .bind(automatic.as_ref().map(|target|target.library_id)).bind(input.decision_profile_id).bind(&language_override).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *tx).await?;
     let cancelled =
         super::automatic::cancel_pending(&mut tx, id, "automatic_acquisition_reconfigured").await?;
     if status == "selected" && cancelled {
@@ -195,6 +200,7 @@ struct Pending {
     indexer_id: Option<Uuid>,
     policy: Value,
     interval_seconds: i32,
+    miss_streak: i32,
     next_search_at: DateTime<Utc>,
     authorized: bool,
     database_time: DateTime<Utc>,
@@ -206,6 +212,13 @@ struct Pending {
 }
 
 const NEXT_STEP_DELAY: Duration = Duration::from_secs(5);
+const LONGEST_WAIT_SECONDS: u64 = 7 * 24 * 3600;
+
+pub(crate) fn cycle_delay(interval_seconds: i32, miss_streak: i32) -> Duration {
+    let base = interval_seconds.max(1) as u64;
+    let grown = base + base / 2 * miss_streak.max(0) as u64;
+    Duration::from_secs(grown.min(LONGEST_WAIT_SECONDS.max(base)))
+}
 
 struct Step {
     indexer: Uuid,
@@ -227,7 +240,7 @@ async fn next_season_focus(
         return Ok(None);
     }
     let mut connection = state.db.acquire().await?;
-    let busy: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM automatic_acquisitions WHERE request_id=$1 AND state IN ('queued','staged')) OR EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submission_unknown','retry_unknown','submitted','queued','paused','downloading','post_processing','validating','importing'))")
+    let busy: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM automatic_acquisitions WHERE request_id=$1 AND state IN ('queued','staged')) OR EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submitted','queued','paused','downloading','post_processing','validating','importing'))")
         .bind(request)
         .fetch_one(&mut *connection)
         .await?;
@@ -285,13 +298,15 @@ async fn end_cycle(
     let error = priority::current(order, None)
         .is_none()
         .then_some("indexer_disabled");
-    let updated=sqlx::query("UPDATE request_search_monitors SET indexer_id=NULL,season_cursor=NULL,active_search_id=NULL,last_error=COALESCE($3,last_error),next_search_at=now()+make_interval(secs=>$4),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
-        .bind(request).bind(monitor.generation).bind(error).bind(f64::from(monitor.interval_seconds)).execute(&state.db).await?.rows_affected();
-    Ok((updated == 1).then(|| Duration::from_secs(monitor.interval_seconds as u64)))
+    let streak = monitor.miss_streak.saturating_add(1);
+    let delay = cycle_delay(monitor.interval_seconds, streak);
+    let updated=sqlx::query("UPDATE request_search_monitors SET indexer_id=NULL,season_cursor=NULL,active_search_id=NULL,last_error=COALESCE($3,last_error),miss_streak=$5,next_search_at=now()+make_interval(secs=>$4),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
+        .bind(request).bind(monitor.generation).bind(error).bind(delay.as_secs_f64()).bind(streak).execute(&state.db).await?.rows_affected();
+    Ok((updated == 1).then_some(delay))
 }
 
 pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Option<Duration>> {
-    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,r.protected,(a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id)) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(request_id).fetch_optional(&state.db).await?;
+    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.miss_streak,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,r.protected,(a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id)) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(request_id).fetch_optional(&state.db).await?;
     let Some(monitor) = monitor else {
         return Ok(None);
     };
@@ -403,17 +418,18 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     {
         tracing::warn!(error_code = "ai_release_names_unavailable", cause = %error, "Release name lookup not scheduled");
     }
+    let streak = match (next_season, fallback, unmatched) {
+        (None, None, true) => monitor.miss_streak.saturating_add(1),
+        (_, _, true) => monitor.miss_streak,
+        (_, _, false) => 0,
+    };
     let (cursor, season, delay) = match (next_season, fallback) {
         (Some(season), _) => (Some(step.indexer), Some(season), NEXT_STEP_DELAY),
         (None, Some(next)) => (Some(next), None, NEXT_STEP_DELAY),
-        (None, None) => (
-            None,
-            None,
-            Duration::from_secs(monitor.interval_seconds as u64),
-        ),
+        (None, None) => (None, None, cycle_delay(monitor.interval_seconds, streak)),
     };
-    let updated = sqlx::query("UPDATE request_search_monitors SET indexer_id=$3,season_cursor=$4,last_search_at=now(),last_error=$5,next_search_at=now()+make_interval(secs=>$6),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
-        .bind(request_id).bind(monitor.generation).bind(cursor).bind(season).bind(reason).bind(delay.as_secs_f64()).execute(&state.db).await?.rows_affected();
+    let updated = sqlx::query("UPDATE request_search_monitors SET indexer_id=$3,season_cursor=$4,last_search_at=now(),last_error=$5,miss_streak=$7,next_search_at=now()+make_interval(secs=>$6),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
+        .bind(request_id).bind(monitor.generation).bind(cursor).bind(season).bind(reason).bind(delay.as_secs_f64()).bind(streak).execute(&state.db).await?.rows_affected();
     Ok((updated == 1).then_some(delay))
 }
 
@@ -421,7 +437,7 @@ pub(crate) async fn search_now(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    Ok(sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),active_search_id=NULL,indexer_id=NULL,season_cursor=NULL WHERE request_id=$1 AND enabled")
+    Ok(sqlx::query("UPDATE request_search_monitors SET next_search_at=clock_timestamp(),miss_streak=0,active_search_id=NULL,indexer_id=NULL,season_cursor=NULL WHERE request_id=$1 AND enabled")
         .bind(request)
         .execute(connection)
         .await?
@@ -452,4 +468,18 @@ async fn pause_unauthorized(state: &AppState, request: Uuid, generation: Uuid) -
     }
     tx.commit().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn searches_slow_down_by_half_the_interval_per_miss_and_stay_bounded() {
+        assert_eq!(cycle_delay(21_600, 0), Duration::from_secs(21_600));
+        assert_eq!(cycle_delay(21_600, 1), Duration::from_secs(32_400));
+        assert_eq!(cycle_delay(21_600, 4), Duration::from_secs(64_800));
+        assert_eq!(cycle_delay(21_600, 1_000), Duration::from_secs(604_800));
+        assert_eq!(cycle_delay(900_000, 3), Duration::from_secs(900_000));
+    }
 }

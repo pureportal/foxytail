@@ -21,7 +21,7 @@ mod xml;
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    integrations::{Integration, get, submissions},
+    integrations::{Integration, get},
 };
 use axum::{
     Json,
@@ -117,62 +117,29 @@ pub async fn search(
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SelectRelease {
-    pub downloader_id: Uuid,
     pub library_id: Uuid,
     #[serde(default)]
     pub folder_id: Option<Uuid>,
-    #[serde(default)]
-    pub category: String,
 }
 
-#[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ReleaseTarget {
-    pub downloader_id: Uuid,
-    #[serde(default)]
-    pub category: String,
-}
-
-impl ReleaseTarget {
-    pub(crate) async fn resolve(
-        self,
-        connection: &mut sqlx::PgConnection,
-        profile: Uuid,
-        request: Uuid,
-    ) -> ApiResult<SelectRelease> {
-        let destination =
-            crate::catalog::destinations::for_request(connection, profile, request).await?;
-        Ok(SelectRelease {
-            downloader_id: self.downloader_id,
-            library_id: destination.library,
-            folder_id: None,
-            category: self.category,
-        })
-    }
-}
-
-#[utoipa::path(post, path = "/api/v1/requests/{id}/releases/{release_id}/submit", operation_id = "request_release_submit", tag = "acquisition", params(("id" = Uuid, Path), ("release_id" = Uuid, Path)), request_body = ReleaseTarget, responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(post, path = "/api/v1/requests/{id}/releases/{release_id}/submit", operation_id = "request_release_submit", tag = "acquisition", params(("id" = Uuid, Path), ("release_id" = Uuid, Path)), responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn submit(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((id, release_id)): Path<(Uuid, Uuid)>,
-    Json(input): Json<ReleaseTarget>,
 ) -> ApiResult<(
     StatusCode,
     Json<crate::provider_operations::models::OperationStarted>,
 )> {
     let identity = auth::authenticate(&state, &headers).await?;
     let (kind, protected) = request(&state, &identity, id).await?;
-    submissions::validate_category(&input.category)?;
-    let downloader = get(&state, input.downloader_id).await?;
-    if !crate::integrations::is_downloader(&downloader.kind) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "downloader_required"));
-    }
-    if downloader.options.get("download_path").is_none() {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
-    }
     let mut tx = state.db.begin().await?;
-    let input = input.resolve(&mut tx, identity.profile_id, id).await?;
+    let destination =
+        crate::catalog::destinations::for_request(&mut tx, identity.profile_id, id).await?;
+    let input = SelectRelease {
+        library_id: destination.library,
+        folder_id: None,
+    };
     let selection = selection::authorize(&mut tx, id, release_id).await?;
     crate::acquisition_import::authorize_target(
         &mut tx,
@@ -191,7 +158,6 @@ pub async fn submit(
         json!(submission::Input {
             release_id,
             target: input,
-            downloader_signature: downloader.configuration_signature()
         }),
         Some(crate::provider_operations::Target::Request(id)),
     )

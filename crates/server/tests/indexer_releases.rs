@@ -83,7 +83,7 @@ async fn downloader(State(fixture): State<Fixture>, body: String) -> Json<Value>
     if *fixture.mode.read().await == "reject-sab" {
         return Json(json!({"status":false,"error":"private-provider-path"}));
     }
-    Json(json!({"status":true,"nzo_ids":[Uuid::new_v4().to_string()]}))
+    Json(json!({"status":true,"download_ids":[Uuid::new_v4().to_string()]}))
 }
 
 async fn run_operation(

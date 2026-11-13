@@ -2,7 +2,7 @@ use super::{binding, outcome};
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    integrations::{self, Integration},
+    integrations::Integration,
     jobs, requests, security,
 };
 use axum::http::StatusCode;
@@ -14,7 +14,6 @@ use uuid::Uuid;
 struct Pending {
     acquisition_id: Uuid,
     request_id: Uuid,
-    integration_id: Uuid,
     library_id: Option<Uuid>,
     release_id: Option<Uuid>,
     indexer_id: Option<Uuid>,
@@ -22,17 +21,14 @@ struct Pending {
     session_id: Option<Uuid>,
     automatic_id: Option<Uuid>,
     profile_id: Uuid,
-    configuration_signature: String,
     request_fingerprint: String,
     fingerprint: String,
     encrypted_nzb: String,
-    category: String,
 }
 
 async fn authorize(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     pending: &Pending,
-    integration: &Integration,
     request: &binding::Request,
 ) -> ApiResult<()> {
     let identity = if let Some(session) = pending.session_id {
@@ -61,7 +57,6 @@ async fn authorize(
             automatic,
             pending.request_id,
             pending.profile_id,
-            integration.id,
             library,
             Some(pending.acquisition_id),
         )
@@ -87,15 +82,6 @@ async fn authorize(
     if !active {
         return Err(ApiError(StatusCode::CONFLICT, "submission_expired"));
     }
-    if !crate::integrations::is_downloader(&integration.kind)
-        || integration.configuration_signature() != pending.configuration_signature
-    {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "provider_configuration_changed",
-        ));
-    }
-    integration.verify_configuration(tx).await?;
     if let Some(release) = pending.release_id {
         let fresh:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM release_candidates c JOIN release_searches s ON s.id=c.search_id WHERE c.id=$1 AND s.request_id=$2 AND s.indexer_id=$3 AND s.created_at>now()-interval '24 hours' AND (c.assessment->>'eligible')::boolean)")
             .bind(release).bind(pending.request_id).bind(pending.indexer_id).fetch_one(&mut **tx).await?;
@@ -108,20 +94,15 @@ async fn authorize(
             return Err(ApiError(StatusCode::CONFLICT, "release_search_stale"));
         }
     }
-    if let Some(library) = pending.library_id {
-        if let Some(identity) = &identity {
-            crate::acquisition_import::authorize_target(
-                tx,
-                identity,
-                library,
-                &request.kind,
-                request.protected,
-            )
-            .await?;
-        }
-        if integration.options.get("download_path").is_none() {
-            return Err(ApiError(StatusCode::BAD_REQUEST, "import_not_configured"));
-        }
+    if let (Some(library), Some(identity)) = (pending.library_id, &identity) {
+        crate::acquisition_import::authorize_target(
+            tx,
+            identity,
+            library,
+            &request.kind,
+            request.protected,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -194,12 +175,7 @@ pub(crate) async fn fail_exhausted(connection: &mut sqlx::PgConnection) -> anyho
     Ok(())
 }
 
-async fn claim(
-    state: &AppState,
-    pending: &Pending,
-    integration: &Integration,
-    owner: Uuid,
-) -> ApiResult<bool> {
+async fn claim(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<bool> {
     let mut tx = state.db.begin().await?;
     let request = binding::read(&mut tx, pending.request_id).await?;
     let status: String =
@@ -210,7 +186,7 @@ async fn claim(
     if status != "pending_submission" {
         return Ok(false);
     }
-    authorize(&mut tx, pending, integration, &request).await?;
+    authorize(&mut tx, pending, &request).await?;
     let lease:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM jobs WHERE idempotency_key=$1 AND state='running' AND lease_owner=$2 AND lease_until>clock_timestamp())")
         .bind(format!("download_submit:{}",pending.acquisition_id)).bind(owner).fetch_one(&mut *tx).await?;
     if !lease {
@@ -242,22 +218,20 @@ async fn claim(
         Some("download_submitting"),
     )
     .await?;
-    jobs::enqueue_in(
-        &mut tx,
-        "reconcile",
-        json!({"integration_id":integration.id}),
-        format!("reconcile:{}", integration.id),
-    )
-    .await?;
+    jobs::enqueue_in(&mut tx, "reconcile", json!({}), "reconcile".into()).await?;
     tx.commit().await?;
     Ok(true)
 }
 
 async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<()> {
-    let integration = integrations::get(state, pending.integration_id).await?;
+    let store = state
+        .downloader
+        .store()
+        .await
+        .map_err(|_| ApiError(StatusCode::SERVICE_UNAVAILABLE, "downloader_unavailable"))?;
     let mut tx = state.db.begin().await?;
     let request = binding::read(&mut tx, pending.request_id).await?;
-    authorize(&mut tx, pending, &integration, &request).await?;
+    authorize(&mut tx, pending, &request).await?;
     tx.commit().await?;
     let nzb = security::decrypt(&pending.encrypted_nzb, &state.config.master_key)
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "decryption_failed"))?;
@@ -267,51 +241,29 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
             "invalid_submission_payload",
         ));
     }
-    let (client, mut url) = integrations::client(&integration.base_url, true)
-        .await
-        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "integration_unavailable"))?;
-    url.set_path(&format!("{}/api", url.path().trim_end_matches('/')));
-    let key = security::decrypt(&integration.encrypted_secret, &state.config.master_key)
-        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "decryption_failed"))?;
-    if !claim(state, pending, &integration, owner).await? {
+    if !claim(state, pending, owner).await? {
         return Ok(());
     }
-    let category = match pending.category.as_str() {
-        "" => integration
-            .options
-            .get("category")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        chosen => chosen.to_owned(),
-    };
-    let part = reqwest::multipart::Part::text(nzb)
-        .file_name(format!("foxytail-{}.nzb", pending.acquisition_id));
-    let form = reqwest::multipart::Form::new()
-        .text("mode", "addfile")
-        .text("output", "json")
-        .text("nzbname", format!("foxytail-{}", pending.acquisition_id))
-        .text("apikey", key)
-        .text("cat", category)
-        .part("nzbfile", part);
-    let result = match client.post(url).multipart(form).send().await {
-        Ok(response) if response.status().is_success() => {
-            integrations::response_json(response).await.ok()
-        }
-        _ => None,
-    };
+    let result = store
+        .submit(
+            &nzb,
+            Some(format!("foxytail-{}", pending.acquisition_id)),
+            String::new(),
+            None,
+        )
+        .await;
     outcome::record(state, pending.acquisition_id, pending.request_id, result).await
 }
 
 pub(crate) async fn run(state: &AppState, id: Uuid, owner: Uuid) -> anyhow::Result<()> {
-    let pending:Option<Pending>=sqlx::query_as("SELECT s.acquisition_id,a.request_id,a.integration_id,a.library_id,a.release_id,s.indexer_id,s.indexer_signature,s.session_id,s.automatic_id,s.profile_id,s.configuration_signature,s.request_fingerprint,a.fingerprint,s.encrypted_nzb,s.category FROM download_submissions s JOIN acquisitions a ON a.id=s.acquisition_id WHERE s.acquisition_id=$1 AND a.status='pending_submission'")
+    let pending:Option<Pending>=sqlx::query_as("SELECT s.acquisition_id,a.request_id,a.library_id,a.release_id,s.indexer_id,s.indexer_signature,s.session_id,s.automatic_id,s.profile_id,s.request_fingerprint,a.fingerprint,s.encrypted_nzb FROM download_submissions s JOIN acquisitions a ON a.id=s.acquisition_id WHERE s.acquisition_id=$1 AND a.status='pending_submission'")
         .bind(id).fetch_optional(&state.db).await?;
     let Some(pending) = pending else {
         return Ok(());
     };
     match deliver(state, &pending, owner).await {
         Ok(()) => Ok(()),
-        Err(error) if matches!(error.1, "database_failure" | "integration_unavailable") => Err(
+        Err(error) if matches!(error.1, "database_failure" | "downloader_unavailable") => Err(
             anyhow::anyhow!("Download submission dependency unavailable"),
         ),
         Err(error) => fail_pending(&mut *state.db.acquire().await?, id, error.1)
