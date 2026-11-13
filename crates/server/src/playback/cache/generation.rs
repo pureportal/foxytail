@@ -236,6 +236,7 @@ async fn build(
 }
 
 const ENCODER_ERROR_TAIL: usize = 4096;
+const SURROUND_AUDIO_BITRATE: &str = "640k";
 
 async fn error_tail(mut stderr: tokio::process::ChildStderr) -> String {
     let mut tail = Vec::new();
@@ -348,19 +349,19 @@ async fn render(
         command.args(["-c:v", "copy"]);
     }
     let transcode_audio = decision.mode == "audio-transcode" || decision.mode == "video-transcode";
-    command.args([
-        "-c:a",
-        if transcode_audio && decision.audio_codec == "aac" {
-            "aac"
-        } else {
-            "copy"
-        },
-    ]);
-    if transcode_audio && decision.audio_codec == "aac" {
-        command
-            .arg("-b:a")
-            .arg(decision.output.audio_bitrate.to_string())
-            .args(["-ac", "2"]);
+    match decision.audio_codec.as_str() {
+        "aac" if transcode_audio => {
+            command
+                .args(["-c:a", "aac", "-b:a"])
+                .arg(decision.output.audio_bitrate.to_string())
+                .args(["-ac", "2"]);
+        }
+        codec @ ("ac3" | "eac3") if transcode_audio => {
+            command.args(["-c:a", codec, "-b:a", SURROUND_AUDIO_BITRATE, "-ac", "6"]);
+        }
+        _ => {
+            command.args(["-c:a", "copy"]);
+        }
     }
     command
         .args([

@@ -237,3 +237,42 @@ fn text_subtitles_stay_direct_and_bitmap_subtitles_render_into_video() {
             .is_none()
     );
 }
+
+#[test]
+fn surround_audio_keeps_its_channels_when_the_client_decodes_dolby() {
+    let source = json!({"streams":[{"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080},{"index":1,"codec_type":"audio","codec_name":"dts","channels":6}],"format":{"format_name":"matroska,webm"}});
+    let mut caps = capabilities();
+    assert_eq!(
+        decide(&source, &caps, Selection::default())
+            .unwrap()
+            .audio_codec,
+        "aac"
+    );
+    caps.audio_codecs.push("ac3".into());
+    assert_eq!(
+        decide(&source, &caps, Selection::default())
+            .unwrap()
+            .audio_codec,
+        "ac3"
+    );
+    caps.audio_codecs.push("eac3".into());
+    let plan = decide(&source, &caps, Selection::default()).unwrap();
+    assert_eq!(
+        (plan.mode.as_str(), plan.audio_codec.as_str()),
+        ("audio-transcode", "eac3")
+    );
+    let stereo = json!({"streams":[{"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080},{"index":1,"codec_type":"audio","codec_name":"dts","channels":2}],"format":{"format_name":"matroska,webm"}});
+    assert_eq!(
+        decide(&stereo, &caps, Selection::default())
+            .unwrap()
+            .audio_codec,
+        "aac"
+    );
+    caps.audio_codecs.push("dts".into());
+    caps.containers.push("mkv".into());
+    let direct = decide(&source, &caps, Selection::default()).unwrap();
+    assert_eq!(
+        (direct.mode.as_str(), direct.audio_codec.as_str()),
+        ("direct", "dts")
+    );
+}

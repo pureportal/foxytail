@@ -151,6 +151,19 @@ fn output_limits(video: Option<&Value>, caps: &Capabilities) -> OutputLimits {
         audio_bitrate,
     }
 }
+fn converted_audio(audio: Option<&Value>, caps: &Capabilities) -> &'static str {
+    let surround = audio
+        .and_then(|stream| stream["channels"].as_u64())
+        .is_some_and(|channels| channels > 2);
+    let supported = |codec: &str| caps.audio_codecs.iter().any(|value| value == codec);
+    if surround && supported("eac3") {
+        "eac3"
+    } else if surround && supported("ac3") {
+        "ac3"
+    } else {
+        "aac"
+    }
+}
 pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiResult<Decision> {
     if !crate::media::input::supported(probe) {
         return Err(ApiError(
@@ -286,7 +299,7 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
         audio_codec: if a.is_empty() {
             ""
         } else if audio_conversion || mode == "video-transcode" {
-            "aac"
+            converted_audio(audio, caps)
         } else {
             a
         }
