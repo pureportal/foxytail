@@ -1,3 +1,5 @@
+mod book;
+
 use super::{UploadTarget, received_file, remove};
 use crate::{
     AppState,
@@ -127,8 +129,7 @@ async fn existing(
     })
 }
 
-async fn plan(state: &AppState, pending: &Pending) -> Result<Plan> {
-    let target: UploadTarget = serde_json::from_value(pending.target.clone())?;
+async fn plan(state: &AppState, pending: &Pending, target: UploadTarget) -> Result<Plan> {
     match target {
         UploadTarget::Movie { movie_id } => {
             let mut connection = state.db.acquire().await?;
@@ -242,6 +243,7 @@ async fn plan(state: &AppState, pending: &Pending) -> Result<Plan> {
                 },
             })
         }
+        UploadTarget::Book { .. } => unreachable!("book uploads are filed by book::import"),
     }
 }
 
@@ -277,13 +279,17 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
     .execute(&state.db)
     .await?;
     let source = received_file(state, id, &pending.name);
+    let target: UploadTarget = serde_json::from_value(pending.target.clone())?;
+    if let UploadTarget::Book { category } = target {
+        return book::import(state, id, &pending, &source, category).await;
+    }
     let Ok(probe) = jobs::probe(state, &source).await else {
         return Ok(Outcome::Attention("unsupported_media"));
     };
     if !imports::matches_kind(&probe, "movie") {
         return Ok(Outcome::Attention("unsupported_media"));
     }
-    let plan = match plan(state, &pending).await {
+    let plan = match plan(state, &pending, target).await {
         Ok(plan) => plan,
         Err(error) => {
             tracing::warn!(error_code = "upload_destination_unavailable", cause = %error, "Upload destination unavailable");
@@ -329,9 +335,29 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
     );
     let fingerprint = jobs::fingerprint(&source).await?;
     let name = available_name(&directory, name, &fingerprint, &HashMap::new()).await?;
-    let destination = directory.join(&name);
-    imports::prepare_parent(
+    publish(
+        state,
+        id,
+        &pending,
+        &source,
+        plan.library,
         &plan.root,
+        directory.join(&name),
+    )
+    .await
+}
+
+async fn publish(
+    state: &AppState,
+    id: Uuid,
+    pending: &Pending,
+    source: &Path,
+    library: Uuid,
+    root: &Path,
+    destination: PathBuf,
+) -> Result<Outcome> {
+    imports::prepare_parent(
+        root,
         destination.parent().context("Invalid upload destination")?,
     )
     .await?;
@@ -341,7 +367,7 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
         .to_owned();
     let journal: Option<Uuid> = sqlx::query_scalar("INSERT INTO import_journal(id,library_id,source,destination,state) VALUES($1,$2,$3,$4,'approved') ON CONFLICT(destination) DO UPDATE SET updated_at=now() WHERE import_journal.source=EXCLUDED.source AND import_journal.library_id=EXCLUDED.library_id RETURNING id")
         .bind(Uuid::new_v4())
-        .bind(plan.library)
+        .bind(library)
         .bind(source.to_str().context("Unsupported upload source")?)
         .bind(&destination_text)
         .fetch_optional(&state.db)
@@ -350,7 +376,7 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
         return Ok(Outcome::Attention("destination_collision"));
     };
     imports::copy_file(state, journal).await?;
-    imports::publish_library(state, plan.library).await?;
+    imports::publish_library(state, library).await?;
     let item: Option<Uuid> = sqlx::query_scalar("SELECT f.item_id FROM import_journal j JOIN media_files f ON f.path=j.destination AND f.available AND f.fingerprint=j.fingerprint WHERE j.id=$1 AND j.state='published'")
         .bind(journal)
         .fetch_optional(&state.db)
@@ -360,7 +386,7 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
     };
     sqlx::query("UPDATE uploads SET state='imported',error_code=NULL,library_id=$2,item_id=$3,destination=$4,updated_at=now() WHERE id=$1")
         .bind(id)
-        .bind(plan.library)
+        .bind(library)
         .bind(item)
         .bind(&destination_text)
         .execute(&state.db)

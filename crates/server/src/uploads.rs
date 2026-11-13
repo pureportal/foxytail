@@ -36,6 +36,9 @@ pub enum UploadTarget {
         tmdb_id: String,
         protected: bool,
     },
+    Book {
+        category: crate::books::models::BookCategory,
+    },
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -79,7 +82,7 @@ pub(crate) fn received_file(state: &AppState, id: Uuid, name: &str) -> PathBuf {
     staging(state).join(id.simple().to_string()).join(name)
 }
 
-fn valid_name(name: &str) -> bool {
+fn valid_name(name: &str, target: &UploadTarget) -> bool {
     !name.is_empty()
         && name.len() <= 255
         && name != "."
@@ -88,7 +91,10 @@ fn valid_name(name: &str) -> bool {
         && !name
             .chars()
             .any(|character| character.is_control() || matches!(character, '/' | '\\' | ':'))
-        && crate::media::supported_file(std::path::Path::new(name))
+        && match target {
+            UploadTarget::Book { .. } => crate::books::format(std::path::Path::new(name)).is_some(),
+            _ => crate::media::supported_file(std::path::Path::new(name)),
+        }
 }
 
 async fn target_protection(
@@ -116,6 +122,7 @@ async fn target_protection(
             }
             None
         }
+        UploadTarget::Book { .. } => return Ok(false),
     };
     let Some((table, alias, id)) = entity else {
         return Ok(matches!(
@@ -168,7 +175,7 @@ pub async fn create(
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     let name = input.name.trim().to_owned();
-    if !valid_name(&name) {
+    if !valid_name(&name, &input.target) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "unsupported_upload"));
     }
     if input.size == 0 || input.size > LARGEST_UPLOAD {
