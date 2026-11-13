@@ -7,6 +7,7 @@ import { message } from "@foxytail/features";
 import { Button, Check, Field, useStyles } from "./controls";
 
 type Review = components["schemas"]["PairingReview"];
+type Account = components["schemas"]["Account"];
 
 export function DeviceApproval({
   api,
@@ -23,6 +24,9 @@ export function DeviceApproval({
   const [code, setCode] = useState("");
   const [pending, setPending] = useState<Review | null>(null);
   const [administration, setAdministration] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [viewers, setViewers] = useState<string[]>([]);
   const [operation, setOperation] = useState<"review" | "approve" | "deny" | null>(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
@@ -45,14 +49,19 @@ export function DeviceApproval({
         const review = await api.request<Review>(
           `/api/v1/auth/device/challenge?code=${encodeURIComponent(code)}`,
         );
+        const found = admin ? await api.request<Account[]>("/api/v1/accounts") : [];
         if (current !== generation.current) return;
         setAdministration(false);
+        setShared(false);
+        setAccounts(found);
+        setViewers(found.map((account) => account.id));
         setPending(review);
       } else if (pending) {
         await api.request("/api/v1/auth/device/approve", "POST", {
           user_code: pending.user_code,
           deny: action === "deny",
-          administration: action === "approve" && administration,
+          administration: action === "approve" && !shared && administration,
+          ...(action === "approve" && shared ? { viewers } : {}),
         });
         if (current !== generation.current) return;
         setPending(null);
@@ -111,6 +120,22 @@ export function DeviceApproval({
             {pending.device_name}
           </Text>
           {admin && (
+            <View style={[styles.row, { gap: 8 }]}>
+              <Button
+                title="Only me"
+                selected={!shared}
+                disabled={busy}
+                action={() => setShared(false)}
+              />
+              <Button
+                title="Shared"
+                selected={shared}
+                disabled={busy}
+                action={() => setShared(true)}
+              />
+            </View>
+          )}
+          {admin && !shared && (
             <Check
               label="Administration"
               value={administration}
@@ -118,13 +143,32 @@ export function DeviceApproval({
               disabled={busy}
             />
           )}
-          {administration && (
+          {administration && !shared && (
             <Text style={styles.text}>Allows this device to manage the server.</Text>
+          )}
+          {shared && (
+            <View style={[styles.row, { gap: 8 }]}>
+              {accounts.map((account) => (
+                <Button
+                  key={account.id}
+                  title={account.name}
+                  selected={viewers.includes(account.id)}
+                  disabled={busy}
+                  action={() =>
+                    setViewers((current) =>
+                      current.includes(account.id)
+                        ? current.filter((id) => id !== account.id)
+                        : [...current, account.id],
+                    )
+                  }
+                />
+              ))}
+            </View>
           )}
           <View style={styles.row}>
             <Button
               title={operation === "approve" ? "Approving device…" : "Approve device"}
-              disabled={busy}
+              disabled={busy || (shared && viewers.length === 0)}
               action={() => void perform("approve")}
             />
             <Button

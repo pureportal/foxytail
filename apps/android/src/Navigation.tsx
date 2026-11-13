@@ -263,6 +263,7 @@ export function Navigation({
   tab,
   admin,
   child,
+  settings,
   assistant,
   select,
 }: {
@@ -270,6 +271,7 @@ export function Navigation({
   tab: NativeTab;
   admin: boolean;
   child: boolean;
+  settings: boolean;
   assistant: boolean;
   select: (tab: NativeTab) => void;
 }) {
@@ -280,6 +282,7 @@ export function Navigation({
     ([value]) =>
       (value !== "downloads" || admin) &&
       (value !== "ask" || assistant) &&
+      (value !== "settings" || settings) &&
       ((value !== "requests" && value !== "discover" && value !== "youtube") || !child),
   );
   if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;

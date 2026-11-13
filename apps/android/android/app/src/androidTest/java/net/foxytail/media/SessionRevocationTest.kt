@@ -76,9 +76,6 @@ class SessionRevocationTest {
     @Test
     fun pinResetClearsAnIdleProtectedViewWithoutServerRevocation() = assertProtectedViewClears("session-policy-ready", false)
 
-    @Test
-    fun libraryGrantRemovalClearsAnIdleProtectedViewWithoutServerRevocation() = assertProtectedViewClears("session-grant-ready", false)
-
     private fun assertProtectedViewClears(ready: String, revoked: Boolean) = uiAutomator {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

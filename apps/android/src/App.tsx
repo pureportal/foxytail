@@ -12,6 +12,7 @@ import {
   Platform,
   StyleSheet,
   View,
+  useTVEventHandler,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -38,6 +39,7 @@ import type {
 import Media from "./specs/NativeMedia";
 import { nativeTransport } from "./transport";
 import { Button, IconButton } from "./controls";
+import { ThemedModal } from "./ThemedModal";
 import { Requests } from "./Requests";
 import { Downloads } from "./Downloads";
 import type { NzbFile } from "./NzbUpload";
@@ -72,10 +74,22 @@ import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } 
 import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
-import { AccountPicker, storedAccounts, type StoredAccount } from "./AccountPicker";
+import { storedCredentials, type StoredCredential } from "./storedCredentials";
+import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
+
+const sharedIdleMillis = 10 * 60 * 1000;
+
+async function viewerRequired(restore: () => Promise<Identity>): Promise<Identity | null> {
+  try {
+    return await restore();
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "session_locked") return null;
+    throw error;
+  }
+}
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
@@ -99,8 +113,8 @@ export function App() {
   const [updatingSession, setUpdatingSession] = useState(false);
   const [api, setApi] = useState<Api | null>(null);
   const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
-  const [accounts, setAccounts] = useState<StoredAccount[] | null>(null);
-  const pairingTemporary = useRef(false);
+  const [choosingViewers, setChoosingViewers] = useState(false);
+  const [partyOpen, setPartyOpen] = useState(false);
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -284,7 +298,7 @@ export function App() {
     const last = serverStoreFailed ? undefined : servers.at(-1);
     void run(async () => {
       if (!last) return;
-      const stored = storedAccounts(await Media.listCredentials(last.server_id, last.origin));
+      const stored = storedCredentials(await Media.listCredentials(last.server_id, last.origin));
       if (!stored.length) return;
       for (let attempt = 1; ; attempt++) {
         try {
@@ -392,7 +406,7 @@ export function App() {
       privateUnlocked.current = restored.unlocked;
       activeProfile.current = restored.profile_id;
       activeSession.current = restored.session_id;
-      setAccounts(null);
+      setChoosingViewers(false);
       setIdentity(restored);
       return true;
     },
@@ -420,19 +434,25 @@ export function App() {
           authorization.token,
         );
         const credential = parseDeviceCredential(prepared, authorization.serverId);
-        const restored = await api.useDeviceSession(credential.access_token);
+        const restored = await viewerRequired(() => api.useDeviceSession(credential.access_token));
         if (generation !== scope.current || !beginSave()) return;
         connectionBusy.current = true;
         setConnecting(true);
         try {
-          if (!pairingTemporary.current)
-            await Media.saveCredential(
-              authorization.serverId,
-              api.origin,
-              authorization.token,
-              restored.profile_name,
-            );
-          if (!(await acceptIdentity(restored, generation, api))) return;
+          await Media.saveCredential(
+            authorization.serverId,
+            api.origin,
+            authorization.token,
+            restored?.profile_name ?? "Shared",
+          );
+          for (const other of storedCredentials(
+            await Media.listCredentials(authorization.serverId, api.origin),
+          ))
+            if (other.session_id !== credential.session_id)
+              await Media.forgetCredential(authorization.serverId, other.session_id);
+          if (restored) {
+            if (!(await acceptIdentity(restored, generation, api))) return;
+          } else if (generation === scope.current) setChoosingViewers(true);
           setChallenge(null);
         } finally {
           connectionBusy.current = false;
@@ -552,7 +572,7 @@ export function App() {
     api?.forgetSession();
     setApi(null);
     setChallenge(null);
-    setAccounts(null);
+    setChoosingViewers(false);
     setInvitation(undefined);
     setOrigin(value);
   }
@@ -595,7 +615,7 @@ export function App() {
     activeSession.current = null;
     clearBrowsing();
     setChallenge(null);
-    setAccounts(null);
+    setChoosingViewers(false);
     api?.forgetSession();
     try {
       await Media.disconnect();
@@ -629,7 +649,7 @@ export function App() {
       setIdentity(null);
       const stored = proposed
         ? []
-        : storedAccounts(await Media.listCredentials(server.server_id, url));
+        : storedCredentials(await Media.listCredentials(server.server_id, url));
       const latest = stored[0];
       const saved = await Media.readCredential(server.server_id, url, latest?.session_id ?? null);
       if (generation !== scope.current) return;
@@ -644,28 +664,21 @@ export function App() {
             await labelAccount(server.server_id, url, latest, restored);
           return;
         } catch (error) {
-          if (
-            !(error instanceof ApiError) ||
-            !(error.status === 401 || error.code === "session_locked")
-          )
-            throw error;
+          if (error instanceof ApiError && error.code === "session_locked") {
+            if (generation === scope.current) setChoosingViewers(true);
+            return;
+          }
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
           connected.forgetSession();
-          if (error.status === 401)
-            await Media.forgetCredential(server.server_id, latest.session_id);
+          await Media.forgetCredential(server.server_id, latest.session_id);
           await Media.readCredential(server.server_id, url, null);
           connected = new Api(url, null, nativeTransport);
           setApi(connected);
-          const remaining = storedAccounts(await Media.listCredentials(server.server_id, url));
           if (generation !== scope.current) return;
-          if (remaining.length) {
-            setAccounts(remaining);
-            return;
-          }
         }
       }
-      const validated = await requestPairing(connected, server.server_id, false, proposed);
+      const validated = await requestPairing(connected, server.server_id, proposed);
       if (generation === scope.current) {
-        pairingTemporary.current = false;
         setInvitation(undefined);
         setChallenge(validated);
       }
@@ -677,7 +690,6 @@ export function App() {
   async function requestPairing(
     client: Api,
     server: string,
-    temporary: boolean,
     proposed?: ServerConnection["invitation"],
   ) {
     const nextChallenge = await client.request<PairingChallenge>(
@@ -685,7 +697,6 @@ export function App() {
       "POST",
       {
         device_name: Platform.isTV ? "Android TV" : "Android",
-        ...(temporary ? { temporary: true } : {}),
         ...(proposed ? { invitation_code: proposed.code, server_id: proposed.serverId } : {}),
       },
     );
@@ -694,95 +705,45 @@ export function App() {
   async function labelAccount(
     server: string,
     url: string,
-    account: StoredAccount,
+    account: StoredCredential,
     restored: Identity,
   ) {
     if (restored.profile_name !== account.name)
       await Media.labelCredential(server, url, account.session_id, restored.profile_name);
   }
-  async function addAccount(temporary: boolean) {
-    if (connectionBusy.current) return;
+  const returnToViewers = useCallback(async () => {
     const generation = ++scope.current;
-    connectionBusy.current = true;
-    setConnecting(true);
-    try {
-      await Media.readCredential(serverId, origin, null);
-      const connected = new Api(origin, null, nativeTransport);
-      setApi(connected);
-      const validated = await requestPairing(connected, serverId, temporary);
-      if (generation === scope.current) {
-        pairingTemporary.current = temporary;
-        setChallenge(validated);
-      }
-    } finally {
-      connectionBusy.current = false;
-      setConnecting(false);
-    }
-  }
-  async function openAccount(account: StoredAccount, pin?: string) {
-    if (connectionBusy.current) return true;
-    const generation = ++scope.current;
-    connectionBusy.current = true;
-    setConnecting(true);
-    try {
-      const saved = await Media.readCredential(serverId, origin, account.session_id);
-      if (generation !== scope.current) return true;
-      const connected = new Api(origin, null, nativeTransport);
-      setApi(connected);
-      if (!saved) {
-        setAccounts(storedAccounts(await Media.listCredentials(serverId, origin)));
-        return true;
-      }
-      let restored: Identity;
-      try {
-        restored = await connected.resumeDeviceSession(
-          parseDeviceCredential(saved, serverId).access_token,
-          pin,
-        );
-      } catch (error) {
-        if (error instanceof ApiError && error.code === "pin_required") return false;
-        if (error instanceof ApiError && error.status === 401) {
-          await Media.forgetCredential(serverId, account.session_id);
-          await Media.readCredential(serverId, origin, null);
-          const remaining = storedAccounts(await Media.listCredentials(serverId, origin));
-          if (generation === scope.current) setAccounts(remaining);
-        }
-        throw error;
-      }
-      if (await acceptIdentity(restored, generation, connected))
-        await labelAccount(serverId, origin, account, restored);
-      return true;
-    } finally {
-      connectionBusy.current = false;
-      setConnecting(false);
-    }
-  }
-  async function showAccounts(generation: number, includeEmpty: boolean) {
-    await Media.readCredential(serverId, origin, null);
-    const remaining = storedAccounts(await Media.listCredentials(serverId, origin));
-    if (generation !== scope.current || (!includeEmpty && !remaining.length)) return;
-    setApi(new Api(origin, null, nativeTransport));
-    setAccounts(remaining);
-  }
-  async function switchAccount() {
-    const generation = ++scope.current;
-    const previous = api;
     privateUnlocked.current = false;
     activeProfile.current = null;
     activeSession.current = null;
     clearBrowsing();
     playIntent.current++;
+    setPartyOpen(false);
     const stopping = Promise.all([Media.stop(), Media.setProtectedScope(false, 0, privateLease)]);
     setIdentity(null);
     try {
-      await previous?.lockSession();
+      await api?.lockSession();
     } finally {
-      previous?.forgetSession();
       await stopping;
       setHiding(false);
     }
-    if (generation === scope.current) await showAccounts(generation, true);
-  }
+    if (generation === scope.current) setChoosingViewers(true);
+  }, [api, clearBrowsing, privateLease]);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playbackActive = Boolean(video?.playback.playing);
+  const restartIdle = useCallback(() => {
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = null;
+    if (!identity?.shared || playbackActive) return;
+    idleTimer.current = setTimeout(() => void run(returnToViewers), sharedIdleMillis);
+  }, [identity?.shared, playbackActive, returnToViewers, run]);
+  useEffect(() => {
+    restartIdle();
+    return () => {
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+    };
+  }, [restartIdle]);
+  useTVEventHandler(restartIdle);
   async function renameServer(server: SavedServer, name: string) {
     if (connectionBusy.current || signingOut) return;
     const updated = renameSavedServer(servers, server, name);
@@ -837,7 +798,7 @@ export function App() {
                   scope.current++;
                   clearBrowsing();
                   setChallenge(null);
-                  setAccounts(null);
+                  setChoosingViewers(false);
                   api?.forgetSession();
                   setApi(null);
                 }
@@ -871,7 +832,7 @@ export function App() {
                 scope.current++;
                 clearBrowsing();
                 setChallenge(null);
-                setAccounts(null);
+                setChoosingViewers(false);
                 api?.forgetSession();
                 setApi(null);
                 await Media.resetServers();
@@ -1006,7 +967,7 @@ export function App() {
     setIdentity(null);
     setApi(null);
     setChallenge(null);
-    setAccounts(null);
+    setChoosingViewers(false);
     try {
       if (previous && unlocked) await previous.lockProtected();
     } catch (error) {
@@ -1045,7 +1006,6 @@ export function App() {
         }
       }
     }
-    if (generation === scope.current) await showAccounts(generation, false);
   }
   const scopedNzb =
     pickedNzb?.profile === identity?.profile_id &&
@@ -1110,6 +1070,7 @@ export function App() {
   return (
     <OfflineProvider value={offlineValue}>
       <SafeAreaView
+        onTouchStart={restartIdle}
         style={[
           styles.container,
           !Platform.isTV &&
@@ -1125,7 +1086,7 @@ export function App() {
         <AppHeader>
           {identity ? (
             <>
-              {identity.adult && (
+              {identity.adult && identity.age_limit == null && (
                 <ProtectedToggle
                   unlocked={identity.unlocked}
                   hide={() => void run(hide)}
@@ -1138,22 +1099,43 @@ export function App() {
                 />
               )}
               <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
-              <IconButton
-                icon="users"
-                label="Switch account"
-                action={() => void run(switchAccount)}
-              />
+              {(identity.shared || !identity.child) && (
+                <IconButton
+                  icon="users"
+                  label={identity.shared ? "Who’s watching" : "Watch party"}
+                  active={identity.party.length > 0}
+                  action={() => (identity.shared ? void run(returnToViewers) : setPartyOpen(true))}
+                />
+              )}
               <IconButton
                 icon="server"
                 label="Switch server"
                 action={() => void run(switchServer)}
               />
-              <IconButton icon="signOut" label="Sign out" action={() => void run(signOut)} />
+              {!identity.shared && (
+                <IconButton icon="signOut" label="Sign out" action={() => void run(signOut)} />
+              )}
             </>
           ) : (
             <IconButton icon="palette" label="Appearance" action={() => setAppearance(true)} />
           )}
         </AppHeader>
+        {partyOpen && identity && api && (
+          <ThemedModal title="Watch party" close={() => setPartyOpen(false)}>
+            <ViewerChoices
+              api={api}
+              initial={identity.party}
+              submitLabel="Save"
+              allowEmpty
+              onChosen={async (updated) => {
+                const generation = ++scope.current;
+                clearBrowsing();
+                setPartyOpen(false);
+                await acceptIdentity(updated, generation, api);
+              }}
+            />
+          </ThemedModal>
+        )}
         {error !== "" && (!challenge || pairingState.error === null) && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
@@ -1167,15 +1149,12 @@ export function App() {
             run={run}
             connect={() => setOfflineMode(false)}
           />
-        ) : !identity && accounts && !challenge ? (
-          <AccountPicker
-            accounts={accounts}
-            busy={connecting}
-            open={openAccount}
-            add={() => void run(() => addAccount(false))}
-            signInOnce={() => void run(() => addAccount(true))}
-            switchServer={() => void run(switchServer)}
-            run={run}
+        ) : !identity && choosingViewers && api && !challenge ? (
+          <WhoIsWatching
+            api={api}
+            onChosen={async (chosen) => {
+              await acceptIdentity(chosen, scope.current, api);
+            }}
           />
         ) : !identity ? (
           <Connection
@@ -1214,11 +1193,12 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
+                settings={!identity.shared}
                 assistant={assistant}
                 select={selectTab}
               />
             )}
-            <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+            <View key={identity.party.join()} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
               {tab === "home" && (
                 <Home
                   key={`${identity.profile_id}:${identity.unlocked}`}
@@ -1363,7 +1343,7 @@ export function App() {
                   open={openSaved}
                 />
               )}
-              {tab === "settings" && (
+              {tab === "settings" && !identity.shared && (
                 <Settings
                   key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}`}
                   api={api!}
@@ -1401,6 +1381,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
+                settings={!identity.shared}
                 assistant={assistant}
                 select={selectTab}
               />
