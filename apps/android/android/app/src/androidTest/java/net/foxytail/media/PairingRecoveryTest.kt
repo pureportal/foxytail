@@ -54,7 +54,7 @@ class PairingRecoveryTest {
             hideAcquisitionKeyboard()
             acquisitionControl("Connect")
             val code = requireNotNull(onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }.text)
-            acquisitionControl("Cancel pairing")
+            acquisitionControl("Cancel")
             onElement(30000) { contentDescription == "Connect" && isEnabled }
             onElement(10000) { contentDescription == "Server URL" && isEnabled }
             recordCancellation(code)
@@ -78,7 +78,7 @@ class PairingRecoveryTest {
             assertFalse(File(context.applicationInfo.dataDir, "shared_prefs/foxytail-credentials.xml").exists())
             assertTrue("A failed credential write remains readable", storedCredential(context, argument("serverId"), argument("serverUrl")) == null)
             barrier("pairing-write-failed", "pairing-write-restored")
-            acquisitionControl("Cancel pairing")
+            acquisitionControl("Cancel")
             onElement(30000) { contentDescription == "Connect" && isEnabled }
             recordCancellation(code)
         } catch (error: Throwable) {

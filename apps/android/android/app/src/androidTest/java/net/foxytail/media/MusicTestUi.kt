@@ -18,7 +18,7 @@ internal fun UiAutomatorTestScope.openMusicAlbum(origin: String) {
     try {
         val device = UiDevice.getInstance(instrumentation)
         device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-        val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Music" || textAsString() == "Server URL") }
+        val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Music" || contentDescription == "Server URL") }
         if (screen.contentDescription != "Music") {
             onElement { className == "android.widget.EditText" }.setText(origin)
             hideAcquisitionKeyboard()

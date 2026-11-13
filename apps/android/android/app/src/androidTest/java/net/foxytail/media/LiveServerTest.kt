@@ -20,7 +20,7 @@ class LiveServerTest {
         val origin = requireNotNull(InstrumentationRegistry.getArguments().getString("serverUrl"))
         require(serverAddress(origin).toString().removeSuffix("/") == origin)
         startActivity(MainActivity::class.java)
-        onElement(30_000) { textAsString() == "Server URL" }
+        onElement(30_000) { contentDescription == "Server URL" }
         onElement { className == "android.widget.EditText" }.setText(origin)
         onElement { contentDescription == "Connect" }.click()
         onElement(30_000) { textAsString() == "Synthetic Movie" }

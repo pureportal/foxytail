@@ -86,7 +86,8 @@ class ServerConnectionsTest {
             assertEquals(1, entries().length())
             assertEquals(first, storedCredential(context, primaryId, primary))
             assertNull(storedCredential(context, primaryId, invalidTls))
-            acquisitionControl("Change address for $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Change address")
             onElement(10000) { contentDescription == "New server URL" }.setText(secondary)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect at new address")
@@ -94,6 +95,8 @@ class ServerConnectionsTest {
             assertEquals(1, entries().length())
             assertNull(storedCredential(context, secondaryId, secondary))
             assertEquals(first, storedCredential(context, primaryId, primary))
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Change address")
             onElement(10000) { contentDescription == "New server URL" }.setText(alias)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect at new address")
@@ -135,14 +138,16 @@ class ServerConnectionsTest {
             onElement(15000) { textAsString() == "Server is unavailable" }
             assertEquals(3, entries().length())
             assertEquals(credential, storedCredential(context, primaryId, primary))
-            acquisitionControl("Rename server $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Rename")
             onElement(10000) { contentDescription == "Server name" }.setText("Uncommitted")
             hideAcquisitionKeyboard()
-            acquisitionControl("Cancel rename")
+            acquisitionControl("Cancel")
             val previousName = (0 until entries().length()).map { entries().getJSONObject(it) }
                 .single { it.getString("origin") == primary }.getString("name")
             assertNotEquals("Uncommitted", previousName)
-            acquisitionControl("Rename server $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Rename")
             onElement(10000) { contentDescription == "Server name" }.setText(" ")
             hideAcquisitionKeyboard()
             onElement(10000) { contentDescription == "Save name" && !isEnabled }
@@ -159,10 +164,11 @@ class ServerConnectionsTest {
             onElement(30000) { contentDescription == "Switch server" }
             assertEquals(credential, storedCredential(context, primaryId, primary))
             acquisitionControl("Switch server")
-            acquisitionControl("Rename server $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Rename")
             assertEquals("Living room", revealNativeControl("Server name").text)
             hideAcquisitionKeyboard()
-            acquisitionControl("Cancel rename")
+            acquisitionControl("Cancel")
             assertEquals("Living room", (0 until entries().length()).map { entries().getJSONObject(it) }
                 .single { it.getString("origin") == primary }.getString("name"))
         } catch (error: Throwable) {
@@ -186,11 +192,13 @@ class ServerConnectionsTest {
             onElement(30000) { contentDescription == "Switch server" }
             acquisitionControl("Switch server")
             onElement(30000) { contentDescription == "Server URL" }
-            acquisitionControl("Forget server $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Forget server")
             confirm("Cancel")
             assertEquals(3, entries().length())
             assertNotNull(storedCredential(context, primaryId, primary))
-            acquisitionControl("Forget server $primary")
+            acquisitionControl("Options for $primary")
+            acquisitionControl("Forget server")
             confirm("Forget server")
             val deadline = SystemClock.elapsedRealtime() + 10000
             while (entries().length() != 1 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)

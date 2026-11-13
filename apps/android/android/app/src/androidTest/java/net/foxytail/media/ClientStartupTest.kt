@@ -11,7 +11,7 @@ class ClientStartupTest {
     @Test
     fun bundledClientStartsAndRejectsUnsafeOrigins() = uiAutomator {
         startActivity(MainActivity::class.java)
-        onElement(30_000) { textAsString() == "Server URL" }
+        onElement(30_000) { contentDescription == "Server URL" }
         val input = onElement { className == "android.widget.EditText" }
         input.setText("http://media.example")
         onElement { textAsString() == "Connect" }.click()

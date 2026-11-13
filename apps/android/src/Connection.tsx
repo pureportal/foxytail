@@ -1,15 +1,54 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, AppState, FlatList, Platform, View } from "react-native";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ActivityIndicator, AppState, Image, Platform, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { PairingChallenge } from "@foxytail/contracts";
 import type { SavedServer } from "@foxytail/sdk";
 import { message, ServerDiscovery, type DevicePairingState } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
-import { Button, Field, useStyles } from "./controls";
+import { Button, IconButton, Input, useStyles } from "./controls";
 import { PairingCode } from "./PairingCode";
+import { SavedServerOptions } from "./SavedServerOptions";
+import { ServerTile } from "./ServerTile";
 import { usePalette } from "./palette";
+import { fontFamily, textStyles } from "./typography";
+
+function Section({
+  title,
+  trailing,
+  children,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  const palette = usePalette();
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 32, gap: 8 }}>
+        <Text
+          accessibilityRole="header"
+          style={[
+            textStyles.small,
+            {
+              flex: 1,
+              color: palette.muted,
+              fontFamily,
+              fontWeight: "700",
+              letterSpacing: 1.2,
+              textTransform: "uppercase",
+            },
+          ]}
+        >
+          {title}
+        </Text>
+        {trailing}
+      </View>
+      {children}
+    </View>
+  );
+}
 
 export function Connection({
   origin,
@@ -56,19 +95,8 @@ export function Connection({
   const { theme } = useTheme();
   const palette = usePalette();
   const metrics = themeMetrics(theme);
-  const card = {
-    backgroundColor: palette.surface,
-    borderRadius: metrics.panelRadius,
-    borderWidth: 1,
-    borderColor: palette.hairlineStrong,
-    padding: Platform.isTV ? 28 : 22,
-    marginBottom: 16,
-  };
-  const [editing, setEditing] = useState<SavedServer | null>(null);
-  const [address, setAddress] = useState("");
-  const [renaming, setRenaming] = useState<SavedServer | null>(null);
-  const [name, setName] = useState("");
-  const [hint, setHint] = useState<{ origin: string; serverId: string } | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [options, setOptions] = useState<SavedServer | null>(null);
   const [discovery] = useState(
     () =>
       new ServerDiscovery(
@@ -77,226 +105,226 @@ export function Connection({
       ),
   );
   const discovered = useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
-  const discoveryBusy = discovered.searching || discovered.cancelling;
+  const pairingActive = challenge !== null;
+  const searchable = loaded && !failed && !pairingActive;
   useEffect(() => {
+    if (searchable) void discovery.search();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") void discovery.cancel();
+      else if (searchable) void discovery.search();
     });
     return () => {
       subscription.remove();
       void discovery.cancel();
     };
-  }, [discovery]);
+  }, [discovery, searchable]);
+  const open = (address: string, expected?: string) => {
+    if (discovered.searching) void discovery.cancel();
+    setTarget(address);
+    connect(address, expected);
+  };
+  const nearby = discovered.servers.filter(
+    (server) =>
+      !servers.some(
+        (saved) => saved.server_id === server.server_id || saved.origin === server.origin,
+      ),
+  );
+  const unavailable = !loaded || failed || busy;
+  const panel = {
+    gap: 14,
+    padding: Platform.isTV ? 20 : 18,
+    borderRadius: metrics.panelRadius * 1.35,
+    borderWidth: 1,
+    borderColor: palette.hairlineStrong,
+    backgroundColor: palette.surface,
+    boxShadow: "0 30px 70px -24px #000000b3",
+  };
   return (
-    <FlatList
+    <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{
-        width: "100%",
-        maxWidth: 520,
-        alignSelf: "center",
-        paddingTop: Platform.isTV ? 28 : 8,
-        paddingBottom: 24,
-      }}
+      contentContainerStyle={{ alignItems: "center", paddingVertical: Platform.isTV ? 12 : 16 }}
       keyboardShouldPersistTaps="handled"
-      data={servers}
-      keyExtractor={(server) => server.origin}
-      ListHeaderComponent={
-        <View style={[styles.form, card, { boxShadow: "0 30px 70px -20px #000000b3" }]}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.section, { fontSize: 24, lineHeight: 30 }]}
-          >
-            Connect to server
-          </Text>
-          {!loaded && <ActivityIndicator accessibilityLabel="Loading saved servers" />}
-          <Field
-            label="Server URL"
-            value={origin}
-            onChangeText={(value) => {
-              setHint(null);
-              changeOrigin(value);
+    >
+      <View style={{ width: "100%", maxWidth: Platform.isTV ? 640 : 560, gap: 22 }}>
+        <View style={{ alignItems: "center", gap: 14, paddingTop: Platform.isTV ? 4 : 16 }}>
+          <View
+            style={{
+              width: 88,
+              height: 88,
+              borderRadius: 44,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: palette.accentTint,
+              borderWidth: 1,
+              borderColor: palette.accentBorder,
+              boxShadow: `0 0 60px 6px ${palette.accentGlow}`,
             }}
-            autoCapitalize="none"
-            keyboardType="url"
-            editable={!busy && !challenge}
-          />
-          {!challenge && (
-            <Button
-              primary
-              title="Connect"
-              disabled={!loaded || failed || busy || discoveryBusy}
-              action={() => connect(origin, hint?.origin === origin ? hint.serverId : undefined)}
-            />
-          )}
-          {canScan && !challenge && (
-            <Button title="Scan server QR" disabled={!loaded || failed || busy} action={scan} />
-          )}
-          {offline && !challenge && <Button title="Play offline" action={offline} />}
-          {!challenge && (
-            <>
-              <Button
-                title={
-                  discovered.cancelling
-                    ? "Stopping…"
-                    : discovered.searching
-                      ? "Searching…"
-                      : "Find servers"
-                }
-                disabled={!loaded || failed || busy || discoveryBusy}
-                action={() => void discovery.search()}
-              />
-              {discovered.searching && (
-                <Button title="Cancel search" action={() => void discovery.cancel()} />
-              )}
-              {discovered.error !== "" && (
-                <Text accessibilityRole="alert" style={styles.text}>
-                  {discovered.error}
-                </Text>
-              )}
-              {discovered.complete && discovered.servers.length === 0 && (
-                <Text style={styles.text}>No servers found. Enter a server URL.</Text>
-              )}
-              {discovered.servers.map((server) => (
-                <View key={server.origin}>
-                  <Text selectable style={styles.text}>
-                    {server.origin}
-                  </Text>
-                  <Button
-                    title={server.name}
-                    label={`Use ${server.origin}`}
-                    selected={hint?.origin === server.origin}
-                    disabled={busy}
-                    action={() => {
-                      changeOrigin(server.origin);
-                      setHint({ origin: server.origin, serverId: server.server_id });
-                    }}
-                  />
-                </View>
-              ))}
-            </>
-          )}
-          {failed && (
-            <View style={styles.row}>
-              <Button title="Retry saved servers" action={reload} disabled={busy} />
-              <Button title="Reset saved servers" action={reset} disabled={busy} />
-            </View>
-          )}
-          {challenge && (
-            <>
-              {pairing.error !== null && (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.text, { color: theme.colors.danger }]}
-                >
-                  {message(pairing.error)}
-                </Text>
-              )}
-              {pairing.phase === "cancelling" ? (
-                <ActivityIndicator accessibilityLabel="Cancelling pairing" />
-              ) : pairing.phase === "saving" || pairing.phase === "connecting" ? (
-                <ActivityIndicator accessibilityLabel="Connecting" />
-              ) : pairing.phase === "retry" ? (
-                <Button title="Retry connection" action={retryPairing} />
-              ) : pairing.phase === "cancel_retry" ? null : (
-                <PairingCode challenge={challenge} run={run} />
-              )}
-              <Button
-                title={pairing.phase === "cancel_retry" ? "Retry cancellation" : "Cancel pairing"}
-                disabled={busy}
-                action={cancelPairing}
-              />
-            </>
-          )}
-        </View>
-      }
-      renderItem={({ item: server }) => (
-        <View style={[card, { gap: 4 }]}>
-          <Text style={styles.section}>{server.name}</Text>
-          <Text selectable style={styles.muted}>
-            {server.origin}
-          </Text>
-          <View style={styles.row}>
-            <Button
-              title="Connect"
-              label={`Connect to ${server.origin}`}
-              disabled={busy || failed}
-              action={() => connect(server.origin, server.server_id)}
-            />
-            <Button
-              title="Rename"
-              label={`Rename server ${server.origin}`}
-              disabled={busy || failed}
-              action={() => {
-                setEditing(null);
-                setRenaming(server);
-                setName(server.name);
-              }}
-            />
-            <Button
-              title="Change address"
-              label={`Change address for ${server.origin}`}
-              disabled={busy || failed}
-              action={() => {
-                setRenaming(null);
-                setEditing(server);
-                setAddress(server.origin);
-              }}
-            />
-            <Button
-              title="Forget server"
-              label={`Forget server ${server.origin}`}
-              disabled={busy}
-              action={() => forget(server)}
+          >
+            <Image
+              source={require("./assets/foxytail-mark.png")}
+              style={{ width: 48, height: 48 }}
+              resizeMode="contain"
+              accessible={false}
             />
           </View>
-          {renaming?.origin === server.origin && (
-            <View>
-              <Field
-                label="Server name"
-                value={name}
-                onChangeText={setName}
-                maxLength={200}
-                editable={!busy}
-              />
-              <View style={styles.row}>
-                <Button
-                  title="Save name"
-                  disabled={busy || failed || !name.trim()}
-                  action={() =>
-                    void run(async () => {
-                      await rename(server, name);
-                      setRenaming(null);
-                    })
-                  }
-                />
-                <Button title="Cancel rename" disabled={busy} action={() => setRenaming(null)} />
-              </View>
-            </View>
-          )}
-          {editing?.origin === server.origin && (
-            <View>
-              <Field
-                label="New server URL"
-                value={address}
-                onChangeText={setAddress}
-                autoCapitalize="none"
-                keyboardType="url"
-                editable={!busy}
-              />
-              <Button
-                title="Connect at new address"
-                disabled={busy || failed || !address}
-                action={() => connect(address, server.server_id)}
-              />
-              <Button
-                title="Cancel address change"
-                disabled={busy}
-                action={() => setEditing(null)}
-              />
-            </View>
-          )}
+          <Text
+            accessibilityRole="header"
+            style={[textStyles.title, { color: palette.text, fontFamily, textAlign: "center" }]}
+          >
+            {pairingActive ? "Approve this device" : "Connect to server"}
+          </Text>
         </View>
+        {challenge ? (
+          <View style={panel}>
+            <Text style={[styles.muted, { textAlign: "center" }]}>
+              {origin.replace(/^https?:\/\//, "")}
+            </Text>
+            {pairing.error !== null && (
+              <Text accessibilityRole="alert" style={[styles.text, { color: palette.danger }]}>
+                {message(pairing.error)}
+              </Text>
+            )}
+            {pairing.phase === "cancelling" ? (
+              <ActivityIndicator color={palette.accent} accessibilityLabel="Cancelling pairing" />
+            ) : pairing.phase === "saving" || pairing.phase === "connecting" ? (
+              <ActivityIndicator color={palette.accent} accessibilityLabel="Connecting" />
+            ) : pairing.phase === "retry" ? (
+              <Button primary title="Retry connection" action={retryPairing} />
+            ) : pairing.phase === "cancel_retry" ? null : (
+              <PairingCode challenge={challenge} run={run} />
+            )}
+            <Button
+              title={pairing.phase === "cancel_retry" ? "Retry cancellation" : "Cancel"}
+              disabled={busy}
+              action={cancelPairing}
+            />
+          </View>
+        ) : (
+          <>
+            {!loaded && <ActivityIndicator color={palette.accent} />}
+            {failed && (
+              <View style={panel}>
+                <Text accessibilityRole="alert" style={styles.text}>
+                  Saved servers could not be read.
+                </Text>
+                <View style={styles.row}>
+                  <Button title="Try again" action={reload} disabled={busy} />
+                  <Button title="Reset saved servers" action={reset} disabled={busy} />
+                </View>
+              </View>
+            )}
+            {servers.length > 0 && (
+              <Section title="Saved">
+                {servers.map((server, index) => (
+                  <ServerTile
+                    key={server.origin}
+                    name={server.name}
+                    origin={server.origin}
+                    connecting={busy && target === server.origin}
+                    disabled={unavailable}
+                    preferredFocus={index === 0}
+                    connect={() => open(server.origin, server.server_id)}
+                    options={() => setOptions(server)}
+                  />
+                ))}
+              </Section>
+            )}
+            {loaded && !failed && (
+              <Section
+                title="On this network"
+                trailing={
+                  discovered.searching || discovered.cancelling ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={palette.muted}
+                      accessibilityLabel="Searching"
+                    />
+                  ) : (
+                    <IconButton
+                      icon="refresh"
+                      label="Search again"
+                      disabled={busy}
+                      action={() => void discovery.search()}
+                    />
+                  )
+                }
+              >
+                {nearby.map((server, index) => (
+                  <ServerTile
+                    key={server.origin}
+                    name={server.name}
+                    origin={server.origin}
+                    connecting={busy && target === server.origin}
+                    disabled={unavailable}
+                    preferredFocus={servers.length === 0 && index === 0}
+                    connect={() => open(server.origin, server.server_id)}
+                  />
+                ))}
+                {discovered.error !== "" && (
+                  <Text accessibilityRole="alert" style={styles.muted}>
+                    {discovered.error}
+                  </Text>
+                )}
+                {discovered.complete && nearby.length === 0 && (
+                  <Text style={styles.muted}>
+                    {discovered.servers.length ? "No other servers found." : "No servers found."}
+                  </Text>
+                )}
+              </Section>
+            )}
+            <Section title="Server URL">
+              <View
+                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}
+              >
+                <Input
+                  style={{ flex: 1, minWidth: 220, marginVertical: 0 }}
+                  accessibilityLabel="Server URL"
+                  placeholder="https://media.example.com"
+                  value={origin}
+                  onChangeText={changeOrigin}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  returnKeyType="go"
+                  editable={!busy}
+                  onSubmitEditing={() => {
+                    if (origin.trim() && !unavailable) open(origin.trim());
+                  }}
+                />
+                <Button
+                  primary
+                  title="Connect"
+                  busy={busy && target === origin.trim()}
+                  disabled={unavailable || !origin.trim()}
+                  action={() => open(origin.trim())}
+                />
+              </View>
+              {canScan && (
+                <Button
+                  title="Scan QR code"
+                  disabled={unavailable}
+                  action={() => {
+                    if (discovered.searching) void discovery.cancel();
+                    scan();
+                  }}
+                />
+              )}
+            </Section>
+            {offline && <Button icon="offline" title="Play offline" action={offline} />}
+          </>
+        )}
+      </View>
+      {options && (
+        <SavedServerOptions
+          server={options}
+          busy={busy}
+          close={() => setOptions(null)}
+          connect={open}
+          forget={forget}
+          rename={rename}
+          run={run}
+        />
       )}
-    />
+    </ScrollView>
   );
 }

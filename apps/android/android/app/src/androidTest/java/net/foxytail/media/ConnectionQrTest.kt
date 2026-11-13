@@ -71,7 +71,7 @@ class ConnectionQrTest {
             val previous = "https://manual.example"
             onElement { contentDescription == "Server URL" }.setText(previous)
             hideAcquisitionKeyboard()
-            acquisitionControl("Scan server QR")
+            acquisitionControl("Scan QR code")
             permission(false)
             onElement(10000) { textAsString() == "Allow camera access to scan a code." }
             onElement { textAsString() == "Close" }.click()
@@ -91,7 +91,7 @@ class ConnectionQrTest {
         try {
             assertFalse(context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
             launch()
-            acquisitionControl("Scan server QR")
+            acquisitionControl("Scan QR code")
             permission(true)
             onElement(30000) { contentDescription == "Server URL" && textAsString() == origin && isEnabled }
             onElement { contentDescription == "Connect" && isEnabled }
@@ -115,7 +115,7 @@ class ConnectionQrTest {
             assertTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
             assertFalse(context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().contains("android.permission.CAMERA"))
             launch()
-            assertFalse(device.hasObject(By.desc("Scan server QR")))
+            assertFalse(device.hasObject(By.desc("Scan QR code")))
             onElement { contentDescription == "Server URL" }.setText(origin)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect")

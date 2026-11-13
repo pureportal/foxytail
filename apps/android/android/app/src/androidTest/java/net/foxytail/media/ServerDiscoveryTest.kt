@@ -74,16 +74,12 @@ class ServerDiscoveryTest {
                 launch()
                 onElement(30000) { contentDescription == "Server URL" }
                 File(context.filesDir, "discovery-prepared").writeText("ready")
-                acquisitionControl("Find servers")
-                onElement(10000) { contentDescription == "Cancel search" }
-                onElement(30000) { contentDescription == "Find servers" && isEnabled }
-                acquisitionControl("Use ${argument("serverUrl")}")
-                onElement(10000) { contentDescription == "Server URL" && textAsString() == argument("serverUrl") }
+                onElement(30000) { contentDescription == "Connect to ${argument("serverUrl")}" }
                 assertEquals("[]", ServerStore(context).list())
                 assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 File(context.filesDir, "discovery-selected").writeText("ready")
                 waitForHost("discovery-connect")
-                acquisitionControl("Connect", upward = true)
+                acquisitionControl("Connect to ${argument("serverUrl")}")
                 val code = requireNotNull(onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }.text)
                 assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 File(context.filesDir, "discovery-review.json").writeText(JSONObject().put("userCode", code).toString())
@@ -101,11 +97,7 @@ class ServerDiscoveryTest {
             advertisement(UUID.randomUUID().toString()).use {
                 launch()
                 onElement(30000) { contentDescription == "Server URL" }
-                acquisitionControl("Find servers")
-                onElement(10000) { contentDescription == "Cancel search" }
-                onElement(30000) { contentDescription == "Find servers" && isEnabled }
-                acquisitionControl("Use ${argument("serverUrl")}")
-                acquisitionControl("Connect", upward = true)
+                acquisitionControl("Connect to ${argument("serverUrl")}")
                 onElement(30000) { textAsString()?.contains("Server identity does not match the discovered server") == true }
                 assertEquals("[]", ServerStore(context).list())
                 assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
@@ -119,9 +111,6 @@ class ServerDiscoveryTest {
                 advertisement(UUID.randomUUID().toString()).use {
                     launch()
                     onElement(30000) { contentDescription == "Server URL" }
-                    acquisitionControl("Find servers")
-                    onElement(10000) { contentDescription == "Cancel search" }
-                    onElement(30000) { contentDescription == "Find servers" && isEnabled }
                     onElement(10000) { textAsString()?.let { value -> value.contains("Conflicting server identities") && value.contains(argument("serverUrl")) } == true }
                     assertEquals("[]", ServerStore(context).list())
                     assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
@@ -130,24 +119,17 @@ class ServerDiscoveryTest {
         } catch (error: Throwable) { acquisitionDiagnostics("discovery-conflict-failure"); throw error }
     }
 
-    @Test fun cancellationAndBackgroundingStopDiscoveryBeforeAnotherSearch() = uiAutomator {
+    @Test fun backgroundingStopsDiscoveryBeforeAnotherSearch() = uiAutomator {
         try {
             launch()
             onElement(30000) { contentDescription == "Server URL" }
-            hideAcquisitionKeyboard()
-            acquisitionControl("Find servers")
-            acquisitionControl("Cancel search")
-            onElement(10000) { contentDescription == "Find servers" && isEnabled }
-            acquisitionControl("Find servers")
-            onElement(10000) { contentDescription == "Cancel search" }
             assertTrue(device.pressHome())
             device.waitForIdle()
             launch()
-            onElement(30000) { contentDescription == "Find servers" && isEnabled }
+            onElement(30000) { contentDescription == "Search again" && isEnabled }
             hideAcquisitionKeyboard()
-            acquisitionControl("Find servers")
-            acquisitionControl("Cancel search")
-            onElement(10000) { contentDescription == "Find servers" && isEnabled }
+            acquisitionControl("Search again")
+            onElement(30000) { contentDescription == "Search again" && isEnabled }
             assertEquals("[]", ServerStore(context).list())
         } catch (error: Throwable) { acquisitionDiagnostics("discovery-cancellation-failure"); throw error }
     }
