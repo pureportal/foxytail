@@ -33,6 +33,24 @@ pub fn sort_author(author: &str) -> String {
     }
 }
 
+fn author_words(author: &str) -> Vec<String> {
+    let author = match author.split_once(',') {
+        Some((last, first)) if !first.trim().is_empty() => format!("{first} {last}"),
+        _ => author.to_owned(),
+    };
+    author
+        .to_lowercase()
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+pub fn same_author(left: &str, right: &str) -> bool {
+    let left = author_words(left);
+    !left.is_empty() && left == author_words(right)
+}
+
 pub async fn sync(tx: &mut Transaction<'_, Postgres>, item: Uuid) -> anyhow::Result<()> {
     let row: Option<(String, Uuid, String, Value)> =
         sqlx::query_as("SELECT kind,library_id,title,metadata FROM items WHERE id=$1")
@@ -82,5 +100,13 @@ mod tests {
         assert_eq!(sort_title("Der Process"), "process");
         assert_eq!(sort_author("Ursula K. Le Guin"), "guin ursula k. le");
         assert_eq!(sort_author("Moebius"), "moebius");
+    }
+
+    #[test]
+    fn authors_match_in_either_name_order() {
+        assert!(same_author("Martin, Robert C.", "Robert C. Martin"));
+        assert!(same_author("J.R.R. Tolkien", "j. r. r. tolkien"));
+        assert!(!same_author("Robert C. Martin", "Robert Martin"));
+        assert!(!same_author("", ""));
     }
 }

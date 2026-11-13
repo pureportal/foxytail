@@ -1,6 +1,8 @@
 use super::Coverage;
 use crate::{error::ApiResult, metadata::providers::Patch};
 
+type BookEntry = (uuid::Uuid, Option<f64>, Vec<String>, Vec<String>);
+
 pub(super) async fn discover(
     connection: &mut sqlx::PgConnection,
     request: uuid::Uuid,
@@ -31,21 +33,31 @@ pub(super) async fn discover(
     } else {
         ["book", "children"]
     };
-    let found: Vec<(uuid::Uuid, Option<f64>, Vec<String>)> = sqlx::query_as(r#"
-        SELECT b.item_id,b.volume,b.languages FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
-        WHERE i.kind=ANY($1) AND l.available AND l.protected=$5
-          AND (CASE WHEN $4 THEN lower(coalesce(b.series,b.title))=ANY($2) ELSE lower(b.title)=ANY($2) END)
-          AND ($3::text IS NULL OR cardinality(b.authors)=0 OR EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($3)))
+    let candidates: Vec<BookEntry> = sqlx::query_as(r#"
+        SELECT b.item_id,b.volume,b.languages,b.authors FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
+        WHERE i.kind=ANY($1) AND l.available AND l.protected=$4
+          AND (CASE WHEN $3 THEN lower(coalesce(b.series,b.title))=ANY($2) ELSE lower(b.title)=ANY($2) END)
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)
         ORDER BY b.volume NULLS LAST,b.item_id LIMIT 1000 FOR SHARE OF l
     "#)
     .bind(&kinds[..])
     .bind(&titles)
-    .bind(author)
     .bind(series)
     .bind(protected)
     .fetch_all(connection)
     .await?;
+    let found: Vec<(uuid::Uuid, Option<f64>, Vec<String>)> = candidates
+        .into_iter()
+        .filter(|(_, _, _, authors)| {
+            author.is_none_or(|author| {
+                authors.is_empty()
+                    || authors
+                        .iter()
+                        .any(|written| crate::books::index::same_author(written, author))
+            })
+        })
+        .map(|(item, volume, languages, _)| (item, volume, languages))
+        .collect();
     let volumes: std::collections::HashSet<u64> = found
         .iter()
         .filter_map(|(_, volume, _)| {
