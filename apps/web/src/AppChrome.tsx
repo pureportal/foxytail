@@ -23,6 +23,7 @@ export function AppChrome({
   connected,
   admin,
   child,
+  settings,
   offline,
   assistant,
   onSearch,
@@ -33,6 +34,7 @@ export function AppChrome({
   connected: boolean;
   admin: boolean;
   child: boolean;
+  settings: boolean;
   offline: boolean;
   assistant: boolean;
   onSearch: () => void;
@@ -61,7 +63,7 @@ export function AppChrome({
       ...group,
       destinations: group.destinations.filter(([name]) => !tabBarScreens.includes(name)),
     })),
-    { label: null, destinations: [settingsDestination] },
+    { label: null, destinations: settings ? [settingsDestination] : [] },
   ].filter((group) => group.destinations.length > 0);
   const sheetActive = sheetGroups.some((group) =>
     group.destinations.some(([name]) => name === screen),
@@ -209,7 +211,9 @@ export function AppChrome({
           ) : (
             <div className="navigation-sidebar">
               {groupList(groups)}
-              <div className="navigation-footer">{destination(settingsDestination)}</div>
+              {settings && (
+                <div className="navigation-footer">{destination(settingsDestination)}</div>
+              )}
             </div>
           )}
         </nav>

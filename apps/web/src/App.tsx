@@ -29,6 +29,7 @@ import type {
   MoviePlayback,
 } from "@foxytail/contracts";
 import { isWindows, invoke } from "./native";
+import { ViewerChoices, WhoIsWatching } from "./WhoIsWatching";
 import { WindowsUpdates } from "./WindowsUpdates";
 import { windowsDeviceVault } from "./windows-credentials";
 import {
@@ -114,6 +115,17 @@ const offlineOwnerKey = "foxytail.offline.owner";
 const noSubscription = () => () => undefined;
 const noSnapshot = () => null;
 
+const sharedIdleMillis = 10 * 60 * 1000;
+
+async function viewerRequired(restore: () => Promise<Identity>): Promise<Identity | null> {
+  try {
+    return await restore();
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "session_locked") return null;
+    throw error;
+  }
+}
+
 export function App() {
   useRemoteControl();
   const mayLeave = useUnsavedChanges();
@@ -127,6 +139,8 @@ export function App() {
   const scope = useRef(0);
   const videoAction = useRef(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  const [choosingViewers, setChoosingViewers] = useState(false);
+  const [partyOpen, setPartyOpen] = useState(false);
   const [assistant, setAssistant] = useState(false);
   useEffect(() => {
     setAssistant(false);
@@ -276,6 +290,7 @@ export function App() {
       sleepTimer.clear();
       clearBrowsing();
       setIdentity(null);
+      setChoosingViewers(false);
       setPlaying(null);
       setEditing(null);
       setChallenge(null);
@@ -345,6 +360,7 @@ export function App() {
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
     if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
       show("Home", null, true);
+    if (identity?.shared && screen === "Settings") show("Home", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
     document.title = screen === "Home" ? "Foxytail" : `${screen} · Foxytail`;
@@ -515,10 +531,8 @@ export function App() {
       api,
       challenge,
       async (authorization, beginSave) => {
-        const restored = await api.useDeviceCredential(
-          authorization.token,
-          undefined,
-          import.meta.env.DEV,
+        const restored = await viewerRequired(() =>
+          api.useDeviceCredential(authorization.token, undefined, import.meta.env.DEV),
         );
         if (generation !== scope.current || !beginSave()) return;
         try {
@@ -532,7 +546,8 @@ export function App() {
         }
         if (generation !== scope.current) return;
         api.protectDeviceCredential(windowsDeviceVault(authorization.serverId, api.origin));
-        setIdentity(restored);
+        if (restored) setIdentity(restored);
+        else setChoosingViewers(true);
         setChallenge(null);
       },
       () => generation === scope.current,
@@ -557,6 +572,7 @@ export function App() {
     setPlaying(null);
     setEditing(null);
     setIdentity(null);
+    setChoosingViewers(false);
     clearBrowsing();
     void clearImageCache();
     show("Home", null, true);
@@ -620,6 +636,35 @@ export function App() {
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [identity, api, hide, run]);
+  const returnToViewers = useCallback(async () => {
+    ++scope.current;
+    sleepTimer.clear();
+    setPlaying(null);
+    setEditing(null);
+    setUnlocking(false);
+    setPartyOpen(false);
+    setPin("");
+    clearBrowsing();
+    show("Home", null, true);
+    await api.lockSession();
+    setIdentity(null);
+    setChoosingViewers(true);
+  }, [api, clearBrowsing, show, sleepTimer]);
+  const playback = Boolean(playing || queuePlayback || offlinePlaying);
+  useEffect(() => {
+    if (!identity?.shared || playback) return;
+    let timer = setTimeout(() => void run(returnToViewers), sharedIdleMillis);
+    const active = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void run(returnToViewers), sharedIdleMillis);
+    };
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    events.forEach((name) => window.addEventListener(name, active, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, active));
+    };
+  }, [identity?.shared, identity?.session_id, playback, returnToViewers, run]);
   async function retirePendingPairing() {
     const generation = ++scope.current;
     api.forgetSession();
@@ -675,6 +720,7 @@ export function App() {
     clearBrowsing();
     show("Home", null, true);
     setIdentity(null);
+    setChoosingViewers(false);
     setChallenge(null);
     api.forgetSession();
     const connected = new Api(requestOrigin);
@@ -690,13 +736,16 @@ export function App() {
       if (saved) {
         try {
           parseDeviceCredential(saved, checked.server_id);
-          const restored = await connected.useDeviceCredential(
-            saved,
-            windowsDeviceVault(checked.server_id, origin),
-            import.meta.env.DEV,
+          const restored = await viewerRequired(() =>
+            connected.useDeviceCredential(
+              saved,
+              windowsDeviceVault(checked.server_id, origin),
+              import.meta.env.DEV,
+            ),
           );
           if (connectedGeneration !== scope.current) return;
-          setIdentity(restored);
+          if (restored) setIdentity(restored);
+          else setChoosingViewers(true);
           setServerChooser(false);
           return;
         } catch (error) {
@@ -833,13 +882,24 @@ export function App() {
             connected={browsing}
             admin={Boolean(identity?.admin)}
             child={Boolean(identity?.child)}
+            settings={!identity?.shared}
             offline={Boolean(owner)}
             assistant={assistant}
             navigate={(name) => leaveTo(name)}
             onSearch={() => setSearching(true)}
           >
             {browsing && identity?.admin && <UploadButton api={api} identity={identity} />}
-            {browsing && identity?.adult && (
+            {browsing && identity && (identity.shared || !identity.child) && (
+              <button
+                className="icon-button"
+                aria-label={identity.shared ? "Who’s watching" : "Watch party"}
+                aria-pressed={identity.party.length > 0}
+                onClick={() => (identity.shared ? void run(returnToViewers) : setPartyOpen(true))}
+              >
+                <Icon name="users" />
+              </button>
+            )}
+            {browsing && identity?.adult && identity.age_limit == null && (
               <ProtectedToggle
                 api={api}
                 unlocked={identity.unlocked}
@@ -880,6 +940,7 @@ export function App() {
               api={api}
               open={searching}
               admin={identity.admin}
+              settings={!identity.shared}
               onOpenChange={setSearching}
               onNavigate={leaveTo}
               onOpenTitle={openTitle}
@@ -900,16 +961,36 @@ export function App() {
                           },
                     ]
                   : []),
-                {
-                  label: "Sign out",
-                  icon: "signOut" as const,
-                  run: () =>
-                    void run(async () => {
-                      if (await mayLeave()) await signOut();
-                    }),
-                },
+                ...(identity.shared
+                  ? []
+                  : [
+                      {
+                        label: "Sign out",
+                        icon: "signOut" as const,
+                        run: () =>
+                          void run(async () => {
+                            if (await mayLeave()) await signOut();
+                          }),
+                      },
+                    ]),
               ]}
             />
+          )}
+          {browsing && identity && partyOpen && (
+            <Modal title="Watch party" onClose={() => setPartyOpen(false)}>
+              <ViewerChoices
+                api={api}
+                initial={identity.party}
+                submitLabel="Save"
+                allowEmpty
+                onChosen={(updated) => {
+                  ++scope.current;
+                  clearBrowsing();
+                  setIdentity(updated);
+                  setPartyOpen(false);
+                }}
+              />
+            </Modal>
           )}
           {browsing && unlocking && (
             <Modal
@@ -926,15 +1007,17 @@ export function App() {
               {!identity?.pin ? (
                 <div className="unlock-setup">
                   <p>Set a PIN to unlock protected libraries.</p>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setUnlocking(false);
-                      leaveTo("Settings", "account");
-                    }}
-                  >
-                    Set PIN
-                  </button>
+                  {!identity?.shared && (
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setUnlocking(false);
+                        leaveTo("Settings", "account");
+                      }}
+                    >
+                      Set PIN
+                    </button>
+                  )}
                 </div>
               ) : (
                 <form
@@ -997,9 +1080,11 @@ export function App() {
                     ? "servers"
                     : identity
                       ? screen
-                      : challenge
-                        ? "pair"
-                        : "sign-in"
+                      : choosingViewers
+                        ? "viewers"
+                        : challenge
+                          ? "pair"
+                          : "sign-in"
               }
             >
               {offlineMode && offlineLibrary && storedOwner ? (
@@ -1099,6 +1184,15 @@ export function App() {
                     </button>
                   </section>
                 </main>
+              ) : !identity && choosingViewers ? (
+                <WhoIsWatching
+                  api={api}
+                  onChosen={(chosen) => {
+                    setError("");
+                    setChoosingViewers(false);
+                    setIdentity(chosen);
+                  }}
+                />
               ) : !identity ? (
                 <SignIn
                   api={api}
@@ -1113,7 +1207,7 @@ export function App() {
               ) : (
                 <main id="main-content" tabIndex={-1}>
                   <ScreenLoader
-                    key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${screen}`}
+                    key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${identity.party.join()}:${screen}`}
                   >
                     {screen === "Home" && (
                       <Home

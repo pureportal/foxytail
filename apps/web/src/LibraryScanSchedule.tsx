@@ -15,7 +15,6 @@ export function LibraryScanSchedule({
 }) {
   const client = useMemo(() => api.sessionClient(), [api]);
   const [schedule, setSchedule] = useState<ScanSchedule | null>(null);
-  const [enabled, setEnabled] = useState(false);
   const [minutes, setMinutes] = useState("1440");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,8 +30,7 @@ export function LibraryScanSchedule({
         const value = await client.request<ScanSchedule>(route);
         if (current !== generation.current) return;
         setSchedule(value);
-        setEnabled(value.interval_seconds !== null);
-        setMinutes(String((value.interval_seconds ?? 86400) / 60));
+        setMinutes(String(value.interval_seconds / 60));
       } catch (error) {
         if (current === generation.current) setError(message(error));
       }
@@ -47,9 +45,7 @@ export function LibraryScanSchedule({
       closeLabel="Close scan schedule"
       onClose={onClose}
       busy={busy}
-      dirty={
-        schedule !== null && (enabled ? Number(minutes) * 60 : null) !== schedule.interval_seconds
-      }
+      dirty={schedule !== null && Number(minutes) * 60 !== schedule.interval_seconds}
     >
       <p className="muted">{library.name}</p>
       {error && <p role="alert">{error}</p>}
@@ -67,7 +63,7 @@ export function LibraryScanSchedule({
             try {
               const value = await client.request<ScanSchedule>(route, "PUT", {
                 revision: schedule.revision,
-                interval_seconds: enabled ? Number(minutes) * 60 : null,
+                interval_seconds: Number(minutes) * 60,
               });
               if (current === generation.current) {
                 setSchedule(value);
@@ -82,34 +78,23 @@ export function LibraryScanSchedule({
         }}
       >
         <label>
-          Automatic scans
+          Interval (minutes)
           <input
-            type="checkbox"
-            checked={enabled}
+            type="number"
+            min={5}
+            max={43200}
+            step={1}
+            required
+            value={minutes}
             disabled={!schedule || busy}
-            onChange={(event) => setEnabled(event.target.checked)}
+            onChange={(event) => setMinutes(event.target.value)}
           />
         </label>
-        {enabled && (
-          <label>
-            Interval (minutes)
-            <input
-              type="number"
-              min={5}
-              max={43200}
-              step={1}
-              required
-              value={minutes}
-              disabled={!schedule || busy}
-              onChange={(event) => setMinutes(event.target.value)}
-            />
-          </label>
-        )}
         <button className="primary" disabled={!schedule || busy}>
           {busy ? "Saving…" : "Save scan schedule"}
         </button>
         {saved && <p role="status">Scan schedule saved.</p>}
-        {schedule?.next_scan_at && (
+        {schedule && (
           <time dateTime={schedule.next_scan_at}>
             Next scan: {new Date(schedule.next_scan_at).toLocaleString()}
           </time>

@@ -131,6 +131,7 @@ const drawings = {
   discover: Compass,
   refresh: RefreshCw,
   plus: Plus,
+  minus: Minus,
   play: Play,
   edit: Pencil,
   favorite: Star,

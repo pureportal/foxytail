@@ -176,3 +176,4 @@ export * from "./recommendations.ts";
 export * from "./recommendation-conversation.ts";
 export * from "./image-cache.ts";
 export * from "./artwork-refresh.ts";
+export { allowedAge, canLowerRating, canRaiseRating, childAge } from "./age-ratings.ts";

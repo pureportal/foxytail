@@ -8,18 +8,16 @@ import { Icon } from "../Icon";
 export function FolderKindSelect({
   name,
   identity,
-  protectedLibrary,
   defaultValue = "movie",
 }: {
   name: string;
   identity: Identity;
-  protectedLibrary: boolean;
   defaultValue?: string;
 }) {
   return (
     <select name={name} defaultValue={defaultValue} aria-label="Folder type">
       {libraryKinds
-        .filter((kind) => kind !== "adult" || (identity.adult && protectedLibrary))
+        .filter((kind) => kind !== "adult" || identity.adult)
         .map((kind) => (
           <option key={kind} value={kind}>
             {libraryKindLabels[kind]}

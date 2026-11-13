@@ -18,6 +18,7 @@ export function LibraryCard({
   api,
   identity,
   library,
+  sections,
   decisionProfiles,
   scanning,
   refresh,
@@ -29,6 +30,7 @@ export function LibraryCard({
   api: Api;
   identity: Identity;
   library: Library;
+  sections: Library[];
   decisionProfiles: DecisionProfile[];
   scanning: boolean;
   refresh: () => Promise<void>;
@@ -42,18 +44,19 @@ export function LibraryCard({
       await api.request(`/api/v1/libraries/${library.id}`, "PATCH", body);
       await refresh();
     });
+  const folders = sections.flatMap((section) => section.folders);
+  const count = sections.reduce((total, section) => total + section.count, 0);
   return (
     <li className="library-card" data-unavailable={!library.available || undefined}>
       <header className="library-card-header">
         <div className="library-card-title">
-          <h3>
-            {library.protected && <Icon name="lock" />}
-            {library.name}
-          </h3>
+          <h3>{library.name}</h3>
           <p>
             {[
-              libraryKindSummary(library),
-              `${library.count} ${library.count === 1 ? "item" : "items"}`,
+              libraryKindSummary({
+                kinds: [...new Set(sections.flatMap((section) => section.kinds))],
+              }),
+              `${count} ${count === 1 ? "item" : "items"}`,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -89,7 +92,7 @@ export function LibraryCard({
         </div>
       </header>
       <ul className="library-folders">
-        {library.folders.map((folder) => {
+        {folders.map((folder) => {
           const usage = folderUsage(folder);
           return (
             <li key={folder.id} data-offline={!folder.available || undefined}>
@@ -103,7 +106,7 @@ export function LibraryCard({
                 )}
                 <span>{folderCapacity(folder)}</span>
               </span>
-              {library.folders.length > 1 && (
+              {folders.length > 1 && (
                 <button
                   className="icon-button"
                   aria-label={`Remove ${folder.path}`}
@@ -148,7 +151,6 @@ export function LibraryCard({
                 <FolderKindSelect
                   name="kind"
                   identity={identity}
-                  protectedLibrary={library.protected}
                   defaultValue={library.folders[0]?.kind}
                 />
               </label>
@@ -163,17 +165,6 @@ export function LibraryCard({
           />
           Download target
         </label>
-        {identity.adult && (
-          <label className="library-toggle">
-            <input
-              type="checkbox"
-              checked={library.protected}
-              disabled={library.kinds.includes("adult")}
-              onChange={(event) => update({ protected: event.target.checked })}
-            />
-            Protected by PIN
-          </label>
-        )}
         <LibraryOptions
           api={api}
           library={library}

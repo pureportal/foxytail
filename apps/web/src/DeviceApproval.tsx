@@ -5,6 +5,7 @@ import { message } from "@foxytail/features";
 import { Spinner } from "./Spinner";
 
 type Review = components["schemas"]["PairingReview"];
+type Account = components["schemas"]["Account"];
 
 export function DeviceApproval({
   api,
@@ -30,6 +31,24 @@ export function DeviceApproval({
   const [code, setCode] = useState("");
   const [pending, setPending] = useState<Review | null>(null);
   const [administration, setAdministration] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [viewers, setViewers] = useState<string[]>([]);
+  useEffect(() => {
+    if (!identity.admin || !pending) return;
+    let active = true;
+    void client.request<Account[]>("/api/v1/accounts").then(
+      (found) => {
+        if (!active) return;
+        setAccounts(found);
+        setViewers(found.map((account) => account.id));
+      },
+      (error: unknown) => active && setError(message(error)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, identity.admin, pending]);
   const [operation, setOperation] = useState<"review" | "approve" | "deny" | null>(null);
   const busy = operation !== null;
   useEffect(() => {
@@ -73,6 +92,7 @@ export function DeviceApproval({
       );
       if (current !== generation.current) return;
       setAdministration(false);
+      setShared(false);
       setResult("");
       setPending(device);
     },
@@ -106,7 +126,8 @@ export function DeviceApproval({
       await client.request("/api/v1/auth/device/approve", "POST", {
         user_code: wanted,
         deny,
-        administration: !deny && administration,
+        administration: !deny && !shared && administration,
+        ...(!deny && shared ? { viewers } : {}),
       });
       if (current !== generation.current) return;
       setPending(null);
@@ -156,6 +177,19 @@ export function DeviceApproval({
         <div className="device-consent">
           <h3>{pending.device_name}</h3>
           {identity.admin && (
+            <fieldset className="device-mode" disabled={busy}>
+              <legend>Who uses this device</legend>
+              <label>
+                <input type="radio" checked={!shared} onChange={() => setShared(false)} />
+                Only {identity.profile_name}
+              </label>
+              <label>
+                <input type="radio" checked={shared} onChange={() => setShared(true)} />
+                Shared
+              </label>
+            </fieldset>
+          )}
+          {identity.admin && !shared && (
             <label>
               <input
                 type="checkbox"
@@ -166,9 +200,34 @@ export function DeviceApproval({
               Administration
             </label>
           )}
-          {administration && <p>Allows this device to manage the server.</p>}
+          {administration && !shared && <p>Allows this device to manage the server.</p>}
+          {shared && (
+            <fieldset className="access-options" disabled={busy}>
+              <legend>Accounts on this device</legend>
+              {accounts.map((account) => (
+                <label key={account.id}>
+                  <input
+                    type="checkbox"
+                    checked={viewers.includes(account.id)}
+                    onChange={(event) =>
+                      setViewers((current) =>
+                        event.target.checked
+                          ? [...current, account.id]
+                          : current.filter((id) => id !== account.id),
+                      )
+                    }
+                  />
+                  {account.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="row">
-            <button className="primary" disabled={busy} onClick={() => decide(false)}>
+            <button
+              className="primary"
+              disabled={busy || (shared && viewers.length === 0)}
+              onClick={() => decide(false)}
+            >
               {operation === "approve" && <Spinner />}
               Approve device
             </button>

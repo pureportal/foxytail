@@ -89,6 +89,7 @@ export function LibrarySettings({
             api={api}
             identity={identity}
             library={library}
+            sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
             decisionProfiles={decisionProfiles}
             scanning={scanning === library.id}
             refresh={refresh}

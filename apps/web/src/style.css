@@ -574,6 +574,38 @@ form label {
   justify-self: center;
   margin-block: 0.25rem;
 }
+.access-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.access-options legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.access-options label {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  background: var(--surface);
+}
+.access-options label:has(input:checked) {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.access-options label svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--muted);
+}
 .device-consent {
   margin-top: 1.5rem;
   padding-top: 1.25rem;
@@ -592,6 +624,24 @@ form label {
 }
 .device-consent .row {
   flex-wrap: wrap;
+}
+.device-consent fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+.device-consent fieldset legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.device-consent fieldset label {
+  margin: 0;
 }
 .server-address {
   margin: -0.75rem 0 1.75rem;

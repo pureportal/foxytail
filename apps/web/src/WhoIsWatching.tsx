@@ -1,0 +1,106 @@
+import { useEffect, useState } from "react";
+import type { Api } from "@foxytail/sdk";
+import type { Identity, components } from "@foxytail/contracts";
+import { message } from "@foxytail/features";
+import { Spinner } from "./Spinner";
+import "./who-is-watching.css";
+
+type Viewer = components["schemas"]["Viewer"];
+
+export function ViewerChoices({
+  api,
+  initial,
+  submitLabel,
+  allowEmpty,
+  onChosen,
+}: {
+  api: Api;
+  initial: string[];
+  submitLabel: string;
+  allowEmpty: boolean;
+  onChosen: (identity: Identity) => void;
+}) {
+  const [viewers, setViewers] = useState<Viewer[] | null>(null);
+  const [selected, setSelected] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api.viewers().then(
+      (found) => active && setViewers(found),
+      (error: unknown) => active && setError(message(error)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  if (!viewers) return error ? <p role="alert">{error}</p> : <Spinner label="Loading" />;
+  return (
+    <form
+      className="viewer-choices"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        api.chooseViewers(selected).then(onChosen, (error: unknown) => {
+          setError(message(error));
+          setBusy(false);
+        });
+      }}
+    >
+      <ul className="viewer-grid">
+        {viewers.map((viewer) => {
+          const chosen = selected.includes(viewer.id);
+          return (
+            <li key={viewer.id}>
+              <button
+                type="button"
+                className="viewer-tile"
+                aria-pressed={chosen}
+                disabled={busy}
+                onClick={() =>
+                  setSelected((current) =>
+                    chosen ? current.filter((id) => id !== viewer.id) : [...current, viewer.id],
+                  )
+                }
+              >
+                <span className="viewer-avatar" aria-hidden="true">
+                  {viewer.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span>{viewer.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" disabled={busy || (!allowEmpty && selected.length === 0)}>
+        {busy ? <Spinner label="Starting" /> : submitLabel}
+      </button>
+    </form>
+  );
+}
+
+export function WhoIsWatching({
+  api,
+  onChosen,
+}: {
+  api: Api;
+  onChosen: (identity: Identity) => void;
+}) {
+  return (
+    <main id="main-content" className="connection-page who-is-watching" tabIndex={-1}>
+      <section className="connection-card">
+        <h1>Who's watching?</h1>
+        <ViewerChoices
+          api={api}
+          initial={[]}
+          submitLabel="Start"
+          allowEmpty={false}
+          onChosen={onChosen}
+        />
+      </section>
+    </main>
+  );
+}

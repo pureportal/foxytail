@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { auth_delete_account, type Api } from "@foxytail/sdk";
-import type { Identity, Library, components } from "@foxytail/contracts";
+import type { Identity, components } from "@foxytail/contracts";
+import { allowedAge, canLowerRating, canRaiseRating, childAge } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
@@ -20,11 +21,15 @@ function accountType(account: Account): AccountType {
   return account.child ? "child" : account.adult ? "adult" : "standard";
 }
 
-function roles(type: AccountType, admin: boolean) {
+function accountRoles(data: FormData, admin: boolean) {
+  const type = data.get("type") as AccountType;
+  const child = !admin && type === "child";
   return {
     adult: admin || type === "adult",
-    child: !admin && type === "child",
+    child,
     admin,
+    birth_year: child ? Number(data.get("birth_year")) : null,
+    rating_offset: child ? Number(data.get("rating_offset")) : 0,
   };
 }
 
@@ -44,38 +49,111 @@ function PasswordField({ minLength }: { minLength: number | null }) {
   );
 }
 
-function TypeField({ value }: { value: AccountType }) {
+function ChildFields({ account }: { account?: Account }) {
+  const currentYear = new Date().getFullYear();
+  const [birthYear, setBirthYear] = useState(account?.birth_year ?? currentYear - 8);
+  const [offset, setOffset] = useState(account?.rating_offset ?? 0);
+  const valid = birthYear >= 1900 && birthYear <= currentYear;
+  return (
+    <>
+      <label>
+        Birth year
+        <input
+          name="birth_year"
+          type="number"
+          min={1900}
+          max={currentYear}
+          required
+          value={birthYear}
+          onChange={(event) => setBirthYear(Number(event.target.value))}
+        />
+      </label>
+      <input type="hidden" name="rating_offset" value={offset} />
+      {valid && (
+        <div className="age-rating" role="group" aria-label="Allowed ratings">
+          <span>Allowed ratings</span>
+          <div className="age-rating-stepper">
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Lower"
+              disabled={!canLowerRating(birthYear, offset)}
+              onClick={() => setOffset(offset - 1)}
+            >
+              <Icon name="minus" />
+            </button>
+            <output>{allowedAge(birthYear, offset)}+</output>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Raise"
+              disabled={!canRaiseRating(birthYear, offset)}
+              onClick={() => setOffset(offset + 1)}
+            >
+              <Icon name="plus" />
+            </button>
+            {offset !== 0 && (
+              <button type="button" onClick={() => setOffset(0)}>
+                Match age {childAge(birthYear)}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function RoleFields({ account, admin }: { account?: Account; admin: boolean }) {
+  const [type, setType] = useState<AccountType>(account ? accountType(account) : "standard");
+  return (
+    <>
+      <label>
+        Type
+        <select
+          name="type"
+          value={type}
+          onChange={(event) => setType(event.target.value as AccountType)}
+        >
+          {accountTypes.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {type === "child" && !admin && <ChildFields account={account} />}
+    </>
+  );
+}
+
+function AdminField({ admin, setAdmin }: { admin: boolean; setAdmin: (admin: boolean) => void }) {
   return (
     <label>
-      Type
-      <select name="type" defaultValue={value}>
-        {accountTypes.map(([type, label]) => (
-          <option key={type} value={type}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <input
+        name="admin"
+        type="checkbox"
+        checked={admin}
+        onChange={(event) => setAdmin(event.target.checked)}
+      />
+      Administrator
     </label>
   );
 }
 
 function CreateAccount({
   api,
-  libraries,
   passwordMinLength,
   refresh,
-  grant,
   onSaved,
 }: {
   api: Api;
-  libraries: Library[];
   passwordMinLength: number | null;
   refresh: () => Promise<void>;
-  grant: (library: string, account: string, allow: boolean) => Promise<void>;
   onSaved: () => void;
 }) {
   const advanced = useAdvanced();
-  const shared = libraries.filter((library) => !library.protected);
+  const [admin, setAdmin] = useState(false);
   return (
     <ActionForm
       label="Create account"
@@ -84,13 +162,12 @@ function CreateAccount({
       disabled={passwordMinLength === null}
       onSaved={onSaved}
       action={async (data) => {
-        const { id } = await api.request<{ id: string }>("/api/v1/accounts", "POST", {
+        await api.request("/api/v1/accounts", "POST", {
           name: data.get("name"),
           username: data.get("username"),
           password: data.get("password"),
-          ...roles(data.get("type") as AccountType, data.get("admin") === "on"),
+          ...accountRoles(data, admin),
         });
-        for (const library of data.getAll("library")) await grant(String(library), id, true);
         await refresh();
       }}
     >
@@ -103,78 +180,53 @@ function CreateAccount({
         <input name="username" required maxLength={64} autoComplete="off" />
       </label>
       <PasswordField minLength={passwordMinLength} />
-      <TypeField value="standard" />
-      {advanced && (
-        <label>
-          <input name="admin" type="checkbox" />
-          Administrator
-        </label>
-      )}
-      {shared.length > 0 && (
-        <fieldset className="full-width access-options">
-          <legend>Libraries</legend>
-          {shared.map((library) => (
-            <label key={library.id}>
-              <input name="library" value={library.id} type="checkbox" defaultChecked />
-              {library.name}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <RoleFields admin={admin} />
+      {advanced && <AdminField admin={admin} setAdmin={setAdmin} />}
     </ActionForm>
   );
 }
 
-function LibraryAccess({
+function EditAccount({
+  api,
   account,
-  libraries,
-  busy,
-  grant,
+  own,
+  refresh,
+  onSaved,
 }: {
+  api: Api;
   account: Account;
-  libraries: Library[];
-  busy: boolean;
-  grant: (library: string, allow: boolean) => Promise<void>;
+  own: boolean;
+  refresh: () => Promise<void>;
+  onSaved: () => void;
 }) {
-  const [pending, setPending] = useState<Record<string, boolean>>({});
-  const visible = libraries.filter((library) => !library.protected || account.adult);
-  if (!visible.length) return null;
+  const advanced = useAdvanced();
+  const [admin, setAdmin] = useState(account.admin);
   return (
-    <fieldset className="access-options">
-      <legend>Libraries</legend>
-      {visible.map((library) => {
-        const always = account.admin && !library.protected;
-        return (
-          <label key={library.id}>
-            <input
-              type="checkbox"
-              checked={always || (pending[library.id] ?? account.libraries.includes(library.id))}
-              disabled={always || busy}
-              onChange={(event) => {
-                const allow = event.target.checked;
-                setPending((current) => ({ ...current, [library.id]: allow }));
-                void grant(library.id, allow).finally(() =>
-                  setPending((current) => {
-                    const next = { ...current };
-                    delete next[library.id];
-                    return next;
-                  }),
-                );
-              }}
-            />
-            {library.protected && <Icon name="lock" />}
-            {library.name}
-          </label>
-        );
-      })}
-    </fieldset>
+    <ActionForm
+      label="Save account"
+      success="Account saved."
+      onSaved={onSaved}
+      action={async (data) => {
+        await api.request(`/api/v1/accounts/${account.id}`, "PATCH", {
+          name: String(data.get("name") ?? "").trim(),
+          ...(own ? { admin: true, adult: true, child: false } : accountRoles(data, admin)),
+        });
+        await refresh();
+      }}
+    >
+      <label>
+        Name
+        <input name="name" required maxLength={64} defaultValue={account.name} autoComplete="off" />
+      </label>
+      {!own && <RoleFields account={account} admin={admin} />}
+      {advanced && !own && <AdminField admin={admin} setAdmin={setAdmin} />}
+    </ActionForm>
   );
 }
 
 export function UserSettings({
   api,
   identity,
-  libraries,
   accounts,
   passwordMinLength,
   refresh,
@@ -182,24 +234,12 @@ export function UserSettings({
 }: {
   api: Api;
   identity: Identity;
-  libraries: Library[];
   accounts: Account[];
   passwordMinLength: number | null;
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
-  const advanced = useAdvanced();
   const confirm = useConfirm();
-  const [busy, setBusy] = useState(false);
-  const grant = useCallback(
-    async (library: string, account: string, allow: boolean) => {
-      await api.request(`/api/v1/libraries/${library}/grants`, "PUT", {
-        account_id: account,
-        allow,
-      });
-    },
-    [api],
-  );
   return (
     <section className="settings-list">
       <div className="section-heading">
@@ -208,10 +248,8 @@ export function UserSettings({
           {(close) => (
             <CreateAccount
               api={api}
-              libraries={libraries}
               passwordMinLength={passwordMinLength}
               refresh={refresh}
-              grant={grant}
               onSaved={close}
             />
           )}
@@ -229,7 +267,9 @@ export function UserSettings({
                     {[
                       account.username !== account.name && account.username,
                       account.admin && "Administrator",
-                      account.child ? "Child" : account.adult && "Adult",
+                      account.child
+                        ? `Child · ${account.allowed_age ?? 0}+`
+                        : account.adult && "Adult",
                       own && "You",
                     ]
                       .filter(Boolean)
@@ -239,38 +279,13 @@ export function UserSettings({
                 <div className="account-card-actions">
                   <ActionDialog label="Edit" icon="edit" title={`Edit ${account.name}`}>
                     {(close) => (
-                      <ActionForm
-                        label="Save account"
-                        success="Account saved."
+                      <EditAccount
+                        api={api}
+                        account={account}
+                        own={own}
+                        refresh={refresh}
                         onSaved={close}
-                        action={async (data) => {
-                          const admin =
-                            own || (advanced ? data.get("admin") === "on" : account.admin);
-                          await api.request(`/api/v1/accounts/${account.id}`, "PATCH", {
-                            name: String(data.get("name") ?? "").trim(),
-                            ...roles(own ? "adult" : (data.get("type") as AccountType), admin),
-                          });
-                          await refresh();
-                        }}
-                      >
-                        <label>
-                          Name
-                          <input
-                            name="name"
-                            required
-                            maxLength={64}
-                            defaultValue={account.name}
-                            autoComplete="off"
-                          />
-                        </label>
-                        {!own && <TypeField value={accountType(account)} />}
-                        {advanced && !own && (
-                          <label>
-                            <input name="admin" type="checkbox" defaultChecked={account.admin} />
-                            Administrator
-                          </label>
-                        )}
-                      </ActionForm>
+                      />
                     )}
                   </ActionDialog>
                   {!own && (
@@ -299,7 +314,6 @@ export function UserSettings({
                   {!own && account.pin && (
                     <button
                       className="button-with-icon"
-                      disabled={busy}
                       onClick={() =>
                         void run(async () => {
                           await api.request(`/api/v1/accounts/${account.id}/pin`, "DELETE");
@@ -314,7 +328,6 @@ export function UserSettings({
                   {!own && (
                     <button
                       className="button-with-icon"
-                      disabled={busy}
                       onClick={() =>
                         void run(async () => {
                           if (
@@ -335,22 +348,6 @@ export function UserSettings({
                   )}
                 </div>
               </div>
-              <LibraryAccess
-                account={account}
-                libraries={libraries}
-                busy={busy}
-                grant={(library, allow) => {
-                  setBusy(true);
-                  return run(async () => {
-                    try {
-                      await grant(library, account.id, allow);
-                      await refresh();
-                    } finally {
-                      setBusy(false);
-                    }
-                  });
-                }}
-              />
             </li>
           );
         })}

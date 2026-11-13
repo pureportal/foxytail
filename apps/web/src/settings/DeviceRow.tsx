@@ -51,9 +51,7 @@ export function DeviceRow({
             <dt>Access</dt>
             <dd>{device.administration ? "Administrator" : "Standard"}</dd>
             <dt>Connection</dt>
-            <dd>
-              {device.temporary ? "Signed in once" : device.device ? "Paired device" : "Browser"}
-            </dd>
+            <dd>{device.shared ? "Shared device" : device.device ? "Paired device" : "Browser"}</dd>
             {device.created_at && (
               <>
                 <dt>Signed in</dt>

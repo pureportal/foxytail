@@ -41,6 +41,7 @@ export function CommandPalette({
   api,
   open,
   admin,
+  settings,
   actions,
   onOpenChange,
   onNavigate,
@@ -50,6 +51,7 @@ export function CommandPalette({
   api: Api;
   open: boolean;
   admin: boolean;
+  settings: boolean;
   actions: PaletteAction[];
   onOpenChange: (open: boolean) => void;
   onNavigate: (screen: Screen, detail?: string) => void;
@@ -250,7 +252,10 @@ export function CommandPalette({
             <Command.Group heading="Go to">
               {destinations
                 .filter(
-                  ([screen]) => (screen !== "Downloads" || admin) && (screen !== "Ask AI" || onAsk),
+                  ([screen]) =>
+                    (screen !== "Downloads" || admin) &&
+                    (screen !== "Ask AI" || onAsk) &&
+                    (screen !== "Settings" || settings),
                 )
                 .map(([screen, icon]) => (
                   <Command.Item key={screen} value={`go ${screen}`} onSelect={() => go(screen)}>
@@ -262,7 +267,7 @@ export function CommandPalette({
                 ))}
             </Command.Group>
             <Command.Group heading="Settings">
-              {settingsGroups(admin, advanced).flatMap((group) =>
+              {(settings ? settingsGroups(admin, advanced) : []).flatMap((group) =>
                 group.pages.map((page) => (
                   <Command.Item
                     key={page.name}

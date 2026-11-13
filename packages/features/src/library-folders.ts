@@ -94,6 +94,6 @@ export function libraryRoots(libraries: Library[]): LibraryRoot[] {
   return [...roots.values()];
 }
 
-export function libraryKindSummary(library: Library) {
+export function libraryKindSummary(library: Pick<Library, "kinds">) {
   return library.kinds.map((kind) => libraryKindLabels[kind as LibraryKind] ?? kind).join(" · ");
 }

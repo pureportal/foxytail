@@ -115,7 +115,6 @@ export function SettingsPanel({
         <UserSettings
           api={api}
           identity={identity}
-          libraries={libraries}
           accounts={accounts}
           passwordMinLength={passwordMinLength}
           refresh={refresh}
