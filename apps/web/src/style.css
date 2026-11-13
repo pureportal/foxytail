@@ -18,6 +18,9 @@
   --radius-xl: calc(var(--panel-radius) * 1.35);
   --page-x: clamp(1rem, 3vw, 2.75rem);
   --content-max: 1800px;
+  --page-title: clamp(1.375rem, 1.1rem + 0.4vw, 1.625rem);
+  --control-height: 2.5rem;
+  --tab-height: 2.125rem;
   --sidebar-width: 15.5rem;
   --border: color-mix(in oklab, var(--border-strong) 36%, transparent);
   --hairline: color-mix(in oklab, var(--text) 8%, transparent);
@@ -438,11 +441,11 @@ main {
   padding: clamp(1.25rem, 2.4vw, 2.25rem) var(--page-x) 4rem;
 }
 h1 {
-  font-size: clamp(1.75rem, 2.6vw, 2.375rem);
-  font-weight: 720;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  margin: 0 0 1.25rem;
+  font-size: var(--page-title);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0 0 1rem;
   text-wrap: balance;
 }
 h2 {

@@ -197,43 +197,48 @@ export function Home({
     }
   };
   const empty = content !== null && content.shelves.length === 0 && content.reading.length === 0;
+  const pendingRequests = requests
+    ? requests.active + requests.attention + requests.approval > 0
+    : false;
   return (
     <div className="home">
-      <div className="page-heading">
-        <h1>Home</h1>
-      </div>
-      {assistant && (
-        <div className="home-ask">
-          <AskComposer
-            label="Ask AI what to watch"
-            placeholder="Ask AI what to watch"
-            disabled={false}
-            onAsk={ask}
-          />
+      <h1 className="sr-only">Home</h1>
+      {(assistant || pendingRequests) && (
+        <div className="home-bar">
+          {assistant && (
+            <div className="home-ask">
+              <AskComposer
+                label="Ask AI what to watch"
+                placeholder="Ask AI what to watch"
+                disabled={false}
+                onAsk={ask}
+              />
+            </div>
+          )}
+          {requests && pendingRequests && (
+            <ul className="home-status" aria-label="Requests">
+              <StatusTile
+                icon="warning"
+                tone="attention"
+                count={requests.attention}
+                label={requestGroupLabels.attention}
+                onOpen={() => show("Requests")}
+              />
+              <StatusTile
+                icon="review"
+                count={requests.approval}
+                label={requestGroupLabels.approval}
+                onOpen={() => show("Requests")}
+              />
+              <StatusTile
+                icon="download"
+                count={requests.active}
+                label={requestGroupLabels.active}
+                onOpen={() => show("Requests")}
+              />
+            </ul>
+          )}
         </div>
-      )}
-      {requests && requests.active + requests.attention + requests.approval > 0 && (
-        <ul className="home-status" aria-label="Requests">
-          <StatusTile
-            icon="warning"
-            tone="attention"
-            count={requests.attention}
-            label={requestGroupLabels.attention}
-            onOpen={() => show("Requests")}
-          />
-          <StatusTile
-            icon="review"
-            count={requests.approval}
-            label={requestGroupLabels.approval}
-            onOpen={() => show("Requests")}
-          />
-          <StatusTile
-            icon="download"
-            count={requests.active}
-            label={requestGroupLabels.active}
-            onOpen={() => show("Requests")}
-          />
-        </ul>
       )}
       <ContinueWatching
         api={api}

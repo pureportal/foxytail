@@ -353,6 +353,13 @@ export function Television({
         <>
           <div className="page-heading">
             <h1>Series</h1>
+            <CategoryTabs
+              label="Series categories"
+              categories={state.facets.categories}
+              labels={{ standard: "Series", anime: "Anime" }}
+              value={filters.category}
+              onChange={(category) => applyFilters({ category })}
+            />
             {admin && (
               <div className="actions">
                 <ManageLibrariesButton
@@ -382,13 +389,6 @@ export function Television({
               </div>
             )}
           </div>
-          <CategoryTabs
-            label="Series categories"
-            categories={state.facets.categories}
-            labels={{ standard: "Series", anime: "Anime" }}
-            value={filters.category}
-            onChange={(category) => applyFilters({ category })}
-          />
           <TitleFilters
             label="Series"
             searchLabel="Search series"

@@ -148,6 +148,16 @@ export function TitleFilters({
           />
         </form>
         {actions}
+        {quick && (
+          <div className="title-quick-filters" role="group" aria-label="Quick filters">
+            {quick}
+            {active > 0 && (
+              <button type="button" className="title-filters-clear" onClick={onClear}>
+                Clear all
+              </button>
+            )}
+          </div>
+        )}
         <div className="title-toolbar-controls">
           <button
             type="button"
@@ -164,16 +174,6 @@ export function TitleFilters({
           {sort && <OrderMenu {...sort} />}
         </div>
       </div>
-      {quick && (
-        <div className="title-quick-filters" role="group" aria-label="Quick filters">
-          {quick}
-          {active > 0 && (
-            <button type="button" className="title-filters-clear" onClick={onClear}>
-              Clear all
-            </button>
-          )}
-        </div>
-      )}
       <div className="title-filter-chips" role="group" aria-label="Active filters">
         {selections.map((selection) => (
           <FilterChip

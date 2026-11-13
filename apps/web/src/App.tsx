@@ -882,6 +882,7 @@ export function App() {
               admin={identity.admin}
               onOpenChange={setSearching}
               onNavigate={leaveTo}
+              onOpenTitle={openTitle}
               onAsk={assistant ? askAi : undefined}
               actions={[
                 ...(identity.adult
@@ -1141,6 +1142,7 @@ export function App() {
                         openTitle={openTitle}
                         playMovie={playMovieById}
                         playSeries={(id) => startVideo(id)}
+                        playMusic={startMusic}
                         openRequests={() => show("Requests")}
                         openSettings={() => show("Settings")}
                       />
@@ -1299,7 +1301,7 @@ export function App() {
                         key={`${identity.profile_id}:${identity.unlocked}`}
                         api={api}
                         run={run}
-                        configure={() => show("Settings", "downloaders")}
+                        configure={() => show("Settings", "downloader")}
                         onError={playbackError}
                       />
                     )}

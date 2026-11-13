@@ -520,7 +520,7 @@ main {
 .app:not(.app-connected) {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
 }
 .app:not(.app-connected)::before,
 .app:not(.app-connected)::after {

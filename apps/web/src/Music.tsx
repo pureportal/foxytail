@@ -44,19 +44,21 @@ export function Music({
   }, [initialRelease]);
   return (
     <div className="music-workspace">
-      <h1>Music</h1>
-      <nav className="music-navigation" aria-label="Music views">
-        <TabIndicator />
-        {views.map((name) => (
-          <button
-            key={name}
-            aria-current={view === name ? "page" : undefined}
-            onClick={() => setView(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
+      <div className="page-heading">
+        <h1>Music</h1>
+        <nav className="music-navigation" aria-label="Music views">
+          <TabIndicator />
+          {views.map((name) => (
+            <button
+              key={name}
+              aria-current={view === name ? "page" : undefined}
+              onClick={() => setView(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
+      </div>
       <div hidden={view !== "Albums"}>
         <MusicLibrary
           api={api}

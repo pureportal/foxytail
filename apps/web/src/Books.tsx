@@ -231,6 +231,33 @@ export function Books({
         <>
           <div className="page-heading">
             <h1>Books</h1>
+            {categories.length > 1 && (
+              <nav className="view-tabs category-tabs" aria-label="Book categories">
+                <TabIndicator />
+                <button
+                  aria-current={filters.category ? undefined : "page"}
+                  onClick={() => applyFilters({ category: "", author: "", series: "", genres: [] })}
+                >
+                  All
+                </button>
+                {categories.map(({ category }) => (
+                  <button
+                    key={category}
+                    aria-current={filters.category === category ? "page" : undefined}
+                    onClick={() =>
+                      applyFilters({
+                        category: category as BookCategory,
+                        author: "",
+                        series: "",
+                        genres: [],
+                      })
+                    }
+                  >
+                    {bookCategoryLabels[category]}
+                  </button>
+                ))}
+              </nav>
+            )}
             {!identity.child && (
               <div className="actions">
                 <button className="button-with-icon" onClick={() => findBooks(filters.category)}>
@@ -248,33 +275,6 @@ export function Books({
               </div>
             )}
           </div>
-          {categories.length > 1 && (
-            <nav className="view-tabs category-tabs" aria-label="Book categories">
-              <TabIndicator />
-              <button
-                aria-current={filters.category ? undefined : "page"}
-                onClick={() => applyFilters({ category: "", author: "", series: "", genres: [] })}
-              >
-                All
-              </button>
-              {categories.map(({ category }) => (
-                <button
-                  key={category}
-                  aria-current={filters.category === category ? "page" : undefined}
-                  onClick={() =>
-                    applyFilters({
-                      category: category as BookCategory,
-                      author: "",
-                      series: "",
-                      genres: [],
-                    })
-                  }
-                >
-                  {bookCategoryLabels[category]}
-                </button>
-              ))}
-            </nav>
-          )}
           {!filtered && state.reading.length > 0 && (
             <ReadingShelf api={api} books={state.reading} onOpen={open} />
           )}

@@ -22,7 +22,7 @@
   grid-area: search;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: var(--control-height);
   padding-inline: 0.875rem;
   border: 1px solid var(--hairline);
   border-radius: var(--pill);

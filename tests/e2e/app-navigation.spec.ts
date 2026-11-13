@@ -87,7 +87,8 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBeTruthy();
       await navigation.getByRole("button", { name: "Home", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeInViewport();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBeTruthy();

@@ -1,19 +1,13 @@
 .collections-page {
   max-width: 76rem;
 }
-.collection-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.75rem;
-}
-.collection-toolbar select {
+.collection-library {
+  flex: 0 1 auto;
+  min-width: 0;
   width: auto;
   max-width: min(16rem, 100%);
-  height: 2.5rem;
-  min-height: 2.5rem;
-  margin-left: auto;
+  height: var(--control-height);
+  min-height: var(--control-height);
   padding-block: 0;
   padding-inline: 0.95rem 2.1rem;
   border-color: var(--hairline-strong);
@@ -165,14 +159,6 @@
   color: var(--muted);
 }
 @media (max-width: 600px) {
-  .collection-toolbar .view-tabs {
-    width: 100%;
-  }
-  .collection-toolbar select {
-    margin-left: 0;
-    flex: 1;
-    max-width: none;
-  }
   .saved-entries li {
     gap: 0.25rem;
   }

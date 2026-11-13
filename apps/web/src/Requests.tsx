@@ -506,8 +506,8 @@ export function Requests({
                         run={run}
                         updated={refresh}
                         submission={submission(request.id)}
-                        queue={async (release, input) => {
-                          if (await submission(request.id).submit(release, input)) await refresh();
+                        queue={async (release) => {
+                          if (await submission(request.id).submit(release)) await refresh();
                         }}
                         cancel={async () => {
                           if (await submission(request.id).cancel()) await refresh();

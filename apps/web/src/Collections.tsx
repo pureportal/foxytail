@@ -61,7 +61,52 @@ export function Collections({
       )}
       <div className="page-heading">
         <h1>{selected?.name ?? (mode === "collections" ? "Collections" : "Watchlist")}</h1>
+        {!selected && (
+          <nav className="view-tabs" aria-label="Saved views">
+            <TabIndicator />
+            <button
+              aria-current={mode === "collections" ? "page" : undefined}
+              onClick={() => setMode("collections")}
+            >
+              Collections
+            </button>
+            <button
+              aria-current={mode === "watchlist" ? "page" : undefined}
+              onClick={() => setMode("watchlist")}
+            >
+              Watchlist
+            </button>
+          </nav>
+        )}
         <div className="actions">
+          {!selected && (
+            <>
+              {state.libraries.length > 1 && (
+                <select
+                  className="collection-library"
+                  aria-label="Library"
+                  value={state.library}
+                  disabled={disabled}
+                  onChange={(event) => void run(() => model.filter(event.target.value))}
+                >
+                  <option value="">All libraries</option>
+                  {state.libraries.map((library) => (
+                    <option key={library.id} value={library.id}>
+                      {library.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                className="icon-button"
+                aria-label="Refresh saved items"
+                disabled={disabled}
+                onClick={() => void run(() => model.refresh())}
+              >
+                <Icon name="refresh" />
+              </button>
+            </>
+          )}
           {selected || mode === "watchlist" ? (
             <ActionDialog label="Add items" icon="plus" primary disabled={disabled}>
               {() => <CollectionPicker model={model} run={run} watchlist={mode === "watchlist"} />}
@@ -88,48 +133,6 @@ export function Collections({
           )}
         </div>
       </div>
-      {!selected && (
-        <div className="collection-toolbar">
-          <nav className="view-tabs" aria-label="Saved views">
-            <TabIndicator />
-            <button
-              aria-current={mode === "collections" ? "page" : undefined}
-              onClick={() => setMode("collections")}
-            >
-              Collections
-            </button>
-            <button
-              aria-current={mode === "watchlist" ? "page" : undefined}
-              onClick={() => setMode("watchlist")}
-            >
-              Watchlist
-            </button>
-          </nav>
-          {state.libraries.length > 1 && (
-            <select
-              aria-label="Library"
-              value={state.library}
-              disabled={disabled}
-              onChange={(event) => void run(() => model.filter(event.target.value))}
-            >
-              <option value="">All libraries</option>
-              {state.libraries.map((library) => (
-                <option key={library.id} value={library.id}>
-                  {library.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            className="icon-button"
-            aria-label="Refresh saved items"
-            disabled={disabled}
-            onClick={() => void run(() => model.refresh())}
-          >
-            <Icon name="refresh" />
-          </button>
-        </div>
-      )}
       {selected && editing && (
         <div className="collection-edit-actions">
           <ActionDialog label="Rename collection" icon="edit" disabled={disabled}>

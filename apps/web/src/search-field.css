@@ -11,7 +11,7 @@
   pointer-events: none;
 }
 .search-field input {
-  height: 2.75rem;
+  height: var(--control-height);
   padding-inline: 2.6rem 2.75rem;
   border-color: var(--hairline-strong);
   background: var(--field);
@@ -32,9 +32,9 @@
   top: 0;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-height: 2.75rem;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
   padding: 0;
   border: 0;
   border-radius: var(--pill);
