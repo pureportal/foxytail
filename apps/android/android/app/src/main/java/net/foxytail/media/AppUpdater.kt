@@ -116,8 +116,7 @@ internal class AppUpdater(private val context: Context) {
         if (response.isSuccessful) return
         val code = runCatching { JSONObject(response.peekBody(4096).string()).optString("error") }.getOrNull()
         error(when (code) {
-            "app_updates_not_configured" -> "App updates are not configured on this server. Contact the server administrator."
-            "app_update_source_unavailable" -> "The server cannot access GitHub releases. Ask the administrator to check its update token."
+            "app_update_source_unavailable" -> "The server cannot access GitHub releases."
             else -> "Could not download updates. Check your connection and try again."
         })
     }

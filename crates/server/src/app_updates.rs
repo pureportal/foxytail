@@ -54,22 +54,21 @@ impl ReleaseSource {
         })
     }
 
-    fn request(&self, path: &str, accept: &str) -> ApiResult<reqwest::RequestBuilder> {
-        let token = self.token.as_ref().ok_or(ApiError(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "app_updates_not_configured",
-        ))?;
-        Ok(self
+    fn request(&self, path: &str, accept: &str) -> reqwest::RequestBuilder {
+        let request = self
             .http
             .get(format!("{REPOSITORY_API}/{path}"))
-            .bearer_auth(token)
             .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2026-03-10"))
+            .header("X-GitHub-Api-Version", "2026-03-10");
+        match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        }
     }
 
     async fn release(&self, path: &str) -> ApiResult<Option<Release>> {
         let mut response = self
-            .request(path, "application/vnd.github+json")?
+            .request(path, "application/vnd.github+json")
             .timeout(Duration::from_secs(20))
             .send()
             .await
@@ -167,7 +166,7 @@ impl ReleaseSource {
             .request(
                 &format!("releases/assets/{asset}"),
                 "application/octet-stream",
-            )?
+            )
             .send()
             .await
             .map_err(|_| upstream_error())?;

@@ -41,7 +41,7 @@ pub async fn latest(
         .request(
             &format!("releases/assets/{}", signature.id),
             "application/octet-stream",
-        )?
+        )
         .send()
         .await
         .map_err(|_| upstream_error())?;

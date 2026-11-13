@@ -109,7 +109,7 @@ pub async fn check_windows_update(
         .header("Authorization", authorization).map_err(|_| "Sign in again to check for updates.")?
         .timeout(Duration::from_secs(30)).configure_client(|client| client.https_only(true))
         .build().map_err(|_| "Could not initialize updates.")?.check().await
-        .map_err(|_| "Could not check for updates. Check the connection and the server's GitHub update token.")?;
+        .map_err(|_| "Could not check for updates. Check the connection.")?;
     let Some(mut update) = update else {
         return Ok(None);
     };
