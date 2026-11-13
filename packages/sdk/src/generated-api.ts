@@ -8,9 +8,10 @@ export function acquisition_import_review(
 ): Promise<
   operations["acquisition_import_review"]["responses"][200]["content"]["application/json"]
 > {
-  const route = "/api/v1/integrations/{id}/downloads/{nzo_id}/import-review"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{nzo_id}", encodeURIComponent(String(parameters["nzo_id"])));
+  const route = "/api/v1/downloads/{download_id}/import-review".replace(
+    "{download_id}",
+    encodeURIComponent(String(parameters["download_id"])),
+  );
   return api.request<
     operations["acquisition_import_review"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
@@ -1116,6 +1117,54 @@ export function download_submission_cancel(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
+export function downloader_reconnect(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/downloader/reconnect";
+  return api.request<void>(route, "POST", undefined, options);
+}
+
+export function downloader_settings(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["downloader_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloader";
+  return api.request<
+    operations["downloader_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function downloader_update(
+  api: Api,
+  body: NonNullable<operations["downloader_update"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/downloader";
+  return api.request<void>(route, "PUT", body, options);
+}
+
+export function downloads_action(
+  api: Api,
+  body: NonNullable<operations["downloads_action"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["downloads_action"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloads/action";
+  return api.request<
+    operations["downloads_action"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function downloads_list(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["downloads_list"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloads";
+  return api.request<operations["downloads_list"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function franchises_detail(
   api: Api,
   parameters: operations["franchises_detail"]["parameters"]["path"],
@@ -1197,23 +1246,6 @@ export function indexer_priority_update(
   return api.request<void>(route, "PUT", body, options);
 }
 
-export function integrations_action(
-  api: Api,
-  parameters: operations["integrations_action"]["parameters"]["path"],
-  body: NonNullable<
-    operations["integrations_action"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["integrations_action"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/integrations/{id}/action".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["integrations_action"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
 export function integrations_create(
   api: Api,
   body: NonNullable<
@@ -1246,20 +1278,6 @@ export function integrations_list(
   const route = "/api/v1/integrations";
   return api.request<
     operations["integrations_list"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function integrations_queue(
-  api: Api,
-  parameters: operations["integrations_queue"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["integrations_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/integrations/{id}/queue".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["integrations_queue"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
 }
 
@@ -2105,53 +2123,6 @@ export function naming_update(
   return api.request<void>(route, "PUT", body, options);
 }
 
-export function native_downloader_settings(
-  api: Api,
-  parameters: operations["native_downloader_settings"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<
-  operations["native_downloader_settings"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/integrations/{id}/native-settings".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["native_downloader_settings"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function native_downloader_submission_key(
-  api: Api,
-  parameters: operations["native_downloader_submission_key"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<
-  operations["native_downloader_submission_key"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/integrations/{id}/submission-key".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["native_downloader_submission_key"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function native_downloader_update(
-  api: Api,
-  parameters: operations["native_downloader_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["native_downloader_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/integrations/{id}/native-settings".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
 export function offline_complete(
   api: Api,
   parameters: operations["offline_complete"]["parameters"]["path"],
@@ -2628,9 +2599,6 @@ export function request_release_search_next(
 export function request_release_submit(
   api: Api,
   parameters: operations["request_release_submit"]["parameters"]["path"],
-  body: NonNullable<
-    operations["request_release_submit"]["requestBody"]
-  >["content"]["application/json"],
   options?: RequestOptions,
 ): Promise<operations["request_release_submit"]["responses"][202]["content"]["application/json"]> {
   const route = "/api/v1/requests/{id}/releases/{release_id}/submit"
@@ -2638,7 +2606,7 @@ export function request_release_submit(
     .replace("{release_id}", encodeURIComponent(String(parameters["release_id"])));
   return api.request<
     operations["request_release_submit"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
+  >(route, "POST", undefined, options);
 }
 
 export function request_releases(

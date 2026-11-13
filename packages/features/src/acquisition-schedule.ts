@@ -15,8 +15,6 @@ export type AcquisitionScheduleDraft = {
   interval: string;
   start: string;
   automatic: boolean;
-  downloader: string;
-  category: string;
 };
 
 function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionScheduleDraft {
@@ -28,8 +26,6 @@ function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionSched
     interval: String((monitor?.interval_seconds ?? 3600) / 60),
     start: monitor && Date.parse(monitor.next_search_at) > Date.now() ? monitor.next_search_at : "",
     automatic: !!(monitor?.enabled && monitor.automatic),
-    downloader: monitor?.automatic?.downloader_id ?? "",
-    category: monitor?.automatic?.category ?? "",
   };
 }
 
@@ -159,13 +155,6 @@ export class AcquisitionSchedule {
       throw new Error("Enter a search interval from 5 to 1,440 minutes.");
     if (draft.repeat && draft.start && !Number.isFinite(Date.parse(draft.start)))
       throw new Error("Enter a valid start time.");
-    if (draft.automatic && !draft.downloader) throw new Error("Choose a downloader.");
-    const categoryBytes = Array.from(draft.category).reduce((bytes, character) => {
-      const code = character.codePointAt(0)!;
-      return bytes + (code <= 127 ? 1 : code <= 2047 ? 2 : code <= 65535 ? 3 : 4);
-    }, 0);
-    if (draft.automatic && (categoryBytes > 128 || /[\p{Cc}\p{Cs}]/u.test(draft.category)))
-      throw new Error("Use a category of at most 128 bytes without control characters.");
     const input = {
       generation: monitor?.generation ?? null,
       policy: releasePolicy(draft.policy),
@@ -173,12 +162,7 @@ export class AcquisitionSchedule {
       enabled: draft.repeat,
       interval_seconds: Number(draft.interval) * 60,
       next_search_at: draft.repeat && draft.start ? new Date(draft.start).toISOString() : null,
-      automatic: draft.automatic
-        ? {
-            downloader_id: draft.downloader,
-            category: draft.category,
-          }
-        : null,
+      automatic: draft.automatic,
     };
     const generation = this.generation;
     this.publish({ saving: true });

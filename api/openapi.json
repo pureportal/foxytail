@@ -4140,6 +4140,245 @@
         ]
       }
     },
+    "/api/v1/downloader": {
+      "get": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloader_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloaderSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloader_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloaderUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/downloader/reconnect": {
+      "post": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloader_reconnect",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/downloads": {
+      "get": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloads_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Downloads"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/downloads/action": {
+      "post": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloads_action",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Action"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionStarted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/downloads/{download_id}/import-review": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "acquisition_import_review",
+        "parameters": [
+          {
+            "name": "download_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -4213,6 +4452,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -4678,71 +4925,6 @@
         ]
       }
     },
-    "/api/v1/integrations/{id}/action": {
-      "post": {
-        "tags": [
-          "integrations"
-        ],
-        "operationId": "integrations_action",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Action"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubmissionStarted"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
     "/api/v1/integrations/{id}/capabilities": {
       "post": {
         "tags": [
@@ -4787,61 +4969,6 @@
           {
             "cookie": [],
             "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/integrations/{id}/downloads/{nzo_id}/import-review": {
-      "get": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "acquisition_import_review",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "nzo_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportReview"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
           }
         ]
       }
@@ -4900,195 +5027,6 @@
           {
             "cookie": [],
             "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/integrations/{id}/native-settings": {
-      "get": {
-        "tags": [
-          "integrations"
-        ],
-        "operationId": "native_downloader_settings",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NativeDownloaderSettings"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "integrations"
-        ],
-        "operationId": "native_downloader_update",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NativeDownloaderUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/integrations/{id}/queue": {
-      "get": {
-        "tags": [
-          "integrations"
-        ],
-        "operationId": "integrations_queue",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Downloads"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
-    "/api/v1/integrations/{id}/submission-key": {
-      "get": {
-        "tags": [
-          "integrations"
-        ],
-        "operationId": "native_downloader_submission_key",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubmissionKey"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
           }
         ]
       }
@@ -11396,16 +11334,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseTarget"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "202": {
             "content": {
@@ -15521,12 +15449,6 @@
           "action": {
             "type": "string"
           },
-          "category": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "confirmation": {
             "oneOf": [
               {
@@ -15537,13 +15459,14 @@
               }
             ]
           },
-          "nzb": {
+          "download_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "format": "uuid"
           },
-          "nzo_id": {
+          "nzb": {
             "type": [
               "string",
               "null"
@@ -15556,7 +15479,8 @@
             ],
             "format": "uuid"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ActiveSelection": {
         "type": "object",
@@ -16413,6 +16337,7 @@
           "book_chapter",
           "book_question",
           "recommendations",
+          "request_recovery",
           "connection_test"
         ]
       },
@@ -18365,56 +18290,6 @@
           {
             "type": "object",
             "required": [
-              "version",
-              "categories",
-              "provider"
-            ],
-            "properties": {
-              "categories": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "provider": {
-                "type": "string",
-                "enum": [
-                  "sabnzbd"
-                ]
-              },
-              "version": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "version",
-              "categories",
-              "provider"
-            ],
-            "properties": {
-              "categories": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "provider": {
-                "type": "string",
-                "enum": [
-                  "foxytail"
-                ]
-              },
-              "version": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
               "provider"
             ],
             "properties": {
@@ -18829,7 +18704,7 @@
         "type": "object",
         "required": [
           "acquisition_id",
-          "nzo_id",
+          "download_id",
           "request_id",
           "title",
           "status",
@@ -18840,14 +18715,28 @@
             "type": "string",
             "format": "uuid"
           },
-          "import_state": {
+          "download_id": {
+            "type": "string"
+          },
+          "downloaded": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "error": {
             "type": [
               "string",
               "null"
             ]
           },
-          "nzo_id": {
-            "type": "string"
+          "import_state": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "percentage": {
             "type": [
@@ -18860,6 +18749,21 @@
             "type": "string",
             "format": "uuid"
           },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "stale": {
             "type": "boolean"
           },
@@ -18871,20 +18775,140 @@
           }
         }
       },
-      "DownloadFolders": {
+      "DownloaderSettings": {
         "type": "object",
         "required": [
-          "remote_root",
-          "local_root"
+          "host",
+          "port",
+          "username",
+          "has_password",
+          "connections",
+          "tls",
+          "vpn",
+          "has_vpn_secret",
+          "state"
         ],
         "properties": {
-          "local_root": {
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "connections": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "has_vpn_secret": {
+            "type": "boolean"
+          },
+          "host": {
             "type": "string"
           },
-          "remote_root": {
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "public_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/DownloaderState"
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "username": {
             "type": "string"
+          },
+          "vpn": {
+            "$ref": "#/components/schemas/Vpn"
+          },
+          "vpn_country": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
+      },
+      "DownloaderState": {
+        "type": "string",
+        "enum": [
+          "unconfigured",
+          "connecting",
+          "ready",
+          "failed"
+        ]
+      },
+      "DownloaderUpdate": {
+        "type": "object",
+        "required": [
+          "host",
+          "port",
+          "username",
+          "connections",
+          "tls",
+          "vpn"
+        ],
+        "properties": {
+          "connections": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "host": {
+            "type": "string"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          },
+          "vpn": {
+            "$ref": "#/components/schemas/Vpn"
+          },
+          "vpn_country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vpn_secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "Downloads": {
         "type": "object",
@@ -20034,8 +20058,7 @@
           "name",
           "kind",
           "base_url",
-          "enabled",
-          "can_import"
+          "enabled"
         ],
         "properties": {
           "base_url": {
@@ -20049,29 +20072,10 @@
             "format": "int32",
             "minimum": 0
           },
-          "can_import": {
-            "type": "boolean"
-          },
-          "category": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "contact": {
             "type": [
               "string",
               "null"
-            ]
-          },
-          "download_path": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DownloadFolders"
-              },
-              {
-                "type": "null"
-              }
             ]
           },
           "enabled": {
@@ -20819,6 +20823,13 @@
               "string",
               "null"
             ]
+          },
+          "retry_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "scope": {
             "$ref": "#/components/schemas/RequestScope"
@@ -22271,103 +22282,6 @@
             "type": "string"
           }
         }
-      },
-      "NativeDownloaderSettings": {
-        "type": "object",
-        "required": [
-          "host",
-          "port",
-          "username",
-          "has_password",
-          "connections",
-          "tls",
-          "indexer_hosts",
-          "editable",
-          "vpn_required",
-          "vpn_connected"
-        ],
-        "properties": {
-          "connections": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "editable": {
-            "type": "boolean"
-          },
-          "has_password": {
-            "type": "boolean"
-          },
-          "host": {
-            "type": "string"
-          },
-          "indexer_hosts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "port": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "tls": {
-            "type": "boolean"
-          },
-          "username": {
-            "type": "string"
-          },
-          "vpn_connected": {
-            "type": "boolean"
-          },
-          "vpn_required": {
-            "type": "boolean"
-          }
-        }
-      },
-      "NativeDownloaderUpdate": {
-        "type": "object",
-        "required": [
-          "host",
-          "port",
-          "username",
-          "connections",
-          "tls",
-          "indexer_hosts"
-        ],
-        "properties": {
-          "connections": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "host": {
-            "type": "string"
-          },
-          "indexer_hosts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "password": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "port": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "tls": {
-            "type": "boolean"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
       },
       "NavigateInput": {
         "type": "object",
@@ -24483,7 +24397,12 @@
         "enum": [
           "any",
           "movie",
-          "series"
+          "anime_movie",
+          "series",
+          "anime_series",
+          "book",
+          "song",
+          "playlist"
         ]
       },
       "RecommendationRequest": {
@@ -24542,7 +24461,9 @@
         "type": "string",
         "enum": [
           "movie",
-          "series"
+          "series",
+          "book",
+          "song"
         ]
       },
       "RecommendedTitle": {
@@ -24553,6 +24474,22 @@
           "reason"
         ],
         "properties": {
+          "book": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Book"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "creator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "discover": {
             "oneOf": [
               {
@@ -24592,12 +24529,58 @@
           "title": {
             "type": "string"
           },
+          "track": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecommendedTrack"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "year": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "RecommendedTrack": {
+        "type": "object",
+        "required": [
+          "id",
+          "artists"
+        ],
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "artwork": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArtworkRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "release_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -25092,22 +25075,6 @@
           "dvd",
           "pre_release"
         ]
-      },
-      "ReleaseTarget": {
-        "type": "object",
-        "required": [
-          "downloader_id"
-        ],
-        "properties": {
-          "category": {
-            "type": "string"
-          },
-          "downloader_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "additionalProperties": false
       },
       "ReleaseTraits": {
         "type": "object",
@@ -26086,7 +26053,9 @@
           "names_found",
           "nothing_found",
           "answered",
-          "passed"
+          "passed",
+          "retried",
+          "waiting"
         ]
       },
       "RunState": {
@@ -26256,14 +26225,7 @@
         ],
         "properties": {
           "automatic": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseTarget"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "boolean"
           },
           "decision_profile_id": {
             "type": [
@@ -26318,14 +26280,7 @@
         ],
         "properties": {
           "automatic": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseTarget"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "boolean"
           },
           "decision_profile_id": {
             "type": [
@@ -26785,17 +26740,6 @@
           }
         }
       },
-      "SubmissionKey": {
-        "type": "object",
-        "required": [
-          "key"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          }
-        }
-      },
       "SubmissionStarted": {
         "type": "object",
         "required": [
@@ -26821,13 +26765,13 @@
             "type": "string",
             "format": "uuid"
           },
-          "error_code": {
+          "download_id": {
             "type": [
               "string",
               "null"
             ]
           },
-          "nzo_id": {
+          "error_code": {
             "type": [
               "string",
               "null"
@@ -27938,6 +27882,24 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "category",
+              "type"
+            ],
+            "properties": {
+              "category": {
+                "$ref": "#/components/schemas/BookCategory"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "book"
+                ]
+              }
+            }
           }
         ]
       },
@@ -28222,6 +28184,14 @@
           "playing",
           "blocked",
           "complete"
+        ]
+      },
+      "Vpn": {
+        "type": "string",
+        "enum": [
+          "none",
+          "nordvpn",
+          "wireguard"
         ]
       },
       "WatchOrder": {

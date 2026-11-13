@@ -172,6 +172,33 @@ test("states the recovery for failures", () => {
   );
 });
 
+test("stuck automatic requests say when the next try happens", () => {
+  const soon = new Date();
+  soon.setMinutes(soon.getMinutes() + 30);
+  const progress = requestProgress(
+    request({ status: "needs_attention", reason: "download_failed", retry_at: soon.toISOString() }),
+  );
+  assert.equal(progress.label, "Trying again soon");
+  assert.equal(progress.attention, false);
+  assert.match(progress.detail ?? "", /^Next try \d{1,2}:\d{2}/);
+  const later = new Date(soon.getTime() + 3 * 86_400_000);
+  assert.match(
+    requestProgress(request({ status: "needs_attention", retry_at: later.toISOString() })).detail ??
+      "",
+    /^Next try \D+.*, \d{1,2}:\d{2}/,
+  );
+  assert.equal(
+    requestProgress(
+      request({
+        status: "monitoring",
+        reason: "automatic_retry",
+        activity: { ...activity, searching: true },
+      }),
+    ).label,
+    "Trying again",
+  );
+});
+
 test("partly finished requests say what is still missing", () => {
   const activity = {
     monitor_error: null,

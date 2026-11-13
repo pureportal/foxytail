@@ -1,10 +1,12 @@
 import { ApiError } from "@foxytail/sdk";
 
 const errorText: Record<string, string> = {
-  native_downloader_required:
-    "This is not a Foxytail downloader. Check the address or choose SABnzbd.",
-  invalid_downloader_configuration:
-    "Downloader settings could not be saved. Check the server, credentials, TLS and indexer hosts.",
+  invalid_downloader_configuration: "Check the news server address, port and connections.",
+  downloader_password_required: "Enter the news server password.",
+  downloader_encryption_required: "Remote news servers require TLS.",
+  downloader_unavailable: "The downloader is not ready. Check Settings → Downloader.",
+  invalid_vpn_configuration: "Check the VPN configuration file, token and country code.",
+  vpn_secret_required: "Enter the VPN access token or configuration file.",
   invalid_decision_profile:
     "Check the profile: a name is required and every rule must be complete.",
   decision_profile_name_taken: "Another profile already uses this name.",
@@ -80,8 +82,6 @@ const errorText: Record<string, string> = {
   pairing_policy_changed: "Pairing settings changed. Refresh them before saving.",
   submission_started: "Submission has started. Refresh downloads to manage it.",
   submission_expired: "The queued submission expired. Resume the request to try again.",
-  submission_unconfirmed:
-    "The download could not be confirmed. Check the downloader before submitting again.",
   submission_authorization_expired: "Submission access expired. Resume the request to try again.",
   download_submission_failed:
     "The download could not be submitted. Resume the request to try again.",
@@ -91,7 +91,6 @@ const errorText: Record<string, string> = {
   provider_configuration_changed: "The integration changed. Try again.",
   invalid_integration: "Check the name and API key.",
   invalid_integration_url: "Enter a reachable address, for example http://192.168.1.10:8080.",
-  invalid_download_category: "Choose a category from the downloader.",
   integration_in_use: "Requests or downloads still use this service. Disable it instead.",
   account_not_found: "This account no longer exists.",
   provider_operation_failed: "The provider operation failed. Try again.",
@@ -218,8 +217,6 @@ const errorText: Record<string, string> = {
   protected_library_required: "Adult folders need a protected library.",
   adult_account_required: "Only adult accounts can manage protected libraries.",
   invalid_library: "Enter a name and at least one folder.",
-  invalid_download_path: "Enter completed download folders inside the configured storage.",
-  import_not_configured: "Configure completed download folders in integration settings.",
   import_library_required: "Choose a managed library for this download.",
   import_library_mismatch: "Choose a library with a folder for this media type.",
   read_only_library: "Choose a managed library.",
@@ -281,7 +278,6 @@ const errorText: Record<string, string> = {
   connection_retrying: "Connection interrupted. Retrying…",
   destination_collision: "A different file with the same name already exists.",
   invalid_indexer_priority: "The indexer list changed. Reload and try again.",
-  downloader_disabled: "The downloader is disabled. Enable it in Settings.",
   indexer_rate_limited: "The indexer has reached its limit. Wait before trying again.",
   provider_rate_limited: "The provider is busy. Wait before trying again.",
   provider_entity_unavailable: "The provider could not find this ID. Check the ID and try again.",
@@ -334,14 +330,10 @@ const errorText: Record<string, string> = {
   invalid_account: "Check the account details.",
   password_too_short: "Use a longer password.",
   invalid_nzb: "Choose an NZB file with download segments and no DTD.",
-  submission_pending_reconciliation:
-    "The downloader did not confirm the submission. Refresh downloads before submitting again.",
   download_submission_rejected:
     "The downloader rejected the download. Check its settings, then resume the request.",
   retry_pending_reconciliation:
     "The downloader did not confirm the retry. Checking whether the download restarted.",
-  download_retry_rejected:
-    "The downloader could not restart this job. Check the failed download in the downloader.",
   download_not_ready: "This download changed. Refresh downloads before trying again.",
   integration_unavailable: "The download service is unavailable. Try again later.",
 };

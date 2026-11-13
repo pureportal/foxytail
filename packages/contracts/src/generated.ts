@@ -1007,6 +1007,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/downloader": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["downloader_settings"];
+    put: operations["downloader_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/downloader/reconnect": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["downloader_reconnect"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/downloads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["downloads_list"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/downloads/action": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["downloads_action"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/downloads/{download_id}/import-review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["acquisition_import_review"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/events": {
     parameters: {
       query?: never;
@@ -1135,22 +1215,6 @@ export interface paths {
     patch: operations["integrations_set_enabled"];
     trace?: never;
   };
-  "/api/v1/integrations/{id}/action": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["integrations_action"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/integrations/{id}/capabilities": {
     parameters: {
       query?: never;
@@ -1167,22 +1231,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/integrations/{id}/downloads/{nzo_id}/import-review": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["acquisition_import_review"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/integrations/{id}/metadata": {
     parameters: {
       query?: never;
@@ -1193,54 +1241,6 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["metadata_fetch"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/integrations/{id}/native-settings": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["native_downloader_settings"];
-    put: operations["native_downloader_update"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/integrations/{id}/queue": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["integrations_queue"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/integrations/{id}/submission-key": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["native_downloader_submission_key"];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3710,10 +3710,9 @@ export interface components {
     };
     Action: {
       action: string;
-      category?: string | null;
       confirmation?: components["schemas"]["ImportConfirmation"] | null;
+      download_id?: string | null;
       nzb?: string | null;
-      nzo_id?: string | null;
       request_id?: string | null;
     };
     ActiveSelection: {
@@ -3887,6 +3886,7 @@ export interface components {
       | "book_chapter"
       | "book_question"
       | "recommendations"
+      | "request_recovery"
       | "connection_test";
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
     AutopilotSetting: {
@@ -4293,16 +4293,6 @@ export interface components {
     };
     Diagnostic:
       | {
-          categories: string[];
-          provider: "sabnzbd";
-          version: string;
-        }
-      | {
-          categories: string[];
-          provider: "foxytail";
-          version: string;
-        }
-      | {
           provider: "tmdb";
         }
       | {
@@ -4385,17 +4375,44 @@ export interface components {
     };
     Download: {
       acquisition_id: string;
+      download_id: string;
+      downloaded?: number | null;
+      error?: string | null;
       import_state?: string | null;
-      nzo_id: string;
       percentage?: number | null;
       request_id: string;
+      size?: number | null;
+      speed?: number | null;
       stale: boolean;
       status: string;
       title: string;
     };
-    DownloadFolders: {
-      local_root: string;
-      remote_root: string;
+    DownloaderSettings: {
+      checked_at?: string | null;
+      connections: number;
+      has_password: boolean;
+      has_vpn_secret: boolean;
+      host: string;
+      message?: string | null;
+      port: number;
+      public_address?: string | null;
+      state: components["schemas"]["DownloaderState"];
+      tls: boolean;
+      username: string;
+      vpn: components["schemas"]["Vpn"];
+      vpn_country?: string | null;
+    };
+    DownloaderState: "unconfigured" | "connecting" | "ready" | "failed";
+    DownloaderUpdate: {
+      connections: number;
+      host: string;
+      password?: string | null;
+      port: number;
+      tls: boolean;
+      username: string;
+      vpn: components["schemas"]["Vpn"];
+      vpn_country?: string | null;
+      vpn_secret?: string | null;
     };
     Downloads: {
       history: components["schemas"]["Download"][];
@@ -4631,10 +4648,7 @@ export interface components {
     Integration: {
       base_url: string;
       cache_ttl_seconds?: number | null;
-      can_import: boolean;
-      category?: string | null;
       contact?: string | null;
-      download_path?: components["schemas"]["DownloadFolders"] | null;
       enabled: boolean;
       id: string;
       kind: string;
@@ -4796,6 +4810,7 @@ export interface components {
       protected: boolean;
       provider?: string | null;
       reason?: string | null;
+      retry_at?: string | null;
       scope: components["schemas"]["RequestScope"];
       status: string;
       submission_operation_id?: string | null;
@@ -5108,27 +5123,6 @@ export interface components {
     NamingToken: {
       episodic: boolean;
       name: string;
-    };
-    NativeDownloaderSettings: {
-      connections: number;
-      editable: boolean;
-      has_password: boolean;
-      host: string;
-      indexer_hosts: string[];
-      port: number;
-      tls: boolean;
-      username: string;
-      vpn_connected: boolean;
-      vpn_required: boolean;
-    };
-    NativeDownloaderUpdate: {
-      connections: number;
-      host: string;
-      indexer_hosts: string[];
-      password?: string | null;
-      port: number;
-      tls: boolean;
-      username: string;
     };
     NavigateInput: {
       action: components["schemas"]["Navigation"];
@@ -5563,7 +5557,15 @@ export interface components {
       picks: components["schemas"]["RecommendedTitle"][];
       sources: components["schemas"]["WebSource"][];
     };
-    RecommendationKind: "any" | "movie" | "series";
+    RecommendationKind:
+      | "any"
+      | "movie"
+      | "anime_movie"
+      | "series"
+      | "anime_series"
+      | "book"
+      | "song"
+      | "playlist";
     RecommendationRequest: {
       kind: components["schemas"]["RecommendationKind"];
       language: string;
@@ -5575,15 +5577,24 @@ export interface components {
       question: string;
       titles?: string[];
     };
-    RecommendedKind: "movie" | "series";
+    RecommendedKind: "movie" | "series" | "book" | "song";
     RecommendedTitle: {
+      book?: components["schemas"]["Book"] | null;
+      creator?: string | null;
       discover?: components["schemas"]["DiscoverItem"] | null;
       kind: components["schemas"]["RecommendedKind"];
       movie?: components["schemas"]["Movie"] | null;
       reason: string;
       series?: components["schemas"]["TelevisionSeries"] | null;
       title: string;
+      track?: components["schemas"]["RecommendedTrack"] | null;
       year?: number | null;
+    };
+    RecommendedTrack: {
+      artists: string[];
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      id: string;
+      release_id?: string | null;
     };
     Reference: {
       entity: string;
@@ -5699,10 +5710,6 @@ export interface components {
       | "hdtv"
       | "dvd"
       | "pre_release";
-    ReleaseTarget: {
-      category?: string;
-      downloader_id: string;
-    };
     ReleaseTraits: {
       audio: components["schemas"]["ReleaseAudio"];
       channels: string | null;
@@ -5920,7 +5927,9 @@ export interface components {
       | "names_found"
       | "nothing_found"
       | "answered"
-      | "passed";
+      | "passed"
+      | "retried"
+      | "waiting";
     RunState: "running" | "answered" | "failed" | "waiting";
     ScanSchedule: {
       interval_seconds?: number | null;
@@ -5953,7 +5962,7 @@ export interface components {
       year?: number | null;
     };
     SearchMonitor: {
-      automatic?: components["schemas"]["ReleaseTarget"] | null;
+      automatic?: boolean;
       decision_profile_id?: string | null;
       enabled: boolean;
       generation: string;
@@ -5965,7 +5974,7 @@ export interface components {
       request_id: string;
     };
     SearchMonitorInput: {
-      automatic?: components["schemas"]["ReleaseTarget"] | null;
+      automatic?: boolean;
       decision_profile_id?: string | null;
       enabled: boolean;
       generation?: string | null;
@@ -6082,16 +6091,13 @@ export interface components {
       path: string;
       total_bytes: number;
     };
-    SubmissionKey: {
-      key: string;
-    };
     SubmissionStarted: {
       acquisition_id: string;
     };
     SubmissionStatus: {
       acquisition_id: string;
+      download_id?: string | null;
       error_code?: string | null;
-      nzo_id?: string | null;
       request_id: string;
       status: string;
       title: string;
@@ -6309,6 +6315,10 @@ export interface components {
           protected: boolean;
           tmdb_id: string;
           type: "title";
+        }
+      | {
+          category: components["schemas"]["BookCategory"];
+          type: "book";
         };
     VideoQueue: {
       current?: components["schemas"]["VideoQueueEntry"] | null;
@@ -6362,6 +6372,7 @@ export interface components {
       queue: components["schemas"]["VideoQueue"];
     };
     VideoQueueStatus: "idle" | "ready" | "playing" | "blocked" | "complete";
+    Vpn: "none" | "nordvpn" | "wireguard";
     WatchOrder: {
       groups: components["schemas"]["WatchOrderGroup"][];
       key: string;
@@ -8920,6 +8931,182 @@ export interface operations {
       };
     };
   };
+  downloader_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DownloaderSettings"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloader_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DownloaderUpdate"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloader_reconnect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloads_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Downloads"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloads_action: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Action"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubmissionStarted"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  acquisition_import_review: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        download_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportReview"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   requests_events: {
     parameters: {
       query?: never;
@@ -8954,6 +9141,7 @@ export interface operations {
       query?: {
         movie_id?: string;
         series_id?: string;
+        query?: string;
       };
       header?: never;
       path?: never;
@@ -9269,47 +9457,6 @@ export interface operations {
       };
     };
   };
-  integrations_action: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["Action"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SubmissionStarted"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
   indexer_capabilities: {
     parameters: {
       query?: never;
@@ -9327,36 +9474,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["OperationStarted"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  acquisition_import_review: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-        nzo_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ImportReview"];
         };
       };
       default: {
@@ -9390,124 +9507,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["OperationStarted"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  native_downloader_settings: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["NativeDownloaderSettings"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  native_downloader_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["NativeDownloaderUpdate"];
-      };
-    };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  integrations_queue: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Downloads"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  native_downloader_submission_key: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SubmissionKey"];
         };
       };
       default: {
@@ -13172,11 +13171,7 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ReleaseTarget"];
-      };
-    };
+    requestBody?: never;
     responses: {
       202: {
         headers: {

@@ -11,7 +11,6 @@ import type {
 import type { Api } from "@foxytail/sdk";
 import { bookCategoryLabels } from "./books.ts";
 import { mediaLanguages } from "./decision-profiles.ts";
-import { isDownloader } from "./integration-address.ts";
 import { destinationLibraries } from "./library-folders.ts";
 import { waitForProviderOperation } from "./provider-operations.ts";
 import { cachedImage, imageCacheKey } from "./image-cache.ts";
@@ -198,8 +197,8 @@ export function discoverItemState(item: DiscoverItem) {
 
 export type DiscoverAcquisition = {
   libraries: Library[];
-  downloader: Integration | null;
-  missing: "indexer" | "downloader" | "library" | null;
+  automatic: boolean;
+  missing: "indexer" | "library" | null;
 };
 
 export function discoverAcquisition(
@@ -214,11 +213,10 @@ export function discoverAcquisition(
   );
   const enabled = integrations.filter((integration) => integration.enabled);
   const indexer = enabled.some((entry) => entry.kind === "newznab");
-  const downloader = enabled.find((entry) => isDownloader(entry.kind) && entry.can_import) ?? null;
   return {
     libraries: targets,
-    downloader: indexer && targets.length ? downloader : null,
-    missing: !indexer ? "indexer" : !downloader ? "downloader" : !targets.length ? "library" : null,
+    automatic: indexer && targets.length > 0,
+    missing: !indexer ? "indexer" : !targets.length ? "library" : null,
   };
 }
 
@@ -236,7 +234,6 @@ export function discoverAcquisitionHint(
   missing: NonNullable<DiscoverAcquisition["missing"]>,
 ) {
   if (missing === "indexer") return "Add an indexer to download automatically.";
-  if (missing === "downloader") return "Add SABnzbd to download automatically.";
   const name = requestKindName(discoverRequestKind(kind, item));
   return `Allow downloads into a ${restrictedDiscoverKinds.includes(kind) ? "protected " : ""}${name} library first.`;
 }
@@ -265,7 +262,6 @@ export function bookRequestLanguages(
 }
 
 export type DiscoverAutomatic = {
-  downloader: string;
   decisionProfile: string | null;
   language: string;
 };
@@ -311,7 +307,7 @@ export async function requestFromProvider(
       enabled: true,
       interval_seconds: 3600,
       next_search_at: null,
-      automatic: { downloader_id: automatic.downloader, category: "" },
+      automatic: true,
     });
   }
   return created;

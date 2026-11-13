@@ -1,10 +1,10 @@
 import type { Download, MediaRequest, components } from "@foxytail/contracts";
+import { formatBytes } from "./request-progress.ts";
 
 export function requestStatus(request: MediaRequest) {
   if (request.submission_pending) return "Preparing download";
   if (request.status === "selected") return "Queued";
   if (request.reason === "download_submitting") return "Submitting";
-  if (request.reason === "submission_pending_reconciliation") return "Confirming submission";
   if (request.reason === "catalog_media_unavailable") return "Media unavailable";
   return request.status.replaceAll("_", " ");
 }
@@ -46,6 +46,45 @@ export function downloadStatus(download: Download) {
       } as Record<string, string>
     )[download.import_state ?? ""] ?? download.status
   );
+}
+
+export function formatSpeed(bytesPerSecond: number | null | undefined) {
+  if (!bytesPerSecond || bytesPerSecond < 1_000) return null;
+  const megabytes = bytesPerSecond / 1_000_000;
+  return megabytes >= 1
+    ? `${megabytes.toFixed(megabytes >= 100 ? 0 : 1)} MB/s`
+    : `${Math.round(bytesPerSecond / 1_000)} KB/s`;
+}
+
+export function formatRemaining(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  if (seconds < 60) return "under a minute";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+export function downloadDetails(download: Download) {
+  const details: string[] = [];
+  if (download.stale) return details;
+  const size = download.size ?? 0;
+  const downloaded = Math.min(download.downloaded ?? 0, size);
+  if (size && download.status !== "Completed" && downloaded > 0)
+    details.push(`${formatBytes(downloaded)} of ${formatBytes(size)}`);
+  else if (size) details.push(formatBytes(size) ?? "");
+  const speed = formatSpeed(download.speed);
+  if (speed) {
+    details.push(speed);
+    const remaining = formatRemaining((size - downloaded) / (download.speed ?? 1));
+    if (remaining) details.push(`${remaining} left`);
+  }
+  return details.filter(Boolean);
+}
+
+export function downloadSpeed(downloads: Download[]) {
+  return formatSpeed(downloads.reduce((total, download) => total + (download.speed ?? 0), 0));
 }
 
 export function submissionStatus(submission: components["schemas"]["SubmissionStatus"]) {

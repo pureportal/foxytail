@@ -20,10 +20,7 @@ function saved(): SearchMonitor {
     next_search_at: new Date(Date.now() + 3600000).toISOString(),
     last_search_at: null,
     last_error: null,
-    automatic: {
-      downloader_id: "downloader",
-      category: "movies",
-    },
+    automatic: true,
     policy: {
       tier: "balanced",
       target_resolution: 1080,
@@ -87,10 +84,10 @@ test("conflicting edits require an explicit choice and retain unsaved preference
     "request",
   );
   model.accept(current, "indexer");
-  model.edit({ interval: "15", category: "my-category" });
+  model.edit({ interval: "15" });
   await assert.rejects(model.save(), { code: "search_monitor_changed" });
   assert.equal(model.getSnapshot().conflict, true);
-  assert.equal(model.getSnapshot().draft.category, "my-category");
+  assert.equal(model.getSnapshot().draft.interval, "15");
   await assert.rejects(model.save(), /Resolve/);
   assert.equal(bodies.length, 1);
   current = { ...current, generation: "second", interval_seconds: 1800 };
@@ -104,24 +101,19 @@ test("conflicting edits require an explicit choice and retain unsaved preference
   assert.equal(model.getSnapshot().draft.interval, "10");
 });
 
-test("turning off repeated searches also turns off automatic selection and validates targets", async () => {
-  let calls = 0;
+test("turning off repeated searches also turns off automatic selection", async () => {
+  const bodies: unknown[] = [];
   const model = new AcquisitionSchedule(
-    new Api("", null, async () => {
-      calls++;
-      return reply(null);
+    new Api("", null, async (_url, options) => {
+      if (options.method === "PUT") bodies.push(JSON.parse(options.body as string));
+      return reply(saved());
     }),
     "request",
   );
   model.accept(null, "indexer");
   model.edit({ repeat: true, automatic: true });
-  await assert.rejects(model.save(), /downloader/);
-  assert.equal(calls, 0);
-  model.edit({ downloader: "sab", category: "é".repeat(65) });
-  await assert.rejects(model.save(), /128 bytes/);
-  assert.equal(calls, 0);
-  model.edit({ category: "x\u0085y" });
-  await assert.rejects(model.save(), /control characters/);
+  assert.equal(await model.save(), true);
+  assert.equal((bodies.at(-1) as { automatic: boolean }).automatic, true);
   model.edit({ repeat: false });
   assert.equal(model.getSnapshot().draft.automatic, false);
 });

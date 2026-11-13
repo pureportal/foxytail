@@ -64,6 +64,10 @@ export {
   requestGroup,
   requestGroupLabels,
   downloadStatus,
+  downloadDetails,
+  downloadSpeed,
+  formatRemaining,
+  formatSpeed,
   submissionStatus,
   type RequestGroup,
 } from "./acquisition-status.ts";
@@ -131,7 +135,7 @@ export { MusicMetadata, musicMetadataFields } from "./music-metadata.ts";
 export * from "./library-folders.ts";
 export * from "./storage-balance.ts";
 export * from "./related-titles.ts";
-export { integrationUrl, isDownloader } from "./integration-address.ts";
+export { integrationUrl } from "./integration-address.ts";
 export {
   OfflineLibrary,
   defaultOfflineSettings,
@@ -169,5 +173,6 @@ export * from "./artwork-images.ts";
 export * from "./metadata-fields.ts";
 export * from "./youtube.ts";
 export * from "./recommendations.ts";
+export * from "./recommendation-conversation.ts";
 export * from "./image-cache.ts";
 export * from "./artwork-refresh.ts";

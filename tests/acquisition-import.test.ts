@@ -43,11 +43,11 @@ test("manifest-bound import uses reviewed indices, selected coverage and explici
     const writes: unknown[] = [];
     const api = new Api("", null, async (url, options) => {
       if (options.method === "GET") return reply(review(numbering));
-      assert.equal(url, "/api/v1/integrations/service/action");
+      assert.equal(url, "/api/v1/downloads/action");
       writes.push(JSON.parse(options.body as string));
       return reply({});
     });
-    const model = new AcquisitionImport(api, "service", "download");
+    const model = new AcquisitionImport(api, "download");
     await model.load();
     assert.equal(model.getSnapshot().files[0]!.episodes, numbering === "absolute" ? "21" : "1");
     model.confirm(true);
@@ -59,7 +59,7 @@ test("manifest-bound import uses reviewed indices, selected coverage and explici
     assert.deepEqual(writes, [
       {
         action: "import",
-        nzo_id: "download",
+        download_id: "download",
         confirmation: {
           manifest_hash: "a".repeat(64),
           identity_confirmed: true,
@@ -96,7 +96,7 @@ test("filename hints prefill review without changing claims or bypassing confirm
       writes.push(JSON.parse(options.body!));
       return reply({});
     });
-    const model = new AcquisitionImport(api, "service", "download");
+    const model = new AcquisitionImport(api, "download");
     await model.load();
     assert.equal(model.getSnapshot().files[0]!.episodes, numbering === "season" ? "3,4" : "12,13");
     assert.equal(model.getSnapshot().files[0]!.season, numbering === "season" ? "2" : "1");
@@ -116,7 +116,7 @@ test("invalid or overlapping coverage cannot start an import", async () => {
     if (options.method === "POST") posts++;
     return reply(review());
   });
-  const model = new AcquisitionImport(api, "service", "download");
+  const model = new AcquisitionImport(api, "download");
   await model.load();
   for (const value of ["", "0", "-1", "1,1", "1, 2.5", "10001", "1,2,"]) {
     model.edit(7, { episodes: value });
@@ -145,7 +145,7 @@ test("mixed season files retain selected coordinates and invalidate confirmation
     writes.push(JSON.parse(options.body!));
     return reply({});
   });
-  const model = new AcquisitionImport(api, "service", "download");
+  const model = new AcquisitionImport(api, "download");
   await model.load();
   model.confirm(true);
   const members = model.getSnapshot().files[0]!.members!;
@@ -175,7 +175,7 @@ test("reinspection discards approvals after the action succeeds and respects run
       finish = resolve;
     });
   });
-  const model = new AcquisitionImport(api, "service", "download");
+  const model = new AcquisitionImport(api, "download");
   await model.load();
   model.confirm(true);
   const first = model.reinspect();
@@ -189,8 +189,8 @@ test("reinspection discards approvals after the action succeeds and respects run
   assert.equal(model.getSnapshot().review, null);
   assert.equal(model.getSnapshot().confirmed, false);
   assert.deepEqual(writes, [
-    { action: "reinspect", nzo_id: "download" },
-    { action: "reinspect", nzo_id: "download" },
+    { action: "reinspect", download_id: "download" },
+    { action: "reinspect", download_id: "download" },
   ]);
 });
 
@@ -204,7 +204,7 @@ test("late import reviews and writes cannot restore a closed or replaced review"
       });
     return reply({ ...review(), title: "Current review" });
   });
-  const model = new AcquisitionImport(api, "service", "download");
+  const model = new AcquisitionImport(api, "download");
   const first = model.load();
   const second = await model.load();
   assert.equal(second!.title, "Current review");
@@ -231,7 +231,7 @@ test("an import rejection retains edits for recovery and serializes duplicate co
       finish = resolve;
     });
   });
-  const model = new AcquisitionImport(api, "service", "download");
+  const model = new AcquisitionImport(api, "download");
   await model.load();
   model.confirm(true);
   await assert.rejects(model.submit(), { code: "import_manifest_changed" });

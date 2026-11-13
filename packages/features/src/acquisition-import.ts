@@ -1,5 +1,5 @@
 import type { EpisodeCoordinates, ImportReview } from "@foxytail/contracts";
-import { acquisition_import_review, integrations_action, type Api } from "@foxytail/sdk";
+import { acquisition_import_review, downloads_action, type Api } from "@foxytail/sdk";
 
 export type ImportFileDraft = {
   index: number;
@@ -18,15 +18,13 @@ type Snapshot = {
 
 export class AcquisitionImport {
   private api: Api;
-  private integration: string;
   private download: string;
   private generation = 0;
   private listeners = new Set<() => void>();
   private snapshot: Snapshot = { review: null, files: [], confirmed: false, busy: false };
 
-  constructor(api: Api, integration: string, download: string) {
+  constructor(api: Api, download: string) {
     this.api = api;
-    this.integration = integration;
     this.download = download;
   }
 
@@ -51,8 +49,7 @@ export class AcquisitionImport {
     this.publish({ review: null, files: [], confirmed: false, busy: true });
     try {
       const review = await acquisition_import_review(this.api, {
-        id: this.integration,
-        nzo_id: this.download,
+        download_id: this.download,
       });
       if (generation !== this.generation) return null;
       this.publish({
@@ -106,11 +103,7 @@ export class AcquisitionImport {
     const generation = this.generation;
     this.publish({ busy: true });
     try {
-      await integrations_action(
-        this.api,
-        { id: this.integration },
-        { action: "reinspect", nzo_id: this.download },
-      );
+      await downloads_action(this.api, { action: "reinspect", download_id: this.download });
       if (generation !== this.generation) return false;
       this.publish({ review: null, files: [], confirmed: false });
       return true;
@@ -160,19 +153,15 @@ export class AcquisitionImport {
     const generation = this.generation;
     this.publish({ busy: true });
     try {
-      await integrations_action(
-        this.api,
-        { id: this.integration },
-        {
-          action: "import",
-          nzo_id: this.download,
-          confirmation: {
-            manifest_hash: review.manifest_hash,
-            identity_confirmed: true,
-            files: choices,
-          },
+      await downloads_action(this.api, {
+        action: "import",
+        download_id: this.download,
+        confirmation: {
+          manifest_hash: review.manifest_hash,
+          identity_confirmed: true,
+          files: choices,
         },
-      );
+      });
       if (generation !== this.generation) return false;
       this.publish({ review: null, files: [], confirmed: false });
       return true;

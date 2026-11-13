@@ -46,9 +46,10 @@ const searchText: Record<string, string> = {
 function time(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (Number.isNaN(date.getTime())) return null;
+  const clock = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (date.toDateString() === new Date().toDateString()) return clock;
+  return `${date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${clock}`;
 }
 
 function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: string | null) {
@@ -93,7 +94,12 @@ export function requestProgress(request: MediaRequest): RequestProgress {
         return {
           ...base,
           step: 0,
-          label: request.reason === "download_retry" ? "Trying another release" : "Searching",
+          label:
+            request.reason === "download_retry"
+              ? "Trying another release"
+              : request.reason === "automatic_retry"
+                ? "Trying again"
+                : "Searching",
         };
       const error = request.activity?.monitor_error;
       if (error) return { ...base, step: 0, label: "Searching", detail: searchText[error] ?? null };
@@ -147,7 +153,15 @@ export function requestProgress(request: MediaRequest): RequestProgress {
             ? "Ready to listen"
             : "Ready to watch",
       };
-    case "needs_attention":
+    case "needs_attention": {
+      const retry = time(request.retry_at);
+      if (retry)
+        return {
+          ...base,
+          step: request.download ? 1 : 0,
+          label: "Trying again soon",
+          detail: `Next try ${retry}`,
+        };
       return {
         ...base,
         step: request.download ? 1 : 0,
@@ -155,6 +169,7 @@ export function requestProgress(request: MediaRequest): RequestProgress {
         detail: attentionText[request.reason ?? ""] ?? null,
         attention: true,
       };
+    }
     case "rejected":
       return { ...base, step: 0, label: "Rejected" };
     case "cancelled":

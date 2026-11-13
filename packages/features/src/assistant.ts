@@ -43,6 +43,7 @@ export const assistantTaskLabels: Record<AssistantTask, string> = {
   book_chapter: "Chapter summary",
   book_question: "Answered a question",
   recommendations: "Recommended titles",
+  request_recovery: "Checked a stuck download",
   connection_test: "Connection test",
 };
 
@@ -54,6 +55,8 @@ const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
   nothing_found: "No other names found",
   answered: "Answered",
   passed: "Working",
+  retried: "Trying again",
+  waiting: "Waiting before the next try",
 };
 
 export const assistantAttemptLabels: Record<AssistantRun["attempts"][number]["status"], string> = {

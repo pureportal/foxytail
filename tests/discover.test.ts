@@ -32,7 +32,7 @@ const library = (changes: Partial<Library>) =>
   }) as Library;
 
 const integration = (kind: string, changes: Partial<Integration> = {}) =>
-  ({ id: kind, kind, enabled: true, can_import: true, ...changes }) as Integration;
+  ({ id: kind, kind, enabled: true, ...changes }) as Integration;
 
 const title = { id: "603", entity: "movie", kind: "movie", title: "Title" } as DiscoverItem;
 
@@ -111,26 +111,21 @@ test("discover scopes request titles, seasons or a single episode", () => {
   assert.deepEqual(discoverScopes([2], "5"), [{ type: "episode", season: 2, episode: 5 }]);
 });
 
-test("automatic downloads need an indexer, an importing downloader and a library", () => {
+test("automatic downloads need an indexer and a library", () => {
   const libraries = [library({}), library({ id: "private", protected: true })];
-  const ready = discoverAcquisition("movie", title, libraries, [
-    integration("newznab"),
-    integration("sabnzbd"),
-  ]);
-  assert.equal(ready.downloader?.id, "sabnzbd");
+  const ready = discoverAcquisition("movie", title, libraries, [integration("newznab")]);
+  assert.equal(ready.automatic, true);
   assert.equal(ready.missing, null);
   assert.deepEqual(
-    discoverAcquisition("adult", title, libraries, [
-      integration("newznab"),
-      integration("sabnzbd"),
-    ]).libraries.map((entry) => entry.id),
+    discoverAcquisition("adult", title, libraries, [integration("newznab")]).libraries.map(
+      (entry) => entry.id,
+    ),
     ["private"],
   );
   const missing = discoverAcquisition("movie", title, libraries, [
     integration("newznab", { enabled: false }),
-    integration("sabnzbd"),
   ]);
-  assert.equal(missing.downloader, null);
+  assert.equal(missing.automatic, false);
   assert.equal(
     discoverAcquisitionHint("movie", title, missing.missing!),
     "Add an indexer to download automatically.",
@@ -139,7 +134,7 @@ test("automatic downloads need an indexer, an importing downloader and a library
     "hentai",
     title,
     [library({ kinds: ["anime"] })],
-    [integration("newznab"), integration("sabnzbd")],
+    [integration("newznab")],
   );
   assert.equal(unmanaged.missing, "library");
   assert.equal(
@@ -148,12 +143,8 @@ test("automatic downloads need an indexer, an importing downloader and a library
   );
   const manga = { ...title, entity: "manga", kind: "manga" };
   assert.deepEqual(
-    discoverAcquisition(
-      "books",
-      manga,
-      [library({ kinds: ["manga"] })],
-      [integration("newznab"), integration("sabnzbd")],
-    ).missing,
+    discoverAcquisition("books", manga, [library({ kinds: ["manga"] })], [integration("newznab")])
+      .missing,
     null,
   );
   assert.equal(
@@ -186,7 +177,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
     integration: "tmdb-integration",
     scopes: discoverScopes([1, 2], ""),
     languages: [],
-    automatic: { downloader: "sabnzbd", decisionProfile: "profile", language: "ja" },
+    automatic: { decisionProfile: "profile", language: "ja" },
   });
   const requests = calls.filter((call) => call.url === "/api/v1/requests/from-provider");
   assert.deepEqual(
@@ -212,7 +203,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
     enabled: true,
     interval_seconds: 3600,
     next_search_at: null,
-    automatic: { downloader_id: "sabnzbd", category: "" },
+    automatic: true,
   });
 });
 

@@ -8,7 +8,6 @@ const reply = (body: unknown, status = 200) => ({
   status,
   json: async () => body,
 });
-const input = { downloader_id: "downloader", category: "music" };
 const ready = {
   state: "ready",
   result: { type: "download_queued", request_id: "request", acquisition_id: "acquisition" },
@@ -33,17 +32,16 @@ test("reviewed release submission follows its queued operation and validates the
       if (url.endsWith("/submit")) {
         assert.equal(url, `/api/v1/requests/${request}/releases/release/submit`);
         assert.equal(options.method, "POST");
-        assert.deepEqual(JSON.parse(options.body as string), input);
+        assert.equal(options.body, undefined);
         return reply({ id: "operation" }, 202);
       }
       assert.equal(url, "/api/v1/provider-operations/operation");
       return reply(++polls === 1 ? { state: "queued" } : ready);
     });
     const submission = new ReleaseSubmission(api, request, async () => {});
-    if (request === "request")
-      assert.equal(await submission.submit("release", input), "acquisition");
+    if (request === "request") assert.equal(await submission.submit("release"), "acquisition");
     else
-      await assert.rejects(submission.submit("release", input), {
+      await assert.rejects(submission.submit("release"), {
         code: "invalid_provider_response",
       });
     assert.equal(submission.getSnapshot().running, false);
@@ -65,7 +63,7 @@ test("closing or cancelling pending release retrieval cannot publish a delayed a
       });
     });
     const submission = new ReleaseSubmission(api, "request");
-    const pending = submission.submit("release", input);
+    const pending = submission.submit("release");
     while (!finish) await new Promise((resolve) => setTimeout(resolve, 0));
     if (action === "cancel") assert.equal(await submission.cancel(), null);
     else submission.clear();
@@ -92,9 +90,9 @@ test("a cancellation racing a committed submission reports the queued acquisitio
     return reply(ready);
   });
   const submission = new ReleaseSubmission(api, "request");
-  const pending = submission.submit("release", input);
+  const pending = submission.submit("release");
   while (!finish) await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(await submission.submit("another-release", input), null);
+  assert.equal(await submission.submit("another-release"), null);
   assert.equal(await submission.cancel(), "acquisition");
   finish(reply(ready));
   assert.equal(await pending, null);
@@ -113,8 +111,8 @@ test("rejected retrieval releases the review for a fresh submission", async () =
     ),
   );
   const submission = new ReleaseSubmission(api, "request");
-  await assert.rejects(submission.submit("release", input), { code: "release_search_stale" });
+  await assert.rejects(submission.submit("release"), { code: "release_search_stale" });
   assert.equal(submission.getSnapshot().running, false);
   failed = false;
-  assert.equal(await submission.submit("replacement", input), "acquisition");
+  assert.equal(await submission.submit("replacement"), "acquisition");
 });

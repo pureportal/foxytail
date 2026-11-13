@@ -1,4 +1,3 @@
-import type { components } from "@foxytail/contracts";
 import { Api, ApiError, request_release_submit } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
 
@@ -28,9 +27,9 @@ export class ReleaseSubmission {
   clear() {
     this.task.clear();
   }
-  submit(release: string, input: components["schemas"]["ReleaseTarget"]) {
+  submit(release: string) {
     return this.task.start(() =>
-      request_release_submit(this.api, { id: this.request, release_id: release }, input),
+      request_release_submit(this.api, { id: this.request, release_id: release }),
     );
   }
   cancel() {
