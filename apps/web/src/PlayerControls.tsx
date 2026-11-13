@@ -664,7 +664,7 @@ export function PlayerControls({
           )}
           <div className="player-tools">
             {panelButton("tracks", "captions", "Audio and subtitles")}
-            {chapters.length > 0 && panelButton("chapters", "chapters", "Chapters")}
+            {chapters.length > 1 && panelButton("chapters", "chapters", "Chapters")}
             {panelButton("settings", "settings", "Settings")}
             {document.pictureInPictureEnabled && (
               <ControlButton

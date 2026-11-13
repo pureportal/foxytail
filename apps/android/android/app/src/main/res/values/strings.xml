@@ -1,5 +1,11 @@
 <resources>
-  <string name="playback_tracks">Tracks</string>
+  <string name="playback_audio">Audio</string>
+  <string name="playback_video">Video</string>
+  <string name="playback_version">Version</string>
+  <string name="playback_sleep">Sleep timer</string>
+  <string name="playback_quality">Quality</string>
+  <string name="playback_subtitles">Subtitles</string>
+  <string name="playback_subtitle_delay">Subtitle delay</string>
   <string name="playback_chapters">Chapters</string>
   <string name="offline_channel">Offline downloads</string>
 </resources>

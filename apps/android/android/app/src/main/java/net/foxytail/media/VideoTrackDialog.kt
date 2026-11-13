@@ -8,6 +8,8 @@ import android.widget.EditText
 import java.math.BigDecimal
 import kotlin.math.roundToInt
 
+private val sleepMinutes = listOf(1, 5, 15, 30, 60, 90, 120, 180)
+
 internal class VideoTrackDialog(
     private val activity: Activity,
     private val video: VideoController,
@@ -19,31 +21,29 @@ internal class VideoTrackDialog(
         dialog = null
     }
 
-    fun open() {
-        if (video.closed || video.busy || PlayerStore.video !== video) return
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        if (video.source.tracks.audio.size > 1) actions.add("Audio" to ::audio)
-        if (video.source.tracks.subtitles.isNotEmpty()) actions.add("Subtitles" to ::subtitles)
-        if (video.source.tracks.selected(video.source.selection) != null)
-            actions.add("Subtitle delay" to ::delay)
-        if (actions.isEmpty()) return
-        close()
-        dialog =
-            AlertDialog.Builder(activity)
-                .setTitle("Tracks")
-                .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
-                    actions[which].second()
-                }
-                .setNegativeButton("Close", null)
-                .create()
-                .also { it.show() }
-    }
+    private fun available() = !video.closed && !video.busy && PlayerStore.video === video
 
     private fun choose(
         title: String,
         options: List<VideoTrack>,
         selected: Int,
         apply: (VideoTrack) -> Unit,
+    ) =
+        choose(
+            title,
+            options.map { it.label + if (it.selectable) "" else " — unavailable" },
+            options.map { it.selectable },
+            selected,
+        ) {
+            apply(options[it])
+        }
+
+    private fun choose(
+        title: String,
+        labels: List<String>,
+        selectable: List<Boolean>,
+        selected: Int,
+        apply: (Int) -> Unit,
     ) {
         close()
         val adapter =
@@ -51,31 +51,30 @@ internal class VideoTrackDialog(
                 ArrayAdapter<String>(
                     activity,
                     android.R.layout.simple_list_item_single_choice,
-                    options.map { it.label + if (it.selectable) "" else " — unavailable" },
+                    labels,
                 ) {
-                override fun isEnabled(position: Int): Boolean = options[position].selectable
+                override fun isEnabled(position: Int): Boolean = selectable[position]
 
-                override fun areAllItemsEnabled(): Boolean = options.all { it.selectable }
+                override fun areAllItemsEnabled(): Boolean = selectable.all { it }
             }
         dialog =
             AlertDialog.Builder(activity)
                 .setTitle(title)
                 .setSingleChoiceItems(adapter, selected) { _, which ->
-                    if (
-                        !video.closed &&
-                            !video.busy &&
-                            PlayerStore.video === video &&
-                            options[which].selectable
-                    )
-                        apply(options[which])
+                    if (available() && selectable[which]) apply(which)
                     close()
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { it.show() }
+                .also { shown ->
+                    shown.show()
+                    shown.listView.setSelection(selected.coerceAtLeast(0))
+                    shown.listView.requestFocus()
+                }
     }
 
-    private fun audio() {
+    fun audio() {
+        if (!available()) return
         val source = video.source
         choose(
             "Audio",
@@ -86,7 +85,61 @@ internal class VideoTrackDialog(
         }
     }
 
-    private fun subtitles() {
+    fun videoTrack() {
+        if (!available()) return
+        val source = video.source
+        choose(
+            "Video",
+            source.tracks.videos,
+            source.tracks.videos.indexOfFirst { it.index == source.selection.video },
+        ) {
+            video.select(source.selection.copy(video = it.index))
+        }
+    }
+
+    fun version() {
+        if (!available()) return
+        val source = video.source
+        val versions = source.versions
+        choose(
+            "Version",
+            versions.map { it.label },
+            versions.map { true },
+            versions.indexOfFirst { it.fileId == source.tracks.fileId },
+        ) {
+            if (versions[it].fileId != source.tracks.fileId)
+                video.select(VideoSelection(versions[it].fileId))
+        }
+    }
+
+    fun quality() {
+        if (!available()) return
+        val qualities = video.source.tracks.qualities
+        choose(
+            "Quality",
+            listOf("Original") + qualities.map { it.label },
+            List(qualities.size + 1) { true },
+            qualities.indexOf(video.quality) + 1,
+        ) {
+            video.changeQuality(if (it == 0) null else qualities[it - 1])
+        }
+    }
+
+    fun sleep() {
+        if (!available()) return
+        val current = video.sleepTimer.minutes
+        choose(
+            "Sleep timer",
+            listOf("Off") + sleepMinutes.map { if (it == 1) "1 minute" else "$it minutes" },
+            List(sleepMinutes.size + 1) { true },
+            if (current == 0) 0 else sleepMinutes.indexOf(current) + 1,
+        ) {
+            video.sleepTimer.setMinutes(if (it == 0) 0 else sleepMinutes[it - 1])
+        }
+    }
+
+    fun subtitles() {
+        if (!available()) return
         val source = video.source
         val options = listOf(VideoTrack(null, null, "Off", null, true)) + source.tracks.subtitles
         choose(
@@ -102,7 +155,8 @@ internal class VideoTrackDialog(
         }
     }
 
-    private fun delay() {
+    fun delay() {
+        if (!available()) return
         close()
         val input =
             EditText(activity).apply {
@@ -130,7 +184,7 @@ internal class VideoTrackDialog(
                 val seconds = input.text.toString().trim().replace(',', '.').toDoubleOrNull()
                 if (seconds == null || !seconds.isFinite() || seconds !in -600.0..600.0) {
                     input.error = "Enter a delay from -600 to 600 seconds."
-                } else if (!video.closed && !video.busy && PlayerStore.video === video) {
+                } else if (available()) {
                     video.select(
                         video.source.selection.copy(offsetMillis = (seconds * 1000).roundToInt())
                     )

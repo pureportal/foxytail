@@ -86,7 +86,7 @@ export function PlayerTrackMenu({
   const canShift = (captionsOn || Boolean(localSubtitle)) && !plan.subtitle_burn_in;
   return (
     <div className="player-track-menu">
-      {audio.length > 0 && (
+      {audio.length > 1 && (
         <fieldset>
           <legend>Audio</legend>
           {audio.map((track, position) => (

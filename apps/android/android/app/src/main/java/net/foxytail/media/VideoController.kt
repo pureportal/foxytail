@@ -16,6 +16,7 @@ import org.json.JSONObject
 internal enum class VideoFailure {
     TRACKS,
     QUEUE,
+    PLAYBACK,
 }
 
 internal class VideoController(
@@ -50,6 +51,15 @@ internal class VideoController(
     private var lastPosition = VideoPosition(first.resumePosition, first.duration, true)
     private var reportsSinceRenewal = 0
     private val completion = CompletableFuture<Void>()
+    private var stalledChecks = 0
+    val sleepTimer = SleepTimer { player.pause() }
+    private val stallWatch =
+        object : Runnable {
+            override fun run() {
+                watchStall()
+                if (!closed) main.postDelayed(this, STALL_CHECK_MS)
+            }
+        }
     private val report =
         object : Runnable {
             override fun run() {
@@ -66,6 +76,7 @@ internal class VideoController(
         player.addListener(this)
         install(first, lastPosition)
         main.postDelayed(report, 10000)
+        main.postDelayed(stallWatch, STALL_CHECK_MS)
     }
 
     private fun position(): VideoPosition {
@@ -102,8 +113,40 @@ internal class VideoController(
     }
 
     fun select(selection: VideoSelection) {
-        if (closed || busy || selection == source.selection) return
-        source.tracks.validate(selection)
+        if (selection != source.selection) switchTo(selection, null)
+    }
+
+    val quality: VideoQuality?
+        get() = sessions.quality
+
+    fun changeQuality(value: VideoQuality?) {
+        if (closed || busy || value == sessions.quality) return
+        sessions.quality = value
+        switchTo(source.selection, null)
+    }
+
+    private fun convertVideo() {
+        if (source.mode != VIDEO_TRANSCODE) switchTo(source.selection, VIDEO_TRANSCODE_REQUEST)
+    }
+
+    private fun watchStall() {
+        val stalled =
+            !busy &&
+                player.playWhenReady &&
+                player.playbackState == Player.STATE_BUFFERING &&
+                !player.isLoading &&
+                player.bufferedPosition - player.currentPosition > STALL_BUFFER_MS
+        stalledChecks = if (stalled) stalledChecks + 1 else 0
+        if (stalledChecks >= STALL_CHECKS) {
+            stalledChecks = 0
+            convertVideo()
+        }
+    }
+
+    private fun switchTo(selection: VideoSelection, conversion: String?) {
+        if (closed || busy) return
+        val file = source.versions.single { it.fileId == selection.fileId }
+        file.validate(selection)
         val previous = source
         val resume = position()
         lastPosition = resume
@@ -124,7 +167,8 @@ internal class VideoController(
                         previous.itemId,
                         selection,
                         resume.position,
-                        previous.tracks.fingerprint,
+                        file.fingerprint,
+                        conversion,
                     )
                 if (next.protectedContent != previous.protectedContent) {
                     sessions.revoke(next)
@@ -143,19 +187,22 @@ internal class VideoController(
                 main.post {
                     if (closed || generation != operation) return@post
                     busy = false
-                    failure = VideoFailure.TRACKS
+                    failure =
+                        if (conversion == null) VideoFailure.TRACKS else VideoFailure.PLAYBACK
                     errorCode =
                         if (error is PlaybackApiError) error.code else "video_selection_failed"
+                    android.util.Log.w("FoxytailMedia", "Track change failed: $errorCode", error)
                     if (previous.revoked) player.clearMediaItems()
                     controls.refresh()
                     if (
-                        errorCode in
-                            listOf(
-                                "playback_unavailable",
-                                "playback_session_changed",
-                                "video_queue_changed",
-                                "video_queue_order_changed",
-                            )
+                        conversion != null ||
+                            errorCode in
+                                listOf(
+                                    "playback_unavailable",
+                                    "playback_session_changed",
+                                    "video_queue_changed",
+                                    "video_queue_order_changed",
+                                )
                     )
                         PlayerStore.stopVideo(this)
                     changed?.invoke()
@@ -277,6 +324,10 @@ internal class VideoController(
 
     override fun onPlayerError(error: PlaybackException) {
         if (closed) return
+        if (error.errorCode / 1000 == DECODING_ERRORS && source.mode != VIDEO_TRANSCODE) {
+            convertVideo()
+            return
+        }
         errorCode = error.errorCodeName
         PlayerStore.stopVideo(this)
         changed?.invoke()
@@ -296,6 +347,8 @@ internal class VideoController(
         generation++
         sessions.halt()
         main.removeCallbacks(report)
+        main.removeCallbacks(stallWatch)
+        sleepTimer.clear()
         player.removeListener(this)
         controls.refresh()
         work.execute {
@@ -312,5 +365,14 @@ internal class VideoController(
         work.shutdown()
         changed?.invoke()
         return completion
+    }
+
+    private companion object {
+        const val VIDEO_TRANSCODE = "video-transcode"
+        const val VIDEO_TRANSCODE_REQUEST = "video"
+        const val DECODING_ERRORS = 4
+        const val STALL_CHECK_MS = 2000L
+        const val STALL_CHECKS = 3
+        const val STALL_BUFFER_MS = 5000L
     }
 }

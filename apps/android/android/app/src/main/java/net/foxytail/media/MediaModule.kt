@@ -289,7 +289,8 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 promise.reject("certificate_failed", "Server certificate could not be verified")
             } catch (error: SSLPeerUnverifiedException) {
                 promise.reject("certificate_failed", "Server certificate could not be verified")
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                android.util.Log.w(NAME, "Server request failed", error)
                 promise.reject("network_failed", "Server request failed")
             }
         }
@@ -428,7 +429,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 sessions =
                     VideoSessions(
                         PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion),
-                        playerCapabilities(),
+                        playerCapabilities(reactApplicationContext),
                     )
                 val prepared = sessions
                 synchronized(playbackGeneration) {
@@ -474,13 +475,15 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                             else context.startService(service)
                         }
                         promise.resolve(null)
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
+                        android.util.Log.w(NAME, "Video player could not start", error)
                         PlayerStore.stop()
                         network.execute { prepared.close() }
                         promise.reject("video_playback_failed", "Video could not start")
                     }
                 }
             } catch (error: Exception) {
+                android.util.Log.w(NAME, "Video session could not start", error)
                 sessions?.close()
                 if (
                     error is PlaybackApiError &&
@@ -566,7 +569,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 api.verify()
                 val queue = MusicQueueState.parse(api.request("/api/v1/music/queue"))
                 require(queue.items.isNotEmpty())
-                sessions = MusicSessions(api, playerCapabilities())
+                sessions = MusicSessions(api, playerCapabilities(reactApplicationContext))
                 synchronized(playbackGeneration) {
                     require(generation == playbackGeneration.get())
                     preparingMusic = sessions
@@ -725,7 +728,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
 
     override fun capabilities(promise: Promise) {
         try {
-            promise.resolve(playerCapabilities().toString())
+            promise.resolve(playerCapabilities(reactApplicationContext).toString())
         } catch (_: Exception) {
             promise.reject("capability_failed", "Decoder capabilities could not be read")
         }

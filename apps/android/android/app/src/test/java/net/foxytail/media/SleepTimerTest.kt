@@ -18,11 +18,11 @@ import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
-class MusicSleepTimerTest {
+class SleepTimerTest {
     @Test
     fun deadlinePausesTheNativePlayerOnceAcrossQueueTransitions() {
         val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
-        val timer = MusicSleepTimer { player.pause() }
+        val timer = SleepTimer { player.pause() }
         try {
             player.setMediaItem(MediaItem.fromUri("https://media.test/first"))
             player.playWhenReady = true
@@ -47,7 +47,7 @@ class MusicSleepTimerTest {
     @Test
     fun elapsedDeadlineSurvivesDelayedHandlerDeliveryAndInvalidatesPendingResume() {
         var pauses = 0
-        val timer = MusicSleepTimer { pauses++ }
+        val timer = SleepTimer { pauses++ }
         try {
             timer.setMinutes(1)
             val capturedGeneration = timer.pauseGeneration
@@ -65,7 +65,7 @@ class MusicSleepTimerTest {
     @Test
     fun replacingDisablingAndClosingRetireOlderDeadlines() {
         var pauses = 0
-        val timer = MusicSleepTimer { pauses++ }
+        val timer = SleepTimer { pauses++ }
         try {
             timer.setMinutes(1)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))

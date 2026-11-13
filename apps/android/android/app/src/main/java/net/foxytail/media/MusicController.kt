@@ -39,7 +39,7 @@ internal class MusicController(
     private var navigating = false
     private var navigationPlaying = false
     val controls = MusicControls(player, { queue }, ::jump) { navigationPlaying = it }
-    private val sleepTimer = MusicSleepTimer {
+    private val sleepTimer = SleepTimer {
         player.pause()
         report()
     }

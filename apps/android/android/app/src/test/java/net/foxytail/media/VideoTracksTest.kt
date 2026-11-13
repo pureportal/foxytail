@@ -21,6 +21,8 @@ class VideoTracksTest {
             .put("kind", kind)
             .put("language", "eng")
             .put("title", "English")
+            .put("codec", if (kind == "audio") "eac3" else "subrip")
+            .put("channels", if (kind == "audio") 6 else 0)
             .put("commentary", kind == "audio")
             .put("hearing_impaired", kind == "subtitle")
             .put("visual_impaired", false)
@@ -56,8 +58,8 @@ class VideoTracksTest {
         val model = VideoTracks(tracks())
         model.validate(VideoSelection(file, audio = 5, subtitle = 8, offsetMillis = -1250))
         model.validate(VideoSelection(file, audio = 5, sidecar = caption, offsetMillis = 2000))
-        assertEquals("English · eng · Commentary", model.audio.single().label)
-        assertEquals("English · eng · SDH", model.subtitles.first().label)
+        assertEquals("English · Dolby Digital Plus 5.1 · Commentary", model.audio.single().label)
+        assertEquals("English · SDH", model.subtitles.first().label)
         assertEquals(caption, model.selected(VideoSelection(file, sidecar = caption))!!.sidecar)
         for (choice in
             listOf(
@@ -67,6 +69,55 @@ class VideoTracksTest {
                 VideoSelection(caption, audio = 5),
             )) {
             assertThrows(IllegalArgumentException::class.java) { model.validate(choice) }
+        }
+    }
+
+    @Test
+    fun labelsSkipDetailsTheTrackTitleAlreadyNames() {
+        val value =
+            tracks()
+                .put(
+                    "tracks",
+                    JSONArray()
+                        .put(
+                            stream(3, "subtitle", true)
+                                .put("title", "German (SDH)")
+                                .put("language", "ger")
+                        ),
+                )
+        assertEquals("German (SDH)", VideoTracks(value).subtitles.first().label)
+    }
+
+    @Test
+    fun videoTracksAreListedWithResolutionAndFormat() {
+        fun video(index: Int, codec: String, width: Int, height: Int, dolbyVision: Boolean) =
+            JSONObject()
+                .put("index", index)
+                .put("kind", "video")
+                .put("codec", codec)
+                .put("width", width)
+                .put("height", height)
+                .put("dolby_vision", dolbyVision)
+                .put("selectable", true)
+        val model =
+            VideoTracks(
+                tracks()
+                    .put(
+                        "tracks",
+                        JSONArray()
+                            .put(video(0, "hevc", 3840, 2160, true))
+                            .put(video(1, "h264", 1920, 1080, false)),
+                    )
+            )
+        assertEquals(
+            listOf("4K · HEVC · Dolby Vision", "1080p · H.264"),
+            model.videos.map { it.label },
+        )
+        assertEquals("4K · HEVC · Dolby Vision", model.label)
+        assertEquals(listOf(1440, 1080, 720, 480, 360), model.qualities.map { it.height })
+        model.validate(VideoSelection(file, video = 1))
+        assertThrows(IllegalArgumentException::class.java) {
+            model.validate(VideoSelection(file, video = 5))
         }
     }
 
@@ -85,7 +136,7 @@ class VideoTracksTest {
         assertThrows(IllegalArgumentException::class.java) {
             VideoSelection("https://media.example")
         }
-        val original = VideoSelection(file, 5, sidecar = caption, offsetMillis = -1250)
+        val original = VideoSelection(file, 5, video = 0, sidecar = caption, offsetMillis = -1250)
         assertEquals(original, VideoSelection.fromPlan(file, original.json()))
         assertTrue(VideoSelection(file).json().isNull("subtitle_file_id"))
     }

@@ -16,11 +16,14 @@ internal class VideoSource(
     val sessionId: String,
     val item: MediaItem,
     val tracks: VideoTracks,
+    val versions: List<VideoTracks>,
     val selection: VideoSelection,
     val protectedContent: Boolean,
     val resumePosition: Double,
     val duration: Double,
     var revision: Long,
+    val subtitleBurnIn: Boolean,
+    val mode: String,
 ) {
     var sequence = 0L
     var revoked = false
@@ -30,6 +33,8 @@ internal class VideoSource(
 internal data class VideoPosition(val position: Double, val duration: Double, val playing: Boolean)
 
 internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSONObject) {
+    @Volatile var quality: VideoQuality? = null
+
     var queue: VideoQueueSession? = null
         private set
 
@@ -120,6 +125,7 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
         selection: VideoSelection? = null,
         position: Double? = null,
         fingerprint: String? = null,
+        conversion: String? = null,
     ): VideoSource {
         playbackId(itemId)
         if (stopped) throw PlaybackApiError("playback_stopped")
@@ -137,7 +143,15 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             else tracks.single { it.fileId == selection.fileId }.fingerprint
         require(fingerprint == null || fingerprint == selectedFingerprint)
         if (selectedFingerprint != null) input.put("expected_fingerprint", selectedFingerprint)
-        input.put("item_id", itemId).put("capabilities", capabilities)
+        val limits =
+            quality?.let {
+                JSONObject(capabilities.toString())
+                    .put("max_width", it.width)
+                    .put("max_height", it.height)
+                    .put("max_bitrate", it.bitrate)
+            } ?: capabilities
+        input.put("item_id", itemId).put("capabilities", limits)
+        if (conversion != null) input.put("conversion", conversion)
         val session = api.request("/api/v1/playback/sessions", "POST", input)
         val id = playbackId(session.getString("session_id"))
         identifiers.add(id)
@@ -149,7 +163,8 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             val fileId = playbackId(session.getString("file_id"))
             val file = tracks.single { it.fileId == fileId }
             require(session.getString("source_fingerprint") == file.fingerprint)
-            val chosen = VideoSelection.fromPlan(fileId, session.getJSONObject("plan"))
+            val plan = session.getJSONObject("plan")
+            val chosen = VideoSelection.fromPlan(fileId, plan)
             file.validate(chosen)
             require(
                 selection != null ||
@@ -157,9 +172,16 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             )
             require(
                 selection == null ||
-                    chosen == selection.copy(audio = selection.audio ?: chosen.audio)
+                    chosen ==
+                        selection.copy(
+                            audio = selection.audio ?: chosen.audio,
+                            video = selection.video ?: chosen.video,
+                        )
             )
-            require((chosen.subtitle != null || chosen.sidecar != null) == (subtitle != null))
+            require(
+                (chosen.subtitle != null || chosen.sidecar != null) ==
+                    (subtitle != null || plan.optBoolean("subtitle_burn_in"))
+            )
             if (stopped) throw PlaybackApiError("playback_stopped")
             addresses[id] = address
             waitForPlaybackAsset(http, address.source) { stopped }
@@ -185,7 +207,7 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
                         .build()
                 builder.setSubtitleConfigurations(listOf(configuration))
             }
-            val duration = session.getJSONObject("plan").getDouble("duration")
+            val duration = plan.getDouble("duration")
             require(duration.isFinite() && duration > 0)
             val resume =
                 position
@@ -197,11 +219,14 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
                     id,
                     builder.build(),
                     file,
+                    tracks,
                     chosen,
                     sensitive,
                     resume.coerceAtMost(duration),
                     duration,
                     detail.optLong("revision", 0),
+                    plan.optBoolean("subtitle_burn_in"),
+                    plan.getString("mode"),
                 )
             queue?.attach(source)
             return source

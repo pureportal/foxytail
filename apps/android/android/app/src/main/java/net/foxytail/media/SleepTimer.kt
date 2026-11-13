@@ -4,7 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 
-internal class MusicSleepTimer(private val pause: () -> Unit) {
+internal class SleepTimer(private val pause: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private var deadline: Long? = null
     var minutes: Int = 0

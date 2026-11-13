@@ -15,6 +15,8 @@ internal class VideoChapterDialog(
         if (controller.closed || controller.busy || controller.source.chapters.isEmpty()) return
         val source = controller.source
         val chapters = source.chapters
+        val position = controller.controls.currentPosition
+        val current = chapters.indexOfLast { it.start * 1000 <= position }.coerceAtLeast(0)
         dialog =
             AlertDialog.Builder(activity)
                 .setTitle("Chapters")
@@ -26,7 +28,11 @@ internal class VideoChapterDialog(
                 }
                 .setNegativeButton("Close", null)
                 .create()
-                .also { it.show() }
+                .also { shown ->
+                    shown.show()
+                    shown.listView.setSelection(current)
+                    shown.listView.requestFocus()
+                }
     }
 
     fun close() {
