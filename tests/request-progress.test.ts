@@ -126,7 +126,7 @@ test("explains why nothing is downloading yet", () => {
     }),
   );
   assert.equal(waiting.label, "No matching release yet");
-  assert.match(waiting.detail ?? "", /^Next check at /);
+  assert.equal(waiting.detail, "Next check now");
   const rejected = requestProgress(
     request({
       activity: {
@@ -139,7 +139,7 @@ test("explains why nothing is downloading yet", () => {
   );
   assert.match(
     rejected.detail ?? "",
-    /^16 found, mostly: language does not match\. Next check at /,
+    /^16 found, mostly: language does not match\. Next check now$/,
   );
   const empty = requestProgress(
     request({
@@ -180,13 +180,14 @@ test("stuck automatic requests say when the next try happens", () => {
   );
   assert.equal(progress.label, "Trying again soon");
   assert.equal(progress.attention, false);
-  assert.match(progress.detail ?? "", /^Next try \d{1,2}:\d{2}/);
-  const later = new Date(soon.getTime() + 3 * 86_400_000);
-  assert.match(
-    requestProgress(request({ status: "needs_attention", retry_at: later.toISOString() })).detail ??
-      "",
-    /^Next try \D+.*, \d{1,2}:\d{2}/,
-  );
+  assert.match(progress.detail ?? "", /^Next try in (29|30) min$/);
+  const tryAt = (offset: number) =>
+    requestProgress(
+      request({ status: "needs_attention", retry_at: new Date(Date.now() + offset).toISOString() }),
+    ).detail ?? "";
+  assert.match(tryAt(3 * 86_400_000), /^Next try on \D+.* at \d{1,2}:\d{2}/);
+  assert.match(tryAt(86_400_000), /^Next try (today|tomorrow) at \d{1,2}:\d{2}/);
+  assert.doesNotMatch(tryAt(60 * 86_400_000), / at \d/);
   assert.equal(
     requestProgress(
       request({
@@ -301,4 +302,13 @@ test("the latest AI note shows while a request is still being worked on", () => 
   );
   assert.equal(requestAssistantNote(request({ status: "available", assistant })), null);
   assert.equal(requestAssistantNote(request({})), null);
+});
+
+test("a download being checked before import is not an error", () => {
+  const progress = requestProgress(
+    request({ status: "needs_attention", reason: "import_quality_check", download }),
+  );
+  assert.equal(progress.label, "Checking files");
+  assert.equal(progress.step, 2);
+  assert.equal(progress.attention, false);
 });

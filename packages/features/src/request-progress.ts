@@ -43,13 +43,28 @@ const searchText: Record<string, string> = {
   automatic_waiting_for_better: "Waiting for a better release.",
 };
 
-function time(value: string | null | undefined) {
+const minute = 60_000;
+
+function when(value: string | null | undefined) {
   if (!value) return null;
+  const now = new Date();
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  const clock = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  if (date.toDateString() === new Date().toDateString()) return clock;
-  return `${date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${clock}`;
+  const minutes = Math.round((date.getTime() - now.getTime()) / minute);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `in ${minutes} min`;
+  const clock = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (date.toDateString() === now.toDateString()) return `today at ${clock}`;
+  if (date.toDateString() === tomorrow.toDateString()) return `tomorrow at ${clock}`;
+  const day = date.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+  return minutes < 7 * 24 * 60 ? `on ${day} at ${clock}` : `on ${day}`;
 }
 
 function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: string | null) {
@@ -59,7 +74,7 @@ function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: st
       ? "Nothing found"
       : `${summary.found} found${summary.reason ? `, mostly: ${(releaseReasons[summary.reason] ?? summary.reason.replaceAll("_", " ")).toLowerCase()}` : ""}`
     : null;
-  return [found, next ? `Next check at ${next}` : null].filter(Boolean).join(". ") || null;
+  return [found, next ? `Next check ${next}` : null].filter(Boolean).join(". ") || null;
 }
 
 function waitingLabel(request: MediaRequest) {
@@ -103,7 +118,7 @@ export function requestProgress(request: MediaRequest): RequestProgress {
         };
       const error = request.activity?.monitor_error;
       if (error) return { ...base, step: 0, label: "Searching", detail: searchText[error] ?? null };
-      const next = time(request.activity?.next_search_at);
+      const next = when(request.activity?.next_search_at);
       if (request.activity?.last_search_at)
         return {
           ...base,
@@ -154,7 +169,9 @@ export function requestProgress(request: MediaRequest): RequestProgress {
             : "Ready to watch",
       };
     case "needs_attention": {
-      const retry = time(request.retry_at);
+      if (request.reason === "import_quality_check")
+        return { ...base, step: 2, label: "Checking files" };
+      const retry = when(request.retry_at);
       if (retry)
         return {
           ...base,
