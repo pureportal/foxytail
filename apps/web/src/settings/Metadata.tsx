@@ -89,7 +89,7 @@ function ProviderEdit({
           onSaved={close}
           action={async (data) => {
             const secret = String(data.get("secret") ?? "");
-            const base_url = integrationUrl(String(data.get("url") ?? ""), provider.kind);
+            const base_url = integrationUrl(String(data.get("url") ?? ""));
             const options = {
               ...(provider.kind === "omdb"
                 ? {}

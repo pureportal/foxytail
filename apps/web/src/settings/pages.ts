@@ -7,7 +7,7 @@ export type SettingsPageName =
   | "Libraries"
   | "Storage"
   | "Metadata"
-  | "Downloaders"
+  | "Downloader"
   | "Indexers"
   | "Requests"
   | "Decisions"
@@ -44,7 +44,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
   {
     name: "Downloads",
     pages: [
-      { name: "Downloaders", icon: "download", audience: "admin" },
+      { name: "Downloader", icon: "download", audience: "admin" },
       { name: "Indexers", icon: "search", audience: "admin" },
       { name: "Requests", icon: "requests", audience: "admin" },
       { name: "Decisions", icon: "filter", audience: "advanced" },

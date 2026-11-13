@@ -21,7 +21,7 @@ import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
 import { PlaybackCacheSettings } from "./PlaybackCache";
 import { ArtworkRefreshSettings } from "./ArtworkRefresh";
-import { DownloaderSettings } from "./Downloaders";
+import { DownloadSettings } from "./DownloadSettings";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
 import type { SettingsPageName } from "./pages";
@@ -100,8 +100,8 @@ export function SettingsPanel({
           <ArtworkRefreshSettings api={api} run={run} />
         </>
       );
-    case "Downloaders":
-      return <DownloaderSettings api={api} run={run} />;
+    case "Downloader":
+      return <DownloadSettings api={api} run={run} />;
     case "Indexers":
       return <IndexerSettings api={api} run={run} />;
     case "Requests":

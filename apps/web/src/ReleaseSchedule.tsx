@@ -1,12 +1,11 @@
 import type { AcquisitionSchedule } from "@foxytail/features";
 import { message } from "@foxytail/features";
-import type { Integration, Library } from "@foxytail/contracts";
+import type { Library } from "@foxytail/contracts";
 import { ApiError } from "@foxytail/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 export function ReleaseSchedule({
   model,
-  downloaders,
   libraries,
   disabled,
   run,
@@ -14,7 +13,6 @@ export function ReleaseSchedule({
 }: {
   model: AcquisitionSchedule;
   updated: () => Promise<void>;
-  downloaders: Integration[];
   libraries: Library[];
   disabled: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -82,44 +80,11 @@ export function ReleaseSchedule({
               type="checkbox"
               checked={value.automatic}
               onChange={(event) => model.edit({ automatic: event.target.checked })}
-              disabled={working || !downloaders.length || !libraries.length}
+              disabled={working || !libraries.length}
             />
             Download matching releases automatically
           </label>
-          {(!downloaders.length || !libraries.length) && (
-            <p>Configure a downloader and a managed import library first.</p>
-          )}
-          {value.automatic && (
-            <>
-              <label>
-                Automatic downloader
-                <select
-                  required
-                  value={value.downloader}
-                  disabled={working}
-                  onChange={(event) => model.edit({ downloader: event.target.value })}
-                >
-                  <option value="" disabled>
-                    Select downloader
-                  </option>
-                  {downloaders.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                SABnzbd category
-                <input
-                  value={value.category}
-                  maxLength={128}
-                  disabled={working}
-                  onChange={(event) => model.edit({ category: event.target.value })}
-                />
-              </label>
-            </>
-          )}
+          {!libraries.length && <p>Add a managed import library first.</p>}
         </>
       )}
       {state.conflict && (

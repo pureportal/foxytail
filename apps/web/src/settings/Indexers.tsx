@@ -25,7 +25,7 @@ function IndexerForm({
       onSaved={onSaved}
       action={async (data) => {
         const name = String(data.get("name") ?? "");
-        const base_url = integrationUrl(String(data.get("url") ?? ""), "newznab");
+        const base_url = integrationUrl(String(data.get("url") ?? ""));
         const secret = String(data.get("secret") ?? "");
         if (integration)
           await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {

@@ -6,9 +6,11 @@ import {
   openSettingsPage,
   showAdvancedSettings,
 } from "./fixtures";
-import type { Download, Integration, Library, MediaRequest } from "@foxytail/contracts";
+import type { Download, Library, MediaRequest, components } from "@foxytail/contracts";
 import AxeBuilder from "@axe-core/playwright";
 import { uiFlowFixture } from "./support/ui-flow-fixture";
+
+type DownloaderSettings = components["schemas"]["DownloaderSettings"];
 
 async function navigate(page: Page, name: string) {
   await openScreen(page, name);
@@ -54,13 +56,17 @@ for (const width of [1440, 390]) {
     page,
   }, testInfo) => {
     const { unhandled } = await uiFlowFixture(page);
-    const service: Integration = {
-      id: "downloads",
-      kind: "sabnzbd",
-      name: "Downloads",
-      enabled: true,
-      can_import: true,
-      base_url: "http://localhost:8080",
+    const settings: DownloaderSettings = {
+      host: "news.example.com",
+      port: 563,
+      username: "reader",
+      has_password: true,
+      connections: 10,
+      tls: true,
+      vpn: "wireguard",
+      has_vpn_secret: true,
+      state: "ready",
+      public_address: "203.0.113.7",
     };
     const library: Library = {
       id: "films",
@@ -86,10 +92,13 @@ for (const width of [1440, 390]) {
       updated_at: new Date().toISOString(),
     };
     const download: Download = {
-      nzo_id: "active",
+      download_id: "active",
       title: "Nightfall",
       status: "Downloading",
       percentage: 42,
+      size: 7_400_000_000,
+      downloaded: 3_108_000_000,
+      speed: 24_000_000,
       request_id: request.id,
       acquisition_id: "acquisition",
       stale: false,
@@ -97,17 +106,17 @@ for (const width of [1440, 390]) {
     const importActions: unknown[] = [];
     await page.route("**/api/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
-      if (path === "/integrations") await route.fulfill({ json: [service] });
+      if (path === "/downloader") await route.fulfill({ json: settings });
       else if (path === "/libraries") await route.fulfill({ json: [library] });
       else if (path === "/requests") await route.fulfill({ json: [request] });
-      else if (path === "/integrations/downloads/queue")
+      else if (path === "/downloads")
         await route.fulfill({
           json: {
             queue: [download],
             history: [
               {
                 ...download,
-                nzo_id: "completed",
+                download_id: "completed",
                 status: "Completed",
                 percentage: 100,
                 import_state: "needs_attention",
@@ -115,7 +124,7 @@ for (const width of [1440, 390]) {
               {
                 ...download,
                 title: "The Last Horizon",
-                nzo_id: "ready",
+                download_id: "ready",
                 status: "Completed",
                 percentage: 100,
                 import_state: null,
@@ -124,10 +133,10 @@ for (const width of [1440, 390]) {
             submissions: [],
           },
         });
-      else if (path === "/integrations/downloads/action") {
+      else if (path === "/downloads/action") {
         importActions.push(route.request().postDataJSON());
         await route.fulfill({ json: { ok: true } });
-      } else if (path === "/integrations/downloads/downloads/completed/import-review")
+      } else if (path === "/downloads/completed/import-review")
         await route.fulfill({
           json: {
             acquisition_id: "acquisition",
@@ -156,6 +165,8 @@ for (const width of [1440, 390]) {
     await navigate(page, "Downloads");
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "42");
     await expect(page.getByRole("button", { name: "Pause download" })).toBeVisible();
+    await expect(page.getByRole("status").first()).toContainText("WireGuard · 203.0.113.7");
+    await expect(page.getByText("24.0 MB/s").first()).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
     await expect(page.locator(".app-content > .reveal")).toHaveCSS("overflow", "visible");
     await expect(page.getByRole("button", { name: "Pause download" })).toBeInViewport();
@@ -172,7 +183,7 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.getByRole("button", { name: "Import download", exact: true }).click();
-    await expect.poll(() => importActions).toEqual([{ action: "import", nzo_id: "ready" }]);
+    await expect.poll(() => importActions).toEqual([{ action: "import", download_id: "ready" }]);
     await page.getByRole("button", { name: "Review import", exact: true }).click();
     dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Nightfall.mkv", { exact: true })).toBeVisible();

@@ -160,16 +160,15 @@ export function DiscoverDetails({
     setProblem("");
     void (async () => {
       try {
-        const downloader = identity.admin ? acquisition?.downloader : null;
+        const automatic = identity.admin && acquisition?.automatic;
         await requestDiscoverTitle(api, {
           item,
           kind,
           integration,
           scopes: discoverScopes(picked, episode),
           languages: chosenLanguages,
-          automatic: downloader
+          automatic: automatic
             ? {
-                downloader: downloader.id,
                 decisionProfile: chosenProfile || null,
                 language: provider ? "" : audio,
               }
@@ -311,7 +310,7 @@ export function DiscoverDetails({
                 ? "Requesting…"
                 : owned
                   ? "Request another version"
-                  : acquisition?.downloader
+                  : acquisition?.automatic
                     ? "Request and download"
                     : "Request"}
             </button>

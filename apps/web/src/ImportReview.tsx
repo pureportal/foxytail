@@ -8,23 +8,18 @@ import { Spinner } from "./Spinner";
 
 export function ImportReview({
   api,
-  integration,
-  nzo,
+  download,
   libraries,
   run,
   changed,
 }: {
   api: Api;
-  integration: string;
-  nzo: string;
+  download: string;
   libraries: Library[];
   run: (work: () => Promise<void>) => Promise<void>;
   changed: () => Promise<void>;
 }) {
-  const model = useMemo(
-    () => new AcquisitionImport(api, integration, nzo),
-    [api, integration, nzo],
-  );
+  const model = useMemo(() => new AcquisitionImport(api, download), [api, download]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const destination = libraries.find((library) => library.id === state.review?.library_id);
   useEffect(() => {

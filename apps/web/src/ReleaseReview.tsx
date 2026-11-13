@@ -1,4 +1,4 @@
-import { isDownloader, isVideoKind } from "@foxytail/features";
+import { isVideoKind } from "@foxytail/features";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ReleaseCandidates } from "./ReleaseCandidates";
 import {
@@ -33,7 +33,7 @@ export function ReleaseReview({
   api: Api;
   request: MediaRequest;
   submission: ReleaseSubmission;
-  queue: (release: string, input: Parameters<ReleaseSubmission["submit"]>[1]) => Promise<void>;
+  queue: (release: string) => Promise<void>;
   cancel: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
   updated: () => Promise<void>;
@@ -108,9 +108,6 @@ export function ReleaseReview({
     };
   }, [api, request.id, request.kind, run, search, catalog, schedule, attempt]);
   const indexers = integrations.filter((integration) => integration.kind === "newznab");
-  const downloaders = integrations.filter(
-    (integration) => isDownloader(integration.kind) && integration.can_import,
-  );
   return (
     <section className="release-review" aria-label={`Releases for ${request.title}`}>
       {!busy && !scheduleState.loaded && (
@@ -194,7 +191,6 @@ export function ReleaseReview({
         </button>
         <ReleaseSchedule
           model={schedule}
-          downloaders={downloaders}
           libraries={libraries}
           disabled={working}
           run={run}
@@ -263,14 +259,10 @@ export function ReleaseReview({
           onSubmit={(event) => {
             event.preventDefault();
             const operation = generation.current;
-            const data = new FormData(event.currentTarget);
             setBusy(true);
             void run(async () => {
               try {
-                await queue(selected.id, {
-                  downloader_id: String(data.get("downloader")),
-                  category: String(data.get("category") ?? ""),
-                });
+                await queue(selected.id);
               } finally {
                 if (generation.current === operation) setBusy(false);
               }
@@ -278,27 +270,9 @@ export function ReleaseReview({
           }}
         >
           <h4>{selected.release.title}</h4>
-          <label>
-            Downloader
-            <select name="downloader" required disabled={working} defaultValue="">
-              <option value="" disabled>
-                Select downloader
-              </option>
-              {downloaders.map((integration) => (
-                <option key={integration.id} value={integration.id}>
-                  {integration.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            SABnzbd category
-            <input name="category" maxLength={128} disabled={working} />
-          </label>
-          <button disabled={working || !downloaders.length || !libraries.length}>
+          <button disabled={working || !libraries.length}>
             {submissionState.running ? "Preparing download…" : "Download release"}
           </button>
-          {!downloaders.length && <p>Configure a SABnzbd integration with imports in Settings.</p>}
           {!libraries.length && (
             <p>
               Add a managed {request.kind === "music" ? "music" : request.kind} library in Settings.
