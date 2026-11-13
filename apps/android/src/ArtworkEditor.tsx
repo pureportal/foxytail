@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, Keyboard, Modal, TextInput, View } from "react-native";
+import { FlatList, Keyboard, Modal, TextInput, View, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
@@ -143,6 +143,7 @@ export function ArtworkDialog({
           )}
         </View>
         <FlatList
+          removeClippedSubviews={!Platform.isTV}
           style={{ flex: 1 }}
           data={state.page?.items ?? []}
           keyboardShouldPersistTaps="handled"

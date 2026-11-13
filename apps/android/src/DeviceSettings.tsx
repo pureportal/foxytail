@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
@@ -70,6 +70,7 @@ export function DeviceSettings({
   }
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       data={devices}
       keyExtractor={(device) => device.id}
       ListHeaderComponent={

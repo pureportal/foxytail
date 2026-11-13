@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, ScrollView, View } from "react-native";
+import { FlatList, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { MoviePlaybackInput, MovieVersion } from "@foxytail/contracts";
 import {
@@ -16,7 +16,7 @@ import {
 } from "@foxytail/features";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { TitleStateButtons } from "./TitleStateButtons";
-import { Button, useStyles } from "./controls";
+import { focusScrollEdge, listEndPadding, Button, useStyles } from "./controls";
 import { HeroOverview, MediaHero } from "./MediaPoster";
 import { DownloadAction } from "./offline/DownloadAction";
 import { Text } from "./ThemedText";
@@ -199,7 +199,10 @@ export function MovieDetail({
       />
     ));
   return (
-    <ScrollView>
+    <ScrollView
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      fadingEdgeLength={focusScrollEdge}
+    >
       <View style={styles.row}>
         <Button icon="back" title={back.label} action={back.action} />
         {admin && (
@@ -297,6 +300,7 @@ export function MovieDetail({
       {chapterVersion && (
         <ThemedModal title="Chapters" close={() => setChapterVersion(null)}>
           <FlatList
+            removeClippedSubviews={!Platform.isTV}
             style={{ flexGrow: 0 }}
             data={chapterVersion.chapters}
             keyExtractor={(chapter) => String(chapter.index)}

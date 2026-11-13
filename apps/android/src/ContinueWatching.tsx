@@ -13,6 +13,7 @@ import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
+import { ProgressBar } from "./ProgressBar";
 import { textStyles } from "./typography";
 
 function seriesTitle(item: Item) {
@@ -27,24 +28,6 @@ function episodeTitle(item: Item, series: string | null) {
 
 function progress(item: Item) {
   return Math.min(1, (item.position ?? 0) / (item.duration || 1));
-}
-
-function ProgressBar({ value, width }: { value: number; width?: number }) {
-  const palette = usePalette();
-  return (
-    <View
-      style={{ width: width ?? "100%", height: 4, borderRadius: 2, backgroundColor: palette.scrim }}
-    >
-      <View
-        style={{
-          width: `${value * 100}%`,
-          height: "100%",
-          borderRadius: 2,
-          backgroundColor: palette.accent,
-        }}
-      />
-    </View>
-  );
 }
 
 const Card = memo(function Card({
@@ -66,7 +49,7 @@ const Card = memo(function Card({
   const series = seriesTitle(item);
   const started = (item.position ?? 0) > 0;
   const episode = episodeTitle(item, series);
-  const width = Platform.isTV ? 224 : 240;
+  const width = Platform.isTV ? 188 : 240;
   return (
     <View style={{ width, marginRight: metrics.gap }}>
       <Pressable
@@ -159,7 +142,7 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
     <View
       accessibilityLabel={series ?? item.title}
       style={{
-        minHeight: Platform.isTV ? 280 : 320,
+        minHeight: Platform.isTV ? 220 : 320,
         borderRadius: metrics.panelRadius * 1.35,
         overflow: "hidden",
         backgroundColor: palette.surface,
@@ -267,6 +250,7 @@ export function ContinueWatching({
         Continue watching
       </Text>
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         horizontal
         data={items}
         keyExtractor={(item) => item.id}

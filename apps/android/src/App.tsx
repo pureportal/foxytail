@@ -46,6 +46,7 @@ import { Television } from "./Television";
 import { Collections } from "./Collections";
 import { Franchises } from "./Franchises";
 import { AskAi } from "./AskAi";
+import { YouTube } from "./youtube/YouTube";
 import { Movies } from "./Movies";
 import { Home } from "./Home";
 import { Books } from "./Books";
@@ -72,6 +73,9 @@ import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
 import { AccountPicker, storedAccounts, type StoredAccount } from "./AccountPicker";
+
+const startupAttempts = 4;
+const startupRetryMillis = 1500;
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
@@ -281,7 +285,16 @@ export function App() {
     void run(async () => {
       if (!last) return;
       const stored = storedAccounts(await Media.listCredentials(last.server_id, last.origin));
-      if (stored.length) await connect(last.origin, last.server_id);
+      if (!stored.length) return;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await connect(last.origin, last.server_id);
+          return;
+        } catch (error) {
+          if (!(error instanceof TypeError) || attempt === startupAttempts) throw error;
+          await new Promise<void>((resolve) => setTimeout(resolve, attempt * startupRetryMillis));
+        }
+      }
     }).finally(() => setResuming(false));
   }, [servers, serversLoaded, serverStoreFailed, run]);
   const video = useVideoPlayback(api, identity, playbackError);
@@ -1281,6 +1294,14 @@ export function App() {
                   openFranchise={openFranchise}
                 />
               )}
+              {tab === "youtube" && !identity.child && (
+                <YouTube
+                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                />
+              )}
               {tab === "ask" && (
                 <AskAi
                   key={`${identity.profile_id}:${identity.unlocked}`}
@@ -1290,6 +1311,7 @@ export function App() {
                   openTitle={openTitle}
                   playMovie={(id) => playMovie(id, { resume: true })}
                   playSeries={(id) => playSeries(id)}
+                  playMusic={startMusic}
                   openRequests={() => selectTab("requests")}
                 />
               )}
@@ -1398,8 +1420,8 @@ function useAppStyles() {
           flex: 1,
           backgroundColor: theme.colors.background,
           backgroundImage: `radial-gradient(circle at 8% 0%, ${theme.colors.accent}17, ${theme.colors.accent}00 55%)`,
-          paddingHorizontal: Platform.isTV ? 28 : themeMetrics(theme).padding,
-          paddingVertical: Platform.isTV ? 16 : themeMetrics(theme).padding,
+          paddingHorizontal: Platform.isTV ? 20 : themeMetrics(theme).padding,
+          paddingVertical: Platform.isTV ? 12 : themeMetrics(theme).padding,
         },
         heading: { color: theme.colors.accent, fontSize: 30, marginBottom: 20 },
         form: { gap: 16 },

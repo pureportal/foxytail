@@ -26,7 +26,7 @@ export function usePosterWidth(shape: "poster" | "square" = "poster") {
   const { width, fontScale } = useWindowDimensions();
   const { theme } = useTheme();
   const preferred =
-    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.74 : themeMetrics(theme).posterWidth) *
+    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.6 : themeMetrics(theme).posterWidth) *
     Math.max(1, fontScale);
   const shaped = shape === "square" ? preferred * 1.15 : preferred;
   return Platform.isTV ? shaped : Math.min(shaped, width * 0.42);
@@ -45,7 +45,7 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
       ? 2
       : 1;
   const preferredWidth =
-    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.74 : themeMetrics(theme).posterWidth) *
+    (Platform.isTV ? themeMetrics(theme).posterWidth * 0.6 : themeMetrics(theme).posterWidth) *
     Math.max(1, fontScale);
   const posterWidth = shape === "square" ? preferredWidth * 1.15 : preferredWidth;
   const columns = Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
@@ -104,11 +104,11 @@ export const MediaPoster = memo(function MediaPoster({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? (meta ? `${title}, ${meta}` : title)}
         accessibilityValue={accessibilityLabel ? { text: title } : undefined}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
+        accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+        disabled={!Platform.isTV && disabled}
         hasTVPreferredFocus={Platform.isTV && preferredFocus}
-        onPress={open ?? (actions ? () => setMenu(actions()) : undefined)}
-        onLongPress={actions ? () => setMenu(actions()) : undefined}
+        onPress={disabled ? undefined : (open ?? (actions ? () => setMenu(actions()) : undefined))}
+        onLongPress={!disabled && actions ? () => setMenu(actions()) : undefined}
         accessibilityActions={actions ? [{ name: "longpress", label: "More actions" }] : undefined}
         onAccessibilityAction={(event) => {
           if (actions && event.nativeEvent.actionName === "longpress") setMenu(actions());
@@ -130,7 +130,6 @@ export const MediaPoster = memo(function MediaPoster({
             backgroundColor: palette.surface,
             borderWidth: 1,
             borderColor: palette.hairline,
-            overflow: "hidden",
             justifyContent: "center",
             outlineColor: palette.accent,
             outlineStyle: "solid",
@@ -139,7 +138,11 @@ export const MediaPoster = memo(function MediaPoster({
           }}
         >
           {artwork ? (
-            <ArtworkImage api={api} artwork={artwork} style={artworkStyle} />
+            <ArtworkImage
+              api={api}
+              artwork={artwork}
+              style={[artworkStyle, { borderRadius: metrics.radius - 1 }]}
+            />
           ) : (
             <Text
               style={[textStyles.small, { color: palette.muted, textAlign: "center", padding: 12 }]}
@@ -156,6 +159,9 @@ export const MediaPoster = memo(function MediaPoster({
                 right: 0,
                 bottom: 0,
                 height: 3,
+                borderBottomLeftRadius: metrics.radius,
+                borderBottomRightRadius: metrics.radius,
+                overflow: "hidden",
                 backgroundColor: palette.scrim,
               }}
             >
@@ -234,7 +240,7 @@ export function Hero({
   const palette = usePalette();
   const { width } = useWindowDimensions();
   const metrics = themeMetrics(theme);
-  const posterWidth = Platform.isTV ? 150 : width < 600 ? 96 : 140;
+  const posterWidth = Platform.isTV ? 116 : width < 600 ? 96 : 140;
   return (
     <View
       style={{
@@ -244,7 +250,7 @@ export function Hero({
         backgroundColor: palette.surface,
         borderWidth: 1,
         borderColor: palette.hairline,
-        minHeight: backdrop ? (Platform.isTV ? 320 : 280) : undefined,
+        minHeight: backdrop ? (Platform.isTV ? 240 : 280) : undefined,
         justifyContent: "flex-end",
       }}
     >
@@ -277,8 +283,8 @@ export function Hero({
         style={{
           flexDirection: "row",
           alignItems: "flex-end",
-          gap: Platform.isTV ? 28 : 18,
-          padding: Platform.isTV ? 28 : metrics.padding,
+          gap: Platform.isTV ? 20 : 18,
+          padding: Platform.isTV ? 20 : metrics.padding,
         }}
       >
         {poster?.({

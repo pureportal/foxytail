@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import {
   PairingAdministration,
@@ -45,6 +45,7 @@ export function PairingAdministrationPanel({
   const selected = draft?.approvers.mode === "selected" ? draft.approvers.account_ids : [];
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       data={state.historyVisible ? state.history : []}
       keyExtractor={(entry) => entry.id}
       ListHeaderComponent={

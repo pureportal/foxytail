@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
@@ -17,8 +17,17 @@ import {
 import { MediaPoster, usePosterColumns } from "./MediaPoster";
 import { LibraryChips } from "./LibraryChips";
 import { MovieDetail } from "./MovieDetail";
-import { TitleBrowsing } from "./TitleBrowsing";
-import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
+import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
+import { PageHeading } from "./PageHeading";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  IconButton,
+  Input,
+  SearchField,
+  useStyles,
+} from "./controls";
 import { useBack, type ReturnTo } from "./useBack";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -50,6 +59,7 @@ export function Movies({
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [query, setQuery] = useState("");
+  const [resultFocus, setResultFocus] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [review, setReview] = useState<MovieReview | null>(null);
   const [movie, setMovie] = useState("");
@@ -117,6 +127,9 @@ export function Movies({
   const columns = reviewing ? 1 : grid.columns;
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       {...memory.listProps}
       refreshControl={pullRefresh}
       key={columns}
@@ -143,42 +156,56 @@ export function Movies({
             </>
           ) : (
             <>
-              <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
-                Movies
-              </Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <SearchField
-                  style={{ flex: 1, maxWidth: 420 }}
-                  accessibilityLabel="Search movies"
-                  placeholder="Search movies"
-                  value={query}
-                  maxLength={200}
-                  editable={!disabled}
-                  onChangeText={setQuery}
-                  returnKeyType="search"
-                  onSubmitEditing={() => void run(() => model.refresh(query))}
-                />
-                <IconButton
-                  icon="refresh"
-                  label="Refresh movies"
-                  disabled={disabled}
-                  action={() => void run(() => model.refresh(query))}
-                />
-              </View>
+              <PageHeading
+                title="Movies"
+                tabs={
+                  <CategoryTabs
+                    value={state.filters.category}
+                    categories={state.facets.categories}
+                    labels={categoryLabels}
+                    disabled={disabled}
+                    change={(category) => apply({ category })}
+                  />
+                }
+              />
               <TitleBrowsing
                 filters={state.filters}
-                categories={state.facets.categories}
-                categoryLabels={categoryLabels}
                 sortLabels={movieSortLabels}
                 fourK={state.facets.resolutions.includes(2160)}
                 disabled={disabled}
                 apply={apply}
-              />
-              <LibraryChips
-                api={api}
-                kinds={movieKinds}
-                value={state.filters.library}
-                onChange={(library) => apply({ library })}
+                search={
+                  <SearchField
+                    style={{ flex: 1, maxWidth: 480 }}
+                    accessibilityLabel="Search movies"
+                    placeholder="Titles or tags"
+                    value={query}
+                    maxLength={200}
+                    editable={!disabled}
+                    onChangeText={setQuery}
+                    returnKeyType="search"
+                    onSubmitEditing={() => {
+                      setResultFocus(true);
+                      void run(() => model.refresh(query));
+                    }}
+                  />
+                }
+                actions={
+                  <IconButton
+                    icon="refresh"
+                    label="Refresh movies"
+                    disabled={disabled}
+                    action={() => void run(() => model.refresh(query))}
+                  />
+                }
+                chips={
+                  <LibraryChips
+                    api={api}
+                    kinds={movieKinds}
+                    value={state.filters.library}
+                    onChange={(library) => apply({ library })}
+                  />
+                }
               />
             </>
           )}
@@ -249,7 +276,7 @@ export function Movies({
           )}
         </>
       }
-      renderItem={({ item: row }) =>
+      renderItem={({ item: row, index }) =>
         row.type === "movie" ? (
           <MediaPoster
             api={api}
@@ -257,9 +284,11 @@ export function Movies({
             title={row.movie.title}
             meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
             columns={columns}
-            disabled={disabled}
             open={() => openMovie(row.movie.id)}
             {...memory.focusProps(row.movie.id)}
+            {...(resultFocus && !state.loading && index === 0
+              ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
+              : {})}
             actions={() => [
               {
                 title: "Play",

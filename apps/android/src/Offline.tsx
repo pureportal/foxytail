@@ -229,6 +229,7 @@ export function Offline({
     void run(() => library.updateSettings({ ...settings, ...next }));
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       style={{ flex: 1 }}
       data={groups}
       keyExtractor={(group) => group.key}

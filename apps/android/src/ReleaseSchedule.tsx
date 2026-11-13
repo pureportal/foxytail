@@ -1,16 +1,14 @@
 import { Text } from "./ThemedText";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState, ScrollView } from "react-native";
-import type { Integration, Library } from "@foxytail/contracts";
+import type { Library } from "@foxytail/contracts";
 import { message, type AcquisitionSchedule } from "@foxytail/features";
 import { ApiError } from "@foxytail/sdk";
 import { Button, Check, Field, useStyles } from "./controls";
-import { Choice } from "./Choice";
 import { useBack } from "./useBack";
 
 export function ReleaseSchedule({
   model,
-  downloaders,
   libraries,
   run,
   close,
@@ -18,7 +16,6 @@ export function ReleaseSchedule({
 }: {
   model: AcquisitionSchedule;
   updated: () => Promise<void>;
-  downloaders: Integration[];
   libraries: Library[];
   run: (work: () => Promise<void>) => Promise<void>;
   close: () => void;
@@ -69,30 +66,10 @@ export function ReleaseSchedule({
             label="Download matching releases automatically"
             value={value.automatic}
             change={(automatic) => model.edit({ automatic })}
-            disabled={busy || !downloaders.length || !libraries.length}
+            disabled={busy || !libraries.length}
           />
-          {(!downloaders.length || !libraries.length) && (
-            <Text style={styles.text}>
-              Configure a downloader and a managed import library first.
-            </Text>
-          )}
-          {value.automatic && (
-            <>
-              <Choice
-                label="Automatic downloader"
-                value={value.downloader}
-                options={downloaders.map((item) => ({ id: item.id, label: item.name }))}
-                change={(downloader) => model.edit({ downloader })}
-                disabled={busy}
-              />
-              <Field
-                label="SABnzbd category"
-                value={value.category}
-                onChangeText={(category) => model.edit({ category })}
-                maxLength={128}
-                editable={!busy}
-              />
-            </>
+          {!libraries.length && (
+            <Text style={styles.text}>Add a managed import library first.</Text>
           )}
         </>
       )}

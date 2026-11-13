@@ -1,15 +1,12 @@
 import { Text } from "./ThemedText";
 import { useState, type ReactNode } from "react";
 import { ScrollView } from "react-native";
-import type { ReleaseSubmission } from "@foxytail/features";
-import type { Integration, Library, ReleaseCandidate } from "@foxytail/contracts";
-import { Button, Check, Field, useStyles } from "./controls";
-import { Choice } from "./Choice";
+import type { Library, ReleaseCandidate } from "@foxytail/contracts";
+import { Button, Check, useStyles } from "./controls";
 import { useBack } from "./useBack";
 
 export function ReleaseTarget({
   release,
-  downloaders,
   libraries,
   busy,
   progress,
@@ -17,17 +14,14 @@ export function ReleaseTarget({
   close,
 }: {
   release: ReleaseCandidate;
-  downloaders: Integration[];
   libraries: Library[];
   busy: boolean;
   progress: ReactNode;
-  submit: (target: Parameters<ReleaseSubmission["submit"]>[1]) => void;
+  submit: () => void;
   close: () => void;
 }) {
   const styles = useStyles();
   useBack(close);
-  const [downloader, setDownloader] = useState(downloaders[0]?.id ?? "");
-  const [category, setCategory] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   return (
     <ScrollView contentContainerStyle={styles.form}>
@@ -36,23 +30,6 @@ export function ReleaseTarget({
         {release.release.title}
       </Text>
       {progress}
-      <Choice
-        label="Download service"
-        value={downloader}
-        options={downloaders.map((service) => ({ id: service.id, label: service.name }))}
-        disabled={busy}
-        change={(id) => {
-          setDownloader(id);
-          setConfirmed(false);
-        }}
-      />
-      <Field
-        label="Category"
-        value={category}
-        onChangeText={setCategory}
-        editable={!busy}
-        maxLength={128}
-      />
       <Check
         label="Confirm release identity"
         value={confirmed}
@@ -61,8 +38,8 @@ export function ReleaseTarget({
       />
       <Button
         title="Download release"
-        disabled={busy || !confirmed || !downloader || !libraries.length}
-        action={() => submit({ downloader_id: downloader, category })}
+        disabled={busy || !confirmed || !libraries.length}
+        action={submit}
       />
     </ScrollView>
   );

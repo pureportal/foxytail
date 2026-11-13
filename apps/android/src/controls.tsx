@@ -1,9 +1,10 @@
 import { Text } from "./ThemedText";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTheme } from "./ThemeProvider";
 import { themeMetrics, type Theme } from "@foxytail/design";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -36,6 +37,10 @@ export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
     />
   );
 }
+
+const focusScrollMargin = 72;
+export const focusScrollEdge = Platform.isTV ? { start: 0, end: focusScrollMargin } : 0;
+export const listEndPadding = Platform.isTV ? focusScrollMargin : 32;
 
 export function SearchField({ style, ...props }: TextInputProps) {
   const palette = usePalette();
@@ -127,15 +132,19 @@ export function Button({
       hasTVPreferredFocus={claimFocus}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
-      accessibilityState={{ disabled: disabled || busy, selected, busy }}
-      disabled={disabled || busy}
+      accessibilityState={{
+        disabled: Platform.isTV ? undefined : disabled || busy,
+        selected,
+        busy,
+      }}
+      disabled={!Platform.isTV && (disabled || busy)}
       onFocus={() => {
         setFocused(true);
         setClaimed(true);
       }}
       onBlur={() => setFocused(false)}
       onPress={() => {
-        if (!busy) action();
+        if (!disabled && !busy) action();
       }}
       style={({ pressed }) => [
         styles.button,
@@ -185,11 +194,13 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+      disabled={!Platform.isTV && disabled}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      onPress={action}
+      onPress={() => {
+        if (!disabled) action();
+      }}
       style={({ pressed }) => [
         styles.iconButton,
         active && { backgroundColor: palette.accentSoft },
@@ -207,10 +218,74 @@ export function IconButton({
   );
 }
 
+export function Chip({
+  title,
+  action,
+  selected = false,
+  disabled = false,
+  icon,
+  label,
+}: {
+  title: string;
+  action: () => void;
+  selected?: boolean;
+  disabled?: boolean;
+  icon?: IconName;
+  label?: string;
+}) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const [focused, setFocused] = useState(false);
+  const foreground = selected ? palette.accent : focused ? palette.text : palette.muted;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label ?? title}
+      accessibilityState={{ selected, disabled: Platform.isTV ? undefined : disabled }}
+      disabled={!Platform.isTV && disabled}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={() => {
+        if (!disabled) action();
+      }}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && styles.selected,
+        focused && styles.focused,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      {icon && <Icon name={icon} size={15} color={foreground} />}
+      <Text style={[styles.chipText, { color: selected ? palette.text : foreground }]}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function ChipRow({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingVertical: 4,
+      }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 function createStyles(theme: Theme) {
   const palette = themePalette(theme);
   const metrics = themeMetrics(theme);
-  const controlHeight = Platform.isTV ? 40 : metrics.controlHeight;
+  const controlHeight = Platform.isTV ? 32 : metrics.controlHeight;
   const ring = {
     outlineColor: palette.accent,
     outlineStyle: "solid",
@@ -222,7 +297,7 @@ function createStyles(theme: Theme) {
     label: { color: palette.text, fontFamily, ...textStyles.label },
     muted: { color: palette.muted, fontFamily, ...textStyles.small },
     error: { color: palette.danger, fontFamily, ...textStyles.body },
-    heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 16 },
+    heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 12 },
     section: { color: palette.text, fontFamily, ...textStyles.section },
     input: {
       borderWidth: 1,
@@ -231,8 +306,8 @@ function createStyles(theme: Theme) {
       backgroundColor: palette.field,
       fontFamily,
       ...textStyles.body,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      paddingHorizontal: Platform.isTV ? 12 : 14,
+      paddingVertical: Platform.isTV ? 5 : 8,
       borderRadius: metrics.radius,
       minWidth: 0,
       minHeight: controlHeight,
@@ -245,8 +320,8 @@ function createStyles(theme: Theme) {
       justifyContent: "center",
       gap: 8,
       minHeight: controlHeight,
-      paddingHorizontal: 16,
-      paddingVertical: 8,
+      paddingHorizontal: Platform.isTV ? 12 : 16,
+      paddingVertical: Platform.isTV ? 5 : 8,
       borderRadius: metrics.radius,
       backgroundColor: palette.control,
       borderWidth: 1,
@@ -270,6 +345,17 @@ function createStyles(theme: Theme) {
       justifyContent: "center",
     },
     iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      minHeight: Platform.isTV ? 26 : 34,
+      paddingHorizontal: Platform.isTV ? 10 : 12,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: palette.hairlineStrong,
+    },
+    chipText: { fontFamily, ...textStyles.small, fontWeight: "600" },
     pressed: { transform: [{ scale: 0.97 }] },
     disabled: { opacity: 0.45 },
     row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },

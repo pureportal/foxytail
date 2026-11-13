@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import { isVideoKind, itemTitles, type TitleTarget } from "@foxytail/features";
 import { requests_detail, type Api } from "@foxytail/sdk";
 import type { Item, MediaRequest } from "@foxytail/contracts";
@@ -58,6 +58,7 @@ export function RequestMedia({
       }));
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       data={rows}
       keyExtractor={(row) => row.key}
       ListHeaderComponent={

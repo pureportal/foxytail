@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage, TelevisionSeries } from "@foxytail/contracts";
 import {
@@ -18,12 +18,21 @@ import {
 } from "@foxytail/features";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { TitleStateButtons } from "./TitleStateButtons";
-import { Button, IconButton, Input, SearchField, useStyles } from "./controls";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  IconButton,
+  Input,
+  SearchField,
+  useStyles,
+} from "./controls";
 import { EpisodeRow } from "./EpisodeRow";
 import { LibraryChips } from "./LibraryChips";
 import { HeroOverview, MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { TelevisionEditor } from "./TelevisionEditor";
-import { TitleBrowsing } from "./TitleBrowsing";
+import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
+import { PageHeading } from "./PageHeading";
 import {
   KeyCrew,
   TitleAbout,
@@ -69,6 +78,7 @@ export function Television({
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const playback = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   const [query, setQuery] = useState("");
+  const [resultFocus, setResultFocus] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
   const [series, setSeries] = useState("");
@@ -135,6 +145,9 @@ export function Television({
     const absoluteOrder = state.order === "absolute";
     return (
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        fadingEdgeLength={focusScrollEdge}
+        contentContainerStyle={{ paddingBottom: listEndPadding }}
         data={state.episodes}
         keyExtractor={(episode) => episode.occurrence_id}
         ListHeaderComponent={
@@ -311,6 +324,9 @@ export function Television({
   }
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       {...memory.listProps}
       refreshControl={pullRefresh}
       key={grid.columns}
@@ -334,78 +350,75 @@ export function Television({
           />
         ) : (
           <>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
-                Series
-              </Text>
-              {admin && (
-                <Button
-                  title="Unmatched files"
+            <PageHeading
+              title="Series"
+              tabs={
+                <CategoryTabs
+                  value={state.filters.category}
+                  categories={state.facets.categories}
+                  labels={categoryLabels}
                   disabled={state.loading}
-                  action={() => {
-                    setFilesOpen(true);
-                    void run(() => model.reviews());
-                  }}
+                  change={(category) => apply({ category })}
                 />
-              )}
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <SearchField
-                style={{ flex: 1, maxWidth: 420 }}
-                accessibilityLabel="Search series"
-                placeholder="Search series"
-                value={query}
-                onChangeText={setQuery}
-                maxLength={200}
-                returnKeyType="search"
-                onSubmitEditing={() => void run(() => model.refresh(query))}
-              />
-              <IconButton
-                icon="refresh"
-                label="Refresh series"
-                disabled={state.loading}
-                action={() => void run(() => model.refresh(query))}
-              />
-            </View>
+              }
+            />
             <TitleBrowsing
               filters={state.filters}
-              categories={state.facets.categories}
-              categoryLabels={categoryLabels}
               sortLabels={seriesSortLabels}
               fourK={state.facets.resolutions.includes(2160)}
               disabled={state.loading}
               apply={apply}
-            />
-            <LibraryChips
-              api={api}
-              kinds={seriesKinds}
-              value={state.filters.library}
-              onChange={(library) => apply({ library })}
+              search={
+                <SearchField
+                  style={{ flex: 1, maxWidth: 480 }}
+                  accessibilityLabel="Search series"
+                  placeholder="Titles or tags"
+                  value={query}
+                  onChangeText={setQuery}
+                  maxLength={200}
+                  returnKeyType="search"
+                  onSubmitEditing={() => {
+                    setResultFocus(true);
+                    void run(() => model.refresh(query));
+                  }}
+                />
+              }
+              actions={
+                <IconButton
+                  icon="refresh"
+                  label="Refresh series"
+                  disabled={state.loading}
+                  action={() => void run(() => model.refresh(query))}
+                />
+              }
+              chips={
+                <LibraryChips
+                  api={api}
+                  kinds={seriesKinds}
+                  value={state.filters.library}
+                  onChange={(library) => apply({ library })}
+                />
+              }
             />
           </>
         )
       }
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <MediaPoster
           api={api}
           artwork={item.artwork}
           title={item.title}
           columns={grid.columns}
           meta={`${item.available_count}/${item.episode_count} episodes`}
-          disabled={state.loading}
           open={() => {
             setReview(null);
             memory.remember(item.id);
             void run(() => model.select(item.id));
           }}
           {...memory.focusProps(item.id)}
+          {...(resultFocus && !state.loading && index === 0
+            ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
+            : {})}
           actions={() => [
             {
               title: "Play next",
@@ -567,6 +580,15 @@ export function Television({
               </View>
             )}
           </>
+        ) : admin ? (
+          <Button
+            title="Unmatched files"
+            disabled={state.loading}
+            action={() => {
+              setFilesOpen(true);
+              void run(() => model.reviews());
+            }}
+          />
         ) : undefined
       }
     />

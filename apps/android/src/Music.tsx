@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import { MusicLibrary as Library, MusicQueue, Playlists, allMusic } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { PageHeading, Tabs } from "./PageHeading";
 import { MusicLibrary } from "./MusicLibrary";
 import { MusicArtists } from "./MusicArtists";
 import { MusicPlaylists } from "./MusicPlaylists";
@@ -31,7 +31,6 @@ export function Music({
   initialRelease?: string | null;
   returnTo?: ReturnTo;
 }) {
-  const styles = useStyles();
   const [view, setView] = useState<MusicView>("albums");
   const library = useMemo(() => new Library(api), [api]);
   const playlists = useMemo(() => new Playlists(api), [api]);
@@ -54,24 +53,22 @@ export function Music({
   }, [playlists, queue, run]);
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.row}>
-        {(
-          [
-            ["albums", "Albums"],
-            ["artists", "Artists"],
-            ["queue", "Queue"],
-            ["playlists", "Playlists"],
-            ["tracks", "Tracks"],
-          ] as const
-        ).map(([value, title]) => (
-          <Button
-            key={value}
-            title={title}
-            selected={view === value}
-            action={() => setView(value)}
+      <PageHeading
+        title="Music"
+        tabs={
+          <Tabs
+            options={[
+              ["albums", "Albums"],
+              ["artists", "Artists"],
+              ["queue", "Queue"],
+              ["playlists", "Playlists"],
+              ["tracks", "Tracks"],
+            ]}
+            value={view}
+            change={setView}
           />
-        ))}
-      </View>
+        }
+      />
       {view === "albums" && (
         <MusicLibrary
           api={api}

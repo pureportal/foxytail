@@ -22,7 +22,8 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import { Button, IconButton, useStyles } from "./controls";
+import { focusScrollEdge, listEndPadding, Button, IconButton, useStyles } from "./controls";
+import { PageHeading } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { Icon } from "./Icon";
@@ -121,7 +122,7 @@ export function FranchiseCard({
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
-  const width = Platform.isTV ? 220 : 128;
+  const width = Platform.isTV ? 176 : 128;
   return (
     <Tile label={franchise.name} action={open}>
       <View
@@ -291,7 +292,10 @@ function FranchisePage({
   };
   let position = 0;
   return (
-    <ScrollView>
+    <ScrollView
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      fadingEdgeLength={focusScrollEdge}
+    >
       <View style={styles.row}>
         <Button icon="back" title={back.label} action={back.action} />
       </View>
@@ -450,14 +454,13 @@ export function Franchises({
     ) : null;
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       data={list ?? []}
       keyExtractor={(franchise) => franchise.id}
       refreshControl={pullRefresh}
-      ListHeaderComponent={
-        <Text accessibilityRole="header" style={[textStyles.title, { marginBottom: 8 }]}>
-          Franchises
-        </Text>
-      }
+      ListHeaderComponent={<PageHeading title="Franchises" />}
       ListEmptyComponent={
         list === null ? undefined : <Text style={styles.muted}>No franchises yet</Text>
       }

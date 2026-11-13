@@ -1,9 +1,9 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { ApiError, integrations_action, type Api } from "@foxytail/sdk";
+import { ApiError, downloads_action, type Api } from "@foxytail/sdk";
 import type { MediaRequest } from "@foxytail/contracts";
-import { Button, Field, useStyles } from "./controls";
+import { Button, useStyles } from "./controls";
 import { Choice } from "./Choice";
 
 export type NzbFile = { name: string; nzb: string };
@@ -17,7 +17,6 @@ export type NzbSelection = {
 
 export function NzbUpload({
   api,
-  service,
   requests,
   busy,
   changed,
@@ -25,7 +24,6 @@ export function NzbUpload({
   selection,
 }: {
   api: Api;
-  service: string;
   requests: MediaRequest[];
   busy: boolean;
   changed: () => Promise<void>;
@@ -34,7 +32,6 @@ export function NzbUpload({
 }) {
   const styles = useStyles();
   const [request, setRequest] = useState("");
-  const [category, setCategory] = useState("");
   const file = selection.file;
   const [working, setWorking] = useState(false);
   const generation = useRef(0);
@@ -62,16 +59,11 @@ export function NzbUpload({
     const scope = generation.current;
     setWorking(true);
     try {
-      const result = await integrations_action(
-        api,
-        { id: service },
-        {
-          action: "submit",
-          request_id: wanted.id,
-          nzb: file.nzb,
-          category,
-        },
-      );
+      const result = await downloads_action(api, {
+        action: "submit",
+        request_id: wanted.id,
+        nzb: file.nzb,
+      });
       if (
         typeof result !== "object" ||
         result === null ||
@@ -102,13 +94,6 @@ export function NzbUpload({
       />
       {file && <Text style={styles.text}>{file.name || "NZB selected"}</Text>}
       {selection.pendingUnlock && <Text style={styles.text}>Unlock to submit the NZB.</Text>}
-      <Field
-        label="Category"
-        value={category}
-        onChangeText={setCategory}
-        editable={!busy && !working}
-        maxLength={128}
-      />
       <Button
         title="Submit NZB"
         disabled={busy || working || !file || !wanted}

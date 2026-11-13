@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, TextInput, View } from "react-native";
+import { Alert, FlatList, TextInput, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { CollectionChoice } from "@foxytail/contracts";
 import {
@@ -8,7 +8,16 @@ import {
   collectionChoiceLabel,
   collectionTargetKey,
 } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  Chip,
+  ChipRow,
+  IconButton,
+  useStyles,
+} from "./controls";
+import { PageHeading, Tabs } from "./PageHeading";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 export function Collections({
@@ -61,47 +70,53 @@ export function Collections({
       : [];
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       refreshControl={pullRefresh}
       data={[...saved, ...choices]}
       keyExtractor={(entry) => `${entry.saved ? "saved" : "choice"}:${entry.id}`}
       ListHeaderComponent={
         <>
-          <Text style={styles.heading}>{mode === "collections" ? "Collections" : "Watchlist"}</Text>
-          <View style={styles.row}>
-            <Button
-              title="Collections"
-              selected={mode === "collections"}
-              action={() => setMode("collections")}
-            />
-            <Button
-              title="Watchlist"
-              selected={mode === "watchlist"}
-              action={() => setMode("watchlist")}
-            />
-          </View>
-          <Text>Library</Text>
-          <View style={styles.row}>
-            <Button
-              title="All libraries"
-              disabled={disabled}
-              selected={!state.library}
-              action={() => void run(() => model.filter(""))}
-            />
-            {state.libraries.map((library) => (
-              <Button
-                key={library.id}
-                title={library.name}
-                disabled={disabled}
-                selected={state.library === library.id}
-                action={() => void run(() => model.filter(library.id))}
+          <PageHeading
+            title={mode === "collections" ? "Collections" : "Watchlist"}
+            tabs={
+              <Tabs
+                options={[
+                  ["collections", "Collections"],
+                  ["watchlist", "Watchlist"],
+                ]}
+                value={mode}
+                change={setMode}
               />
-            ))}
-          </View>
-          <Button
-            title="Refresh saved items"
-            disabled={disabled}
-            action={() => void run(() => model.refresh())}
-          />
+            }
+          >
+            <IconButton
+              icon="refresh"
+              label="Refresh saved items"
+              disabled={disabled}
+              action={() => void run(() => model.refresh())}
+            />
+          </PageHeading>
+          {state.libraries.length > 1 && (
+            <ChipRow>
+              <Chip
+                title="All libraries"
+                disabled={disabled}
+                selected={!state.library}
+                action={() => void run(() => model.filter(""))}
+              />
+              {state.libraries.map((library) => (
+                <Chip
+                  key={library.id}
+                  title={library.name}
+                  disabled={disabled}
+                  selected={state.library === library.id}
+                  action={() => void run(() => model.filter(library.id))}
+                />
+              ))}
+            </ChipRow>
+          )}
           {mode === "collections" && (
             <>
               <TextInput

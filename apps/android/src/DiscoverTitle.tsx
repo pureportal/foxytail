@@ -136,16 +136,14 @@ export function DiscoverTitle({
     setProblem("");
     void (async () => {
       try {
-        const downloader = identity.admin ? acquisition?.downloader : null;
+        const automatic = identity.admin && acquisition?.automatic;
         await requestDiscoverTitle(api, {
           item,
           kind,
           integration,
           scopes: discoverScopes(picked, ""),
           languages: chosenLanguages,
-          automatic: downloader
-            ? { downloader: downloader.id, decisionProfile: profile, language: "" }
-            : null,
+          automatic: automatic ? { decisionProfile: profile, language: "" } : null,
         });
         setSent(true);
         requested();
@@ -293,7 +291,7 @@ export function DiscoverTitle({
                     title={
                       item.in_library
                         ? "Request another version"
-                        : acquisition?.downloader
+                        : acquisition?.automatic
                           ? "Request and download"
                           : "Request"
                     }

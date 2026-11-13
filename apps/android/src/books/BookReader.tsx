@@ -149,6 +149,7 @@ function Pager({
   const pages = useMemo(() => Array.from({ length: count }, (_, value) => value), [count]);
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       ref={list}
       data={pages}
       horizontal
@@ -263,6 +264,7 @@ function TextReader({
   onLocationRef.current = onLocation;
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       ref={list}
       data={blocks}
       keyExtractor={(_, index) => String(index)}

@@ -23,7 +23,16 @@ import {
 } from "@foxytail/features";
 import { artworkFill } from "./ArtworkImage";
 import { Choice } from "./Choice";
-import { Button, SearchField, useStyles } from "./controls";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  Chip,
+  ChipRow,
+  SearchField,
+  useStyles,
+} from "./controls";
+import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverCard, DiscoverCardPlaceholder, useRailCardWidth } from "./DiscoverCard";
 import { DiscoverImage } from "./DiscoverImage";
 import { DiscoverTitle } from "./DiscoverTitle";
@@ -167,7 +176,7 @@ function DiscoverRow({
       {featured && !items && (
         <View
           style={{
-            height: Platform.isTV ? 320 : 280,
+            height: Platform.isTV ? 240 : 280,
             marginVertical: metrics.gap / 2,
             borderRadius: metrics.panelRadius,
             borderWidth: 1,
@@ -184,6 +193,7 @@ function DiscoverRow({
       </View>
       {items ? (
         <FlatList
+          removeClippedSubviews={!Platform.isTV}
           horizontal
           data={items}
           keyExtractor={(item) => `${item.entity}:${item.id}`}
@@ -283,6 +293,9 @@ function DiscoverGrid({
   };
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
@@ -402,38 +415,22 @@ export function Discover({
   const searchCopy = discoverSearchCopy(kind, current.category);
   const header = (
     <View>
-      <Text accessibilityRole="header" style={[styles.heading, { marginTop: 4 }]}>
-        Discover
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: "row" }}>
-          {kinds.map(([value, label]) => (
-            <Button
-              key={value}
-              title={label}
-              selected={kind === value}
-              action={() => choose(value)}
+      <PageHeading title="Discover" tabs={<Tabs options={kinds} value={kind} change={choose} />} />
+      {kind === "books" && (
+        <ChipRow>
+          {discoverBookCategories.map((category) => (
+            <Chip
+              key={category}
+              title={bookCategoryLabels[category]}
+              selected={current.category === category}
+              action={() => chooseCategory(category)}
             />
           ))}
-        </View>
-      </ScrollView>
-      {kind === "books" && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={{ flexDirection: "row", marginTop: 4 }}>
-            {discoverBookCategories.map((category) => (
-              <Button
-                key={category}
-                title={bookCategoryLabels[category]}
-                selected={current.category === category}
-                action={() => chooseCategory(category)}
-              />
-            ))}
-          </View>
-        </ScrollView>
+        </ChipRow>
       )}
-      <View style={[styles.row, { gap: 4, marginVertical: 8 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
         <SearchField
-          style={{ flexGrow: 1, flexBasis: 260, maxWidth: 420 }}
+          style={{ flex: 1, maxWidth: 480 }}
           accessibilityLabel={searchCopy.label}
           placeholder={searchCopy.placeholder}
           value={query}
@@ -442,8 +439,20 @@ export function Discover({
           returnKeyType="search"
           onSubmitEditing={() => setSearch((value) => ({ ...value, query }))}
         />
+        {supported.sort && (
+          <Choice
+            icon="sort"
+            label="Sort"
+            options={sortOptions}
+            value={current.sort}
+            change={(sort) => setSearch((value) => ({ ...value, sort }))}
+          />
+        )}
+      </View>
+      <ChipRow>
         {supported.genre && (
           <Choice
+            chip
             label="Genre"
             options={[
               { id: "", label: "Any genre" },
@@ -455,6 +464,7 @@ export function Discover({
         )}
         {supported.year && (
           <Choice
+            chip
             label="Year"
             options={yearOptions}
             value={current.year}
@@ -463,26 +473,19 @@ export function Discover({
         )}
         {supported.language && (
           <Choice
+            chip
             label="Language"
             options={languageOptions}
             value={current.language}
             change={(language) => setSearch((value) => ({ ...value, language }))}
           />
         )}
-        {supported.sort && (
-          <Choice
-            label="Sort"
-            options={sortOptions}
-            value={current.sort}
-            change={(sort) => setSearch((value) => ({ ...value, sort }))}
-          />
-        )}
-        <Button
+        <Chip
           title="Hide owned"
           selected={hideOwned}
           action={() => setHideOwned((value) => !value)}
         />
-      </View>
+      </ChipRow>
       {!browsing && !provider && (
         <View style={[styles.row, { marginBottom: 4 }]}>
           <Button icon="back" title="Discover" action={reset} />
@@ -511,6 +514,9 @@ export function Discover({
         <ScrollView>{header}</ScrollView>
       ) : browsing ? (
         <FlatList
+          removeClippedSubviews={!Platform.isTV}
+          fadingEdgeLength={focusScrollEdge}
+          contentContainerStyle={{ paddingBottom: listEndPadding }}
           data={lists}
           keyExtractor={([value]) => `${kind}:${current.category}:${value}`}
           ListHeaderComponent={header}

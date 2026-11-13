@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, TextInput, View } from "react-native";
+import { Alert, FlatList, TextInput, View, Platform } from "react-native";
 import {
   TelevisionLibrary,
   episodeChoiceLabel,
@@ -75,6 +75,7 @@ export function TelevisionEditor({
     : [];
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       data={entries}
       keyExtractor={(_, index) => index.toString()}
       ListHeaderComponent={

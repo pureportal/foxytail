@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { MusicQueue, Playlists } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import Media from "./specs/NativeMedia";
@@ -21,6 +21,7 @@ export function MusicTracks({
   const queueState = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       accessibilityLabel="Tracks"
       data={state.tracks}
       keyExtractor={(track) => track.id}

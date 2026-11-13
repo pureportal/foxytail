@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Image, Linking, Modal, Pressable, View } from "react-native";
+import { FlatList, Image, Linking, Modal, Pressable, View, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
@@ -69,6 +69,7 @@ export function Credits({
       <Modal visible={open} onRequestClose={close} animationType="none">
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, padding: 16 }}>
           <FlatList
+            removeClippedSubviews={!Platform.isTV}
             data={credits}
             keyExtractor={(credit) => credit.provider}
             initialNumToRender={4}

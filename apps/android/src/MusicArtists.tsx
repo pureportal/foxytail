@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { MusicArtist } from "@foxytail/contracts";
 import type { MusicLibrary } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
@@ -27,6 +27,7 @@ export function MusicArtists({
   return (
     <>
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         accessibilityLabel="Artists"
         data={state.artists}
         keyExtractor={(artist) => artist.id}

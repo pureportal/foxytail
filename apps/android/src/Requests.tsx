@@ -21,7 +21,8 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
+import { PageHeading } from "./PageHeading";
 import { ProviderRequestForm } from "./ProviderRequestForm";
 import { ReleaseReview } from "./ReleaseReview";
 import { RequestMedia } from "./RequestMedia";
@@ -161,9 +162,9 @@ export function Requests({
         run={run}
         updated={refresh}
         close={() => setReview(null)}
-        queue={async (release, target) => {
+        queue={async (release) => {
           const scope = generation.current;
-          const acquired = await model.submit(release, target);
+          const acquired = await model.submit(release);
           if (scope !== generation.current) return;
           if (acquired) setReview(null);
           await refresh();
@@ -185,7 +186,16 @@ export function Requests({
       keyExtractor={(request) => request.id}
       ListHeaderComponent={
         <View style={styles.form}>
-          <Text style={styles.heading}>Requests</Text>
+          <PageHeading title="Requests">
+            <IconButton
+              icon="refresh"
+              label="Refresh requests"
+              action={() => {
+                manualDraft.dismissError();
+                void run(refresh);
+              }}
+            />
+          </PageHeading>
           {requestQuotaMessage(quota) && (
             <Text accessibilityLiveRegion="polite" style={styles.text}>
               {requestQuotaMessage(quota)}
@@ -193,13 +203,6 @@ export function Requests({
           )}
           <ProviderRequestForm api={api} run={run} created={refresh} />
           <ManualRequestForm model={manualDraft} run={run} created={refresh} />
-          <Button
-            title="Refresh requests"
-            action={() => {
-              manualDraft.dismissError();
-              void run(refresh);
-            }}
-          />
         </View>
       }
       renderItem={({ item }) => (

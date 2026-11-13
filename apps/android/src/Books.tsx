@@ -19,7 +19,16 @@ import {
   type BookFilters,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
-import { Button, Input, useStyles } from "./controls";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  Chip,
+  ChipRow,
+  SearchField,
+  useStyles,
+} from "./controls";
+import { PageHeading, Tabs } from "./PageHeading";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
@@ -134,6 +143,9 @@ export function Books({
     ].filter(Boolean);
     return (
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        fadingEdgeLength={focusScrollEdge}
+        contentContainerStyle={{ paddingBottom: listEndPadding }}
         key={grid.columns}
         numColumns={grid.columns}
         onLayout={grid.onLayout}
@@ -255,7 +267,6 @@ export function Books({
                       title={other.title}
                       meta={meta(other)}
                       width={shelfWidth}
-                      disabled={disabled}
                       open={() => void run(() => model.select(other.id))}
                     />
                   ))}
@@ -272,7 +283,7 @@ export function Books({
             title={item.title}
             meta={meta(item)}
             columns={grid.columns}
-            disabled={disabled || item.id === book.id}
+            disabled={item.id === book.id}
             open={() => void run(() => model.select(item.id))}
           />
         )}
@@ -282,6 +293,9 @@ export function Books({
   const categories = state.facets.categories;
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       refreshControl={pullRefresh}
       key={grid.columns}
       numColumns={grid.columns}
@@ -295,32 +309,36 @@ export function Books({
       }}
       ListHeaderComponent={
         <>
-          <Text style={styles.heading}>Books</Text>
-          {categories.length > 1 && (
-            <ScrollView horizontal contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              <Button
-                title="All"
-                selected={!category}
-                action={() => {
-                  setBrowsing({});
-                  setCategory("");
-                }}
-              />
-              {categories.map((entry) => (
-                <Button
-                  key={entry.category}
-                  title={bookCategoryLabels[entry.category]}
-                  selected={category === entry.category}
-                  action={() => {
+          <PageHeading
+            title="Books"
+            tabs={
+              categories.length > 1 && (
+                <Tabs
+                  options={[
+                    ["", "All"],
+                    ...categories.map(
+                      (entry) => [entry.category, bookCategoryLabels[entry.category]] as const,
+                    ),
+                  ]}
+                  value={category}
+                  change={(value) => {
                     setBrowsing({});
-                    setCategory(entry.category);
+                    setCategory(value);
                   }}
                 />
-              ))}
-            </ScrollView>
-          )}
+              )
+            }
+          />
+          <SearchField
+            style={{ maxWidth: 480 }}
+            accessibilityLabel="Search books"
+            placeholder="Titles, authors or series"
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+          />
           {Object.keys(browsing).length > 0 && (
-            <View style={styles.row}>
+            <ChipRow>
               {[
                 browsing.author,
                 browsing.series,
@@ -331,7 +349,7 @@ export function Books({
               ]
                 .filter((value): value is string => Boolean(value))
                 .map((value) => (
-                  <Button
+                  <Chip
                     key={value}
                     title={value}
                     label={`Remove ${value}`}
@@ -341,30 +359,25 @@ export function Books({
                     action={() => setBrowsing({})}
                   />
                 ))}
-            </View>
+            </ChipRow>
           )}
-          <Input
-            accessibilityLabel="Search books"
-            placeholder="Titles, authors or series"
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
-          />
           {!search && state.reading.length > 0 && (
             <>
-              <Text style={[styles.heading, { fontSize: Platform.isTV ? 24 : 20 }]}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.section, { marginTop: 12, marginBottom: 8 }]}
+              >
                 Continue reading
               </Text>
               <ScrollView horizontal>
                 {state.reading.map((book) => (
-                  <View key={book.id} style={{ width: Platform.isTV ? 200 : 140 }}>
+                  <View key={book.id} style={{ width: Platform.isTV ? 156 : 140 }}>
                     <MediaPoster
                       api={api}
                       artwork={book.artwork}
                       title={book.title}
                       meta={meta(book)}
                       columns={1}
-                      disabled={disabled}
                       open={() => void run(() => model.select(book.id))}
                     />
                   </View>
@@ -386,7 +399,6 @@ export function Books({
           title={item.title}
           meta={meta(item)}
           columns={grid.columns}
-          disabled={disabled}
           open={() => void run(() => model.select(item.id))}
         />
       )}

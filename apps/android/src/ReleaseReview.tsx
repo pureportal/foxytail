@@ -1,7 +1,6 @@
-import { isDownloader } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import {
   ReleaseSearch,
   ReleaseCatalog,
@@ -37,7 +36,7 @@ export function ReleaseReview({
   api: Api;
   request: MediaRequest;
   submission: ReleaseSubmission;
-  queue: (release: string, target: Parameters<ReleaseSubmission["submit"]>[1]) => Promise<void>;
+  queue: (release: string) => Promise<void>;
   cancel: () => Promise<void>;
   close: () => void;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -72,9 +71,6 @@ export function ReleaseReview({
     scheduleState.saving;
   const indexers = services.filter((service) => service.kind === "newznab");
   const selectedIndexer = indexers.some((service) => service.id === indexer) ? indexer : "";
-  const downloaders = services.filter(
-    (service) => isDownloader(service.kind) && service.can_import,
-  );
   useEffect(() => {
     const current = ++generation.current;
     setLoading(true);
@@ -136,7 +132,6 @@ export function ReleaseReview({
     return (
       <ReleaseSchedule
         model={schedule}
-        downloaders={downloaders}
         libraries={libraries}
         updated={updated}
         run={run}
@@ -148,14 +143,13 @@ export function ReleaseReview({
       <ReleaseTarget
         key={selected.id}
         release={selected}
-        downloaders={downloaders}
         libraries={libraries}
         busy={busy}
         progress={progress}
         close={() => setSelected(null)}
-        submit={(target) =>
+        submit={() =>
           void run(async () => {
-            await queue(selected.id, target);
+            await queue(selected.id);
             if (scope === generation.current) setSelected(null);
           })
         }
@@ -163,6 +157,7 @@ export function ReleaseReview({
     );
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       data={releases.items}
       keyExtractor={(candidate) => candidate.id}
       ListHeaderComponent={

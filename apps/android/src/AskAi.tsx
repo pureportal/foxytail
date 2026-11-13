@@ -1,23 +1,20 @@
-import { useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, Linking, ScrollView, View } from "react-native";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
-  askRecommendations,
-  recommendationKinds,
-  recommendationPoster,
-  recommendationStarters,
+  RecommendationConversation,
+  recommendationCategories,
+  recommendationCategory,
   recommendationTarget,
-  recommendationWatched,
+  type RecommendationCategory,
   type RecommendationKind,
-  type RecommendationTurn,
   type RecommendedTitle,
   type TitleTarget,
 } from "@foxytail/features";
-import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import { Button, Input, useStyles } from "./controls";
-import { DiscoverImage } from "./DiscoverImage";
+import { AskPick, AskPlaylist } from "./AskPick";
+import { Button, Chip, ChipRow, Input, useStyles } from "./controls";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
@@ -27,88 +24,60 @@ import { textStyles } from "./typography";
 
 const locale = Intl.DateTimeFormat().resolvedOptions().locale || "en";
 
-function Pick({
-  api,
-  pick,
-  requestable,
-  requested,
-  open,
-  play,
-  request,
+function Starter({
+  category,
+  text,
+  disabled,
+  action,
 }: {
-  api: Api;
-  pick: RecommendedTitle;
-  requestable: boolean;
-  requested: boolean;
-  open: (target: TitleTarget) => void;
-  play: () => void;
-  request: () => void;
+  category: RecommendationCategory;
+  text: string;
+  disabled: boolean;
+  action: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const { theme } = useTheme();
-  const target = recommendationTarget(pick);
-  const artwork = recommendationPoster(pick);
-  const available = Boolean(
-    (pick.movie && pick.movie.available_count > 0) ||
-    (pick.series && pick.series.available_count > 0),
-  );
+  const [focused, setFocused] = useState(false);
+  const radius = themeMetrics(theme).radius;
   return (
-    <View style={[styles.item, { flexDirection: "row", gap: 12 }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={text}
+      disabled={disabled}
+      onPress={action}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.item,
+        {
+          flexBasis: "47%",
+          flexGrow: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          marginVertical: 0,
+          backgroundColor: palette.panel,
+        },
+        focused && styles.focused,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
       <View
         style={{
-          width: 72,
-          height: 108,
-          borderRadius: themeMetrics(theme).radius,
-          overflow: "hidden",
+          width: 40,
+          height: 40,
+          borderRadius: radius,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: palette.raised,
+          backgroundColor: palette.accentTint,
         }}
       >
-        <Icon name={pick.kind === "movie" ? "movies" : "series"} size={20} color={palette.muted} />
-        {artwork ? (
-          <ArtworkImage api={api} artwork={artwork} style={artworkFill} />
-        ) : (
-          <DiscoverImage api={api} file={pick.discover?.poster} size="w342" style={artworkFill} />
-        )}
+        <Icon name={category.icon} size={20} color={palette.accent} />
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-        <Text style={textStyles.label}>
-          {pick.title}
-          {pick.year ? <Text style={{ color: palette.muted }}> {pick.year}</Text> : null}
-        </Text>
-        <Text style={[textStyles.small, { color: palette.muted }]}>{pick.reason}</Text>
-        <View style={styles.row}>
-          {target ? (
-            <>
-              <Button
-                primary
-                icon="play"
-                title="Play"
-                label={`Play ${pick.title}`}
-                disabled={!available}
-                action={play}
-              />
-              <Button
-                title="Details"
-                label={`Details for ${pick.title}`}
-                action={() => open(target)}
-              />
-              {recommendationWatched(pick) && (
-                <Icon name="check" size={20} color={palette.accent} />
-              )}
-            </>
-          ) : requested || pick.discover?.request ? (
-            <Text style={styles.muted}>Requested</Text>
-          ) : requestable && pick.discover ? (
-            <Button icon="plus" title="Request" label={`Request ${pick.title}`} action={request} />
-          ) : (
-            <Text style={styles.muted}>Not in library</Text>
-          )}
-        </View>
-      </View>
-    </View>
+      <Text style={[textStyles.label, { flex: 1 }]}>{text}</Text>
+    </Pressable>
   );
 }
 
@@ -119,6 +88,7 @@ export function AskAi({
   openTitle,
   playMovie,
   playSeries,
+  playMusic,
   openRequests,
 }: {
   api: Api;
@@ -127,41 +97,27 @@ export function AskAi({
   openTitle: (target: TitleTarget) => void;
   playMovie: (id: string) => Promise<void>;
   playSeries: (id: string) => Promise<void>;
+  playMusic: (items: string[], position: number) => Promise<void>;
   openRequests: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const [question, setQuestion] = useState("");
-  const [kind, setKind] = useState<RecommendationKind>("any");
-  const [turns, setTurns] = useState<RecommendationTurn[]>([]);
-  const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
+  const conversation = useMemo(() => new RecommendationConversation(api, locale), [api]);
+  const { kind, turns, busy } = useSyncExternalStore(
+    conversation.subscribe,
+    conversation.getSnapshot,
+  );
   const [requesting, setRequesting] = useState<{
     pick: RecommendedTitle;
     integration: string;
   } | null>(null);
-  const generation = useRef(0);
-  const busy = turns.some((turn) => turn.state === "loading");
-  const ask = (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed || busy) return;
+  const category = recommendationCategory(kind);
+  const ask = (text: string, kind?: RecommendationKind) => {
+    if (!text.trim() || busy) return;
     Keyboard.dismiss();
     setQuestion("");
-    const current = generation.current;
-    const earlier = turns;
-    setTurns([...earlier, { question: trimmed, kind, state: "loading" }]);
-    void askRecommendations(
-      api,
-      trimmed,
-      kind,
-      locale,
-      earlier,
-      () => current === generation.current,
-    ).then((result) => {
-      if (result)
-        setTurns((existing) =>
-          existing.map((turn, index) => (index === earlier.length ? result : turn)),
-        );
-    });
+    conversation.ask(text, kind);
   };
   const play = (pick: RecommendedTitle) =>
     void run(() =>
@@ -169,31 +125,24 @@ export function AskAi({
         ? playMovie(pick.movie.id)
         : pick.series
           ? playSeries(pick.series.id)
-          : Promise.resolve(),
+          : playMusic([pick.track!.id], 0),
     );
+  const playTracks = (items: string[], position: number) =>
+    void run(() => playMusic(items, position));
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
       <View style={[styles.row, { justifyContent: "space-between" }]}>
         <Text accessibilityRole="header" style={textStyles.title}>
           Ask AI
         </Text>
         {turns.length > 0 && (
-          <Button
-            icon="refresh"
-            title="New conversation"
-            action={() => {
-              generation.current++;
-              setTurns([]);
-            }}
-          />
+          <Button icon="refresh" title="New conversation" action={() => conversation.reset()} />
         )}
       </View>
       <View style={[styles.row, { gap: 8, flexWrap: "nowrap" }]}>
         <Input
-          accessibilityLabel="What would you like to watch?"
-          placeholder={
-            turns.length ? "Refine, for example: shorter, funnier" : "What would you like to watch?"
-          }
+          accessibilityLabel={category.prompt}
+          placeholder={turns.length ? "Ask a follow-up" : category.prompt}
           value={question}
           maxLength={500}
           returnKeyType="send"
@@ -209,62 +158,129 @@ export function AskAi({
           action={() => ask(question)}
         />
       </View>
-      <View style={styles.row}>
-        {recommendationKinds.map(([value, label]) => (
-          <Button
-            key={value}
-            title={label}
-            selected={kind === value}
-            action={() => setKind(value)}
+      <ChipRow>
+        {recommendationCategories.map((option) => (
+          <Chip
+            key={option.kind}
+            icon={option.icon}
+            title={option.label}
+            selected={kind === option.kind}
+            action={() => conversation.choose(option.kind)}
           />
         ))}
-      </View>
+      </ChipRow>
       {turns.length === 0 && (
-        <View style={styles.row}>
-          {recommendationStarters.map((starter) => (
-            <Button key={starter} title={starter} disabled={busy} action={() => ask(starter)} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {category.starters.map((starter) => (
+            <Starter
+              key={`${kind}:${starter}`}
+              category={category}
+              text={starter}
+              disabled={busy}
+              action={() => ask(starter)}
+            />
           ))}
         </View>
       )}
-      {[...turns].reverse().map((turn, index) => (
-        <View key={turns.length - index} style={{ gap: 10 }}>
-          <Text style={[textStyles.label, { color: palette.accent }]}>{turn.question}</Text>
-          {turn.state === "loading" && (
-            <ActivityIndicator accessibilityLabel="Thinking" size="large" color={palette.accent} />
-          )}
-          {turn.state === "failed" && <Text style={styles.error}>{turn.error}</Text>}
-          {turn.answer && (
-            <>
-              {turn.answer.intro !== "" && <Text style={styles.muted}>{turn.answer.intro}</Text>}
-              {turn.answer.picks.map((pick) => (
-                <Pick
-                  key={`${pick.kind}:${pick.title}`}
-                  api={api}
-                  pick={pick}
-                  requestable={!identity.child && Boolean(turn.answer!.integration_id)}
-                  requested={Boolean(
-                    pick.discover && requested.has(`${pick.discover.entity}:${pick.discover.id}`),
-                  )}
-                  open={openTitle}
-                  play={() => play(pick)}
-                  request={() => setRequesting({ pick, integration: turn.answer!.integration_id! })}
-                />
-              ))}
-              {turn.answer.sources.length > 0 && (
-                <View style={styles.row}>
-                  {turn.answer.sources.map((source) => (
-                    <Button
-                      key={source.url}
-                      title={source.title}
-                      action={() => void run(() => Linking.openURL(source.url))}
-                    />
-                  ))}
-                </View>
-              )}
-            </>
-          )}
-        </View>
-      ))}
+      {[...turns].reverse().map((turn, index) => {
+        const answer = turn.answer;
+        const turnCategory = recommendationCategory(turn.kind);
+        return (
+          <View key={turns.length - index} style={{ gap: 10, opacity: index === 0 ? 1 : 0.85 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "flex-start",
+                gap: 8,
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 18,
+                borderBottomLeftRadius: 4,
+                borderWidth: 1,
+                borderColor: palette.accentBorder,
+                backgroundColor: palette.accentTint,
+              }}
+            >
+              <Icon name={turnCategory.icon} size={16} color={palette.accent} />
+              <Text style={textStyles.label}>{turn.question}</Text>
+            </View>
+            {turn.state === "loading" && (
+              <ActivityIndicator
+                accessibilityLabel="Thinking"
+                size="large"
+                color={palette.accent}
+              />
+            )}
+            {turn.state === "failed" && <Text style={styles.error}>{turn.error}</Text>}
+            {answer && (
+              <>
+                {answer.intro !== "" && <Text style={textStyles.body}>{answer.intro}</Text>}
+                {turn.kind === "playlist" ? (
+                  <AskPlaylist
+                    api={api}
+                    name={turn.question}
+                    answer={answer}
+                    run={run}
+                    play={playTracks}
+                  />
+                ) : (
+                  answer.picks.map((pick) => {
+                    const action = conversation.action(
+                      pick,
+                      !identity.child && Boolean(answer.integration_id),
+                    );
+                    const target = recommendationTarget(pick);
+                    const request = () =>
+                      setRequesting({ pick, integration: answer.integration_id! });
+                    return (
+                      <AskPick
+                        key={`${pick.kind}:${pick.title}:${pick.creator ?? ""}`}
+                        api={api}
+                        pick={pick}
+                        action={action}
+                        onAction={() =>
+                          action === "play"
+                            ? play(pick)
+                            : action === "open"
+                              ? openTitle(target!)
+                              : request()
+                        }
+                        onOpen={
+                          target ? () => openTitle(target) : action === "request" ? request : null
+                        }
+                      />
+                    );
+                  })
+                )}
+                {answer.sources.length > 0 && (
+                  <View style={[styles.row, { gap: 8 }]}>
+                    {answer.sources.map((source) => (
+                      <Button
+                        key={source.url}
+                        title={source.title}
+                        action={() => void run(() => Linking.openURL(source.url))}
+                      />
+                    ))}
+                  </View>
+                )}
+                {index === 0 && (
+                  <View style={[styles.row, { gap: 8 }]}>
+                    {turnCategory.refinements.map((refinement) => (
+                      <Button
+                        key={refinement}
+                        title={refinement}
+                        disabled={busy}
+                        action={() => ask(refinement, turn.kind)}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        );
+      })}
       {requesting?.pick.discover && (
         <DiscoverTitle
           api={api}
@@ -274,15 +290,7 @@ export function AskAi({
           kind={requesting.pick.kind === "movie" ? "movie" : "series"}
           run={run}
           close={() => setRequesting(null)}
-          requested={() =>
-            setRequested(
-              (current) =>
-                new Set([
-                  ...current,
-                  `${requesting.pick.discover!.entity}:${requesting.pick.discover!.id}`,
-                ]),
-            )
-          }
+          requested={() => conversation.markRequested(requesting.pick)}
           openRequests={openRequests}
         />
       )}

@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import type { Playlists } from "@foxytail/features";
 import { Button, Field, useStyles } from "./controls";
 import { MusicPlaylistForm } from "./MusicPlaylistForm";
@@ -27,6 +27,7 @@ export function MusicPlaylists({
   if (state.selectedId)
     return (
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         key={state.selectedId}
         keyboardShouldPersistTaps="handled"
         accessibilityLabel="Playlist tracks"
@@ -137,6 +138,7 @@ export function MusicPlaylists({
     );
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       key="playlists"
       keyboardShouldPersistTaps="handled"
       accessibilityLabel="Playlists"

@@ -1,14 +1,14 @@
 import { Text } from "./ThemedText";
 import { View } from "react-native";
-import { downloadStatus } from "@foxytail/features";
+import { downloadDetails, downloadStatus } from "@foxytail/features";
 import type { Download, Library } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
+import { ProgressBar } from "./ProgressBar";
 
 export function DownloadRow({
   download,
   history,
   libraries,
-  canImport,
   busy,
   action,
   review,
@@ -17,7 +17,6 @@ export function DownloadRow({
   download: Download;
   history: boolean;
   libraries: Library[];
-  canImport: boolean;
   busy: boolean;
   action: (action: "pause" | "resume" | "cancel" | "retry") => void;
   review: () => void;
@@ -27,24 +26,34 @@ export function DownloadRow({
   const importable =
     history &&
     download.status === "Completed" &&
-    canImport &&
     [null, "validating", "needs_attention"].includes(download.import_state ?? null);
   return (
     <View style={styles.item}>
-      <Text accessibilityRole="header" style={styles.heading}>
+      <Text accessibilityRole="header" style={styles.label}>
         {download.title}
       </Text>
-      <Text style={styles.text}>{downloadStatus(download)}</Text>
-      {download.percentage != null && (
-        <Text
+      {!history && download.percentage != null && (
+        <View
           accessibilityRole="progressbar"
           accessibilityLabel={`${download.title} download progress`}
-          accessibilityValue={{ min: 0, max: 100, now: download.percentage }}
-          style={styles.text}
+          accessibilityValue={{ min: 0, max: 100, now: Math.floor(download.percentage) }}
         >
-          {download.percentage.toFixed(0)}%
-        </Text>
+          <ProgressBar
+            value={download.percentage / 100}
+            muted={download.status === "Paused" || download.status === "Queued"}
+          />
+        </View>
       )}
+      <Text style={styles.muted}>
+        {[
+          downloadStatus(download),
+          !history && download.percentage ? `${Math.floor(download.percentage)}%` : null,
+          ...downloadDetails(download),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </Text>
+      {download.error && <Text style={styles.error}>{download.error}</Text>}
       {importable && (
         <>
           {!libraries.length && <Text style={styles.text}>No matching managed library.</Text>}

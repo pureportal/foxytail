@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, FlatList, Modal, StyleSheet, View } from "react-native";
+import { AppState, FlatList, Modal, StyleSheet, View, Platform } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { Api } from "@foxytail/sdk";
 import type { LyricLine } from "@foxytail/contracts";
@@ -120,6 +120,7 @@ export function MusicLyrics({
             )}
             {state.loaded && !state.lyrics && <Text style={styles.text}>No lyrics.</Text>}
             <FlatList
+              removeClippedSubviews={!Platform.isTV}
               ref={list}
               accessibilityLabel="Lyrics"
               accessibilityState={{ busy: state.loading }}

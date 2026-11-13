@@ -1,8 +1,10 @@
-import { ScrollView, View } from "react-native";
+import type { ReactNode } from "react";
+import { View } from "react-native";
 import type { TitleCategory, WatchStatus } from "@foxytail/contracts";
 import { relatedTitleLabels, type RelatedTitleFilter } from "@foxytail/features";
 import { Choice } from "./Choice";
-import { Button } from "./controls";
+import { Chip, ChipRow } from "./controls";
+import { Tabs } from "./PageHeading";
 
 const categoryOrder: readonly TitleCategory[] = ["standard", "anime"];
 
@@ -24,26 +26,52 @@ type Toggle<Sort extends string> = {
   change: Partial<Browsable<Sort>>;
 };
 
+export function CategoryTabs({
+  value,
+  categories,
+  labels,
+  disabled,
+  change,
+}: {
+  value: TitleCategory | "";
+  categories: readonly TitleCategory[];
+  labels: Record<TitleCategory, string>;
+  disabled: boolean;
+  change: (category: TitleCategory | "") => void;
+}) {
+  const shown = categoryOrder.filter(
+    (category) => category === value || categories.includes(category),
+  );
+  if (shown.length < 2 && !value) return null;
+  return (
+    <Tabs
+      options={[["", "All"], ...shown.map((category) => [category, labels[category]] as const)]}
+      value={value}
+      disabled={disabled}
+      change={change}
+    />
+  );
+}
+
 export function TitleBrowsing<Sort extends string>({
   filters,
-  categories,
-  categoryLabels,
   sortLabels,
   fourK,
   disabled,
   apply,
+  search,
+  actions,
+  chips,
 }: {
   filters: Browsable<Sort>;
-  categories: readonly TitleCategory[];
-  categoryLabels: Record<TitleCategory, string>;
   sortLabels: Record<Sort, string>;
   fourK: boolean;
   disabled: boolean;
   apply: (change: Partial<Browsable<Sort>>) => void;
+  search: ReactNode;
+  actions?: ReactNode;
+  chips?: ReactNode;
 }) {
-  const shown = categoryOrder.filter(
-    (category) => category === filters.category || categories.includes(category),
-  );
   const unwatched = filters.status === "unwatched";
   const rated = filters.ratingMin === 7.5;
   const recent = filters.addedDays === 30;
@@ -59,72 +87,55 @@ export function TitleBrowsing<Sort extends string>({
   ];
   const related = filters.related;
   return (
-    <View>
-      {(shown.length > 1 || filters.category) && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          <Button
-            title="All"
-            selected={!filters.category}
+    <View style={{ gap: 4, marginBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {search}
+        <Choice
+          icon="sort"
+          label="Sort"
+          options={(Object.entries(sortLabels) as [Sort, string][]).map(([id, label]) => ({
+            id,
+            label,
+          }))}
+          value={filters.sort}
+          disabled={disabled}
+          change={(sort) => apply({ sort })}
+        />
+        {actions}
+      </View>
+      <ChipRow>
+        {related && (
+          <Chip
+            icon="close"
+            selected
+            title={`${related.role ?? relatedTitleLabels[related.field]}: ${related.value}`}
+            label={`Remove ${related.value}`}
             disabled={disabled}
-            action={() => apply({ category: "" })}
+            action={() => apply({ related: null })}
           />
-          {shown.map((category) => (
-            <Button
-              key={category}
-              title={categoryLabels[category]}
-              selected={filters.category === category}
-              disabled={disabled}
-              action={() => apply({ category })}
-            />
-          ))}
-        </View>
-      )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Choice
-            label="Sort"
-            options={(Object.entries(sortLabels) as [Sort, string][]).map(([id, label]) => ({
-              id,
-              label,
-            }))}
-            value={filters.sort}
+        )}
+        {filters.tags.map((tag) => (
+          <Chip
+            key={tag}
+            icon="close"
+            selected
+            title={tag}
+            label={`Remove tag ${tag}`}
             disabled={disabled}
-            change={(sort) => apply({ sort })}
+            action={() => apply({ tags: filters.tags.filter((value) => value !== tag) })}
           />
-          {toggles.map((toggle) => (
-            <Button
-              key={toggle.label}
-              title={toggle.label}
-              selected={toggle.pressed}
-              disabled={disabled}
-              action={() => apply(toggle.change)}
-            />
-          ))}
-        </View>
-      </ScrollView>
-      {(related || filters.tags.length > 0) && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {related && (
-            <Button
-              icon="close"
-              title={`${related.role ?? relatedTitleLabels[related.field]}: ${related.value}`}
-              label={`Remove ${related.value}`}
-              disabled={disabled}
-              action={() => apply({ related: null })}
-            />
-          )}
-          {filters.tags.map((tag) => (
-            <Button
-              key={tag}
-              icon="close"
-              title={tag}
-              label={`Remove tag ${tag}`}
-              disabled={disabled}
-              action={() => apply({ tags: filters.tags.filter((value) => value !== tag) })}
-            />
-          ))}
-        </View>
-      )}
+        ))}
+        {toggles.map((toggle) => (
+          <Chip
+            key={toggle.label}
+            title={toggle.label}
+            selected={toggle.pressed}
+            disabled={disabled}
+            action={() => apply(toggle.change)}
+          />
+        ))}
+        {chips}
+      </ChipRow>
     </View>
   );
 }

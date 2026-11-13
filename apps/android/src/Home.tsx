@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Pressable, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Book, Identity, Item } from "@foxytail/contracts";
 import {
@@ -21,7 +21,7 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
-import { SearchField, useStyles } from "./controls";
+import { focusScrollEdge, listEndPadding, SearchField, useStyles } from "./controls";
 import { MediaPoster, usePosterColumns, usePosterWidth, type PosterAction } from "./MediaPoster";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { ContinueWatching } from "./ContinueWatching";
@@ -215,6 +215,7 @@ function Shelf<Entry extends { id: string }>({
         {more && <SeeAll label={more.label} action={more.action} />}
       </View>
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         horizontal
         data={entries}
         keyExtractor={(entry) => entry.id}
@@ -288,6 +289,7 @@ export function Home({
   const [content, setContent] = useState<HomeContent | null>(null);
   const [version, setVersion] = useState(0);
   const [artwork, setArtwork] = useState<Item | null>(null);
+  const [resultFocus, setResultFocus] = useState(false);
   const searching = query.trim() !== "";
   useEffect(() => {
     let current = true;
@@ -353,7 +355,11 @@ export function Home({
         : []),
     ];
   };
-  const poster = (item: Item, layout: { width: number } | { columns: number }) => {
+  const poster = (
+    item: Item,
+    layout: { width: number } | { columns: number },
+    claimFocus = false,
+  ) => {
     const target = itemTitle(item);
     return (
       <MediaPoster
@@ -369,6 +375,7 @@ export function Home({
         {...layout}
         open={target ? () => openItem(item, target) : undefined}
         {...memory.focusProps(item.id)}
+        {...(claimFocus ? { preferredFocus: true, onFocused: () => setResultFocus(false) } : {})}
         actions={() => itemActions(item, target)}
       />
     );
@@ -385,23 +392,31 @@ export function Home({
           alignItems: "center",
           flexWrap: "wrap",
           gap: 16,
-          marginBottom: 16,
+          marginTop: 4,
+          marginBottom: 12,
         }}
       >
-        <Text accessibilityRole="header" style={[styles.heading, { marginVertical: 0 }]}>
+        <Text
+          accessibilityRole="header"
+          style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
+        >
           Home
         </Text>
         <SearchField
-          style={{ flex: 1, minWidth: 220, maxWidth: 480, marginLeft: "auto" }}
+          style={{ flex: 1, minWidth: 220, maxWidth: 480 }}
           value={query}
           onChangeText={onQuery}
           accessibilityLabel="Search"
           placeholder="Search library"
           returnKeyType="search"
+          onSubmitEditing={() => setResultFocus(true)}
         />
       </View>
       {searching ? (
         <FlatList
+          removeClippedSubviews={!Platform.isTV}
+          fadingEdgeLength={focusScrollEdge}
+          contentContainerStyle={{ paddingBottom: listEndPadding }}
           {...memory.listProps}
           key={grid.columns}
           numColumns={grid.columns}
@@ -417,10 +432,16 @@ export function Home({
           ListEmptyComponent={
             results.loading ? undefined : <Text style={styles.muted}>No matching items</Text>
           }
-          renderItem={({ item }) => poster(item, { columns: grid.columns })}
+          renderItem={({ item, index }) =>
+            poster(item, { columns: grid.columns }, resultFocus && index === 0)
+          }
         />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 32 }} refreshControl={pullRefresh}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: listEndPadding }}
+          refreshControl={pullRefresh}
+          fadingEdgeLength={focusScrollEdge}
+        >
           {content?.requests && (
             <RequestStatus summary={content.requests} open={() => show("requests")} />
           )}

@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useState, useSyncExternalStore } from "react";
-import { FlatList, ScrollView, View } from "react-native";
+import { FlatList, ScrollView, View, Platform } from "react-native";
 import {
   albumDuration,
   allMusic,
@@ -11,7 +11,7 @@ import {
   type MusicBrowse,
   type MusicLibrary as Library,
 } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { focusScrollEdge, listEndPadding, Button, useStyles } from "./controls";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
@@ -54,6 +54,9 @@ export function MusicLibrary({
     return (
       <>
         <FlatList
+          removeClippedSubviews={!Platform.isTV}
+          fadingEdgeLength={focusScrollEdge}
+          contentContainerStyle={{ paddingBottom: listEndPadding }}
           key={state.selected.release.id}
           accessibilityLabel="Album tracks"
           data={state.tracks}
@@ -196,7 +199,6 @@ export function MusicLibrary({
                         meta={release.year ? String(release.year) : undefined}
                         shape="square"
                         width={shelfWidth}
-                        disabled={state.loading}
                         open={() => void run(() => model.selectRelease(release.id))}
                       />
                     ))}
@@ -219,6 +221,9 @@ export function MusicLibrary({
     );
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       refreshControl={pullRefresh}
       key={`albums-${grid.columns}`}
       numColumns={grid.columns}
@@ -287,7 +292,6 @@ export function MusicLibrary({
           shape="square"
           accessibilityLabel="Open album"
           columns={grid.columns}
-          disabled={state.loading}
           open={() => void run(() => model.selectRelease(release.id))}
         />
       )}

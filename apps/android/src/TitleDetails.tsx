@@ -326,6 +326,7 @@ export function TitleCast({
   return (
     <TitleSection title="Cast">
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         horizontal
         data={cast}
         keyExtractor={(person, index) => `${person.name}:${index}`}

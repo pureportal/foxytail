@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import { AcquisitionImport } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
@@ -10,26 +10,21 @@ import { ImportReviewFile } from "./ImportReviewFile";
 
 export function ImportReview({
   api,
-  integration,
-  nzo,
+  download,
   libraries,
   run,
   close,
   changed,
 }: {
   api: Api;
-  integration: string;
-  nzo: string;
+  download: string;
   libraries: Library[];
   run: (work: () => Promise<void>) => Promise<void>;
   close: () => void;
   changed: () => Promise<void>;
 }) {
   const styles = useStyles();
-  const model = useMemo(
-    () => new AcquisitionImport(api, integration, nzo),
-    [api, integration, nzo],
-  );
+  const model = useMemo(() => new AcquisitionImport(api, download), [api, download]);
   useBack(close);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const destination = libraries.find((library) => library.id === state.review?.library_id);
@@ -109,6 +104,7 @@ export function ImportReview({
   if (episodes && review)
     return (
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         data={review.episodes}
         keyExtractor={(episode) => `${episode.season}:${episode.episode}`}
         ListHeaderComponent={header}
@@ -126,6 +122,7 @@ export function ImportReview({
   return (
     <View style={{ flex: 1 }}>
       <FlatList
+        removeClippedSubviews={!Platform.isTV}
         style={{ flex: 1 }}
         data={review?.files ?? []}
         keyExtractor={(file) => String(file.file_index)}

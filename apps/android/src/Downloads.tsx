@@ -1,30 +1,30 @@
-import { isDownloader } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, FlatList, View } from "react-native";
+import { Alert, AppState, FlatList, View, Platform } from "react-native";
 import {
   ApiError,
-  integrations_action,
-  integrations_list,
-  integrations_queue,
+  downloader_reconnect,
+  downloader_settings,
+  downloads_action,
+  downloads_list,
   catalog_libraries,
   requests_list,
   requests_transition,
   download_submission_cancel,
   type Api,
 } from "@foxytail/sdk";
-import { message, submissionStatus } from "@foxytail/features";
+import { downloadSpeed, message, submissionStatus } from "@foxytail/features";
 import type {
   Download,
   DownloadQueue,
-  Integration,
   Library,
   MediaRequest,
   components,
 } from "@foxytail/contracts";
-import { Choice } from "./Choice";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
+import { PageHeading } from "./PageHeading";
 import { DownloadRow } from "./DownloadRow";
+import { DownloaderStatus } from "./DownloaderStatus";
 import { ImportReview } from "./ImportReview";
 import { NzbUpload, type NzbSelection } from "./NzbUpload";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -44,8 +44,6 @@ export function Downloads({
   selection: NzbSelection;
 }) {
   const styles = useStyles();
-  const [services, setServices] = useState<Integration[]>([]);
-  const [selected, setSelected] = useState("");
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [requests, setRequests] = useState<MediaRequest[]>([]);
   const [downloads, setDownloads] = useState<DownloadQueue>({
@@ -53,50 +51,29 @@ export function Downloads({
     history: [],
     submissions: [],
   });
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState<components["schemas"]["DownloaderSettings"] | null>(
+    null,
+  );
   const [queueLoaded, setQueueLoaded] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Download | null>(null);
   const generation = useRef(0);
   const changing = useRef(false);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    void run(async () => {
-      try {
-        const integrations = await integrations_list(api);
-        if (!active) return;
-        const services = integrations.filter(
-          (service) => isDownloader(service.kind) && service.enabled,
-        );
-        setServices(services);
-        setSelected((id) =>
-          services.some((service) => service.id === id) ? id : (services[0]?.id ?? ""),
-        );
-      } finally {
-        if (active) setLoading(false);
-      }
-    });
-    return () => {
-      active = false;
-      generation.current++;
-    };
-  }, [api, run, attempt]);
   const refresh = useCallback(async () => {
-    if (!selected) return;
     const current = generation.current;
-    const [downloads, requests, libraries] = await Promise.all([
-      integrations_queue(api, { id: selected }),
+    const [downloads, requests, libraries, settings] = await Promise.all([
+      downloads_list(api),
       requests_list(api),
       catalog_libraries(api),
+      downloader_settings(api),
     ]);
     if (current !== generation.current) return;
+    setSettings(settings);
     setDownloads(downloads);
     setQueueLoaded(true);
     setRequests(requests);
     setLibraries(libraries.filter((library) => library.managed && library.available));
-  }, [api, selected]);
+  }, [api]);
   useEffect(() => {
     generation.current++;
     setDownloads({ queue: [], history: [], submissions: [] });
@@ -140,7 +117,7 @@ export function Downloads({
     const current = generation.current;
     const perform = () => {
       if (current !== generation.current) return;
-      change(() => integrations_action(api, { id: selected }, { action, nzo_id: download.nzo_id }));
+      change(() => downloads_action(api, { action, download_id: download.download_id }));
     };
     if (action === "cancel")
       Alert.alert("Cancel download?", undefined, [
@@ -161,10 +138,9 @@ export function Downloads({
   if (review)
     return (
       <ImportReview
-        key={`${selected}:${review.nzo_id}`}
+        key={review.download_id}
         api={api}
-        integration={selected}
-        nzo={review.nzo_id}
+        download={review.download_id}
         libraries={targets(review)}
         run={run}
         close={() => setReview(null)}
@@ -182,7 +158,7 @@ export function Downloads({
     })),
     ...downloads.queue.map((value): Row => ({
       type: "download",
-      id: value.nzo_id,
+      id: value.download_id,
       value,
       history: false,
     })),
@@ -191,84 +167,59 @@ export function Downloads({
   rows.push(
     ...downloads.history.map((value): Row => ({
       type: "download",
-      id: value.nzo_id,
+      id: value.download_id,
       value,
       history: true,
     })),
   );
   return (
     <FlatList
+      removeClippedSubviews={!Platform.isTV}
       refreshControl={pullRefresh}
       data={rows}
       keyExtractor={(row) => `${row.type}:${row.id}`}
       ListHeaderComponent={
         <View style={styles.form}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Downloads
-          </Text>
-          {loading ? (
+          <PageHeading title="Downloads">
+            <IconButton
+              icon="refresh"
+              label="Refresh downloads"
+              disabled={busy}
+              action={() => void run(refresh)}
+            />
+          </PageHeading>
+          {!queueLoaded && (
             <Text accessibilityLiveRegion="polite" style={styles.text}>
-              Loading services...
+              Loading downloads...
             </Text>
-          ) : (
-            <>
-              {selected && !queueLoaded && (
-                <Text accessibilityLiveRegion="polite" style={styles.text}>
-                  Loading downloads...
-                </Text>
-              )}
-              {!services.length && <Text style={styles.text}>No download service configured.</Text>}
-              <Choice
-                label="Service"
-                value={selected}
-                disabled={busy}
-                options={services.map((service) => ({ id: service.id, label: service.name }))}
-                change={(id) => {
-                  generation.current++;
-                  setSelected(id);
-                }}
-              />
-              <View style={styles.row}>
-                <Button
-                  title="Refresh downloads"
-                  disabled={busy || !selected}
-                  action={() => void run(refresh)}
-                />
-                <Button
-                  title="Reload services"
-                  disabled={busy}
-                  action={() => setAttempt((value) => value + 1)}
-                />
-              </View>
-              {selected && (
-                <NzbUpload
-                  key={selected}
-                  api={api}
-                  service={selected}
-                  requests={requests}
-                  busy={busy}
-                  run={run}
-                  changed={refresh}
-                  selection={selection}
-                />
-              )}
-            </>
           )}
+          {settings && (
+            <DownloaderStatus
+              settings={settings}
+              speed={downloadSpeed(downloads.queue)}
+              busy={busy}
+              reconnect={() => change(() => downloader_reconnect(api))}
+            />
+          )}
+          <NzbUpload
+            api={api}
+            requests={requests}
+            busy={busy}
+            run={run}
+            changed={refresh}
+            selection={selection}
+          />
         </View>
       }
-      ListEmptyComponent={
-        !loading && selected && queueLoaded ? (
-          <Text style={styles.text}>No downloads.</Text>
-        ) : undefined
-      }
+      ListEmptyComponent={queueLoaded ? <Text style={styles.text}>No downloads.</Text> : undefined}
       renderItem={({ item }) =>
         item.type === "heading" ? (
-          <Text accessibilityRole="header" style={styles.heading}>
+          <Text accessibilityRole="header" style={[styles.section, { marginTop: 12 }]}>
             {item.title}
           </Text>
         ) : item.type === "submission" ? (
           <View style={styles.item}>
-            <Text accessibilityRole="header" style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.label}>
               {item.value.title}
             </Text>
             <Text style={styles.text}>{submissionStatus(item.value)}</Text>
@@ -308,17 +259,12 @@ export function Downloads({
             download={item.value}
             history={item.history}
             libraries={targets(item.value)}
-            canImport={services.find((service) => service.id === selected)?.can_import ?? false}
             busy={busy}
             action={(actionName) => action(item.value, actionName)}
             review={() => setReview(item.value)}
             importFile={() =>
               change(() =>
-                integrations_action(
-                  api,
-                  { id: selected },
-                  { action: "import", nzo_id: item.value.nzo_id },
-                ),
+                downloads_action(api, { action: "import", download_id: item.value.download_id }),
               )
             }
           />
