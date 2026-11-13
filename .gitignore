@@ -24,3 +24,5 @@ artifacts/
 .playwright-mcp/
 /*.m4s
 apps/android/android/app/src/main/assets/index.android.bundle
+dump.rdb
+__pycache__/
