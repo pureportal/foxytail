@@ -29,7 +29,7 @@ pub(super) async fn authorize(
         "SELECT {alias}.library_id FROM {table} {alias} JOIN libraries l ON l.id={alias}.library_id WHERE {filter} AND {alias}.id=$4"
     );
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(target.id)

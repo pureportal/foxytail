@@ -32,25 +32,19 @@ impl Title<'_> {
     }
 }
 
-async fn candidates(
-    connection: &mut PgConnection,
-    profile: Uuid,
-    protected: bool,
-) -> sqlx::Result<Vec<Folder>> {
-    sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.path,f.available,f.section,f.root FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available AND l.managed AND l.protected=$1 AND (NOT l.protected OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2)) ORDER BY f.section IS NULL,f.created_at,f.id")
+async fn candidates(connection: &mut PgConnection, protected: bool) -> sqlx::Result<Vec<Folder>> {
+    sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.path,f.available,f.section,f.root FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available AND l.managed AND l.protected=$1 ORDER BY f.section IS NULL,f.created_at,f.id")
         .bind(protected)
-        .bind(profile)
         .fetch_all(connection)
         .await
 }
 
 pub(crate) async fn resolve(
     connection: &mut PgConnection,
-    profile: Uuid,
     title: &Title<'_>,
 ) -> ApiResult<Destination> {
     let section = title.section();
-    let all = candidates(connection, profile, title.protected).await?;
+    let all = candidates(connection, title.protected).await?;
     let sectioned = all
         .iter()
         .any(|folder| folder.section().is_some() && folder.accepts(title.kind, section));
@@ -92,7 +86,6 @@ pub(crate) async fn resolve(
 
 pub(crate) async fn for_request(
     connection: &mut PgConnection,
-    profile: Uuid,
     request: Uuid,
 ) -> ApiResult<Destination> {
     let (kind, protected, source): (String, bool, Option<serde_json::Value>) =
@@ -103,7 +96,6 @@ pub(crate) async fn for_request(
     let source = source.and_then(|source| serde_json::from_value::<Patch>(source).ok());
     resolve(
         connection,
-        profile,
         &Title {
             kind: &kind,
             protected,

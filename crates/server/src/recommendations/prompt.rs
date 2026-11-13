@@ -15,7 +15,7 @@ const KINDS: [(RecommendedKind, &str); 4] = [
 #[derive(Clone, Copy)]
 pub(super) struct Viewer {
     pub profile: Uuid,
-    pub admin: bool,
+    pub age_limit: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]

@@ -202,8 +202,9 @@ pub(crate) fn series_value() -> String {
 }
 pub(crate) fn series_filter() -> String {
     format!(
-        "{} AND (EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) OR EXISTS(SELECT 1 FROM catalog_imports c WHERE c.series_id=s.id))",
-        catalog::ACCESS
+        "{} AND {} AND (EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}) OR EXISTS(SELECT 1 FROM catalog_imports c WHERE c.series_id=s.id))",
+        catalog::ACCESS,
+        catalog::SERIES_AGE_ALLOWED
     )
 }
 fn limit(value: Option<u32>) -> ApiResult<i64> {
@@ -220,7 +221,7 @@ pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -
         series_filter()
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -363,7 +364,7 @@ pub async fn series(
         );
         Some(
             sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(&input.query)
@@ -389,7 +390,7 @@ pub async fn series(
         series_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(&input.query)
@@ -430,13 +431,13 @@ pub async fn facets(
         "SELECT DISTINCT tag FROM tv_series s JOIN libraries l ON l.id=s.library_id CROSS JOIN LATERAL jsonb_array_elements_text(coalesce({},'[]')) AS t(tag) WHERE {scope} ORDER BY tag LIMIT 2000",
         crate::metadata::details::keywords_sql("tv", "s.external_ids")
     )))
-    .bind(identity.admin).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
+    .bind(identity.age_limit).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
     .fetch_all(&state.db).await?;
     let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT genre FROM tv_series s JOIN libraries l ON l.id=s.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
         catalog::filters::genre_values(&series_metadata())
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -446,7 +447,7 @@ pub async fn facets(
         "SELECT DISTINCT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope}",
         anime()
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -455,7 +456,7 @@ pub async fn facets(
     let unavailable: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT EXISTS(SELECT 1 FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {scope} AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}))"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -464,7 +465,7 @@ pub async fn facets(
     let resolutions: Vec<i16> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT f.video_resolution FROM tv_series s JOIN libraries l ON l.id=s.library_id JOIN tv_episodes e ON e.series_id=s.id JOIN tv_episode_items m ON m.episode_id=e.id JOIN media_files f ON f.item_id=m.item_id WHERE {scope} AND l.available AND f.available AND f.video_resolution IS NOT NULL ORDER BY f.video_resolution DESC"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -520,9 +521,10 @@ pub(super) fn ordered() -> String {
         ),ordered AS (
           SELECT e.id,m.occurrence_id,m.special,({WATCHED}) AS watched,(SELECT max(p.updated_at) FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.position>0 AND NOT p.watched AND l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=m.item_id AND f.available)) AS resume_at,row_number() OVER(ORDER BY m.position,m.member_position,m.occurrence_id) AS ordinal,
           jsonb_build_object('id',e.id,'occurrence_id',m.occurrence_id,'order_entry_id',m.entry_id,'display_season',m.display_season,'display_number',m.display_number,'display_title',m.display_title,'series_id',e.series_id,'season',n.number,'number',e.number,'absolute_number',e.absolute_number,'watched',{WATCHED},'available',{AVAILABLE},'versions',{versions},'title',x.title,'air_date',x.air_date,'release_pending',COALESCE(x.air_date>(now() AT TIME ZONE 'UTC')::date,false),'metadata_provenance',x.provenance) AS value
-          FROM members m JOIN tv_episodes e ON e.id=m.episode_id JOIN libraries l ON l.id=e.library_id LEFT JOIN tv_seasons n ON n.id=e.season_id LEFT JOIN LATERAL({metadata}) x ON true WHERE {} AND ($5::integer IS NULL OR m.display_season=$5)
+          FROM members m JOIN tv_episodes e ON e.id=m.episode_id JOIN libraries l ON l.id=e.library_id LEFT JOIN tv_seasons n ON n.id=e.season_id LEFT JOIN LATERAL({metadata}) x ON true WHERE {} AND {} AND ($5::integer IS NULL OR m.display_season=$5)
         )",
         catalog::ACCESS,
+        catalog::EPISODE_AGE_ALLOWED,
         metadata=super::episode_metadata::PROJECTION
     )
 }
@@ -556,7 +558,7 @@ pub async fn episodes(
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!("{prefix} SELECT ordinal FROM ordered WHERE occurrence_id=$9");
         let anchor = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(id)
@@ -578,7 +580,7 @@ pub async fn episodes(
         "{prefix} SELECT value FROM ordered WHERE ordinal>COALESCE($9::bigint,0) ORDER BY ordinal LIMIT $10"
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -623,7 +625,7 @@ pub async fn next(
         ordered()
     );
     let episode: Option<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -656,7 +658,7 @@ pub(crate) async fn next_item(
         ordered()
     );
     let episode: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(series)
@@ -689,7 +691,7 @@ pub async fn watched(
         catalog::ACCESS
     );
     sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

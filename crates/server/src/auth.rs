@@ -22,6 +22,7 @@ mod browser;
 pub mod recovery;
 mod session_scope;
 pub mod setup;
+pub mod viewers;
 pub use accounts::{AccountInput, insert_account};
 pub(crate) use session_scope::{background_session_identity, session_identity};
 
@@ -41,7 +42,9 @@ pub struct Identity {
     pub unlocked_until: Option<DateTime<Utc>>,
     pub settings_approved: bool,
     pub settings_until: Option<DateTime<Utc>>,
-    pub temporary: bool,
+    pub shared: bool,
+    pub age_limit: Option<i32>,
+    pub party: Vec<Uuid>,
     pub unlock_minutes: i32,
     pub server_time: DateTime<Utc>,
     pub csrf: String,
@@ -69,6 +72,13 @@ impl Identity {
             Ok(())
         }
     }
+    pub fn require_personal(&self) -> ApiResult<()> {
+        if self.shared {
+            Err(ApiError(StatusCode::FORBIDDEN, "shared_device"))
+        } else {
+            Ok(())
+        }
+    }
     pub fn require_grown_up(&self) -> ApiResult<()> {
         if self.child {
             Err(ApiError(StatusCode::FORBIDDEN, "unavailable"))
@@ -77,7 +87,7 @@ impl Identity {
         }
     }
 }
-const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.device,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now()) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() THEN s.unlocked_until END unlocked_until,(s.settings_until>now()) IS TRUE settings_approved,CASE WHEN s.settings_until>now() THEN s.settings_until END settings_until,s.temporary,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
+const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.device,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND NOT s.shared) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child)) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child) THEN s.unlocked_until END unlocked_until,(s.settings_until>now() AND NOT s.shared) IS TRUE settings_approved,CASE WHEN s.settings_until>now() AND NOT s.shared THEN s.settings_until END settings_until,s.shared,(SELECT min(allowed_rating(v.birth_year,v.rating_offset)) FROM accounts v WHERE v.child AND (v.id=a.id OR v.id IN (SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id))) age_limit,ARRAY(SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id ORDER BY sp.account_id) party,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
 
 #[derive(FromRow)]
 struct AuthenticatedSession {
@@ -375,7 +385,7 @@ pub async fn accounts(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Account>>> {
     authenticate(&state, &headers).await?.require_admin()?;
-    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'name',p.name,'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'libraries',COALESCE((SELECT jsonb_agg(g.library_id ORDER BY g.library_id) FROM library_grants g WHERE g.profile_id=p.id),'[]'::jsonb)) FROM accounts a JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.username").fetch_all(&state.db).await?;
+    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'name',p.name,'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'birth_year',a.birth_year,'rating_offset',a.rating_offset,'allowed_age',CASE WHEN a.child THEN allowed_rating(a.birth_year,a.rating_offset) END) FROM accounts a JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.username").fetch_all(&state.db).await?;
     crate::api::response(json!(accounts))
 }
 pub(crate) fn valid_pin(pin: &str) -> bool {
@@ -397,6 +407,7 @@ pub async fn set_pin(
     Json(input): Json<PinChange>,
 ) -> ApiResult<StatusCode> {
     let identity = authenticate(&state, &headers).await?;
+    identity.require_personal()?;
     if input.password.is_empty() || input.password.len() > 1024 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_pin"));
     }
@@ -472,7 +483,7 @@ pub async fn unlock(
 ) -> ApiResult<Json<crate::api::models::Expiry>> {
     let identity = authenticate(&state, &headers).await?;
     throttle(&state, &format!("pin:{}", identity.account_id), 5).await?;
-    if !identity.adult {
+    if !identity.adult || identity.age_limit.is_some() {
         return Err(ApiError(StatusCode::FORBIDDEN, "unavailable"));
     }
     if !valid_pin(&input.pin) {

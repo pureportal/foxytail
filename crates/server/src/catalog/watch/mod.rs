@@ -178,7 +178,7 @@ impl LibraryWatcher {
 
 async fn roots(state: &AppState) -> Result<Vec<Root>> {
     let rows: Vec<(Uuid, String, i64)> = sqlx::query_as(
-        "SELECT f.id,f.path,l.scan_schedule_revision FROM libraries l JOIN library_folders f ON f.library_id=l.id WHERE l.scan_interval_seconds IS NOT NULL ORDER BY f.id"
+        "SELECT f.id,f.path,l.scan_schedule_revision FROM libraries l JOIN library_folders f ON f.library_id=l.id ORDER BY f.id"
     ).fetch_all(&state.db).await?;
     let mut roots = Vec::with_capacity(rows.len());
     for (id, path, revision) in rows {
@@ -210,7 +210,7 @@ async fn roots(state: &AppState) -> Result<Vec<Root>> {
 async fn enqueue(state: &AppState, hint: &Hint) -> Result<()> {
     let mut tx = state.db.begin().await?;
     let library: Option<Uuid> = sqlx::query_scalar(
-        "SELECT l.id FROM libraries l JOIN library_folders f ON f.library_id=l.id WHERE f.id=$1 AND l.scan_schedule_revision=$2 AND f.path=$3 AND l.scan_interval_seconds IS NOT NULL FOR UPDATE OF l"
+        "SELECT l.id FROM libraries l JOIN library_folders f ON f.library_id=l.id WHERE f.id=$1 AND l.scan_schedule_revision=$2 AND f.path=$3 FOR UPDATE OF l"
     ).bind(hint.id).bind(hint.revision).bind(hint.root.to_string_lossy().as_ref()).fetch_optional(&mut *tx).await?;
     if let Some(library) = library {
         jobs::enqueue_in(

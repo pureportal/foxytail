@@ -116,7 +116,11 @@ fn search(parameter: &str) -> String {
 }
 
 pub(crate) fn scope() -> String {
-    format!("{} AND {PRESENT}", catalog::ACCESS)
+    format!(
+        "{} AND {} AND {PRESENT}",
+        catalog::ACCESS,
+        catalog::BOOK_AGE_ALLOWED
+    )
 }
 
 #[utoipa::path(get, path = "/api/v1/books", operation_id = "books_list", tag = "books", params(BookQuery), responses((status = 200, body = BookPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -149,7 +153,7 @@ pub async fn list(
             sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT {primary},{number},b.sort_title,b.item_id {FROM} WHERE {filter} AND b.item_id=$15"
             )))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(input.library_id)
@@ -175,7 +179,7 @@ pub async fn list(
         book_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -222,7 +226,7 @@ pub async fn series(
         crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
     );
     let mut rows: Vec<(String, Value)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -252,7 +256,7 @@ pub async fn facets(
     let categories: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT jsonb_build_object('category',b.category,'count',count(*)) {FROM} WHERE {scoped} GROUP BY b.category ORDER BY array_position(ARRAY['book','children','comic','manga'],b.category)"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -273,7 +277,7 @@ pub async fn facets(
     ] {
         let found: Vec<String> =
             sqlx::query_scalar(sqlx::AssertSqlSafe(values(selection, "lower(value)")))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(input.library_id)
@@ -283,7 +287,7 @@ pub async fn facets(
         lists.push(found);
     }
     let years: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(values("b.year", "value DESC")))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -308,7 +312,7 @@ pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -
         book_value(),
         scope()
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(id)
@@ -360,7 +364,7 @@ pub async fn detail(
             book_value(),
             scope()
         )))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(series)

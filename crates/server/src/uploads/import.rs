@@ -27,7 +27,6 @@ use uuid::Uuid;
 
 #[derive(sqlx::FromRow)]
 struct Pending {
-    profile_id: Uuid,
     name: String,
     target: Value,
     protected: bool,
@@ -129,7 +128,7 @@ async fn existing(
     })
 }
 
-async fn plan(state: &AppState, pending: &Pending, target: UploadTarget) -> Result<Plan> {
+async fn plan(state: &AppState, target: UploadTarget) -> Result<Plan> {
     match target {
         UploadTarget::Movie { movie_id } => {
             let mut connection = state.db.acquire().await?;
@@ -213,7 +212,6 @@ async fn plan(state: &AppState, pending: &Pending, target: UploadTarget) -> Resu
             let mut connection = state.db.acquire().await?;
             let destination = destinations::resolve(
                 &mut connection,
-                pending.profile_id,
                 &Title {
                     kind: &kind,
                     protected,
@@ -264,7 +262,7 @@ fn episodes(pending: &Pending) -> Option<Vec<(u32, u32, Option<String>)>> {
 
 async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
     let pending: Pending = sqlx::query_as(
-        "SELECT profile_id,name,target,protected,state,season,episode FROM uploads WHERE id=$1",
+        "SELECT name,target,protected,state,season,episode FROM uploads WHERE id=$1",
     )
     .bind(id)
     .fetch_one(&state.db)
@@ -289,7 +287,7 @@ async fn import(state: &AppState, id: Uuid) -> Result<Outcome> {
     if !imports::matches_kind(&probe, "movie") {
         return Ok(Outcome::Attention("unsupported_media"));
     }
-    let plan = match plan(state, &pending, target).await {
+    let plan = match plan(state, target).await {
         Ok(plan) => plan,
         Err(error) => {
             tracing::warn!(error_code = "upload_destination_unavailable", cause = %error, "Upload destination unavailable");
@@ -438,7 +436,6 @@ mod tests {
 
     fn pending(name: &str) -> Pending {
         Pending {
-            profile_id: Uuid::nil(),
             name: name.into(),
             target: Value::Null,
             protected: false,

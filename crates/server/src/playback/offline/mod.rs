@@ -151,7 +151,7 @@ pub async fn prepare(
     Json(input): Json<OfflineInput>,
 ) -> ApiResult<Json<OfflineDownload>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    if identity.temporary {
+    if identity.shared {
         return Err(ApiError(StatusCode::FORBIDDEN, "offline_unavailable"));
     }
     let origin = state

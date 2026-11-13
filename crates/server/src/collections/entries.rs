@@ -44,12 +44,13 @@ pub async fn get(
         None
     };
     let sql = format!(
-        "{} SELECT jsonb_build_object('id',e.id,'position',e.position,'choice',{CHOICE}) FROM collection_entries e JOIN targets t ON t.library_id=e.library_id AND (t.target_type='item' AND t.id=e.item_id OR t.target_type='series' AND t.id=e.series_id OR t.target_type='release' AND t.id=e.release_id OR t.target_type='movie' AND t.id=e.movie_id) JOIN libraries l ON l.id=e.library_id WHERE {} AND e.collection_id=$4 AND ($5::integer IS NULL OR e.position>$5) ORDER BY e.position LIMIT $6",
+        "{} SELECT jsonb_build_object('id',e.id,'position',e.position,'choice',{CHOICE}) FROM collection_entries e JOIN targets t ON t.library_id=e.library_id AND (t.target_type='item' AND t.id=e.item_id OR t.target_type='series' AND t.id=e.series_id OR t.target_type='release' AND t.id=e.release_id OR t.target_type='movie' AND t.id=e.movie_id) JOIN libraries l ON l.id=e.library_id WHERE {} AND {} AND e.collection_id=$4 AND ($5::integer IS NULL OR e.position>$5) ORDER BY e.position LIMIT $6",
         targets(),
-        catalog::ACCESS
+        catalog::ACCESS,
+        catalog::TARGET_AGE_ALLOWED
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

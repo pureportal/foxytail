@@ -34,7 +34,7 @@ pub async fn credits(
         crate::catalog::ACCESS
     );
     let providers: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .fetch_all(&state.db)

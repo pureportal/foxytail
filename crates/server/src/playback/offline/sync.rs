@@ -88,7 +88,7 @@ pub async fn sync(
     let accessible: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(format!(
         "SELECT i.id FROM items i JOIN libraries l ON l.id=i.library_id WHERE i.id=ANY($4) AND NOT l.protected AND {ACCESS}"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(false)
     .bind(&requested)

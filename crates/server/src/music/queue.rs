@@ -54,7 +54,7 @@ async fn visible(connection: &mut PgConnection, identity: &Identity) -> ApiResul
         "SELECT jsonb_build_object('revision',q.revision,'items',coalesce(tracks.items,'[]'::jsonb),'position',least(tracks.before,greatest(tracks.total-1,0)),'repeat_mode',q.repeat_mode,'shuffle',q.shuffle,'updated_at',q.updated_at) FROM music_queues q CROSS JOIN LATERAL (SELECT jsonb_agg(track ORDER BY ordinal) items,count(*) FILTER(WHERE ordinal-1<q.position) before,count(*) total FROM unnest(q.items) WITH ORDINALITY AS entries(track,ordinal) JOIN items i ON i.id=track JOIN libraries l ON l.id=i.library_id WHERE {ACCESS} AND i.kind='music' AND NOT l.protected) tracks WHERE q.profile_id=$2"
     );
     let queue: Option<serde_json::Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .fetch_optional(connection)

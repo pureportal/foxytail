@@ -289,6 +289,19 @@ export function auth_approve_settings(
   >(route, "POST", body, options);
 }
 
+export function auth_choose_viewers(
+  api: Api,
+  body: NonNullable<
+    operations["auth_choose_viewers"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["auth_choose_viewers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/session/viewers";
+  return api.request<
+    operations["auth_choose_viewers"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function auth_clear_account_pin(
   api: Api,
   parameters: operations["auth_clear_account_pin"]["parameters"]["path"],
@@ -394,6 +407,16 @@ export function auth_resume_session(
   return api.request<
     operations["auth_resume_session"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
+}
+
+export function auth_session_viewers(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["auth_session_viewers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/session/viewers";
+  return api.request<
+    operations["auth_session_viewers"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function auth_set_pin(
@@ -709,19 +732,6 @@ export function catalog_favorite(
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "PUT", undefined, options);
-}
-
-export function catalog_grant(
-  api: Api,
-  parameters: operations["catalog_grant"]["parameters"]["path"],
-  body: NonNullable<operations["catalog_grant"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}/grants".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
 }
 
 export function catalog_import(

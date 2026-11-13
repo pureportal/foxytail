@@ -49,7 +49,7 @@ pub(crate) async fn queue(
         library_id: library,
         folder_id: folder,
     };
-    authority::configuration(&mut tx, &target, &source.kind, source.protected, profile).await?;
+    authority::configuration(&mut tx, &target, &source.kind, source.protected).await?;
     let active:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM automatic_acquisitions WHERE request_id=$1 AND state IN ('queued','staged')) OR EXISTS(SELECT 1 FROM acquisitions WHERE request_id=$1 AND status IN ('pending_submission','submitting','submitted','queued','paused','downloading','post_processing','validating','importing'))")
         .bind(request).fetch_one(&mut *tx).await?;
     if active {

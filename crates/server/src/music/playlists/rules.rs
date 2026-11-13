@@ -1,13 +1,13 @@
 use crate::{
     auth::Identity,
-    catalog::ITEM_VALUE,
+    catalog::{AGE_ALLOWED, ITEM_VALUE},
     error::{ApiError, ApiResult},
     music::models::MusicRole,
 };
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{PgConnection, Postgres, QueryBuilder};
+use sqlx::{Arguments, PgConnection, Postgres, QueryBuilder, postgres::PgArguments};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -149,13 +149,17 @@ pub async fn evaluate(
     identity: &Identity,
     rules: &SmartPlaylistRules,
 ) -> ApiResult<(Vec<Value>, bool)> {
-    let mut query = QueryBuilder::<Postgres>::new(format!(
-        "SELECT {ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE l.available AND NOT l.protected AND i.kind='music' AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AND ("
-    ));
-    query.push_bind(identity.admin).push(
-        " OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=",
+    let mut arguments = PgArguments::default();
+    arguments
+        .add(identity.age_limit)
+        .and_then(|_| arguments.add(identity.profile_id))
+        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_query"))?;
+    let mut query = QueryBuilder::<Postgres>::with_arguments(
+        format!(
+            "SELECT {ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE l.available AND NOT l.protected AND i.kind='music' AND {AGE_ALLOWED} AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AND ("
+        ),
+        arguments,
     );
-    query.push_bind(identity.profile_id).push(")) AND (");
     for (index, predicate) in rules.conditions.iter().enumerate() {
         if index > 0 {
             query.push(match rules.mode {

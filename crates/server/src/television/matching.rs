@@ -55,7 +55,7 @@ pub async fn reviews(
             catalog::ACCESS
         );
         let found: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(cursor)
@@ -70,7 +70,7 @@ pub async fn reviews(
         catalog::ACCESS
     );
     let mut rows: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.cursor)

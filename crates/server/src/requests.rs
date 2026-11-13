@@ -101,7 +101,7 @@ pub async fn list(
     crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
             .bind(identity.profile_id)
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.unlocked)
             .bind(identity.session_id)
             .fetch_all(&state.db)
@@ -122,7 +122,7 @@ pub async fn detail(
     let request: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(identity.profile_id)
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.unlocked)
         .bind(identity.session_id)
         .fetch_one(&state.db)
@@ -138,14 +138,14 @@ pub async fn detail(
         crate::catalog::ACCESS
     );
     let items: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
         .fetch_all(&state.db)
         .await?;
-    let episodes:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('season',e.season,'episode',e.episode,'title',e.title,'air_date',e.air_date,'available',EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND (EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2) OR $3) AND (NOT l.protected OR $4) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available))) FROM request_episodes e WHERE request_id=$1 ORDER BY season,episode")
-        .bind(id).bind(identity.profile_id).bind(identity.admin).bind(identity.unlocked).fetch_all(&state.db).await?;
+    let episodes:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('season',e.season,'episode',e.episode,'title',e.title,'air_date',e.air_date,'available',EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND (NOT l.protected OR $2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available))) FROM request_episodes e WHERE request_id=$1 ORDER BY season,episode")
+        .bind(id).bind(identity.unlocked).fetch_all(&state.db).await?;
     crate::api::response(
         json!({"request":request,"history":history,"items":items,"episodes":episodes}),
     )

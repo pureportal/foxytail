@@ -45,7 +45,6 @@ pub(super) async fn import(
     let mut connection = state.db.acquire().await?;
     let Ok(destination) = destinations::resolve(
         &mut connection,
-        pending.profile_id,
         &Title {
             kind,
             protected: false,

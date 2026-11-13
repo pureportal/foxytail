@@ -168,7 +168,7 @@ pub async fn text(
         "SELECT f.path,f.probe FROM media_files f JOIN book_entries b ON b.item_id=f.item_id JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=i.library_id WHERE {} AND f.id=$4 AND f.item_id=$5 AND f.available AND l.available",
         catalog::ACCESS
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(file)

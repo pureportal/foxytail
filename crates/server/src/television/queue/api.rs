@@ -72,7 +72,7 @@ pub async fn set(
         super::super::catalog::ordered()
     );
     let entries: Vec<Planned> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.series_id)

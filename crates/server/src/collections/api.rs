@@ -29,7 +29,7 @@ pub async fn list(
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(input.library_id)
@@ -45,7 +45,7 @@ pub async fn list(
         "SELECT {SUMMARY} FROM collections c JOIN libraries l ON l.id=c.library_id WHERE {filter} AND ($6::uuid IS NULL OR (lower(c.name),c.id)>($5,$6)) ORDER BY lower(c.name),c.id LIMIT $7"
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -149,8 +149,9 @@ pub async fn choices(
         ));
     }
     let filter = format!(
-        "{} AND ($4::uuid IS NULL OR t.library_id=$4) AND ($5='' OR t.title ILIKE '%' || $5 || '%')",
-        catalog::ACCESS
+        "{} AND {} AND ($4::uuid IS NULL OR t.library_id=$4) AND ($5='' OR t.title ILIKE '%' || $5 || '%')",
+        catalog::ACCESS,
+        catalog::TARGET_AGE_ALLOWED
     );
     let anchor: Option<(String, String, Uuid)> = if let Some(cursor) = input.cursor {
         let (kind, id) = cursor
@@ -168,7 +169,7 @@ pub async fn choices(
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(input.library_id)
@@ -187,7 +188,7 @@ pub async fn choices(
         targets()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)

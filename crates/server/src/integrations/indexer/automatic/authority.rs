@@ -12,15 +12,13 @@ pub(crate) async fn target(
     library: Uuid,
     kind: &str,
     protected: bool,
-    profile: Uuid,
 ) -> ApiResult<()> {
     let (holds_kind, managed, permitted, available): (bool, bool, bool, bool) = sqlx::query_as(
-        "SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2 AND f.available),l.managed,l.protected=$3 AND (NOT l.protected OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$4)),l.available FROM libraries l WHERE l.id=$1 FOR SHARE",
+        "SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2 AND f.available),l.managed,l.protected=$3,l.available FROM libraries l WHERE l.id=$1 FOR SHARE",
     )
     .bind(library)
     .bind(kind)
     .bind(protected)
-    .bind(profile)
     .fetch_one(connection)
     .await?;
     if !permitted {
@@ -52,7 +50,7 @@ pub(crate) async fn authorize(
         StatusCode::FORBIDDEN,
         "automatic_authorization_expired",
     ))?;
-    target(connection, library, &kind, protected, profile).await
+    target(connection, library, &kind, protected).await
 }
 
 pub(crate) async fn configuration(
@@ -60,9 +58,8 @@ pub(crate) async fn configuration(
     target: &SelectRelease,
     kind: &str,
     protected: bool,
-    profile: Uuid,
 ) -> ApiResult<()> {
-    self::target(connection, target.library_id, kind, protected, profile).await
+    self::target(connection, target.library_id, kind, protected).await
 }
 
 pub(crate) async fn needed(

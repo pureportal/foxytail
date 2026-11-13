@@ -14,10 +14,10 @@ pub(super) const SUMMARY: &str = "jsonb_build_object('id',c.id,'library_id',c.li
 pub(super) const CHOICE: &str = "jsonb_build_object('target',jsonb_build_object('type',t.target_type,'id',t.id),'library_id',t.library_id,'title',t.title,'kind',t.kind,'protected',l.protected,'available',l.available AND t.available,'watchlisted',EXISTS(SELECT 1 FROM watchlist w WHERE w.profile_id=$2 AND (w.item_id=t.id AND t.target_type='item' OR w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie')))";
 pub(super) fn targets() -> &'static str {
     "WITH targets AS (
-    SELECT 'item'::text AS target_type,i.id,i.library_id,i.title,i.kind,EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AS available FROM items i
-    UNION ALL SELECT 'series',s.id,s.library_id,s.title,s.kind,EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=s.id AND f.available) FROM tv_series s
-    UNION ALL SELECT 'release',r.id,r.library_id,r.title,'music',EXISTS(SELECT 1 FROM music_tracks t JOIN media_files f ON f.item_id=t.item_id WHERE t.release_id=r.id AND f.available) FROM music_releases r
-    UNION ALL SELECT 'movie',w.id,w.library_id,w.title,'movie',EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available) FROM movie_works w WHERE EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)
+    SELECT 'item'::text AS target_type,i.id,i.library_id,i.title,i.kind,EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AS available,item_minimum_age(i.id,i.kind,i.external_ids) AS minimum_age FROM items i
+    UNION ALL SELECT 'series',s.id,s.library_id,s.title,s.kind,EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=s.id AND f.available),title_minimum_age('tv',s.external_ids) FROM tv_series s
+    UNION ALL SELECT 'release',r.id,r.library_id,r.title,'music',EXISTS(SELECT 1 FROM music_tracks t JOIN media_files f ON f.item_id=t.item_id WHERE t.release_id=r.id AND f.available),0 FROM music_releases r
+    UNION ALL SELECT 'movie',w.id,w.library_id,w.title,'movie',EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available),title_minimum_age('movie',w.external_ids) FROM movie_works w WHERE EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)
     )"
 }
 pub(super) fn limit(value: Option<u32>) -> ApiResult<i64> {
@@ -47,7 +47,7 @@ pub(super) async fn library(
         catalog::ACCESS
     );
     sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -109,12 +109,13 @@ pub(super) async fn target(
 ) -> ApiResult<(Uuid, Value)> {
     let (kind, id) = target.key();
     let sql = format!(
-        "{} SELECT t.library_id,{CHOICE} FROM targets t JOIN libraries l ON l.id=t.library_id WHERE {} AND t.target_type=$4 AND t.id=$5",
+        "{} SELECT t.library_id,{CHOICE} FROM targets t JOIN libraries l ON l.id=t.library_id WHERE {} AND {} AND t.target_type=$4 AND t.id=$5",
         targets(),
-        catalog::ACCESS
+        catalog::ACCESS,
+        catalog::TARGET_AGE_ALLOWED
     );
     sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(kind)

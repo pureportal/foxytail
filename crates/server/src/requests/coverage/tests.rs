@@ -33,6 +33,8 @@ async fn canonical_catalog_fulfills_requests_and_recovers_without_downloading() 
         auth::AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "catalog".into(),
             password: "Catalog coverage password".into(),
             adult: true,

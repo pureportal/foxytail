@@ -258,7 +258,7 @@ pub async fn ask(
     tx.commit().await?;
     let viewer = Viewer {
         profile: identity.profile_id,
-        admin: identity.admin,
+        age_limit: identity.age_limit,
     };
     tokio::spawn(complete(state.clone(), viewer, row.0, input));
     Ok(Json(recommendation(row)?))

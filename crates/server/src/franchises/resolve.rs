@@ -47,11 +47,12 @@ pub(super) struct Catalog {
 fn owned_sql() -> String {
     format!(
         "SELECT key,bool_or(watched),bool_or(started) FROM (
-            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,{movie_watched} AS watched,{movie_started} AS started FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {movie_present} AND w.external_ids->'tmdb:movie'->>'id' IS NOT NULL
+            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,{movie_watched} AS watched,{movie_started} AS started FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND {movie_age} AND NOT l.protected AND {movie_present} AND w.external_ids->'tmdb:movie'->>'id' IS NOT NULL
             UNION ALL
             SELECT 'tv:'||(s.external_ids->'tmdb:tv'->>'id'),EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {tv_present}) AND NOT EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {tv_present} AND NOT {tv_watched}),{tv_started} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {series_filter} AND NOT l.protected AND s.external_ids->'tmdb:tv'->>'id' IS NOT NULL
         ) t GROUP BY key",
         access = catalog::ACCESS,
+        movie_age = catalog::MOVIE_AGE_ALLOWED,
         movie_watched = movies::catalog::WATCHED,
         movie_started = movies::catalog::STARTED,
         movie_present = movies::catalog::PRESENT,
@@ -64,7 +65,7 @@ fn owned_sql() -> String {
 
 async fn owned(state: &AppState, identity: &Identity) -> ApiResult<HashMap<String, Owned>> {
     let rows: Vec<(String, bool, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(owned_sql()))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .fetch_all(&state.db)

@@ -115,18 +115,19 @@ async fn owned_values(
 ) -> ApiResult<HashMap<String, (String, Value)>> {
     let sql = format!(
         "SELECT DISTINCT ON (key) key,kind,value FROM (
-            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,'movie' AS kind,{movie} AS value FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {present} AND 'movie:'||(w.external_ids->'tmdb:movie'->>'id')=ANY($4)
+            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,'movie' AS kind,{movie} AS value FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND {movie_age} AND NOT l.protected AND {present} AND 'movie:'||(w.external_ids->'tmdb:movie'->>'id')=ANY($4)
             UNION ALL
             SELECT 'tv:'||(s.external_ids->'tmdb:tv'->>'id'),'tv',{series} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {series_filter} AND NOT l.protected AND 'tv:'||(s.external_ids->'tmdb:tv'->>'id')=ANY($4)
         ) t ORDER BY key,(value->>'available_count')::bigint DESC,value->>'id'",
         movie = crate::movies::catalog::movie_value(),
         access = crate::catalog::ACCESS,
+        movie_age = crate::catalog::MOVIE_AGE_ALLOWED,
         present = crate::movies::catalog::PRESENT,
         series = crate::television::catalog::series_value(),
         series_filter = crate::television::catalog::series_filter(),
     );
     let rows: Vec<(String, String, Value)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(keys)

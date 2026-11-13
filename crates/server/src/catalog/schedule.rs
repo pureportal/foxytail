@@ -16,15 +16,15 @@ use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, FromRow, utoipa::ToSchema)]
 pub struct ScanSchedule {
-    pub interval_seconds: Option<i32>,
-    pub next_scan_at: Option<DateTime<Utc>>,
+    pub interval_seconds: i32,
+    pub next_scan_at: DateTime<Utc>,
     pub revision: i64,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScanScheduleInput {
-    pub interval_seconds: Option<u32>,
+    pub interval_seconds: u32,
     pub revision: i64,
 }
 
@@ -41,7 +41,7 @@ pub async fn inspect(
     identity.require_admin()?;
     let sql = format!("SELECT {COLUMNS} FROM libraries l WHERE {ACCESS} AND l.id=$4");
     let schedule = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -60,10 +60,7 @@ pub async fn update(
 ) -> ApiResult<Json<ScanSchedule>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
-    if input
-        .interval_seconds
-        .is_some_and(|value| !(300..=2592000).contains(&value) || value % 60 != 0)
-    {
+    if !(300..=2592000).contains(&input.interval_seconds) || input.interval_seconds % 60 != 0 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_scan_schedule"));
     }
     let mut tx = state.db.begin().await?;
@@ -72,7 +69,7 @@ pub async fn update(
     identity.require_settings()?;
     let sql = format!("SELECT {COLUMNS} FROM libraries l WHERE {ACCESS} AND l.id=$4 FOR UPDATE");
     let previous: ScanSchedule = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -83,16 +80,16 @@ pub async fn update(
         return Err(ApiError(StatusCode::CONFLICT, "scan_schedule_changed"));
     }
     let sql = format!(
-        "UPDATE libraries SET scan_interval_seconds=$2,next_scan_at=CASE WHEN $2::integer IS NULL THEN NULL ELSE now()+make_interval(secs=>$2) END,scan_schedule_revision=scan_schedule_revision+1 WHERE id=$1 RETURNING {COLUMNS}"
+        "UPDATE libraries SET scan_interval_seconds=$2,next_scan_at=now()+make_interval(secs=>$2),scan_schedule_revision=scan_schedule_revision+1 WHERE id=$1 RETURNING {COLUMNS}"
     );
     let schedule = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(id)
-        .bind(input.interval_seconds.map(|value| value as i32))
+        .bind(input.interval_seconds as i32)
         .fetch_one(&mut *tx)
         .await?;
-    sqlx::query("UPDATE libraries SET scan_interval_seconds=$2,next_scan_at=CASE WHEN $2::integer IS NULL THEN NULL ELSE now()+make_interval(secs=>$2) END,scan_schedule_revision=scan_schedule_revision+1 WHERE parent_id=$1")
+    sqlx::query("UPDATE libraries SET scan_interval_seconds=$2,next_scan_at=now()+make_interval(secs=>$2),scan_schedule_revision=scan_schedule_revision+1 WHERE parent_id=$1")
         .bind(id)
-        .bind(input.interval_seconds.map(|value| value as i32))
+        .bind(input.interval_seconds as i32)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -101,7 +98,7 @@ pub async fn update(
 
 pub async fn enqueue_due(state: &AppState) -> anyhow::Result<usize> {
     let mut tx = state.db.begin().await?;
-    let due: Vec<(Uuid,i32)> = sqlx::query_as("SELECT l.id,l.scan_interval_seconds FROM libraries l WHERE l.scan_interval_seconds IS NOT NULL AND l.next_scan_at<=now() AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.idempotency_key='scan:' || l.id::text AND j.state IN ('queued','running')) ORDER BY l.next_scan_at,l.id FOR UPDATE OF l SKIP LOCKED LIMIT 100")
+    let due: Vec<(Uuid,i32)> = sqlx::query_as("SELECT l.id,l.scan_interval_seconds FROM libraries l WHERE l.next_scan_at<=now() AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.idempotency_key='scan:' || l.id::text AND j.state IN ('queued','running')) ORDER BY l.next_scan_at,l.id FOR UPDATE OF l SKIP LOCKED LIMIT 100")
         .fetch_all(&mut *tx).await?;
     let mut count = 0;
     for (id, interval) in due {

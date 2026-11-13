@@ -248,6 +248,7 @@ pub(super) fn decode(entity: &str, id: &str, value: &Value) -> Option<TitleDetai
         }
         .filter(|minutes| *minutes <= 1000),
         certification: certification(value, movie),
+        minimum_age: super::age::minimum_age(value, movie),
         rating,
         ratings: Vec::new(),
         votes,

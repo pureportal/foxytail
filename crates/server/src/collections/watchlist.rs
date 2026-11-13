@@ -29,7 +29,7 @@ pub async fn list(
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(input.library_id)
@@ -42,11 +42,12 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "{} SELECT jsonb_build_object('id',w.id,'choice',{CHOICE}) FROM watchlist w JOIN targets t ON t.library_id=w.library_id AND (w.item_id=t.id AND t.target_type='item' OR w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie') JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($6::uuid IS NULL OR (w.created_at,w.id)<($5,$6)) ORDER BY w.created_at DESC,w.id DESC LIMIT $7",
-        targets()
+        "{} SELECT jsonb_build_object('id',w.id,'choice',{CHOICE}) FROM watchlist w JOIN targets t ON t.library_id=w.library_id AND (w.item_id=t.id AND t.target_type='item' OR w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie') JOIN libraries l ON l.id=w.library_id WHERE {filter} AND {age} AND ($6::uuid IS NULL OR (w.created_at,w.id)<($5,$6)) ORDER BY w.created_at DESC,w.id DESC LIMIT $7",
+        targets(),
+        age = catalog::TARGET_AGE_ALLOWED
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)

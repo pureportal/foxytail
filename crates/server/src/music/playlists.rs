@@ -126,7 +126,7 @@ pub async fn get(
             "SELECT {ITEM_VALUE} FROM playlist_items pi JOIN items i ON i.id=pi.item_id JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND pi.playlist_id=$4 AND i.kind='music' AND NOT l.protected ORDER BY pi.position"
         );
         let items = sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(id)

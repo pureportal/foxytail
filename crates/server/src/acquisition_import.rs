@@ -70,7 +70,9 @@ pub(crate) async fn authorize_target(
 ) -> ApiResult<()> {
     identity.require_admin()?;
     let target = target(tx, library, kind).await?;
-    if protected!=target.protected || (protected && (!identity.unlocked || !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM library_grants WHERE library_id=$1 AND profile_id=$2)").bind(library).bind(identity.profile_id).fetch_one(&mut **tx).await?)) { return Err(ApiError(StatusCode::NOT_FOUND,"unavailable")); }
+    if protected != target.protected || (protected && !identity.unlocked) {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
     accepts(&target)
 }
 
@@ -118,7 +120,7 @@ pub(crate) async fn schedule(
     let library = match previous {
         Some(library) => library,
         None => {
-            crate::catalog::destinations::for_request(&mut tx, identity.profile_id, request)
+            crate::catalog::destinations::for_request(&mut tx, request)
                 .await?
                 .library
         }

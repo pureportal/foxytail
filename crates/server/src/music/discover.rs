@@ -233,7 +233,7 @@ async fn annotate(
         "SELECT DISTINCT g.external_id FROM music_release_groups g JOIN libraries l ON l.id=g.library_id WHERE {} AND l.available AND g.external_id=ANY($4)",
         crate::catalog::ACCESS
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(&groups)

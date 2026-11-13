@@ -166,7 +166,7 @@ async fn administrator(state: &AppState, headers: &HeaderMap) -> ApiResult<Ident
 async fn visible_libraries(state: &AppState, identity: &Identity) -> ApiResult<HashSet<Uuid>> {
     let sql = format!("SELECT l.id FROM libraries l WHERE {ACCESS}");
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .fetch_all(&state.db)

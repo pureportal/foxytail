@@ -130,8 +130,7 @@ pub async fn update(
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
     let automatic = if input.enabled && input.automatic {
-        let destination =
-            crate::catalog::destinations::for_request(&mut tx, identity.profile_id, id).await?;
+        let destination = crate::catalog::destinations::for_request(&mut tx, id).await?;
         Some(super::SelectRelease {
             library_id: destination.library,
             folder_id: None,
@@ -140,14 +139,7 @@ pub async fn update(
         None
     };
     if let Some(target) = automatic.as_ref().filter(|_| input.enabled) {
-        super::automatic::authority::configuration(
-            &mut tx,
-            target,
-            &kind,
-            protected,
-            identity.profile_id,
-        )
-        .await?;
+        super::automatic::authority::configuration(&mut tx, target, &kind, protected).await?;
     }
     let policy = match input.decision_profile_id {
         Some(profile) => {

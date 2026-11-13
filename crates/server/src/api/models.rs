@@ -249,7 +249,7 @@ pub struct Device {
     pub profile_name: String,
     pub device: bool,
     pub administration: bool,
-    pub temporary: bool,
+    pub shared: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingChallenge {
@@ -309,7 +309,9 @@ pub struct Account {
     pub adult: bool,
     pub child: bool,
     pub pin: bool,
-    pub libraries: Vec<Uuid>,
+    pub birth_year: Option<i16>,
+    pub rating_offset: i16,
+    pub allowed_age: Option<i32>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Playlist {

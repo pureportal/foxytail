@@ -83,7 +83,7 @@ async fn current(
     let row = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {alias}.library_id,{alias}.revision,{alias}.source_fields,{alias}.overrides FROM {table} {alias} JOIN libraries l ON l.id={alias}.library_id WHERE {filter} AND {alias}.id=$4 FOR UPDATE OF {alias} FOR SHARE OF l"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(id)

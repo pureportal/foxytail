@@ -28,7 +28,7 @@ struct AuthorizedGrant {
 }
 
 async fn authorized(state: &AppState, id: Uuid, ticket: &str) -> ApiResult<AuthorizedGrant> {
-    let grant: AuthorizedGrant = sqlx::query_as("SELECT o.item_id,o.profile_id,o.delivery,o.playback_session_id,f.id,f.path,f.probe,f.size,f.fingerprint,f.file_revision,i.library_id,l.protected FROM offline_downloads o JOIN sessions s ON s.id=o.session_id JOIN accounts a ON a.id=s.account_id JOIN media_files f ON f.id=o.file_id JOIN items i ON i.id=o.item_id JOIN libraries l ON l.id=i.library_id WHERE o.id=$1 AND o.ticket_hash=$2 AND o.expires_at>now() AND o.source_fingerprint=f.fingerprint AND NOT s.revoked AND NOT s.temporary AND s.expires_at>now() AND f.available AND l.available AND NOT l.protected AND ((s.administration AND a.admin AND a.adult) OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=o.profile_id))")
+    let grant: AuthorizedGrant = sqlx::query_as("SELECT o.item_id,o.profile_id,o.delivery,o.playback_session_id,f.id,f.path,f.probe,f.size,f.fingerprint,f.file_revision,i.library_id,l.protected FROM offline_downloads o JOIN sessions s ON s.id=o.session_id JOIN accounts a ON a.id=s.account_id JOIN media_files f ON f.id=o.file_id JOIN items i ON i.id=o.item_id JOIN libraries l ON l.id=i.library_id WHERE o.id=$1 AND o.ticket_hash=$2 AND o.expires_at>now() AND o.source_fingerprint=f.fingerprint AND NOT s.revoked AND NOT s.shared AND s.expires_at>now() AND f.available AND l.available AND NOT l.protected")
         .bind(id)
         .bind(security::digest(ticket))
         .fetch_optional(&state.db)

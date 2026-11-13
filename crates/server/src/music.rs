@@ -28,7 +28,7 @@ async fn validate_tracks_in(
         ACCESS
     );
     let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(ids)

@@ -69,13 +69,14 @@ pub async fn resolve(
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
     let sql = format!(
-        "SELECT {} FROM {} WHERE {} AND m.movie_id=$4 AND ($5::uuid IS NULL OR m.edition_id=$5) AND ($6::uuid IS NULL OR f.id=$6) AND ($6::uuid IS NOT NULL OR m.extra_type IS NULL) AND ($7::smallint IS NULL OR f.video_resolution=$7) AND f.available AND l.available ORDER BY f.size DESC,f.id",
+        "SELECT {} FROM {} WHERE {} AND {} AND m.movie_id=$4 AND ($5::uuid IS NULL OR m.edition_id=$5) AND ($6::uuid IS NULL OR f.id=$6) AND ($6::uuid IS NOT NULL OR m.extra_type IS NULL) AND ($7::smallint IS NULL OR f.video_resolution=$7) AND f.available AND l.available ORDER BY f.size DESC,f.id",
         catalog::file_columns(),
         catalog::FILE_JOINS,
-        crate::catalog::ACCESS
+        crate::catalog::ACCESS,
+        crate::catalog::AGE_ALLOWED
     );
     let mut rows = sqlx::query_as::<_, catalog::FileRow>(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

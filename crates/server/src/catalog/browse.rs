@@ -146,7 +146,7 @@ pub async fn items(
     let sql = query::page(input.group_titles, input.section, input.sort);
     let mut rows: Vec<(f64, String, Uuid, Value)> =
         sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(&input.query)

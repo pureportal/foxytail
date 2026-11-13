@@ -8,12 +8,14 @@ export * from "./device-credentials.ts";
 export * from "./server-discovery.ts";
 import {
   auth_approve_settings,
+  auth_choose_viewers,
   auth_login,
   auth_lock,
   auth_lock_session,
   auth_logout,
   auth_me,
   auth_resume_session,
+  auth_session_viewers,
   auth_update_me,
   setup_create,
 } from "./generated-api.ts";
@@ -276,7 +278,8 @@ export class Api {
     try {
       return await this.restoreDeviceIdentity(generation);
     } catch (error) {
-      if (generation === this.generation) this.forgetSession();
+      if (generation === this.generation && !(error instanceof ApiError && error.status === 403))
+        this.forgetSession();
       throw error;
     }
   }
@@ -346,6 +349,17 @@ export class Api {
       if (generation === this.generation) this.forgetSession();
       throw error;
     }
+  }
+  viewers() {
+    return auth_session_viewers(this);
+  }
+  async chooseViewers(accounts: string[]) {
+    const generation = this.generation;
+    const started = monotonicClock.now();
+    const identity = await auth_choose_viewers(this, { accounts });
+    if (generation !== this.generation) throw new ApiError("session_changed", 409);
+    this.generation++;
+    return this.acceptIdentity(identity, this.generation, started);
   }
   async lockSession() {
     const generation = this.generation;

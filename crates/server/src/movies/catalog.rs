@@ -159,12 +159,13 @@ pub(crate) fn movie_value() -> String {
 }
 pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND {PRESENT} AND w.id=$4",
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND {} AND {PRESENT} AND w.id=$4",
         movie_value(),
-        catalog::ACCESS
+        catalog::ACCESS,
+        catalog::MOVIE_AGE_ALLOWED
     );
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -193,8 +194,9 @@ pub async fn list(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {} AND {} AND {}",
+        "{} AND {} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4) AND {} AND {} AND ($7::int IS NULL OR w.year>=$7) AND ($8::int IS NULL OR w.year<=$8) AND {} AND (NOT $10 OR {AVAILABLE}) AND {RESOLUTION} AND {} AND {} AND {}",
         catalog::ACCESS,
+        catalog::MOVIE_AGE_ALLOWED,
         catalog::filters::title_condition(
             "w.title",
             &crate::metadata::details::keywords_sql("movie", "w.external_ids"),
@@ -230,7 +232,7 @@ pub async fn list(
         );
         Some(
             sqlx::query_as(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(input.library_id)
@@ -258,7 +260,7 @@ pub async fn list(
         movie_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -294,20 +296,21 @@ pub async fn facets(
 ) -> ApiResult<Json<MovieFacets>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let scope = format!(
-        "{} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4)",
-        catalog::ACCESS
+        "{} AND {} AND {PRESENT} AND ($4::uuid IS NULL OR w.library_id=$4)",
+        catalog::ACCESS,
+        catalog::MOVIE_AGE_ALLOWED
     );
     let tags: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT tag FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL jsonb_array_elements_text(coalesce({},'[]')) AS t(tag) WHERE {scope} ORDER BY tag LIMIT 2000",
         crate::metadata::details::keywords_sql("movie", "w.external_ids")
     )))
-    .bind(identity.admin).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
+    .bind(identity.age_limit).bind(identity.profile_id).bind(identity.unlocked).bind(input.library_id)
     .fetch_all(&state.db).await?;
     let genres: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT genre FROM movie_works w JOIN libraries l ON l.id=w.library_id CROSS JOIN LATERAL {} AS g(genre) WHERE {scope} AND length(genre) BETWEEN 1 AND 200 ORDER BY genre LIMIT 500",
         catalog::filters::genre_values(&metadata())
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -317,7 +320,7 @@ pub async fn facets(
         "SELECT DISTINCT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope}",
         anime()
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -326,7 +329,7 @@ pub async fn facets(
     let years: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT w.year FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope} AND w.year IS NOT NULL ORDER BY w.year"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -335,7 +338,7 @@ pub async fn facets(
     let unavailable: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT EXISTS(SELECT 1 FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope} AND NOT {AVAILABLE})"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -344,7 +347,7 @@ pub async fn facets(
     let resolutions: Vec<i16> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT f.video_resolution FROM movie_works w JOIN libraries l ON l.id=w.library_id JOIN movie_items m ON m.movie_id=w.id JOIN media_files f ON f.item_id=m.item_id WHERE {scope} AND l.available AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution IS NOT NULL ORDER BY f.video_resolution DESC"
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(input.library_id)
@@ -484,13 +487,14 @@ pub async fn versions(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"));
     }
     let filter = format!(
-        "{} AND m.movie_id=$4 AND (m.extra_type IS NOT NULL)=$5 AND ($6::uuid IS NULL OR m.edition_id=$6)",
-        catalog::ACCESS
+        "{} AND {} AND m.movie_id=$4 AND (m.extra_type IS NOT NULL)=$5 AND ($6::uuid IS NULL OR m.edition_id=$6)",
+        catalog::ACCESS,
+        catalog::AGE_ALLOWED
     );
     if let Some(cursor) = input.cursor {
         let sql = format!("SELECT EXISTS(SELECT 1 FROM {FILE_JOINS} WHERE {filter} AND f.id=$7)");
         if !sqlx::query_scalar::<_, bool>(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(id)
@@ -508,7 +512,7 @@ pub async fn versions(
         file_columns()
     );
     let mut rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -543,7 +547,7 @@ pub async fn select_edition(
         catalog::ACCESS
     );
     let library: Uuid = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

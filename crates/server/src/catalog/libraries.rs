@@ -39,7 +39,7 @@ pub async fn list(
         "SELECT l.id,l.name,l.managed,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.decision_profile_id,l.parent_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
     );
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .fetch_all(&state.db)
@@ -113,34 +113,15 @@ pub struct LibraryInput {
     folders: Vec<FolderInput>,
     #[serde(default)]
     managed: bool,
-    #[serde(default)]
-    protected: bool,
 }
 
 pub(crate) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.len() <= 120 && !name.chars().any(char::is_control)
 }
 
-fn authorize_protected(identity: &Identity, protected: bool) -> ApiResult<()> {
-    if protected && !identity.adult {
-        return Err(ApiError(StatusCode::FORBIDDEN, "adult_account_required"));
-    }
-    Ok(())
-}
-
-async fn resolve_folder(
-    state: &AppState,
-    input: &FolderInput,
-    protected: bool,
-) -> ApiResult<PathBuf> {
+async fn resolve_folder(state: &AppState, input: &FolderInput) -> ApiResult<PathBuf> {
     if !folders::KINDS.contains(&input.kind.as_str()) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
-    }
-    if input.kind == "adult" && !protected {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "protected_library_required",
-        ));
     }
     let path = roots::resolve_library(&state.config, std::path::Path::new(&input.path))
         .await
@@ -159,7 +140,8 @@ async fn insert_folders(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     library: Uuid,
     resolved: &[(PathBuf, String)],
-) -> ApiResult<()> {
+) -> ApiResult<Vec<Uuid>> {
+    let mut targets = Vec::new();
     for (index, (path, kind)) in resolved.iter().enumerate() {
         if resolved[..index]
             .iter()
@@ -168,13 +150,49 @@ async fn insert_folders(
             return Err(ApiError(StatusCode::CONFLICT, "overlapping_storage_root"));
         }
         roots::validate_library(state, tx, path).await?;
+        let owner = if kind == "adult" {
+            owner_of_adult(tx, library).await?
+        } else {
+            library
+        };
         sqlx::query("INSERT INTO library_folders(id,library_id,kind,path) VALUES($1,$2,$3,$4)")
             .bind(Uuid::new_v4())
-            .bind(library)
+            .bind(owner)
             .bind(kind)
             .bind(path.to_string_lossy().as_ref())
             .execute(&mut **tx)
             .await?;
+        if !targets.contains(&owner) {
+            targets.push(owner);
+        }
+    }
+    Ok(targets)
+}
+
+async fn owner_of_adult(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    library: Uuid,
+) -> ApiResult<Uuid> {
+    let protected: bool = sqlx::query_scalar("SELECT protected FROM libraries WHERE id=$1")
+        .bind(library)
+        .fetch_one(&mut **tx)
+        .await?;
+    if protected {
+        Ok(library)
+    } else {
+        super::layout::private_partition(tx, library).await
+    }
+}
+
+async fn scan_all(state: &AppState, libraries: &[Uuid]) -> ApiResult<()> {
+    for library in libraries {
+        jobs::enqueue(
+            state,
+            "scan",
+            json!({"library_id":library}),
+            format!("scan:{library}"),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -190,38 +208,22 @@ pub async fn create(
     if !valid_name(&input.name) || input.folders.is_empty() || input.folders.len() > 32 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
     }
-    authorize_protected(&identity, input.protected)?;
     let mut resolved = Vec::with_capacity(input.folders.len());
     for folder in &input.folders {
-        resolved.push((
-            resolve_folder(&state, folder, input.protected).await?,
-            folder.kind.clone(),
-        ));
+        resolved.push((resolve_folder(&state, folder).await?, folder.kind.clone()));
     }
     let id = Uuid::new_v4();
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
-    sqlx::query("INSERT INTO libraries(id,name,managed,protected) VALUES($1,$2,$3,$4)")
+    sqlx::query("INSERT INTO libraries(id,name,managed,protected) VALUES($1,$2,$3,false)")
         .bind(id)
         .bind(input.name.trim())
         .bind(input.managed)
-        .bind(input.protected)
         .execute(&mut *tx)
         .await?;
-    insert_folders(&state, &mut tx, id, &resolved).await?;
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-        .bind(id)
-        .bind(identity.profile_id)
-        .execute(&mut *tx)
-        .await?;
+    let targets = insert_folders(&state, &mut tx, id, &resolved).await?;
     tx.commit().await?;
-    jobs::enqueue(
-        &state,
-        "scan",
-        json!({"library_id":id}),
-        format!("scan:{id}"),
-    )
-    .await?;
+    scan_all(&state, &targets).await?;
     crate::api::response(json!({"id":id}))
 }
 
@@ -230,7 +232,6 @@ pub async fn create(
 pub struct LibraryUpdate {
     name: Option<String>,
     managed: Option<bool>,
-    protected: Option<bool>,
     balanced: Option<bool>,
 }
 
@@ -238,16 +239,16 @@ async fn editable(
     identity: &Identity,
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,
-) -> ApiResult<bool> {
+) -> ApiResult<()> {
     let protected: Option<bool> =
         sqlx::query_scalar("SELECT protected FROM libraries WHERE id=$1 FOR UPDATE")
             .bind(id)
             .fetch_optional(&mut **tx)
             .await?;
     match protected {
-        Some(true) if !identity.unlocked => Err(ApiError(StatusCode::NOT_FOUND, "unavailable")),
-        Some(protected) => Ok(protected),
-        None => Err(ApiError(StatusCode::NOT_FOUND, "unavailable")),
+        Some(false) => Ok(()),
+        Some(true) if identity.unlocked => Ok(()),
+        _ => Err(ApiError(StatusCode::NOT_FOUND, "unavailable")),
     }
 }
 
@@ -265,41 +266,23 @@ pub async fn update(
     }
     let mut tx = state.db.begin().await?;
     editable(&identity, &mut tx, id).await?;
-    let (child, standard): (bool, bool) = sqlx::query_as("SELECT l.parent_id IS NOT NULL,EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1")
+    let child: bool = sqlx::query_scalar("SELECT parent_id IS NOT NULL FROM libraries WHERE id=$1")
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-    if child || (standard && input.protected.is_some()) {
+    if child {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library"));
     }
-    if let Some(next) = input.protected {
-        authorize_protected(&identity, next)?;
-        if !next {
-            let adult: bool = sqlx::query_scalar(
-                "SELECT EXISTS(SELECT 1 FROM library_folders WHERE library_id=$1 AND kind='adult')",
-            )
-            .bind(id)
-            .fetch_one(&mut *tx)
-            .await?;
-            if adult {
-                return Err(ApiError(
-                    StatusCode::BAD_REQUEST,
-                    "protected_library_required",
-                ));
-            }
-        }
-    }
-    sqlx::query("UPDATE libraries SET name=coalesce($2,name),managed=coalesce($3,managed),protected=coalesce($4,protected),balanced=coalesce($5,balanced) WHERE id=$1")
+    sqlx::query("UPDATE libraries SET name=coalesce($2,name),managed=coalesce($3,managed),balanced=coalesce($4,balanced) WHERE id=$1")
         .bind(id)
         .bind(input.name.as_deref().map(str::trim))
         .bind(input.managed)
-        .bind(input.protected)
         .bind(input.balanced)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE libraries SET name=coalesce($2,name),managed=coalesce($3,managed),balanced=coalesce($4,balanced) WHERE parent_id=$1")
+    sqlx::query("UPDATE libraries SET name=coalesce($2 || ' (Private)',name),managed=coalesce($3,managed),balanced=coalesce($4,balanced) WHERE parent_id=$1")
         .bind(id)
-        .bind(input.name.as_deref().map(super::layout::private_name))
+        .bind(input.name.as_deref().map(str::trim))
         .bind(input.managed)
         .bind(input.balanced)
         .execute(&mut *tx)
@@ -319,21 +302,16 @@ pub async fn add_folder(
     identity.require_settings()?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
-    let protected = editable(&identity, &mut tx, id).await?;
-    let path = resolve_folder(&state, &input, protected).await?;
-    insert_folders(&state, &mut tx, id, &[(path.clone(), input.kind.clone())]).await?;
+    editable(&identity, &mut tx, id).await?;
+    let path = resolve_folder(&state, &input).await?;
+    let targets =
+        insert_folders(&state, &mut tx, id, &[(path.clone(), input.kind.clone())]).await?;
     let folder: Uuid = sqlx::query_scalar("SELECT id FROM library_folders WHERE path=$1")
         .bind(path.to_string_lossy().as_ref())
         .fetch_one(&mut *tx)
         .await?;
     tx.commit().await?;
-    jobs::enqueue(
-        &state,
-        "scan",
-        json!({"library_id":id}),
-        format!("scan:{id}"),
-    )
-    .await?;
+    scan_all(&state, &targets).await?;
     crate::api::response(json!({"id":folder}))
 }
 

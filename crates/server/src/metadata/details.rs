@@ -1,3 +1,4 @@
+mod age;
 mod decode;
 
 use crate::{
@@ -31,6 +32,7 @@ pub struct TitleDetails {
     pub release_date: Option<String>,
     pub runtime: Option<u32>,
     pub certification: Option<String>,
+    pub minimum_age: Option<u8>,
     pub rating: Option<f64>,
     pub ratings: Vec<super::ratings::TitleRating>,
     pub votes: Option<u32>,

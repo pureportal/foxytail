@@ -29,7 +29,16 @@ pub mod sections;
 pub mod title_state;
 pub mod watch;
 
-pub const ACCESS: &str = "((NOT l.protected AND ($1 OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2))) OR (l.protected AND $3 AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=$2)))";
+pub const ACCESS: &str = "(NOT l.protected OR $3)";
+pub const AGE_ALLOWED: &str =
+    "($1::integer IS NULL OR item_minimum_age(i.id,i.kind,i.external_ids)<=$1)";
+pub const MOVIE_AGE_ALLOWED: &str =
+    "($1::integer IS NULL OR title_minimum_age('movie',w.external_ids)<=$1)";
+pub const SERIES_AGE_ALLOWED: &str =
+    "($1::integer IS NULL OR title_minimum_age('tv',s.external_ids)<=$1)";
+pub const EPISODE_AGE_ALLOWED: &str = "($1::integer IS NULL OR title_minimum_age('tv',(SELECT x.external_ids FROM tv_series x WHERE x.id=e.series_id))<=$1)";
+pub const TARGET_AGE_ALLOWED: &str = "($1::integer IS NULL OR t.minimum_age<=$1)";
+pub const BOOK_AGE_ALLOWED: &str = "($1::integer IS NULL OR b.category='children')";
 pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
     'id',i.id,
     'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),
@@ -56,50 +65,16 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
         ORDER BY (a.target_kind='item') DESC LIMIT 1))";
 pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(
-        "SELECT {ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND i.id=$4"
+        "SELECT {ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND {AGE_ALLOWED} AND i.id=$4"
     );
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
-}
-#[derive(Deserialize, utoipa::ToSchema)]
-pub struct GrantInput {
-    account_id: Uuid,
-    allow: bool,
-}
-#[utoipa::path(put, path = "/api/v1/libraries/{id}/grants", operation_id = "catalog_grant", tag = "catalog", request_body = GrantInput, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn grant(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(input): Json<GrantInput>,
-) -> ApiResult<StatusCode> {
-    auth::authenticate(&state, &headers)
-        .await?
-        .require_settings()?;
-    if input.allow {
-        let eligible:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM libraries l,accounts a WHERE l.id=$1 AND a.id=$2 AND (NOT l.protected OR a.adult))").bind(id).bind(input.account_id).fetch_one(&state.db).await?;
-        if !eligible {
-            return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_grant"));
-        }
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) SELECT $1,id FROM profiles WHERE account_id=$2 ON CONFLICT DO NOTHING")
-            .bind(id)
-            .bind(input.account_id)
-            .execute(&state.db)
-            .await?;
-    } else {
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=(SELECT id FROM profiles WHERE account_id=$2)")
-            .bind(id)
-            .bind(input.account_id)
-            .execute(&state.db)
-            .await?;
-    }
-    Ok(StatusCode::NO_CONTENT)
 }
 #[utoipa::path(post, path = "/api/v1/libraries/{id}/scan", operation_id = "catalog_scan", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::JobId), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn scan(

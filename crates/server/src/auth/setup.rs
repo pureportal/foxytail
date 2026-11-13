@@ -58,6 +58,8 @@ async fn first_account(
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: input.username,
             password: input.password,
             admin: true,

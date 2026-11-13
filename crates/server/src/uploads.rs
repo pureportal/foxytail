@@ -138,7 +138,7 @@ async fn target_protection(
         crate::catalog::ACCESS
     );
     let (protected, managed): (bool, bool) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

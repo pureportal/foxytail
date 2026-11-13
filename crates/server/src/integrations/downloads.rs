@@ -95,13 +95,7 @@ pub async fn action(
             .ok_or(ApiError(StatusCode::BAD_REQUEST, "nzb_required"))?;
         let library = {
             let mut connection = state.db.acquire().await?;
-            match crate::catalog::destinations::for_request(
-                &mut connection,
-                identity.profile_id,
-                request_id,
-            )
-            .await
-            {
+            match crate::catalog::destinations::for_request(&mut connection, request_id).await {
                 Ok(destination) => Some(destination.library),
                 Err(ApiError(_, "library_folder_unavailable")) => None,
                 Err(error) => return Err(error),

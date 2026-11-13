@@ -134,8 +134,7 @@ pub async fn submit(
     let identity = auth::authenticate(&state, &headers).await?;
     let (kind, protected) = request(&state, &identity, id).await?;
     let mut tx = state.db.begin().await?;
-    let destination =
-        crate::catalog::destinations::for_request(&mut tx, identity.profile_id, id).await?;
+    let destination = crate::catalog::destinations::for_request(&mut tx, id).await?;
     let input = SelectRelease {
         library_id: destination.library,
         folder_id: None,

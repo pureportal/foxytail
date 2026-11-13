@@ -1,7 +1,6 @@
 use super::{disks, roots, sections};
 use crate::{
-    AppState,
-    auth::{self, Identity},
+    AppState, auth,
     error::{ApiError, ApiResult},
     jobs,
 };
@@ -17,10 +16,6 @@ use std::path::PathBuf;
 use uuid::Uuid;
 
 const MOST_ROOTS: usize = 16;
-
-pub(crate) fn private_name(name: &str) -> String {
-    format!("{} (Private)", name.trim())
-}
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -55,15 +50,15 @@ async fn insert_sections(
     state: &AppState,
     tx: &mut Transaction<'_, Postgres>,
     library: Uuid,
-    private: Option<Uuid>,
+    private: Uuid,
     root: &std::path::Path,
 ) -> ApiResult<()> {
     let root_text = root.to_string_lossy().into_owned();
     for section in sections::ALL {
-        let owner = match (section.protected(), private) {
-            (false, _) => library,
-            (true, Some(private)) => private,
-            (true, None) => continue,
+        let owner = if section.protected() {
+            private
+        } else {
+            library
         };
         let path = section
             .directories()
@@ -92,26 +87,22 @@ async fn insert_sections(
     Ok(())
 }
 
-async fn create_private(
+pub(crate) async fn private_partition(
     tx: &mut Transaction<'_, Postgres>,
-    identity: &Identity,
     library: Uuid,
-    name: &str,
-    managed: bool,
 ) -> ApiResult<Uuid> {
+    let existing: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM libraries WHERE parent_id=$1 FOR UPDATE")
+            .bind(library)
+            .fetch_optional(&mut **tx)
+            .await?;
+    if let Some(existing) = existing {
+        return Ok(existing);
+    }
     let id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO libraries(id,name,managed,protected,parent_id) VALUES($1,$2,$3,true,$4)",
-    )
-    .bind(id)
-    .bind(private_name(name))
-    .bind(managed)
-    .bind(library)
-    .execute(&mut **tx)
-    .await?;
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
+    sqlx::query("INSERT INTO libraries(id,name,managed,balanced,decision_profile_id,metadata_policy,scan_interval_seconds,protected,parent_id) SELECT $1,name || ' (Private)',managed,balanced,decision_profile_id,metadata_policy,scan_interval_seconds,true,id FROM libraries WHERE id=$2")
         .bind(id)
-        .bind(identity.profile_id)
+        .bind(library)
         .execute(&mut **tx)
         .await?;
     Ok(id)
@@ -163,28 +154,12 @@ pub async fn create(
         .bind(input.name.trim())
         .execute(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-        .bind(id)
-        .bind(identity.profile_id)
-        .execute(&mut *tx)
-        .await?;
-    let private = if identity.adult {
-        Some(create_private(&mut tx, &identity, id, &input.name, true).await?)
-    } else {
-        None
-    };
+    let private = private_partition(&mut tx, id).await?;
     for root in &resolved {
         insert_sections(&state, &mut tx, id, private, root).await?;
     }
     tx.commit().await?;
-    scan(
-        &state,
-        &[Some(id), private]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>(),
-    )
-    .await?;
+    scan(&state, &[id, private]).await?;
     crate::api::response(json!({"id":id}))
 }
 
@@ -200,7 +175,7 @@ pub async fn add_root(
     let root = resolve_root(&state, &input).await?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
-    let (name, managed, standard): (String, bool, bool) = sqlx::query_as("SELECT l.name,l.managed,EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1 AND l.parent_id IS NULL AND NOT l.protected FOR UPDATE")
+    let standard: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1 AND l.parent_id IS NULL AND NOT l.protected FOR UPDATE")
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?
@@ -208,27 +183,9 @@ pub async fn add_root(
     if !standard {
         return Err(ApiError(StatusCode::CONFLICT, "standard_library_required"));
     }
-    let existing: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM libraries WHERE parent_id=$1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    let private = match existing {
-        Some(private) => Some(private),
-        None if identity.adult => {
-            Some(create_private(&mut tx, &identity, id, &name, managed).await?)
-        }
-        None => None,
-    };
+    let private = private_partition(&mut tx, id).await?;
     insert_sections(&state, &mut tx, id, private, &root).await?;
     tx.commit().await?;
-    scan(
-        &state,
-        &[Some(id), private]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>(),
-    )
-    .await?;
+    scan(&state, &[id, private]).await?;
     Ok(StatusCode::NO_CONTENT)
 }

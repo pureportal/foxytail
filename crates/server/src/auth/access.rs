@@ -61,6 +61,7 @@ pub async fn approve(
     Json(input): Json<SettingsApproval>,
 ) -> ApiResult<Json<crate::api::models::Expiry>> {
     let identity = authenticate(&state, &headers).await?;
+    identity.require_personal()?;
     throttle(&state, &format!("approve:{}", identity.account_id), 5).await?;
     verify_secret(&state, identity.account_id, input.pin, input.password).await?;
     let expiry: DateTime<Utc> = sqlx::query_scalar(
@@ -76,10 +77,18 @@ pub async fn approve(
 pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let identity = authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
-    sqlx::query("UPDATE sessions SET locked=NOT temporary,revoked=temporary,unlocked_until=NULL,settings_until=NULL WHERE id=$1")
-        .bind(identity.session_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE sessions SET locked=true,unlocked_until=NULL,settings_until=NULL WHERE id=$1",
+    )
+    .bind(identity.session_id)
+    .execute(&mut *tx)
+    .await?;
+    if identity.shared {
+        sqlx::query("DELETE FROM session_party WHERE session_id=$1")
+            .bind(identity.session_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     sqlx::query("UPDATE playback_sessions SET cancelled=true WHERE session_id=$1")
         .bind(identity.session_id)
         .execute(&mut *tx)
@@ -102,6 +111,9 @@ pub async fn resume(
     Json(input): Json<Resume>,
 ) -> ApiResult<Json<Identity>> {
     let identity = authenticate_session(&state, &headers, true).await?;
+    if identity.shared {
+        return Err(ApiError(StatusCode::CONFLICT, "viewers_required"));
+    }
     if identity.pin {
         throttle(&state, &format!("resume:{}", identity.account_id), 5).await?;
         let pin = input
@@ -136,6 +148,7 @@ pub async fn update(
     Json(input): Json<Preferences>,
 ) -> ApiResult<Json<Identity>> {
     let identity = authenticate(&state, &headers).await?;
+    identity.require_personal()?;
     if input.name.as_deref().is_some_and(|name| !valid_name(name))
         || input
             .unlock_minutes

@@ -123,9 +123,10 @@ async fn owned(
 ) -> Result<Option<Value>> {
     let query = if movie {
         sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND NOT l.protected AND {} AND ((lower(w.title)=lower($4) AND ($6::int IS NULL OR w.year IS NULL OR abs(w.year-$6)<=1)) OR w.external_ids->'tmdb:movie'->>'id'=$5) ORDER BY (w.external_ids->'tmdb:movie'->>'id'=$5) DESC NULLS LAST,w.id LIMIT 1",
+            "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND {} AND NOT l.protected AND {} AND ((lower(w.title)=lower($4) AND ($6::int IS NULL OR w.year IS NULL OR abs(w.year-$6)<=1)) OR w.external_ids->'tmdb:movie'->>'id'=$5) ORDER BY (w.external_ids->'tmdb:movie'->>'id'=$5) DESC NULLS LAST,w.id LIMIT 1",
             movies::catalog::movie_value(),
             catalog::ACCESS,
+            catalog::MOVIE_AGE_ALLOWED,
             movies::catalog::PRESENT
         )))
     } else {
@@ -136,7 +137,7 @@ async fn owned(
         )))
     };
     let query = query
-        .bind(viewer.admin)
+        .bind(viewer.age_limit)
         .bind(viewer.profile)
         .bind(false)
         .bind(&pick.title)
@@ -165,7 +166,7 @@ async fn book(state: &AppState, viewer: Viewer, pick: &RecommendedTitle) -> Resu
         books::catalog::FROM,
         books::catalog::scope()
     )))
-    .bind(viewer.admin)
+    .bind(viewer.age_limit)
     .bind(viewer.profile)
     .bind(false)
     .bind(&pick.title)
@@ -181,7 +182,7 @@ async fn track(state: &AppState, viewer: Viewer, pick: &RecommendedTitle) -> Res
         access = catalog::ACCESS,
         visible = music::catalog::TRACK_VISIBLE,
     )))
-    .bind(viewer.admin)
+    .bind(viewer.age_limit)
     .bind(viewer.profile)
     .bind(false)
     .bind(&pick.title)

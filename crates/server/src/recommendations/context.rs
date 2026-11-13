@@ -9,7 +9,7 @@ const BOOK_PRESENT: &str = "EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b
 
 async fn strings(state: &AppState, viewer: Viewer, sql: String) -> Result<Vec<String>> {
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(viewer.admin)
+        .bind(viewer.age_limit)
         .bind(viewer.profile)
         .bind(false)
         .bind(LIBRARY_LIMIT)
@@ -27,9 +27,10 @@ fn only(anime: String, kind: RecommendationKind) -> String {
 
 fn movies_sql(kind: RecommendationKind) -> String {
     format!(
-        "SELECT w.title || ' (' || coalesce(w.year::text || ', ','') || CASE WHEN {anime} THEN 'anime movie' ELSE 'movie' END || ')' AS line,(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id) AS added FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {present} AND {only}",
+        "SELECT w.title || ' (' || coalesce(w.year::text || ', ','') || CASE WHEN {anime} THEN 'anime movie' ELSE 'movie' END || ')' AS line,(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id) AS added FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND {movie_age} AND NOT l.protected AND {present} AND {only}",
         anime = movies::catalog::anime(),
         access = catalog::ACCESS,
+        movie_age = catalog::MOVIE_AGE_ALLOWED,
         present = movies::catalog::PRESENT,
         only = only(movies::catalog::anime(), kind),
     )
@@ -65,8 +66,9 @@ async fn books(state: &AppState, viewer: Viewer) -> Result<Vec<String>> {
         state,
         viewer,
         format!(
-            "SELECT b.title || coalesce(' by ' || b.authors[1],'') || ' (' || coalesce(b.year::text || ', ','') || b.category || ')' FROM book_entries b JOIN libraries l ON l.id=b.library_id WHERE {} AND NOT l.protected AND {BOOK_PRESENT} ORDER BY b.added_at DESC,b.item_id LIMIT $4",
-            catalog::ACCESS
+            "SELECT b.title || coalesce(' by ' || b.authors[1],'') || ' (' || coalesce(b.year::text || ', ','') || b.category || ')' FROM book_entries b JOIN libraries l ON l.id=b.library_id WHERE {} AND {} AND NOT l.protected AND {BOOK_PRESENT} ORDER BY b.added_at DESC,b.item_id LIMIT $4",
+            catalog::ACCESS,
+            catalog::BOOK_AGE_ALLOWED
         ),
     )
     .await

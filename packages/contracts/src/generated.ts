@@ -607,6 +607,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/session/viewers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["auth_session_viewers"];
+    put: operations["auth_choose_viewers"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/books": {
     parameters: {
       query?: never;
@@ -1546,22 +1562,6 @@ export interface paths {
     put?: never;
     post?: never;
     delete: operations["catalog_remove_library_folder"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/libraries/{id}/grants": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["catalog_grant"];
-    post?: never;
-    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3687,26 +3687,32 @@ export interface components {
     Account: {
       admin: boolean;
       adult: boolean;
+      allowed_age?: number | null;
+      birth_year?: number | null;
       child: boolean;
       id: string;
-      libraries: string[];
       name: string;
       pin: boolean;
+      rating_offset: number;
       username: string;
     };
     AccountInput: {
       admin?: boolean;
       adult: boolean;
+      birth_year?: number | null;
       child?: boolean;
       name?: string | null;
       password: string;
+      rating_offset?: number;
       username: string;
     };
     AccountUpdate: {
       admin?: boolean | null;
       adult?: boolean | null;
+      birth_year?: number | null;
       child?: boolean | null;
       name?: string | null;
+      rating_offset?: number | null;
     };
     Action: {
       action: string;
@@ -3730,6 +3736,7 @@ export interface components {
       administration?: boolean;
       deny?: boolean;
       user_code: string;
+      viewers?: string[] | null;
     };
     Artwork: {
       credit?: components["schemas"]["ArtworkCredit"] | null;
@@ -4273,7 +4280,7 @@ export interface components {
       name: string;
       profile_name: string;
       revoked: boolean;
-      temporary: boolean;
+      shared: boolean;
       user_agent?: string | null;
       username: string;
     };
@@ -4557,10 +4564,6 @@ export interface components {
       started: boolean;
       watched_count: number;
     };
-    GrantInput: {
-      account_id: string;
-      allow: boolean;
-    };
     HistoryEntry: {
       changed_at: string;
       id: number;
@@ -4572,8 +4575,10 @@ export interface components {
       account_id: string;
       admin: boolean;
       adult: boolean;
+      age_limit?: number | null;
       child: boolean;
       csrf: string;
+      party: string[];
       permissions_version: string;
       pin: boolean;
       profile_id: string;
@@ -4582,7 +4587,7 @@ export interface components {
       session_id: string;
       settings_approved: boolean;
       settings_until?: string | null;
-      temporary: boolean;
+      shared: boolean;
       unlock_minutes: number;
       unlocked: boolean;
       unlocked_until?: string | null;
@@ -4756,7 +4761,6 @@ export interface components {
       folders: components["schemas"]["FolderInput"][];
       managed?: boolean;
       name: string;
-      protected?: boolean;
     };
     LibraryRootInput: {
       disk: string;
@@ -4766,7 +4770,6 @@ export interface components {
       balanced?: boolean | null;
       managed?: boolean | null;
       name?: string | null;
-      protected?: boolean | null;
     };
     Login: {
       password: string;
@@ -5932,12 +5935,12 @@ export interface components {
       | "waiting";
     RunState: "running" | "answered" | "failed" | "waiting";
     ScanSchedule: {
-      interval_seconds?: number | null;
-      next_scan_at?: string | null;
+      interval_seconds: number;
+      next_scan_at: string;
       revision: number;
     };
     ScanScheduleInput: {
-      interval_seconds?: number | null;
+      interval_seconds: number;
       revision: number;
     };
     ScoreLine: {
@@ -6076,7 +6079,6 @@ export interface components {
     };
     Start: {
       device_name: string;
-      temporary?: boolean;
     };
     StorageBalance: {
       disks: components["schemas"]["BalanceDisk"][];
@@ -6215,6 +6217,7 @@ export interface components {
       episodes: number | null;
       genres: string[];
       keywords: string[];
+      minimum_age: number | null;
       networks: string[];
       original_language: string | null;
       original_title: string | null;
@@ -6372,6 +6375,14 @@ export interface components {
       queue: components["schemas"]["VideoQueue"];
     };
     VideoQueueStatus: "idle" | "ready" | "playing" | "blocked" | "complete";
+    Viewer: {
+      child: boolean;
+      id: string;
+      name: string;
+    };
+    ViewerSelection: {
+      accounts: string[];
+    };
     Vpn: "none" | "nordvpn" | "wireguard";
     WatchOrder: {
       groups: components["schemas"]["WatchOrderGroup"][];
@@ -7863,6 +7874,64 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["Resume"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Identity"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_session_viewers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Viewer"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_choose_viewers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ViewerSelection"];
       };
     };
     responses: {
@@ -10189,37 +10258,6 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  catalog_grant: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["GrantInput"];
-      };
-    };
     responses: {
       204: {
         headers: {

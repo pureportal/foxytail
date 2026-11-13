@@ -103,7 +103,7 @@ pub async fn artists(
         );
         Some(
             sqlx::query_as::<_, (String, Uuid)>(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(&input.query)
@@ -121,7 +121,7 @@ pub async fn artists(
         artist_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(&input.query)
@@ -151,7 +151,7 @@ pub async fn artist(
     );
     crate::api::response(
         sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(id)
@@ -184,7 +184,7 @@ pub async fn releases(
         );
         Some(
             sqlx::query_as::<_, (String, Uuid)>(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(&input.query)
@@ -207,7 +207,7 @@ pub async fn releases(
         release_value()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(&input.query)
@@ -240,7 +240,7 @@ pub async fn facets(
         release_filter()
     );
     let genres: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
@@ -256,7 +256,7 @@ async fn release_record(state: &AppState, identity: &auth::Identity, id: Uuid) -
         release_filter()
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)
@@ -296,7 +296,7 @@ pub async fn tracks(
         );
         Some(
             sqlx::query_as::<_, (i32, i32, String, String, Uuid)>(sqlx::AssertSqlSafe(sql))
-                .bind(identity.admin)
+                .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
                 .bind(id)
@@ -312,7 +312,7 @@ pub async fn tracks(
         "SELECT jsonb_build_object('item',{ITEM_VALUE},'recording_id',rr.id,'recording_title',rr.title,'recording_external_id',rr.external_id,'identity_review',rr.identity_review,'release_id',t.release_id,'disc_id',t.disc_id,'disc_number',d.number,'number',t.number,'position_label',t.position_label,'credits',COALESCE((SELECT jsonb_agg(jsonb_build_object('artist_id',c.artist_id,'name',c.credited_name,'role',c.role,'position',c.position,'joinphrase',c.joinphrase) ORDER BY c.role,c.position) FROM music_credits c WHERE c.item_id=i.id),'[]'::jsonb)) FROM music_tracks t JOIN items i ON i.id=t.item_id JOIN libraries l ON l.id=t.library_id JOIN music_discs d ON d.id=t.disc_id JOIN music_recordings rr ON rr.id=t.recording_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {filter} AND ($9::uuid IS NULL OR (COALESCE(d.number,2147483647),COALESCE(t.number,2147483647),t.sort_position,i.sort_title,i.id)>($5::integer,$6::integer,$7::text,$8::text,$9::uuid)) ORDER BY COALESCE(d.number,2147483647),COALESCE(t.number,2147483647),t.sort_position,i.sort_title,i.id LIMIT $10"
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

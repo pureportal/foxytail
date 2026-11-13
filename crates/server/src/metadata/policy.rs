@@ -124,7 +124,7 @@ async fn authorized(state: &AppState, identity: &auth::Identity, id: Uuid) -> Ap
         catalog::ACCESS
     );
     let value: Option<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

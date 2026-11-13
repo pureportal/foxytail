@@ -43,7 +43,7 @@ pub async fn reviews(
             catalog::ACCESS
         );
         if !sqlx::query_scalar::<_, bool>(sqlx::AssertSqlSafe(sql))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .bind(cursor)
@@ -59,7 +59,7 @@ pub async fn reviews(
         catalog::ACCESS
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.cursor)
@@ -97,7 +97,7 @@ pub async fn assign(
         catalog::ACCESS
     );
     if sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(sql))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(library)

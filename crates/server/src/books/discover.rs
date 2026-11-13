@@ -85,7 +85,7 @@ async fn annotate(
         "SELECT lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title)),b.authors,b.languages FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id WHERE {} AND l.available AND lower(coalesce(CASE WHEN b.category IN ('comic','manga') THEN b.series END,b.title))=ANY($4) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)",
         crate::catalog::ACCESS
     )))
-    .bind(identity.admin)
+    .bind(identity.age_limit)
     .bind(identity.profile_id)
     .bind(identity.unlocked)
     .bind(&titles)

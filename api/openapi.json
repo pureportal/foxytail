@@ -2151,6 +2151,90 @@
         ]
       }
     },
+    "/api/v1/auth/session/viewers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_session_viewers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Viewer"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_choose_viewers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewerSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/books": {
       "get": {
         "tags": [
@@ -6175,56 +6259,6 @@
             }
           }
         ],
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/libraries/{id}/grants": {
-      "put": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_grant",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GrantInput"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "204": {},
           "default": {
@@ -15345,7 +15379,7 @@
           "adult",
           "child",
           "pin",
-          "libraries"
+          "rating_offset"
         ],
         "properties": {
           "admin": {
@@ -15354,6 +15388,20 @@
           "adult": {
             "type": "boolean"
           },
+          "allowed_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "birth_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "child": {
             "type": "boolean"
           },
@@ -15361,18 +15409,15 @@
             "type": "string",
             "format": "uuid"
           },
-          "libraries": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
           "name": {
             "type": "string"
           },
           "pin": {
             "type": "boolean"
+          },
+          "rating_offset": {
+            "type": "integer",
+            "format": "int32"
           },
           "username": {
             "type": "string"
@@ -15393,6 +15438,13 @@
           "adult": {
             "type": "boolean"
           },
+          "birth_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "child": {
             "type": "boolean"
           },
@@ -15404,6 +15456,10 @@
           },
           "password": {
             "type": "string"
+          },
+          "rating_offset": {
+            "type": "integer",
+            "format": "int32"
           },
           "username": {
             "type": "string"
@@ -15425,6 +15481,13 @@
               "null"
             ]
           },
+          "birth_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "child": {
             "type": [
               "boolean",
@@ -15436,6 +15499,13 @@
               "string",
               "null"
             ]
+          },
+          "rating_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -15546,6 +15616,16 @@
           },
           "user_code": {
             "type": "string"
+          },
+          "viewers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -18168,7 +18248,7 @@
           "profile_name",
           "device",
           "administration",
-          "temporary"
+          "shared"
         ],
         "properties": {
           "administration": {
@@ -18208,7 +18288,7 @@
           "revoked": {
             "type": "boolean"
           },
-          "temporary": {
+          "shared": {
             "type": "boolean"
           },
           "user_agent": {
@@ -19611,22 +19691,6 @@
           }
         }
       },
-      "GrantInput": {
-        "type": "object",
-        "required": [
-          "account_id",
-          "allow"
-        ],
-        "properties": {
-          "account_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "allow": {
-            "type": "boolean"
-          }
-        }
-      },
       "HistoryEntry": {
         "type": "object",
         "required": [
@@ -19671,7 +19735,8 @@
           "pin",
           "unlocked",
           "settings_approved",
-          "temporary",
+          "shared",
+          "party",
           "unlock_minutes",
           "server_time",
           "csrf"
@@ -19687,11 +19752,25 @@
           "adult": {
             "type": "boolean"
           },
+          "age_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "child": {
             "type": "boolean"
           },
           "csrf": {
             "type": "string"
+          },
+          "party": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "permissions_version": {
             "type": "string",
@@ -19725,7 +19804,7 @@
             ],
             "format": "date-time"
           },
-          "temporary": {
+          "shared": {
             "type": "boolean"
           },
           "unlock_minutes": {
@@ -20550,9 +20629,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "protected": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -20590,12 +20666,6 @@
           "name": {
             "type": [
               "string",
-              "null"
-            ]
-          },
-          "protected": {
-            "type": [
-              "boolean",
               "null"
             ]
           }
@@ -26070,21 +26140,17 @@
       "ScanSchedule": {
         "type": "object",
         "required": [
+          "interval_seconds",
+          "next_scan_at",
           "revision"
         ],
         "properties": {
           "interval_seconds": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "next_scan_at": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "format": "date-time"
           },
           "revision": {
@@ -26096,14 +26162,12 @@
       "ScanScheduleInput": {
         "type": "object",
         "required": [
+          "interval_seconds",
           "revision"
         ],
         "properties": {
           "interval_seconds": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "format": "int32",
             "minimum": 0
           },
@@ -26665,9 +26729,6 @@
         "properties": {
           "device_name": {
             "type": "string"
-          },
-          "temporary": {
-            "type": "boolean"
           }
         }
       },
@@ -27385,6 +27446,15 @@
               "type": "string"
             },
             "default": []
+          },
+          "minimum_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
           },
           "networks": {
             "type": "array",
@@ -28185,6 +28255,42 @@
           "blocked",
           "complete"
         ]
+      },
+      "Viewer": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "child"
+        ],
+        "properties": {
+          "child": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ViewerSelection": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "Vpn": {
         "type": "string",

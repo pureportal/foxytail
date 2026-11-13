@@ -23,6 +23,10 @@ pub struct AccountInput {
     pub admin: bool,
     #[serde(default)]
     pub child: bool,
+    #[serde(default)]
+    pub birth_year: Option<i16>,
+    #[serde(default)]
+    pub rating_offset: i16,
 }
 
 pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<Uuid> {
@@ -34,6 +38,18 @@ pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<
 
 fn valid_roles(admin: bool, adult: bool, child: bool) -> bool {
     (!admin || adult) && !(child && adult)
+}
+
+fn valid_age(child: bool, birth_year: Option<i16>, rating_offset: i16) -> bool {
+    let current = chrono::Datelike::year(&chrono::Utc::now());
+    match birth_year {
+        Some(year) => {
+            child
+                && (1900..=current).contains(&i32::from(year))
+                && (-4..=4).contains(&rating_offset)
+        }
+        None => !child && rating_offset == 0,
+    }
 }
 
 pub(crate) async fn insert(
@@ -53,6 +69,7 @@ pub(crate) async fn insert(
         || input.password.len() > 1024
         || !super::access::valid_name(&name)
         || !valid_roles(input.admin, input.adult, input.child)
+        || !valid_age(input.child, input.birth_year, input.rating_offset)
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
     }
@@ -66,7 +83,7 @@ pub(crate) async fn insert(
             .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "password_hash_failed"))?;
     let account = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO accounts(id,username,password_hash,admin,adult,child) VALUES($1,$2,$3,$4,$5,$6)",
+        "INSERT INTO accounts(id,username,password_hash,admin,adult,child,birth_year,rating_offset) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
     )
     .bind(account)
     .bind(&input.username)
@@ -74,6 +91,8 @@ pub(crate) async fn insert(
     .bind(input.admin)
     .bind(input.adult)
     .bind(input.child)
+    .bind(input.birth_year)
+    .bind(input.rating_offset)
     .execute(&mut *connection)
     .await?;
     sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,$3)")
@@ -96,6 +115,10 @@ pub struct AccountUpdate {
     adult: Option<bool>,
     #[serde(default)]
     child: Option<bool>,
+    #[serde(default)]
+    birth_year: Option<i16>,
+    #[serde(default)]
+    rating_offset: Option<i16>,
 }
 
 #[utoipa::path(patch, path = "/api/v1/accounts/{id}", operation_id = "auth_update_account", tag = "auth", params(("id" = Uuid, Path)), request_body = AccountUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -115,29 +138,42 @@ pub async fn update_account(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
     }
     let mut tx = state.db.begin().await?;
-    let current: Option<(bool, bool, bool)> =
-        sqlx::query_as("SELECT admin,adult,child FROM accounts WHERE id=$1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    let (admin, adult, child) =
+    let current: Option<(bool, bool, bool, Option<i16>, i16)> = sqlx::query_as(
+        "SELECT admin,adult,child,birth_year,rating_offset FROM accounts WHERE id=$1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (admin, adult, was_child, birth_year, rating_offset) =
         current.ok_or(ApiError(StatusCode::NOT_FOUND, "account_not_found"))?;
     let admin = input.admin.unwrap_or(admin);
     let adult = input.adult.unwrap_or(adult);
-    let child = input.child.unwrap_or(child);
-    if !valid_roles(admin, adult, child) {
+    let child = input.child.unwrap_or(was_child);
+    let (birth_year, rating_offset) = if child {
+        (
+            input.birth_year.or(birth_year),
+            input.rating_offset.unwrap_or(rating_offset),
+        )
+    } else {
+        (None, 0)
+    };
+    if !valid_roles(admin, adult, child) || !valid_age(child, birth_year, rating_offset) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
     }
     if id == identity.account_id && !admin {
         return Err(ApiError(StatusCode::CONFLICT, "own_administration"));
     }
-    sqlx::query("UPDATE accounts SET admin=$2,adult=$3,child=$4 WHERE id=$1")
-        .bind(id)
-        .bind(admin)
-        .bind(adult)
-        .bind(child)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE accounts SET admin=$2,adult=$3,child=$4,birth_year=$5,rating_offset=$6 WHERE id=$1",
+    )
+    .bind(id)
+    .bind(admin)
+    .bind(adult)
+    .bind(child)
+    .bind(birth_year)
+    .bind(rating_offset)
+    .execute(&mut *tx)
+    .await?;
     if let Some(name) = input.name {
         sqlx::query("UPDATE profiles SET name=$2 WHERE account_id=$1")
             .bind(id)
@@ -237,6 +273,10 @@ pub async fn delete_account(
         .execute(&mut *tx)
         .await?;
     sqlx::query("UPDATE audit_events SET account_id=NULL WHERE account_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE sessions s SET account_id=next.account_id,profile_id=next.profile_id,locked=true,unlocked_until=NULL,settings_until=NULL FROM (SELECT DISTINCT ON (v.session_id) v.session_id,v.account_id,p.id profile_id FROM shared_device_viewers v JOIN profiles p ON p.account_id=v.account_id WHERE v.account_id<>$1 ORDER BY v.session_id,v.account_id) next WHERE s.id=next.session_id AND s.shared AND s.account_id=$1")
         .bind(id)
         .execute(&mut *tx)
         .await?;

@@ -89,7 +89,7 @@ pub async fn list(
     );
     crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
-            .bind(identity.admin)
+            .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .fetch_all(&state.db)
@@ -118,14 +118,7 @@ pub async fn create(
     if !managed {
         return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
     }
-    let granted: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM library_grants WHERE library_id=$1 AND profile_id=$2)",
-    )
-    .bind(input.library_id)
-    .bind(identity.profile_id)
-    .fetch_one(&state.db)
-    .await?;
-    if protected && (!identity.unlocked || !granted) {
+    if protected && !identity.unlocked {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
     let source = jobs::safe_path(&state.config.data_root, Path::new(&input.source))
@@ -194,7 +187,7 @@ pub async fn retry(
         crate::catalog::ACCESS
     );
     let acquisition: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(identity.admin)
+        .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(id)

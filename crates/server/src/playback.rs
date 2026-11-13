@@ -41,7 +41,7 @@ struct Source {
 }
 
 const SESSION_JOINS: &str = "FROM playback_sessions ps JOIN sessions s ON s.id=ps.session_id JOIN profiles p ON p.id=s.profile_id JOIN accounts a ON a.id=s.account_id JOIN media_files f ON f.id=ps.file_id JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id";
-const SESSION_ACCESS: &str = "ps.source_fingerprint=f.fingerprint AND s.profile_id=ps.profile_id AND NOT ps.cancelled AND NOT s.revoked AND ps.expires_at>now() AND s.expires_at>now() AND f.available AND l.available AND (NOT ps.music_only OR (i.kind='music' AND NOT l.protected)) AND ((NOT l.protected AND ((s.administration AND a.admin AND a.adult) OR EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id))) OR (l.protected AND a.adult AND s.unlocked_until>now() AND EXISTS(SELECT 1 FROM library_grants g WHERE g.library_id=l.id AND g.profile_id=p.id)))";
+const SESSION_ACCESS: &str = "ps.source_fingerprint=f.fingerprint AND s.profile_id=ps.profile_id AND NOT ps.cancelled AND NOT s.revoked AND ps.expires_at>now() AND s.expires_at>now() AND f.available AND l.available AND (NOT ps.music_only OR (i.kind='music' AND NOT l.protected)) AND (NOT l.protected OR (a.adult AND s.unlocked_until>now()))";
 pub(crate) fn validate_capabilities(caps: &planner::Capabilities) -> ApiResult<()> {
     if caps.max_bitrate > 1_000_000_000
         || caps.max_width > 16_384

@@ -1,6 +1,6 @@
 use super::{CatalogSection, CatalogSort};
 use crate::artwork::{models::ArtworkKind, reference};
-use crate::catalog::{ACCESS, ITEM_VALUE, filters::category};
+use crate::catalog::{ACCESS, AGE_ALLOWED, ITEM_VALUE, filters::category};
 
 const BOOK_KINDS: &str = "('book','children','comic','manga')";
 
@@ -97,7 +97,7 @@ pub(super) fn page(
             ) series ON series.item_id=i.id
             LEFT JOIN movie_items m ON m.item_id=i.id
             LEFT JOIN music_tracks t ON t.item_id=i.id
-            WHERE {ACCESS}
+            WHERE {ACCESS} AND {AGE_ALLOWED}
                 AND ($4='' OR i.search_document @@ websearch_to_tsquery('simple',$4)
                     OR i.title ILIKE $5 OR i.metadata->>'series_title' ILIKE $5
                     OR i.search_aliases ILIKE $5 OR i.id IN (

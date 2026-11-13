@@ -96,6 +96,8 @@ pub(super) async fn verify(
         auth::AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "catalog-viewer".into(),
             password: "Catalog viewer password".into(),
             admin: false,
