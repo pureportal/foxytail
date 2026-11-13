@@ -44,6 +44,10 @@ const icons = {
   skipForward: "SkipForward",
   franchises: "GalleryHorizontalEnd",
   plus: "Plus",
+  youtube: "SquarePlay",
+  thumbsUp: "ThumbsUp",
+  thumbsDown: "ThumbsDown",
+  ellipsis: "Ellipsis",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
 const size = 72;

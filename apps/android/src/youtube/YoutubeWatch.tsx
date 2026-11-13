@@ -1,0 +1,246 @@
+import { useEffect, useState } from "react";
+import { Image, Linking, Platform, ScrollView, View } from "react-native";
+import {
+  youtube_playlist,
+  youtube_rate,
+  youtube_subscribe,
+  youtube_video,
+  type Api,
+} from "@foxytail/sdk";
+import type { YoutubePlaylistPage, YoutubeRating, YoutubeVideoDetail } from "@foxytail/contracts";
+import { themeMetrics } from "@foxytail/design";
+import {
+  youtubeCount,
+  youtubeDuration,
+  youtubeMeta,
+  youtubeRemaining,
+  youtubeResume,
+  youtubeSubscribers,
+} from "@foxytail/features";
+import { Button, IconButton, useStyles } from "../controls";
+import { Text } from "../ThemedText";
+import { useTheme } from "../ThemeProvider";
+import { usePalette } from "../palette";
+import { textStyles } from "../typography";
+import { Loading, Shelf, VideoRow, type OpenView } from "./YoutubeCards";
+
+const tv = Platform.isTV;
+
+export function watchUrl(video: string, start: number | null, list: string | null) {
+  const params = new URLSearchParams({ v: video });
+  if (list) params.set("list", list);
+  if (start) params.set("t", `${start}s`);
+  return `https://www.youtube.com/watch?${params}`;
+}
+
+function Chapters({ detail, play }: { detail: YoutubeVideoDetail; play: (start: number) => void }) {
+  if (!detail.chapters.length) return null;
+  return (
+    <Shelf title="Chapters">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {detail.chapters.map((chapter) => (
+          <Button
+            key={chapter.start_seconds}
+            title={`${youtubeDuration(chapter.start_seconds)}  ${chapter.title}`}
+            action={() => play(chapter.start_seconds)}
+          />
+        ))}
+      </ScrollView>
+    </Shelf>
+  );
+}
+
+function Description({ text }: { text: string }) {
+  const palette = usePalette();
+  const [expanded, setExpanded] = useState(false);
+  if (!text.trim()) return null;
+  const long = text.length > 280 || text.split("\n").length > 4;
+  return (
+    <View style={{ gap: 4, maxWidth: 900 }}>
+      <Text
+        numberOfLines={expanded ? undefined : 4}
+        style={[textStyles.body, { color: palette.muted }]}
+      >
+        {text}
+      </Text>
+      {long && (
+        <View style={{ alignSelf: "flex-start" }}>
+          <Button
+            title={expanded ? "Show less" : "Show more"}
+            action={() => setExpanded(!expanded)}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function YoutubeWatch({
+  api,
+  video,
+  list,
+  start,
+  open,
+  run,
+}: {
+  api: Api;
+  video: string;
+  list: string | null;
+  start: number | null;
+  open: OpenView;
+  run: (work: () => Promise<void>) => Promise<void>;
+}) {
+  const { theme } = useTheme();
+  const styles = useStyles();
+  const palette = usePalette();
+  const [detail, setDetail] = useState<YoutubeVideoDetail | null>(null);
+  const [queue, setQueue] = useState<YoutubePlaylistPage | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setDetail(null);
+    void run(async () => setDetail(await youtube_video(api, { id: video })));
+  }, [api, run, video]);
+  useEffect(() => {
+    setQueue(null);
+    if (list) void run(async () => setQueue(await youtube_playlist(api, { id: list })));
+  }, [api, run, list]);
+  if (!detail) return <Loading />;
+  const resume = start ?? youtubeResume(detail.video);
+  const remaining = start === null ? youtubeRemaining(detail.video) : null;
+  const play = (seconds: number | null) =>
+    void run(() => Linking.openURL(watchUrl(video, seconds, list)));
+  const change = (work: () => Promise<YoutubeVideoDetail>) =>
+    run(async () => {
+      setBusy(true);
+      try {
+        setDetail(await work());
+      } finally {
+        setBusy(false);
+      }
+    });
+  const rate = (rating: YoutubeRating) =>
+    change(async () => {
+      const next = detail.rating === rating ? "none" : rating;
+      await youtube_rate(api, { id: video }, { rating: next });
+      const likes = detail.like_count;
+      return {
+        ...detail,
+        rating: next,
+        like_count:
+          likes === null || likes === undefined
+            ? likes
+            : likes + (next === "like" ? 1 : 0) - (detail.rating === "like" ? 1 : 0),
+      };
+    });
+  const subscribe = () =>
+    change(async () => {
+      const result = await youtube_subscribe(
+        api,
+        { id: detail.channel.id },
+        { subscribed: !detail.subscribed },
+      );
+      return { ...detail, subscribed: result.subscribed };
+    });
+  const upNext = queue?.items.filter((item) => item.id !== video) ?? [];
+  const width = tv ? 480 : undefined;
+  return (
+    <ScrollView contentContainerStyle={{ gap: tv ? 24 : 16, paddingBottom: 32 }}>
+      <View style={{ flexDirection: tv ? "row" : "column", gap: tv ? 32 : 16 }}>
+        <View
+          style={{
+            width,
+            aspectRatio: 16 / 9,
+            borderRadius: themeMetrics(theme).panelRadius,
+            overflow: "hidden",
+            backgroundColor: palette.raised,
+          }}
+        >
+          {detail.video.thumbnail && (
+            <Image
+              accessible={false}
+              source={{ uri: detail.video.thumbnail }}
+              resizeMode="cover"
+              style={{ width: "100%", height: "100%" }}
+            />
+          )}
+        </View>
+        <View style={{ flex: tv ? 1 : undefined, gap: 12, justifyContent: "center" }}>
+          <Text accessibilityRole="header" numberOfLines={3} style={textStyles.title}>
+            {detail.video.title}
+          </Text>
+          <Text style={styles.muted}>{youtubeMeta(detail.video)}</Text>
+          <View style={[styles.row, { gap: 4 }]}>
+            {resume ? (
+              <>
+                <Button
+                  primary
+                  preferredFocus
+                  icon="play"
+                  title={remaining ? `Resume · ${remaining}` : "Resume"}
+                  action={() => play(resume)}
+                />
+                <Button title="Play from start" action={() => play(null)} />
+              </>
+            ) : (
+              <Button
+                primary
+                preferredFocus
+                icon="play"
+                title={detail.video.live === "live" ? "Watch live" : "Play"}
+                action={() => play(null)}
+              />
+            )}
+          </View>
+          <View style={[styles.row, { gap: 8 }]}>
+            <Button
+              title={detail.channel.title}
+              label={`Open channel ${detail.channel.title}`}
+              action={() => open({ kind: "channel", channel: detail.channel.id, tab: "videos" })}
+            />
+            <Button
+              title={detail.subscribed ? "Subscribed" : "Subscribe"}
+              selected={detail.subscribed}
+              disabled={busy}
+              action={() => void subscribe()}
+            />
+            <IconButton
+              icon="thumbsUp"
+              label="Like"
+              active={detail.rating === "like"}
+              disabled={busy}
+              action={() => void rate("like")}
+            />
+            {detail.like_count !== null && detail.like_count !== undefined && (
+              <Text style={styles.muted}>{youtubeCount(detail.like_count)}</Text>
+            )}
+            <IconButton
+              icon="thumbsDown"
+              label="Dislike"
+              active={detail.rating === "dislike"}
+              disabled={busy}
+              action={() => void rate("dislike")}
+            />
+          </View>
+          {detail.channel.subscriber_count ? (
+            <Text style={styles.muted}>{youtubeSubscribers(detail.channel.subscriber_count)}</Text>
+          ) : null}
+        </View>
+      </View>
+      <Chapters detail={detail} play={play} />
+      <Description text={detail.description} />
+      {upNext.length > 0 && (
+        <Shelf title={queue?.playlist?.title ?? "Liked videos"}>
+          <VideoRow
+            videos={upNext}
+            open={(next) => open(next.kind === "watch" ? { ...next, list } : next)}
+          />
+        </Shelf>
+      )}
+      {detail.more_from_channel.length > 0 && (
+        <Shelf title={`More from ${detail.channel.title}`}>
+          <VideoRow videos={detail.more_from_channel} open={open} />
+        </Shelf>
+      )}
+    </ScrollView>
+  );
+}

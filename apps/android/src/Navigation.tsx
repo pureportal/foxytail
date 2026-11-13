@@ -26,6 +26,7 @@ const destinations = [
   ["franchises", "Franchises", "franchises", "media"],
   ["music", "Music", "music", "media"],
   ["books", "Books", "book", "media"],
+  ["youtube", "YouTube", "youtube", "media"],
   ["ask", "Ask AI", "sparkles", "explore"],
   ["discover", "Discover", "discover", "explore"],
   ["requests", "Requests", "requests", "explore"],
@@ -279,7 +280,7 @@ export function Navigation({
     ([value]) =>
       (value !== "downloads" || admin) &&
       (value !== "ask" || assistant) &&
-      ((value !== "requests" && value !== "discover") || !child),
+      ((value !== "requests" && value !== "discover" && value !== "youtube") || !child),
   );
   if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;
   if (layout === "sidebar") {
@@ -336,7 +337,7 @@ function createNavigationStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      minHeight: Platform.isTV ? 52 : 56,
+      minHeight: Platform.isTV ? 40 : 56,
       paddingBottom: 8,
       marginBottom: 8,
       borderBottomWidth: 1,
@@ -368,13 +369,13 @@ function createNavigationStyles(theme: Theme) {
     barLabel: { fontSize: 11, lineHeight: 14, fontWeight: "600", color: palette.muted },
     sheet: { gap: 2, paddingBottom: 8 },
     brand: {
-      width: Platform.isTV ? 116 : 128,
-      height: Platform.isTV ? 29 : 32,
+      width: Platform.isTV ? 96 : 128,
+      height: Platform.isTV ? 24 : 32,
       tintColor: theme.mode === "light" ? theme.colors.text : undefined,
     },
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     sidebar: {
-      width: Platform.isTV ? 204 : 228,
+      width: Platform.isTV ? 168 : 228,
       overflow: "hidden",
       borderRadius: metrics.panelRadius * 1.35,
       borderWidth: 1,
@@ -398,7 +399,7 @@ function createNavigationStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      minHeight: Platform.isTV ? 34 : 44,
+      minHeight: Platform.isTV ? 28 : 44,
       paddingHorizontal: 12,
       borderRadius: metrics.radius,
       borderWidth: 1,
@@ -420,8 +421,8 @@ function createNavigationStyles(theme: Theme) {
     indicator: {
       position: "absolute",
       left: 4,
-      top: Platform.isTV ? 9 : 10,
-      bottom: Platform.isTV ? 9 : 10,
+      top: Platform.isTV ? 7 : 10,
+      bottom: Platform.isTV ? 7 : 10,
       width: 3,
       borderRadius: 2,
       backgroundColor: palette.accent,

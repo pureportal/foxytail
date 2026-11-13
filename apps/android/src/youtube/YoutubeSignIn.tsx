@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { Image, Linking, Platform, View } from "react-native";
+import {
+  youtube_cancel_sign_in,
+  youtube_sign_in,
+  youtube_sign_in_poll,
+  type Api,
+} from "@foxytail/sdk";
+import type { YoutubeAccount } from "@foxytail/contracts";
+import { message } from "@foxytail/features";
+import { Button, useStyles } from "../controls";
+import { Icon } from "../Icon";
+import Media from "../specs/NativeMedia";
+import { Text } from "../ThemedText";
+import { usePalette } from "../palette";
+import { textStyles } from "../typography";
+
+export function YoutubeSignIn({
+  api,
+  account,
+  onChange,
+}: {
+  api: Api;
+  account: YoutubeAccount;
+  onChange: (account: YoutubeAccount) => void;
+}) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState("");
+  const pending = account.sign_in;
+  const url = pending?.url;
+  useEffect(() => {
+    if (!Platform.isTV || !url) return;
+    let active = true;
+    setQr("");
+    Media.connectionQrCode(url).then(
+      (encoded) => active && setQr(encoded),
+      () => active && setQr(""),
+    );
+    return () => {
+      active = false;
+    };
+  }, [url]);
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    const timer = setTimeout(
+      () =>
+        void youtube_sign_in_poll(api).then(
+          (next) => active && onChange(next),
+          (failure: unknown) => {
+            if (!active) return;
+            setError(message(failure));
+            onChange({ ...account, sign_in: null });
+          },
+        ),
+      Math.max(2, pending.interval_seconds) * 1000,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [api, account, pending, onChange]);
+  const start = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await youtube_sign_in(api));
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 }}>
+      <Icon name="youtube" size={48} color={palette.accent} />
+      <Text accessibilityRole="header" style={textStyles.title}>
+        YouTube
+      </Text>
+      {pending ? (
+        <View style={{ alignItems: "center", gap: 12 }}>
+          <View style={[styles.row, { gap: 24, justifyContent: "center" }]}>
+            {qr !== "" && (
+              <Image
+                source={{ uri: qr }}
+                style={{ width: 180, height: 180 }}
+                resizeMode="contain"
+                accessible={false}
+              />
+            )}
+            <View style={{ alignItems: "center", gap: 8 }}>
+              <Text style={[textStyles.body, { color: palette.muted }]}>
+                Enter this code at {pending.url.replace(/^https?:\/\/(www\.)?/, "")}
+              </Text>
+              <Text selectable style={[textStyles.display, { letterSpacing: 4 }]}>
+                {pending.code}
+              </Text>
+            </View>
+          </View>
+          {!Platform.isTV && (
+            <Button primary title="Open Google" action={() => void Linking.openURL(pending.url)} />
+          )}
+          <Text style={styles.muted}>Waiting for Google</Text>
+          <Button
+            title="Cancel"
+            action={() =>
+              void youtube_cancel_sign_in(api).then(
+                () => onChange({ ...account, sign_in: null }),
+                (failure: unknown) => setError(message(failure)),
+              )
+            }
+          />
+        </View>
+      ) : (
+        <Button
+          primary
+          preferredFocus
+          busy={busy}
+          title="Sign in with Google"
+          action={() => void start()}
+        />
+      )}
+      {error !== "" && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}
