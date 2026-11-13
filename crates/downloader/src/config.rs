@@ -1,25 +1,20 @@
 use anyhow::{Result, ensure};
-use serde::{Deserialize, Serialize};
-use std::{net::SocketAddr, path::PathBuf};
+use std::path::PathBuf;
 
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone)]
 pub struct Config {
-    pub listen: SocketAddr,
     pub data_directory: PathBuf,
-    pub api_key: String,
-    pub submission_key: String,
+    pub archive_key: String,
     pub server: NewsServer,
-    pub indexer_hosts: Vec<String>,
+    pub network: crate::network::Network,
     pub max_file_bytes: u64,
     pub max_unpacked_bytes: u64,
     pub archive_tool: String,
     pub par2_tool: String,
-    pub vpn_health: Option<SocketAddr>,
+    pub free_space: fn(&std::path::Path) -> Result<u64>,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone)]
 pub struct NewsServer {
     pub host: String,
     pub port: u16,
@@ -29,6 +24,31 @@ pub struct NewsServer {
     pub tls: bool,
 }
 
+impl NewsServer {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            (1..=32).contains(&self.connections),
+            "Use 1 to 32 connections"
+        );
+        ensure!(self.port > 0, "Invalid news server port");
+        for value in [&self.host, &self.username, &self.password] {
+            ensure!(
+                !value.is_empty() && !value.chars().any(char::is_control),
+                "Invalid news server setting"
+            );
+        }
+        if !self.tls {
+            ensure!(
+                self.host
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_loopback()),
+                "Unencrypted NNTP is only allowed on loopback for protocol tests"
+            );
+        }
+        Ok(())
+    }
+}
+
 impl Config {
     pub fn validate(&self) -> Result<()> {
         ensure!(
@@ -36,47 +56,17 @@ impl Config {
             "Download directory must be absolute"
         );
         ensure!(
-            self.vpn_health
-                .is_none_or(|address| address.ip().is_loopback() && address.port() > 0),
-            "VPN health endpoint must be local to the downloader network namespace"
+            self.archive_key.len() >= 32,
+            "Use an archive key of at least 32 characters"
         );
         ensure!(
-            self.api_key.len() >= 32
-                && self.submission_key.len() >= 32
-                && self.api_key != self.submission_key,
-            "Use distinct API and submission keys of at least 32 characters"
-        );
-        ensure!(
-            (1..=32).contains(&self.server.connections),
-            "Use 1 to 32 connections"
-        );
-        ensure!(
-            self.server.port > 0 && self.max_file_bytes > 0 && self.max_unpacked_bytes > 0,
+            self.max_file_bytes > 0 && self.max_unpacked_bytes > 0,
             "Invalid download limits"
         );
         ensure!(
             !self.archive_tool.is_empty() && !self.par2_tool.is_empty(),
             "Post-processing tools must be configured"
         );
-        for value in [
-            &self.server.host,
-            &self.server.username,
-            &self.server.password,
-        ] {
-            ensure!(
-                !value.is_empty() && !value.chars().any(char::is_control),
-                "Invalid news server setting"
-            );
-        }
-        if !self.server.tls {
-            ensure!(
-                self.server
-                    .host
-                    .parse::<std::net::IpAddr>()
-                    .is_ok_and(|ip| ip.is_loopback()),
-                "Unencrypted NNTP is only allowed on loopback for protocol tests"
-            );
-        }
-        Ok(())
+        self.server.validate()
     }
 }

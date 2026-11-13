@@ -6,10 +6,8 @@ use std::path::{Path, PathBuf};
 
 fn config(tool: &str, max_unpacked_bytes: u64) -> Config {
     Config {
-        listen: "127.0.0.1:0".parse().unwrap(),
         data_directory: std::env::temp_dir(),
-        api_key: "a".repeat(32),
-        submission_key: "b".repeat(32),
+        archive_key: "a".repeat(32),
         server: NewsServer {
             host: "127.0.0.1".into(),
             port: 119,
@@ -18,12 +16,12 @@ fn config(tool: &str, max_unpacked_bytes: u64) -> Config {
             connections: 1,
             tls: false,
         },
-        indexer_hosts: Vec::new(),
+        network: foxytail_downloader::network::Network::Direct,
         max_file_bytes: 1_000_000,
         max_unpacked_bytes,
         archive_tool: tool.into(),
         par2_tool: "par2".into(),
-        vpn_health: None,
+        free_space: |_| Ok(u64::MAX),
     }
 }
 

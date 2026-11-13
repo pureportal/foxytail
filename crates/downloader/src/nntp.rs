@@ -1,37 +1,23 @@
+use crate::network::{Network, Stream};
 use anyhow::{Context, Result, ensure};
-use std::{sync::Arc, time::Duration};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader},
-    net::TcpStream,
-};
-use tokio_rustls::{
-    TlsConnector,
-    rustls::{ClientConfig, RootCertStore, pki_types::ServerName},
-};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
-impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 pub struct Connection(BufReader<Box<dyn Stream>>);
 
+pub enum Article {
+    Body(Vec<u8>),
+    Missing,
+}
+
 impl Connection {
-    pub async fn connect(server: &crate::config::NewsServer) -> Result<Self> {
+    pub async fn connect(server: &crate::config::NewsServer, network: &Network) -> Result<Self> {
         tokio::time::timeout(Duration::from_secs(30), async {
-            let tcp = TcpStream::connect((server.host.as_str(), server.port)).await?;
-            tcp.set_nodelay(true)?;
-            let stream: Box<dyn Stream> = if server.tls {
-                let roots =
-                    RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-                let config = ClientConfig::builder()
-                    .with_root_certificates(roots)
-                    .with_no_client_auth();
-                let name = ServerName::try_from(server.host.clone())?;
-                Box::new(
-                    TlsConnector::from(Arc::new(config))
-                        .connect(name, tcp)
-                        .await?,
-                )
+            let tcp = network.connect(&server.host, server.port).await?;
+            let stream = if server.tls {
+                crate::network::tls(&server.host, tcp).await?
             } else {
-                Box::new(tcp)
+                tcp
             };
             let mut connection = Self(BufReader::new(stream));
             ensure!(
@@ -86,17 +72,18 @@ impl Connection {
         self.0.get_mut().flush().await?;
         self.status().await
     }
-    pub async fn body(&mut self, message: &str) -> Result<Vec<u8>> {
+    pub async fn body(&mut self, message: &str) -> Result<Article> {
         tokio::time::timeout(Duration::from_secs(60), async {
-            ensure!(
-                self.command(&format!("BODY <{message}>")).await? == 222,
-                "NNTP article unavailable"
-            );
+            match self.command(&format!("BODY <{message}>")).await? {
+                222 => {}
+                423 | 430 => return Ok(Article::Missing),
+                status => anyhow::bail!("The news server answered {status}"),
+            }
             let mut body = Vec::new();
             loop {
                 let line = self.line().await?;
                 if line == b".\r\n" {
-                    return Ok(body);
+                    return Ok(Article::Body(body));
                 }
                 let line = line
                     .strip_prefix(b"..")
@@ -111,4 +98,8 @@ impl Connection {
         .await
         .context("NNTP article timed out")?
     }
+}
+
+pub async fn verify(server: &crate::config::NewsServer, network: &Network) -> Result<()> {
+    Connection::connect(server, network).await.map(drop)
 }

@@ -1,15 +1,53 @@
 use crate::{
     config::NewsServer,
     manifest::Segment,
-    nntp::Connection,
+    network::Network,
+    nntp::{Article, Connection},
     yenc::{self, Part},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Result, anyhow, ensure};
 use std::{path::Path, time::Duration};
 use tokio::{fs::File, io::AsyncWriteExt};
 
+const RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_millis(500),
+    Duration::from_millis(1500),
+    Duration::from_millis(4500),
+];
+
+#[derive(Debug)]
+pub struct Interrupted(pub String);
+
+impl std::fmt::Display for Interrupted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Interrupted {}
+
+fn decode(bytes: &[u8], maximum: u64, encoded_size: u64) -> Result<Part> {
+    let part = yenc::decode(bytes, maximum)?;
+    ensure!(
+        part.total <= encoded_size,
+        "File exceeds the NZB size declaration"
+    );
+    Ok(part)
+}
+
+async fn cache(path: &Path, bytes: &[u8]) -> Result<()> {
+    let temporary = path.with_extension("next");
+    let mut file = File::create(&temporary).await?;
+    file.write_all(bytes).await?;
+    file.sync_all().await?;
+    drop(file);
+    tokio::fs::rename(temporary, path).await?;
+    Ok(())
+}
+
 pub(crate) async fn part(
     server: &NewsServer,
+    network: &Network,
     segment: &Segment,
     path: &Path,
     maximum: u64,
@@ -17,54 +55,40 @@ pub(crate) async fn part(
     connection: &mut Option<Connection>,
 ) -> Result<Part> {
     match tokio::fs::read(path).await {
-        Ok(bytes) => match yenc::decode(&bytes, maximum) {
-            Ok(part) => {
-                ensure!(
-                    part.total <= encoded_size,
-                    "File exceeds the NZB size declaration"
-                );
-                return Ok(part);
-            }
+        Ok(bytes) => match decode(&bytes, maximum, encoded_size) {
+            Ok(part) => return Ok(part),
             Err(_) => tokio::fs::remove_file(path).await?,
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
-    for attempt in 0..3 {
-        let result = async {
+    let mut failure = anyhow!("The news server could not be reached");
+    for delay in std::iter::once(Duration::ZERO).chain(RETRY_DELAYS) {
+        tokio::time::sleep(delay).await;
+        let fetched = async {
             if connection.is_none() {
-                *connection = Some(Connection::connect(server).await?);
+                *connection = Some(Connection::connect(server, network).await?);
             }
-            let bytes = connection
+            connection
                 .as_mut()
-                .unwrap()
+                .expect("connection opened")
                 .body(&segment.message_id)
-                .await?;
-            let mut part = yenc::decode(&bytes, maximum)?;
-            ensure!(
-                part.total <= encoded_size,
-                "File exceeds the NZB size declaration"
-            );
-            let temporary = path.with_extension("next");
-            let mut file = File::create(&temporary).await?;
-            file.write_all(&bytes).await?;
-            file.sync_all().await?;
-            drop(file);
-            tokio::fs::rename(temporary, path).await?;
-            part.received_bytes = bytes.len() as u64;
-            Ok::<_, anyhow::Error>(part)
+                .await
         }
         .await;
-        match result {
-            Ok(part) => return Ok(part),
+        match fetched {
+            Ok(Article::Body(bytes)) => {
+                let mut part = decode(&bytes, maximum, encoded_size)?;
+                cache(path, &bytes).await?;
+                part.received_bytes = bytes.len() as u64;
+                return Ok(part);
+            }
+            Ok(Article::Missing) => anyhow::bail!("Articles are missing on the news server"),
             Err(error) => {
                 *connection = None;
-                if attempt == 2 {
-                    return Err(error);
-                }
-                tokio::time::sleep(Duration::from_millis(250 * (1 << attempt))).await;
+                failure = error;
             }
         }
     }
-    unreachable!()
+    Err(Interrupted(format!("Connection lost: {failure:#}")).into())
 }

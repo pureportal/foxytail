@@ -1,28 +1,27 @@
-use axum::{
-    body::{Body, to_bytes},
-    http::Request,
-};
 use foxytail_downloader::{
-    api,
     config::{Config, NewsServer},
     manifest,
-    queue::Store,
+    network::Network,
+    queue::{Control, Store},
     yenc,
 };
-use serde_json::Value;
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::TcpListener,
 };
-use tower::ServiceExt;
 
 fn config(directory: &std::path::Path, port: u16) -> Config {
     Config {
-        listen: "127.0.0.1:0".parse().unwrap(),
         data_directory: directory.into(),
-        api_key: "a".repeat(32),
-        submission_key: "b".repeat(32),
+        archive_key: "a".repeat(32),
         server: NewsServer {
             host: "127.0.0.1".into(),
             port,
@@ -31,12 +30,12 @@ fn config(directory: &std::path::Path, port: u16) -> Config {
             connections: 3,
             tls: false,
         },
-        indexer_hosts: vec!["sabnzbd.org".into()],
+        network: Network::Direct,
         max_file_bytes: 2_000_000,
         max_unpacked_bytes: 10_000_000,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
-        vpn_health: None,
+        free_space: |_| Ok(u64::MAX),
     }
 }
 
@@ -93,20 +92,46 @@ fn nzb_files(files: &[(&str, usize)]) -> String {
     format!("<?xml version='1.0'?><nzb xmlns='http://www.newzbin.com/DTD/2003/nzb'>{files}</nzb>")
 }
 
+struct NewsServerFixture {
+    port: u16,
+    server: tokio::task::JoinHandle<()>,
+    outage: Arc<AtomicBool>,
+    served: Arc<Mutex<HashMap<String, usize>>>,
+    articles: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+}
+
 async fn news_server(articles: HashMap<String, Vec<u8>>) -> (u16, tokio::task::JoinHandle<()>) {
-    let articles = Arc::new(articles);
+    let fixture = news_server_fixture(articles).await;
+    (fixture.port, fixture.server)
+}
+
+async fn news_server_fixture(articles: HashMap<String, Vec<u8>>) -> NewsServerFixture {
+    let articles = Arc::new(Mutex::new(articles));
+    let shared_articles = articles.clone();
+    let outage = Arc::new(AtomicBool::new(false));
+    let served = Arc::new(Mutex::new(HashMap::new()));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
+    let server_outage = outage.clone();
+    let server_served = served.clone();
     let server = tokio::spawn(async move {
         loop {
             let (socket, _) = listener.accept().await.unwrap();
+            if server_outage.load(Ordering::SeqCst) {
+                continue;
+            }
             let articles = articles.clone();
+            let outage = server_outage.clone();
+            let served = server_served.clone();
             tokio::spawn(async move {
                 let (read, mut write) = socket.into_split();
                 let mut lines = BufReader::new(read).lines();
                 let mut authenticated = false;
                 write.write_all(b"200 fixture\r\n").await.unwrap();
                 while let Ok(Some(command)) = lines.next_line().await {
+                    if outage.load(Ordering::SeqCst) {
+                        break;
+                    }
                     let response = if command == "AUTHINFO USER fixture" {
                         b"381 password\r\n".to_vec()
                     } else if command == "AUTHINFO PASS test-password" {
@@ -114,8 +139,15 @@ async fn news_server(articles: HashMap<String, Vec<u8>>) -> (u16, tokio::task::J
                         b"281 authenticated\r\n".to_vec()
                     } else if authenticated && command.starts_with("BODY <") {
                         let id = command.trim_start_matches("BODY <").trim_end_matches('>');
+                        let Some(article) = articles.lock().unwrap().get(id).cloned() else {
+                            if write.write_all(b"430 no such article\r\n").await.is_err() {
+                                break;
+                            }
+                            continue;
+                        };
+                        *served.lock().unwrap().entry(id.to_owned()).or_default() += 1;
                         let mut response = b"222 article\r\n".to_vec();
-                        for line in articles[id].split_inclusive(|byte| *byte == b'\n') {
+                        for line in article.split_inclusive(|byte| *byte == b'\n') {
                             if line.starts_with(b".") {
                                 response.push(b'.');
                             }
@@ -133,20 +165,13 @@ async fn news_server(articles: HashMap<String, Vec<u8>>) -> (u16, tokio::task::J
             });
         }
     });
-    (port, server)
-}
-
-async fn request(store: &Arc<Store>, query: &str) -> Value {
-    let response = api::router(store.clone())
-        .oneshot(
-            Request::builder()
-                .uri(format!("/api?{query}"))
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap()).unwrap()
+    NewsServerFixture {
+        port,
+        server,
+        outage,
+        served,
+        articles: shared_articles,
+    }
 }
 
 #[test]
@@ -332,57 +357,26 @@ async fn sab_upload_download_pause_history_and_restart() {
     let config = config(directory.path(), port);
     let store = Store::open(config.clone()).await.unwrap();
     assert!(Store::open(config.clone()).await.is_err());
-    let boundary = "foxytail-fixture-boundary";
-    let upload = format!(
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"nzbfile\"; filename=\"payload.nzb\"\r\nContent-Type: application/x-nzb\r\n\r\n{}\r\n--{boundary}--\r\n",
-        nzb(4)
-    );
-    let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = http.local_addr().unwrap();
-    let app = api::router(store.clone());
-    let http_task = tokio::spawn(async move {
-        axum::serve(http, app).await.unwrap();
-    });
-    let response = reqwest::Client::new()
-        .post(format!(
-            "http://{address}/api?mode=addfile&priority=-2&apikey={}",
-            config.submission_key
-        ))
-        .header(
-            "content-type",
-            format!("multipart/form-data; boundary={boundary}"),
-        )
-        .body(upload)
-        .send()
+    let id = store
+        .submit(&nzb(4), None, String::new(), None)
+        .await
+        .unwrap()
+        .to_string();
+    store
+        .control(id.parse().unwrap(), Control::Pause)
         .await
         .unwrap();
-    let result: Value = serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
-    assert_eq!(result["status"], true, "{result}");
-    let id = result["nzo_ids"][0].as_str().unwrap();
-    assert_eq!(
-        request(
-            &store,
-            &format!("mode=queue&apikey={}", config.submission_key)
-        )
-        .await["status"],
-        false
+    assert_eq!(store.snapshots().await[0].status, "Paused");
+    assert!(
+        store
+            .control(id.parse().unwrap(), Control::Retry)
+            .await
+            .is_err()
     );
-    assert_eq!(
-        request(&store, &format!("mode=queue&apikey={}", config.api_key)).await["queue"]["slots"]
-            [0]["status"],
-        "Paused"
-    );
-    assert_eq!(
-        request(
-            &store,
-            &format!(
-                "mode=queue&name=resume&value={id}&apikey={}",
-                config.api_key
-            )
-        )
-        .await["status"],
-        true
-    );
+    store
+        .control(id.parse().unwrap(), Control::Resume)
+        .await
+        .unwrap();
     let worker = tokio::spawn(store.clone().work());
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
@@ -411,128 +405,36 @@ async fn sab_upload_download_pause_history_and_restart() {
             directory
                 .path()
                 .join("complete")
-                .join(id)
+                .join(&id)
                 .join("payload.bin")
         )
         .await
         .unwrap(),
         content
     );
-    let history = request(&store, &format!("mode=history&apikey={}", config.api_key)).await;
-    assert_eq!(history["history"]["slots"][0]["status"], "Completed");
+    let finished = &store.snapshots().await[0];
+    assert_eq!(finished.status, "Completed");
+    assert_eq!(finished.percentage, 100.0);
+    assert_eq!(
+        finished.storage.as_deref(),
+        Some(directory.path().join("complete").join(&id).as_path())
+    );
+    assert_eq!(finished.downloaded, finished.size.min(content.len() as u64));
+    assert!(
+        !directory
+            .path()
+            .join("complete")
+            .join(&id)
+            .with_extension("articles")
+            .exists()
+    );
     worker.abort();
     let _ = worker.await;
     server.abort();
     let _ = server.await;
-    let manifest = store.state.lock().await.jobs[&id.parse().unwrap()]
-        .manifest
-        .clone();
-    let folder = directory.path().join("complete").join(id);
-    let (progress, _) = tokio::sync::watch::channel(foxytail_downloader::engine::Progress {
-        downloaded_bytes: 0,
-        received_bytes: 0,
-        total_bytes: 1_024_000,
-        stage: "Downloading",
-    });
-    foxytail_downloader::engine::download(&manifest, &config, &folder, progress.clone(), None)
-        .await
-        .unwrap();
-    assert_eq!(progress.borrow().received_bytes, 0);
-    assert_eq!(progress.borrow().downloaded_bytes, content.len() as u64);
-    assert_eq!(
-        tokio::fs::read(folder.join("payload.bin")).await.unwrap(),
-        content
-    );
-    tokio::fs::write(
-        folder.with_extension("articles").join("0/1.article"),
-        b"corrupt cache",
-    )
-    .await
-    .unwrap();
-    assert!(
-        foxytail_downloader::engine::download(&manifest, &config, &folder, progress, None)
-            .await
-            .is_err()
-    );
-    http_task.abort();
-    let _ = http_task.await;
     drop(store);
     let restored = Store::open(config).await.unwrap();
     assert_eq!(restored.state.lock().await.jobs.len(), 1);
-}
-
-#[tokio::test]
-#[ignore = "Fetches the official SABnzbd test NZB over HTTPS; does not download Usenet articles"]
-async fn real_addurl_submission_uses_sab_compatible_api() {
-    let directory = tempfile::tempdir().unwrap();
-    let config = config(directory.path(), 8119);
-    let store = Store::open(config.clone()).await.unwrap();
-    let body = format!(
-        "mode=addurl&name=https%3A%2F%2Fsabnzbd.org%2Ftests%2Ftest_download_100MB.nzb&priority=-2&apikey={}",
-        config.submission_key
-    );
-    let response = api::router(store.clone())
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/sabnzbd/api")
-                .header("content-type", "application/x-www-form-urlencoded")
-                .body(Body::from(body))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let result: Value =
-        serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap())
-            .unwrap();
-    assert_eq!(result["status"], true, "{result}");
-    assert!(
-        store
-            .state
-            .lock()
-            .await
-            .jobs
-            .values()
-            .next()
-            .unwrap()
-            .manifest
-            .files
-            .len()
-            > 5
-    );
-}
-
-#[tokio::test]
-async fn url_submissions_cannot_access_private_services_or_unauthorized_hosts() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut config = config(directory.path(), 8119);
-    config.indexer_hosts.push("127.0.0.1".into());
-    let store = Store::open(config.clone()).await.unwrap();
-    for url in [
-        "https://127.0.0.1/private",
-        "file:///etc/passwd",
-        "https://unapproved.invalid/nzb",
-        "http://sabnzbd.org/tests/test_download_100MB.nzb",
-    ] {
-        let mut query = reqwest::Url::parse("http://localhost/api").unwrap();
-        query
-            .query_pairs_mut()
-            .append_pair("mode", "addurl")
-            .append_pair("name", url)
-            .append_pair("apikey", &config.submission_key);
-        assert_eq!(
-            request(&store, query.query().unwrap()).await["status"],
-            false
-        );
-    }
-    for query in [
-        "mode=queue",
-        "mode=history&apikey=wrong",
-        "mode=get_config&apikey=wrong",
-    ] {
-        assert_eq!(request(&store, query).await["status"], false);
-    }
-    assert!(store.state.lock().await.jobs.is_empty());
 }
 
 #[tokio::test]
@@ -541,11 +443,11 @@ async fn tracked_jobs_keep_import_identity_and_isolate_duplicate_titles() {
     let store = Store::open(config(directory.path(), 8119)).await.unwrap();
     let title = format!("foxytail-{}", uuid::Uuid::new_v4());
     let first = store
-        .submit(&nzb(1), Some(title.clone()), String::new(), true, None)
+        .submit(&nzb(1), Some(title.clone()), String::new(), None)
         .await
         .unwrap();
     let second = store
-        .submit(&nzb(1), Some(title.clone()), String::new(), true, None)
+        .submit(&nzb(1), Some(title.clone()), String::new(), None)
         .await
         .unwrap();
     let mut state = store.state.lock().await;
@@ -554,24 +456,22 @@ async fn tracked_jobs_keep_import_identity_and_isolate_duplicate_titles() {
     assert_ne!(folder, state.jobs[&second].folder(directory.path()));
     state.jobs.get_mut(&first).unwrap().status = "Completed".into();
     drop(state);
-    let response = request(
-        &store,
-        &format!("mode=history&apikey={}", store.config.api_key),
-    )
-    .await;
-    assert_eq!(
-        response["history"]["slots"][0]["storage"],
-        folder.to_string_lossy().as_ref()
-    );
+    let snapshot = store
+        .snapshots()
+        .await
+        .into_iter()
+        .find(|snapshot| snapshot.id == first)
+        .unwrap();
+    assert_eq!(snapshot.storage, Some(folder));
 }
 
 #[tokio::test]
-async fn failed_job_retry_uses_sab_response_contract() {
+async fn failed_downloads_can_be_retried_once_and_survive_restarts() {
     let directory = tempfile::tempdir().unwrap();
     let config = config(directory.path(), 8119);
     let store = Store::open(config.clone()).await.unwrap();
     let id = store
-        .submit(&nzb(1), None, String::new(), true, None)
+        .submit(&nzb(1), None, String::new(), None)
         .await
         .unwrap();
     {
@@ -581,30 +481,179 @@ async fn failed_job_retry_uses_sab_response_contract() {
         job.error = Some("Interrupted".into());
         store.save(&state).await.unwrap();
     }
-    let denied = request(
-        &store,
-        &format!("mode=retry&value={id}&apikey={}", config.submission_key),
-    )
-    .await;
-    assert_eq!(denied["status"], false);
-    let response = request(
-        &store,
-        &format!("mode=retry&value={id}&apikey={}", config.api_key),
-    )
-    .await;
-    assert_eq!(response["status"], true);
-    assert_eq!(response["nzo_id"], id.to_string());
-    assert_eq!(
-        request(
-            &store,
-            &format!("mode=retry&value={id}&apikey={}", config.api_key)
-        )
-        .await["status"],
-        false
-    );
+    store.control(id, Control::Retry).await.unwrap();
+    assert!(store.control(id, Control::Retry).await.is_err());
     drop(store);
     let restored = Store::open(config).await.unwrap();
-    let state = restored.state.lock().await;
-    assert_eq!(state.jobs[&id].status, "Queued");
-    assert!(state.jobs[&id].error.is_none());
+    {
+        let state = restored.state.lock().await;
+        assert_eq!(state.jobs[&id].status, "Queued");
+        assert!(state.jobs[&id].error.is_none());
+    }
+    restored.control(id, Control::Remove).await.unwrap();
+    assert!(restored.snapshots().await.is_empty());
+}
+
+fn articles_for(content: &[u8]) -> HashMap<String, Vec<u8>> {
+    content
+        .chunks(250000)
+        .enumerate()
+        .map(|(index, part)| {
+            (
+                format!("part{}@fixture.invalid", index + 1),
+                article(
+                    part,
+                    index * 250000,
+                    content.len(),
+                    index + 1,
+                    "payload.bin",
+                ),
+            )
+        })
+        .collect()
+}
+
+async fn wait_for(store: &Store, id: uuid::Uuid, wanted: impl Fn(&str, Option<&str>) -> bool) {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let snapshot = store
+                .snapshots()
+                .await
+                .into_iter()
+                .find(|snapshot| snapshot.id == id)
+                .unwrap();
+            if wanted(&snapshot.status, snapshot.error.as_deref()) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn missing_articles_fail_fast_and_retries_reuse_cached_articles() {
+    let content: Vec<u8> = (0..1_000_000).map(|index| (index % 253) as u8).collect();
+    let mut all = articles_for(&content);
+    let late: HashMap<String, Vec<u8>> = ["part3@fixture.invalid", "part4@fixture.invalid"]
+        .into_iter()
+        .map(|id| (id.to_owned(), all.remove(id).unwrap()))
+        .collect();
+    let fixture = news_server_fixture(all).await;
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::open(config(directory.path(), fixture.port))
+        .await
+        .unwrap();
+    let id = store
+        .submit(&nzb(4), None, String::new(), None)
+        .await
+        .unwrap();
+    let worker = tokio::spawn(store.clone().work());
+    wait_for(&store, id, |status, _| status == "Failed").await;
+    let failed = store.snapshots().await.remove(0);
+    assert!(
+        failed
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("Articles are missing")),
+        "{:?}",
+        failed.error
+    );
+    fixture.articles.lock().unwrap().extend(late);
+    store.control(id, Control::Retry).await.unwrap();
+    wait_for(&store, id, |status, _| status == "Completed").await;
+    assert_eq!(
+        tokio::fs::read(
+            directory
+                .path()
+                .join("complete")
+                .join(id.to_string())
+                .join("payload.bin")
+        )
+        .await
+        .unwrap(),
+        content
+    );
+    assert!(
+        fixture
+            .served
+            .lock()
+            .unwrap()
+            .values()
+            .all(|count| *count == 1)
+    );
+    worker.abort();
+    fixture.server.abort();
+}
+
+#[tokio::test]
+async fn lost_connections_wait_instead_of_failing_and_resume_after_reconnecting() {
+    let content: Vec<u8> = (0..1_000_000).map(|index| (index % 249) as u8).collect();
+    let fixture = news_server_fixture(articles_for(&content)).await;
+    fixture.outage.store(true, Ordering::SeqCst);
+    let directory = tempfile::tempdir().unwrap();
+    let config = config(directory.path(), fixture.port);
+    let store = Store::open(config.clone()).await.unwrap();
+    let id = store
+        .submit(&nzb(4), None, String::new(), None)
+        .await
+        .unwrap();
+    let worker = tokio::spawn(store.clone().work());
+    wait_for(&store, id, |status, error| {
+        assert_ne!(status, "Failed", "{error:?}");
+        status == "Queued" && error.is_some_and(|error| error.starts_with("Connection lost"))
+    })
+    .await;
+    fixture.outage.store(false, Ordering::SeqCst);
+    store.reconfigure(config).unwrap();
+    wait_for(&store, id, |status, _| status == "Completed").await;
+    let finished = store.snapshots().await.remove(0);
+    assert!(finished.error.is_none());
+    worker.abort();
+    fixture.server.abort();
+}
+
+#[tokio::test]
+async fn full_disks_postpone_downloads() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut config = config(directory.path(), 8119);
+    config.free_space = |_| Ok(10);
+    let store = Store::open(config).await.unwrap();
+    let id = store
+        .submit(&nzb(4), None, String::new(), None)
+        .await
+        .unwrap();
+    let worker = tokio::spawn(store.clone().work());
+    wait_for(&store, id, |status, error| {
+        status == "Queued" && error.is_some_and(|error| error.starts_with("Not enough free space"))
+    })
+    .await;
+    worker.abort();
+}
+
+#[tokio::test]
+async fn cancelling_removes_downloaded_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::open(config(directory.path(), 8119)).await.unwrap();
+    let id = store
+        .submit(&nzb(1), None, String::new(), None)
+        .await
+        .unwrap();
+    let folder = directory.path().join("complete").join(id.to_string());
+    tokio::fs::create_dir_all(folder.with_extension("articles").join("0"))
+        .await
+        .unwrap();
+    tokio::fs::create_dir_all(&folder).await.unwrap();
+    tokio::fs::write(folder.join(".file-0.partial"), b"partial")
+        .await
+        .unwrap();
+    store.control(id, Control::Remove).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while folder.exists() || folder.with_extension("articles").exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
 }
