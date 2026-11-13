@@ -117,6 +117,8 @@ async fn complete_live_workflows() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Correct horse battery!".into(),
             adult: true,

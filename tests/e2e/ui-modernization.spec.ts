@@ -256,10 +256,10 @@ test.describe.serial("Modernized interface", () => {
     const movies = libraries.find((library) => library.name === "Movies")!;
     const route = `/api/v1/libraries/${movies.id}/scan-schedule`;
     const schedule = await (await page.request.get(route)).json();
-    if (schedule.interval_seconds !== null) {
+    if (schedule.interval_seconds !== 86400) {
       const reset = await page.request.put(route, {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { revision: schedule.revision, interval_seconds: null },
+        data: { revision: schedule.revision, interval_seconds: 86400 },
       });
       expect(reset.ok()).toBeTruthy();
     }
@@ -280,7 +280,6 @@ test.describe.serial("Modernized interface", () => {
         await dialog.evaluate((element) => element.contains(document.activeElement)),
       ).toBeTruthy();
     }
-    await dialog.getByLabel("Automatic scans").check();
     await dialog.getByLabel("Interval (minutes)").fill("4");
     await dialog.getByRole("button", { name: "Save scan schedule", exact: true }).click();
     await expect(dialog.getByLabel("Interval (minutes)")).toBeFocused();
@@ -311,10 +310,8 @@ test.describe.serial("Modernized interface", () => {
     const trigger = page.getByRole("button", { name: "Scan schedule", exact: true }).first();
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Scan schedule", exact: true });
-    await expect(dialog.getByLabel("Automatic scans")).toBeEnabled();
-    const enabled = await dialog.getByLabel("Automatic scans").isChecked();
-    await dialog.getByLabel("Automatic scans").check();
     const interval = dialog.getByLabel("Interval (minutes)");
+    await expect(interval).toBeEnabled();
     const original = await interval.inputValue();
     const draft = original === "30" ? "45" : "30";
     await interval.fill(draft);
@@ -342,8 +339,7 @@ test.describe.serial("Modernized interface", () => {
     await dialog.getByRole("button", { name: "Discard changes" }).click();
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await expect(dialog.getByLabel("Automatic scans")).toBeChecked({ checked: enabled });
-    if (enabled) await expect(interval).toHaveValue(original);
+    await expect(interval).toHaveValue(original);
     await dialog.getByRole("button", { name: "Close scan schedule", exact: true }).click();
   });
 

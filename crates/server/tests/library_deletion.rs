@@ -28,6 +28,8 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "owner".into(),
             password: "Library deletion password".into(),
             adult: true,

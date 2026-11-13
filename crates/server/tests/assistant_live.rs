@@ -57,6 +57,8 @@ impl Harness {
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: "assistant-owner".into(),
                 password: security::token(),
                 admin: true,

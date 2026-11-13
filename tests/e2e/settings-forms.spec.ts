@@ -12,7 +12,6 @@ import {
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, components } from "@foxytail/contracts";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 
@@ -188,50 +187,38 @@ test("failed account saves retain drafts and successful retries reset without du
   }
 });
 
-test("saved access selections become the new baseline and other form drafts stay protected", async ({
-  page,
-}) => {
+test("child rating bumps save and other form drafts stay protected", async ({ page }) => {
   await openSettings(page);
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const headers = { "X-CSRF-Token": identity.csrf };
   const profileName = `Access form ${randomUUID().slice(0, 8)}`;
   const profile = await createAccount(page, identity.csrf, {
     username: `access-${randomUUID().slice(0, 8)}`,
     name: profileName,
   });
-  const libraryName = `Access form ${randomUUID().slice(0, 8)}`;
-  const libraryResponse = await page.request.post("/api/v1/libraries", {
-    headers,
-    data: {
-      name: libraryName,
-      folders: [
-        { kind: "movie", path: path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "incoming") },
-      ],
-    },
-  });
-  expect(libraryResponse.ok()).toBe(true);
-  const createdLibrary: { id: string } = await libraryResponse.json();
-  await openSettingsPage(page, "Devices");
-  await page.getByRole("button", { name: "Refresh devices", exact: true }).click();
   await openSettingsPage(page, "Users");
-  const access = page
+  const card = page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: profileName, exact: true }) })
-    .getByRole("group", { name: "Libraries", exact: true });
-  const option = access.getByRole("checkbox", { name: libraryName, exact: true });
-  await expect(option).not.toBeChecked();
-  await option.check();
-  await expect(option).toBeEnabled();
+    .filter({ has: page.getByRole("heading", { name: profileName, exact: true }) });
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `Edit ${profileName}`, exact: true });
+  await dialog.getByLabel("Type", { exact: true }).selectOption("child");
+  await dialog
+    .getByLabel("Birth year", { exact: true })
+    .fill(String(new Date().getFullYear() - 10));
+  const ratings = dialog.getByRole("group", { name: "Allowed ratings", exact: true });
+  await expect(ratings.getByRole("status")).toHaveText("10+");
+  await ratings.getByRole("button", { name: "Raise", exact: true }).click();
+  await expect(ratings.getByRole("status")).toHaveText("12+");
+  await dialog.getByRole("button", { name: "Save account", exact: true }).click();
   await expect
     .poll(async () => {
       const accounts: components["schemas"]["Account"][] = await (
         await page.request.get("/api/v1/accounts")
       ).json();
-      return accounts
-        .find((entry) => entry.id === profile.id)
-        ?.libraries.includes(createdLibrary.id);
+      const saved = accounts.find((entry) => entry.id === profile.id);
+      return [saved?.rating_offset, saved?.allowed_age];
     })
-    .toBe(true);
+    .toEqual([1, 12]);
   await openSettingsPage(page, "Account");
   await page.getByRole("button", { name: /^(Set|Change) PIN$/ }).click();
   const pin = page.getByLabel("New PIN", { exact: true });

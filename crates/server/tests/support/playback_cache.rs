@@ -86,6 +86,8 @@ where
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "cache-owner".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,

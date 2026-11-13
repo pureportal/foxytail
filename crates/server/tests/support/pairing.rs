@@ -59,6 +59,8 @@ impl Fixture {
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: username.into(),
                 password: security::token(),
                 admin,

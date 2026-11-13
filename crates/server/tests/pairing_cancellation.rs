@@ -57,7 +57,7 @@ async fn cancellation_serializes_with_approval_redemption_and_revokes_issued_acc
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state,AccountInput{name:None,child:false,username:"cancel-owner".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
+        let account = auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"cancel-owner".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
         let (owner,identity) = auth::new_session(&state,account,profile,"Approver",false).await.unwrap();
         let client = Client::new();

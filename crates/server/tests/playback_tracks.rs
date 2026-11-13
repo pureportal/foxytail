@@ -27,6 +27,8 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Track test password".into(),
             admin: true,

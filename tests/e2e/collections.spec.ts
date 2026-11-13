@@ -196,11 +196,16 @@ test("protected collections and watchlists clear when the library is locked", as
     headers: { "X-CSRF-Token": identity.csrf },
     data: {
       name: "Private saved library",
-      protected: true,
       folders: [{ kind: "adult", path: root }],
     },
   });
-  const library = await created.json();
+  const parent: { id: string } = await created.json();
+  const library = (
+    (await (await page.request.get("/api/v1/libraries")).json()) as {
+      id: string;
+      parent_id?: string | null;
+    }[]
+  ).find((entry) => entry.parent_id === parent.id)!;
   try {
     expect(
       (
@@ -260,6 +265,6 @@ test("protected collections and watchlists clear when the library is locked", as
     expect((await (await page.request.get("/api/v1/collections")).json()).items).toHaveLength(0);
     expect((await (await page.request.get("/api/v1/watchlist")).json()).items).toHaveLength(0);
   } finally {
-    await removeTestLibraries([library.id]);
+    await removeTestLibraries([library.id, parent.id]);
   }
 });

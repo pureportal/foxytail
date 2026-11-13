@@ -35,6 +35,8 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Release selection password".into(),
             adult: true,

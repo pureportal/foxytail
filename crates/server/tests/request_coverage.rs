@@ -25,6 +25,8 @@ async fn episode_coverage_requires_verified_files_and_manifest_bound_review() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Coverage test password".into(),
             adult: true,

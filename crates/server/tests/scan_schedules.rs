@@ -60,6 +60,8 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: username.into(),
                 password: Uuid::new_v4().simple().to_string(),
                 admin,

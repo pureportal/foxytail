@@ -64,11 +64,6 @@ try {
       ["serverRevocationStopsMusicAndRemovesTheCredential", "session-music-ready", true],
       ["serverRevocationClearsAnIdleProtectedView", "session-private-ready", true],
       ["pinResetClearsAnIdleProtectedViewWithoutServerRevocation", "session-policy-ready", false],
-      [
-        "libraryGrantRemovalClearsAnIdleProtectedViewWithoutServerRevocation",
-        "session-grant-ready",
-        false,
-      ],
     ]) {
       const before = new Set((await api("/api/v1/devices")).map((device) => device.id));
       const started = performance.now();
@@ -122,24 +117,7 @@ try {
         );
         assert.equal(devices.length, 1);
         if (revoked) await api(`/api/v1/devices/${devices[0].id}`, "DELETE");
-        else if (marker === "session-grant-ready") {
-          const target = await database.query(
-            `SELECT s.profile_id,l.id library_id,p.permissions_version FROM "${schema}".sessions s
-              JOIN "${schema}".profiles p ON p.id=s.profile_id
-              JOIN "${schema}".library_grants g ON g.profile_id=p.id
-              JOIN "${schema}".libraries l ON l.id=g.library_id
-              WHERE s.id=$1 AND l.protected`,
-            [devices[0].id],
-          );
-          assert.equal(target.rowCount, 1);
-          const { profile_id, library_id, permissions_version } = target.rows[0];
-          await api(`/api/v1/libraries/${library_id}/grants`, "PUT", { profile_id, allow: false });
-          const changed = await database.query(
-            `SELECT permissions_version FROM "${schema}".profiles WHERE id=$1`,
-            [profile_id],
-          );
-          assert.notEqual(changed.rows[0].permissions_version, permissions_version);
-        } else await resetProtectedPin();
+        else await resetProtectedPin();
         process.stdout.write(`Applied the server session change to ${flavor} during ${method}.\n`);
         output = await pending;
         await writeFile(path.join(directory, `${flavor}-${method}.log`), output);
@@ -163,23 +141,8 @@ try {
           method,
           actualServerRevocation: revoked,
           actualPinReset: marker === "session-policy-ready",
-          actualGrantRemoval: marker === "session-grant-ready",
           elapsedMillis: Math.round(performance.now() - started),
         });
-        if (marker === "session-grant-ready") {
-          const target = await database.query(
-            `SELECT profile_id FROM "${schema}".sessions WHERE id=$1`,
-            [devices[0].id],
-          );
-          const libraries = await database.query(
-            `SELECT id FROM "${schema}".libraries WHERE protected`,
-          );
-          assert.equal(libraries.rowCount, 1);
-          await api(`/api/v1/libraries/${libraries.rows[0].id}/grants`, "PUT", {
-            profile_id: target.rows[0].profile_id,
-            allow: true,
-          });
-        }
       } catch (error) {
         await command(["shell", "am", "force-stop", id]);
         output = await pending.catch(() => "Instrumentation command failed\n");

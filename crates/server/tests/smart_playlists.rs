@@ -24,10 +24,10 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
-        let owner = auth::insert_account(&state,AccountInput{name:None,child:false,username:"playlist-owner".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
+        let owner = auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"playlist-owner".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(owner).fetch_one(&state.db).await.unwrap();
         let (token, _) = auth::new_session(&state,owner,profile,"Playlist owner",false).await.unwrap();
-        let viewer = auth::insert_account(&state,AccountInput{name:None,child:false,username:"playlist-listener".into(),password:security::token(),admin:false,adult:false}).await.unwrap();
+        let viewer = auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"playlist-listener".into(),password:security::token(),admin:false,adult:false}).await.unwrap();
         let viewer_profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(viewer).fetch_one(&state.db).await.unwrap();
         let (viewer_token, _) = auth::new_session(&state,viewer,viewer_profile,"Playlist listener",false).await.unwrap();
         let client = Client::new();
@@ -139,7 +139,7 @@ async fn credit_roles_albums_and_years_follow_real_scanned_music() {
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
-        let owner=auth::insert_account(&state,AccountInput{name:None,child:false,username:"music-rules".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
+        let owner=auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"music-rules".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
         let profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(owner).fetch_one(&state.db).await.unwrap();
         let (token,_)=auth::new_session(&state,owner,profile,"Music rules",false).await.unwrap();
         let client=Client::new();
@@ -213,7 +213,7 @@ async fn large_smart_playlists_report_the_limit_and_recover_after_narrowing() {
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
-        let owner=auth::insert_account(&state,AccountInput{name:None,child:false,username:"bounded-playlist".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
+        let owner=auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"bounded-playlist".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
         let profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(owner).fetch_one(&state.db).await.unwrap();
         let (token,_)=auth::new_session(&state,owner,profile,"Bounded playlist",false).await.unwrap();
         let library=Uuid::new_v4();

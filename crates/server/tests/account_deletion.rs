@@ -17,6 +17,8 @@ async fn account(state: &media_server::AppState, username: &str, admin: bool) ->
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: username.into(),
             password: "Account deletion password".into(),
             adult: true,

@@ -124,7 +124,7 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
             &fixture.state,
             AccountInput {
                 name: None,
-                child: true,
+                child: true, birth_year: Some(2016), rating_offset: 0,
                 username: "offline-child".into(),
                 password: Uuid::new_v4().simple().to_string(),
                 admin: false,

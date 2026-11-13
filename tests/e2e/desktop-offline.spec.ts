@@ -33,11 +33,6 @@ async function movieLibrary(page: Page, identity: Identity) {
     expect(created.ok()).toBeTruthy();
     library = (await created.json()) as Library;
   }
-  const granted = await page.request.put(`/api/v1/libraries/${library.id}/grants`, {
-    headers,
-    data: { account_id: identity.account_id, allow: true },
-  });
-  expect(granted.ok()).toBeTruthy();
   await expect
     .poll(
       async () =>

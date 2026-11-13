@@ -214,7 +214,7 @@ test("settings tabs and add-title dialog support keyboard navigation on small sc
   const trigger = page.getByRole("button", { name: "Scan schedule", exact: true }).first();
   await trigger.click();
   const schedule = page.getByRole("dialog", { name: "Scan schedule", exact: true });
-  await expect(schedule.getByLabel("Automatic scans")).toBeEnabled();
+  await expect(schedule.getByLabel("Interval (minutes)")).toBeEnabled();
   await fitsViewport(page);
   await page.screenshot({ path: testInfo.outputPath("scan-schedule-320.png"), fullPage: true });
   await page.keyboard.press("Escape");

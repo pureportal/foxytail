@@ -123,6 +123,8 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Automatic acquisition password".into(),
             adult: true,

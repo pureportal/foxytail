@@ -231,8 +231,7 @@ test("library metadata and scan settings preserve changes until saved or discard
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Scan schedule", exact: true }).first().click();
-  await dialog.getByLabel("Automatic scans").check();
-  await expect(dialog.getByLabel("Interval (minutes)")).toBeVisible();
+  await dialog.getByLabel("Interval (minutes)").fill("45");
   await expect(dialog).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Discard changes" }).click();

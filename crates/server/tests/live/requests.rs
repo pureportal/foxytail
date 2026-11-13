@@ -137,6 +137,8 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: username.clone(),
             password: password.clone(),
             adult: true,

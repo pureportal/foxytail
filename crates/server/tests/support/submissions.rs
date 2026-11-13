@@ -256,6 +256,8 @@ where
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: name.into(),
                 password: "Submission fixture password".into(),
                 admin,

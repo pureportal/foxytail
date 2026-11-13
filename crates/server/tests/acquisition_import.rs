@@ -30,6 +30,8 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Import test password".into(),
             adult: true,
@@ -43,6 +45,8 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "viewer".into(),
             password: "Viewer test password".into(),
             adult: false,

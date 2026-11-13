@@ -145,6 +145,8 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Indexer priority password".into(),
             adult: true,

@@ -104,7 +104,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 name: Some("Andreas".into()),
                 admin: true,
                 adult: true,
-                child: false,
+                child: false, birth_year: None, rating_offset: 0,
             },
         )
         .await

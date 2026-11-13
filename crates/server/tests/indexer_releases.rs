@@ -129,6 +129,8 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Release test password".into(),
             adult: true,
@@ -142,6 +144,8 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "viewer".into(),
             password: "Release test password".into(),
             adult: true,

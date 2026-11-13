@@ -81,6 +81,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "owner".into(),
             password: "Protected search password".into(),
             adult: true,

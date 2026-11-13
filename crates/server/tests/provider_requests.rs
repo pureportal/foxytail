@@ -32,6 +32,8 @@ async fn typed_search_resolution_scope_deduplication_and_session_guards() {
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: username.into(),
                 password: "Provider requests password".into(),
                 adult: true,

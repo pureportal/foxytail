@@ -104,6 +104,8 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: "bundled-provider-admin".into(),
                 password: Uuid::new_v4().to_string(),
                 admin: true,

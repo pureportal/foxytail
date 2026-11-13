@@ -52,7 +52,7 @@ test("server sign-out clears playing audio and OS media metadata", async ({ page
   });
 });
 
-for (const change of ["session expires", "PIN resets", "library grant is removed"] as const) {
+for (const change of ["session expires", "PIN resets"] as const) {
   test(`an idle protected view is purged when its ${change}`, async ({ page }) => {
     const schema = process.env.MEDIA_DB_SCHEMA!;
     if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid session test schema");
@@ -77,12 +77,17 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       headers,
       data: {
         name: "Session private library",
-        protected: true,
-        folders: [{ kind: "movie", path: root }],
+        folders: [{ kind: "adult", path: root }],
       },
     });
     expect(created.status()).toBe(200);
-    const library = await created.json();
+    const parent: { id: string } = await created.json();
+    const library = (
+      (await (await page.request.get("/api/v1/libraries")).json()) as {
+        id: string;
+        parent_id?: string | null;
+      }[]
+    ).find((entry) => entry.parent_id === parent.id)!;
     try {
       await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
       await page.getByLabel("PIN", { exact: true }).fill(pin);
@@ -107,32 +112,18 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       if (change === "session expires") {
         expect((await page.request.post("/api/v1/auth/logout", { headers })).status()).toBe(204);
       } else {
-        if (change === "library grant is removed") {
-          expect(
-            (
-              await page.request.put(`/api/v1/libraries/${library.id}/grants`, {
-                headers,
-                data: { account_id: identity.account_id, allow: false },
-              })
-            ).status(),
-          ).toBe(204);
-        } else
-          expect(
-            (
-              await page.request.put("/api/v1/protected/pin", {
-                headers,
-                data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
-              })
-            ).status(),
-          ).toBe(204);
+        expect(
+          (
+            await page.request.put("/api/v1/protected/pin", {
+              headers,
+              data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
+            })
+          ).status(),
+        ).toBe(204);
         const relocked = await page.request.get("/api/v1/auth/me");
         expect(relocked.status()).toBe(200);
         const relockedIdentity = await relocked.json();
         expect(relockedIdentity.unlocked).toBe(false);
-        if (change === "library grant is removed") {
-          expect(relockedIdentity.session_id).toBe(identity.session_id);
-          expect(relockedIdentity.permissions_version).not.toBe(identity.permissions_version);
-        }
       }
       await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
         timeout: 25000,
@@ -162,10 +153,14 @@ for (const change of ["session expires", "PIN resets", "library grant is removed
       });
       await database.connect();
       try {
-        await database.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [
+        await database.query(
+          `DELETE FROM "${schema}".jobs WHERE payload->>'library_id' IN ($1,$2)`,
+          [library.id, parent.id],
+        );
+        await database.query(`DELETE FROM "${schema}".libraries WHERE id IN ($1,$2)`, [
           library.id,
+          parent.id,
         ]);
-        await database.query(`DELETE FROM "${schema}".libraries WHERE id=$1`, [library.id]);
       } finally {
         await database.end();
       }

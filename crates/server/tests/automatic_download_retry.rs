@@ -61,7 +61,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let account = auth::insert_account(
             &state,
-            AccountInput { name: None, child: false,
+            AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
                 username: "requester".into(),
                 password: "Long fixture password".into(),
                 adult: true,

@@ -79,7 +79,7 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
     config.local_http = true;
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false,
+        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
             username: "franchise-test".into(),
             password: Uuid::new_v4().simple().to_string(),
             admin: true,

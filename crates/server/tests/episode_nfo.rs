@@ -483,6 +483,8 @@ async fn separate_episode_nfos_preserve_catalog_identity_and_verified_imports() 
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: "episode-nfo-admin".into(),
                 password: security::token(),
                 adult: true,

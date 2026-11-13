@@ -28,6 +28,8 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: password.clone(),
             admin: true,

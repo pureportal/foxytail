@@ -150,6 +150,8 @@ where
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "pagination-admin".into(),
             password: "Pagination test password".into(),
             adult: true,

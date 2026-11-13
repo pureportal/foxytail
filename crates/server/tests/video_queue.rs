@@ -145,6 +145,8 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "queue-admin".into(),
             password: "Queue integration password".into(),
             admin: true,

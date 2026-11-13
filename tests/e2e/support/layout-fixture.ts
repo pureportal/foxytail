@@ -18,7 +18,9 @@ export async function layoutFixture(
     pin: options.adult ?? false,
     settings_approved: true,
     settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-    temporary: false,
+    shared: false,
+    age_limit: null,
+    party: [],
     unlock_minutes: 15,
     unlocked: false,
     csrf: "layout-csrf",
@@ -145,7 +147,11 @@ export async function layoutFixture(
     "/metadata/search/providers": [],
     "/metadata/providers": [],
     "/metadata/credits": [],
-    "/libraries/films/scan-schedule": { interval_seconds: null, next_scan_at: null, revision: 1 },
+    "/libraries/films/scan-schedule": {
+      interval_seconds: 86400,
+      next_scan_at: "2026-05-02T09:00:00Z",
+      revision: 1,
+    },
     "/movies/review": emptyPage,
     "/server/playback-cache": {
       policy: {

@@ -77,6 +77,8 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
             AccountInput {
                 name: None,
                 child: false,
+                birth_year: None,
+                rating_offset: 0,
                 username: username.into(),
                 password: password.clone(),
                 admin,

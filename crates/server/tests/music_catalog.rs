@@ -64,6 +64,8 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Music catalog password".into(),
             admin: true,

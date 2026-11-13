@@ -19,6 +19,8 @@ async fn create_user(state: &AppState, name: &str, admin: bool) -> (String, Iden
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: name.into(),
             password: security::token(),
             adult: true,

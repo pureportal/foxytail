@@ -3,9 +3,7 @@ import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 
-test("scan schedules persist, discover actual files, reject stale edits and disable", async ({
-  page,
-}) => {
+test("scan schedules persist, discover actual files and reject stale edits", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -47,8 +45,8 @@ test("scan schedules persist, discover actual files, reject stale edits and disa
       .filter({ has: page.getByText("Scheduled scan library", { exact: true }) });
     await row.getByRole("button", { name: "Scan schedule", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Scan schedule", exact: true });
-    await expect(dialog.getByLabel("Automatic scans")).toBeEnabled();
-    await dialog.getByLabel("Automatic scans").check();
+    await expect(dialog.getByLabel("Automatic scans")).toHaveCount(0);
+    await expect(dialog.getByLabel("Interval (minutes)")).toHaveValue("1440");
     await dialog.getByLabel("Interval (minutes)").fill("5");
     const saving = () =>
       page.waitForResponse(
@@ -62,7 +60,6 @@ test("scan schedules persist, discover actual files, reject stale edits and disa
     await expect(dialog.locator("time")).toBeVisible();
     await dialog.getByRole("button", { name: "Close scan schedule" }).click();
     await row.getByRole("button", { name: "Scan schedule", exact: true }).click();
-    await expect(dialog.getByLabel("Automatic scans")).toBeChecked();
     await expect(dialog.getByLabel("Interval (minutes)")).toHaveValue("5");
     await copyFile(
       path.resolve("data", schema, "music", "second.flac"),
@@ -111,25 +108,13 @@ test("scan schedules persist, discover actual files, reject stale edits and disa
     await dialog.getByRole("button", { name: "Close scan schedule" }).click();
     await row.getByRole("button", { name: "Scan schedule", exact: true }).click();
     await expect(dialog.getByLabel("Interval (minutes)")).toHaveValue("10");
-    await dialog.getByLabel("Automatic scans").uncheck();
+    await dialog.getByLabel("Interval (minutes)").fill("15");
     saved = saving();
     await dialog.getByRole("button", { name: "Save scan schedule" }).click();
-    const disabled = await (await saved).json();
-    expect(disabled).toEqual({ interval_seconds: null, next_scan_at: null, revision: 3 });
-    await expect(dialog.locator("time")).toHaveCount(0);
+    const updated = await (await saved).json();
+    expect(updated).toMatchObject({ interval_seconds: 900, revision: 3 });
+    await expect(dialog.locator("time")).toBeVisible();
     await expect(dialog.getByRole("alert")).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Close scan schedule" }).click();
-    await page.reload();
-    await openScreen(page, "Settings");
-    await openSettingsPage(page, "Libraries");
-    await row.getByRole("button", { name: "Scan schedule", exact: true }).click();
-    await expect(dialog.getByLabel("Automatic scans")).not.toBeChecked();
-    await copyFile(
-      path.resolve("data", schema, "music", "second.flac"),
-      path.join(root, "After disable.flac"),
-    );
-    await page.waitForTimeout(8000);
-    expect(await count()).toBe(3);
   } finally {
     await db.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [library.id]);
     await db.query(`DELETE FROM "${schema}".libraries WHERE id=$1`, [library.id]);

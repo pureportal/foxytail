@@ -15,7 +15,7 @@ for (const width of [1280, 390]) {
       administration: id !== "tv",
       username: "alex",
       profile_name: "Family",
-      temporary: false,
+      shared: false,
       user_agent:
         id === "tv"
           ? null

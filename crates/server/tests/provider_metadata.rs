@@ -67,6 +67,8 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Provider test password".into(),
             adult: true,

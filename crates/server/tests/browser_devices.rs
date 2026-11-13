@@ -138,6 +138,8 @@ async fn create_account(fixture: &Fixture, username: &str, password: &str) -> Uu
         auth::AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: username.into(),
             password: password.into(),
             admin: true,

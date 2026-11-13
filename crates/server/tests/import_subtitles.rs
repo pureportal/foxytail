@@ -96,6 +96,8 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: password.clone(),
             admin: true,

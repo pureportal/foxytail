@@ -28,6 +28,8 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
         AccountInput {
             name: None,
             child: false,
+            birth_year: None,
+            rating_offset: 0,
             username: "admin".into(),
             password: "Metadata test password".into(),
             adult: true,
