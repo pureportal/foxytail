@@ -3,7 +3,7 @@ use crate::{AppState, catalog, movies, music, television};
 use anyhow::Result;
 use serde_json::{Map, Value, json};
 
-const LIBRARY_LIMIT: i64 = 400;
+const LIBRARY_LIMIT: i64 = 2000;
 const HISTORY_LIMIT: i64 = 40;
 const BOOK_PRESENT: &str = "EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id)";
 
@@ -17,28 +17,38 @@ async fn strings(state: &AppState, viewer: Viewer, sql: String) -> Result<Vec<St
         .await?)
 }
 
-fn movies_sql() -> String {
+fn only(anime: String, kind: RecommendationKind) -> String {
+    if kind.animated() {
+        format!("({anime})")
+    } else {
+        "true".into()
+    }
+}
+
+fn movies_sql(kind: RecommendationKind) -> String {
     format!(
-        "SELECT w.title || ' (' || coalesce(w.year::text || ', ','') || CASE WHEN {anime} THEN 'anime movie' ELSE 'movie' END || ')' AS line,(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id) AS added FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {present}",
+        "SELECT w.title || ' (' || coalesce(w.year::text || ', ','') || CASE WHEN {anime} THEN 'anime movie' ELSE 'movie' END || ')' AS line,(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id) AS added FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {present} AND {only}",
         anime = movies::catalog::anime(),
         access = catalog::ACCESS,
         present = movies::catalog::PRESENT,
+        only = only(movies::catalog::anime(), kind),
     )
 }
 
-fn series_sql() -> String {
+fn series_sql(kind: RecommendationKind) -> String {
     format!(
-        "SELECT s.title || CASE WHEN {anime} THEN ' (anime series)' ELSE ' (series)' END,(SELECT max(i.created_at) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=s.id) FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND NOT l.protected",
+        "SELECT s.title || CASE WHEN {anime} THEN ' (anime series)' ELSE ' (series)' END,(SELECT max(i.created_at) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=s.id) FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND NOT l.protected AND {only}",
         anime = television::catalog::anime(),
         filter = television::catalog::series_filter(),
+        only = only(television::catalog::anime(), kind),
     )
 }
 
 async fn videos(state: &AppState, viewer: Viewer, kind: RecommendationKind) -> Result<Vec<String>> {
     let parts = match kind {
-        RecommendationKind::Movie | RecommendationKind::AnimeMovie => movies_sql(),
-        RecommendationKind::Series | RecommendationKind::AnimeSeries => series_sql(),
-        _ => format!("{} UNION ALL {}", movies_sql(), series_sql()),
+        RecommendationKind::Movie | RecommendationKind::AnimeMovie => movies_sql(kind),
+        RecommendationKind::Series | RecommendationKind::AnimeSeries => series_sql(kind),
+        _ => format!("{} UNION ALL {}", movies_sql(kind), series_sql(kind)),
     };
     strings(
         state,

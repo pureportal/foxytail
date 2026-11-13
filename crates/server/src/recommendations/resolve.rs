@@ -94,6 +94,15 @@ async fn search(
     item.poster = image(&result["poster_path"]);
     item.backdrop = image(&result["backdrop_path"]);
     item.original_language = text(&result["original_language"], 16);
+    item.genres = result["genre_ids"]
+        .as_array()
+        .map(|genres| {
+            genres
+                .iter()
+                .filter_map(|genre| genre.as_u64().and_then(|genre| u32::try_from(genre).ok()))
+                .collect()
+        })
+        .unwrap_or_default();
     item.rating = result["vote_average"]
         .as_f64()
         .filter(|rating| *rating > 0.0 && *rating <= 10.0)

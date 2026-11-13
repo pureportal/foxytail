@@ -38,6 +38,10 @@ impl RecommendationKind {
             Self::Song | Self::Playlist => kind == RecommendedKind::Song,
         }
     }
+
+    pub fn animated(self) -> bool {
+        matches!(self, Self::AnimeMovie | Self::AnimeSeries)
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, ToSchema)]
@@ -86,6 +90,12 @@ pub struct RecommendedTitle {
     pub book: Option<Book>,
     pub track: Option<RecommendedTrack>,
     pub discover: Option<DiscoverItem>,
+}
+
+impl RecommendedTitle {
+    pub fn owned(&self) -> bool {
+        self.movie.is_some() || self.series.is_some() || self.book.is_some() || self.track.is_some()
+    }
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]

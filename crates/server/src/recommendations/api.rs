@@ -2,7 +2,7 @@ use super::{
     context,
     models::{
         Recommendation, RecommendationAnswer, RecommendationKind, RecommendationRequest,
-        RecommendationState,
+        RecommendationState, RecommendedTitle,
     },
     prompt::{self, Picks, Viewer},
     resolve,
@@ -25,6 +25,7 @@ use uuid::Uuid;
 
 const HOURLY_LIMIT: i64 = 30;
 const TURN_LIMIT: usize = 4;
+const ANIMATION_GENRE: u32 = 16;
 
 #[derive(Deserialize)]
 struct Stored {
@@ -105,6 +106,17 @@ fn recommendation(row: Row) -> ApiResult<Recommendation> {
     })
 }
 
+fn fits(kind: RecommendationKind, source: prompt::Source, title: &RecommendedTitle) -> bool {
+    let owned = title.owned();
+    let animated = owned
+        || !kind.animated()
+        || title
+            .discover
+            .as_ref()
+            .is_none_or(|item| item.genres.contains(&ANIMATION_GENRE));
+    source.admits(owned) && animated
+}
+
 async fn recommend(
     state: &AppState,
     viewer: Viewer,
@@ -134,16 +146,20 @@ async fn recommend(
     let Some(picks) = decision.value.normalized(stored.kind) else {
         return Ok(Err("recommendation_empty"));
     };
-    let mut titles = Vec::with_capacity(picks.picks.len());
+    let shown = prompt::shown(stored.kind);
+    let mut titles = Vec::with_capacity(shown);
     let mut tracks = HashSet::new();
     for pick in picks.picks {
+        if titles.len() == shown {
+            break;
+        }
         let title =
             resolve::title(state, viewer, integration.as_ref(), &stored.language, pick).await?;
-        let playable = title
+        let repeated = title
             .track
             .as_ref()
-            .is_some_and(|track| tracks.insert(track.id));
-        if stored.kind != RecommendationKind::Playlist || playable {
+            .is_some_and(|track| !tracks.insert(track.id));
+        if !repeated && fits(stored.kind, picks.source, &title) {
             titles.push(title);
         }
     }
