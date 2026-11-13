@@ -18,11 +18,12 @@ pub enum Task {
     BookChapter,
     BookQuestion,
     Recommendations,
+    RequestRecovery,
     ConnectionTest,
 }
 
 impl Task {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::ImportIdentity,
         Self::ReleaseNames,
         Self::BookExplain,
@@ -31,6 +32,7 @@ impl Task {
         Self::BookChapter,
         Self::BookQuestion,
         Self::Recommendations,
+        Self::RequestRecovery,
         Self::ConnectionTest,
     ];
 
@@ -44,6 +46,7 @@ impl Task {
             Self::BookChapter => "book_chapter",
             Self::BookQuestion => "book_question",
             Self::Recommendations => "recommendations",
+            Self::RequestRecovery => "request_recovery",
             Self::ConnectionTest => "connection_test",
         }
     }
@@ -63,10 +66,12 @@ pub enum RunResult {
     NothingFound,
     Answered,
     Passed,
+    Retried,
+    Waiting,
 }
 
 impl RunResult {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 9] = [
         Self::Imported,
         Self::Rejected,
         Self::Review,
@@ -74,6 +79,8 @@ impl RunResult {
         Self::NothingFound,
         Self::Answered,
         Self::Passed,
+        Self::Retried,
+        Self::Waiting,
     ];
 
     fn key(self) -> &'static str {
@@ -85,6 +92,8 @@ impl RunResult {
             Self::NothingFound => "nothing_found",
             Self::Answered => "answered",
             Self::Passed => "passed",
+            Self::Retried => "retried",
+            Self::Waiting => "waiting",
         }
     }
 
