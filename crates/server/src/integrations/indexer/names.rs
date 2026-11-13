@@ -6,12 +6,15 @@ use serde_json::{Value, json};
 use std::{collections::HashSet, time::Duration};
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You help a home media server find downloads for a requested title. Downloads on Usenet indexers are named the way the release scene knows the title: usually the English or the romanized original title, sometimes the original-language title in Latin script, with dots for spaces and with year, season, quality and group tags after it. The last searches found nothing usable for this request. Use web search to find the names this exact title is released under, such as its official English title, romanized title, alternative and earlier titles and common scene spellings. Never suggest names of other works that merely share or resemble the name, for example a live-action series with the same title as an anime; the library section, original language and year tell them apart. Look at the releases the search found: if some of them are this title under another name, include that name. Return at most five names, each only as the title part that starts a release name, without year, season, quality or group tags, and only names that differ from the ones already searched. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write reason as one short sentence for the library owner that says why, without repeating the names.";
+const INSTRUCTIONS: &str = "You help a home media server find downloads for a requested title. The last searches found nothing usable for this request. You decide two things. First, other names to search for: downloads on Usenet indexers are named the way the release scene knows the title, usually the English or the romanized original title, sometimes the original-language title in Latin script, with dots for spaces and with year, season, quality and group tags after it; books usually as author and title. Use web search to find the names this exact title is released under, such as its official English title, romanized title, alternative and earlier titles and common scene spellings. Never suggest names of other works that merely share or resemble the name, for example a live-action series with the same title as an anime; the library section, original language and year tell them apart. Look at the releases the search found: if some of them are this title under another name, include that name. Return at most five names, each only as the title part that starts a release name, without year, season, quality or group tags, and only names that differ from the ones already searched; return none when there are no good ones. Second, when the next search should run, in hours from now: search the web for the release status. Films reach Usenet with their digital or disc release, usually weeks or months after the cinema premiere, so when that has not happened yet, plan the next search for shortly after the expected digital release instead of searching every few hours. Books, music and episodes appear around their publication or air date. A title that was released long ago and still has no usable download rarely gets new ones, so wait days or weeks. Search again within hours only when a usable release is plausible very soon, for example right after a release. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write reason as one short sentence for the library owner in plain language that explains when the next search runs and why, without repeating the names.";
+const LONGEST_WAIT_HOURS: i64 = 2 * 24 * 365;
+const MOST_SEARCH_NAMES: usize = 8;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suggestion {
     names: Vec<String>,
+    next_search_in_hours: i64,
     reason: String,
 }
 
@@ -19,10 +22,12 @@ pub(crate) async fn schedule(connection: &mut sqlx::PgConnection, request: Uuid)
     if !ai::autopilot_active(connection).await? {
         return Ok(());
     }
-    let eligible: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND status='monitoring' AND kind IN ('movie','series','anime') AND cardinality(search_names)<8)")
-        .bind(request)
-        .fetch_one(&mut *connection)
-        .await?;
+    let eligible: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND status='monitoring')",
+    )
+    .bind(request)
+    .fetch_one(&mut *connection)
+    .await?;
     if eligible {
         jobs::enqueue_in(
             connection,
@@ -42,9 +47,10 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["names", "reason"],
+        "required": ["names", "next_search_in_hours", "reason"],
         "properties": {
             "names": {"type": "array", "items": {"type": "string"}},
+            "next_search_in_hours": {"type": "integer"},
             "reason": {"type": "string"},
         },
     })
@@ -65,12 +71,16 @@ fn accepted(suggested: &[String], known: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn next_search_hours(hours: i64) -> i64 {
+    hours.clamp(1, LONGEST_WAIT_HOURS)
+}
+
 pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Duration>> {
-    let row: Option<(String, String, Value, Vec<String>)> = sqlx::query_as("SELECT title,kind,coalesce(source_metadata,'null'::jsonb),search_names FROM requests WHERE id=$1 AND status='monitoring' AND kind IN ('movie','series','anime')")
+    let row: Option<(String, String, Value, Vec<String>, i32)> = sqlx::query_as("SELECT r.title,r.kind,coalesce(r.source_metadata,'null'::jsonb),r.search_names,m.interval_seconds FROM requests r JOIN request_search_monitors m ON m.request_id=r.id WHERE r.id=$1 AND r.status='monitoring' AND m.enabled")
         .bind(request)
         .fetch_optional(&state.db)
         .await?;
-    let Some((title, kind, source, names)) = row else {
+    let Some((title, kind, source, names, interval_seconds)) = row else {
         return Ok(None);
     };
     let source: Option<Patch> = serde_json::from_value(source)?;
@@ -85,18 +95,23 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
         known.extend(source.fields["original_title"].as_str().map(str::to_owned));
         known.extend(source.aliases.iter().take(20).cloned());
     }
+    let field = |name: &str| source.as_ref().map(|source| source.fields[name].clone());
     let evidence = json!({
+        "today": chrono::Utc::now().date_naive(),
         "requested": {
             "title": title,
             "kind": kind,
             "library_section": section.map(|section| section.directories().join(" / ")),
-            "original_title": source.as_ref().and_then(|source| source.fields["original_title"].as_str()),
-            "original_language": source.as_ref().and_then(|source| source.fields["original_language"].as_str()),
-            "year": source.as_ref().and_then(|source| source.fields["year"].as_u64()),
+            "original_title": field("original_title"),
+            "original_language": field("original_language"),
+            "author": field("author"),
+            "year": field("year"),
+            "release_date": field("release_date"),
             "overview": source.as_ref().and_then(|source| source.fields["overview"].as_str()).map(|overview| overview.chars().take(600).collect::<String>()),
         },
         "names_already_searched": known,
         "releases_found": found.iter().map(|(title, reasons)| json!({"title": title, "rejected_because": reasons})).collect::<Vec<_>>(),
+        "usual_hours_between_searches": interval_seconds / 3600,
     });
     let evidence_hash = security::digest(&evidence.to_string());
     if ai::history::answered_before(state, ai::Task::ReleaseNames, request, &evidence_hash).await? {
@@ -119,25 +134,29 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
         ai::Outcome::Wait(delay) => return Ok(Some(delay)),
         ai::Outcome::Unavailable => return Ok(None),
     };
-    let added = accepted(&decision.value.names, &known);
-    if added.is_empty() {
-        ai::history::settle(
-            state,
-            decision.run,
-            ai::RunResult::NothingFound,
-            Some(&decision.value.reason),
-        )
-        .await?;
-        return Ok(None);
-    }
+    let mut added = accepted(&decision.value.names, &known);
+    added.truncate(MOST_SEARCH_NAMES.saturating_sub(names.len()));
+    let reason = decision.value.reason.trim();
     let mut tx = state.db.begin().await?;
-    let updated = sqlx::query("UPDATE requests SET search_names=(search_names||$2::text[])[1:8] WHERE id=$1 AND status='monitoring'")
-        .bind(request)
-        .bind(&added)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
-    if updated == 1 && super::monitor::search_now(&mut tx, request).await? {
+    let planned = if added.is_empty() {
+        sqlx::query("UPDATE request_search_monitors m SET next_search_at=now()+make_interval(hours=>$2),updated_at=now() FROM requests r WHERE r.id=m.request_id AND m.request_id=$1 AND m.enabled AND m.indexer_id IS NULL AND m.active_search_id IS NULL AND r.status='monitoring'")
+            .bind(request)
+            .bind(next_search_hours(decision.value.next_search_in_hours) as i32)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+            == 1
+    } else {
+        sqlx::query("UPDATE requests SET search_names=search_names||$2::text[] WHERE id=$1 AND status='monitoring'")
+            .bind(request)
+            .bind(&added)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+            == 1
+            && super::monitor::search_now(&mut tx, request).await?
+    };
+    if planned {
         jobs::enqueue_in(
             &mut tx,
             "release_search",
@@ -147,23 +166,38 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
         .await?;
     }
     tx.commit().await?;
-    ai::history::settle(
-        state,
-        decision.run,
-        ai::RunResult::NamesFound,
-        Some(&format!(
-            "Searching for {}. {}",
-            added.join(", "),
-            decision.value.reason.trim()
-        )),
-    )
-    .await?;
+    let (result, summary) = if added.is_empty() {
+        (ai::RunResult::Waiting, reason.to_owned())
+    } else {
+        (
+            ai::RunResult::NamesFound,
+            format!("Searching for {}. {reason}", added.join(", ")),
+        )
+    };
+    ai::history::settle(state, decision.run, result, Some(&summary)).await?;
     Ok(None)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn next_searches_wait_between_an_hour_and_two_years() {
+        assert_eq!(next_search_hours(0), 1);
+        assert_eq!(next_search_hours(72), 72);
+        assert_eq!(next_search_hours(100_000), 17_520);
+    }
+
+    #[test]
+    fn suggestions_parse_from_the_schema_shape() {
+        let suggestion: Suggestion = serde_json::from_value(
+            json!({"names": [], "next_search_in_hours": 2_000, "reason": "Out in March."}),
+        )
+        .unwrap();
+        assert_eq!(suggestion.next_search_in_hours, 2_000);
+        assert!(serde_json::from_value::<Suggestion>(json!({"names": [], "reason": ""})).is_err());
+    }
 
     #[test]
     fn only_new_plausible_names_are_kept() {

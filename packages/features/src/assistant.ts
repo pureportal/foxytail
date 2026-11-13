@@ -36,7 +36,7 @@ const connectionErrors: Record<string, string> = {
 
 export const assistantTaskLabels: Record<AssistantTask, string> = {
   import_identity: "Checked a download",
-  release_names: "Looked for other release names",
+  release_names: "Planned the next search",
   book_explain: "Explained text",
   book_translate: "Translated text",
   book_recap: "Story so far",

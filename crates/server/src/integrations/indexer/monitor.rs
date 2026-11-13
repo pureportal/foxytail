@@ -401,15 +401,7 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     let fallback = unmatched
         .then(|| priority::after(&order, step.indexer))
         .flatten();
-    if unmatched
-        && result.is_ok()
-        && next_season.is_none()
-        && fallback.is_none()
-        && let Err(error) =
-            super::names::schedule(&mut *state.db.acquire().await?, request_id).await
-    {
-        tracing::warn!(error_code = "ai_release_names_unavailable", cause = %error, "Release name lookup not scheduled");
-    }
+    let exhausted = unmatched && result.is_ok() && next_season.is_none() && fallback.is_none();
     let streak = match (next_season, fallback, unmatched) {
         (None, None, true) => monitor.miss_streak.saturating_add(1),
         (_, _, true) => monitor.miss_streak,
@@ -422,6 +414,13 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     };
     let updated = sqlx::query("UPDATE request_search_monitors SET indexer_id=$3,season_cursor=$4,last_search_at=now(),last_error=$5,miss_streak=$7,next_search_at=now()+make_interval(secs=>$6),updated_at=now() WHERE request_id=$1 AND generation=$2 AND enabled")
         .bind(request_id).bind(monitor.generation).bind(cursor).bind(season).bind(reason).bind(delay.as_secs_f64()).bind(streak).execute(&state.db).await?.rows_affected();
+    if updated == 1
+        && exhausted
+        && let Err(error) =
+            super::names::schedule(&mut *state.db.acquire().await?, request_id).await
+    {
+        tracing::warn!(error_code = "ai_search_review_unavailable", cause = %error, "Search review not scheduled");
+    }
     Ok((updated == 1).then_some(delay))
 }
 
