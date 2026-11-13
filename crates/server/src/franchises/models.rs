@@ -76,4 +76,6 @@ pub struct FranchiseDetail {
 pub struct FranchiseQuery {
     pub movie_id: Option<Uuid>,
     pub series_id: Option<Uuid>,
+    #[serde(default)]
+    pub query: String,
 }

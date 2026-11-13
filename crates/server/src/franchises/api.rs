@@ -43,6 +43,21 @@ async fn title_key(
     ))
 }
 
+fn words(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn matches(query: &[String], text: &str) -> bool {
+    let words = words(text);
+    query
+        .iter()
+        .all(|wanted| words.iter().any(|word| word.starts_with(wanted.as_str())))
+}
+
 fn sort(summaries: &mut [FranchiseSummary]) {
     summaries.sort_by(|left, right| {
         let progress = |summary: &FranchiseSummary| {
@@ -62,15 +77,34 @@ pub async fn list(
     Query(input): Query<FranchiseQuery>,
 ) -> ApiResult<Json<Vec<FranchiseSummary>>> {
     let identity = auth::authenticate(&state, &headers).await?;
+    if input.query.chars().count() > 200 || input.query.chars().any(char::is_control) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_franchise_query"));
+    }
+    let query = words(&input.query);
     let key = title_key(&state, &identity, &input).await?;
-    let catalog = resolve::load(&state, &identity).await?;
-    let mut summaries: Vec<FranchiseSummary> = catalog
-        .franchises
+    let resolve::Catalog { titles, franchises } = resolve::load(&state, &identity).await?;
+    let part_matches = |parts: &[String]| {
+        parts.iter().any(|part| {
+            titles
+                .get(part)
+                .and_then(|title| title.title.as_deref())
+                .is_some_and(|title| matches(&query, title))
+        })
+    };
+    let mut summaries: Vec<FranchiseSummary> = franchises
         .into_iter()
         .filter(|franchise| key.as_ref().is_none_or(|key| franchise.parts.contains(key)))
+        .filter(|franchise| {
+            query.is_empty()
+                || matches(&query, &franchise.summary.name)
+                || part_matches(&franchise.parts)
+        })
         .map(|franchise| franchise.summary)
         .collect();
     sort(&mut summaries);
+    if !query.is_empty() {
+        summaries.sort_by_key(|summary| !matches(&query, &summary.name));
+    }
     Ok(Json(summaries))
 }
 
@@ -208,4 +242,25 @@ pub async fn detail(
         orders: franchise.orders,
         related: franchise.related,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn franchise_search_matches_word_prefixes_in_any_order() {
+        let query = words("  star WA ");
+        assert!(matches(&query, "Star Wars Collection"));
+        assert!(matches(
+            &words("wars star"),
+            "Star Wars: The Empire Strikes Back"
+        ));
+        assert!(!matches(&query, "Stargate Collection"));
+        assert!(matches(
+            &words("empire strikes"),
+            "Star Wars: The Empire Strikes Back"
+        ));
+        assert!(matches(&words(""), "Anything"));
+    }
 }
