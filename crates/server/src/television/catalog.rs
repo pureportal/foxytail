@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-fn anime() -> String {
+pub(crate) fn anime() -> String {
     format!(
         "(s.kind='anime' OR {})",
         catalog::filters::category::anime("tv", "s.external_ids")

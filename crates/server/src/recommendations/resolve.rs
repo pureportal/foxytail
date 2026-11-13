@@ -3,11 +3,11 @@ use super::{
     prompt::{Pick, Viewer},
 };
 use crate::{
-    AppState, catalog,
+    AppState, books, catalog,
     error::ApiError,
     integrations::Integration,
     metadata::discover::{DiscoverItem, DiscoverRequest, images::valid_image_file, tmdb_get},
-    movies, television,
+    movies, music, television,
 };
 use anyhow::Result;
 use serde_json::Value;
@@ -37,12 +37,14 @@ fn text(value: &Value, limit: usize) -> Option<String> {
 async fn search(
     state: &AppState,
     integration: &Integration,
-    pick: &Pick,
+    pick: &RecommendedTitle,
+    movie: bool,
     language: &str,
 ) -> Result<Option<DiscoverItem>> {
-    let (entity, path, year_field) = match pick.kind {
-        RecommendedKind::Movie => ("movie", "/3/search/movie", "primary_release_year"),
-        RecommendedKind::Series => ("tv", "/3/search/tv", "first_air_date_year"),
+    let (entity, path, year_field) = if movie {
+        ("movie", "/3/search/movie", "primary_release_year")
+    } else {
+        ("tv", "/3/search/tv", "first_air_date_year")
     };
     let mut parameters = vec![
         ("query", pick.title.clone()),
@@ -66,7 +68,6 @@ async fn search(
     let Some(id) = result["id"].as_u64().filter(|id| *id > 0) else {
         return Ok(None);
     };
-    let movie = entity == "movie";
     let title = text(&result[if movie { "title" } else { "name" }], 300)
         .unwrap_or_else(|| pick.title.clone());
     let release_date = text(
@@ -107,21 +108,23 @@ async fn search(
 async fn owned(
     state: &AppState,
     viewer: Viewer,
-    pick: &Pick,
+    pick: &RecommendedTitle,
+    movie: bool,
     provider_id: Option<&str>,
 ) -> Result<Option<Value>> {
-    let query = match pick.kind {
-        RecommendedKind::Movie => sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+    let query = if movie {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {} AND NOT l.protected AND {} AND ((lower(w.title)=lower($4) AND ($6::int IS NULL OR w.year IS NULL OR abs(w.year-$6)<=1)) OR w.external_ids->'tmdb:movie'->>'id'=$5) ORDER BY (w.external_ids->'tmdb:movie'->>'id'=$5) DESC NULLS LAST,w.id LIMIT 1",
             movies::catalog::movie_value(),
             catalog::ACCESS,
             movies::catalog::PRESENT
-        ))),
-        RecommendedKind::Series => sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        )))
+    } else {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {} AND NOT l.protected AND (lower(s.title)=lower($4) OR s.external_ids->'tmdb:tv'->>'id'=$5) ORDER BY (s.external_ids->'tmdb:tv'->>'id'=$5) DESC NULLS LAST,s.id LIMIT 1",
             television::catalog::series_value(),
             television::catalog::series_filter()
-        ))),
+        )))
     };
     let query = query
         .bind(viewer.admin)
@@ -129,11 +132,7 @@ async fn owned(
         .bind(false)
         .bind(&pick.title)
         .bind(provider_id);
-    let query = if pick.kind == RecommendedKind::Movie {
-        query.bind(pick.year)
-    } else {
-        query
-    };
+    let query = if movie { query.bind(pick.year) } else { query };
     Ok(query.fetch_optional(&state.db).await?)
 }
 
@@ -150,6 +149,72 @@ async fn request(state: &AppState, item: &DiscoverItem) -> Result<Option<Discove
     }))
 }
 
+async fn book(state: &AppState, viewer: Viewer, pick: &RecommendedTitle) -> Result<Option<Value>> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {} {} WHERE {} AND NOT l.protected AND (lower(b.title)=lower($4) OR lower(b.series)=lower($4)) ORDER BY lower(b.title)=lower($4) DESC,EXISTS(SELECT 1 FROM unnest(b.authors) AS author(name) WHERE lower(author.name)=lower($5)) DESC,b.volume NULLS FIRST,b.item_id LIMIT 1",
+        books::catalog::book_value(),
+        books::catalog::FROM,
+        books::catalog::scope()
+    )))
+    .bind(viewer.admin)
+    .bind(viewer.profile)
+    .bind(false)
+    .bind(&pick.title)
+    .bind(&pick.creator)
+    .fetch_optional(&state.db)
+    .await?)
+}
+
+async fn track(state: &AppState, viewer: Viewer, pick: &RecommendedTitle) -> Result<Option<Value>> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT jsonb_build_object('id',i.id,'release_id',t.release_id,'artists',coalesce((SELECT jsonb_agg(c.credited_name ORDER BY c.position) FROM music_credits c WHERE c.item_id=i.id AND c.role='artist'),'[]'),'artwork',{artwork}) FROM music_tracks t JOIN items i ON i.id=t.item_id JOIN libraries l ON l.id=t.library_id JOIN music_recordings rr ON rr.id=t.recording_id LEFT JOIN music_releases r ON r.id=t.release_id WHERE {access} AND {visible} AND lower(rr.title)=lower($4) AND ($5::text IS NULL OR EXISTS(SELECT 1 FROM music_credits c WHERE c.item_id=i.id AND c.role IN ('artist','album_artist') AND (strpos(lower($5),lower(c.credited_name))>0 OR strpos(lower(c.credited_name),lower($5))>0))) ORDER BY t.release_id IS NULL,i.id LIMIT 1",
+        artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Release),
+        access = catalog::ACCESS,
+        visible = music::catalog::TRACK_VISIBLE,
+    )))
+    .bind(viewer.admin)
+    .bind(viewer.profile)
+    .bind(false)
+    .bind(&pick.title)
+    .bind(&pick.creator)
+    .fetch_optional(&state.db)
+    .await?)
+}
+
+async fn video(
+    state: &AppState,
+    viewer: Viewer,
+    integration: Option<&Integration>,
+    language: &str,
+    title: &mut RecommendedTitle,
+) -> Result<()> {
+    let movie = title.kind == RecommendedKind::Movie;
+    let found = match integration {
+        Some(integration) => search(state, integration, title, movie, language).await?,
+        None => None,
+    };
+    let owned = owned(
+        state,
+        viewer,
+        title,
+        movie,
+        found.as_ref().map(|item| item.id.as_str()),
+    )
+    .await?;
+    match owned {
+        Some(value) if movie => title.movie = Some(serde_json::from_value(value)?),
+        Some(value) => title.series = Some(serde_json::from_value(value)?),
+        None => {
+            if let Some(mut item) = found {
+                item.request = request(state, &item).await?;
+                title.year = title.year.or(item.year.map(i32::from));
+                title.discover = Some(item);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn title(
     state: &AppState,
     viewer: Viewer,
@@ -157,38 +222,34 @@ pub(super) async fn title(
     language: &str,
     pick: Pick,
 ) -> Result<RecommendedTitle> {
-    let found = match integration {
-        Some(integration) => search(state, integration, &pick, language).await?,
-        None => None,
-    };
-    let owned = owned(
-        state,
-        viewer,
-        &pick,
-        found.as_ref().map(|item| item.id.as_str()),
-    )
-    .await?;
-    let (movie, series) = match (pick.kind, owned) {
-        (RecommendedKind::Movie, Some(value)) => (Some(serde_json::from_value(value)?), None),
-        (RecommendedKind::Series, Some(value)) => (None, Some(serde_json::from_value(value)?)),
-        (_, None) => (None, None),
-    };
-    let discover = match found {
-        Some(mut item) if movie.is_none() && series.is_none() => {
-            item.request = request(state, &item).await?;
-            Some(item)
-        }
-        _ => None,
-    };
-    Ok(RecommendedTitle {
-        year: pick
-            .year
-            .or(discover.as_ref().and_then(|item| item.year.map(i32::from))),
+    let mut title = RecommendedTitle {
         title: pick.title,
+        year: pick.year,
         kind: pick.kind,
+        creator: pick.creator,
         reason: pick.reason,
-        movie,
-        series,
-        discover,
-    })
+        movie: None,
+        series: None,
+        book: None,
+        track: None,
+        discover: None,
+    };
+    match title.kind {
+        RecommendedKind::Movie | RecommendedKind::Series => {
+            video(state, viewer, integration, language, &mut title).await?
+        }
+        RecommendedKind::Book => {
+            title.book = book(state, viewer, &title)
+                .await?
+                .map(serde_json::from_value)
+                .transpose()?
+        }
+        RecommendedKind::Song => {
+            title.track = track(state, viewer, &title)
+                .await?
+                .map(serde_json::from_value)
+                .transpose()?
+        }
+    }
+    Ok(title)
 }

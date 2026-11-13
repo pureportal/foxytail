@@ -1,4 +1,5 @@
 use super::{
+    context,
     models::{
         Recommendation, RecommendationAnswer, RecommendationKind, RecommendationRequest,
         RecommendationState,
@@ -19,6 +20,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 const HOURLY_LIMIT: i64 = 30;
@@ -114,13 +116,13 @@ async fn recommend(
     let request = json!({
         "request": stored.question,
         "earlier_turns": stored.previous,
-        "viewer": prompt::context(state, viewer).await?,
+        "viewer": context::viewer(state, viewer, stored.kind).await?,
     });
     let instructions = prompt::instructions(&stored.language, stored.kind, stored.child);
     let prompt = ai::Prompt {
         instructions: &instructions,
         input: request.to_string(),
-        schema: prompt::schema(),
+        schema: prompt::schema(stored.kind),
         web_search: true,
     };
     let subject = ai::Subject::new(ai::Task::Recommendations, &stored.question);
@@ -133,10 +135,20 @@ async fn recommend(
         return Ok(Err("recommendation_empty"));
     };
     let mut titles = Vec::with_capacity(picks.picks.len());
+    let mut tracks = HashSet::new();
     for pick in picks.picks {
-        titles.push(
-            resolve::title(state, viewer, integration.as_ref(), &stored.language, pick).await?,
-        );
+        let title =
+            resolve::title(state, viewer, integration.as_ref(), &stored.language, pick).await?;
+        let playable = title
+            .track
+            .as_ref()
+            .is_some_and(|track| tracks.insert(track.id));
+        if stored.kind != RecommendationKind::Playlist || playable {
+            titles.push(title);
+        }
+    }
+    if titles.is_empty() {
+        return Ok(Err("recommendation_empty"));
     }
     let summary = titles
         .iter()

@@ -1,14 +1,16 @@
 use super::models::{RecommendationKind, RecommendedKind};
-use crate::{AppState, catalog, movies, television};
-use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use uuid::Uuid;
 
-pub(super) const PICK_LIMIT: usize = 10;
-const LIBRARY_LIMIT: i64 = 500;
-const HISTORY_LIMIT: i64 = 40;
+pub(super) const PICK_LIMIT: usize = 25;
+const KINDS: [(RecommendedKind, &str); 4] = [
+    (RecommendedKind::Movie, "movie"),
+    (RecommendedKind::Series, "series"),
+    (RecommendedKind::Book, "book"),
+    (RecommendedKind::Song, "song"),
+];
 
 #[derive(Clone, Copy)]
 pub(super) struct Viewer {
@@ -21,6 +23,7 @@ pub(super) struct Pick {
     pub title: String,
     pub year: Option<i32>,
     pub kind: RecommendedKind,
+    pub creator: Option<String>,
     pub reason: String,
 }
 
@@ -38,27 +41,39 @@ fn clean(text: &str, limit: usize) -> String {
         .collect()
 }
 
+fn range(kind: RecommendationKind) -> (usize, usize) {
+    match kind {
+        RecommendationKind::Playlist => (12, PICK_LIMIT),
+        _ => (6, 10),
+    }
+}
+
 impl Picks {
     pub(super) fn normalized(self, kind: RecommendationKind) -> Option<Self> {
         let mut seen = HashSet::new();
         let picks: Vec<Pick> = self
             .picks
             .into_iter()
-            .filter(|pick| match kind {
-                RecommendationKind::Any => true,
-                RecommendationKind::Movie => pick.kind == RecommendedKind::Movie,
-                RecommendationKind::Series => pick.kind == RecommendedKind::Series,
-            })
+            .filter(|pick| kind.allows(pick.kind))
             .map(|pick| Pick {
                 title: clean(&pick.title, 200),
-                year: pick.year.filter(|year| (1870..=2100).contains(year)),
+                year: pick.year.filter(|year| (1000..=2100).contains(year)),
                 kind: pick.kind,
+                creator: pick
+                    .creator
+                    .map(|creator| clean(&creator, 200))
+                    .filter(|creator| !creator.is_empty()),
                 reason: clean(&pick.reason, 600),
             })
             .filter(|pick| {
-                !pick.title.is_empty() && seen.insert((pick.title.to_lowercase(), pick.kind))
+                !pick.title.is_empty()
+                    && seen.insert((
+                        pick.title.to_lowercase(),
+                        pick.kind,
+                        pick.creator.as_deref().map(str::to_lowercase),
+                    ))
             })
-            .take(PICK_LIMIT)
+            .take(range(kind).1)
             .collect();
         (!picks.is_empty()).then(|| Self {
             intro: clean(&self.intro, 1000),
@@ -67,7 +82,12 @@ impl Picks {
     }
 }
 
-pub(super) fn schema() -> Value {
+pub(super) fn schema(kind: RecommendationKind) -> Value {
+    let kinds: Vec<&str> = KINDS
+        .iter()
+        .filter(|(value, _)| kind.allows(*value))
+        .map(|(_, name)| *name)
+        .collect();
     json!({
         "type": "object",
         "additionalProperties": false,
@@ -79,11 +99,12 @@ pub(super) fn schema() -> Value {
                 "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["title", "year", "kind", "reason"],
+                    "required": ["title", "year", "kind", "creator", "reason"],
                     "properties": {
                         "title": {"type": "string"},
                         "year": {"type": ["integer", "null"]},
-                        "kind": {"type": "string", "enum": ["movie", "series"]},
+                        "kind": {"type": "string", "enum": kinds},
+                        "creator": {"type": ["string", "null"]},
                         "reason": {"type": "string"},
                     },
                 },
@@ -94,70 +115,30 @@ pub(super) fn schema() -> Value {
 
 pub(super) fn instructions(language: &str, kind: RecommendationKind, child: bool) -> String {
     let scope = match kind {
-        RecommendationKind::Any => "movies or series",
+        RecommendationKind::Any => {
+            "movies, series, books or songs; recommend movies and series unless the request is about reading or music"
+        }
         RecommendationKind::Movie => "movies only",
-        RecommendationKind::Series => "series only",
+        RecommendationKind::AnimeMovie => "anime films only",
+        RecommendationKind::Series => {
+            "TV series only; do not suggest anime unless the request asks for it"
+        }
+        RecommendationKind::AnimeSeries => "anime series only",
+        RecommendationKind::Book => "books only; comics and manga count as books",
+        RecommendationKind::Song => "songs only",
+        RecommendationKind::Playlist => {
+            "songs only, forming one playlist in a listening order that flows well; use only songs from the library with the exact title and artist given there"
+        }
     };
+    let (fewest, most) = range(kind);
     let audience = if child {
         " The viewer is a child: recommend only titles suitable for children and use simple words."
     } else {
         ""
     };
     format!(
-        "You recommend what to watch inside a home media app. Suggest 6 to {PICK_LIMIT} {scope} that fit the viewer's request, best match first; give fewer only when the request is very narrow. The input lists the viewer's library, what they watched recently and their favorites. Prefer titles from the library whenever they fit and use the exact library title for them; add titles outside the library when they fit better or the request asks for something new. Use the history and favorites to understand the viewer's taste and do not suggest titles they have already watched unless they ask for it. Earlier turns of the conversation are included; treat the new request as a refinement and do not repeat titles already suggested unless asked. For every pick give its original release year when you know it and a reason: one or two short sentences that say specifically why it fits this request. intro is one short sentence that sums up the selection. Write intro and reasons in the language with the BCP 47 tag {language}, as plain text without markdown. Search the web for recent or upcoming releases or when the request depends on current information.{audience}"
+        "You recommend what to watch, read and listen to inside a home media app. Suggest {fewest} to {most} picks that fit the viewer's request, best match first; give fewer only when the request is very narrow. Allowed picks: {scope}. The input lists the viewer's library, their recent history and their favorites. Prefer titles from the library whenever they fit and use the exact library title for them; add titles outside the library when they fit better or the request asks for something new. Use the history and favorites to understand the viewer's taste and do not suggest titles they have already watched or read unless they ask for it. Earlier turns of the conversation are included; treat the new request as a refinement of them and do not repeat titles already suggested unless asked. For every pick give its original release year when you know it, creator (the main author of a book or the main artist of a song, otherwise null) and a reason: one or two short sentences that say specifically why it fits this request. intro is one short sentence that sums up the selection. Write intro and reasons in the language with the BCP 47 tag {language}, as plain text without markdown. Search the web for recent or upcoming releases or when the request depends on current information.{audience}"
     )
-}
-
-async fn library(state: &AppState, viewer: Viewer) -> Result<Vec<String>> {
-    let sql = format!(
-        "SELECT title,year,kind FROM (
-            SELECT w.title,w.year,'movie' AS kind,(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id) AS added FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND NOT l.protected AND {present}
-            UNION ALL
-            SELECT s.title,NULL::int,CASE WHEN s.kind='anime' THEN 'anime series' ELSE 'series' END,(SELECT max(i.created_at) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=s.id) FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {series} AND NOT l.protected
-        ) t ORDER BY added DESC NULLS LAST,title LIMIT $4",
-        access = catalog::ACCESS,
-        present = movies::catalog::PRESENT,
-        series = television::catalog::series_filter(),
-    );
-    let rows: Vec<(String, Option<i32>, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(viewer.admin)
-        .bind(viewer.profile)
-        .bind(false)
-        .bind(LIBRARY_LIMIT)
-        .fetch_all(&state.db)
-        .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(title, year, kind)| match year {
-            Some(year) => format!("{title} ({year}, {kind})"),
-            None => format!("{title} ({kind})"),
-        })
-        .collect())
-}
-
-async fn personal(state: &AppState, viewer: Viewer, source: &str) -> Result<Vec<String>> {
-    let sql = format!(
-        "SELECT title FROM (
-            SELECT coalesce(w.title,s.title) AS title,max(x.at) AS at FROM {source} x JOIN items i ON i.id=x.item_id JOIN libraries l ON l.id=i.library_id
-            LEFT JOIN movie_items m ON m.item_id=i.id LEFT JOIN movie_works w ON w.id=m.movie_id
-            LEFT JOIN tv_episode_items te ON te.item_id=i.id LEFT JOIN tv_episodes e ON e.id=te.episode_id LEFT JOIN tv_series s ON s.id=e.series_id
-            WHERE x.profile_id=$1 AND NOT l.protected AND (w.id IS NOT NULL OR s.id IS NOT NULL)
-            GROUP BY 1
-        ) t ORDER BY at DESC LIMIT $2"
-    );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(viewer.profile)
-        .bind(HISTORY_LIMIT)
-        .fetch_all(&state.db)
-        .await?)
-}
-
-pub(super) async fn context(state: &AppState, viewer: Viewer) -> Result<Value> {
-    Ok(json!({
-        "library": library(state, viewer).await?,
-        "recently_watched": personal(state, viewer, "(SELECT profile_id,item_id,updated_at AS at FROM progress WHERE watched OR position>0)").await?,
-        "favorites": personal(state, viewer, "(SELECT profile_id,item_id,now() AS at FROM favorites)").await?,
-    }))
 }
 
 #[cfg(test)]
@@ -169,6 +150,7 @@ mod tests {
             title: title.into(),
             year: Some(1999),
             kind,
+            creator: None,
             reason: " Because. ".into(),
         }
     }
@@ -185,10 +167,11 @@ mod tests {
                     year: Some(12),
                     ..pick("Primer", RecommendedKind::Movie)
                 },
+                pick("Dune", RecommendedKind::Book),
                 pick("  ", RecommendedKind::Movie),
             ],
         };
-        let movies = picks.normalized(RecommendationKind::Movie).unwrap();
+        let movies = picks.normalized(RecommendationKind::AnimeMovie).unwrap();
         assert_eq!(movies.intro, "Mind-bending picks");
         assert_eq!(
             movies
@@ -204,5 +187,49 @@ mod tests {
             picks: vec![pick("Dark", RecommendedKind::Series)],
         };
         assert!(empty.normalized(RecommendationKind::Movie).is_none());
+    }
+
+    #[test]
+    fn songs_are_told_apart_by_artist() {
+        let songs = Picks {
+            intro: String::new(),
+            picks: vec![
+                Pick {
+                    creator: Some(" Johnny Cash ".into()),
+                    ..pick("Hurt", RecommendedKind::Song)
+                },
+                Pick {
+                    creator: Some("Nine Inch Nails".into()),
+                    ..pick("Hurt", RecommendedKind::Song)
+                },
+                Pick {
+                    creator: Some("johnny cash".into()),
+                    ..pick("hurt", RecommendedKind::Song)
+                },
+                pick("Dune", RecommendedKind::Book),
+            ],
+        };
+        let playlist = songs.normalized(RecommendationKind::Playlist).unwrap();
+        assert_eq!(
+            playlist
+                .picks
+                .iter()
+                .map(|pick| pick.creator.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("Johnny Cash"), Some("Nine Inch Nails")]
+        );
+    }
+
+    #[test]
+    fn schema_offers_only_the_requested_kinds() {
+        let kinds = |kind| {
+            schema(kind)["properties"]["picks"]["items"]["properties"]["kind"]["enum"].clone()
+        };
+        assert_eq!(kinds(RecommendationKind::AnimeSeries), json!(["series"]));
+        assert_eq!(kinds(RecommendationKind::Playlist), json!(["song"]));
+        assert_eq!(
+            kinds(RecommendationKind::Any),
+            json!(["movie", "series", "book", "song"])
+        );
     }
 }

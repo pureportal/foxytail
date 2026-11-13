@@ -1,6 +1,6 @@
 use crate::{
-    ai::WebSource, metadata::discover::DiscoverItem, movies::models::Movie,
-    television::models::TelevisionSeries,
+    ai::WebSource, artwork::models::ArtworkRef, books::models::Book,
+    metadata::discover::DiscoverItem, movies::models::Movie, television::models::TelevisionSeries,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -11,7 +11,12 @@ use uuid::Uuid;
 pub enum RecommendationKind {
     Any,
     Movie,
+    AnimeMovie,
     Series,
+    AnimeSeries,
+    Book,
+    Song,
+    Playlist,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize, ToSchema)]
@@ -19,6 +24,20 @@ pub enum RecommendationKind {
 pub enum RecommendedKind {
     Movie,
     Series,
+    Book,
+    Song,
+}
+
+impl RecommendationKind {
+    pub fn allows(self, kind: RecommendedKind) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Movie | Self::AnimeMovie => kind == RecommendedKind::Movie,
+            Self::Series | Self::AnimeSeries => kind == RecommendedKind::Series,
+            Self::Book => kind == RecommendedKind::Book,
+            Self::Song | Self::Playlist => kind == RecommendedKind::Song,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, ToSchema)]
@@ -48,13 +67,24 @@ pub enum RecommendationState {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+pub struct RecommendedTrack {
+    pub id: Uuid,
+    pub release_id: Option<Uuid>,
+    pub artists: Vec<String>,
+    pub artwork: Option<ArtworkRef>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct RecommendedTitle {
     pub title: String,
     pub year: Option<i32>,
     pub kind: RecommendedKind,
+    pub creator: Option<String>,
     pub reason: String,
     pub movie: Option<Movie>,
     pub series: Option<TelevisionSeries>,
+    pub book: Option<Book>,
+    pub track: Option<RecommendedTrack>,
     pub discover: Option<DiscoverItem>,
 }
 

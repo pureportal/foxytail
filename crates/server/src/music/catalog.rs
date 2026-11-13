@@ -56,7 +56,7 @@ fn page_limit(query: &str, limit: Option<u32>) -> ApiResult<i64> {
     Ok(limit.into())
 }
 
-const TRACK_VISIBLE: &str = "l.available AND NOT l.protected AND i.kind='music' AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)";
+pub(crate) const TRACK_VISIBLE: &str = "l.available AND NOT l.protected AND i.kind='music' AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)";
 fn artist_value() -> String {
     format!(
         "{} || jsonb_build_object('artwork',{})",

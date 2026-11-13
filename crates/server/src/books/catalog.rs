@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-pub(super) const FROM: &str = "FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id LEFT JOIN book_progress r ON r.item_id=b.item_id AND r.profile_id=$2";
+pub(crate) const FROM: &str = "FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id LEFT JOIN book_progress r ON r.item_id=b.item_id AND r.profile_id=$2";
 const PRESENT: &str = "EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id)";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available))";
 const STARTED: &str = "coalesce(r.fraction>0 OR r.finished,false)";
@@ -99,7 +99,7 @@ fn text(value: Option<&str>) -> ApiResult<()> {
     Ok(())
 }
 
-pub(super) fn book_value() -> String {
+pub(crate) fn book_value() -> String {
     format!(
         "jsonb_build_object('id',b.item_id,'library_id',b.library_id,'title',b.title,'category',b.category,'authors',to_jsonb(b.authors),'series',b.series,'volume',b.volume,'year',b.year,'languages',to_jsonb(b.languages),'genres',to_jsonb(b.genres),'protected',l.protected,'available',{AVAILABLE},'favorite',EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=b.item_id AND f.profile_id=$2),'formats',(SELECT coalesce(jsonb_agg(DISTINCT f.probe->'book'->>'format'),'[]') FROM media_files f WHERE f.item_id=b.item_id AND f.available AND f.probe->'book' ? 'format'),'progress',CASE WHEN r.item_id IS NULL THEN NULL ELSE jsonb_build_object('locator',r.locator,'fraction',r.fraction,'finished',r.finished,'updated_at',r.updated_at,'file_id',r.file_id) END,'artwork',{})",
         crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Item)
@@ -115,7 +115,7 @@ fn search(parameter: &str) -> String {
     )
 }
 
-fn scope() -> String {
+pub(crate) fn scope() -> String {
     format!("{} AND {PRESENT}", catalog::ACCESS)
 }
 
