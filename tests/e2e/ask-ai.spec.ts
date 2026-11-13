@@ -27,18 +27,24 @@ const answer = {
       title: "The Long Journey Home",
       year: 2025,
       kind: "movie",
+      creator: null,
       reason: "A slow road movie that matches your favorites.",
       movie: movie("design-1", "The Long Journey Home"),
       series: null,
+      book: null,
+      track: null,
       discover: null,
     },
     {
       title: "Arrival",
       year: 2016,
       kind: "movie",
+      creator: null,
       reason: "Calm science fiction about language.",
       movie: null,
       series: null,
+      book: null,
+      track: null,
       discover: {
         id: "329865",
         entity: "movie",
@@ -64,7 +70,29 @@ const answer = {
   ],
 };
 
-async function askFixture(page: Page) {
+function song(id: string, title: string, artist: string) {
+  return {
+    title,
+    year: 2019,
+    kind: "song",
+    creator: artist,
+    reason: "Keeps the drive moving.",
+    movie: null,
+    series: null,
+    book: null,
+    track: { id, release_id: `album-${id}`, artists: [artist], artwork: null },
+    discover: null,
+  };
+}
+
+const playlist = {
+  intro: "Open roads and big choruses.",
+  integration_id: null,
+  sources: [],
+  picks: [song("track-1", "Highway Lights", "The Drivers"), song("track-2", "Coastline", "Mara")],
+};
+
+async function askFixture(page: Page, response: unknown = answer) {
   const unhandled = await designFixture(page);
   const asked: unknown[] = [];
   await page.route("**/api/v1/server/capabilities", (route) =>
@@ -88,7 +116,7 @@ async function askFixture(page: Page) {
       json: {
         id: new URL(route.request().url()).pathname.split("/").at(-1),
         state: "done",
-        answer,
+        answer: response,
       },
     });
   });
@@ -127,7 +155,7 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Arrival" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page
-    .getByRole("navigation", { name: "Recommend" })
+    .getByRole("group", { name: "Recommend" })
     .getByRole("button", { name: "Movies" })
     .click();
   await page.getByRole("textbox", { name: "What would you like to watch?" }).fill("Shorter please");
@@ -154,8 +182,60 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
       ],
     },
   ]);
-  await picks.first().getByRole("button", { name: "Details", exact: true }).click();
+  await picks.first().getByRole("button", { name: "Open The Long Journey Home" }).click();
   await expect(page).toHaveURL(/\/movies\/design-1$/);
+  expect(unhandled).toEqual([]);
+});
+
+test("Ask AI suggests per category and saves playlists", async ({ page }) => {
+  const { unhandled, asked } = await askFixture(page, playlist);
+  const saved: unknown[] = [];
+  await page.route("**/api/v1/music/playlists", async (route) => {
+    saved.push(route.request().postDataJSON());
+    await route.fulfill({ json: { id: "playlist-1" } });
+  });
+  await page.goto("/ask");
+  const categories = page.getByRole("group", { name: "Recommend" });
+  const suggestions = page.getByRole("list", { name: "Suggestions" });
+  await expect(
+    suggestions.getByRole("button", { name: "Something to watch tonight" }),
+  ).toBeVisible();
+  await categories.getByRole("button", { name: "Books" }).click();
+  await expect(categories.getByRole("button", { name: "Books" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(suggestions.getByRole("button", { name: "A manga to start" })).toBeVisible();
+  await expect(suggestions.getByRole("button", { name: "A feel-good movie" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "What would you like to read?" })).toBeVisible();
+  await categories.getByRole("button", { name: "Playlists" }).click();
+  await suggestions.getByRole("button", { name: "Road trip" }).click();
+  const turn = page.getByRole("region", { name: "Road trip" });
+  await expect(turn.getByRole("list", { name: "Playlist" }).getByRole("listitem")).toHaveCount(2);
+  await expect(turn.getByText("The Drivers")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "What is the playlist for?" })).toHaveAttribute(
+    "placeholder",
+    "Ask a follow-up",
+  );
+  await turn.getByRole("button", { name: "Save playlist" }).click();
+  await expect(turn.getByRole("button", { name: "Saved" })).toBeDisabled();
+  expect(saved).toEqual([
+    { name: "Road trip", definition: { kind: "manual", items: ["track-1", "track-2"] } },
+  ]);
+  await turn
+    .getByRole("list", { name: "Follow-ups" })
+    .getByRole("button", { name: "Calmer" })
+    .click();
+  await expect(page.getByRole("region", { name: "Calmer" }).getByText("Coastline")).toBeVisible();
+  expect(asked).toEqual([
+    { question: "Road trip", kind: "playlist", language: expect.any(String), previous: [] },
+    {
+      question: "Calmer",
+      kind: "playlist",
+      language: expect.any(String),
+      previous: [{ question: "Road trip", titles: ["Highway Lights", "Coastline"] }],
+    },
+  ]);
   expect(unhandled).toEqual([]);
 });
 
