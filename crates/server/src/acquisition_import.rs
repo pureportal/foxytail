@@ -424,6 +424,7 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
             "fingerprint": jobs::fingerprint(path).await?,
             "size": tokio::fs::metadata(path).await?.len(),
             "claims":file_claims,
+            "streams":claims::streams(&file.probe),
             "subtitles":file.subtitles.iter().map(|caption| Ok(json!({
                 "path":caption.path.strip_prefix(source_root)?.to_str().ok_or_else(|| anyhow::anyhow!("Unsupported subtitle filename"))?,
                 "fingerprint":caption.fingerprint,
@@ -475,7 +476,11 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         return Err(identity::reject("import_manifest_changed"));
     }
     details["import_manifest"] = json!(manifest);
-    if inspect_only {
+    let checked_by_assistant = kind == "movie"
+        && !acquisition.protected
+        && details.get("import_confirmation").is_none()
+        && crate::ai::autopilot_active(&mut tx).await?;
+    if inspect_only || checked_by_assistant {
         details
             .as_object_mut()
             .unwrap()
@@ -489,7 +494,11 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
             &mut tx,
             acquisition.request_id,
             "needs_attention",
-            Some("import_identity_review"),
+            Some(if inspect_only {
+                "import_identity_review"
+            } else {
+                autopilot::CHECKING
+            }),
         )
         .await?;
         tx.commit().await?;

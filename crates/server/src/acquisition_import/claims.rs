@@ -49,6 +49,35 @@ fn number(value: &Value) -> Option<u32> {
     value.as_u64().and_then(|n| u32::try_from(n).ok())
 }
 
+pub(super) fn streams(probe: &Value) -> Value {
+    let of = |kind: &'static str| {
+        probe["streams"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(move |stream| {
+                stream["codec_type"] == kind && stream["disposition"]["attached_pic"] != 1
+            })
+    };
+    json!({
+        "video": of("video").map(|stream| json!({
+            "width": stream["width"],
+            "height": stream["height"],
+            "codec": stream["codec_name"],
+        })).collect::<Vec<_>>(),
+        "audio": of("audio").map(|stream| json!({
+            "language": stream["tags"]["language"],
+            "title": stream["tags"]["title"],
+            "codec": stream["codec_name"],
+            "channels": stream["channels"],
+        })).collect::<Vec<_>>(),
+        "subtitles": of("subtitle").map(|stream| json!({
+            "language": stream["tags"]["language"],
+            "forced": stream["disposition"]["forced"] == 1,
+        })).collect::<Vec<_>>(),
+    })
+}
+
 pub(super) fn read(nfo: Option<&Value>, probe: &Value) -> Result<FileClaims> {
     let duration = probe["format"]["duration"]
         .as_str()
