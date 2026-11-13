@@ -130,6 +130,7 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     );
     await page.getByRole("button", { name: "Upload", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Upload", exact: true });
+    await dialog.getByRole("button", { name: "Movie", exact: true }).click();
     await dialog.getByRole("searchbox", { name: "Title", exact: true }).fill("Matrix");
     await dialog.getByRole("button", { name: /The Matrix/ }).click();
     await expect(dialog.getByText("The Matrix (1999)", { exact: true })).toBeVisible();

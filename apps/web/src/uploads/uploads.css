@@ -70,18 +70,97 @@
 .upload-episode input {
   width: 5rem;
 }
-.upload-picker,
-.upload-flow {
+.upload-flow,
+.upload-step {
   display: grid;
   gap: 1rem;
+  width: 100%;
   min-width: min(36rem, 80vw);
+}
+.upload-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  min-width: min(36rem, 80vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upload-kinds button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: color-mix(in oklab, var(--surface-raised) 60%, transparent);
+  font-weight: 600;
+  text-align: start;
+}
+.upload-kinds button:hover:enabled {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+}
+.upload-kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius);
+  color: var(--color-accent);
+  background: var(--accent-tint);
+}
+.upload-kind-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.upload-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.upload-crumbs > button {
+  flex: none;
+}
+.upload-chosen {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.upload-chosen strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-chosen-poster {
+  display: block;
+  flex: none;
+  width: 1.75rem;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: var(--surface-raised);
+}
+.upload-status {
+  margin: 0;
+  color: var(--muted);
 }
 .upload-results {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 0.75rem;
+  max-height: min(26rem, 55vh);
   margin: 0;
-  padding: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
   list-style: none;
 }
 .upload-results li {
@@ -89,49 +168,64 @@
 }
 .upload-results button {
   display: grid;
-  gap: 0.35rem;
+  align-content: start;
+  gap: 0.2rem;
   width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
   min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+  background: none;
+  font-size: 0.85rem;
   text-align: start;
   white-space: normal;
-  cursor: pointer;
 }
-.upload-results button span {
-  display: grid;
-  font-size: 0.85rem;
+.upload-results button:hover:enabled {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+}
+.upload-results button strong {
   overflow-wrap: anywhere;
+}
+.upload-results button span:not(.upload-result-poster) {
+  color: var(--muted);
 }
 .upload-result-poster {
   display: block;
+  margin-bottom: 0.2rem;
   aspect-ratio: 2 / 3;
-  border-radius: 0.5rem;
   overflow: hidden;
-  background: rgb(128 128 128 / 15%);
-}
-.upload-chosen {
-  display: flex;
-  gap: 0.75rem;
-  align-items: baseline;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
 }
 .upload-drop {
   display: grid;
   gap: 0.75rem;
   place-items: center;
-  min-height: 12rem;
+  min-height: 13rem;
   padding: 2rem;
-  border: 2px dashed rgb(128 128 128 / 45%);
-  border-radius: 0.75rem;
+  border: 2px dashed var(--hairline-strong);
+  border-radius: var(--radius-lg);
   text-align: center;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.upload-drop > svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--muted);
 }
 .upload-drop[data-over] {
-  border-color: var(--accent, Highlight);
-  background: rgb(128 128 128 / 10%);
+  border-color: var(--color-accent);
+  background: var(--accent-tint);
 }
 .upload-drop p {
   margin: 0;
+  color: var(--muted);
 }
 .upload-drop-overlay {
   position: fixed;
