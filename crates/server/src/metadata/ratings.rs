@@ -365,13 +365,14 @@ mod tests {
         close(row.3, 8.4);
         close(row.4, 7.8);
         close(row.5, 8.3);
+        type HiddenScores = Option<f64>;
         let hidden: (
             Value,
-            Option<f64>,
-            Option<f64>,
-            Option<f64>,
-            Option<f64>,
-            Option<f64>,
+            HiddenScores,
+            HiddenScores,
+            HiddenScores,
+            HiddenScores,
+            HiddenScores,
         ) = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(json!({}))
             .bind(json!({}))
