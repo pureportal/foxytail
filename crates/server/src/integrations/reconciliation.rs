@@ -64,7 +64,7 @@ async fn apply(
         )
         .bind(acquisition.id)
         .bind(download_status)
-        .bind(json!({"status":download.status,"percentage":download.percentage,"download_error":download.error,"size":download.size,"downloaded":download.downloaded,"speed":download.speed}))
+        .bind(json!({"status":download.status,"percentage":download.percentage,"download_error":download.error,"size":download.size,"downloaded":download.downloaded,"speed":download.speed,"waiting":download.waiting}))
         .execute(&mut *tx)
         .await?;
         let retried = download.status == "Failed"

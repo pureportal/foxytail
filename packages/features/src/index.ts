@@ -49,6 +49,7 @@ export {
   packLabel,
   skippedFileText,
   type RequestProgress,
+  type RequestTone,
 } from "./request-progress.ts";
 export { MetadataRefresh } from "./metadata-refresh.ts";
 export { waitForProviderOperation } from "./provider-operations.ts";
@@ -63,13 +64,16 @@ export {
   requestGroupLabels,
   downloadStatus,
   downloadDetails,
+  downloadActivity,
   downloadSpeed,
   downloadsRemaining,
   downloadTone,
   formatRemaining,
   formatSpeed,
   requestScopeLabel,
+  requestTransfer,
   submissionStatus,
+  type DownloadActivity,
   type DownloadTone,
   type RequestGroup,
 } from "./acquisition-status.ts";

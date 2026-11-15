@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ManualRequestDraft,
   ReleaseSubmission,
@@ -12,10 +12,7 @@ import {
   skippedFileText,
   requestGroup,
   requestGroupLabels,
-  requestAssistantNote,
-  requestProgress,
   requestQuotaMessage,
-  requestStages,
   type RequestGroup,
   type TitleTarget,
 } from "@foxytail/features";
@@ -35,6 +32,7 @@ import { Icon, type IconName } from "./Icon";
 import { RequestEpisodes } from "./RequestEpisodes";
 import { FilterSelect, TitleFilters } from "./TitleFilters";
 import { DiscoverImageView } from "./DiscoverPoster";
+import { DownloadActivityBar, RequestProgressView } from "./RequestProgress";
 import "./requests.css";
 
 const kindLabels: Record<string, string> = {
@@ -72,50 +70,6 @@ function RequestTitles({ items, open }: { items: Item[]; open: (target: TitleTar
         </li>
       ))}
     </ul>
-  );
-}
-
-function RequestProgressView({ request }: { request: MediaRequest }) {
-  const progress = requestProgress(request);
-  const note = requestAssistantNote(request);
-  const closed = request.status === "cancelled" || request.status === "rejected";
-  return (
-    <div className="request-progress" data-attention={progress.attention || undefined}>
-      <div className="request-progress-label">
-        <span className="request-status">{progress.label}</span>
-        {progress.percentage !== null && <span>{Math.round(progress.percentage)}%</span>}
-      </div>
-      {!closed && (
-        <ol className="request-progress-steps">
-          {requestStages.map((stage, index) => (
-            <li
-              key={stage}
-              data-state={
-                index < progress.step || request.status === "available"
-                  ? "done"
-                  : index === progress.step
-                    ? "active"
-                    : "pending"
-              }
-              style={
-                index === progress.step && progress.percentage !== null
-                  ? ({ "--step-progress": `${progress.percentage}%` } as CSSProperties)
-                  : undefined
-              }
-            >
-              {stage}
-            </li>
-          ))}
-        </ol>
-      )}
-      {progress.detail && <p className="request-progress-detail">{progress.detail}</p>}
-      {note && (
-        <p className="request-assistant-note">
-          <Icon name="sparkles" />
-          {note}
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -260,6 +214,18 @@ export function Requests({
         </div>
       </div>
       {requestQuotaMessage(quota) && <p role="status">{requestQuotaMessage(quota)}</p>}
+      <DownloadActivityBar
+        api={api}
+        requests={requests}
+        reveal={(request) => {
+          clearFilters();
+          requestAnimationFrame(() =>
+            document
+              .querySelector(`[data-request-id="${request.id}"]`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+          );
+        }}
+      />
       {requests.length > 0 && (
         <TitleFilters
           label="Requests"

@@ -18821,6 +18821,13 @@
           }
         }
       },
+      "DownloadWait": {
+        "type": "string",
+        "enum": [
+          "disk_space",
+          "connection"
+        ]
+      },
       "DownloaderSettings": {
         "type": "object",
         "required": [
@@ -23220,6 +23227,11 @@
             "format": "int64",
             "minimum": 0
           },
+          "audio_channels": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "height": {
             "type": "integer",
             "format": "int64",
@@ -23280,11 +23292,6 @@
               },
               "mode": {
                 "type": "string",
-          "audio_channels": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
                 "enum": [
                   "selected"
                 ]
@@ -25467,6 +25474,21 @@
           "status"
         ],
         "properties": {
+          "ahead": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "downloaded": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
           "library": {
             "type": [
               "string",
@@ -25501,11 +25523,26 @@
             ],
             "format": "int32"
           },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
           "skipped": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SkippedFile"
             }
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
           },
           "status": {
             "type": "string"
@@ -25514,6 +25551,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ReleaseTraits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DownloadWait"
               },
               {
                 "type": "null"

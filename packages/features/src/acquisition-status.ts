@@ -1,5 +1,5 @@
 import type { Download, MediaRequest, components } from "@foxytail/contracts";
-import { formatBytes } from "./request-progress.ts";
+import { formatBytes, requestProgress, type RequestProgress } from "./request-progress.ts";
 
 export function requestStatus(request: MediaRequest) {
   if (request.submission_pending) return "Preparing download";
@@ -121,6 +121,39 @@ export function downloadDetails(download: Download) {
     if (remaining) details.push(`${remaining} left`);
   }
   return details.filter(Boolean);
+}
+
+export function requestTransfer(download: MediaRequest["download"]) {
+  if (!download) return [];
+  const size = download.size || download.release_size || 0;
+  const downloaded = Math.min(download.downloaded ?? 0, size);
+  const facts: string[] = [];
+  if (size && downloaded) facts.push(`${formatBytes(downloaded)} of ${formatBytes(size)}`);
+  const speed = formatSpeed(download.speed);
+  if (speed && download.speed) {
+    facts.push(speed);
+    const remaining = formatRemaining((size - downloaded) / download.speed);
+    if (remaining) facts.push(`${remaining} left`);
+  }
+  return facts;
+}
+
+export type DownloadActivity = {
+  current: { request: MediaRequest; progress: RequestProgress }[];
+  queued: number;
+  blocked: { label: string; count: number } | null;
+};
+
+export function downloadActivity(requests: MediaRequest[]): DownloadActivity {
+  const downloads = requests
+    .filter((request) => ["submitted", "downloading"].includes(request.status))
+    .map((request) => ({ request, progress: requestProgress(request) }));
+  const blocked = downloads.filter(({ progress }) => progress.tone === "blocked");
+  return {
+    current: downloads.filter(({ progress }) => !["queued", "blocked"].includes(progress.tone)),
+    queued: downloads.filter(({ progress }) => progress.tone === "queued").length,
+    blocked: blocked.length ? { label: blocked[0]!.progress.label, count: blocked.length } : null,
+  };
 }
 
 export function downloadSpeed(downloads: Download[]) {

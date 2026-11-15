@@ -160,6 +160,11 @@ pub struct RequestActivity {
 pub struct RequestDownload {
     pub status: String,
     pub percentage: Option<f64>,
+    pub downloaded: Option<u64>,
+    pub size: Option<u64>,
+    pub speed: Option<f64>,
+    pub waiting: Option<DownloadWait>,
+    pub ahead: Option<i64>,
     pub release_title: Option<String>,
     pub release_size: Option<u64>,
     pub score: Option<i32>,
@@ -167,6 +172,12 @@ pub struct RequestDownload {
     pub library: Option<String>,
     #[serde(default)]
     pub skipped: Vec<SkippedFile>,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadWait {
+    DiskSpace,
+    Connection,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct SkippedFile {

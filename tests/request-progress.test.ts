@@ -10,6 +10,7 @@ import {
   requestProgress,
   scoreLabel,
 } from "../packages/features/src/request-progress.ts";
+import { downloadActivity, requestTransfer } from "../packages/features/src/acquisition-status.ts";
 
 function request(overrides: Partial<MediaRequest>): MediaRequest {
   return {
@@ -70,7 +71,7 @@ test("walks through every stage of an automatic request", () => {
   );
   assert.equal(requestProgress(request({ activity })).label, "Searching");
   assert.equal(requestProgress(request({ status: "selected" })).step, 1);
-  assert.equal(requestProgress(request({ status: "submitted" })).label, "Queued");
+  assert.equal(requestProgress(request({ status: "submitted" })).label, "Waiting in line");
   const downloading = requestProgress(request({ status: "downloading", download }));
   assert.equal(downloading.label, "Downloading");
   assert.equal(downloading.percentage, 42);
@@ -94,6 +95,71 @@ test("walks through every stage of an automatic request", () => {
     requestProgress(request({ status: "available", kind: "music", download })).label,
     "Ready to listen",
   );
+});
+
+test("waiting downloads never look further along than running ones", () => {
+  const queued = { ...download, status: "queued", percentage: 0 };
+  const behind = requestProgress(
+    request({ status: "submitted", download: { ...queued, ahead: 3 } }),
+  );
+  assert.equal(behind.label, "Waiting in line");
+  assert.equal(behind.detail, "3 downloads ahead");
+  assert.equal(behind.tone, "queued");
+  assert.equal(
+    requestProgress(request({ status: "submitted", download: { ...queued, ahead: 0 } })).label,
+    "Up next",
+  );
+  const interrupted = requestProgress(
+    request({ status: "downloading", download: { ...queued, waiting: "disk_space" } }),
+  );
+  assert.equal(interrupted.label, "Waiting for disk space");
+  assert.equal(interrupted.tone, "blocked");
+  assert.equal(interrupted.percentage, null);
+  assert.equal(
+    requestProgress(
+      request({ status: "downloading", download: { ...queued, waiting: "connection" } }),
+    ).label,
+    "Reconnecting",
+  );
+  const unpacking = requestProgress(
+    request({ status: "downloading", reason: "download_post_processing", download }),
+  );
+  assert.equal(unpacking.tone, "working");
+  assert.equal(unpacking.percentage, null);
+});
+
+test("summarises what is downloading and what waits", () => {
+  const running = request({
+    id: "running",
+    status: "downloading",
+    download: { ...download, downloaded: 3_000_000_000, size: 7_200_000_000, speed: 12_000_000 },
+  });
+  const waiting = request({
+    id: "waiting",
+    status: "submitted",
+    download: { ...download, status: "queued", ahead: 1 },
+  });
+  const full = request({
+    id: "full",
+    status: "downloading",
+    download: { ...download, status: "queued", waiting: "disk_space" },
+  });
+  const activity = downloadActivity([running, waiting, request({ status: "available" })]);
+  assert.deepEqual(
+    activity.current.map(({ request }) => request.id),
+    ["running"],
+  );
+  assert.equal(activity.queued, 1);
+  assert.equal(activity.blocked, null);
+  assert.deepEqual(downloadActivity([running, waiting, full]).blocked, {
+    label: "Waiting for disk space",
+    count: 1,
+  });
+  assert.deepEqual(requestTransfer(running.download), [
+    "3.0 GB of 7.2 GB",
+    "12.0 MB/s",
+    "6 min left",
+  ]);
 });
 
 test("shows a pending search instead of the previous result", () => {
@@ -161,7 +227,7 @@ test("states the recovery for failures", () => {
   const failed = requestProgress(
     request({ status: "needs_attention", reason: "download_failed", download }),
   );
-  assert.equal(failed.attention, true);
+  assert.equal(failed.tone, "attention");
   assert.equal(failed.step, 1);
   assert.match(failed.detail ?? "", /Resume/);
   assert.equal(
@@ -177,7 +243,7 @@ test("stuck automatic requests say when the next try happens", () => {
     request({ status: "needs_attention", reason: "download_failed", retry_at: soon.toISOString() }),
   );
   assert.equal(progress.label, "Trying again soon");
-  assert.equal(progress.attention, false);
+  assert.equal(progress.tone, "idle");
   assert.match(progress.detail ?? "", /^Next try in (29|30) min$/);
   const tryAt = (offset: number) =>
     requestProgress(
@@ -309,5 +375,5 @@ test("a download being checked before import is not an error", () => {
   );
   assert.equal(progress.label, "Checking files");
   assert.equal(progress.step, 2);
-  assert.equal(progress.attention, false);
+  assert.equal(progress.tone, "working");
 });

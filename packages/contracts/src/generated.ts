@@ -4389,6 +4389,7 @@ export interface components {
       status: string;
       title: string;
     };
+    DownloadWait: "disk_space" | "connection";
     DownloaderSettings: {
       checked_at?: string | null;
       connections: number;
@@ -5303,6 +5304,7 @@ export interface components {
     };
     OutputLimits: {
       audio_bitrate: number;
+      audio_channels: number;
       height: number;
       video_bitrate: number;
       width: number;
@@ -5313,7 +5315,6 @@ export interface components {
     PairingApprovers:
       | {
           mode: "all";
-      audio_channels: number;
         }
       | {
           account_ids: string[];
@@ -5783,14 +5784,19 @@ export interface components {
       request: components["schemas"]["MediaRequest"];
     };
     RequestDownload: {
+      ahead?: number | null;
+      downloaded?: number | null;
       library?: string | null;
       percentage?: number | null;
       release_size?: number | null;
       release_title?: string | null;
       score?: number | null;
+      size?: number | null;
       skipped?: components["schemas"]["SkippedFile"][];
+      speed?: number | null;
       status: string;
       traits?: components["schemas"]["ReleaseTraits"] | null;
+      waiting?: components["schemas"]["DownloadWait"] | null;
     };
     RequestHistory: {
       created_at: string;

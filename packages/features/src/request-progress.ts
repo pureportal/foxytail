@@ -5,12 +5,22 @@ import { releaseReasons } from "./release-policy.ts";
 
 export const requestStages = ["Search", "Download", "Import", "Ready"] as const;
 
+export type RequestTone =
+  | "idle"
+  | "working"
+  | "queued"
+  | "blocked"
+  | "active"
+  | "paused"
+  | "attention"
+  | "done";
+
 export type RequestProgress = {
   step: number;
   label: string;
   detail: string | null;
   percentage: number | null;
-  attention: boolean;
+  tone: RequestTone;
 };
 
 const attentionText: Record<string, string> = {
@@ -88,110 +98,125 @@ function waitingLabel(request: MediaRequest) {
   return `Looking for ${missing} missing ${missing === 1 ? "episode" : "episodes"}`;
 }
 
+const base = { detail: null, percentage: null };
+
+function queuedProgress(download: MediaRequest["download"]): RequestProgress {
+  const progress = { ...base, step: 1 };
+  if (download?.waiting === "disk_space")
+    return { ...progress, label: "Waiting for disk space", tone: "blocked" };
+  if (download?.waiting === "connection")
+    return { ...progress, label: "Reconnecting", tone: "blocked" };
+  const ahead = download?.ahead;
+  if (ahead === 0) return { ...progress, label: "Up next", tone: "queued" };
+  return {
+    ...progress,
+    label: "Waiting in line",
+    detail: ahead ? `${ahead} ${ahead === 1 ? "download" : "downloads"} ahead` : null,
+    tone: "queued",
+  };
+}
+
+function downloadProgress(request: MediaRequest): RequestProgress {
+  const download = request.download;
+  if (download?.status === "queued") return queuedProgress(download);
+  if (request.reason === "download_post_processing" || download?.status === "post_processing")
+    return { ...base, step: 1, label: "Unpacking", tone: "working" };
+  const percentage = download?.percentage ?? null;
+  if (request.reason === "download_paused" || download?.status === "paused")
+    return { ...base, step: 1, label: "Paused", percentage, tone: "paused" };
+  return { ...base, step: 1, label: "Downloading", percentage, tone: "active" };
+}
+
+function searchProgress(request: MediaRequest): RequestProgress {
+  const progress = { ...base, step: 0 };
+  if (request.submission_pending)
+    return { ...progress, step: 1, label: "Sending to downloader", tone: "working" };
+  if (request.activity?.searching)
+    return {
+      ...progress,
+      label:
+        request.reason === "download_retry"
+          ? "Trying another release"
+          : request.reason === "automatic_retry"
+            ? "Trying again"
+            : "Searching",
+      tone: "working",
+    };
+  const error = request.activity?.monitor_error;
+  if (error)
+    return { ...progress, label: "Searching", detail: searchText[error] ?? null, tone: "working" };
+  if (request.activity?.last_search_at)
+    return {
+      ...progress,
+      label: waitingLabel(request),
+      detail: searchSummary(request.activity, when(request.activity.next_search_at)),
+      tone: "idle",
+    };
+  if (request.automatic_acquisition) return { ...progress, label: "Searching", tone: "working" };
+  return { ...progress, label: "Ready for a release", tone: "idle" };
+}
+
+function attentionProgress(request: MediaRequest): RequestProgress {
+  const step = request.download ? 1 : 0;
+  if (request.reason === "import_quality_check")
+    return { ...base, step: 2, label: "Checking files", tone: "working" };
+  const retry = when(request.retry_at);
+  if (retry)
+    return { ...base, step, label: "Trying again soon", detail: `Next try ${retry}`, tone: "idle" };
+  return {
+    ...base,
+    step,
+    label: "Needs attention",
+    detail: attentionText[request.reason ?? ""] ?? null,
+    tone: "attention",
+  };
+}
+
+function readyLabel(kind: string) {
+  if (isBookKind(kind)) return "Ready to read";
+  return kind === "music" ? "Ready to listen" : "Ready to watch";
+}
+
 export function requestProgress(request: MediaRequest): RequestProgress {
   const library = request.download?.library ?? request.activity?.target_library ?? null;
-  const base = { detail: null, percentage: null, attention: false };
   if (request.reason === "catalog_media_unavailable")
     return {
       ...base,
       step: 2,
       label: "Media unavailable",
       detail: attentionText.catalog_media_unavailable ?? null,
-      attention: true,
+      tone: "attention",
     };
   switch (request.status) {
     case "awaiting_approval":
-      return { ...base, step: 0, label: "Waiting for approval" };
-    case "monitoring": {
-      if (request.submission_pending) return { ...base, step: 1, label: "Sending to downloader" };
-      if (request.activity?.searching)
-        return {
-          ...base,
-          step: 0,
-          label:
-            request.reason === "download_retry"
-              ? "Trying another release"
-              : request.reason === "automatic_retry"
-                ? "Trying again"
-                : "Searching",
-        };
-      const error = request.activity?.monitor_error;
-      if (error) return { ...base, step: 0, label: "Searching", detail: searchText[error] ?? null };
-      const next = when(request.activity?.next_search_at);
-      if (request.activity?.last_search_at)
-        return {
-          ...base,
-          step: 0,
-          label: waitingLabel(request),
-          detail: searchSummary(request.activity, next),
-        };
-      if (request.automatic_acquisition) return { ...base, step: 0, label: "Searching" };
-      return { ...base, step: 0, label: "Ready for a release" };
-    }
+      return { ...base, step: 0, label: "Waiting for approval", tone: "idle" };
+    case "monitoring":
+      return searchProgress(request);
     case "selected":
-      return { ...base, step: 1, label: "Sending to downloader" };
+      return { ...base, step: 1, label: "Sending to downloader", tone: "working" };
     case "submitted":
-      return { ...base, step: 1, label: "Queued" };
-    case "downloading": {
-      if (request.reason === "download_post_processing")
-        return { ...base, step: 1, label: "Unpacking", percentage: 100 };
-      if (request.reason === "download_paused")
-        return {
-          ...base,
-          step: 1,
-          label: "Paused",
-          percentage: request.download?.percentage ?? null,
-        };
-      return {
-        ...base,
-        step: 1,
-        label: "Downloading",
-        percentage: request.download?.percentage ?? null,
-      };
-    }
+      return queuedProgress(request.download);
+    case "downloading":
+      return downloadProgress(request);
     case "validating":
-      return { ...base, step: 2, label: "Checking files" };
+      return { ...base, step: 2, label: "Checking files", tone: "working" };
     case "importing":
       return {
         ...base,
         step: 2,
         label: library ? `Moving to ${library}` : "Moving to library",
+        tone: "working",
       };
     case "available":
-      return {
-        ...base,
-        step: 3,
-        label: isBookKind(request.kind)
-          ? "Ready to read"
-          : request.kind === "music"
-            ? "Ready to listen"
-            : "Ready to watch",
-      };
-    case "needs_attention": {
-      if (request.reason === "import_quality_check")
-        return { ...base, step: 2, label: "Checking files" };
-      const retry = when(request.retry_at);
-      if (retry)
-        return {
-          ...base,
-          step: request.download ? 1 : 0,
-          label: "Trying again soon",
-          detail: `Next try ${retry}`,
-        };
-      return {
-        ...base,
-        step: request.download ? 1 : 0,
-        label: "Needs attention",
-        detail: attentionText[request.reason ?? ""] ?? null,
-        attention: true,
-      };
-    }
+      return { ...base, step: 3, label: readyLabel(request.kind), tone: "done" };
+    case "needs_attention":
+      return attentionProgress(request);
     case "rejected":
-      return { ...base, step: 0, label: "Rejected" };
+      return { ...base, step: 0, label: "Rejected", tone: "idle" };
     case "cancelled":
-      return { ...base, step: 0, label: "Cancelled" };
+      return { ...base, step: 0, label: "Cancelled", tone: "idle" };
     default:
-      return { ...base, step: 0, label: request.status.replaceAll("_", " ") };
+      return { ...base, step: 0, label: request.status.replaceAll("_", " "), tone: "idle" };
   }
 }
 
