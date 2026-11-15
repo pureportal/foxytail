@@ -1,6 +1,7 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Workload {
     Playback,
+    Subtitles,
     Control,
     Provider,
     Artwork,
@@ -11,8 +12,9 @@ pub enum Workload {
 }
 
 impl Workload {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Playback,
+        Self::Subtitles,
         Self::Control,
         Self::Provider,
         Self::Artwork,
@@ -25,6 +27,7 @@ impl Workload {
     pub(super) fn value(self) -> &'static str {
         match self {
             Self::Playback => "playback",
+            Self::Subtitles => "subtitles",
             Self::Control => "control",
             Self::Provider => "provider",
             Self::Artwork => "artwork",

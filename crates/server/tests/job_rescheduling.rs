@@ -124,7 +124,9 @@ async fn completed_failed_and_empty_jobs_release_capacity_before_returning() {
         let mut observer = state.db.acquire().await.unwrap();
         for lane in jobs::Workload::ALL {
             let kinds = match lane {
-                jobs::Workload::Playback | jobs::Workload::Recovery => vec![None],
+                jobs::Workload::Playback | jobs::Workload::Subtitles | jobs::Workload::Recovery => {
+                    vec![None]
+                }
                 jobs::Workload::Control => vec![None, Some("reconcile")],
                 jobs::Workload::Provider => vec![None, Some("provider_operation")],
                 jobs::Workload::Artwork => vec![None, Some("artwork_repair")],

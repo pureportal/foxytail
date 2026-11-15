@@ -203,10 +203,10 @@ pub(crate) async fn open(
     let (source, mut decision, subtitle_hash) = source(state, identity, input).await?;
     decision.start_position = seek::start_position(
         state,
+        identity,
         &source,
         &decision,
         input.start_position.unwrap_or(0.),
-        subtitle_hash.as_deref(),
     )
     .await?;
     if decision.mode == "video-transcode" {
@@ -238,14 +238,7 @@ pub(crate) async fn open(
     }
     let id = Uuid::new_v4();
     let ticket = security::token();
-    let preparation = decision.mode != "direct"
-        || decision.subtitle_track.is_some()
-        || decision.subtitle_file_id.is_some();
-    let cache_request = if preparation {
-        Some(cache::request(state, &source, &decision, subtitle_hash.as_deref()).await?)
-    } else {
-        None
-    };
+    let cache_request = cache::request(state, &source, &decision, subtitle_hash.as_deref()).await?;
     let mut tx = state.db.begin().await?;
     auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
     if input.music_only {
@@ -254,16 +247,12 @@ pub(crate) async fn open(
             return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
         }
     }
-    let artifact = if let Some(request) = cache_request {
-        match cache::claim(&mut tx, state, &source, request).await? {
-            cache::Admission::Attached(id) => Some(id),
-            cache::Admission::Blocked(code) => {
-                tx.commit().await?;
-                return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, code));
-            }
+    let artifacts = match cache::claim(&mut tx, state, &source, cache_request).await? {
+        cache::Admission::Attached(artifacts) => artifacts,
+        cache::Admission::Blocked(code) => {
+            tx.commit().await?;
+            return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, code));
         }
-    } else {
-        None
     };
     let current: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM media_files WHERE id=$1 AND fingerprint=$2 AND file_revision=$3 AND available FOR SHARE",
@@ -276,7 +265,7 @@ pub(crate) async fn open(
     if current.is_none() {
         return Err(ApiError(StatusCode::CONFLICT, "source_changed"));
     }
-    let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO playback_sessions(id,session_id,file_id,ticket_hash,plan,expires_at,music_only,profile_id,subtitle_file_id,subtitle_fingerprint,source_fingerprint,artifact_id) VALUES($1,$2,$3,$4,$5,now()+interval '30 minutes',$6,$7,$8,$9,$10,$11) RETURNING expires_at").bind(id).bind(identity.session_id).bind(source.id).bind(security::digest(&ticket)).bind(json!(decision)).bind(input.music_only).bind(identity.profile_id).bind(decision.subtitle_file_id).bind(subtitle_hash).bind(&source.fingerprint).bind(artifact).fetch_one(&mut *tx).await?;
+    let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO playback_sessions(id,session_id,file_id,ticket_hash,plan,expires_at,music_only,profile_id,subtitle_file_id,subtitle_fingerprint,source_fingerprint,artifact_id,subtitle_artifact_id) VALUES($1,$2,$3,$4,$5,now()+interval '30 minutes',$6,$7,$8,$9,$10,$11,$12) RETURNING expires_at").bind(id).bind(identity.session_id).bind(source.id).bind(security::digest(&ticket)).bind(json!(decision)).bind(input.music_only).bind(identity.profile_id).bind(decision.subtitle_file_id).bind(subtitle_hash).bind(&source.fingerprint).bind(artifacts.media).bind(artifacts.subtitles).fetch_one(&mut *tx).await?;
     if matches!(purpose, SessionPurpose::Playback) {
         sqlx::query(
             "DELETE FROM continue_watching_dismissed_items WHERE profile_id=$1 AND item_id=$2",
@@ -331,9 +320,7 @@ pub async fn create(
             "api/v1/playback/sessions/{id}/{resource}?ticket={ticket}"
         ))
         .unwrap();
-    let subtitle_url = (!decision.subtitle_burn_in
-        && (decision.subtitle_track.is_some() || decision.subtitle_file_id.is_some()))
-    .then(|| {
+    let subtitle_url = decision.text_subtitles().then(|| {
         origin
             .join(&format!(
                 "api/v1/playback/sessions/{id}/subtitles.vtt?ticket={ticket}"

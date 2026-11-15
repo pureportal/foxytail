@@ -161,7 +161,6 @@ internal class VideoController(
             try {
                 sessions.api.verify()
                 sessions.progress(previous, resume)
-                sessions.revoke(previous)
                 val next =
                     sessions.prepare(
                         previous.itemId,
@@ -174,6 +173,7 @@ internal class VideoController(
                     sessions.revoke(next)
                     throw PlaybackApiError("playback_unavailable")
                 }
+                sessions.revoke(previous)
                 main.post {
                     if (closed || generation != operation) {
                         return@post

@@ -8,9 +8,9 @@ mod storage;
 
 use super::{SESSION_ACCESS, SESSION_JOINS, Source, authorized_source};
 use crate::AppState;
-pub(super) use admission::{Admission, claim, complete_from_start, request};
+pub(super) use admission::{Admission, claim, prepared_start, request};
 use axum::http::StatusCode;
-pub(super) use delivery::{Asset, asset, open, read_manifest};
+pub(super) use delivery::{Asset, asset, open, prepared_seconds, read_manifest};
 pub(crate) use engine::EncoderIdentity;
 pub(crate) use generation::generate;
 pub use maintenance::maintain;
@@ -23,9 +23,33 @@ struct CachedAsset {
     revision: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+enum ArtifactKind {
+    Media,
+    Subtitles,
+}
+
+impl ArtifactKind {
+    fn mode(self, plan: &super::Decision) -> &str {
+        match self {
+            Self::Media => &plan.mode,
+            Self::Subtitles => "subtitles",
+        }
+    }
+
+    fn workload(self) -> &'static str {
+        match self {
+            Self::Media => "playback",
+            Self::Subtitles => "subtitles",
+        }
+    }
+}
+
 #[derive(sqlx::FromRow)]
 pub(super) struct Artifact {
     id: Uuid,
+    kind: ArtifactKind,
     generation: Uuid,
     state: String,
     budget_bytes: i64,
@@ -34,7 +58,8 @@ pub(super) struct Artifact {
     error_code: Option<String>,
 }
 
-const ARTIFACT_COLUMNS: &str = "id,generation,state,budget_bytes,bytes,engine_signature,error_code";
+const ARTIFACT_COLUMNS: &str =
+    "id,kind,generation,state,budget_bytes,bytes,engine_signature,error_code";
 
 struct Allocation {
     used: u64,
@@ -78,12 +103,14 @@ pub(super) async fn verify(state: &AppState, generation: &Generation) -> anyhow:
 }
 
 fn active_consumers() -> String {
-    format!("EXISTS(SELECT 1 {SESSION_JOINS} WHERE ps.artifact_id=c.id AND {SESSION_ACCESS})")
+    format!(
+        "EXISTS(SELECT 1 {SESSION_JOINS} WHERE (ps.artifact_id=c.id OR ps.subtitle_artifact_id=c.id) AND {SESSION_ACCESS})"
+    )
 }
 
 async fn consumer(state: &AppState, artifact: Uuid) -> anyhow::Result<Option<(Uuid, Source)>> {
     loop {
-        let candidates:Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT ps.id {SESSION_JOINS} WHERE ps.artifact_id=$1 AND {SESSION_ACCESS} ORDER BY ps.expires_at DESC,ps.id LIMIT 64"))).bind(artifact).fetch_all(&state.db).await?;
+        let candidates:Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT ps.id {SESSION_JOINS} WHERE (ps.artifact_id=$1 OR ps.subtitle_artifact_id=$1) AND {SESSION_ACCESS} ORDER BY ps.expires_at DESC,ps.id LIMIT 64"))).bind(artifact).fetch_all(&state.db).await?;
         if candidates.is_empty() {
             return Ok(None);
         }

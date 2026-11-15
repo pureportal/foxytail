@@ -270,7 +270,7 @@ async fn conversion_state(
             let prepared = match cache::asset(state, playback, "index.m3u8").await {
                 Ok(Some(asset)) => cache::read_manifest(state, &asset)
                     .await
-                    .map(|manifest| prepared_seconds(&manifest))
+                    .map(|manifest| cache::prepared_seconds(&manifest))
                     .unwrap_or(0.),
                 _ => 0.,
             };
@@ -282,15 +282,6 @@ async fn conversion_state(
             Ok((OfflineState::Preparing, Some(progress), None, None))
         }
     }
-}
-
-fn prepared_seconds(manifest: &str) -> f64 {
-    manifest
-        .lines()
-        .filter_map(|line| line.strip_prefix("#EXTINF:"))
-        .filter_map(|value| value.split(',').next()?.trim().parse::<f64>().ok())
-        .filter(|value| value.is_finite() && *value >= 0.)
-        .sum()
 }
 
 async fn describe(state: &AppState, origin: &Url, grant: Grant<'_>) -> ApiResult<OfflineDownload> {

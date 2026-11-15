@@ -29,20 +29,13 @@ pub async fn maintain(state: &AppState) -> Result<()> {
             .execute(&mut *tx)
             .await?;
     }
-    let capacity_free: bool =
-        sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))")
-            .bind(format!(
-                "foxytail:{}:{:?}",
-                state.config.schema,
-                Workload::Playback
-            ))
-            .fetch_one(&mut *tx)
-            .await?;
+    let media_lane_free = lane_free(&mut tx, state, Workload::Playback).await?;
+    let subtitle_lane_free = lane_free(&mut tx, state, Workload::Subtitles).await?;
     let cache = super::settings::load(state).await?;
     let mut used = super::allocation(&mut tx).await?.used;
     let mut free = storage::available(state).await?;
     let pressure = used > cache.max_bytes || free < cache.min_free_bytes;
-    let candidates:Vec<(Uuid,String,i64,i64,bool)>=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT c.id,c.state,c.budget_bytes,c.bytes,c.accessed_at<now()-make_interval(secs=>$1) FROM playback_artifacts c WHERE NOT {} AND (c.state<>'building' OR $2) AND (c.state<>'ready' OR c.accessed_at<now()-make_interval(secs=>$1) OR $3) ORDER BY c.accessed_at,c.id LIMIT 64 FOR UPDATE OF c",active_consumers()))).bind(cache.retention_seconds as f64).bind(capacity_free).bind(pressure).fetch_all(&mut *tx).await?;
+    let candidates:Vec<(Uuid,String,i64,i64,bool)>=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT c.id,c.state,c.budget_bytes,c.bytes,c.accessed_at<now()-make_interval(secs=>$1) FROM playback_artifacts c WHERE NOT {} AND (c.state<>'building' OR (c.kind='media' AND $2) OR (c.kind='subtitles' AND $4)) AND (c.state<>'ready' OR c.accessed_at<now()-make_interval(secs=>$1) OR $3) ORDER BY c.accessed_at,c.id LIMIT 64 FOR UPDATE OF c",active_consumers()))).bind(cache.retention_seconds as f64).bind(media_lane_free).bind(pressure).bind(subtitle_lane_free).fetch_all(&mut *tx).await?;
     for (id, status, budget, bytes, expired) in candidates {
         if status == "ready" && !expired && used <= cache.max_bytes && free >= cache.min_free_bytes
         {
@@ -70,7 +63,7 @@ pub async fn maintain(state: &AppState) -> Result<()> {
         } as u64);
         free = storage::available(state).await?;
     }
-    if capacity_free {
+    if media_lane_free && subtitle_lane_free {
         let root = state
             .config
             .data_root
@@ -104,4 +97,17 @@ pub async fn maintain(state: &AppState) -> Result<()> {
     }
     tx.commit().await?;
     Ok(())
+}
+
+async fn lane_free(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    state: &AppState,
+    workload: Workload,
+) -> Result<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))")
+            .bind(format!("foxytail:{}:{workload:?}", state.config.schema))
+            .fetch_one(&mut **tx)
+            .await?,
+    )
 }

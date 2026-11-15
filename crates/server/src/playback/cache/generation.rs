@@ -1,4 +1,7 @@
-use super::{ARTIFACT_COLUMNS, Artifact, Generation, admission, consumer, engine, storage, verify};
+use super::{
+    ARTIFACT_COLUMNS, Artifact, ArtifactKind, Generation, admission, consumer, engine, storage,
+    verify,
+};
 use crate::{
     AppState,
     playback::{Decision, subtitles},
@@ -50,12 +53,13 @@ async fn prepare_and_build(
             .bind(session)
             .fetch_one(&state.db)
             .await?;
-    if !super::generation_permitted(state, &decision.mode) {
+    let mode = artifact.kind.mode(&decision);
+    if !super::generation_permitted(state, mode) {
         sqlx::query("UPDATE playback_artifacts SET state='failed',error_code='transcoding_disabled' WHERE id=$1").bind(id).execute(&mut *tx).await?;
         tx.commit().await?;
         anyhow::bail!("Video transcoding disabled");
     }
-    if !engine::profile(state, &decision.mode)
+    if !engine::profile(state, mode)
         .await
         .is_ok_and(|signature| signature == artifact.engine_signature)
     {
@@ -135,42 +139,8 @@ async fn build(
     let source_path =
         crate::catalog::roots::resolve_library(&state.config, Path::new(&generation.source.path))
             .await?;
-    let captions = async {
-        tracing::info!(artifact_id=%artifact.id, stage="subtitles", "Preparing playback");
-        if decision.subtitle_burn_in {
-            tracing::debug!(artifact_id=%artifact.id, "Subtitles rendered into video");
-        } else if let Some(index) = decision.subtitle_track {
-            subtitles::extract(
-                state,
-                generation,
-                &source_path,
-                index,
-                decision.subtitle_offset_ms,
-                directory,
-            )
-            .await?;
-        } else if let Some(path) = crate::media::subtitles::session_source(
-            state,
-            generation.session,
-            generation.source.id,
-            &source_path,
-        )
-        .await?
-        {
-            subtitles::extract(
-                state,
-                generation,
-                &path,
-                0,
-                decision.subtitle_offset_ms,
-                directory,
-            )
-            .await?;
-        }
-        Ok::<_, anyhow::Error>(())
-    };
-    let video = async {
-        if decision.mode != "direct" {
+    match artifact.kind {
+        ArtifactKind::Media => {
             tracing::info!(artifact_id=%artifact.id, stage="encoding", "Preparing playback");
             render(
                 state,
@@ -182,35 +152,35 @@ async fn build(
             )
             .await?;
         }
-        Ok::<_, anyhow::Error>(())
-    };
-    tokio::try_join!(captions, video)?;
+        ArtifactKind::Subtitles => {
+            tracing::info!(artifact_id=%artifact.id, stage="subtitles", "Preparing playback");
+            captions(state, generation, decision, &source_path, directory).await?;
+        }
+    }
     verify(state, generation).await?;
     check_budget(state, artifact, directory).await?;
     let (bytes, assets) = storage::inspect(directory).await?;
-    if decision.mode != "direct" {
-        let manifest = tokio::fs::read_to_string(directory.join("index.m3u8")).await?;
-        ensure!(
-            manifest.len() <= 8 * 1024 * 1024
-                && manifest.lines().any(|line| line == "#EXT-X-ENDLIST"),
-            "Incomplete media manifest"
-        );
-        ensure!(
-            assets.contains_key("init.mp4")
-                && manifest
-                    .lines()
-                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                    .all(|line| assets.contains_key(line)),
-            "Incomplete media output"
-        );
-    }
-    if !decision.subtitle_burn_in
-        && (decision.subtitle_track.is_some() || decision.subtitle_file_id.is_some())
-    {
-        ensure!(
+    match artifact.kind {
+        ArtifactKind::Media => {
+            let manifest = tokio::fs::read_to_string(directory.join("index.m3u8")).await?;
+            ensure!(
+                manifest.len() <= 8 * 1024 * 1024
+                    && manifest.lines().any(|line| line == "#EXT-X-ENDLIST"),
+                "Incomplete media manifest"
+            );
+            ensure!(
+                assets.contains_key("init.mp4")
+                    && manifest
+                        .lines()
+                        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                        .all(|line| assets.contains_key(line)),
+                "Incomplete media output"
+            );
+        }
+        ArtifactKind::Subtitles => ensure!(
             assets.contains_key("subtitles.vtt"),
             "Missing subtitle output"
-        );
+        ),
     }
     let mut tx = state.db.begin().await?;
     admission::lock(&mut tx).await?;
@@ -233,6 +203,43 @@ async fn build(
     tx.commit().await?;
     tracing::info!(artifact_id=%artifact.id, stage="ready", "Playback prepared");
     Ok(())
+}
+
+async fn captions(
+    state: &AppState,
+    generation: &Generation,
+    decision: &Decision,
+    source_path: &Path,
+    directory: &Path,
+) -> Result<()> {
+    if let Some(index) = decision.subtitle_track {
+        return subtitles::extract(
+            state,
+            generation,
+            source_path,
+            index,
+            decision.subtitle_offset_ms,
+            directory,
+        )
+        .await;
+    }
+    let path = crate::media::subtitles::session_source(
+        state,
+        generation.session,
+        generation.source.id,
+        source_path,
+    )
+    .await?
+    .ok_or_else(|| anyhow::anyhow!("Subtitle source unavailable"))?;
+    subtitles::extract(
+        state,
+        generation,
+        &path,
+        0,
+        decision.subtitle_offset_ms,
+        directory,
+    )
+    .await
 }
 
 const ENCODER_ERROR_TAIL: usize = 4096;

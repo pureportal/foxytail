@@ -83,7 +83,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         assert_eq!(selected["plan"]["audio_track"],2);
         let subtitles = selected["subtitle_url"].as_str().unwrap();
         assert_eq!(client.get(subtitles).send().await.unwrap().status(),503);
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let text = client.get(subtitles).send().await.unwrap();
         assert_eq!(text.status(),200);
         assert_eq!(text.headers()["cache-control"],"private, no-store");
@@ -96,6 +96,14 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         let range = client.get(subtitles).header("Range","bytes=0-5").send().await.unwrap();
         assert_eq!(range.status(),206);
         assert_eq!(range.text().await.unwrap(),"WEBVTT");
+        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        let switched: Value = call(Method::POST,"/api/v1/playback/sessions".into(),json!({"item_id":item,"file_id":file,"audio_track":2,"capabilities":caps})).await.unwrap().json().await.unwrap();
+        assert!(switched["subtitle_url"].is_null());
+        let shared: (Option<Uuid>,Option<Uuid>,Option<Uuid>)=sqlx::query_as("SELECT a.artifact_id,b.artifact_id,b.subtitle_artifact_id FROM playback_sessions a,playback_sessions b WHERE a.id=$1 AND b.id=$2").bind(selected["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).bind(switched["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
+        assert!(shared.0.is_some());
+        assert_eq!(shared.0,shared.1);
+        assert_eq!(shared.2,None);
+        assert!(!jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
         let (artifact,generation):(Uuid,Uuid)=sqlx::query_as("SELECT a.id,a.generation FROM playback_artifacts a JOIN playback_sessions p ON p.artifact_id=a.id WHERE p.id=$1").bind(selected["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
         let cache = directory.path().join("cache").join(state.server_id.to_string()).join(artifact.to_string()).join(generation.to_string());
         let mut bytes = tokio::fs::read(cache.join("init.mp4")).await.unwrap();
@@ -120,7 +128,8 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         assert_eq!(call(Method::POST,"/api/v1/protected/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private: Value = call(Method::POST,"/api/v1/playback/sessions".into(),json!({"item_id":item,"file_id":file,"subtitle_track":3,"capabilities":caps})).await.unwrap().json().await.unwrap();
         assert_eq!(private["plan"]["mode"],"direct");
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(!jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let private_url = private["subtitle_url"].as_str().unwrap();
         assert_eq!(client.get(private_url).send().await.unwrap().status(),200);
         sqlx::query("UPDATE sessions SET unlocked_until=now()-interval '1 second' WHERE id=$1").bind(identity["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();

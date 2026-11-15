@@ -1,6 +1,6 @@
 use super::{Decision, Source, cache};
 use crate::{
-    AppState,
+    AppState, auth,
     error::{ApiError, ApiResult},
 };
 use axum::http::StatusCode;
@@ -10,17 +10,20 @@ const KEYFRAME_SEARCH_SECONDS: [f64; 2] = [30., 300.];
 
 pub(super) async fn start_position(
     state: &AppState,
+    owner: &auth::Identity,
     source: &Source,
     plan: &Decision,
     requested: f64,
-    subtitle_hash: Option<&str>,
 ) -> ApiResult<f64> {
     if plan.mode == "direct" || requested < 1. {
         return Ok(0.);
     }
     let target = requested.min((plan.duration - 1.).max(0.));
-    if target < 1. || cache::complete_from_start(state, source, plan, subtitle_hash).await? {
+    if target < 1. {
         return Ok(0.);
+    }
+    if let Some(start) = cache::prepared_start(state, owner, source, plan, target).await? {
+        return Ok(start);
     }
     let position = match plan.video_track {
         Some(track) if plan.mode != "video-transcode" => {

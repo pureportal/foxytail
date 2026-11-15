@@ -71,6 +71,12 @@ pub struct Decision {
     #[serde(default)]
     pub start_position: f64,
 }
+
+impl Decision {
+    pub(crate) fn text_subtitles(&self) -> bool {
+        !self.subtitle_burn_in && (self.subtitle_track.is_some() || self.subtitle_file_id.is_some())
+    }
+}
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct OutputLimits {
     pub width: u64,

@@ -31,7 +31,7 @@ pub(in crate::playback) async fn asset(
     if !storage::asset_name(name) {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
-    let record:Option<AssetRecord>=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS},CASE WHEN ca.name IS NULL THEN NULL ELSE jsonb_build_object('size',ca.size,'revision',ca.file_revision) END AS expected FROM playback_artifacts c LEFT JOIN playback_assets ca ON ca.artifact_id=c.id AND ca.name=$2 WHERE c.id=(SELECT artifact_id FROM playback_sessions WHERE id=$1)"))).bind(session).bind(name).fetch_optional(&state.db).await?;
+    let record:Option<AssetRecord>=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS},CASE WHEN ca.name IS NULL THEN NULL ELSE jsonb_build_object('size',ca.size,'revision',ca.file_revision) END AS expected FROM playback_artifacts c LEFT JOIN playback_assets ca ON ca.artifact_id=c.id AND ca.name=$2 WHERE c.id=(SELECT CASE WHEN $2='subtitles.vtt' THEN subtitle_artifact_id ELSE artifact_id END FROM playback_sessions WHERE id=$1)"))).bind(session).bind(name).fetch_optional(&state.db).await?;
     let record = record.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     let artifact = record.artifact;
     if artifact.state == "failed" {
@@ -126,4 +126,13 @@ pub(in crate::playback) async fn read_manifest(
         admission::regenerate(state, &asset.artifact).await?;
     }
     Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "media_preparing"))
+}
+
+pub(in crate::playback) fn prepared_seconds(manifest: &str) -> f64 {
+    manifest
+        .lines()
+        .filter_map(|line| line.strip_prefix("#EXTINF:"))
+        .filter_map(|value| value.split(',').next()?.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value >= 0.)
+        .sum()
 }

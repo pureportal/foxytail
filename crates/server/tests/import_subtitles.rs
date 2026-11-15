@@ -183,7 +183,7 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         let tracks: Value = browser.request(Method::GET, &format!("/api/v1/items/{item}/tracks"), Value::Null).await.json().await.unwrap();
         assert_eq!(tracks[0]["sidecars"].as_array().unwrap().len(), 2);
         let session: Value = browser.request(Method::POST, "/api/v1/playback/sessions", json!({"item_id":item,"file_id":tracks[0]["file_id"],"subtitle_file_id":tracks[0]["sidecars"][0]["id"],"capabilities":{"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":[]}})).await.json().await.unwrap();
-        assert!(jobs::run_one(&state, jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state, jobs::Workload::Subtitles).await.unwrap());
         let caption = session["subtitle_url"].as_str().unwrap();
         let delivered = client.get(caption).send().await.unwrap();
         assert_eq!(delivered.status(), 200);
