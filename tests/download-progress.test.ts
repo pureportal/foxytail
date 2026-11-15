@@ -10,6 +10,7 @@ import {
   requestScopeLabel,
   formatSpeed,
 } from "../packages/features/src/acquisition-status.ts";
+import { downloadSpaceForecast } from "../packages/features/src/download-space.ts";
 
 const download = (values: Partial<Download>): Download => ({
   acquisition_id: "acquisition",
@@ -88,4 +89,42 @@ test("queue time left combines every active download", () => {
     "10 min",
   );
   assert.equal(downloadsRemaining([download({ status: "Queued", size: 10 })]), null);
+});
+
+test("download space shows what the queue will use and what stays spare", () => {
+  const forecast = downloadSpaceForecast({
+    total: 1_000_000_000_000,
+    available: 150_000_000_000,
+    buffer: 20_000_000_000,
+    planned: 40_000_000_000,
+    fitting: 3,
+    waiting: 1,
+  });
+  assert.deepEqual(
+    forecast.segments.map(({ key, size }) => [key, size]),
+    [
+      ["used", "850 GB"],
+      ["planned", "40 GB"],
+      ["buffer", "20 GB"],
+      ["spare", "90 GB"],
+    ],
+  );
+  assert.equal(forecast.spare, "90 GB");
+  assert.equal(forecast.fit, "Room for 3 of 4 downloads");
+  assert.equal(forecast.short, true);
+});
+
+test("a disk inside its reserve has nothing spare", () => {
+  const forecast = downloadSpaceForecast({
+    total: 500_000_000_000,
+    available: 3_000_000_000,
+    buffer: 10_000_000_000,
+    planned: 0,
+    fitting: 0,
+    waiting: 0,
+  });
+  assert.equal(forecast.spare, "0 GB");
+  assert.equal(forecast.fit, null);
+  assert.equal(forecast.short, true);
+  assert.equal(forecast.segments.find(({ key }) => key === "buffer")?.size, "3.0 GB");
 });

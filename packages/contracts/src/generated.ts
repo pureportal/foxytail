@@ -4389,6 +4389,14 @@ export interface components {
       status: string;
       title: string;
     };
+    DownloadSpace: {
+      available: number;
+      buffer: number;
+      fitting: number;
+      planned: number;
+      total: number;
+      waiting: number;
+    };
     DownloadWait: "disk_space" | "connection";
     DownloaderSettings: {
       checked_at?: string | null;
@@ -4420,6 +4428,7 @@ export interface components {
     Downloads: {
       history: components["schemas"]["Download"][];
       queue: components["schemas"]["Download"][];
+      space?: components["schemas"]["DownloadSpace"] | null;
       submissions: components["schemas"]["SubmissionStatus"][];
     };
     EditionPreference: {

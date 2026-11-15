@@ -5,6 +5,7 @@ import { Spinner } from "./Spinner";
 import { ActionDialog } from "./ActionDialog";
 import { DownloadRow, SubmissionRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
+import { DownloadSpace } from "./DownloadSpace";
 import "./downloads.css";
 import { downloadSpeed, downloadsRemaining, holdsKind } from "@foxytail/features";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -310,6 +311,7 @@ export function Downloads({
               })
             }
           />
+          {downloads.space && <DownloadSpace space={downloads.space} />}
           <nav className="view-tabs downloads-tabs" aria-label="Downloads">
             <TabIndicator />
             <button aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}>

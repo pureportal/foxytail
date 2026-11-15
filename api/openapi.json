@@ -18821,6 +18821,49 @@
           }
         }
       },
+      "DownloadSpace": {
+        "type": "object",
+        "required": [
+          "total",
+          "available",
+          "buffer",
+          "planned",
+          "fitting",
+          "waiting"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "buffer": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "fitting": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "DownloadWait": {
         "type": "string",
         "enum": [
@@ -18982,6 +19025,16 @@
             "items": {
               "$ref": "#/components/schemas/Download"
             }
+          },
+          "space": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DownloadSpace"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "submissions": {
             "type": "array",

@@ -28,11 +28,22 @@ pub struct Download {
     import_state: Option<String>,
 }
 
+#[derive(Deserialize, Serialize, utoipa::ToSchema)]
+pub struct DownloadSpace {
+    total: u64,
+    available: u64,
+    buffer: u64,
+    planned: u64,
+    fitting: u32,
+    waiting: u32,
+}
+
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct Downloads {
     queue: Vec<Download>,
     history: Vec<Download>,
     submissions: Vec<super::submissions::review::SubmissionStatus>,
+    space: Option<DownloadSpace>,
 }
 
 #[utoipa::path(get, path = "/api/v1/downloads", operation_id = "downloads_list", tag = "downloads", responses((status = 200, body = Downloads), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -61,10 +72,17 @@ pub async fn queue(
         }
     }
     let submissions = super::submissions::review::pending(&state, &identity).await?;
+    let space: Option<sqlx::types::Json<DownloadSpace>> = sqlx::query_scalar(
+        "SELECT space FROM downloader_settings WHERE space_checked_at>now()-interval '2 minutes'",
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
     Ok(Json(Downloads {
         queue,
         history,
         submissions,
+        space: space.map(|space| space.0),
     }))
 }
 

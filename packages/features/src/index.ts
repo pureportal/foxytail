@@ -77,6 +77,7 @@ export {
   type DownloadTone,
   type RequestGroup,
 } from "./acquisition-status.ts";
+export { downloadSpaceForecast, type SpaceForecast } from "./download-space.ts";
 export {
   blankReleaseSearch,
   isVideoKind,

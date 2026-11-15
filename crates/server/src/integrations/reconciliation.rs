@@ -142,6 +142,17 @@ pub async fn reconcile(state: &AppState) -> Result<Option<Duration>> {
             .and_then(|id| downloads.get(id));
         apply(state, acquisition, download).await?;
     }
+    match store.forecast().await {
+        Ok(forecast) => {
+            sqlx::query("UPDATE downloader_settings SET space=$1,space_checked_at=now()")
+                .bind(sqlx::types::Json(forecast))
+                .execute(&state.db)
+                .await?;
+        }
+        Err(error) => {
+            tracing::warn!(error_code = "download_space_unknown", cause = %error, "Free download space unknown");
+        }
+    }
     Ok(Some(Duration::from_secs(if pending.is_empty() {
         60
     } else {

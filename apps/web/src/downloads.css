@@ -83,6 +83,129 @@
   align-items: center;
   gap: 0.5rem;
 }
+.download-space {
+  display: grid;
+  gap: 0.75rem;
+  margin: -1rem 0 1.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.download-space[data-short] {
+  border-color: color-mix(in oklab, var(--warning) 45%, var(--hairline));
+  background: color-mix(in oklab, var(--warning) 5%, var(--surface));
+}
+.download-space-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.download-space-heading > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--muted);
+}
+.download-space-heading strong {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+.download-space-fit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--success) 14%, transparent);
+  color: color-mix(in oklab, var(--success) 75%, var(--text));
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.download-space[data-short] .download-space-fit {
+  background: color-mix(in oklab, var(--warning) 16%, transparent);
+  color: color-mix(in oklab, var(--warning) 70%, var(--text));
+}
+.download-space-fit svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.download-space-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--muted) 18%, transparent);
+}
+.download-space-bar span {
+  flex-basis: 0;
+  min-inline-size: 0.25rem;
+  background: var(--segment);
+  transition: flex-grow 0.5s ease;
+}
+[data-segment="used"] {
+  --segment: color-mix(in oklab, var(--text) 30%, transparent);
+}
+[data-segment="planned"] {
+  --segment: var(--color-accent);
+}
+[data-segment="buffer"] {
+  --segment: color-mix(in oklab, var(--warning) 70%, transparent);
+}
+[data-segment="spare"] {
+  --segment: color-mix(in oklab, var(--success) 45%, transparent);
+}
+.download-space-bar [data-segment="planned"] {
+  background:
+    linear-gradient(
+      110deg,
+      transparent 30%,
+      color-mix(in oklab, white 35%, transparent) 50%,
+      transparent 70%
+    ),
+    var(--segment);
+  background-size:
+    200% 100%,
+    auto;
+  animation: downloads-sweep 2.4s linear infinite;
+}
+.download-space-bar [data-segment="buffer"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--segment) 0 0.3rem,
+    color-mix(in oklab, var(--warning) 35%, transparent) 0.3rem 0.6rem
+  );
+}
+.download-space-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.download-space-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.download-space-legend li::before {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--segment);
+  content: "";
+}
+.download-space-legend strong {
+  color: var(--text);
+  font-weight: 600;
+}
 .downloads-tabs {
   margin-bottom: 1rem;
 }
@@ -320,7 +443,8 @@
 @media (prefers-reduced-motion: reduce) {
   .downloader-status[data-state="connecting"] .downloader-status-state::before,
   .download-row[data-tone="processing"] .download-pill::before,
-  .download-progress progress:not([value]) {
+  .download-progress progress:not([value]),
+  .download-space-bar [data-segment="planned"] {
     animation: none;
   }
 }
