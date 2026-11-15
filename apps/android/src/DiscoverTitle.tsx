@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Modal, Platform, ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Api } from "@foxytail/sdk";
+import { wanted as wantedSettings, type Api } from "@foxytail/sdk";
 import type {
   BookCategory,
-  DecisionProfile,
   DiscoverDetails,
   DiscoverItem,
+  DiscoverVersion,
   Identity,
   Integration,
   Library,
@@ -19,10 +19,13 @@ import {
   discoverAcquisitionHint,
   discoverDetailsPath,
   discoverScopes,
-  isProviderDiscoverKind,
+  extraResolutions,
   languageTag,
   message,
   requestDiscoverTitle,
+  resolutionLabel,
+  versionCategoryOf,
+  wantedResolution,
   type DiscoverAcquisition,
   type DiscoverKind,
 } from "@foxytail/features";
@@ -82,7 +85,6 @@ export function DiscoverTitle({
   openRequests: () => void;
   openLibrary?: () => void;
 }) {
-  const provider = isProviderDiscoverKind(kind);
   const styles = useStyles();
   const { theme } = useTheme();
   const palette = usePalette();
@@ -90,8 +92,9 @@ export function DiscoverTitle({
   const metrics = themeMetrics(theme);
   const [details, setDetails] = useState<DiscoverDetails | null>(null);
   const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
-  const [profile, setProfile] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
+  const [versions, setVersions] = useState<DiscoverVersion[]>(() => item.versions ?? []);
+  const [skip, setSkip] = useState<number[]>([]);
   const [languages, setLanguages] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -99,23 +102,22 @@ export function DiscoverTitle({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const [details, libraries, integrations, profiles] = await Promise.all([
+      const [details, libraries, integrations, settings] = await Promise.all([
         api.request<DiscoverDetails>(discoverDetailsPath(kind, item)),
         api.request<Library[]>("/api/v1/libraries"),
         identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
-        identity.admin && !provider
-          ? api.request<DecisionProfile[]>("/api/v1/decision-profiles")
-          : Promise.resolve([]),
+        identity.admin && versionCategoryOf(kind) ? wantedSettings(api) : Promise.resolve(null),
       ]);
       if (!active) return;
       setDetails(details);
+      const main = settings && wantedResolution(settings.settings.versions, kind);
+      setSkip(main ? [main] : []);
       setAcquisition(discoverAcquisition(kind, item, libraries, integrations));
-      setProfile(profiles.find((entry) => entry.is_default)?.id ?? null);
     });
     return () => {
       active = false;
     };
-  }, [api, identity.admin, item, kind, provider, run]);
+  }, [api, identity.admin, item, kind, run]);
   const seasons = (details?.seasons ?? []).filter((season) => season.episodes > 0);
   const missing =
     identity.admin && acquisition?.missing
@@ -143,7 +145,7 @@ export function DiscoverTitle({
           integration,
           scopes: discoverScopes(picked, ""),
           languages: chosenLanguages,
-          automatic: automatic ? { decisionProfile: profile, language: "" } : null,
+          automatic: automatic ? { language: "" } : null,
         });
         setSent(true);
         requested();
@@ -154,6 +156,38 @@ export function DiscoverTitle({
       }
     })();
   };
+  const requestVersion = (resolution: number) => {
+    setBusy(true);
+    setProblem("");
+    void (async () => {
+      try {
+        await requestDiscoverTitle(api, {
+          item,
+          kind,
+          integration,
+          scopes: [{ type: "title" }],
+          languages: [],
+          automatic: { language: "" },
+          resolution,
+        });
+        setVersions((current) => [...current, { resolution, held: false, request: null }]);
+        requested();
+      } catch (error) {
+        setProblem(message(error));
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+  const video = Boolean(versionCategoryOf(kind));
+  const mainRequest = !(item.in_library && video && item.entity === "movie");
+  const extra = extraResolutions(versions).filter((resolution) => !skip.includes(resolution));
+  const extraVersions =
+    identity.admin &&
+    video &&
+    acquisition?.automatic &&
+    (item.in_library || pending) &&
+    (extra.length > 0 || versions.length > 0);
   const toggle = (season: number) =>
     setPicked((current) =>
       current.includes(season)
@@ -236,7 +270,7 @@ export function DiscoverTitle({
                 )}
               </View>
             )}
-            {pending ? (
+            {!mainRequest ? null : pending ? (
               <View style={[styles.row, { gap: 8 }]}>
                 <Text accessibilityLiveRegion="polite" style={styles.label}>
                   {sent ? "Requested." : "Already requested."}
@@ -290,7 +324,9 @@ export function DiscoverTitle({
                     preferredFocus
                     title={
                       item.in_library
-                        ? "Request another version"
+                        ? video
+                          ? "Request missing episodes"
+                          : "Request another version"
                         : acquisition?.automatic
                           ? "Request and download"
                           : "Request"
@@ -310,6 +346,30 @@ export function DiscoverTitle({
                   </Text>
                 )}
               </View>
+            )}
+            {extraVersions && (
+              <View accessibilityLabel="Versions" style={[styles.row, { gap: 8 }]}>
+                {versions.map((version) => (
+                  <Text key={version.resolution} style={styles.label}>
+                    {version.held
+                      ? resolutionLabel(version.resolution)
+                      : `${resolutionLabel(version.resolution)} requested`}
+                  </Text>
+                ))}
+                {extra.map((resolution) => (
+                  <Button
+                    key={resolution}
+                    title={`Request in ${resolutionLabel(resolution)}`}
+                    busy={busy}
+                    action={() => requestVersion(resolution)}
+                  />
+                ))}
+              </View>
+            )}
+            {problem !== "" && (pending || !mainRequest) && (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {problem}
+              </Text>
             )}
           </ScrollView>
         </View>

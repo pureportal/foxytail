@@ -2,7 +2,7 @@ import { AppearanceDialog } from "./AppearanceDialog";
 import { useWindowDimensions } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
-import { useTheme } from "./ThemeProvider";
+import { useProfileAppearance, useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
@@ -118,6 +118,7 @@ export function App() {
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  useProfileAppearance(identity ? api : null, identity?.profile_id ?? null);
   const [privateLease, setPrivateLease] = useState("");
   const privacySequence = useRef(0);
   const privateLeaseRef = useRef("");

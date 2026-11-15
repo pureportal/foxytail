@@ -14,7 +14,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import { themePalette, usePalette } from "./palette";
-import { fontFamily, textStyles } from "./typography";
+import { fontFamily, textStyles, themeText } from "./typography";
 import { Icon, type IconName } from "./Icon";
 
 export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
@@ -306,6 +306,7 @@ function createStyles(theme: Theme) {
       backgroundColor: palette.field,
       fontFamily,
       ...textStyles.body,
+      ...themeText(theme, textStyles.body),
       paddingHorizontal: Platform.isTV ? 12 : 14,
       paddingVertical: Platform.isTV ? 5 : 8,
       borderRadius: metrics.radius,

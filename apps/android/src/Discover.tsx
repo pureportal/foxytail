@@ -9,7 +9,9 @@ import {
   discoverFiltersFor,
   discoverGenresPath,
   discoverItemMeta,
-  discoverKinds,
+  discoverTab,
+  discoverTabs,
+  discoverVariants,
   discoverLanguages,
   discoverListsFor,
   discoverPagePath,
@@ -361,10 +363,12 @@ export function Discover({
     null,
   );
   const [version, setVersion] = useState(0);
-  const kinds = discoverKinds.filter(
+  const tabs = discoverTabs.filter(
     ([kind]) => identity.unlocked || !restrictedDiscoverKinds.includes(kind),
   );
-  const kind = kinds.some(([value]) => value === search.kind) ? search.kind : "movie";
+  const kind =
+    identity.unlocked || !restrictedDiscoverKinds.includes(search.kind) ? search.kind : "movie";
+  const variants = discoverVariants(kind);
   const current = { ...search, kind };
   const supported = discoverFiltersFor(kind, current.category);
   const lists = discoverListsFor(kind, current.category);
@@ -415,7 +419,22 @@ export function Discover({
   const searchCopy = discoverSearchCopy(kind, current.category);
   const header = (
     <View>
-      <PageHeading title="Discover" tabs={<Tabs options={kinds} value={kind} change={choose} />} />
+      <PageHeading
+        title="Discover"
+        tabs={<Tabs options={tabs} value={discoverTab(kind)} change={choose} />}
+      />
+      {variants.length > 0 && (
+        <ChipRow>
+          {variants.map(([variant, label]) => (
+            <Chip
+              key={variant}
+              title={label}
+              selected={kind === variant}
+              action={() => choose(variant)}
+            />
+          ))}
+        </ChipRow>
+      )}
       {kind === "books" && (
         <ChipRow>
           {discoverBookCategories.map((category) => (

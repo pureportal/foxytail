@@ -1,3 +1,10 @@
+import {
+  ratingBadge,
+  ratingGroupLabels,
+  ratingSourceLabel,
+  type RatingGroup,
+  type TitleRating,
+} from "@foxytail/features";
 import { memo, useState, type ReactNode } from "react";
 import {
   Platform,
@@ -38,10 +45,7 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
   const [available, setAvailable] = useState<{ width: number; height: number } | null>(null);
   const contentWidth = available?.width ?? width - 48;
   const minimumColumns =
-    contentWidth >= 280 &&
-    contentWidth < 600 &&
-    fontScale <= 1.3 &&
-    theme.layout.posters !== "large"
+    contentWidth >= 280 && contentWidth < 600 && fontScale <= 1.3 && theme.layout.posterWidth < 200
       ? 2
       : 1;
   const preferredWidth =
@@ -66,6 +70,7 @@ export const MediaPoster = memo(function MediaPoster({
   title,
   meta,
   progress,
+  ratings,
   open,
   disabled,
   columns,
@@ -82,6 +87,7 @@ export const MediaPoster = memo(function MediaPoster({
   title: string;
   meta?: string;
   progress?: number;
+  ratings?: readonly TitleRating[];
   open?: () => void;
   disabled?: boolean;
   columns?: number;
@@ -98,11 +104,15 @@ export const MediaPoster = memo(function MediaPoster({
   const [focused, setFocused] = useState(false);
   const [menu, setMenu] = useState<PosterAction[] | null>(null);
   const metrics = themeMetrics(theme);
+  const choice = theme.layout.rating;
+  const badge = ratings && choice !== "off" ? ratingBadge(ratings, choice) : null;
+  const ratingName = ratingGroupLabels[choice as RatingGroup] ?? ratingSourceLabel(choice);
+  const label = accessibilityLabel ?? (meta ? `${title}, ${meta}` : title);
   return (
     <View style={{ width: width ?? `${100 / (columns ?? 1)}%`, padding: metrics.gap / 2 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? (meta ? `${title}, ${meta}` : title)}
+        accessibilityLabel={badge ? `${label}, ${ratingName} ${badge}` : label}
         accessibilityValue={accessibilityLabel ? { text: title } : undefined}
         accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
         disabled={!Platform.isTV && disabled}
@@ -150,6 +160,27 @@ export const MediaPoster = memo(function MediaPoster({
             >
               {title}
             </Text>
+          )}
+          {badge && (
+            <View
+              style={{
+                position: "absolute",
+                top: 6,
+                right: 6,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 999,
+                backgroundColor: "rgba(0,0,0,0.72)",
+              }}
+            >
+              <Text style={{ color: "#ffd166", fontSize: 11, lineHeight: 15 }}>★</Text>
+              <Text style={{ color: "#ffffff", fontSize: 12, lineHeight: 15, fontWeight: "700" }}>
+                {badge}
+              </Text>
+            </View>
           )}
           {progress !== undefined && progress > 0 && (
             <View

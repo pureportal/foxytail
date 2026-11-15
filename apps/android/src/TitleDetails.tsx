@@ -1,3 +1,9 @@
+import {
+  combinedRating,
+  ratingGroupLabels,
+  ratingSourceLabel,
+  ratingText,
+} from "@foxytail/features";
 import { useState, type ReactNode } from "react";
 import { FlatList, Linking, Platform, Pressable, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
@@ -22,12 +28,6 @@ import { textStyles } from "./typography";
 type Browse = (filter: RelatedTitleFilter) => void;
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
-const ratingSources: Record<string, string> = {
-  tmdb: "TMDB",
-  imdb: "IMDb",
-  rotten_tomatoes: "Rotten Tomatoes",
-  metacritic: "Metacritic",
-};
 
 function LinkChip({ label, action }: { label: string; action: () => void }) {
   const palette = usePalette();
@@ -141,10 +141,31 @@ export function TitleFacts({
       key: fact,
       node: <Text style={[textStyles.label, { color: palette.text }]}>{fact}</Text>,
     })),
+    ...(details && details.ratings.length > 1
+      ? (["median", "critics"] as const).flatMap((group) => {
+          const score = combinedRating(details.ratings, group);
+          return score === null
+            ? []
+            : [
+                {
+                  key: group,
+                  node: (
+                    <Text
+                      accessibilityLabel={`${ratingGroupLabels[group]}: ${score.toFixed(1)} out of 10`}
+                      style={[textStyles.small, { color: palette.muted }]}
+                    >
+                      {ratingGroupLabels[group]}{" "}
+                      <Text style={[textStyles.label, { color: palette.text }]}>
+                        {score.toFixed(1)}
+                      </Text>
+                    </Text>
+                  ),
+                },
+              ];
+        })
+      : []),
     ...(details?.ratings ?? []).map((rating) => {
-      const source = ratingSources[rating.source] ?? rating.source;
-      const value = rating.scale === 10 ? rating.value.toFixed(1) : String(rating.value);
-      const scale = rating.source === "rotten_tomatoes" ? "%" : `/${rating.scale}`;
+      const source = ratingSourceLabel(rating.source);
       return {
         key: rating.source,
         node: (
@@ -153,10 +174,7 @@ export function TitleFacts({
             style={[textStyles.small, { color: palette.muted }]}
           >
             {source}{" "}
-            <Text style={[textStyles.label, { color: palette.text }]}>
-              {value}
-              {scale}
-            </Text>
+            <Text style={[textStyles.label, { color: palette.text }]}>{ratingText(rating)}</Text>
           </Text>
         ),
       };

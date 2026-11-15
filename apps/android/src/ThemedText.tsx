@@ -1,20 +1,14 @@
-import { Text as NativeText, type TextProps, type TextStyle } from "react-native";
-import type { Theme } from "@foxytail/design";
+import { StyleSheet, Text as NativeText, type TextProps } from "react-native";
 import { useTheme } from "./ThemeProvider";
-import { fontFamily, textStyles } from "./typography";
-
-const bases = new WeakMap<Theme, TextStyle>();
-
-function base(theme: Theme) {
-  let style = bases.get(theme);
-  if (!style) {
-    style = { color: theme.colors.text, fontFamily, ...textStyles.body };
-    bases.set(theme, style);
-  }
-  return style;
-}
+import { fontFamily, textStyles, themeText } from "./typography";
 
 export function Text({ style, ...props }: TextProps) {
   const { theme } = useTheme();
-  return <NativeText {...props} style={style ? [base(theme), style] : base(theme)} />;
+  const base = { color: theme.colors.text, fontFamily, ...textStyles.body };
+  const own = StyleSheet.flatten(style);
+  const sizes = {
+    fontSize: own?.fontSize ?? base.fontSize,
+    lineHeight: own?.lineHeight ?? base.lineHeight,
+  };
+  return <NativeText {...props} style={[base, style, themeText(theme, sizes)]} />;
 }

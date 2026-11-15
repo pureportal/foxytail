@@ -281,6 +281,7 @@ export function Movies({
           <MediaPoster
             api={api}
             artwork={row.movie.artwork}
+            ratings={row.movie.ratings}
             title={row.movie.title}
             meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
             columns={columns}

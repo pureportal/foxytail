@@ -6,8 +6,8 @@ import {
   ReleaseCatalog,
   AcquisitionSchedule,
   ReleaseSubmission,
-  releasePolicy,
   releaseReasons,
+  releaseSearchInput,
 } from "@foxytail/features";
 import {
   integrations_list,
@@ -48,7 +48,7 @@ export function ReleaseReview({
   const releases = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
   const schedule = useMemo(() => new AcquisitionSchedule(api, request.id), [api, request.id]);
   const scheduleState = useSyncExternalStore(schedule.subscribe, schedule.getSnapshot);
-  const policy = scheduleState.draft.policy;
+  const filters = scheduleState.draft.search;
   const indexer = scheduleState.draft.indexer;
   const searching = useSyncExternalStore(search.subscribe, search.getSnapshot);
   const submitting = useSyncExternalStore(submission.subscribe, submission.getSnapshot);
@@ -187,8 +187,8 @@ export function ReleaseReview({
               />
               <ReleaseFilters
                 kind={request.kind}
-                value={policy}
-                change={(policy) => schedule.edit({ policy })}
+                value={filters}
+                change={(search) => schedule.edit({ search })}
                 disabled={busy}
               />
               <Button
@@ -197,10 +197,7 @@ export function ReleaseReview({
                 action={() =>
                   void run(async () => {
                     await acceptSearch(
-                      await search.search({
-                        indexer_id: selectedIndexer,
-                        policy: releasePolicy(policy),
-                      }),
+                      await search.search(releaseSearchInput(selectedIndexer, filters)),
                     );
                   })
                 }

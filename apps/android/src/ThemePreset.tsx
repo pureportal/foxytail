@@ -20,7 +20,14 @@ export function ThemePreset({ preset }: { preset: Theme }) {
         accessibilityLabel={preset.name}
         accessibilityState={{ selected, disabled: pending && !Platform.isTV, busy: pending }}
         disabled={pending && !Platform.isTV}
-        onPress={() => void update((current) => ({ ...preset, layout: current.layout }))}
+        onPress={() =>
+          void update((current) => ({
+            ...current,
+            name: preset.name,
+            mode: preset.mode,
+            colors: preset.colors,
+          }))
+        }
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({

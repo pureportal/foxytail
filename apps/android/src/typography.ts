@@ -1,4 +1,5 @@
 import { Platform, type TextStyle } from "react-native";
+import type { Theme } from "@foxytail/design";
 
 export const fontFamily = "Inter";
 
@@ -27,3 +28,12 @@ export const textStyles = {
     letterSpacing: tv ? -1.6 : -1.2,
   },
 } as const satisfies Record<string, TextStyle>;
+
+export function themeText(theme: Theme, style: { fontSize?: number; lineHeight?: number }) {
+  const scale = theme.typography.scale / 100;
+  return {
+    ...(theme.typography.family === "serif" ? { fontFamily: "serif" } : {}),
+    ...(style.fontSize && scale !== 1 ? { fontSize: style.fontSize * scale } : {}),
+    ...(style.lineHeight && scale !== 1 ? { lineHeight: style.lineHeight * scale } : {}),
+  };
+}

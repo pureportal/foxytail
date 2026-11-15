@@ -407,6 +407,7 @@ export function Television({
         <MediaPoster
           api={api}
           artwork={item.artwork}
+          ratings={item.ratings}
           title={item.title}
           columns={grid.columns}
           meta={`${item.available_count}/${item.episode_count} episodes`}

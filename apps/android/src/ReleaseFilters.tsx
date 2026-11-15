@@ -1,7 +1,21 @@
 import { View } from "react-native";
-import { releaseFormatsFor, type ReleasePolicyDraft } from "@foxytail/features";
+import {
+  isVideoKind,
+  musicFormats,
+  resolutionLabel,
+  versionResolutions,
+  type ReleaseSearchDraft,
+} from "@foxytail/features";
 import { Choice } from "./Choice";
-import { Field, useStyles } from "./controls";
+import { useStyles } from "./controls";
+
+const resolutionOptions = [
+  { id: "", label: "As wanted" },
+  ...versionResolutions.map((resolution) => ({
+    id: String(resolution),
+    label: resolutionLabel(resolution),
+  })),
+];
 
 export function ReleaseFilters({
   value,
@@ -9,48 +23,34 @@ export function ReleaseFilters({
   disabled,
   kind,
 }: {
-  value: ReleasePolicyDraft;
-  change: (value: ReleasePolicyDraft) => void;
+  value: ReleaseSearchDraft;
+  change: (value: ReleaseSearchDraft) => void;
   disabled: boolean;
   kind: string;
 }) {
   const styles = useStyles();
-  const formats = releaseFormatsFor(kind);
+  if (!isVideoKind(kind) && kind !== "music") return null;
   return (
     <View style={styles.form}>
-      {formats.length > 0 && (
+      {isVideoKind(kind) ? (
+        <Choice
+          label="Resolution"
+          value={value.resolution}
+          options={resolutionOptions}
+          disabled={disabled}
+          change={(resolution) => change({ ...value, resolution })}
+        />
+      ) : (
         <Choice
           label="Format"
           value={value.format}
-          options={formats}
+          options={musicFormats}
           disabled={disabled}
           change={(format) =>
-            change({ ...value, format: formats.find((item) => item.id === format)!.id })
+            change({ ...value, format: musicFormats.find((item) => item.id === format)!.id })
           }
         />
       )}
-      <View style={styles.row}>
-        {(
-          [
-            ["minSize", "Minimum size (MiB)"],
-            ["maxSize", "Maximum size (MiB)"],
-            ["language", "Language"],
-            ["required", "Required words"],
-            ["excluded", "Excluded words"],
-            ["groups", "Preferred groups"],
-          ] as const
-        ).map(([key, label]) => (
-          <Field
-            key={key}
-            label={label}
-            value={value[key]}
-            editable={!disabled}
-            maxLength={key === "language" ? 80 : 2000}
-            keyboardType={key === "minSize" || key === "maxSize" ? "decimal-pad" : "default"}
-            onChangeText={(text) => change({ ...value, [key]: text })}
-          />
-        ))}
-      </View>
     </View>
   );
 }
