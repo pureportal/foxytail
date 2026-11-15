@@ -84,6 +84,14 @@ export function nextPart(groups: readonly OrderedGroup[]) {
     });
 }
 
+export type FranchiseMedia = "movies" | "series";
+
+export function franchisesWith(list: readonly FranchiseSummary[], media: FranchiseMedia) {
+  return list.filter((franchise) =>
+    media === "series" ? franchise.series_count > 0 : franchise.movie_count > 0,
+  );
+}
+
 export function franchiseProgress(summary: FranchiseSummary) {
   return summary.part_count ? Math.round((summary.watched_count / summary.part_count) * 100) : 0;
 }

@@ -623,6 +623,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auto-requests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["auto_requests"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auto-requests/{kind}/{list}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["auto_requests_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/books": {
     parameters: {
       query?: never;
@@ -874,54 +906,6 @@ export interface paths {
     put?: never;
     post?: never;
     delete: operations["catalog_dismiss_continue_watching"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/decision-profiles": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["decision_profiles"];
-    put?: never;
-    post: operations["decision_profile_create"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/decision-profiles/test": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["decision_profile_test"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/decision-profiles/{id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["decision_profile_update"];
-    post?: never;
-    delete: operations["decision_profile_delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1513,22 +1497,6 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["catalog_import"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/libraries/{id}/decision-profile": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["library_decision_profile"];
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2412,6 +2380,22 @@ export interface paths {
     delete?: never;
     options?: never;
     head: operations["playback_subtitles_head"];
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/profile/appearance": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["profile_appearance"];
+    put: operations["profile_appearance_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
     patch?: never;
     trace?: never;
   };
@@ -3343,6 +3327,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/wanted": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["wanted"];
+    put: operations["wanted_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/watchlist": {
     parameters: {
       query?: never;
@@ -3732,6 +3732,12 @@ export interface components {
       version: string;
       version_code: number;
     };
+    Appearance: {
+      theme?: Record<string, never> | null;
+    };
+    AppearanceInput: {
+      theme: Record<string, never>;
+    };
     Approval: {
       administration?: boolean;
       deny?: boolean;
@@ -3887,6 +3893,7 @@ export interface components {
     AssistantTask:
       | "import_identity"
       | "release_names"
+      | "release_pick"
       | "book_explain"
       | "book_translate"
       | "book_recap"
@@ -3896,6 +3903,21 @@ export interface components {
       | "request_recovery"
       | "connection_test";
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
+    AutoRequestInput: {
+      enabled: boolean;
+      top: number;
+    };
+    AutoRequestKind: "movie" | "anime_movie";
+    AutoRequestList: "trending" | "popular";
+    AutoRequestRule: {
+      enabled: boolean;
+      kind: components["schemas"]["AutoRequestKind"];
+      last_error?: string | null;
+      last_run_at?: string | null;
+      list: components["schemas"]["AutoRequestList"];
+      requested: number;
+      top: number;
+    };
     AutopilotSetting: {
       enabled: boolean;
     };
@@ -4228,47 +4250,6 @@ export interface components {
       video_codec: string;
       video_track?: number | null;
     };
-    DecisionProfile: {
-      active_requests: number;
-      id: string;
-      is_default: boolean;
-      libraries: string[];
-      name: string;
-      policy: components["schemas"]["ReleasePolicy"];
-      revision: number;
-    };
-    DecisionProfileInput: {
-      is_default?: boolean;
-      name: string;
-      policy: components["schemas"]["ReleasePolicy"];
-      revision?: number | null;
-    };
-    DecisionRule: {
-      action: components["schemas"]["RuleAction"];
-      conditions: components["schemas"]["RuleCondition"][];
-      enabled?: boolean;
-      name: string;
-    };
-    DecisionTestInput: {
-      kind: string;
-      policy: components["schemas"]["ReleasePolicy"];
-      releases?: components["schemas"]["DecisionTestRelease"][];
-      request_id?: string | null;
-    };
-    DecisionTestItem: {
-      assessment: components["schemas"]["ReleaseAssessment"];
-      current_eligible?: boolean | null;
-      current_score?: number | null;
-      size: number;
-      title: string;
-    };
-    DecisionTestRelease: {
-      size_gb?: number | null;
-      title: string;
-    };
-    DecisionTestResult: {
-      items: components["schemas"]["DecisionTestItem"][];
-    };
     Device: {
       administration: boolean;
       created_at?: string | null;
@@ -4304,6 +4285,9 @@ export interface components {
         }
       | {
           provider: "omdb";
+        }
+      | {
+          provider: "mdblist";
         }
       | {
           provider: "musicbrainz";
@@ -4354,6 +4338,7 @@ export interface components {
       release_date?: string | null;
       request?: components["schemas"]["DiscoverRequest"] | null;
       title: string;
+      versions?: components["schemas"]["DiscoverVersion"][];
       votes: number;
       year?: number | null;
     };
@@ -4373,6 +4358,11 @@ export interface components {
       episodes: number;
       name: string;
       number: number;
+    };
+    DiscoverVersion: {
+      held: boolean;
+      request?: components["schemas"]["DiscoverRequest"] | null;
+      resolution: number;
     };
     Discovery: {
       api_version: string;
@@ -4495,6 +4485,10 @@ export interface components {
       | "sample"
       | "short"
       | "other";
+    FeatureChoice: {
+      feature: components["schemas"]["ReleaseFeature"];
+      wanted: boolean;
+    };
     FileClaims: {
       absolute_episodes: number[];
       disc?: string | null;
@@ -4557,10 +4551,12 @@ export interface components {
       backdrop?: string | null;
       id: string;
       kind: components["schemas"]["FranchiseKind"];
+      movie_count: number;
       name: string;
       owned_count: number;
       part_count: number;
       poster?: string | null;
+      series_count: number;
       started: boolean;
       watched_count: number;
     };
@@ -4698,6 +4694,7 @@ export interface components {
     Item: {
       artwork?: components["schemas"]["ArtworkRef"] | null;
       available?: boolean | null;
+      category?: components["schemas"]["TitleCategory"] | null;
       duration?: number | null;
       external_ids?: {
         [key: string]: unknown;
@@ -4734,7 +4731,6 @@ export interface components {
       available: boolean;
       balanced: boolean;
       count: number;
-      decision_profile_id?: string | null;
       folders: components["schemas"]["LibraryFolder"][];
       id: string;
       kinds: string[];
@@ -4743,9 +4739,6 @@ export interface components {
       parent_id?: string | null;
       protected: boolean;
       scanned_at?: string | null;
-    };
-    LibraryDecisionProfile: {
-      decision_profile_id?: string | null;
     };
     LibraryFolder: {
       available: boolean;
@@ -4813,6 +4806,7 @@ export interface components {
       protected: boolean;
       provider?: string | null;
       reason?: string | null;
+      resolution?: number | null;
       retry_at?: string | null;
       scope: components["schemas"]["RequestScope"];
       status: string;
@@ -4820,6 +4814,7 @@ export interface components {
       submission_pending: boolean;
       title: string;
       updated_at: string;
+      upgrade_of?: string | null;
       year?: number | null;
     };
     MetadataEdit: {
@@ -4861,6 +4856,7 @@ export interface components {
       id: string;
       library_id: string;
       protected: boolean;
+      ratings?: components["schemas"]["TitleRating"][];
       title: string;
       version_count: number;
       watched: boolean;
@@ -4951,7 +4947,10 @@ export interface components {
       | "rating_tmdb"
       | "rating_imdb"
       | "rating_rotten_tomatoes"
-      | "rating_metacritic";
+      | "rating_metacritic"
+      | "rating_median"
+      | "rating_critics"
+      | "rating_audience";
     MovieVersion: {
       available: boolean;
       bitrate: number;
@@ -5303,7 +5302,6 @@ export interface components {
       video_bitrate: number;
       width: number;
     };
-    PackPreference: "automatic" | "prefer" | "episodes_only" | "packs_only";
     PairingApproval: {
       approved: boolean;
     };
@@ -5491,7 +5489,6 @@ export interface components {
     Poll: {
       device_code: string;
     };
-    Preference: "block" | "avoid" | "neutral" | "prefer" | "require";
     Preferences: {
       name?: string | null;
       unlock_minutes?: number | null;
@@ -5526,6 +5523,7 @@ export interface components {
       languages?: string[];
       protected?: boolean;
       reference: components["schemas"]["Reference"];
+      resolution?: number | null;
       scope?: components["schemas"]["RequestScope"];
     };
     ProviderSearchInput: {
@@ -5536,7 +5534,6 @@ export interface components {
       page?: number;
       query: string;
     };
-    QualityTier: "balanced" | "best" | "compact";
     QueueInput: {
       items: string[];
       position: number;
@@ -5647,7 +5644,23 @@ export interface components {
       episodes: number;
       missing: number;
     };
-    ReleaseFormat: "any" | "flac" | "mp3" | "video720p" | "video1080p" | "video2160p";
+    ReleaseFeature:
+      | "original_audio"
+      | "hdr"
+      | "surround_sound"
+      | "bluray"
+      | "hevc"
+      | "trusted_groups"
+      | "uncensored"
+      | "dual_audio"
+      | "dolby_vision"
+      | "immersive_audio"
+      | "lossless_audio"
+      | "season_packs"
+      | "smaller_files"
+      | "remux"
+      | "av1";
+    ReleaseFormat: "any" | "flac" | "mp3";
     ReleaseHdr:
       | "sdr"
       | "hlg"
@@ -5663,32 +5676,25 @@ export interface components {
       search?: components["schemas"]["ReleaseSearchSummary"] | null;
     };
     ReleasePolicy: {
-      accepted_resolutions: number[];
-      blocked_groups: string[];
-      confirm_downloads: boolean;
-      excluded_words: string[];
+      fallback_after_hours: number;
+      fallback_resolution: number | null;
       format: components["schemas"]["ReleaseFormat"];
       language: string | null;
-      match_library_resolution: boolean;
-      max_gb_per_hour: number | null;
-      max_size: number | null;
-      min_gb_per_hour: number | null;
-      min_size: number | null;
-      minimum_score: number | null;
-      packs: components["schemas"]["PackPreference"];
-      preferences: components["schemas"]["TraitPreferences"];
-      preferred_groups: string[];
-      preferred_languages: string[];
-      required_words: string[];
-      rules: components["schemas"]["DecisionRule"][];
-      target_resolution: number | null;
-      tier: components["schemas"]["QualityTier"];
-      wait_bypass_score: number | null;
-      wait_hours: number;
+      preferences: components["schemas"]["ReleasePreferences"];
+      resolution: number | null;
+      upgrade: components["schemas"]["UpgradeBaseline"] | null;
+    };
+    ReleasePreferences: {
+      blocked_groups?: string[];
+      excluded_words?: string[];
+      features: components["schemas"]["FeatureChoice"][];
+      preferred_groups?: string[];
+      preferred_languages?: string[];
     };
     ReleaseSearchInput: {
+      format?: components["schemas"]["ReleaseFormat"];
       indexer_id: string;
-      policy?: components["schemas"]["ReleasePolicy"];
+      resolution?: number | null;
     };
     ReleaseSearchResult: {
       candidates: components["schemas"]["ReleaseCandidate"][];
@@ -5736,6 +5742,7 @@ export interface components {
       subtitled: boolean;
       three_d: boolean;
       title: string;
+      uncensored: boolean;
       upscaled: boolean;
       year: number | null;
     };
@@ -5878,44 +5885,6 @@ export interface components {
     RevisionCheck: {
       revision: number;
     };
-    RuleAction:
-      | {
-          points: number;
-          type: "score";
-        }
-      | {
-          type: "reject";
-        }
-      | {
-          type: "review";
-        };
-    RuleCondition: {
-      field: components["schemas"]["RuleField"];
-      operator: components["schemas"]["RuleOperator"];
-      value: string;
-    };
-    RuleField:
-      | "title"
-      | "group"
-      | "service"
-      | "source"
-      | "codec"
-      | "hdr"
-      | "audio"
-      | "channels"
-      | "resolution"
-      | "language"
-      | "edition"
-      | "size_gb"
-      | "age_hours";
-    RuleOperator:
-      | "contains"
-      | "not_contains"
-      | "is"
-      | "is_not"
-      | "at_least"
-      | "at_most"
-      | "matches";
     RunAttempt: {
       duration_ms: number;
       model?: string | null;
@@ -5931,6 +5900,7 @@ export interface components {
       | "nothing_found"
       | "answered"
       | "passed"
+      | "switched"
       | "retried"
       | "waiting";
     RunState: "running" | "answered" | "failed" | "waiting";
@@ -5966,10 +5936,10 @@ export interface components {
     };
     SearchMonitor: {
       automatic?: boolean;
-      decision_profile_id?: string | null;
       enabled: boolean;
       generation: string;
       interval_seconds: number;
+      language?: string | null;
       last_error?: string | null;
       last_search_at?: string | null;
       next_search_at: string;
@@ -5978,12 +5948,12 @@ export interface components {
     };
     SearchMonitorInput: {
       automatic?: boolean;
-      decision_profile_id?: string | null;
       enabled: boolean;
+      format?: components["schemas"]["ReleaseFormat"];
       generation?: string | null;
       interval_seconds: number;
+      language?: string | null;
       next_search_at?: string | null;
-      policy: components["schemas"]["ReleasePolicy"];
     };
     SearchPage: {
       items: components["schemas"]["SearchHit"][];
@@ -6023,7 +5993,10 @@ export interface components {
       | "rating_tmdb"
       | "rating_imdb"
       | "rating_rotten_tomatoes"
-      | "rating_metacritic";
+      | "rating_metacritic"
+      | "rating_median"
+      | "rating_critics"
+      | "rating_audience";
     ServerCapabilities: {
       api_version: string;
       assistant: boolean;
@@ -6188,6 +6161,7 @@ export interface components {
       kind: string;
       library_id: string;
       protected: boolean;
+      ratings?: components["schemas"]["TitleRating"][];
       title: string;
       watched_count: number;
     };
@@ -6264,26 +6238,13 @@ export interface components {
       visual_impaired: boolean;
       width?: number | null;
     };
-    TraitPreferences: {
-      audio: {
-        [key: string]: components["schemas"]["Preference"];
-      };
-      codec: {
-        [key: string]: components["schemas"]["Preference"];
-      };
-      extras: {
-        [key: string]: components["schemas"]["Preference"];
-      };
-      hdr: {
-        [key: string]: components["schemas"]["Preference"];
-      };
-      source: {
-        [key: string]: components["schemas"]["Preference"];
-      };
-    };
     Transition: {
       reason?: string | null;
       status: string;
+    };
+    UpgradeBaseline: {
+      resolution: number;
+      score: number;
     };
     Upload: {
       chunk_bytes: number;
@@ -6323,6 +6284,11 @@ export interface components {
           category: components["schemas"]["BookCategory"];
           type: "book";
         };
+    VersionChoice: {
+      fallback: number;
+      fallback_after_hours: number;
+      wanted: number;
+    };
     VideoQueue: {
       current?: components["schemas"]["VideoQueueEntry"] | null;
       id?: string | null;
@@ -6384,6 +6350,27 @@ export interface components {
       accounts: string[];
     };
     Vpn: "none" | "nordvpn" | "wireguard";
+    Wanted: {
+      revision: number;
+      settings: components["schemas"]["WantedSettings"];
+    };
+    WantedInput: {
+      revision: number;
+      settings: components["schemas"]["WantedSettings"];
+    };
+    WantedSettings: {
+      preferences: components["schemas"]["ReleasePreferences"];
+      upgrades?: boolean;
+      versions: components["schemas"]["WantedVersions"];
+    };
+    WantedVersions: {
+      adult?: components["schemas"]["VersionChoice"] | null;
+      anime?: components["schemas"]["VersionChoice"] | null;
+      default: components["schemas"]["VersionChoice"];
+      hentai?: components["schemas"]["VersionChoice"] | null;
+      movies?: components["schemas"]["VersionChoice"] | null;
+      series?: components["schemas"]["VersionChoice"] | null;
+    };
     WatchOrder: {
       groups: components["schemas"]["WatchOrderGroup"][];
       key: string;
@@ -7953,6 +7940,67 @@ export interface operations {
       };
     };
   };
+  auto_requests: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AutoRequestRule"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auto_requests_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: components["schemas"]["AutoRequestKind"];
+        list: components["schemas"]["AutoRequestList"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AutoRequestInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AutoRequestRule"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   books_list: {
     parameters: {
       query?: {
@@ -8643,155 +8691,6 @@ export interface operations {
     };
   };
   catalog_dismiss_continue_watching: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  decision_profiles: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DecisionProfile"][];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  decision_profile_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["DecisionProfileInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DecisionProfile"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  decision_profile_test: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["DecisionTestInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DecisionTestResult"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  decision_profile_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["DecisionProfileInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DecisionProfile"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  decision_profile_delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -10172,37 +10071,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["CatalogImportResult"];
         };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  library_decision_profile: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["LibraryDecisionProfile"];
-      };
-    };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
       };
       default: {
         headers: {
@@ -12596,6 +12464,62 @@ export interface operations {
       };
     };
   };
+  profile_appearance: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Appearance"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  profile_appearance_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppearanceInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   requests_policy: {
     parameters: {
       query?: {
@@ -14957,6 +14881,64 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Upload"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  wanted: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Wanted"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  wanted_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WantedInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Wanted"];
         };
       };
       default: {

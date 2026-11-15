@@ -37,6 +37,7 @@ const connectionErrors: Record<string, string> = {
 export const assistantTaskLabels: Record<AssistantTask, string> = {
   import_identity: "Checked a download",
   release_names: "Planned the next search",
+  release_pick: "Chose a download",
   book_explain: "Explained text",
   book_translate: "Translated text",
   book_recap: "Story so far",
@@ -55,6 +56,7 @@ const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
   nothing_found: "No other names found",
   answered: "Answered",
   passed: "Working",
+  switched: "Picked a better download",
   retried: "Trying again",
   waiting: "Waiting before the next try",
 };

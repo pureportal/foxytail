@@ -222,6 +222,9 @@ importers:
       '@foxytail/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@foxytail/design':
+        specifier: workspace:*
+        version: link:../design
       '@foxytail/sdk':
         specifier: workspace:*
         version: link:../sdk

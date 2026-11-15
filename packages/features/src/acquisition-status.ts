@@ -48,6 +48,46 @@ export function downloadStatus(download: Download) {
   );
 }
 
+export type DownloadTone =
+  | "active"
+  | "processing"
+  | "paused"
+  | "waiting"
+  | "done"
+  | "failed"
+  | "stale";
+
+const importTones: Record<string, DownloadTone> = {
+  validating: "processing",
+  importing: "processing",
+  imported: "done",
+  available: "done",
+  needs_attention: "failed",
+  missing: "failed",
+};
+
+const statusTones: Record<string, DownloadTone> = {
+  Downloading: "active",
+  Paused: "paused",
+  Queued: "waiting",
+  Completed: "done",
+  Failed: "failed",
+  Deleted: "waiting",
+  Missing: "failed",
+};
+
+export function downloadTone(download: Download): DownloadTone {
+  if (download.stale) return "stale";
+  return importTones[download.import_state ?? ""] ?? statusTones[download.status] ?? "processing";
+}
+
+export function requestScopeLabel(scope: MediaRequest["scope"]) {
+  if (scope.type === "title") return null;
+  if (scope.type === "absolute_episode") return `Episode ${scope.episode}`;
+  const season = scope.season === 0 ? "Specials" : `Season ${scope.season}`;
+  return scope.type === "season" ? season : `${season} · Episode ${scope.episode}`;
+}
+
 export function formatSpeed(bytesPerSecond: number | null | undefined) {
   if (!bytesPerSecond || bytesPerSecond < 1_000) return null;
   const megabytes = bytesPerSecond / 1_000_000;
@@ -85,6 +125,16 @@ export function downloadDetails(download: Download) {
 
 export function downloadSpeed(downloads: Download[]) {
   return formatSpeed(downloads.reduce((total, download) => total + (download.speed ?? 0), 0));
+}
+
+export function downloadsRemaining(downloads: Download[]) {
+  const active = downloads.filter((download) => !download.stale && (download.speed ?? 0) > 0);
+  const speed = active.reduce((total, download) => total + (download.speed ?? 0), 0);
+  const bytes = active.reduce(
+    (total, download) => total + Math.max(0, (download.size ?? 0) - (download.downloaded ?? 0)),
+    0,
+  );
+  return speed > 0 ? formatRemaining(bytes / speed) : null;
 }
 
 export function submissionStatus(submission: components["schemas"]["SubmissionStatus"]) {

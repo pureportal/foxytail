@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@foxytail/contracts": "workspace:*",
+    "@foxytail/design": "workspace:*",
     "@foxytail/sdk": "workspace:*"
   }
 }

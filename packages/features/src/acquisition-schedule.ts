@@ -5,12 +5,11 @@ import {
   request_search_monitor_update,
   type Api,
 } from "@foxytail/sdk";
-import { releasePolicy, releasePolicyDraft, type ReleasePolicyDraft } from "./release-policy.ts";
+import { blankReleaseSearch, type ReleaseSearchDraft } from "./release-policy.ts";
 
 export type AcquisitionScheduleDraft = {
-  profile: string;
   indexer: string;
-  policy: ReleasePolicyDraft;
+  search: ReleaseSearchDraft;
   repeat: boolean;
   interval: string;
   start: string;
@@ -19,9 +18,8 @@ export type AcquisitionScheduleDraft = {
 
 function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionScheduleDraft {
   return {
-    profile: monitor?.decision_profile_id ?? "",
     indexer,
-    policy: releasePolicyDraft(monitor?.policy),
+    search: { ...blankReleaseSearch, format: monitor?.policy.format ?? "any" },
     repeat: monitor?.enabled ?? false,
     interval: String((monitor?.interval_seconds ?? 3600) / 60),
     start: monitor && Date.parse(monitor.next_search_at) > Date.now() ? monitor.next_search_at : "",
@@ -157,8 +155,8 @@ export class AcquisitionSchedule {
       throw new Error("Enter a valid start time.");
     const input = {
       generation: monitor?.generation ?? null,
-      policy: releasePolicy(draft.policy),
-      decision_profile_id: draft.profile || null,
+      language: monitor?.language ?? null,
+      format: draft.search.format,
       enabled: draft.repeat,
       interval_seconds: Number(draft.interval) * 60,
       next_search_at: draft.repeat && draft.start ? new Date(draft.start).toISOString() : null,

@@ -41,7 +41,6 @@ export { expectedEpisode, orderEntry, episodeChoiceLabel } from "./television-in
 export { ProviderRequests } from "./provider-requests.ts";
 export {
   formatBytes,
-  qualityTierLabels,
   releaseFacts,
   requestAssistantNote,
   requestProgress,
@@ -49,7 +48,6 @@ export {
   scoreLabel,
   packLabel,
   skippedFileText,
-  type QualityTierChoice,
   type RequestProgress,
 } from "./request-progress.ts";
 export { MetadataRefresh } from "./metadata-refresh.ts";
@@ -66,42 +64,43 @@ export {
   downloadStatus,
   downloadDetails,
   downloadSpeed,
+  downloadsRemaining,
+  downloadTone,
   formatRemaining,
   formatSpeed,
+  requestScopeLabel,
   submissionStatus,
+  type DownloadTone,
   type RequestGroup,
 } from "./acquisition-status.ts";
 export {
+  blankReleaseSearch,
   isVideoKind,
-  releaseFormatsFor,
+  musicFormats,
   releaseReasons,
-  releasePolicy,
-  releasePolicyDraft,
-  type ReleasePolicyDraft,
+  releaseSearchInput,
+  type ReleaseSearchDraft,
 } from "./release-policy.ts";
 export { message } from "./api-errors.ts";
 export {
-  acceptedResolutions,
+  extraResolutions,
+  fallbackWaits,
+  featureDetails,
+  heldVersions,
   mediaLanguages,
-  blankCondition,
-  blankRule,
-  namingProblemText,
-  packPreferences,
-  parseReleaseLines,
+  movedFeature,
   parseWordList,
-  preferenceCategories,
-  preferenceLevels,
-  preferenceOf,
-  profileSummary,
-  ruleFields,
-  ruleOperatorLabels,
-  ruleOperators,
-  ruleReason,
-  withConditionField,
-  withPreference,
+  toggledFeature,
+  versionCategories,
+  versionCategoryOf,
+  versionResolutions,
+  wantedResolution,
+  withVersion,
+  withWanted,
   wordList,
-  type PreferenceCategory,
-} from "./decision-profiles.ts";
+  type VersionCategory,
+} from "./wanted.ts";
+export { namingProblemText } from "./naming.ts";
 export {
   PairingAdministration,
   pairingPolicyConsequence,
@@ -169,6 +168,26 @@ export {
   type RequestSummary,
 } from "./home.ts";
 export * from "./franchises.ts";
+export { appearanceSaver, loadAppearance } from "./appearance.ts";
+export {
+  autoRequestTarget,
+  autoRequestTops,
+  findAutoRequest,
+  loadAutoRequests,
+  saveAutoRequest,
+  type AutoRequestRule,
+  type AutoRequestTarget,
+} from "./auto-requests.ts";
+export {
+  combinedRating,
+  ratingBadge,
+  ratingGroupLabels,
+  ratingSourceLabel,
+  ratingSourceLabels,
+  ratingText,
+  type RatingGroup,
+  type TitleRating,
+} from "./ratings.ts";
 export * from "./artwork-images.ts";
 export * from "./metadata-fields.ts";
 export * from "./youtube.ts";

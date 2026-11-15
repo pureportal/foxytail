@@ -471,6 +471,35 @@ export function auth_update_me(
   );
 }
 
+export function auto_requests(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["auto_requests"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auto-requests";
+  return api.request<operations["auto_requests"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function auto_requests_update(
+  api: Api,
+  parameters: operations["auto_requests_update"]["parameters"]["path"],
+  body: NonNullable<
+    operations["auto_requests_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["auto_requests_update"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auto-requests/{kind}/{list}"
+    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
+    .replace("{list}", encodeURIComponent(String(parameters["list"])));
+  return api.request<
+    operations["auto_requests_update"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function books_assistant_answer(
   api: Api,
   parameters: operations["books_assistant_answer"]["parameters"]["path"],
@@ -975,71 +1004,6 @@ export function connectionOptions(
   >(route, "GET", undefined, options);
 }
 
-export function decision_profile_create(
-  api: Api,
-  body: NonNullable<
-    operations["decision_profile_create"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["decision_profile_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/decision-profiles";
-  return api.request<
-    operations["decision_profile_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function decision_profile_delete(
-  api: Api,
-  parameters: operations["decision_profile_delete"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/decision-profiles/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function decision_profile_test(
-  api: Api,
-  body: NonNullable<
-    operations["decision_profile_test"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["decision_profile_test"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/decision-profiles/test";
-  return api.request<
-    operations["decision_profile_test"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function decision_profile_update(
-  api: Api,
-  parameters: operations["decision_profile_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["decision_profile_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["decision_profile_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/decision-profiles/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["decision_profile_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function decision_profiles(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["decision_profiles"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/decision-profiles";
-  return api.request<
-    operations["decision_profiles"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
 export function discover_browse(
   api: Api,
   query: operations["discover_browse"]["parameters"]["query"],
@@ -1363,21 +1327,6 @@ export function jobs_list(
     undefined,
     options,
   );
-}
-
-export function library_decision_profile(
-  api: Api,
-  parameters: operations["library_decision_profile"]["parameters"]["path"],
-  body: NonNullable<
-    operations["library_decision_profile"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}/decision-profile".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
 }
 
 export function library_scan_schedule(
@@ -2493,6 +2442,27 @@ export function playback_renew(
   );
 }
 
+export function profile_appearance(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["profile_appearance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/profile/appearance";
+  return api.request<
+    operations["profile_appearance"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function profile_appearance_update(
+  api: Api,
+  body: NonNullable<
+    operations["profile_appearance_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/profile/appearance";
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function provider_operation(
   api: Api,
   parameters: operations["provider_operation"]["parameters"]["path"],
@@ -3375,6 +3345,33 @@ export function video_set_queue(
   return api.request<
     operations["video_set_queue"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
+}
+
+export function wanted(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["wanted"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/wanted";
+  return api.request<operations["wanted"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function wanted_update(
+  api: Api,
+  body: NonNullable<operations["wanted_update"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["wanted_update"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/wanted";
+  return api.request<operations["wanted_update"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PUT",
+    body,
+    options,
+  );
 }
 
 export function watchlist_list(

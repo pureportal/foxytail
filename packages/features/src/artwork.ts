@@ -2,6 +2,12 @@ import type { Artwork as ArtworkAsset, ArtworkRef } from "@foxytail/contracts";
 import { artwork_get, type Api } from "@foxytail/sdk";
 import { cachedImage, imageCacheKey } from "./image-cache.ts";
 
+const artworkBounds = {
+  poster: { width: 512, height: 768 },
+  backdrop: { width: 1920, height: 1080 },
+} as const;
+const dataUrlLimit = "data:image/jpeg;base64,".length + Math.ceil((2 * 1024 * 1024) / 3) * 4;
+
 type State = {
   image: ArtworkAsset | null;
   status: "idle" | "loading" | "ready" | "unavailable";
@@ -77,6 +83,7 @@ export class Artwork {
         () => artwork_get(this.api, { kind, id }, variant === "backdrop" ? { variant } : undefined),
       );
       if (generation !== this.generation) return;
+      const bounds = artworkBounds[variant];
       if (
         !image ||
         image.fingerprint !== fingerprint ||
@@ -84,10 +91,10 @@ export class Artwork {
         !Number.isInteger(image.width) ||
         !Number.isInteger(image.height) ||
         image.width < 1 ||
-        image.width > (variant === "backdrop" ? 780 : 512) ||
+        image.width > bounds.width ||
         image.height < 1 ||
-        image.height > 768 ||
-        image.data_url.length > 699075 ||
+        image.height > bounds.height ||
+        image.data_url.length > dataUrlLimit ||
         !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image.data_url)
       ) {
         this.publish({ image: null, status: "unavailable" });

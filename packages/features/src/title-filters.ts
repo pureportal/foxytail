@@ -2,11 +2,21 @@ import type { MovieSort, SeriesSort, TitleCategory, WatchStatus } from "@foxytai
 import type { RelatedTitleFilter } from "./related-titles.ts";
 
 export type RuntimeRange = "short" | "medium" | "long";
+export type RatingSource = "median" | "critics" | "audience" | "tmdb" | "imdb";
+
+export const ratingSourceChoices: readonly (readonly [RatingSource, string])[] = [
+  ["median", "Median"],
+  ["critics", "Critics"],
+  ["audience", "Audience"],
+  ["tmdb", "TMDB"],
+  ["imdb", "IMDb"],
+];
 
 export type TitleRefinement = {
   anyGenre: boolean;
   excludedGenres: readonly string[];
   ratingMin: number | null;
+  ratingSource: RatingSource;
   runtime: RuntimeRange | "";
   favorites: boolean;
   addedDays: number | null;
@@ -41,6 +51,7 @@ export const defaultRefinement: TitleRefinement = {
   anyGenre: false,
   excludedGenres: [],
   ratingMin: null,
+  ratingSource: "median",
   runtime: "",
   favorites: false,
   addedDays: null,
@@ -92,6 +103,9 @@ export const movieSortLabels: Record<MovieSort, string> = {
   rating_imdb: "IMDb rating",
   rating_rotten_tomatoes: "Rotten Tomatoes",
   rating_metacritic: "Metacritic",
+  rating_median: "Median rating",
+  rating_critics: "Critics rating",
+  rating_audience: "Audience rating",
 };
 
 export const seriesSortLabels: Record<SeriesSort, string> = { ...movieSortLabels };
@@ -161,6 +175,10 @@ function refinementQuery(filters: TitleRefinement, unit: "movie" | "episode") {
       any_genre: filters.anyGenre || null,
       exclude_genres: filters.excludedGenres.length ? filters.excludedGenres : null,
       rating_min: filters.ratingMin,
+      rating_source:
+        filters.ratingMin !== null && filters.ratingSource !== "median"
+          ? filters.ratingSource
+          : null,
       runtime_min: runtimeMin,
       runtime_max: runtimeMax,
       favorites: filters.favorites || null,

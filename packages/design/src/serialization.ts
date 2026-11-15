@@ -1,7 +1,33 @@
-import { contrastRatio, defaultTheme, type Theme } from "./theme.ts";
+import {
+  contrastIssues,
+  posterRatings,
+  defaultTheme,
+  themeRanges,
+  type FontFamily,
+  type Range,
+  type Theme,
+} from "./theme.ts";
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function choice<T extends string>(value: unknown, allowed: readonly T[], label: string): T {
+  if (typeof value !== "string" || !allowed.includes(value as T))
+    throw new Error(`Invalid ${label} option. Choose a supported value.`);
+  return value as T;
+}
+
+function amount(value: unknown, { min, max, step }: Range, label: string) {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max ||
+    (value - min) % step !== 0
+  )
+    throw new Error(`Invalid ${label}. Use a value from ${min} to ${max}.`);
+  return value;
 }
 
 export function parseTheme(source: string): Theme {
@@ -14,7 +40,7 @@ export function parseTheme(source: string): Theme {
   }
   if (
     !record(value) ||
-    value.version !== 1 ||
+    value.version !== 2 ||
     typeof value.name !== "string" ||
     !value.name.trim() ||
     value.name.length > 60 ||
@@ -22,6 +48,7 @@ export function parseTheme(source: string): Theme {
     typeof value.mode !== "string" ||
     !["dark", "light"].includes(value.mode) ||
     !record(value.colors) ||
+    !record(value.typography) ||
     !record(value.layout)
   )
     throw new Error("Invalid theme. Import a Foxytail theme file.");
@@ -32,39 +59,31 @@ export function parseTheme(source: string): Theme {
       throw new Error(`Invalid ${key} color. Use a six-digit hex color.`);
     colors[key] = color.toLowerCase();
   }
-  const choices = {
-    navigation: ["sidebar", "top"],
-    density: ["comfortable", "compact"],
-    posters: ["small", "medium", "large"],
-    corners: ["soft", "square"],
-    motion: ["system", "reduced"],
-  };
-  for (const [key, allowed] of Object.entries(choices)) {
-    if (typeof value.layout[key] !== "string" || !allowed.includes(value.layout[key]))
-      throw new Error(`Invalid ${key} option. Choose a supported value.`);
-  }
-  if (typeof value.layout.backdrops !== "boolean")
+  const issue = contrastIssues(colors)[0];
+  if (issue)
+    throw new Error(
+      `${issue.foreground} needs more contrast against ${issue.background}. Adjust the colors and try again.`,
+    );
+  const { typography, layout } = value;
+  if (typeof layout.backdrops !== "boolean")
     throw new Error("Invalid backdrops option. Use true or false.");
-  for (const background of ["background", "surface", "raised"] as const) {
-    for (const foreground of ["text", "muted", "accent", "danger", "success", "warning"] as const) {
-      if (contrastRatio(colors[foreground], colors[background]) < 4.5)
-        throw new Error(
-          `${foreground} needs more contrast against ${background}. Adjust the colors and try again.`,
-        );
-    }
-  }
   return {
-    version: 1,
+    version: 2,
     name: value.name.trim(),
     mode: value.mode as Theme["mode"],
     colors,
+    typography: {
+      scale: amount(typography.scale, themeRanges.scale, "text size"),
+      family: choice<FontFamily>(typography.family, ["sans", "serif"], "font"),
+    },
     layout: {
-      navigation: value.layout.navigation as Theme["layout"]["navigation"],
-      density: value.layout.density as Theme["layout"]["density"],
-      posters: value.layout.posters as Theme["layout"]["posters"],
-      corners: value.layout.corners as Theme["layout"]["corners"],
-      motion: value.layout.motion as Theme["layout"]["motion"],
-      backdrops: value.layout.backdrops,
+      navigation: choice(layout.navigation, ["sidebar", "top"] as const, "navigation"),
+      spacing: amount(layout.spacing, themeRanges.spacing, "spacing"),
+      radius: amount(layout.radius, themeRanges.radius, "corner radius"),
+      posterWidth: amount(layout.posterWidth, themeRanges.posterWidth, "poster width"),
+      backdrops: layout.backdrops,
+      rating: choice(layout.rating, posterRatings, "poster rating"),
+      motion: choice(layout.motion, ["system", "reduced"] as const, "motion"),
     },
   };
 }

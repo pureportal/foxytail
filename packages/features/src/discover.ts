@@ -10,21 +10,50 @@ import type {
 } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { bookCategoryLabels } from "./books.ts";
-import { mediaLanguages } from "./decision-profiles.ts";
+import { mediaLanguages } from "./wanted.ts";
 import { destinationLibraries } from "./library-folders.ts";
 import { waitForProviderOperation } from "./provider-operations.ts";
 import { cachedImage, imageCacheKey } from "./image-cache.ts";
 
 export const discoverKinds = [
+  "movie",
+  "anime_movie",
+  "series",
+  "anime",
+  "books",
+  "music",
+  "adult",
+  "hentai",
+] as const;
+export type DiscoverKind = (typeof discoverKinds)[number];
+export const discoverTabs: readonly (readonly [DiscoverKind, string])[] = [
   ["movie", "Movies"],
   ["series", "Series"],
-  ["anime", "Anime"],
   ["books", "Books"],
   ["music", "Music"],
   ["adult", "Adult"],
   ["hentai", "Hentai"],
-] as const;
-export type DiscoverKind = (typeof discoverKinds)[number][0];
+];
+
+export function discoverTab(kind: DiscoverKind): DiscoverKind {
+  if (kind === "anime_movie") return "movie";
+  return kind === "anime" ? "series" : kind;
+}
+
+export function discoverVariants(kind: DiscoverKind): readonly (readonly [DiscoverKind, string])[] {
+  const tab = discoverTab(kind);
+  if (tab === "movie")
+    return [
+      ["movie", "All"],
+      ["anime_movie", "Anime"],
+    ];
+  if (tab === "series")
+    return [
+      ["series", "All"],
+      ["anime", "Anime"],
+    ];
+  return [];
+}
 export const restrictedDiscoverKinds: readonly DiscoverKind[] = ["adult", "hentai"];
 export const discoverBookCategories: readonly BookCategory[] = [
   "book",
@@ -101,7 +130,10 @@ export function discoverFiltersFor(
 ): DiscoverFilterSupport {
   if (kind === "music") return { genre: false, year: false, language: false, sort: false };
   const japanese =
-    kind === "anime" || kind === "hentai" || (kind === "books" && category === "manga");
+    kind === "anime" ||
+    kind === "anime_movie" ||
+    kind === "hentai" ||
+    (kind === "books" && category === "manga");
   return { genre: true, year: true, language: !japanese, sort: true };
 }
 
@@ -182,7 +214,7 @@ export async function loadDiscoverImage(api: Api, size: DiscoverImageSize, file:
 }
 
 export function discoverRequestKind(kind: DiscoverKind, item: DiscoverItem) {
-  if (kind === "adult") return "movie";
+  if (kind === "adult" || kind === "anime_movie") return "movie";
   if (kind === "hentai") return "anime";
   if (kind === "books") return item.kind;
   return kind;
@@ -262,7 +294,6 @@ export function bookRequestLanguages(
 }
 
 export type DiscoverAutomatic = {
-  decisionProfile: string | null;
   language: string;
 };
 
@@ -273,6 +304,7 @@ export type ProviderRequest = {
   scope: RequestScope;
   protected: boolean;
   languages: readonly string[];
+  resolution?: number | null;
 };
 
 export async function requestFromProvider(
@@ -287,6 +319,7 @@ export async function requestFromProvider(
     scope: request.scope,
     protected: request.protected,
     languages: request.languages,
+    resolution: request.resolution ?? null,
   });
   const finished = await waitForProviderOperation(
     api,
@@ -302,8 +335,7 @@ export async function requestFromProvider(
     );
     await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
       generation: existing?.generation ?? null,
-      decision_profile_id: automatic.decisionProfile,
-      policy: automatic.language ? { language: automatic.language } : {},
+      language: automatic.language || null,
       enabled: true,
       interval_seconds: 3600,
       next_search_at: null,
@@ -322,6 +354,7 @@ export async function requestDiscoverTitle(
     scopes,
     languages,
     automatic,
+    resolution = null,
   }: {
     item: DiscoverItem;
     kind: DiscoverKind;
@@ -329,6 +362,7 @@ export async function requestDiscoverTitle(
     scopes: RequestScope[];
     languages: readonly string[];
     automatic: DiscoverAutomatic | null;
+    resolution?: number | null;
   },
 ) {
   const created: RequestCreated[] = [];
@@ -347,6 +381,7 @@ export async function requestDiscoverTitle(
           scope,
           protected: restrictedDiscoverKinds.includes(kind),
           languages,
+          resolution,
         },
         automatic,
       ),

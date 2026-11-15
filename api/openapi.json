@@ -2235,6 +2235,113 @@
         ]
       }
     },
+    "/api/v1/auto-requests": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "auto_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutoRequestRule"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auto-requests/{kind}/{list}": {
+      "put": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "auto_requests_update",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AutoRequestKind"
+            }
+          },
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AutoRequestList"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutoRequestRule"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/books": {
       "get": {
         "tags": [
@@ -3597,233 +3704,6 @@
           "catalog"
         ],
         "operationId": "catalog_dismiss_continue_watching",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/decision-profiles": {
-      "get": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "decision_profiles",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DecisionProfile"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "decision_profile_create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionProfileInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionProfile"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/decision-profiles/test": {
-      "post": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "decision_profile_test",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionTestInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionTestResult"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/decision-profiles/{id}": {
-      "put": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "decision_profile_update",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionProfileInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionProfile"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "decision_profile_delete",
         "parameters": [
           {
             "name": "id",
@@ -6104,56 +5984,6 @@
               }
             }
           },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/libraries/{id}/decision-profile": {
-      "put": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "library_decision_profile",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LibraryDecisionProfile"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
           "default": {
             "content": {
               "application/json": {
@@ -10354,6 +10184,79 @@
         ]
       }
     },
+    "/api/v1/profile/appearance": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "profile_appearance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appearance"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "profile_appearance_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/profiles/{id}/request-policy": {
       "get": {
         "tags": [
@@ -14246,6 +14149,87 @@
         ]
       }
     },
+    "/api/v1/wanted": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "wanted",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wanted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "wanted_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WantedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wanted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/watchlist": {
       "get": {
         "tags": [
@@ -15602,6 +15586,29 @@
           }
         }
       },
+      "Appearance": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "AppearanceInput": {
+        "type": "object",
+        "required": [
+          "theme"
+        ],
+        "properties": {
+          "theme": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      },
       "Approval": {
         "type": "object",
         "required": [
@@ -16411,6 +16418,7 @@
         "enum": [
           "import_identity",
           "release_names",
+          "release_pick",
           "book_explain",
           "book_translate",
           "book_recap",
@@ -16430,6 +16438,82 @@
           "failed",
           "invalid_answer"
         ]
+      },
+      "AutoRequestInput": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "top"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "top": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "AutoRequestKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "anime_movie"
+        ]
+      },
+      "AutoRequestList": {
+        "type": "string",
+        "enum": [
+          "trending",
+          "popular"
+        ]
+      },
+      "AutoRequestRule": {
+        "type": "object",
+        "required": [
+          "kind",
+          "list",
+          "enabled",
+          "top",
+          "requested"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AutoRequestKind"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_run_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "list": {
+            "$ref": "#/components/schemas/AutoRequestList"
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "top": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
       },
       "AutopilotSetting": {
         "type": "object",
@@ -18045,196 +18129,6 @@
           }
         }
       },
-      "DecisionProfile": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "policy",
-          "is_default",
-          "revision",
-          "libraries",
-          "active_requests"
-        ],
-        "properties": {
-          "active_requests": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "is_default": {
-            "type": "boolean"
-          },
-          "libraries": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "name": {
-            "type": "string"
-          },
-          "policy": {
-            "$ref": "#/components/schemas/ReleasePolicy"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "DecisionProfileInput": {
-        "type": "object",
-        "required": [
-          "name",
-          "policy"
-        ],
-        "properties": {
-          "is_default": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          },
-          "policy": {
-            "$ref": "#/components/schemas/ReleasePolicy"
-          },
-          "revision": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          }
-        },
-        "additionalProperties": false
-      },
-      "DecisionRule": {
-        "type": "object",
-        "required": [
-          "name",
-          "conditions",
-          "action"
-        ],
-        "properties": {
-          "action": {
-            "$ref": "#/components/schemas/RuleAction"
-          },
-          "conditions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RuleCondition"
-            }
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "DecisionTestInput": {
-        "type": "object",
-        "required": [
-          "policy",
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "policy": {
-            "$ref": "#/components/schemas/ReleasePolicy"
-          },
-          "releases": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DecisionTestRelease"
-            }
-          },
-          "request_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          }
-        },
-        "additionalProperties": false
-      },
-      "DecisionTestItem": {
-        "type": "object",
-        "required": [
-          "title",
-          "size",
-          "assessment"
-        ],
-        "properties": {
-          "assessment": {
-            "$ref": "#/components/schemas/ReleaseAssessment"
-          },
-          "current_eligible": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "current_score": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "title": {
-            "type": "string"
-          }
-        }
-      },
-      "DecisionTestRelease": {
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "properties": {
-          "size_gb": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "DecisionTestResult": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DecisionTestItem"
-            }
-          }
-        }
-      },
       "Device": {
         "type": "object",
         "required": [
@@ -18391,6 +18285,20 @@
                 "type": "string",
                 "enum": [
                   "omdb"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "provider"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "mdblist"
                 ]
               }
             }
@@ -18659,6 +18567,12 @@
           "title": {
             "type": "string"
           },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverVersion"
+            }
+          },
           "votes": {
             "type": "integer",
             "format": "int32",
@@ -18750,6 +18664,33 @@
             "type": "string"
           },
           "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "DiscoverVersion": {
+        "type": "object",
+        "required": [
+          "resolution",
+          "held"
+        ],
+        "properties": {
+          "held": {
+            "type": "boolean"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolution": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -19329,6 +19270,22 @@
           "other"
         ]
       },
+      "FeatureChoice": {
+        "type": "object",
+        "required": [
+          "feature",
+          "wanted"
+        ],
+        "properties": {
+          "feature": {
+            "$ref": "#/components/schemas/ReleaseFeature"
+          },
+          "wanted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "FileClaims": {
         "type": "object",
         "required": [
@@ -19645,6 +19602,8 @@
           "kind",
           "name",
           "part_count",
+          "movie_count",
+          "series_count",
           "owned_count",
           "watched_count",
           "started"
@@ -19661,6 +19620,11 @@
           },
           "kind": {
             "$ref": "#/components/schemas/FranchiseKind"
+          },
+          "movie_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           },
           "name": {
             "type": "string"
@@ -19680,6 +19644,11 @@
               "string",
               "null"
             ]
+          },
+          "series_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           },
           "started": {
             "type": "boolean"
@@ -20324,6 +20293,16 @@
               "null"
             ]
           },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "duration": {
             "type": [
               "number",
@@ -20494,13 +20473,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "decision_profile_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "folders": {
             "type": "array",
             "items": {
@@ -20541,19 +20513,6 @@
             "format": "date-time"
           }
         }
-      },
-      "LibraryDecisionProfile": {
-        "type": "object",
-        "properties": {
-          "decision_profile_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          }
-        },
-        "additionalProperties": false
       },
       "LibraryFolder": {
         "type": "object",
@@ -20894,6 +20853,14 @@
               "null"
             ]
           },
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "retry_at": {
             "type": [
               "string",
@@ -20923,6 +20890,13 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "upgrade_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "year": {
             "type": [
@@ -21101,6 +21075,12 @@
           },
           "protected": {
             "type": "boolean"
+          },
+          "ratings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleRating"
+            }
           },
           "title": {
             "type": "string"
@@ -21503,7 +21483,10 @@
           "rating_tmdb",
           "rating_imdb",
           "rating_rotten_tomatoes",
-          "rating_metacritic"
+          "rating_metacritic",
+          "rating_median",
+          "rating_critics",
+          "rating_audience"
         ]
       },
       "MovieVersion": {
@@ -23232,15 +23215,6 @@
           }
         }
       },
-      "PackPreference": {
-        "type": "string",
-        "enum": [
-          "automatic",
-          "prefer",
-          "episodes_only",
-          "packs_only"
-        ]
-      },
       "PairingApproval": {
         "type": "object",
         "required": [
@@ -24126,16 +24100,6 @@
           }
         }
       },
-      "Preference": {
-        "type": "string",
-        "enum": [
-          "block",
-          "avoid",
-          "neutral",
-          "prefer",
-          "require"
-        ]
-      },
       "Preferences": {
         "type": "object",
         "properties": {
@@ -24298,6 +24262,14 @@
           "reference": {
             "$ref": "#/components/schemas/Reference"
           },
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "scope": {
             "$ref": "#/components/schemas/RequestScope"
           }
@@ -24339,14 +24311,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "QualityTier": {
-        "type": "string",
-        "enum": [
-          "balanced",
-          "best",
-          "compact"
-        ]
       },
       "QueueInput": {
         "type": "object",
@@ -24826,15 +24790,32 @@
           }
         }
       },
+      "ReleaseFeature": {
+        "type": "string",
+        "enum": [
+          "original_audio",
+          "hdr",
+          "surround_sound",
+          "bluray",
+          "hevc",
+          "trusted_groups",
+          "uncensored",
+          "dual_audio",
+          "dolby_vision",
+          "immersive_audio",
+          "lossless_audio",
+          "season_packs",
+          "smaller_files",
+          "remux",
+          "av1"
+        ]
+      },
       "ReleaseFormat": {
         "type": "string",
         "enum": [
           "any",
           "flac",
-          "mp3",
-          "video720p",
-          "video1080p",
-          "video2160p"
+          "mp3"
         ]
       },
       "ReleaseHdr": {
@@ -24886,32 +24867,20 @@
       "ReleasePolicy": {
         "type": "object",
         "properties": {
-          "accepted_resolutions": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
-            },
-            "default": []
+          "fallback_after_hours": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0,
+            "minimum": 0
           },
-          "blocked_groups": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "default": []
-          },
-          "confirm_downloads": {
-            "type": "boolean",
-            "default": false
-          },
-          "excluded_words": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "default": []
+          "fallback_resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
           },
           "format": {
             "$ref": "#/components/schemas/ReleaseFormat",
@@ -24924,120 +24893,134 @@
             ],
             "default": null
           },
-          "match_library_resolution": {
-            "type": "boolean",
-            "default": false
+          "preferences": {
+            "$ref": "#/components/schemas/ReleasePreferences",
+            "default": {
+              "blocked_groups": [],
+              "excluded_words": [],
+              "features": [
+                {
+                  "feature": "original_audio",
+                  "wanted": true
+                },
+                {
+                  "feature": "hdr",
+                  "wanted": true
+                },
+                {
+                  "feature": "surround_sound",
+                  "wanted": true
+                },
+                {
+                  "feature": "bluray",
+                  "wanted": true
+                },
+                {
+                  "feature": "hevc",
+                  "wanted": true
+                },
+                {
+                  "feature": "trusted_groups",
+                  "wanted": true
+                },
+                {
+                  "feature": "uncensored",
+                  "wanted": true
+                },
+                {
+                  "feature": "dual_audio",
+                  "wanted": false
+                },
+                {
+                  "feature": "dolby_vision",
+                  "wanted": false
+                },
+                {
+                  "feature": "immersive_audio",
+                  "wanted": false
+                },
+                {
+                  "feature": "lossless_audio",
+                  "wanted": false
+                },
+                {
+                  "feature": "season_packs",
+                  "wanted": false
+                },
+                {
+                  "feature": "smaller_files",
+                  "wanted": false
+                },
+                {
+                  "feature": "remux",
+                  "wanted": false
+                },
+                {
+                  "feature": "av1",
+                  "wanted": false
+                }
+              ],
+              "preferred_groups": [],
+              "preferred_languages": []
+            }
           },
-          "max_gb_per_hour": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double",
-            "default": null
-          },
-          "max_size": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "default": null,
-            "minimum": 0
-          },
-          "min_gb_per_hour": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double",
-            "default": null
-          },
-          "min_size": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "default": null,
-            "minimum": 0
-          },
-          "minimum_score": {
+          "resolution": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "upgrade": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpgradeBaseline"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": null
+          }
+        }
+      },
+      "ReleasePreferences": {
+        "type": "object",
+        "required": [
+          "features"
+        ],
+        "properties": {
+          "blocked_groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "packs": {
-            "$ref": "#/components/schemas/PackPreference",
-            "default": "automatic"
+          "excluded_words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "preferences": {
-            "$ref": "#/components/schemas/TraitPreferences",
-            "default": {
-              "audio": {},
-              "codec": {},
-              "extras": {},
-              "hdr": {},
-              "source": {}
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureChoice"
             }
           },
           "preferred_groups": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "default": []
+            }
           },
           "preferred_languages": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "default": []
-          },
-          "required_words": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "default": []
-          },
-          "rules": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DecisionRule"
-            },
-            "default": []
-          },
-          "target_resolution": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "default": null,
-            "minimum": 0
-          },
-          "tier": {
-            "$ref": "#/components/schemas/QualityTier",
-            "default": "balanced"
-          },
-          "wait_bypass_score": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "default": null
-          },
-          "wait_hours": {
-            "type": "integer",
-            "format": "int32",
-            "default": 0,
-            "minimum": 0
+            }
           }
         },
         "additionalProperties": false
@@ -25048,12 +25031,20 @@
           "indexer_id"
         ],
         "properties": {
+          "format": {
+            "$ref": "#/components/schemas/ReleaseFormat"
+          },
           "indexer_id": {
             "type": "string",
             "format": "uuid"
           },
-          "policy": {
-            "$ref": "#/components/schemas/ReleasePolicy"
+          "resolution": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         },
         "additionalProperties": false
@@ -25271,6 +25262,10 @@
           "title": {
             "type": "string",
             "default": ""
+          },
+          "uncensored": {
+            "type": "boolean",
+            "default": false
           },
           "upscaled": {
             "type": "boolean",
@@ -25976,107 +25971,6 @@
         },
         "additionalProperties": false
       },
-      "RuleAction": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": [
-              "points",
-              "type"
-            ],
-            "properties": {
-              "points": {
-                "type": "integer",
-                "format": "int32"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "score"
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "reject"
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "review"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "RuleCondition": {
-        "type": "object",
-        "required": [
-          "field",
-          "operator",
-          "value"
-        ],
-        "properties": {
-          "field": {
-            "$ref": "#/components/schemas/RuleField"
-          },
-          "operator": {
-            "$ref": "#/components/schemas/RuleOperator"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "RuleField": {
-        "type": "string",
-        "enum": [
-          "title",
-          "group",
-          "service",
-          "source",
-          "codec",
-          "hdr",
-          "audio",
-          "channels",
-          "resolution",
-          "language",
-          "edition",
-          "size_gb",
-          "age_hours"
-        ]
-      },
-      "RuleOperator": {
-        "type": "string",
-        "enum": [
-          "contains",
-          "not_contains",
-          "is",
-          "is_not",
-          "at_least",
-          "at_most",
-          "matches"
-        ]
-      },
       "RunAttempt": {
         "type": "object",
         "required": [
@@ -26124,6 +26018,7 @@
           "nothing_found",
           "answered",
           "passed",
+          "switched",
           "retried",
           "waiting"
         ]
@@ -26291,13 +26186,6 @@
           "automatic": {
             "type": "boolean"
           },
-          "decision_profile_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "enabled": {
             "type": "boolean"
           },
@@ -26308,6 +26196,12 @@
           "interval_seconds": {
             "type": "integer",
             "format": "int32"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "last_error": {
             "type": [
@@ -26338,7 +26232,6 @@
       "SearchMonitorInput": {
         "type": "object",
         "required": [
-          "policy",
           "enabled",
           "interval_seconds"
         ],
@@ -26346,15 +26239,11 @@
           "automatic": {
             "type": "boolean"
           },
-          "decision_profile_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "enabled": {
             "type": "boolean"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ReleaseFormat"
           },
           "generation": {
             "type": [
@@ -26368,15 +26257,18 @@
             "format": "int32",
             "minimum": 0
           },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "next_search_at": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time"
-          },
-          "policy": {
-            "$ref": "#/components/schemas/ReleasePolicy"
           }
         },
         "additionalProperties": false
@@ -26478,7 +26370,10 @@
           "rating_tmdb",
           "rating_imdb",
           "rating_rotten_tomatoes",
-          "rating_metacritic"
+          "rating_metacritic",
+          "rating_median",
+          "rating_critics",
+          "rating_audience"
         ]
       },
       "ServerCapabilities": {
@@ -27299,6 +27194,12 @@
           "protected": {
             "type": "boolean"
           },
+          "ratings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleRating"
+            }
+          },
           "title": {
             "type": "string"
           },
@@ -27721,62 +27622,6 @@
           }
         }
       },
-      "TraitPreferences": {
-        "type": "object",
-        "properties": {
-          "audio": {
-            "type": "object",
-            "default": {},
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Preference"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          },
-          "codec": {
-            "type": "object",
-            "default": {},
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Preference"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          },
-          "extras": {
-            "type": "object",
-            "default": {},
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Preference"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          },
-          "hdr": {
-            "type": "object",
-            "default": {},
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Preference"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          },
-          "source": {
-            "type": "object",
-            "default": {},
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Preference"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "Transition": {
         "type": "object",
         "required": [
@@ -27791,6 +27636,24 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "UpgradeBaseline": {
+        "type": "object",
+        "required": [
+          "resolution",
+          "score"
+        ],
+        "properties": {
+          "resolution": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -27972,6 +27835,32 @@
             }
           }
         ]
+      },
+      "VersionChoice": {
+        "type": "object",
+        "required": [
+          "wanted",
+          "fallback",
+          "fallback_after_hours"
+        ],
+        "properties": {
+          "fallback": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "fallback_after_hours": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "wanted": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "VideoQueue": {
         "type": "object",
@@ -28299,6 +28188,120 @@
           "nordvpn",
           "wireguard"
         ]
+      },
+      "Wanted": {
+        "type": "object",
+        "required": [
+          "settings",
+          "revision"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WantedSettings"
+          }
+        }
+      },
+      "WantedInput": {
+        "type": "object",
+        "required": [
+          "settings",
+          "revision"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WantedSettings"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WantedSettings": {
+        "type": "object",
+        "required": [
+          "versions",
+          "preferences"
+        ],
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/ReleasePreferences"
+          },
+          "upgrades": {
+            "type": "boolean"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/WantedVersions"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WantedVersions": {
+        "type": "object",
+        "required": [
+          "default"
+        ],
+        "properties": {
+          "adult": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "anime": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {
+            "$ref": "#/components/schemas/VersionChoice"
+          },
+          "hentai": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "movies": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "WatchOrder": {
         "type": "object",
