@@ -33,16 +33,13 @@ pub struct CatalogImportResult {
 }
 
 async fn library(connection: &mut sqlx::PgConnection, id: Uuid, kind: &str) -> ApiResult<()> {
-    let (holds_kind, protected): (bool, bool) =
-        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2),l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
+    let holds_kind: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2) FROM libraries l WHERE l.id=$1 FOR SHARE")
             .bind(id)
             .bind(kind)
             .fetch_optional(connection)
             .await?
             .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    if protected {
-        return Err(ApiError(StatusCode::FORBIDDEN, "local_metadata_only"));
-    }
     if !holds_kind || !matches!(kind, "movie" | "series" | "anime") {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,

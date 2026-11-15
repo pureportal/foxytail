@@ -52,7 +52,7 @@ pub async fn run(state: &AppState) -> Result<Option<Duration>> {
     if days == 0 {
         return Ok(Some(Duration::from_secs(86400)));
     }
-    let due: Vec<(ArtworkKind, Uuid)> = sqlx::query_as("UPDATE artwork_links a SET refresh_attempted_at=now() FROM (SELECT a.target_kind,a.target_id FROM artwork_links a JOIN artwork_selections s ON s.target_kind=a.target_kind AND s.target_id=a.target_id JOIN libraries l ON l.id=a.library_id WHERE s.mode='provider' AND l.available AND NOT l.protected AND a.refreshed_at<now()-make_interval(days=>$1) AND (a.refresh_attempted_at IS NULL OR a.refresh_attempted_at<now()-make_interval(hours=>$2)) ORDER BY a.refreshed_at,a.target_id LIMIT $3 FOR UPDATE OF a SKIP LOCKED) due WHERE a.target_kind=due.target_kind AND a.target_id=due.target_id RETURNING a.target_kind,a.target_id")
+    let due: Vec<(ArtworkKind, Uuid)> = sqlx::query_as("UPDATE artwork_links a SET refresh_attempted_at=now() FROM (SELECT a.target_kind,a.target_id FROM artwork_links a JOIN artwork_selections s ON s.target_kind=a.target_kind AND s.target_id=a.target_id JOIN libraries l ON l.id=a.library_id WHERE s.mode='provider' AND l.available AND a.refreshed_at<now()-make_interval(days=>$1) AND (a.refresh_attempted_at IS NULL OR a.refresh_attempted_at<now()-make_interval(hours=>$2)) ORDER BY a.refreshed_at,a.target_id LIMIT $3 FOR UPDATE OF a SKIP LOCKED) due WHERE a.target_kind=due.target_kind AND a.target_id=due.target_id RETURNING a.target_kind,a.target_id")
         .bind(days)
         .bind(RETRY_HOURS)
         .bind(BATCH)
@@ -84,7 +84,7 @@ async fn status(state: &AppState) -> ApiResult<ArtworkRefreshStatus> {
             .fetch_optional(&state.db)
             .await?;
     let (interval_days, revision) = saved.unwrap_or((DEFAULT_DAYS, 0));
-    let (refreshing, due, kept): (i64, i64, i64) = sqlx::query_as("SELECT count(*) FILTER (WHERE s.mode='provider'),count(*) FILTER (WHERE s.mode='provider' AND $1>0 AND a.refreshed_at<now()-make_interval(days=>$1)),count(*) FILTER (WHERE s.mode='custom') FROM artwork_links a JOIN artwork_selections s ON s.target_kind=a.target_kind AND s.target_id=a.target_id JOIN libraries l ON l.id=a.library_id WHERE NOT l.protected")
+    let (refreshing, due, kept): (i64, i64, i64) = sqlx::query_as("SELECT count(*) FILTER (WHERE s.mode='provider'),count(*) FILTER (WHERE s.mode='provider' AND $1>0 AND a.refreshed_at<now()-make_interval(days=>$1)),count(*) FILTER (WHERE s.mode='custom') FROM artwork_links a JOIN artwork_selections s ON s.target_kind=a.target_kind AND s.target_id=a.target_id")
         .bind(interval_days)
         .fetch_one(&state.db)
         .await?;

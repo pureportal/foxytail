@@ -32,7 +32,6 @@ struct Pending {
     book_language: Option<String>,
     path: String,
     format: Option<String>,
-    protected: bool,
 }
 
 enum Answered {
@@ -159,14 +158,10 @@ async fn answer(state: &AppState, id: Uuid) -> Result<Answered> {
         book_language,
         path,
         format,
-        protected,
-    } = sqlx::query_as("SELECT a.task,a.input,a.book_id,b.title,b.authors,f.probe->'book'->>'language' AS book_language,f.path,f.probe->'book'->>'format' AS format,l.protected FROM book_assistance a JOIN book_entries b ON b.item_id=a.book_id JOIN items i ON i.id=a.book_id JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.id=a.file_id AND f.item_id=a.book_id WHERE a.id=$1")
+    } = sqlx::query_as("SELECT a.task,a.input,a.book_id,b.title,b.authors,f.probe->'book'->>'language' AS book_language,f.path,f.probe->'book'->>'format' AS format FROM book_assistance a JOIN book_entries b ON b.item_id=a.book_id JOIN items i ON i.id=a.book_id JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.id=a.file_id AND f.item_id=a.book_id WHERE a.id=$1")
         .bind(id)
         .fetch_one(&state.db)
         .await?;
-    if protected {
-        return Ok(Answered::Failed("assistant_private"));
-    }
     let task = AssistanceTask::from_key(&task).context("Unknown assistant task")?;
     let input: Input = serde_json::from_value(input)?;
     let reading = Reading {

@@ -75,12 +75,12 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
             (None, vec![1, 2, 3, 4]),
             (
                 Some(json!({"field":"cast","value":"a & b, 日本語"})),
-                vec![1, 2],
+                vec![1, 2, 3],
             ),
             (Some(json!({"field":"cast","value":"A & B"})), vec![]),
             (
                 Some(json!({"field":"crew","value":"Pat","role":"director"})),
-                vec![1],
+                vec![1, 3],
             ),
             (
                 Some(json!({"field":"crew","value":"Pat","role":"Writer"})),
@@ -88,21 +88,24 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
             ),
             (
                 Some(json!({"field":"studios","value":"100% Studio"})),
-                vec![1],
+                vec![1, 3],
             ),
             (Some(json!({"field":"studios","value":"%"})), vec![]),
-            (Some(json!({"field":"networks","value":"Network"})), vec![1]),
+            (
+                Some(json!({"field":"networks","value":"Network"})),
+                vec![1, 3],
+            ),
             (
                 Some(json!({"field":"countries","value":"Germany"})),
-                vec![1],
+                vec![1, 3],
             ),
             (
                 Some(json!({"field":"collection","value":"A collection"})),
-                vec![1],
+                vec![1, 3],
             ),
             (
                 Some(json!({"field":"original_language","value":"de"})),
-                vec![1],
+                vec![1, 3],
             ),
             (Some(json!({"field":"cast","value":"' OR true --"})), vec![]),
         ] {
@@ -186,7 +189,7 @@ fn selections_decode_json_arrays_and_reject_invalid_values() {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL with transaction-local fixtures; starts no servers"]
-async fn multiple_tags_and_genres_intersect_without_exposing_protected_metadata() {
+async fn multiple_tags_and_genres_intersect() {
     dotenvy::dotenv().ok();
     let config = crate::config::Config::load().unwrap();
     let mut connection = sqlx::PgConnection::connect_with(&config.database)
@@ -240,24 +243,24 @@ async fn multiple_tags_and_genres_intersect_without_exposing_protected_metadata(
         let none = serde_json::Value::Null;
         for (query, tags, genres, expected) in [
             ("", vec![], vec![], vec![1, 2, 3, 4, 5]),
-            ("SPACE & TIME", vec![], vec![], vec![1, 2, 3]),
-            ("", vec!["SPACE & TIME"], vec![], vec![1, 2]),
-            ("", vec!["space & time", "100% real"], vec![], vec![1]),
+            ("SPACE & TIME", vec![], vec![], vec![1, 2, 3, 4]),
+            ("", vec!["SPACE & TIME"], vec![], vec![1, 2, 4]),
+            ("", vec!["space & time", "100% real"], vec![], vec![1, 4]),
             ("", vec!["space & time", "missing"], vec![], vec![]),
             (
                 "",
                 vec!["space & time"],
                 vec!["drama", "science fiction"],
-                vec![1],
+                vec![1, 4],
             ),
             ("", vec![], vec!["Drama", "Science Fiction"], vec![1, 4]),
             ("", vec![], vec!["Romance", "Drama"], vec![]),
-            ("", vec!["a,b", "日本語"], vec!["Drama"], vec![1]),
+            ("", vec!["a,b", "日本語"], vec!["Drama"], vec![1, 4]),
             ("Second", vec!["space & time"], vec!["Drama"], vec![2]),
-            ("%", vec![], vec![], vec![1]),
-            ("_", vec![], vec![], vec![1]),
+            ("%", vec![], vec![], vec![1, 4]),
+            ("_", vec![], vec![], vec![1, 4]),
             ("' OR true --", vec![], vec![], vec![]),
-            ("Protected", vec!["space & time"], vec![], vec![]),
+            ("Protected", vec!["space & time"], vec![], vec![4]),
         ] {
             let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
                 .bind(query)

@@ -158,7 +158,7 @@ export function MetadataEditor({
   const tabs: [Tab, string][] = [
     ["details", "Details"],
     ["artwork", "Artwork"],
-    ...(item.protected ? [] : ([["provider", "Provider"]] as [Tab, string][])),
+    ["provider", "Provider"],
     ["history", "History"],
   ];
   return (

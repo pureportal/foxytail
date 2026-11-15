@@ -1,5 +1,5 @@
 import { ApiError, books_assistant_answer, books_assistant_ask, type Api } from "@foxytail/sdk";
-import type { Book, BookFile, components } from "@foxytail/contracts";
+import type { BookFile, components } from "@foxytail/contracts";
 import { message } from "./api-errors.ts";
 
 export type AssistantOverview = components["schemas"]["AssistantOverview"];
@@ -191,11 +191,10 @@ export function assistantRecommendedLabel(connection: AssistantConnection) {
     : "Recommended";
 }
 
-export function bookAssistantScope(book: Book, file: BookFile, available: boolean) {
-  const eligible = available && !book.protected;
+export function bookAssistantScope(file: BookFile, available: boolean) {
   return {
-    selection: eligible && file.reader === "reflowable",
-    reading: eligible && assistantTextFormats.includes(file.format),
+    selection: available && file.reader === "reflowable",
+    reading: available && assistantTextFormats.includes(file.format),
   };
 }
 

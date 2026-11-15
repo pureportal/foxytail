@@ -109,9 +109,9 @@ pub(crate) async fn refresh_library(
     .to_string();
     let pending:Vec<Title>=sqlx::query_as(
         "SELECT t.entity,t.id,t.title,t.year,t.external_ids FROM (
-            SELECT 'movie' AS entity,w.id,w.title,w.year,w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.library_id=$1 AND l.available AND NOT l.protected AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)
+            SELECT 'movie' AS entity,w.id,w.title,w.year,w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.library_id=$1 AND l.available AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id)
             UNION ALL
-            SELECT 'tv',s.id,s.title,(SELECT min((i.metadata->>'year')::int) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=s.id AND i.metadata->>'year' ~ '^[0-9]{4}$'),s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.library_id=$1 AND l.available AND NOT l.protected
+            SELECT 'tv',s.id,s.title,(SELECT min((i.metadata->>'year')::int) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=s.id AND i.metadata->>'year' ~ '^[0-9]{4}$'),s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.library_id=$1 AND l.available
         ) t WHERE (($2 AND NOT coalesce(t.external_ids->('tmdb:'||t.entity)->>'id' ~ '^[1-9][0-9]{0,9}$',false)) OR (($2 OR $3) AND NOT coalesce(t.external_ids->('imdb:'||t.entity)->>'id' ~ '^tt[0-9]{7,10}$',false)))
         AND NOT EXISTS(SELECT 1 FROM title_match_attempts a WHERE a.entity=t.entity AND a.title_id=t.id AND a.fingerprint=md5(jsonb_build_array(t.title,t.year,t.external_ids,$4::text)::text) AND a.checked_at>now()-interval '7 days')
         ORDER BY t.entity,t.id LIMIT 25")
@@ -135,7 +135,7 @@ pub(crate) async fn refresh_library(
             "(SELECT min((i.metadata->>'year')::int) FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id WHERE e.series_id=t.id AND i.metadata->>'year' ~ '^[0-9]{4}$')"
         };
         let query = format!(
-            "SELECT t.title,t.external_ids,{release_year} FROM {table} t JOIN libraries l ON l.id=t.library_id WHERE t.id=$1 AND l.available AND NOT l.protected FOR UPDATE OF t FOR SHARE OF l"
+            "SELECT t.title,t.external_ids,{release_year} FROM {table} t JOIN libraries l ON l.id=t.library_id WHERE t.id=$1 AND l.available FOR UPDATE OF t FOR SHARE OF l"
         );
         let mut tx = state.db.begin().await?;
         let current: Option<(String, Value, Option<i32>)> =

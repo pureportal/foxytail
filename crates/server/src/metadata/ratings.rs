@@ -54,7 +54,7 @@ fn entries_sql(entity: &str, external_ids: &str, title_id: &str) -> String {
 pub(crate) fn ratings_sql(entity: &str, external_ids: &str, title_id: &str) -> String {
     let entries = entries_sql(entity, external_ids, title_id);
     format!(
-        "(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('source',e.source,'value',e.value,'scale',e.scale::int,'votes',e.votes)) ORDER BY e.source<>'tmdb',e.source),'[]'::jsonb) FROM ({entries}) e WHERE NOT l.protected)"
+        "(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('source',e.source,'value',e.value,'scale',e.scale::int,'votes',e.votes)) ORDER BY e.source<>'tmdb',e.source),'[]'::jsonb) FROM ({entries}) e)"
     )
 }
 
@@ -71,7 +71,7 @@ fn combined_sql(entity: &str, external_ids: &str, title_id: &str, group: &str) -
         _ => String::new(),
     };
     format!(
-        "(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY e.value*10/e.scale) FROM ({entries}) e WHERE e.scale>0{condition} AND NOT l.protected)"
+        "(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY e.value*10/e.scale) FROM ({entries}) e WHERE e.scale>0{condition})"
     )
 }
 
@@ -97,12 +97,12 @@ pub(crate) fn score_sql(entity: &str, external_ids: &str, title_id: &str, source
     }
     if source == "tmdb" {
         return format!(
-            "(SELECT (details->>'rating')::float8 FROM title_details WHERE provider='tmdb' AND entity='{entity}' AND provider_id={external_ids}->'tmdb:{entity}'->>'id' AND NOT l.protected)"
+            "(SELECT (details->>'rating')::float8 FROM title_details WHERE provider='tmdb' AND entity='{entity}' AND provider_id={external_ids}->'tmdb:{entity}'->>'id')"
         );
     }
     let imdb = imdb_sql(entity, external_ids, title_id);
     format!(
-        "(SELECT (rating->>'value')::float8 FROM title_ratings r CROSS JOIN LATERAL jsonb_array_elements(r.ratings) rating WHERE r.entity='{entity}' AND r.imdb_id={imdb} AND rating->>'source'='{source}' AND NOT l.protected)"
+        "(SELECT (rating->>'value')::float8 FROM title_ratings r CROSS JOIN LATERAL jsonb_array_elements(r.ratings) rating WHERE r.entity='{entity}' AND r.imdb_id={imdb} AND rating->>'source'='{source}')"
     )
 }
 
@@ -326,7 +326,7 @@ mod tests {
             filter_sql("movie", "w.external_ids", "w.id", "$2::jsonb"),
         ];
         let query = format!(
-            "SELECT {} FROM (VALUES (gen_random_uuid(),$3::jsonb)) w(id,external_ids) CROSS JOIN (VALUES ($4::boolean)) l(protected)",
+            "SELECT {} FROM (VALUES (gen_random_uuid(),$3::jsonb)) w(id,external_ids)",
             columns.join(",")
         );
         let ids = json!({"tmdb:movie":{"id":"603"},"imdb:movie":{"id":"tt0133093"}});
@@ -335,7 +335,6 @@ mod tests {
                 .bind(json!({"rating_source":"critics"}))
                 .bind(json!({}))
                 .bind(&ids)
-                .bind(false)
                 .fetch_one(&mut *transaction)
                 .await
                 .unwrap();
@@ -365,24 +364,6 @@ mod tests {
         close(row.3, 8.4);
         close(row.4, 7.8);
         close(row.5, 8.3);
-        type HiddenScores = Option<f64>;
-        let hidden: (
-            Value,
-            HiddenScores,
-            HiddenScores,
-            HiddenScores,
-            HiddenScores,
-            HiddenScores,
-        ) = sqlx::query_as(sqlx::AssertSqlSafe(query))
-            .bind(json!({}))
-            .bind(json!({}))
-            .bind(&ids)
-            .bind(true)
-            .fetch_one(&mut *transaction)
-            .await
-            .unwrap();
-        assert_eq!(hidden.0, json!([]));
-        assert_eq!(hidden.1, None);
     }
 
     #[test]

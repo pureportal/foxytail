@@ -7,10 +7,10 @@ use uuid::Uuid;
 pub(crate) async fn enqueue(state: &AppState, target: Target) -> Result<()> {
     let query = match target.kind {
         ArtworkKind::Movie => {
-            "SELECT w.library_id,'movie',w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.id=$1 AND l.available AND NOT l.protected"
+            "SELECT w.library_id,'movie',w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.id=$1 AND l.available"
         }
         ArtworkKind::Series => {
-            "SELECT s.library_id,s.kind,s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.id=$1 AND l.available AND NOT l.protected"
+            "SELECT s.library_id,s.kind,s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.id=$1 AND l.available"
         }
         _ => return Ok(()),
     };
@@ -56,13 +56,12 @@ pub(crate) async fn enqueue(state: &AppState, target: Target) -> Result<()> {
             continue;
         };
         let mut tx = state.db.begin().await?;
-        let ordinary: bool = sqlx::query_scalar(
-            "SELECT available AND NOT protected FROM libraries WHERE id=$1 FOR SHARE",
-        )
-        .bind(library)
-        .fetch_one(&mut *tx)
-        .await?;
-        if !ordinary {
+        let available: bool =
+            sqlx::query_scalar("SELECT available FROM libraries WHERE id=$1 FOR SHARE")
+                .bind(library)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !available {
             return Ok(());
         }
         integration

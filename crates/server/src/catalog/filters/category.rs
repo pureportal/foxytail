@@ -17,7 +17,7 @@ impl TitleCategory {
 }
 
 pub fn anime(entity: &str, external_ids: &str) -> String {
-    format!("(NOT l.protected AND title_is_anime('{entity}',{external_ids}))")
+    format!("title_is_anime('{entity}',{external_ids})")
 }
 
 pub fn condition(anime: &str, parameter: &str) -> String {
@@ -49,7 +49,7 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "Uses configured PostgreSQL with transaction-local fixtures; starts no servers"]
-    async fn anime_requires_japanese_animation_outside_protected_libraries() {
+    async fn anime_requires_japanese_animation() {
         dotenvy::dotenv().ok();
         let config = crate::config::Config::load().unwrap();
         let mut connection = sqlx::PgConnection::connect_with(&config.database)
@@ -82,8 +82,8 @@ mod tests {
         );
         for (category, expected) in [
             (None, vec![1, 2, 3, 4, 5]),
-            (Some(TitleCategory::Anime), vec![1]),
-            (Some(TitleCategory::Standard), vec![2, 3, 4, 5]),
+            (Some(TitleCategory::Anime), vec![1, 4]),
+            (Some(TitleCategory::Standard), vec![2, 3, 5]),
         ] {
             let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
                 .bind(category.map(TitleCategory::value))

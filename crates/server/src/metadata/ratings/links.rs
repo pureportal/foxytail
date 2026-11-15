@@ -34,10 +34,7 @@ pub async fn inspect(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<MovieMetadataLinks>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    let movie = crate::movies::catalog::authorize(&state, &identity, id).await?;
-    if movie["protected"] == true {
-        return Err(ApiError(StatusCode::FORBIDDEN, "local_metadata_only"));
-    }
+    crate::movies::catalog::authorize(&state, &identity, id).await?;
     let imdb = imdb_sql("movie", "w.external_ids", "w.id");
     let sql = format!(
         "SELECT w.external_ids->'tmdb:movie'->>'id' AS tmdb_id,{imdb} AS imdb_id,EXISTS(SELECT 1 FROM movie_metadata_links m WHERE m.movie_id=w.id) AS manual FROM movie_works w WHERE w.id=$1"
@@ -70,12 +67,8 @@ async fn queue(
 }
 
 async fn lock(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid) -> ApiResult<Uuid> {
-    let (library,protected):(Uuid,bool)=sqlx::query_as("SELECT w.library_id,l.protected FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.id=$1 FOR UPDATE OF w FOR SHARE OF l")
-        .bind(id).fetch_one(&mut **tx).await?;
-    if protected {
-        return Err(ApiError(StatusCode::FORBIDDEN, "local_metadata_only"));
-    }
-    Ok(library)
+    Ok(sqlx::query_scalar("SELECT w.library_id FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.id=$1 FOR UPDATE OF w FOR SHARE OF l")
+        .bind(id).fetch_one(&mut **tx).await?)
 }
 
 #[utoipa::path(put,path="/api/v1/movies/{id}/metadata-links",operation_id="movie_metadata_link",tag="metadata",params(("id"=Uuid,Path)),request_body=MovieMetadataLinkInput,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]

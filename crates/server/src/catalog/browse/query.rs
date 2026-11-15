@@ -55,7 +55,7 @@ fn sort_number(sort: CatalogSort) -> &'static str {
         CatalogSort::Year => {
             "coalesce(-coalesce(w.year,r.year,b.year,
                 (SELECT substring(d.details->>'release_date' FROM '^[0-9]{4}')::integer FROM title_details d
-                    WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),
+                    WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id'),
                 CASE WHEN i.metadata->>'year' ~ '^[0-9]{1,4}$' THEN (i.metadata->>'year')::integer END)::float8,
                 'Infinity'::float8)"
         }

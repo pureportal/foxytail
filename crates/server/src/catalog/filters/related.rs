@@ -52,7 +52,7 @@ pub fn condition(entity: &str, external_ids: &str, parameter: &str) -> String {
         "({parameter}::jsonb IS NULL OR EXISTS(
             SELECT 1 FROM title_details d
             WHERE d.provider='tmdb' AND d.entity='{entity}'
-            AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND NOT l.protected
+            AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id'
             AND CASE
                 WHEN {field} IN ('cast','crew') THEN EXISTS(
                     SELECT 1 FROM jsonb_array_elements(coalesce(d.details->{field},'[]')) person

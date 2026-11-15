@@ -52,13 +52,13 @@ pub struct TitleDetails {
 
 pub(crate) fn genres_sql(entity: &str, external_ids: &str) -> String {
     format!(
-        "(SELECT jsonb_build_object('genres',d.details->'genres') FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND d.details IS NOT NULL AND NOT l.protected)"
+        "(SELECT jsonb_build_object('genres',d.details->'genres') FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND d.details IS NOT NULL)"
     )
 }
 
 pub(crate) fn keywords_sql(entity: &str, external_ids: &str) -> String {
     format!(
-        "(SELECT d.details->'keywords' FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND NOT l.protected)"
+        "(SELECT d.details->'keywords' FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id')"
     )
 }
 
@@ -67,9 +67,6 @@ pub(crate) async fn load(
     entity: &str,
     title: &Value,
 ) -> ApiResult<Option<TitleDetails>> {
-    if title["protected"] == true {
-        return Ok(None);
-    }
     let id = title["external_ids"][format!("tmdb:{entity}")]["id"].as_str();
     let stored: Option<Option<sqlx::types::Json<TitleDetails>>> = sqlx::query_scalar(
         "SELECT details FROM title_details WHERE provider='tmdb' AND entity=$1 AND provider_id=$2",
@@ -152,12 +149,11 @@ async fn store(
 }
 
 pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<Option<Duration>> {
-    let ordinary: Option<bool> =
-        sqlx::query_scalar("SELECT available AND NOT protected FROM libraries WHERE id=$1")
-            .bind(library)
-            .fetch_optional(&state.db)
-            .await?;
-    if ordinary != Some(true) {
+    let available: Option<bool> = sqlx::query_scalar("SELECT available FROM libraries WHERE id=$1")
+        .bind(library)
+        .fetch_optional(&state.db)
+        .await?;
+    if available != Some(true) {
         return Ok(None);
     }
     let matching = super::matching::refresh_library(state, library).await?;

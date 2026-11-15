@@ -26,9 +26,9 @@ const languageOptions = translationLanguages.map((code) => ({
 }));
 let translation = preferredTranslationLanguage(locale);
 
-export function useReaderAssistant(api: Api, book: Book, file: BookFile) {
+export function useReaderAssistant(api: Api, file: BookFile) {
   const [available, setAvailable] = useState(false);
-  const eligible = bookAssistantScope(book, file, true).reading;
+  const eligible = bookAssistantScope(file, true).reading;
   useEffect(() => {
     if (!eligible) return;
     let active = true;

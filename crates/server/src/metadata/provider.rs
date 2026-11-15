@@ -110,9 +110,6 @@ pub async fn refresh(
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let item = catalog::authorize_item(&state, &identity, id).await?;
-    if item["protected"] == true {
-        return Err(ApiError(StatusCode::FORBIDDEN, "local_metadata_only"));
-    }
     let integration = integrations::get(&state, input.integration_id).await?;
     if !input
         .reference

@@ -233,7 +233,6 @@ struct Pending {
     season_cursor: Option<i32>,
     scope: Value,
     kind: String,
-    protected: bool,
 }
 
 const NEXT_STEP_DELAY: Duration = Duration::from_secs(5);
@@ -257,9 +256,8 @@ async fn next_season_focus(
     step: &Step,
     outcome: Option<&'static str>,
 ) -> ApiResult<Option<i32>> {
-    let whole_series = !pending.protected
-        && matches!(pending.kind.as_str(), "series" | "anime")
-        && pending.scope["type"] == "title";
+    let whole_series =
+        matches!(pending.kind.as_str(), "series" | "anime") && pending.scope["type"] == "title";
     let continues = matches!(outcome, None | Some("automatic_identity_review"));
     if !whole_series || !continues {
         return Ok(None);
@@ -331,7 +329,7 @@ async fn end_cycle(
 }
 
 pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Option<Duration>> {
-    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.miss_streak,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,r.protected,(a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id)) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(request_id).fetch_optional(&state.db).await?;
+    let monitor: Option<Pending> = sqlx::query_as("SELECT m.generation,m.indexer_id,m.policy,m.interval_seconds,m.miss_streak,m.next_search_at,m.active_search_id,m.season_cursor,r.scope,r.kind,(a.adult AND a.admin AND (NOT r.protected OR r.profile_id=m.profile_id)) authorized,clock_timestamp() database_time FROM request_search_monitors m JOIN requests r ON r.id=m.request_id JOIN profiles p ON p.id=m.profile_id JOIN accounts a ON a.id=p.account_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(request_id).fetch_optional(&state.db).await?;
     let Some(monitor) = monitor else {
         return Ok(None);
     };

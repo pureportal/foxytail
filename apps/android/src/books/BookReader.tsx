@@ -342,7 +342,7 @@ export function BookReader({
   const [assisting, setAssisting] = useState<number | null>(null);
   const textual = file.reader !== "pages" && file.reader !== "pdf";
   const text = useBookText(api, book, file, textual);
-  const assistant = useReaderAssistant(api, book, file) && textual;
+  const assistant = useReaderAssistant(api, file) && textual;
   const reading = useRef(0);
   const pdf = useRef<Promise<string> | null>(null);
   const pager = useRef<((delta: number) => void) | null>(null);

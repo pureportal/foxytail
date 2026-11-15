@@ -143,8 +143,8 @@ pub(crate) async fn refresh_library(
     let movie_imdb = imdb_sql("movie", "t.external_ids", "t.id");
     let series_imdb = imdb_sql("tv", "t.external_ids", "t.id");
     let sql = format!("SELECT t.entity,t.external_ids,CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END AS imdb_id FROM (
-        SELECT 'movie' AS entity,w.id,w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.library_id=$1 AND NOT l.protected AND l.available
-        UNION ALL SELECT 'tv',s.id,s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.library_id=$1 AND NOT l.protected AND l.available
+        SELECT 'movie' AS entity,w.id,w.external_ids FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.library_id=$1 AND l.available
+        UNION ALL SELECT 'tv',s.id,s.external_ids FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE s.library_id=$1 AND l.available
     ) t WHERE
     (CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END ~ '^tt[0-9]{{7,10}}$' AND NOT EXISTS(SELECT 1 FROM title_ratings r WHERE r.entity=t.entity AND r.imdb_id=CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END AND r.fetched_at>now()-interval '30 days'))
     OR ($2 AND CASE WHEN t.entity='movie' THEN {movie_imdb} ELSE {series_imdb} END IS NULL AND t.external_ids->('tmdb:' || t.entity)->>'id' ~ '^[1-9][0-9]{{0,9}}$' AND NOT EXISTS(SELECT 1 FROM title_imdb_ids x WHERE x.entity=t.entity AND x.tmdb_id=t.external_ids->('tmdb:' || t.entity)->>'id' AND x.fetched_at>now()-interval '30 days'))
@@ -198,7 +198,7 @@ pub(crate) async fn enqueue_libraries(
     sqlx::query("UPDATE title_ratings SET fetched_at='-infinity'")
         .execute(&mut **tx)
         .await?;
-    let libraries: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM libraries WHERE NOT protected")
+    let libraries: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM libraries")
         .fetch_all(&mut **tx)
         .await?;
     for library in libraries {

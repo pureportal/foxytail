@@ -18,7 +18,6 @@ const errorText: Record<string, string> = {
   discover_unavailable: "Title search is turned off. Enable TMDB in Settings.",
   assistant_unavailable: "AI is not set up. An administrator can connect it in Settings.",
   assistant_busy: "AI is busy. Try again in a few minutes.",
-  assistant_private: "AI is off for private libraries.",
   assistant_text_unavailable: "This book's text can't be read.",
   assistant_request_invalid: "Select a shorter passage and try again.",
   assistant_failed: "No answer. Try again.",

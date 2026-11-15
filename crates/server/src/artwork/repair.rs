@@ -13,7 +13,7 @@ struct Selected {
 }
 
 pub(crate) async fn run(state: &AppState, target: Target) -> anyhow::Result<()> {
-    let selected:Option<Selected>=sqlx::query_as("SELECT s.library_id,s.generation,s.integration_id,s.reference,s.configuration_signature FROM artwork_selections s JOIN libraries l ON l.id=s.library_id WHERE s.target_kind=$1 AND s.target_id=$2 AND s.mode='provider' AND s.integration_id IS NOT NULL AND s.reference IS NOT NULL AND s.configuration_signature IS NOT NULL AND l.available AND NOT l.protected")
+    let selected:Option<Selected>=sqlx::query_as("SELECT s.library_id,s.generation,s.integration_id,s.reference,s.configuration_signature FROM artwork_selections s JOIN libraries l ON l.id=s.library_id WHERE s.target_kind=$1 AND s.target_id=$2 AND s.mode='provider' AND s.integration_id IS NOT NULL AND s.reference IS NOT NULL AND s.configuration_signature IS NOT NULL AND l.available")
         .bind(target.kind.value()).bind(target.id).fetch_optional(&state.db).await?;
     let Some(selected) = selected else {
         return Ok(());
@@ -42,7 +42,7 @@ pub(crate) async fn run(state: &AppState, target: Target) -> anyhow::Result<()> 
         tokio::select! {
             result=&mut pending => break result.map_err(|error|anyhow::anyhow!(error.1))?,
             _=check.tick() => {
-                let current:Option<integrations::Integration>=sqlx::query_as("SELECT x.id,x.kind,x.base_url,x.encrypted_secret,x.options FROM integrations x JOIN artwork_selections s ON s.integration_id=x.id JOIN libraries l ON l.id=s.library_id WHERE s.target_kind=$1 AND s.target_id=$2 AND s.generation=$3 AND s.mode='provider' AND x.enabled AND l.available AND NOT l.protected")
+                let current:Option<integrations::Integration>=sqlx::query_as("SELECT x.id,x.kind,x.base_url,x.encrypted_secret,x.options FROM integrations x JOIN artwork_selections s ON s.integration_id=x.id JOIN libraries l ON l.id=s.library_id WHERE s.target_kind=$1 AND s.target_id=$2 AND s.generation=$3 AND s.mode='provider' AND x.enabled AND l.available")
                     .bind(target.kind.value()).bind(target.id).bind(selected.generation).fetch_optional(&state.db).await?;
                 if !current.is_some_and(|current|current.configuration_signature()==selected.configuration_signature) {return Ok(());}
             }
@@ -50,8 +50,8 @@ pub(crate) async fn run(state: &AppState, target: Target) -> anyhow::Result<()> 
     };
     let result=async {
         let mut tx=state.db.begin().await?;
-        let protected:Option<bool>=sqlx::query_scalar("SELECT protected FROM libraries WHERE id=$1 AND available FOR SHARE").bind(selected.library_id).fetch_optional(&mut *tx).await?;
-        if protected!=Some(false) {return Ok::<_,anyhow::Error>(());}
+        let available:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM libraries WHERE id=$1 AND available FOR SHARE)").bind(selected.library_id).fetch_one(&mut *tx).await?;
+        if !available {return Ok::<_,anyhow::Error>(());}
         let current:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM artwork_selections WHERE target_kind=$1 AND target_id=$2 AND generation=$3 AND mode='provider' AND integration_id=$4 AND reference=$5 AND configuration_signature=$6)").bind(target.kind.value()).bind(target.id).bind(selected.generation).bind(integration.id).bind(selected.reference).bind(&selected.configuration_signature).fetch_one(&mut *tx).await?;
         if !current {return Ok(());}
         let generation:Option<Uuid>=sqlx::query_scalar("SELECT generation FROM artwork_selections WHERE target_kind=$1 AND target_id=$2 FOR UPDATE").bind(target.kind.value()).bind(target.id).fetch_optional(&mut *tx).await?;

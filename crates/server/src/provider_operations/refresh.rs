@@ -21,7 +21,7 @@ pub(super) async fn authorize(
     .fetch_optional(connection)
     .await?;
     match row {
-        Some((kind, false)) => Ok(kind),
+        Some((kind, protected)) if !protected || identity.unlocked => Ok(kind),
         _ => Err(ApiError(StatusCode::NOT_FOUND, "unavailable")),
     }
 }

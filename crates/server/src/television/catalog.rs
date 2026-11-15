@@ -132,7 +132,7 @@ fn favorite() -> String {
 }
 fn runtime() -> String {
     format!(
-        "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),(SELECT avg(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM media_files f WHERE f.item_id IN {SERIES_ITEMS})))"
+        "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id'),(SELECT avg(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM media_files f WHERE f.item_id IN {SERIES_ITEMS})))"
     )
 }
 
@@ -165,7 +165,7 @@ impl SeriesSort {
                     ""
                 };
                 format!(
-                    "coalesce({direction}(SELECT substring(d.details->>'release_date' FROM '^[0-9]{{4}}')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id' AND NOT l.protected),'Infinity'::float8)"
+                    "coalesce({direction}(SELECT substring(d.details->>'release_date' FROM '^[0-9]{{4}}')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id'),'Infinity'::float8)"
                 )
             }
             Self::RuntimeDesc | Self::RuntimeAsc => {

@@ -66,7 +66,7 @@ export function Reader({
   const [selection, setSelection] = useState<ReaderSelection | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [translation, setTranslation] = useTranslationLanguage();
-  const assistant = useAssistantAvailable(api, book, file);
+  const assistant = useAssistantAvailable(api, file);
   const selectionAnswer = useBookAssistant(api, book, file);
   const readingAnswer = useBookAssistant(api, book, file);
   const root = useRef<HTMLDivElement>(null);

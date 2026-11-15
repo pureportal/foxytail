@@ -43,7 +43,7 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
     'id',i.id,
     'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),
     'title',i.title,'kind',i.kind,'library_id',l.id,'protected',l.protected,
-    'category',item_category(i.id,i.kind,l.protected),
+    'category',item_category(i.id,i.kind),
     'metadata',i.metadata-'episode_details'-'episode_members','external_ids',i.external_ids,
     'available',l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available),
     'position',coalesce(p.position,0),'duration',coalesce(p.duration,0),
@@ -62,7 +62,7 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
         ) targets
         JOIN artwork_links a ON a.target_kind=targets.target_kind AND a.target_id=targets.target_id
         JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint
-        WHERE a.library_id=l.id AND b.ready AND (a.credit IS NULL OR NOT l.protected)
+        WHERE a.library_id=l.id AND b.ready
         ORDER BY (a.target_kind='item') DESC LIMIT 1))";
 pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(

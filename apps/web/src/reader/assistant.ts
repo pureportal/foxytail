@@ -34,9 +34,9 @@ export function useTranslationLanguage() {
   return [language, choose] as const;
 }
 
-export function useAssistantAvailable(api: Api, book: Book, file: BookFile) {
+export function useAssistantAvailable(api: Api, file: BookFile) {
   const [available, setAvailable] = useState(false);
-  const eligible = bookAssistantScope(book, file, true).selection;
+  const eligible = bookAssistantScope(file, true).selection;
   useEffect(() => {
     if (!eligible) return;
     let active = true;
@@ -48,7 +48,7 @@ export function useAssistantAvailable(api: Api, book: Book, file: BookFile) {
       active = false;
     };
   }, [api, eligible]);
-  return bookAssistantScope(book, file, available);
+  return bookAssistantScope(file, available);
 }
 
 export function useBookAssistant(api: Api, book: Book, file: BookFile) {

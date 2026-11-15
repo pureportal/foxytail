@@ -37,7 +37,7 @@ pub(crate) async fn stored(
     kind: &str,
     id: Uuid,
 ) -> anyhow::Result<Option<Vec<u8>>> {
-    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint JOIN libraries l ON l.id=a.library_id WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready AND (a.credit IS NULL OR NOT l.protected)").bind(kind).bind(id).bind(library).fetch_optional(&state.db).await?;
+    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready").bind(kind).bind(id).bind(library).fetch_optional(&state.db).await?;
     match blob {
         Some(blob) => Ok(Some(storage::read(state, &blob).await?)),
         None => Ok(None),
@@ -58,7 +58,7 @@ pub async fn get(
         access::authorize(&mut connection, &identity, target).await?
     };
     let backdrop = matches!(query.variant, models::ArtworkVariant::Backdrop);
-    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=CASE WHEN $4 THEN a.backdrop_fingerprint ELSE a.fingerprint END JOIN libraries l ON l.id=a.library_id WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready AND (a.credit IS NULL OR NOT l.protected)").bind(kind.value()).bind(id).bind(library).bind(backdrop).fetch_optional(&state.db).await?;
+    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=CASE WHEN $4 THEN a.backdrop_fingerprint ELSE a.fingerprint END WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready").bind(kind.value()).bind(id).bind(library).bind(backdrop).fetch_optional(&state.db).await?;
     let Some(blob) = blob else {
         return Ok(Json(None));
     };
@@ -88,7 +88,7 @@ pub async fn get(
     if access::authorize(&mut connection, &identity, target).await? != library {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
-    let credit:Option<Option<serde_json::Value>>=sqlx::query_scalar("SELECT a.credit FROM artwork_links a JOIN libraries l ON l.id=a.library_id WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND CASE WHEN $5 THEN a.backdrop_fingerprint ELSE a.fingerprint END=$4 AND (a.credit IS NULL OR NOT l.protected)").bind(kind.value()).bind(id).bind(library).bind(&blob.fingerprint).bind(backdrop).fetch_optional(&mut *connection).await?;
+    let credit:Option<Option<serde_json::Value>>=sqlx::query_scalar("SELECT a.credit FROM artwork_links a WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND CASE WHEN $5 THEN a.backdrop_fingerprint ELSE a.fingerprint END=$4").bind(kind.value()).bind(id).bind(library).bind(&blob.fingerprint).bind(backdrop).fetch_optional(&mut *connection).await?;
     let Some(credit) = credit else {
         return Ok(Json(None));
     };

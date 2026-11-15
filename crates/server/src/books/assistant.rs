@@ -268,8 +268,8 @@ pub async fn ask(
 ) -> ApiResult<Json<Assistance>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let input = input(&request, identity.child)?;
-    let (format, protected): (Option<String>, bool) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT f.probe->'book'->>'format',l.protected FROM media_files f JOIN book_entries b ON b.item_id=f.item_id JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=i.library_id WHERE {} AND f.id=$4 AND f.item_id=$5 AND f.available AND l.available",
+    let format: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT f.probe->'book'->>'format' FROM media_files f JOIN book_entries b ON b.item_id=f.item_id JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=i.library_id WHERE {} AND f.id=$4 AND f.item_id=$5 AND f.available AND l.available",
         catalog::ACCESS
     )))
     .bind(identity.age_limit)
@@ -280,9 +280,6 @@ pub async fn ask(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    if protected {
-        return Err(ApiError(StatusCode::FORBIDDEN, "assistant_private"));
-    }
     if request.task.reads_book()
         && !format.is_some_and(|format| TEXT_FORMATS.contains(&format.as_str()))
     {

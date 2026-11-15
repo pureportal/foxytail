@@ -39,7 +39,7 @@ pub enum MovieSort {
 const ADDED: &str = "(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)";
 const LAST_WATCHED: &str = "(SELECT max(p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND (p.watched OR p.position>0))";
 const FAVORITE: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN favorites f ON f.item_id=m.item_id AND f.profile_id=$2 WHERE m.movie_id=w.id)";
-const RUNTIME: &str = "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id' AND NOT l.protected),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL)))";
+const RUNTIME: &str = "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id'),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL)))";
 impl MovieSort {
     fn keys(self) -> (String, &'static str) {
         let number = match self {

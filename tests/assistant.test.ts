@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Api } from "@foxytail/sdk";
-import type { Book, BookFile } from "@foxytail/contracts";
+import type { BookFile } from "@foxytail/contracts";
 import {
   askBookAssistant,
   assistantActive,
@@ -140,19 +140,14 @@ test("connection states describe sign-in, failure and pauses", () => {
   assert.equal(assistantConnectionStatus(connection({})), "connected");
 });
 
-test("book features follow the reader, the text format and private libraries", () => {
-  const book = { protected: false } as Book;
+test("book features follow the reader and the text format", () => {
   const epub = { reader: "reflowable", format: "epub" } as BookFile;
   const mobi = { reader: "reflowable", format: "mobi" } as BookFile;
   const pdf = { reader: "pdf", format: "pdf" } as BookFile;
-  assert.deepEqual(bookAssistantScope(book, epub, true), { selection: true, reading: true });
-  assert.deepEqual(bookAssistantScope(book, mobi, true), { selection: true, reading: false });
-  assert.deepEqual(bookAssistantScope(book, pdf, true), { selection: false, reading: false });
-  assert.deepEqual(bookAssistantScope(book, epub, false), { selection: false, reading: false });
-  assert.deepEqual(bookAssistantScope({ protected: true } as Book, epub, true), {
-    selection: false,
-    reading: false,
-  });
+  assert.deepEqual(bookAssistantScope(epub, true), { selection: true, reading: true });
+  assert.deepEqual(bookAssistantScope(mobi, true), { selection: true, reading: false });
+  assert.deepEqual(bookAssistantScope(pdf, true), { selection: false, reading: false });
+  assert.deepEqual(bookAssistantScope(epub, false), { selection: false, reading: false });
 });
 
 test("translations default to a supported device language", () => {
