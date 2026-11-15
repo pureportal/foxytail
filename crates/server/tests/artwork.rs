@@ -10,7 +10,7 @@ use media_server::{
 };
 use reqwest::{Client, Method, Response};
 use serde_json::{Value, json};
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 use uuid::Uuid;
 
 async fn request(origin: &str, token: &str, method: Method, route: &str, body: Value) -> Response {
@@ -364,31 +364,10 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             .execute(&state.db)
             .await
             .unwrap();
-        let used: i64 = sqlx::query_scalar("SELECT sum(bytes)::bigint FROM artwork_blobs")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        let mut limited = state.clone();
-        let mut config = (*state.config).clone();
-        config.artwork_max_bytes = used as u64;
-        limited.config = Arc::new(config);
         image(&state, &music.join("missing/poster.jpg"), "purple").await;
-        jobs::scan_library(&limited, library).await.unwrap();
         let absent_route = format!(
             "/api/v1/artwork/item/{}",
             item("Absent")["id"].as_str().unwrap()
-        );
-        assert!(
-            value(&origin, token, Method::GET, &absent_route, Value::Null)
-                .await
-                .is_null()
-        );
-        assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT sum(bytes)::bigint FROM artwork_blobs")
-                .fetch_one(&state.db)
-                .await
-                .unwrap(),
-            used
         );
         jobs::scan_library(&state, library).await.unwrap();
         assert!(

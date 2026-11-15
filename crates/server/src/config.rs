@@ -29,7 +29,6 @@ pub struct Config {
     pub auto_migrate: bool,
     pub password_min_length: usize,
     pub cache: CacheConfig,
-    pub artwork_max_bytes: u64,
     pub release_history_days: u32,
     pub app_updates_github_token: Option<String>,
 }
@@ -247,11 +246,6 @@ impl Config {
             (60..=2_592_000).contains(&cache.retention_seconds),
             "Invalid cache retention"
         );
-        let artwork_max_bytes = value("MEDIA_ARTWORK_MAX_BYTES", "1073741824").parse()?;
-        ensure!(
-            (1_048_576..=i64::MAX as u64).contains(&artwork_max_bytes),
-            "Invalid artwork cache size"
-        );
         let library_roots = configured_paths("MEDIA_LIBRARY_ROOTS");
         ensure!(
             library_roots.iter().all(|path| path.is_absolute()),
@@ -282,7 +276,6 @@ impl Config {
             auto_migrate: value("MEDIA_AUTO_MIGRATE", "true") == "true",
             password_min_length,
             cache,
-            artwork_max_bytes,
             release_history_days,
             app_updates_github_token: if env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN").is_some()
                 || env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN_FILE").is_some()

@@ -76,14 +76,7 @@ pub(super) async fn store(state: &AppState, library: Uuid, image: Rendered) -> R
             .await?;
         cleanup::collect(state, library, Some(std::slice::from_ref(&fingerprint))).await?;
     }
-    let used: i64 = sqlx::query_scalar("SELECT used_bytes FROM artwork_storage WHERE id")
-        .fetch_one(&state.db)
-        .await?;
     let bytes = image.bytes.len() as i64;
-    ensure!(
-        (used as u64).saturating_add(bytes as u64) <= state.config.artwork_max_bytes,
-        "Artwork cache full"
-    );
     let artwork_root = validate_root(state).await?;
     tokio::fs::create_dir_all(&artwork_root).await?;
     let mut directory = jobs::safe_path(&artwork_root, &artwork_root).await?;
