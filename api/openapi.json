@@ -17377,6 +17377,14 @@
               "type": "string"
             }
           },
+          "dolby_vision": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
           "hdr": {
             "type": "boolean"
           },
@@ -17394,6 +17402,15 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "subtitle_codecs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "track_selection": {
+            "type": "boolean"
           },
           "video_codecs": {
             "type": "array",
@@ -18055,13 +18072,18 @@
           "reason_codes",
           "video_codec",
           "audio_codec",
+          "audio_conversion",
           "duration",
           "output",
-          "subtitle_offset_ms"
+          "subtitle_offset_ms",
+          "subtitle_embedded"
         ],
         "properties": {
           "audio_codec": {
             "type": "string"
+          },
+          "audio_conversion": {
+            "type": "boolean"
           },
           "audio_track": {
             "type": [
@@ -18095,6 +18117,9 @@
             "format": "double"
           },
           "subtitle_burn_in": {
+            "type": "boolean"
+          },
+          "subtitle_embedded": {
             "type": "boolean"
           },
           "subtitle_file_id": {
@@ -23186,7 +23211,8 @@
           "width",
           "height",
           "video_bitrate",
-          "audio_bitrate"
+          "audio_bitrate",
+          "audio_channels"
         ],
         "properties": {
           "audio_bitrate": {
@@ -23254,6 +23280,11 @@
               },
               "mode": {
                 "type": "string",
+          "audio_channels": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
                 "enum": [
                   "selected"
                 ]

@@ -276,3 +276,139 @@ fn surround_audio_keeps_its_channels_when_the_client_decodes_dolby() {
         ("direct", "dts")
     );
 }
+
+#[test]
+fn converted_audio_keeps_surround_channels() {
+    let source = |codec: &str, channels: u32| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080},{"index":1,"codec_type":"audio","codec_name":codec,"channels":channels}],"format":{"format_name":"matroska,webm"}});
+    let mut caps = capabilities();
+    let output = |source: &serde_json::Value, caps: &Capabilities| {
+        let plan = decide(source, caps, Selection::default()).unwrap();
+        assert!(plan.audio_conversion);
+        (
+            plan.audio_codec,
+            plan.output.audio_channels,
+            plan.output.audio_bitrate,
+        )
+    };
+    assert_eq!(output(&source("dts", 6), &caps), ("aac".into(), 6, 384_000));
+    assert_eq!(
+        output(&source("truehd", 8), &caps),
+        ("aac".into(), 8, 512_000)
+    );
+    assert_eq!(output(&source("dts", 2), &caps), ("aac".into(), 2, 192_000));
+    caps.audio_codecs.push("eac3".into());
+    assert_eq!(
+        output(&source("truehd", 8), &caps),
+        ("eac3".into(), 6, 640_000)
+    );
+    caps.max_bitrate = 2_000_000;
+    assert_eq!(
+        output(&source("truehd", 8), &caps),
+        ("eac3".into(), 6, 400_000)
+    );
+}
+
+#[test]
+fn video_conversion_keeps_audio_the_client_can_play() {
+    let source = |codec: &str| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"color_transfer":"smpte2084"},{"index":1,"codec_type":"audio","codec_name":codec,"channels":8}],"format":{"format_name":"matroska,webm"}});
+    let mut caps = capabilities();
+    caps.audio_codecs.extend(["eac3".into(), "truehd".into()]);
+    let kept = decide(&source("eac3"), &caps, Selection::default()).unwrap();
+    assert_eq!(kept.mode, "video-transcode");
+    assert!(!kept.audio_conversion);
+    assert_eq!(kept.audio_codec, "eac3");
+    let streamed = decide(&source("truehd"), &caps, Selection::default()).unwrap();
+    assert!(streamed.audio_conversion);
+    assert_eq!(
+        (
+            streamed.audio_codec.as_str(),
+            streamed.output.audio_channels
+        ),
+        ("eac3", 6)
+    );
+    let requested = decide(
+        &source("eac3"),
+        &caps,
+        Selection {
+            conversion: Conversion::Audio,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(requested.audio_conversion);
+    assert_eq!(
+        (
+            requested.audio_codec.as_str(),
+            requested.output.audio_channels
+        ),
+        ("aac", 8)
+    );
+}
+
+#[test]
+fn dolby_vision_is_removed_only_when_the_base_layer_plays_on_its_own() {
+    let source = |profile: u8, base_layer: u8| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"color_transfer":"smpte2084","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":profile,"dv_bl_signal_compatibility_id":base_layer}]},{"index":1,"codec_type":"audio","codec_name":"eac3","channels":6}],"format":{"format_name":"matroska,webm"}});
+    let mut caps = capabilities();
+    caps.containers.push("mkv".into());
+    caps.video_codecs.push("hevc".into());
+    caps.audio_codecs.push("eac3".into());
+    caps.hdr = true;
+    let removed = decide(&source(7, 6), &caps, Selection::default()).unwrap();
+    assert_eq!(removed.mode, "remux");
+    assert!(!removed.audio_conversion);
+    assert!(
+        removed
+            .reason_codes
+            .iter()
+            .any(|reason| reason == "DOLBY_VISION_REMOVED")
+    );
+    caps.dolby_vision = vec![7, 8];
+    assert_eq!(
+        decide(&source(7, 6), &caps, Selection::default())
+            .unwrap()
+            .mode,
+        "direct"
+    );
+    caps.dolby_vision.clear();
+    assert_eq!(
+        decide(&source(5, 0), &caps, Selection::default())
+            .unwrap()
+            .mode,
+        "direct"
+    );
+}
+
+#[test]
+fn players_that_switch_tracks_keep_the_original_file() {
+    let source = json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160},{"index":1,"codec_type":"audio","codec_name":"dts","channels":6},{"index":2,"codec_type":"audio","codec_name":"truehd","channels":8},{"index":3,"codec_type":"subtitle","codec_name":"hdmv_pgs_subtitle"}],"format":{"format_name":"matroska,webm"}});
+    let mut caps = capabilities();
+    caps.containers.push("mkv".into());
+    caps.video_codecs.push("hevc".into());
+    caps.audio_codecs.extend(["dts".into(), "truehd".into()]);
+    caps.max_width = 3840;
+    caps.max_height = 2160;
+    let choose = |caps: &Capabilities| {
+        decide(
+            &source,
+            caps,
+            Selection {
+                audio_track: Some(2),
+                subtitle_track: Some(3),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let server = choose(&caps);
+    assert_eq!(server.mode, "video-transcode");
+    assert!(server.subtitle_burn_in);
+    caps.track_selection = true;
+    caps.subtitle_codecs = vec!["hdmv_pgs_subtitle".into()];
+    let player = choose(&caps);
+    assert_eq!(player.mode, "direct");
+    assert_eq!(player.audio_track, Some(2));
+    assert!(player.subtitle_embedded && !player.subtitle_burn_in);
+    caps.audio_codecs.retain(|codec| codec != "truehd");
+    let converted = choose(&caps);
+    assert!(!converted.subtitle_embedded && converted.subtitle_burn_in);
+}

@@ -38,6 +38,9 @@ fn incompatible_hdr_never_gets_a_direct_plan() {
         max_width: 1920,
         max_height: 1080,
         max_bitrate: 10000000,
+        dolby_vision: vec![],
+        track_selection: false,
+        subtitle_codecs: vec![],
     };
     let decision = decide(&source, &caps, Selection::default()).unwrap();
     assert_eq!(decision.mode, "video-transcode");

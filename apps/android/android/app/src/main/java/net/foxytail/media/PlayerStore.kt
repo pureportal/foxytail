@@ -1,6 +1,7 @@
 package net.foxytail.media
 
 import android.content.Context
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -36,10 +37,14 @@ object PlayerStore {
     private var sensitiveExit: (() -> Unit)? = null
     private var stopping = CompletableFuture.completedFuture<Void>(null)
 
-    private fun create(context: Context, http: OkHttpClient): ExoPlayer =
-        create(context, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+    private fun create(context: Context, http: OkHttpClient, audio: AudioAttributes): ExoPlayer =
+        create(context, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)), audio)
 
-    private fun create(context: Context, sources: MediaSource.Factory): ExoPlayer {
+    private fun create(
+        context: Context,
+        sources: MediaSource.Factory,
+        audio: AudioAttributes,
+    ): ExoPlayer {
         val renderers =
             DefaultRenderersFactory(context)
                 .setEnableDecoderFallback(false)
@@ -52,7 +57,7 @@ object PlayerStore {
             .setMediaSourceFactory(sources)
             .build()
             .apply {
-                setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
+                setAudioAttributes(audio, true)
                 setHandleAudioBecomingNoisy(true)
             }
     }
@@ -68,7 +73,7 @@ object PlayerStore {
         sensitive = first.protectedContent
         sensitiveExit = if (sensitive) onSensitiveExit else null
         foreground = true
-        val next = create(context, sessions.http)
+        val next = create(context, sessions.http, movieAudio)
         player = next
         video = VideoController(next, sessions, first) { sessionId = it }
     }
@@ -82,7 +87,7 @@ object PlayerStore {
         resume: Boolean,
     ) {
         stop()
-        val next = create(context, sessions.http).apply { setWakeMode(C.WAKE_MODE_LOCAL) }
+        val next = create(context, sessions.http, musicAudio).apply { setWakeMode(C.WAKE_MODE_LOCAL) }
         player = next
         foreground = false
         music = MusicController(next, api, sessions, queue, first, resume) { sessionId = it }
@@ -92,7 +97,11 @@ object PlayerStore {
         stop()
         val downloads = OfflineDownloads.get(context)
         val next =
-            create(context, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, downloads.source))).apply {
+            create(
+                context,
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(context, downloads.source)),
+                if (items[start].music) musicAudio else movieAudio,
+            ).apply {
                 if (items[start].music) setWakeMode(C.WAKE_MODE_LOCAL)
                 setMediaItems(items.map { it.mediaItem }, start, items[start].startMs)
                 prepare()

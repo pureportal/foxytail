@@ -61,7 +61,7 @@ fn media_budget(source_size: i64, plan: &Decision) -> ApiResult<i64> {
             plan.duration * (plan.output.video_bitrate + plan.output.audio_bitrate) as f64 / 8.
                 * 1.5
         } else {
-            source_size as f64 * 1.25 + plan.duration * 192_000. / 8. * 1.5
+            source_size as f64 * 1.25 + plan.duration * plan.output.audio_bitrate as f64 / 8. * 1.5
         }
         + 2_097_152.;
     if !bytes.is_finite() || bytes <= 0. || bytes >= i64::MAX as f64 {
@@ -118,7 +118,7 @@ fn media_key(source: &Source, plan: &Decision, signature: &str, encoder: Option<
             encoder.unwrap_or(crate::hardware::SOFTWARE_ENCODER),
             plan.output
         ]),
-        "audio-transcode" => json!([plan.output.audio_bitrate]),
+        "audio-transcode" => json!([plan.output.audio_bitrate, plan.output.audio_channels]),
         _ => serde_json::Value::Null,
     };
     security::digest(
@@ -131,6 +131,8 @@ fn media_key(source: &Source, plan: &Decision, signature: &str, encoder: Option<
             plan.mode,
             plan.video_codec,
             plan.audio_codec,
+            plan.audio_conversion,
+            plan.dolby_vision_removed(),
             plan.video_track,
             plan.audio_track,
             plan.subtitle_track.filter(|_| plan.subtitle_burn_in),
@@ -470,6 +472,17 @@ mod tests {
         plan.start_position = 600.;
         assert_ne!(whole, media_key(&source, &plan, "engine", None));
         plan.start_position = 0.;
+        let copied = media_key(&source, &plan, "engine", None);
+        plan.audio_conversion = !plan.audio_conversion;
+        assert_ne!(copied, media_key(&source, &plan, "engine", None));
+        plan.audio_conversion = !plan.audio_conversion;
+        plan.reason_codes.push("DOLBY_VISION_REMOVED".into());
+        assert_ne!(copied, media_key(&source, &plan, "engine", None));
+        plan.reason_codes.clear();
+        plan.mode = "audio-transcode".into();
+        let mixed = media_key(&source, &plan, "engine", None);
+        plan.output.audio_channels = 6;
+        assert_ne!(mixed, media_key(&source, &plan, "engine", None));
         plan.mode = "video-transcode".into();
         let encoded = media_key(&source, &plan, "engine", None);
         assert_ne!(

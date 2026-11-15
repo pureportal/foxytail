@@ -3,10 +3,12 @@ package net.foxytail.media
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -102,7 +104,8 @@ internal class VideoController(
                 .setPreferredAudioLanguage(audio?.language)
                 .setTrackTypeDisabled(
                     C.TRACK_TYPE_TEXT,
-                    next.item.localConfiguration?.subtitleConfigurations.isNullOrEmpty(),
+                    !next.subtitleEmbedded &&
+                        next.item.localConfiguration?.subtitleConfigurations.isNullOrEmpty(),
                 )
                 .build()
         player.setMediaItem(next.item, (resume.position * 1000).toLong())
@@ -299,17 +302,61 @@ internal class VideoController(
 
     override fun onTracksChanged(tracks: Tracks) {
         if (closed) return
+        val missing =
+            listOfNotNull(captionOverride(tracks), subtitleOverride(tracks), audioOverride(tracks))
+                .filter { player.trackSelectionParameters.overrides[it.mediaTrackGroup] != it }
+        if (missing.isEmpty()) return
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .apply { missing.forEach { setOverrideForType(it) } }
+                .build()
+    }
+
+    private fun captionOverride(tracks: Tracks): TrackSelectionOverride? {
         val caption = "foxytail-caption-${source.sessionId}"
-        val group =
-            tracks.groups.firstOrNull { group ->
-                group.type == C.TRACK_TYPE_TEXT &&
-                    (0 until group.length).any { group.getTrackFormat(it).id == caption }
-            } ?: return
-        val index = (0 until group.length).first { group.getTrackFormat(it).id == caption }
-        val override = TrackSelectionOverride(group.mediaTrackGroup, index)
-        if (player.trackSelectionParameters.overrides[group.mediaTrackGroup] != override)
-            player.trackSelectionParameters =
-                player.trackSelectionParameters.buildUpon().setOverrideForType(override).build()
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            val index =
+                (0 until group.length).firstOrNull { group.getTrackFormat(it).id == caption }
+                    ?: continue
+            return TrackSelectionOverride(group.mediaTrackGroup, index)
+        }
+        return null
+    }
+
+    private fun audioOverride(tracks: Tracks): TrackSelectionOverride? =
+        if (source.mode != DIRECT) null
+        else
+            embeddedOverride(
+                tracks,
+                C.TRACK_TYPE_AUDIO,
+                source.tracks.audio,
+                source.selection.audio,
+            )
+
+    private fun subtitleOverride(tracks: Tracks): TrackSelectionOverride? =
+        if (!source.subtitleEmbedded) null
+        else
+            embeddedOverride(
+                tracks,
+                C.TRACK_TYPE_TEXT,
+                source.tracks.subtitles.filter { it.index != null },
+                source.selection.subtitle,
+            )
+
+    private fun embeddedOverride(
+        tracks: Tracks,
+        type: Int,
+        listed: List<VideoTrack>,
+        index: Int?,
+    ): TrackSelectionOverride? {
+        val ordinal = listed.indexOfFirst { it.index == index }
+        val groups = tracks.groups.filter { it.type == type }
+        if (ordinal < 0 || groups.size != listed.size) return null
+        return groups[ordinal]
+            .takeIf { it.isSupported }
+            ?.let { TrackSelectionOverride(it.mediaTrackGroup, 0) }
     }
 
     override fun onPlaybackStateChanged(state: Int) {
@@ -322,8 +369,18 @@ internal class VideoController(
         if (!playWhenReady) reportProgress()
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onPlayerError(error: PlaybackException) {
         if (closed) return
+        val audioFailure =
+            error.errorCode / 1000 == AUDIO_TRACK_ERRORS ||
+                error is ExoPlaybackException &&
+                    error.type == ExoPlaybackException.TYPE_RENDERER &&
+                    MimeTypes.isAudio(error.rendererFormat?.sampleMimeType)
+        if (audioFailure && !source.audioConverted) {
+            switchTo(source.selection, AUDIO_CONVERSION_REQUEST)
+            return
+        }
         if (error.errorCode / 1000 == DECODING_ERRORS && source.mode != VIDEO_TRANSCODE) {
             convertVideo()
             return
@@ -368,9 +425,12 @@ internal class VideoController(
     }
 
     private companion object {
+        const val DIRECT = "direct"
         const val VIDEO_TRANSCODE = "video-transcode"
         const val VIDEO_TRANSCODE_REQUEST = "video"
+        const val AUDIO_CONVERSION_REQUEST = "audio"
         const val DECODING_ERRORS = 4
+        const val AUDIO_TRACK_ERRORS = 5
         const val STALL_CHECK_MS = 2000L
         const val STALL_CHECKS = 3
         const val STALL_BUFFER_MS = 5000L

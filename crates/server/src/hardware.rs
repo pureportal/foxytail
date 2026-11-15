@@ -156,6 +156,7 @@ pub async fn diagnose(state: &AppState) -> Result<Value> {
                     height: 128,
                     video_bitrate: 500_000,
                     audio_bitrate: 0,
+                    audio_channels: 0,
                 },
             ))
             .args(["-c:v", selected])

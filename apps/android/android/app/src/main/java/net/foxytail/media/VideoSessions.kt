@@ -23,7 +23,9 @@ internal class VideoSource(
     val duration: Double,
     var revision: Long,
     val subtitleBurnIn: Boolean,
+    val subtitleEmbedded: Boolean,
     val mode: String,
+    val audioConverted: Boolean,
 ) {
     var sequence = 0L
     var revoked = false
@@ -180,7 +182,9 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             )
             require(
                 (chosen.subtitle != null || chosen.sidecar != null) ==
-                    (subtitle != null || plan.optBoolean("subtitle_burn_in"))
+                    (subtitle != null ||
+                        plan.optBoolean("subtitle_burn_in") ||
+                        plan.getBoolean("subtitle_embedded"))
             )
             if (stopped) throw PlaybackApiError("playback_stopped")
             addresses[id] = address
@@ -226,7 +230,9 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
                     duration,
                     detail.optLong("revision", 0),
                     plan.optBoolean("subtitle_burn_in"),
+                    plan.getBoolean("subtitle_embedded"),
                     plan.getString("mode"),
+                    plan.getBoolean("audio_conversion"),
                 )
             queue?.attach(source)
             return source

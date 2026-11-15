@@ -429,7 +429,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 sessions =
                     VideoSessions(
                         PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion),
-                        playerCapabilities(reactApplicationContext),
+                        videoCapabilities(reactApplicationContext),
                     )
                 val prepared = sessions
                 synchronized(playbackGeneration) {

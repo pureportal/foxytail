@@ -243,7 +243,6 @@ async fn captions(
 }
 
 const ENCODER_ERROR_TAIL: usize = 4096;
-const SURROUND_AUDIO_BITRATE: &str = "640k";
 
 async fn error_tail(mut stderr: tokio::process::ChildStderr) -> String {
     let mut tail = Vec::new();
@@ -354,21 +353,18 @@ async fn render(
         }
     } else {
         command.args(["-c:v", "copy"]);
+        if decision.dolby_vision_removed() {
+            command.args(["-bsf:v", "dovi_rpu=strip=1"]);
+        }
     }
-    let transcode_audio = decision.mode == "audio-transcode" || decision.mode == "video-transcode";
-    match decision.audio_codec.as_str() {
-        "aac" if transcode_audio => {
-            command
-                .args(["-c:a", "aac", "-b:a"])
-                .arg(decision.output.audio_bitrate.to_string())
-                .args(["-ac", "2"]);
-        }
-        codec @ ("ac3" | "eac3") if transcode_audio => {
-            command.args(["-c:a", codec, "-b:a", SURROUND_AUDIO_BITRATE, "-ac", "6"]);
-        }
-        _ => {
-            command.args(["-c:a", "copy"]);
-        }
+    if decision.audio_conversion {
+        command
+            .args(["-c:a", &decision.audio_codec, "-b:a"])
+            .arg(decision.output.audio_bitrate.to_string())
+            .arg("-ac")
+            .arg(decision.output.audio_channels.to_string());
+    } else {
+        command.args(["-c:a", "copy"]);
     }
     command
         .args([

@@ -135,7 +135,7 @@ async fn source(
         })
         .collect::<ApiResult<Vec<_>>>()?
         .into_iter()
-        .min_by_key(|(_, d)| planner::cost(d))
+        .min_by_key(|(_, d)| planner::converts_video(d))
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     if decision.mode == "video-transcode" && state.config.encoder.is_none() {
         decision.output = decision.output.bounded(
@@ -226,8 +226,7 @@ pub(crate) async fn open(
             ));
         }
     }
-    if decision.mode != "direct"
-        && !decision.audio_codec.is_empty()
+    if decision.audio_conversion
         && decision.audio_codec == "aac"
         && !input.capabilities.audio_codecs.iter().any(|c| c == "aac")
     {
@@ -776,6 +775,7 @@ mod tests {
             height: 1600,
             video_bitrate: 20_000_000,
             audio_bitrate: 192_000,
+            audio_channels: 2,
         }
         .bounded(1920, 1080);
         assert_eq!(
@@ -792,6 +792,7 @@ mod tests {
             height: 720,
             video_bitrate: 4_000_000,
             audio_bitrate: 128_000,
+            audio_channels: 2,
         }
         .bounded(1920, 1080);
         assert_eq!((small.width, small.height), (1280, 720));

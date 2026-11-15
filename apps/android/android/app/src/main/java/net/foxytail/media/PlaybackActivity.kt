@@ -204,7 +204,10 @@ class PlaybackActivity : Activity() {
             if (subtitle) Media3Drawables.exo_styled_controls_subtitle_on
             else Media3Drawables.exo_styled_controls_subtitle_off
         )
-        show(delay, subtitle && source?.subtitleBurnIn == false)
+        show(
+            delay,
+            subtitle && source?.subtitleBurnIn == false && !source.subtitleEmbedded,
+        )
         show(chapters, source != null && source.chapters.size > 1)
         listOf(audio, videoTrack, subtitles, delay, chapters, version, sleep, quality)
             .forEach { it.isEnabled = current?.busy == false }

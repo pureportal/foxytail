@@ -105,18 +105,11 @@ pub async fn resolve(
                 continue;
             }
         };
-        if chosen
-            .as_ref()
-            .is_none_or(|(_, previous): &(catalog::FileRow, Decision)| {
-                playback::planner::cost(&plan) < playback::planner::cost(previous)
-            })
-        {
+        let keeps_video = !playback::planner::converts_video(&plan);
+        if chosen.is_none() || keeps_video {
             chosen = Some((row, plan));
         }
-        if chosen
-            .as_ref()
-            .is_some_and(|(_, plan)| playback::planner::cost(plan) == 0)
-        {
+        if keeps_video {
             break;
         }
     }

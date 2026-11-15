@@ -11,6 +11,7 @@ const reasons: Record<string, string> = {
   BITRATE_LIMIT: "Bitrate limit",
   HDR_OUTPUT_UNAVAILABLE: "HDR not available on this display",
   HDR_TONE_MAPPING: "HDR converted to SDR",
+  DOLBY_VISION_REMOVED: "Dolby Vision not supported here",
   AUDIO_TRACK_SELECTION: "Audio track choice",
   VIDEO_TRACK_SELECTION: "Video track choice",
   SUBTITLE_BURN_IN: "Image subtitles rendered into the picture",

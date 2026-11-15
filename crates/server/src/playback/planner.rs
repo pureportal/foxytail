@@ -18,6 +18,12 @@ pub struct Capabilities {
     pub max_width: u64,
     #[serde(default)]
     pub max_height: u64,
+    #[serde(default)]
+    pub dolby_vision: Vec<u8>,
+    #[serde(default)]
+    pub track_selection: bool,
+    #[serde(default)]
+    pub subtitle_codecs: Vec<String>,
 }
 #[derive(Clone, Copy, Default, Deserialize, PartialEq, PartialOrd, utoipa::ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -59,6 +65,7 @@ pub struct Decision {
     pub reason_codes: Vec<String>,
     pub video_codec: String,
     pub audio_codec: String,
+    pub audio_conversion: bool,
     pub duration: f64,
     pub output: OutputLimits,
     pub video_track: Option<u32>,
@@ -68,13 +75,22 @@ pub struct Decision {
     pub subtitle_offset_ms: i32,
     #[serde(default)]
     pub subtitle_burn_in: bool,
+    pub subtitle_embedded: bool,
     #[serde(default)]
     pub start_position: f64,
 }
 
 impl Decision {
     pub(crate) fn text_subtitles(&self) -> bool {
-        !self.subtitle_burn_in && (self.subtitle_track.is_some() || self.subtitle_file_id.is_some())
+        !self.subtitle_burn_in
+            && !self.subtitle_embedded
+            && (self.subtitle_track.is_some() || self.subtitle_file_id.is_some())
+    }
+
+    pub(crate) fn dolby_vision_removed(&self) -> bool {
+        self.reason_codes
+            .iter()
+            .any(|reason| reason == DOLBY_VISION_REMOVED)
     }
 }
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -83,6 +99,7 @@ pub struct OutputLimits {
     pub height: u64,
     pub video_bitrate: u64,
     pub audio_bitrate: u64,
+    pub audio_channels: u32,
 }
 impl OutputLimits {
     pub(crate) fn bounded(self, max_width: u64, max_height: u64) -> Self {
@@ -97,7 +114,7 @@ impl OutputLimits {
             width,
             height,
             video_bitrate: self.video_bitrate.min(target_bitrate(width, height)),
-            audio_bitrate: self.audio_bitrate,
+            ..self
         }
     }
 }
@@ -108,15 +125,46 @@ fn target_bitrate(width: u64, height: u64) -> u64 {
         4_000_000
     }
 }
-pub(crate) fn cost(decision: &Decision) -> u8 {
-    match decision.mode.as_str() {
-        "direct" => 0,
-        "remux" => 1,
-        "audio-transcode" => 2,
-        _ => 3,
+pub(crate) fn converts_video(decision: &Decision) -> bool {
+    decision.mode == "video-transcode"
+}
+const DOLBY_VISION_REMOVED: &str = "DOLBY_VISION_REMOVED";
+const STREAMABLE_AUDIO: [&str; 5] = ["aac", "mp3", "ac3", "eac3", "alac"];
+
+fn dolby_codec(codec: &str) -> bool {
+    matches!(codec, "ac3" | "eac3")
+}
+
+fn audio_channels(codec: &str, source: u32) -> u32 {
+    let channels = match source {
+        0 => 2,
+        1 | 2 => source,
+        3..=6 => 6,
+        _ => 8,
+    };
+    if dolby_codec(codec) {
+        channels.min(6)
+    } else {
+        channels
     }
 }
-fn output_limits(video: Option<&Value>, caps: &Capabilities) -> OutputLimits {
+
+fn audio_bitrate(codec: &str, channels: u32, max_bitrate: u64) -> u64 {
+    let ceiling = if dolby_codec(codec) {
+        640_000
+    } else if channels > 2 {
+        64_000 * u64::from(channels)
+    } else {
+        192_000
+    };
+    if max_bitrate == 0 {
+        ceiling
+    } else {
+        (max_bitrate / 5).clamp(32_000, ceiling)
+    }
+}
+
+fn output_limits(video: Option<&Value>, caps: &Capabilities, audio: (&str, u32)) -> OutputLimits {
     let width = video.and_then(|v| v["width"].as_u64()).unwrap_or(1920);
     let height = video.and_then(|v| v["height"].as_u64()).unwrap_or(1080);
     let max_width = if caps.max_width == 0 {
@@ -132,11 +180,8 @@ fn output_limits(video: Option<&Value>, caps: &Capabilities) -> OutputLimits {
     let scale = (max_width as f64 / width.max(1) as f64)
         .min(max_height as f64 / height.max(1) as f64)
         .min(1.);
-    let audio_bitrate = if caps.max_bitrate == 0 {
-        192_000
-    } else {
-        (caps.max_bitrate / 5).clamp(32_000, 192_000)
-    };
+    let (audio_codec, audio_channels) = audio;
+    let audio_bitrate = audio_bitrate(audio_codec, audio_channels, caps.max_bitrate);
     let output_width = ((width as f64 * scale) as u64 / 2 * 2).max(2);
     let output_height = ((height as f64 * scale) as u64 / 2 * 2).max(2);
     let target = target_bitrate(output_width, output_height);
@@ -155,22 +200,48 @@ fn output_limits(video: Option<&Value>, caps: &Capabilities) -> OutputLimits {
         height: output_height,
         video_bitrate,
         audio_bitrate,
+        audio_channels,
     }
 }
-fn converted_audio(audio: Option<&Value>, caps: &Capabilities) -> &'static str {
-    let surround = audio
-        .and_then(|stream| stream["channels"].as_u64())
-        .is_some_and(|channels| channels > 2);
+fn converted_audio(channels: u32, caps: &Capabilities, recovery: bool) -> &'static str {
     let supported = |codec: &str| caps.audio_codecs.iter().any(|value| value == codec);
-    if surround && supported("eac3") {
+    if recovery || channels <= 2 {
+        "aac"
+    } else if supported("eac3") {
         "eac3"
-    } else if surround && supported("ac3") {
+    } else if supported("ac3") {
         "ac3"
     } else {
         "aac"
     }
 }
+fn dolby_vision(video: &Value) -> Option<(u8, u64)> {
+    let record = video["side_data_list"].as_array()?.iter().find(|data| {
+        data["side_data_type"]
+            .as_str()
+            .is_some_and(|kind| kind.starts_with("DOVI"))
+    })?;
+    Some((
+        u8::try_from(record["dv_profile"].as_u64()?).ok()?,
+        record["dv_bl_signal_compatibility_id"]
+            .as_u64()
+            .unwrap_or(0),
+    ))
+}
 pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiResult<Decision> {
+    let decision = plan(probe, caps, selection, true)?;
+    if decision.subtitle_embedded && decision.mode != "direct" {
+        plan(probe, caps, selection, false)
+    } else {
+        Ok(decision)
+    }
+}
+fn plan(
+    probe: &Value,
+    caps: &Capabilities,
+    selection: Selection,
+    embedded_subtitles: bool,
+) -> ApiResult<Decision> {
     if !crate::media::input::supported(probe) {
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -185,9 +256,14 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
     let audio = tracks::select(probe, "audio", selection.audio_track)?;
     let subtitle = tracks::select(probe, "subtitle", selection.subtitle_track)?;
     let subtitle_codec = subtitle.map(|track| track["codec_name"].as_str().unwrap_or(""));
-    let subtitle_burn_in = subtitle_codec.is_some_and(tracks::bitmap_subtitle);
-    if subtitle_codec.is_some_and(|codec| !tracks::basic_subtitle(codec) && !subtitle_burn_in)
-        || subtitle_burn_in && video.is_none()
+    let subtitle_embedded = embedded_subtitles
+        && caps.track_selection
+        && subtitle_codec.is_some_and(|codec| caps.subtitle_codecs.iter().any(|c| c == codec));
+    let subtitle_burn_in =
+        !subtitle_embedded && subtitle_codec.is_some_and(tracks::bitmap_subtitle);
+    if subtitle_codec.is_some_and(|codec| {
+        !tracks::basic_subtitle(codec) && !subtitle_burn_in && !subtitle_embedded
+    }) || subtitle_burn_in && video.is_none()
     {
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -243,28 +319,42 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
             .find(|s| s["codec_type"] == kind && s["disposition"]["attached_pic"] != 1)
     };
     let video_selected = video != first("video");
-    let audio_selected = audio != first("audio");
+    let audio_selected = !caps.track_selection && audio != first("audio");
     let container_unsupported = !caps.containers.iter().any(|s| s == container);
-    let requested_audio = selection.conversion >= Conversion::Audio;
-    let container_conversion =
-        container_unsupported || video_selected || audio_selected || requested_audio;
+    let requested_audio = selection.conversion == Conversion::Audio;
+    let dolby_vision_removed = !video_conversion
+        && video
+            .and_then(dolby_vision)
+            .is_some_and(|(profile, base_layer)| {
+                base_layer != 0 && !caps.dolby_vision.contains(&profile)
+            });
+    let container_conversion = container_unsupported
+        || video_selected
+        || audio_selected
+        || requested_audio
+        || dolby_vision_removed;
+    if dolby_vision_removed {
+        reasons.push(DOLBY_VISION_REMOVED.to_owned());
+    }
     if audio_selected {
         reasons.push("AUDIO_TRACK_SELECTION".into());
     }
     if video_selected {
         reasons.push("VIDEO_TRACK_SELECTION".into());
     }
-    if requested_audio && !a.is_empty() && selection.conversion == Conversion::Audio {
+    if requested_audio && !a.is_empty() {
         reasons.push("AUDIO_CONVERSION_REQUESTED".into());
     }
-    let transport_audio_conversion = container_conversion
+    let audio_supported = caps.audio_codecs.iter().any(|s| s == a);
+    let transport_audio_conversion = (container_conversion || video_conversion)
         && !a.is_empty()
-        && !matches!(a, "aac" | "mp3" | "ac3" | "eac3" | "alac");
+        && !STREAMABLE_AUDIO.contains(&a);
     let audio_conversion = !a.is_empty()
         && (requested_audio
-            || !caps.audio_codecs.iter().any(|s| s == a)
-            || transport_audio_conversion);
-    if !a.is_empty() && !caps.audio_codecs.iter().any(|s| s == a) {
+            || !audio_supported
+            || transport_audio_conversion
+            || video_conversion && v.is_empty());
+    if !a.is_empty() && !audio_supported {
         reasons.push("AUDIO_CODEC_UNSUPPORTED".to_owned());
     }
     if transport_audio_conversion {
@@ -292,6 +382,22 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
     {
         reasons.push("HDR_TONE_MAPPING".into());
     }
+    let source_channels = audio
+        .and_then(|stream| stream["channels"].as_u64())
+        .and_then(|channels| u32::try_from(channels).ok())
+        .unwrap_or(0);
+    let audio_codec = if a.is_empty() {
+        ""
+    } else if audio_conversion {
+        converted_audio(source_channels, caps, requested_audio)
+    } else {
+        a
+    };
+    let output_channels = if audio_conversion {
+        audio_channels(audio_codec, source_channels)
+    } else {
+        source_channels.max(1)
+    };
     Ok(Decision {
         mode: mode.into(),
         delivery: if mode == "direct" {
@@ -302,19 +408,13 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
         .into(),
         reason_codes: reasons,
         video_codec: if mode == "video-transcode" { "h264" } else { v }.into(),
-        audio_codec: if a.is_empty() {
-            ""
-        } else if audio_conversion || mode == "video-transcode" {
-            converted_audio(audio, caps)
-        } else {
-            a
-        }
-        .into(),
+        audio_codec: audio_codec.into(),
+        audio_conversion,
         duration: probe["format"]["duration"]
             .as_str()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0.),
-        output: output_limits(video, caps),
+        output: output_limits(video, caps, (audio_codec, output_channels)),
         video_track: video
             .and_then(|s| s["index"].as_u64())
             .and_then(|v| u32::try_from(v).ok()),
@@ -325,6 +425,7 @@ pub fn decide(probe: &Value, caps: &Capabilities, selection: Selection) -> ApiRe
         subtitle_file_id: None,
         subtitle_offset_ms: 0,
         subtitle_burn_in,
+        subtitle_embedded,
         start_position: 0.,
     })
 }

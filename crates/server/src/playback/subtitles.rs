@@ -33,7 +33,7 @@ pub async fn serve(
         .await
         .map_err(|_| ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     let selected: bool = sqlx::query_scalar(
-        "SELECT (plan->>'subtitle_track' IS NOT NULL AND plan->>'subtitle_burn_in' IS DISTINCT FROM 'true') OR subtitle_file_id IS NOT NULL FROM playback_sessions WHERE id=$1",
+        "SELECT (plan->>'subtitle_track' IS NOT NULL AND plan->>'subtitle_burn_in' IS DISTINCT FROM 'true' AND plan->>'subtitle_embedded' IS DISTINCT FROM 'true') OR subtitle_file_id IS NOT NULL FROM playback_sessions WHERE id=$1",
     )
     .bind(id)
     .fetch_one(&state.db)

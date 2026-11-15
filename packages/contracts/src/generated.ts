@@ -4083,10 +4083,13 @@ export interface components {
     Capabilities: {
       audio_codecs: string[];
       containers: string[];
+      dolby_vision?: number[];
       hdr?: boolean;
       max_bitrate?: number;
       max_height?: number;
       max_width?: number;
+      subtitle_codecs?: string[];
+      track_selection?: boolean;
       video_codecs: string[];
     };
     CatalogImportInput: {
@@ -4236,6 +4239,7 @@ export interface components {
     Conversion: "auto" | "audio" | "video";
     Decision: {
       audio_codec: string;
+      audio_conversion: boolean;
       audio_track?: number | null;
       delivery: string;
       duration: number;
@@ -4244,6 +4248,7 @@ export interface components {
       reason_codes: string[];
       start_position?: number;
       subtitle_burn_in?: boolean;
+      subtitle_embedded: boolean;
       subtitle_file_id?: string | null;
       subtitle_offset_ms: number;
       subtitle_track?: number | null;
@@ -5308,6 +5313,7 @@ export interface components {
     PairingApprovers:
       | {
           mode: "all";
+      audio_channels: number;
         }
       | {
           account_ids: string[];
