@@ -29,24 +29,35 @@ export function PlayerTimeline({
   const [invalidTime, setInvalidTime] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const scrubber = useRef<HTMLDivElement>(null);
+  const dragging = useRef<number | null>(null);
   const [scrubbing, setScrubbing] = useState<number | null>(null);
+  const [pending, setPending] = useState<{ target: number; from: number } | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [remaining, setRemaining] = useState(false);
-  const commit = useRef(onSeek);
-  commit.current = onSeek;
+  const commit = (target: number) => {
+    setPending({ target, from: position });
+    setScrubbing(null);
+    onSeek(target);
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
   useEffect(() => {
     const node = input.current;
     if (!node) return;
-    const change = () => {
-      commit.current(Number(node.value));
-      setScrubbing(null);
-    };
+    const change = () => commitRef.current(Number(node.value));
     node.addEventListener("change", change);
     return () => node.removeEventListener("change", change);
   }, []);
+  useEffect(() => {
+    if (pending && !disabled && position !== pending.from) setPending(null);
+  }, [pending, position, disabled]);
   const span = duration || 1;
-  const shown = scrubbing ?? Math.min(position, duration);
+  const shown = scrubbing ?? pending?.target ?? Math.min(position, duration);
   const fraction = (value: number) => Math.min(1, Math.max(0, value / span));
+  const pointed = (clientX: number) => {
+    const box = scrubber.current!.getBoundingClientRect();
+    return box.width > 0 ? Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * span : 0;
+  };
   const percent = (value: number) => `${fraction(value) * 100}%`;
   const preview = hovered ?? scrubbing;
   const frame = usePlayerPreview(disabled ? null : previewUrl, preview, duration);
@@ -62,7 +73,7 @@ export function PlayerTimeline({
               setInvalidTime(true);
               return;
             }
-            commit.current(Math.min(target, duration));
+            commit(Math.min(target, duration));
             onGoToTime(false);
           }}
         >
@@ -94,10 +105,27 @@ export function PlayerTimeline({
       <div
         ref={scrubber}
         className="player-scrubber"
+        onPointerDown={(event) => {
+          if (disabled || (event.pointerType === "mouse" && event.button !== 0)) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          input.current?.focus({ preventScroll: true });
+          dragging.current = event.pointerId;
+          setScrubbing(pointed(event.clientX));
+        }}
         onPointerMove={(event) => {
-          const box = scrubber.current?.getBoundingClientRect();
-          if (box && box.width > 0 && event.pointerType === "mouse")
-            setHovered(((event.clientX - box.left) / box.width) * span);
+          if (dragging.current === event.pointerId) setScrubbing(pointed(event.clientX));
+          else if (event.pointerType === "mouse") setHovered(pointed(event.clientX));
+        }}
+        onPointerUp={(event) => {
+          if (dragging.current !== event.pointerId) return;
+          dragging.current = null;
+          commit(pointed(event.clientX));
+        }}
+        onPointerCancel={(event) => {
+          if (dragging.current !== event.pointerId) return;
+          dragging.current = null;
+          setScrubbing(null);
         }}
         onPointerLeave={() => setHovered(null)}
       >
@@ -125,6 +153,7 @@ export function PlayerTimeline({
               <i key={chapter.index} style={{ left: percent(chapter.start) }} />
             ))}
         </div>
+        <span className="player-thumb" style={{ left: percent(shown) }} />
         {preview !== null && !disabled && duration > 0 && (
           <output
             className="player-preview"

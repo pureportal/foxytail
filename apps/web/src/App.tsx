@@ -57,6 +57,7 @@ import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
 import { bookSearch, searchString, useRouter, type Screen } from "./routes";
+import { useProfileAppearance } from "./theme/ThemeProvider";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
 import { Icon } from "./Icon";
@@ -139,6 +140,7 @@ export function App() {
   const scope = useRef(0);
   const videoAction = useRef(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  useProfileAppearance(identity ? api : null, identity?.profile_id ?? null);
   const [choosingViewers, setChoosingViewers] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -162,6 +164,9 @@ export function App() {
   const [error, setError] = useState("");
   const { route, navigate, back } = useRouter(!activation, mayLeave);
   const screen = route.screen;
+  const franchiseMedia =
+    new URLSearchParams(route.search).get("media") === "series" ? "series" : "movies";
+  const seriesFranchises = searchString({ media: "series" });
   const remembered = useRememberedBrowsing(
     api.origin || window.location.origin,
     identity,
@@ -878,7 +883,9 @@ export function App() {
       >
         <div className={browsing ? "app app-connected" : "app"}>
           <AppChrome
-            screen={screen}
+            screen={
+              screen === "Franchises" ? (franchiseMedia === "series" ? "Series" : "Movies") : screen
+            }
             connected={browsing}
             admin={Boolean(identity?.admin)}
             child={Boolean(identity?.child)}
@@ -983,6 +990,24 @@ export function App() {
                 initial={identity.party}
                 submitLabel="Save"
                 allowEmpty
+                hint="Children watching with you limit titles to their age rating."
+                empty={
+                  <div className="empty-state viewer-empty">
+                    <Icon name="users" />
+                    <h2>No child accounts</h2>
+                    {identity.admin && (
+                      <button
+                        className="primary"
+                        onClick={() => {
+                          setPartyOpen(false);
+                          show("Settings", "users");
+                        }}
+                      >
+                        Add a child account
+                      </button>
+                    )}
+                  </div>
+                }
                 onChosen={(updated) => {
                   ++scope.current;
                   clearBrowsing();
@@ -1293,7 +1318,12 @@ export function App() {
                         onBack={() =>
                           back({ screen: "Series", detail: null, search: route.search })
                         }
-                        openFranchise={(id) => show("Franchises", id)}
+                        openFranchise={(id) =>
+                          navigate({ screen: "Franchises", detail: id, search: seriesFranchises })
+                        }
+                        openFranchises={() =>
+                          navigate({ screen: "Franchises", detail: null, search: seriesFranchises })
+                        }
                         manage={(page) => show("Settings", page)}
                       />
                     )}
@@ -1303,9 +1333,15 @@ export function App() {
                         api={api}
                         identity={identity}
                         run={run}
+                        media={franchiseMedia}
                         selected={route.detail}
-                        onOpen={(id) => show("Franchises", id)}
-                        onBack={() => back({ screen: "Franchises", detail: null, search: "" })}
+                        onOpen={(id) =>
+                          navigate({ screen: "Franchises", detail: id, search: route.search })
+                        }
+                        onBack={() =>
+                          back({ screen: "Franchises", detail: null, search: route.search })
+                        }
+                        onLibrary={() => show(franchiseMedia === "series" ? "Series" : "Movies")}
                         openTitle={openTitle}
                         playMovie={playMovieById}
                         playSeries={(id) => startVideo(id)}
@@ -1328,6 +1364,7 @@ export function App() {
                           back({ screen: "Movies", detail: null, search: route.search })
                         }
                         openFranchise={(id) => show("Franchises", id)}
+                        openFranchises={() => show("Franchises")}
                         playbackOpen={Boolean(playing)}
                         manage={(page) => show("Settings", page)}
                       />

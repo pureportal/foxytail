@@ -28,6 +28,7 @@ import { TelevisionEditor } from "./TelevisionEditor";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
+import { LibraryViewTabs } from "./franchises/LibraryViewTabs";
 import { TitleFranchises } from "./franchises/TitleFranchises";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { MediaPoster } from "./MediaPoster";
@@ -67,6 +68,7 @@ export function Television({
   onBack,
   manage,
   openFranchise,
+  openFranchises,
 }: {
   api: Api;
   admin: boolean;
@@ -74,6 +76,7 @@ export function Television({
   play: (item: Item) => void;
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
+  openFranchises: () => void;
   queue: VideoQueue;
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   route: SeriesRoute;
@@ -353,6 +356,12 @@ export function Television({
         <>
           <div className="page-heading">
             <h1>Series</h1>
+            <LibraryViewTabs
+              media="series"
+              franchises={false}
+              onLibrary={() => window.scrollTo({ top: 0 })}
+              onFranchises={openFranchises}
+            />
             <CategoryTabs
               label="Series categories"
               categories={state.facets.categories}
@@ -500,6 +509,7 @@ export function Television({
                   id={series.id}
                   title={series.title}
                   artwork={series.artwork}
+                  ratings={series.ratings}
                   icon="series"
                   disabled={false}
                   watched={

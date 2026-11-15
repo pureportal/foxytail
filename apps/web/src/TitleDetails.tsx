@@ -1,11 +1,17 @@
 import { useState, type ReactNode } from "react";
 import type { TitleDetails } from "@foxytail/contracts";
 import {
+  combinedRating,
   crewByRole,
   languageName,
+  ratingGroupLabels,
+  ratingSourceLabel,
+  ratingText,
   releaseDateLabel,
   runtimeLabel,
+  type RatingGroup,
   type RelatedTitleFilter,
+  type TitleRating,
 } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
@@ -42,12 +48,22 @@ function DetailValues({
     </span>
   );
 }
-const ratingSources: Record<string, string> = {
-  tmdb: "TMDB",
-  imdb: "IMDb",
-  rotten_tomatoes: "Rotten Tomatoes",
-  metacritic: "Metacritic",
-};
+function CombinedRating({ ratings, group }: { ratings: TitleRating[]; group: RatingGroup }) {
+  const score = combinedRating(ratings, group);
+  if (score === null) return null;
+  return (
+    <span
+      className="media-rating media-rating-combined"
+      aria-label={`${ratingGroupLabels[group]}: ${score.toFixed(1)} out of 10`}
+    >
+      <span className="media-rating-source">{ratingGroupLabels[group]}</span>
+      <strong>
+        {score.toFixed(1)}
+        <span className="media-rating-scale">/10</span>
+      </strong>
+    </span>
+  );
+}
 
 export function TitleFacts({
   details,
@@ -67,21 +83,20 @@ export function TitleFacts({
         <span className="media-certification">{details.certification}</span>
       )}
       {details?.runtime && <span>{runtimeLabel(details.runtime)}</span>}
+      {details && details.ratings.length > 1 && (
+        <>
+          <CombinedRating ratings={details.ratings} group="median" />
+          <CombinedRating ratings={details.ratings} group="critics" />
+        </>
+      )}
       {details?.ratings?.map((rating) => (
         <span
           key={rating.source}
           className="media-rating"
-          aria-label={`${ratingSources[rating.source] ?? rating.source}: ${rating.value} out of ${rating.scale}`}
+          aria-label={`${ratingSourceLabel(rating.source)}: ${rating.value} out of ${rating.scale}`}
         >
-          <span className="media-rating-source">
-            {ratingSources[rating.source] ?? rating.source}
-          </span>
-          <strong>
-            {rating.scale === 10 ? rating.value.toFixed(1) : rating.value}
-            <span className="media-rating-scale">
-              {rating.source === "rotten_tomatoes" ? "%" : `/${rating.scale}`}
-            </span>
-          </strong>
+          <span className="media-rating-source">{ratingSourceLabel(rating.source)}</span>
+          <strong>{ratingText(rating)}</strong>
         </span>
       ))}
       {genres.length > 0 && <span>{genres.join(" · ")}</span>}

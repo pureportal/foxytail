@@ -10,7 +10,7 @@ export type SettingsPageName =
   | "Downloader"
   | "Indexers"
   | "Requests"
-  | "Decisions"
+  | "Quality"
   | "Naming"
   | "Users"
   | "Devices"
@@ -47,7 +47,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Downloader", icon: "download", audience: "admin" },
       { name: "Indexers", icon: "search", audience: "admin" },
       { name: "Requests", icon: "requests", audience: "admin" },
-      { name: "Decisions", icon: "filter", audience: "advanced" },
+      { name: "Quality", icon: "filter", audience: "admin" },
       { name: "Naming", icon: "text", audience: "advanced" },
     ],
   },

@@ -13,7 +13,6 @@ export const navigationGroups: ReadonlyArray<{
     destinations: [
       ["Movies", "movies"],
       ["Series", "series"],
-      ["Franchises", "franchises"],
       ["Music", "music"],
       ["Books", "book"],
       ["YouTube", "youtube"],

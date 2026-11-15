@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { parseTheme, type Palette } from "@foxytail/design";
-import { useTheme } from "./ThemeProvider";
+import { contrastIssues, contrastRatio, type Palette, type Theme } from "@foxytail/design";
 
 const labels: Record<keyof Palette, string> = {
   background: "Background",
@@ -15,71 +14,79 @@ const labels: Record<keyof Palette, string> = {
   warning: "Warning",
 };
 
-export function ThemeColors() {
-  const { theme, update } = useTheme();
+export function ThemeColors({
+  theme,
+  onChange,
+}: {
+  theme: Theme;
+  onChange: (theme: Theme) => boolean;
+}) {
   const [draft, setDraft] = useState(theme);
-  const [error, setError] = useState("");
+  const issues = contrastIssues(draft.colors);
+  const failing = new Set<keyof Palette>(
+    issues.flatMap((issue) => [issue.foreground, issue.background]),
+  );
   return (
-    <details className="theme-colors">
-      <summary>Custom colors</summary>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          try {
-            const next = parseTheme(JSON.stringify({ ...draft, layout: theme.layout }));
-            if (update(next)) setError("");
-          } catch (error) {
-            setError(
-              error instanceof Error ? error.message : "Check the theme colors and try again.",
-            );
-          }
-        }}
-      >
-        <div className="appearance-options">
-          <label>
-            Theme name
+    <form
+      className="theme-colors"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onChange({ ...theme, name: draft.name.trim(), mode: draft.mode, colors: draft.colors });
+      }}
+    >
+      <div className="appearance-options">
+        <label>
+          Theme name
+          <input
+            required
+            maxLength={60}
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </label>
+        <label>
+          Color scheme
+          <select
+            value={draft.mode}
+            onChange={(e) => setDraft({ ...draft, mode: e.target.value as Theme["mode"] })}
+          >
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+      </div>
+      <div className="theme-color-grid">
+        {(Object.keys(labels) as (keyof Palette)[]).map((key) => (
+          <label
+            key={key}
+            className="theme-color-field"
+            data-invalid={failing.has(key) || undefined}
+          >
+            <span>{labels[key]}</span>
+            <code>{draft.colors[key]}</code>
             <input
-              required
-              maxLength={60}
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              type="color"
+              value={draft.colors[key]}
+              onChange={(event) =>
+                setDraft({ ...draft, colors: { ...draft.colors, [key]: event.target.value } })
+              }
             />
           </label>
-          <label>
-            Color scheme
-            <select
-              value={draft.mode}
-              onChange={(e) => setDraft({ ...draft, mode: e.target.value as "dark" | "light" })}
-            >
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-            </select>
-          </label>
-        </div>
-        <div className="theme-color-grid">
-          {(Object.keys(labels) as (keyof Palette)[]).map((key) => (
-            <label key={key} className="theme-color-field">
-              <span>{labels[key]}</span>
-              <input
-                type="color"
-                value={draft.colors[key]}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    colors: { ...draft.colors, [key]: event.target.value },
-                  })
-                }
-              />
-            </label>
-          ))}
-        </div>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit">Apply colors</button>
-      </form>
-    </details>
+        ))}
+      </div>
+      {issues.length > 0 && (
+        <p className="form-error" role="alert">
+          {issues[0]!.foreground} on {issues[0]!.background} is{" "}
+          {contrastRatio(
+            draft.colors[issues[0]!.foreground],
+            draft.colors[issues[0]!.background],
+          ).toFixed(1)}
+          :1. Use at least 4.5:1.
+        </p>
+      )}
+      <button type="submit" disabled={issues.length > 0 || !draft.name.trim()}>
+        Apply colors
+      </button>
+    </form>
   );
 }

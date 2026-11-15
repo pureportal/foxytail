@@ -6,16 +6,16 @@
 .ask-page::before {
   position: absolute;
   z-index: -1;
-  inset: -6rem -4rem auto;
+  inset: -6rem 0 auto;
   height: 26rem;
   content: "";
   pointer-events: none;
   background:
-    radial-gradient(38rem 16rem at 18% 30%, var(--accent-tint), transparent 70%),
+    radial-gradient(30% 50% at 30% 50%, var(--accent-tint), transparent),
     radial-gradient(
-      28rem 14rem at 75% 10%,
+      22% 40% at 75% 40%,
       color-mix(in oklab, var(--color-accent) 7%, transparent),
-      transparent 70%
+      transparent
     );
   opacity: 0.55;
   transition: opacity var(--duration-slow) var(--ease-out);
@@ -107,10 +107,8 @@
 }
 .ask-categories {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .ask-categories button {
   display: inline-flex;

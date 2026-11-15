@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { NamingPreview, NamingScheme, NamingSettings as Settings } from "@foxytail/contracts";
 import { message, namingProblemText } from "@foxytail/features";
-import "./decisions.css";
+import "./naming.css";
 
 const kindLabels: Record<string, string> = {
   movie: "Movies",

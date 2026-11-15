@@ -1,8 +1,10 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,88 +18,129 @@ import {
   themeSurfaces,
   type Theme,
 } from "@foxytail/design";
+import { appearanceSaver, loadAppearance, message } from "@foxytail/features";
+import type { Api } from "@foxytail/sdk";
 import { MotionConfig } from "motion/react";
 
-type ThemeContextValue = { theme: Theme; error: string; update: (theme: Theme) => boolean };
+const serifStack = '"Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif';
+
+type ThemeContextValue = {
+  theme: Theme;
+  error: string;
+  update: (theme: Theme) => boolean;
+  attach: (api: Api) => () => void;
+};
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function readTheme() {
+function cachedTheme() {
+  const saved = localStorage.getItem(themeStorageKey);
+  if (!saved) return defaultTheme;
   try {
-    const saved = localStorage.getItem(themeStorageKey);
-    return { theme: saved ? parseTheme(saved) : defaultTheme, error: "" };
+    return parseTheme(saved);
   } catch {
-    return {
-      theme: defaultTheme,
-      error: "Appearance could not be restored. Choose a theme to save it again.",
-    };
+    return defaultTheme;
   }
 }
 
+function cache(theme: Theme) {
+  localStorage.setItem(themeStorageKey, serializeTheme(theme));
+}
+
+export function applyTheme(root: HTMLElement, theme: Theme) {
+  const metrics = themeMetrics(theme);
+  const colors = theme.colors;
+  const variables = {
+    ...themeSurfaces(colors),
+    background: colors.background,
+    surface: colors.surface,
+    "surface-raised": colors.raised,
+    text: colors.text,
+    muted: colors.muted,
+    "color-accent": colors.accent,
+    "on-accent": accentText(colors.accent),
+    "accent-icon-filter":
+      accentText(colors.accent) === "#ffffff" ? "brightness(0) invert(1)" : "brightness(0)",
+    "border-strong": colors.border,
+    danger: colors.danger,
+    success: colors.success,
+    warning: colors.warning,
+    radius: `${metrics.radius}px`,
+    "panel-radius": `${metrics.panelRadius}px`,
+    "layout-gap": `${metrics.gap}px`,
+    "panel-padding": `${metrics.padding}px`,
+    "poster-width": `${metrics.posterWidth}px`,
+    "control-height": `${metrics.controlHeight}px`,
+  };
+  for (const [key, value] of Object.entries(variables)) root.style.setProperty(`--${key}`, value);
+  if (theme.typography.family === "serif") root.style.setProperty("--font-sans", serifStack);
+  else root.style.removeProperty("--font-sans");
+  root.style.colorScheme = theme.mode;
+  root.dataset.theme = theme.mode;
+  root.dataset.navigation = theme.layout.navigation;
+  root.dataset.motion = theme.layout.motion;
+  root.dataset.backdrops = String(theme.layout.backdrops);
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(readTheme);
-  const { theme } = state;
+  const [theme, setTheme] = useState(cachedTheme);
+  const [error, setError] = useState("");
+  const saver = useRef<ReturnType<typeof appearanceSaver> | null>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const metrics = themeMetrics(theme);
-    const colors = theme.colors;
-    const variables = {
-      ...themeSurfaces(colors),
-      background: colors.background,
-      surface: colors.surface,
-      "surface-raised": colors.raised,
-      text: colors.text,
-      muted: colors.muted,
-      "color-accent": colors.accent,
-      "on-accent": accentText(colors.accent),
-      "accent-icon-filter":
-        accentText(colors.accent) === "#ffffff" ? "brightness(0) invert(1)" : "brightness(0)",
-      "border-strong": colors.border,
-      danger: colors.danger,
-      success: colors.success,
-      warning: colors.warning,
-      radius: `${metrics.radius}px`,
-      "panel-radius": `${metrics.panelRadius}px`,
-      "layout-gap": `${metrics.gap}px`,
-      "panel-padding": `${metrics.padding}px`,
-      "poster-width": `${metrics.posterWidth}px`,
-      "control-height": `${metrics.controlHeight}px`,
-    };
-    for (const [key, value] of Object.entries(variables)) root.style.setProperty(`--${key}`, value);
-    root.style.colorScheme = theme.mode;
-    root.dataset.theme = theme.mode;
-    root.dataset.navigation = theme.layout.navigation;
-    root.dataset.density = theme.layout.density;
-    root.dataset.motion = theme.layout.motion;
-    root.dataset.backdrops = String(theme.layout.backdrops);
+    applyTheme(root, theme);
+    root.style.fontSize = `${theme.typography.scale}%`;
   }, [theme]);
   useEffect(() => {
     const changed = (event: StorageEvent) => {
-      if (event.key === themeStorageKey || event.key === null) setState(readTheme());
+      if (event.key === themeStorageKey || event.key === null) setTheme(cachedTheme());
     };
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  function update(next: Theme) {
+  const attach = useCallback((api: Api) => {
+    let active = true;
+    const current = appearanceSaver(api, (failure) => {
+      if (active) setError(message(failure));
+    });
+    saver.current = current;
+    void loadAppearance(api)
+      .then((saved) => {
+        if (!active) return;
+        const next = saved ?? defaultTheme;
+        cache(next);
+        setTheme(next);
+        setError("");
+      })
+      .catch((failure: unknown) => {
+        if (active) setError(message(failure));
+      });
+    return () => {
+      active = false;
+      if (saver.current === current) saver.current = null;
+      void current.flush();
+    };
+  }, []);
+  const update = useCallback((next: Theme) => {
     try {
-      const serialized = serializeTheme(next);
-      localStorage.setItem(themeStorageKey, serialized);
-      setState({ theme: parseTheme(serialized), error: "" });
+      const parsed = parseTheme(serializeTheme(next));
+      cache(parsed);
+      setTheme(parsed);
+      setError("");
+      saver.current?.save(parsed);
       return true;
-    } catch (error) {
-      setState((current) => ({
-        ...current,
-        error:
-          error instanceof DOMException
-            ? "Appearance could not be saved. Allow browser storage and try again."
-            : error instanceof Error
-              ? error.message
-              : "Appearance could not be saved. Try again.",
-      }));
+    } catch (failure) {
+      setError(
+        failure instanceof DOMException
+          ? "Appearance could not be saved. Allow browser storage and try again."
+          : failure instanceof Error
+            ? failure.message
+            : "Appearance could not be saved. Try again.",
+      );
       return false;
     }
-  }
+  }, []);
   return (
-    <ThemeContext value={{ ...state, update }}>
+    <ThemeContext value={{ theme, error, update, attach }}>
       <MotionConfig reducedMotion={theme.layout.motion === "reduced" ? "always" : "user"}>
         {children}
       </MotionConfig>
@@ -109,4 +152,12 @@ export function useTheme() {
   const theme = useContext(ThemeContext);
   if (!theme) throw new Error("ThemeProvider is required.");
   return theme;
+}
+
+export function useProfileAppearance(api: Api | null, profile: string | null) {
+  const { attach } = useTheme();
+  useEffect(() => {
+    if (!api || !profile) return;
+    return attach(api);
+  }, [api, profile, attach]);
 }

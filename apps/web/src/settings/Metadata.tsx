@@ -8,8 +8,8 @@ import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
 
-type ProviderKind = "tmdb" | "omdb" | "anilist" | "musicbrainz" | "openlibrary";
-type Provider = { kind: ProviderKind; name: string; detail: string; url: string };
+type ProviderKind = "tmdb" | "omdb" | "mdblist" | "anilist" | "musicbrainz" | "openlibrary";
+type Provider = { kind: ProviderKind; name: string; detail: string; url: string; keyUrl?: string };
 
 const providers: Provider[] = [
   {
@@ -17,6 +17,15 @@ const providers: Provider[] = [
     name: "OMDb",
     detail: "IMDb, Rotten Tomatoes, Metacritic",
     url: "https://www.omdbapi.com",
+    keyUrl: "https://www.omdbapi.com/apikey.aspx",
+  },
+  {
+    kind: "mdblist",
+    name: "MDBList",
+    detail:
+      "Trakt, Letterboxd, Rotten Tomatoes audience, Metacritic users, Roger Ebert, MyAnimeList",
+    url: "https://api.mdblist.com",
+    keyUrl: "https://mdblist.com/preferences/",
   },
   { kind: "tmdb", name: "TMDB", detail: "Movies and series", url: "https://api.themoviedb.org" },
   {
@@ -63,7 +72,7 @@ function createProvider(
     base_url,
     secret,
     options: {
-      ...(provider.kind === "omdb" ? {} : { cache_ttl_seconds: defaultCacheSeconds }),
+      ...(provider.keyUrl ? {} : { cache_ttl_seconds: defaultCacheSeconds }),
       ...options,
     },
   });
@@ -91,7 +100,7 @@ function ProviderEdit({
             const secret = String(data.get("secret") ?? "");
             const base_url = integrationUrl(String(data.get("url") ?? ""));
             const options = {
-              ...(provider.kind === "omdb"
+              ...(provider.keyUrl
                 ? {}
                 : { cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600) }),
               ...(provider.kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
@@ -122,13 +131,13 @@ function ProviderEdit({
               defaultValue={integration?.base_url ?? provider.url}
             />
           </label>
-          {(provider.kind === "tmdb" || provider.kind === "omdb") && (
+          {(provider.kind === "tmdb" || provider.keyUrl) && (
             <label className="full-width">
               API key
               <input
                 name="secret"
                 type="password"
-                required={provider.kind === "omdb" && !integration}
+                required={Boolean(provider.keyUrl) && !integration}
                 maxLength={4096}
                 autoComplete="new-password"
                 placeholder="Unchanged"
@@ -136,7 +145,7 @@ function ProviderEdit({
             </label>
           )}
           {provider.kind === "musicbrainz" && <ContactField defaultValue={integration?.contact} />}
-          {provider.kind !== "omdb" && (
+          {!provider.keyUrl && (
             <label className="full-width">
               Cache duration (hours)
               <input
@@ -175,7 +184,7 @@ function UnconfiguredProvider({
     await refresh();
   };
   const enable = () => {
-    if (provider.kind === "musicbrainz" || provider.kind === "omdb") {
+    if (provider.kind === "musicbrainz" || provider.keyUrl) {
       setAsking(true);
       return;
     }
@@ -218,12 +227,12 @@ function UnconfiguredProvider({
             success="Enabled."
             onSaved={() => setAsking(false)}
             action={(data) =>
-              provider.kind === "omdb"
+              provider.keyUrl
                 ? create({}, String(data.get("secret") ?? "").trim())
                 : create({ contact: data.get("contact") })
             }
           >
-            {provider.kind === "omdb" ? (
+            {provider.keyUrl ? (
               <>
                 <label className="full-width">
                   API key
@@ -235,8 +244,8 @@ function UnconfiguredProvider({
                     autoComplete="new-password"
                   />
                 </label>
-                <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noreferrer">
-                  Get an OMDb API key
+                <a href={provider.keyUrl} target="_blank" rel="noreferrer">
+                  Get an {provider.name} API key
                 </a>
               </>
             ) : (
@@ -289,7 +298,7 @@ export function MetadataSettings({
                   detail={provider.detail}
                   removable={false}
                   actions={
-                    (advanced || provider.kind === "omdb") && (
+                    (advanced || provider.keyUrl) && (
                       <ProviderEdit
                         api={api}
                         provider={provider}

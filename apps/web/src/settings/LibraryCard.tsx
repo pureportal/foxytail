@@ -1,5 +1,5 @@
 import type { Api } from "@foxytail/sdk";
-import type { DecisionProfile, Identity, Library } from "@foxytail/contracts";
+import type { Identity, Library } from "@foxytail/contracts";
 import {
   displayPath,
   folderCapacity,
@@ -19,7 +19,6 @@ export function LibraryCard({
   identity,
   library,
   sections,
-  decisionProfiles,
   scanning,
   refresh,
   run,
@@ -31,7 +30,6 @@ export function LibraryCard({
   identity: Identity;
   library: Library;
   sections: Library[];
-  decisionProfiles: DecisionProfile[];
   scanning: boolean;
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -165,15 +163,7 @@ export function LibraryCard({
           />
           Download target
         </label>
-        <LibraryOptions
-          api={api}
-          library={library}
-          decisionProfiles={decisionProfiles}
-          refresh={refresh}
-          run={run}
-          openMetadata={openMetadata}
-          openSchedule={openSchedule}
-        />
+        <LibraryOptions openMetadata={openMetadata} openSchedule={openSchedule} />
       </footer>
     </li>
   );

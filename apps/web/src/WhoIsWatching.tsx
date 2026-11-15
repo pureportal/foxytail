@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
@@ -12,12 +12,16 @@ export function ViewerChoices({
   initial,
   submitLabel,
   allowEmpty,
+  hint,
+  empty,
   onChosen,
 }: {
   api: Api;
   initial: string[];
   submitLabel: string;
   allowEmpty: boolean;
+  hint?: string;
+  empty?: ReactNode;
   onChosen: (identity: Identity) => void;
 }) {
   const [viewers, setViewers] = useState<Viewer[] | null>(null);
@@ -35,6 +39,7 @@ export function ViewerChoices({
     };
   }, [api]);
   if (!viewers) return error ? <p role="alert">{error}</p> : <Spinner label="Loading" />;
+  if (!viewers.length && empty) return empty;
   return (
     <form
       className="viewer-choices"
@@ -49,6 +54,7 @@ export function ViewerChoices({
         });
       }}
     >
+      {hint && <p className="viewer-hint">{hint}</p>}
       <ul className="viewer-grid">
         {viewers.map((viewer) => {
           const chosen = selected.includes(viewer.id);

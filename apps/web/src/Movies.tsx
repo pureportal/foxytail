@@ -26,6 +26,7 @@ import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
+import { LibraryViewTabs } from "./franchises/LibraryViewTabs";
 import { TitleFranchises } from "./franchises/TitleFranchises";
 import { MetadataEditor } from "./MetadataEditor";
 import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
@@ -34,6 +35,7 @@ import { movieActions, type ArtworkTarget } from "./catalogActions";
 import { MediaPoster } from "./MediaPoster";
 import { MovieVersions } from "./MovieVersions";
 import { MovieMetadataLinks } from "./MovieMetadataLinks";
+import { MovieVersionRequest } from "./MovieVersionRequest";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
@@ -65,6 +67,7 @@ export function Movies({
   playbackOpen,
   manage,
   openFranchise,
+  openFranchises,
 }: {
   api: Api;
   admin: boolean;
@@ -76,6 +79,7 @@ export function Movies({
   playbackOpen: boolean;
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
+  openFranchises: () => void;
 }) {
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -356,6 +360,14 @@ export function Movies({
             <section className="title-section" aria-labelledby="movie-versions">
               <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
               {versions(state.versions)}
+              {admin && (
+                <MovieVersionRequest
+                  api={api}
+                  movie={state.selected.movie}
+                  resolutions={state.selected.editions.flatMap((item) => item.resolutions)}
+                  run={run}
+                />
+              )}
               {state.versionCursor && (
                 <button disabled={disabled} onClick={() => void run(() => model.more("versions"))}>
                   More versions
@@ -392,6 +404,12 @@ export function Movies({
         <>
           <div className="page-heading">
             <h1>Movies</h1>
+            <LibraryViewTabs
+              media="movies"
+              franchises={false}
+              onLibrary={() => window.scrollTo({ top: 0 })}
+              onFranchises={openFranchises}
+            />
             <CategoryTabs
               label="Movie categories"
               categories={state.facets.categories}
@@ -556,6 +574,7 @@ export function Movies({
                   title={movie.title}
                   label={`${movie.title}${movie.year ? ` (${movie.year})` : ""}`}
                   artwork={movie.artwork}
+                  ratings={movie.ratings}
                   disabled={state.busy}
                   watched={movie.watched}
                   unavailable={movie.available_count === 0}

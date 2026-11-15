@@ -1,3 +1,6 @@
+.franchise-filter {
+  margin-bottom: 1.5rem;
+}
 .franchise-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));

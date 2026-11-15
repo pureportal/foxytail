@@ -4,8 +4,10 @@ import type { FranchiseDetail, FranchiseSummary, Identity } from "@foxytail/cont
 import {
   franchiseCountLabel,
   franchiseProgress,
+  franchisesWith,
   loadFranchise,
   loadFranchises,
+  type FranchiseMedia,
   type TitleTarget,
 } from "@foxytail/features";
 import { DiscoverImageView } from "../DiscoverPoster";
@@ -14,6 +16,7 @@ import { TabIndicator } from "../TabIndicator";
 import { MediaGridSkeleton } from "../MediaGridSkeleton";
 import { useCatalogFocus } from "../useCatalogFocus";
 import { FranchisePage } from "./FranchisePage";
+import { LibraryViewTabs } from "./LibraryViewTabs";
 import "./franchises.css";
 
 type View = "all" | "progress";
@@ -52,9 +55,11 @@ export function Franchises({
   api,
   identity,
   run,
+  media,
   selected,
   onOpen,
   onBack,
+  onLibrary,
   openTitle,
   playMovie,
   playSeries,
@@ -64,9 +69,11 @@ export function Franchises({
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
+  media: FranchiseMedia;
   selected: string | null;
   onOpen: (id: string) => void;
   onBack: () => void;
+  onLibrary: () => void;
   openTitle: (target: TitleTarget) => void;
   playMovie: (id: string) => Promise<void>;
   playSeries: (id: string) => Promise<void>;
@@ -97,10 +104,11 @@ export function Franchises({
   useEffect(() => {
     void reload(selected);
   }, [reload, selected]);
-  const inProgress = (list ?? []).filter(
+  const relevant = list ? franchisesWith(list, media) : null;
+  const inProgress = (relevant ?? []).filter(
     (franchise) => franchise.started && franchise.watched_count < franchise.part_count,
   );
-  const shown = view === "progress" ? inProgress : (list ?? []);
+  const shown = view === "progress" ? inProgress : (relevant ?? []);
   return (
     <section className="media-catalog franchises" aria-label="Franchises" aria-busy={busy}>
       {selected ? (
@@ -125,10 +133,16 @@ export function Franchises({
       ) : (
         <>
           <div className="page-heading">
-            <h1>Franchises</h1>
+            <h1>{media === "series" ? "Series" : "Movies"}</h1>
+            <LibraryViewTabs
+              media={media}
+              franchises
+              onLibrary={onLibrary}
+              onFranchises={() => setView("all")}
+            />
           </div>
           {inProgress.length > 0 && (
-            <nav className="view-tabs" aria-label="Franchise views">
+            <nav className="view-tabs franchise-filter" aria-label="Franchise views">
               <TabIndicator />
               <button
                 aria-current={view === "all" ? "page" : undefined}
@@ -144,7 +158,7 @@ export function Franchises({
               </button>
             </nav>
           )}
-          {list === null ? (
+          {relevant === null ? (
             <MediaGridSkeleton count={6} />
           ) : shown.length ? (
             <ul className="franchise-grid" ref={focus.list} aria-label="Franchises">

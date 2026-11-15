@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 import type { ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
+import {
+  ratingBadge,
+  ratingGroupLabels,
+  ratingSourceLabel,
+  type RatingGroup,
+  type TitleRating,
+} from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
+import { useTheme } from "./theme/ThemeProvider";
 import { Icon, type IconName } from "./Icon";
 import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
 import "./media-catalog.css";
@@ -17,6 +25,7 @@ export function MediaPoster({
   watched = false,
   progress,
   unavailable = false,
+  ratings,
   fallback,
   children,
   disabled,
@@ -33,6 +42,7 @@ export function MediaPoster({
   watched?: boolean;
   progress?: number;
   unavailable?: boolean;
+  ratings?: readonly TitleRating[];
   fallback?: ReactNode;
   children?: ReactNode;
   disabled: boolean;
@@ -40,6 +50,9 @@ export function MediaPoster({
   actions?: () => MenuAction[];
 }) {
   const context = useContextMenu(`${title} actions`, actions ?? (() => []));
+  const choice = useTheme().theme.layout.rating;
+  const badge = ratings && choice !== "off" ? ratingBadge(ratings, choice) : null;
+  const ratingName = ratingGroupLabels[choice as RatingGroup] ?? ratingSourceLabel(choice);
   return (
     <li
       className="media-poster"
@@ -49,7 +62,7 @@ export function MediaPoster({
     >
       <button
         className="media-poster-button"
-        aria-label={label}
+        aria-label={badge ? `${label}, ${ratingName} ${badge}` : label}
         disabled={disabled}
         onClick={onOpen}
         {...(actions ? context.triggerProps : {})}
@@ -59,6 +72,12 @@ export function MediaPoster({
             {fallback ?? <Icon name={icon} />}
           </span>
           {artwork && <ArtworkImage api={api} artwork={artwork} square={square} />}
+          {badge && (
+            <span className="media-poster-rating" title={ratingName}>
+              <Icon name="favorite" filled />
+              {badge}
+            </span>
+          )}
           {watched && (
             <span className="media-poster-watched" title="Watched">
               <Icon name="check" />

@@ -10,6 +10,8 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
     if (!media || !surface) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let keyboard = false;
+    let mouse = true;
+    let pressing = false;
     let shown = true;
     const controls = ".player-heading, .playback-console, .player-panel";
     const show = (next: boolean) => {
@@ -22,8 +24,9 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
       media.ended ||
       media.seeking ||
       media.readyState < 3 ||
+      pressing ||
       Boolean(surface.querySelector(".player-panel, .player-goto, [role=alert]")) ||
-      Boolean(surface.querySelector(".player-heading:hover, .playback-console:hover")) ||
+      (mouse && Boolean(surface.querySelector(".player-heading:hover, .playback-console:hover"))) ||
       (keyboard &&
         document.activeElement instanceof Element &&
         Boolean(document.activeElement.closest(controls)));
@@ -36,7 +39,9 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
       timer = setTimeout(hide, hideAfterMilliseconds);
     };
     const pointermove = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") reveal();
+      if (event.pointerType !== "mouse") return;
+      mouse = true;
+      reveal();
     };
     const keydown = () => {
       keyboard = true;
@@ -44,13 +49,23 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
     };
     const pointerdown = (event: PointerEvent) => {
       keyboard = false;
+      mouse = event.pointerType === "mouse";
       const onVideo = event.target instanceof Element && event.target.closest(".player-viewport");
-      if (event.pointerType === "touch" && onVideo && shown && !pinned()) {
+      if (!mouse && onVideo && shown && !pinned()) {
         clearTimeout(timer);
         show(false);
-      } else reveal();
+        return;
+      }
+      pressing = !onVideo;
+      reveal();
     };
-    const leave = () => {
+    const release = () => {
+      if (!pressing) return;
+      pressing = false;
+      reveal();
+    };
+    const leave = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
       clearTimeout(timer);
       hide();
     };
@@ -68,6 +83,8 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
     surface.addEventListener("pointermove", pointermove);
     surface.addEventListener("pointerdown", pointerdown);
     surface.addEventListener("pointerleave", leave);
+    document.addEventListener("pointerup", release);
+    document.addEventListener("pointercancel", release);
     document.addEventListener("keydown", keydown, true);
     surface.addEventListener("focusin", reveal);
     surface.addEventListener("focusout", reveal);
@@ -81,6 +98,8 @@ export function usePlayerChrome(element: RefObject<HTMLMediaElement | null>, kee
       surface.removeEventListener("pointermove", pointermove);
       surface.removeEventListener("pointerdown", pointerdown);
       surface.removeEventListener("pointerleave", leave);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
       document.removeEventListener("keydown", keydown, true);
       surface.removeEventListener("focusin", reveal);
       surface.removeEventListener("focusout", reveal);

@@ -11,15 +11,17 @@ import {
   languageTag,
   message,
   requestDiscoverTitle,
+  versionCategoryOf,
+  wantedResolution,
   type DiscoverAcquisition,
   type DiscoverKind,
 } from "@foxytail/features";
-import type { Api } from "@foxytail/sdk";
+import { wanted as wantedSettings, type Api } from "@foxytail/sdk";
 import type {
   BookCategory,
-  DecisionProfile,
   DiscoverDetails as Details,
   DiscoverItem,
+  DiscoverVersion,
   Identity,
   Integration,
   Library,
@@ -31,7 +33,8 @@ import { Disclosure } from "./Disclosure";
 import { LanguageChoices } from "./LanguageChoices";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
-import { readPlayerPreferences } from "./playerPreferences";
+import { RequestVersions } from "./RequestVersions";
+import { readPlayerPreferences, type LanguageCategory } from "./playerPreferences";
 
 const audioOptions: readonly (readonly [string, string])[] = [
   ["", "Profile default"],
@@ -50,11 +53,17 @@ function readLastChoice(): LastChoice {
   }
 }
 
-function defaultAudio(saved: string | undefined) {
+function languageCategoryOf(kind: DiscoverKind): LanguageCategory {
+  if (kind === "anime" || kind === "anime_movie" || kind === "hentai") return "anime";
+  return kind === "series" ? "series" : "movies";
+}
+
+function defaultAudio(saved: string | undefined, kind: DiscoverKind) {
   const known = (value: string) => audioOptions.some(([option]) => option === value);
   if (saved !== undefined && known(saved)) return saved;
   const preferred =
-    readPlayerPreferences().audioLanguage || navigator.language.slice(0, 2).toLowerCase();
+    readPlayerPreferences().languages[languageCategoryOf(kind)].audioLanguage ||
+    navigator.language.slice(0, 2).toLowerCase();
   return preferred !== "en" && known(preferred) ? preferred : "";
 }
 
@@ -109,9 +118,9 @@ export function DiscoverDetails({
   const remembered = useMemo(readLastChoice, []);
   const [details, setDetails] = useState<Details | null>(null);
   const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
-  const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
-  const [profile, setProfile] = useState("");
-  const [audio, setAudio] = useState(() => defaultAudio(remembered.audio));
+  const [versions, setVersions] = useState<DiscoverVersion[]>(() => item.versions ?? []);
+  const [skip, setSkip] = useState<number[]>([]);
+  const [audio, setAudio] = useState(() => defaultAudio(remembered.audio, kind));
   const [picked, setPicked] = useState<number[]>([]);
   const [episode, setEpisode] = useState("");
   const wanted = useMemo(() => navigator.languages.map(languageTag), []);
@@ -122,17 +131,16 @@ export function DiscoverDetails({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const [details, libraries, integrations, profiles] = await Promise.all([
+      const [details, libraries, integrations, settings] = await Promise.all([
         api.request<Details>(discoverDetailsPath(kind, item)),
         api.request<Library[]>("/api/v1/libraries"),
         identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
-        identity.admin && !provider
-          ? api.request<DecisionProfile[]>("/api/v1/decision-profiles")
-          : Promise.resolve([]),
+        identity.admin && versionCategoryOf(kind) ? wantedSettings(api) : Promise.resolve(null),
       ]);
       if (!active) return;
       setDetails(details);
-      setProfiles(profiles);
+      const main = settings && wantedResolution(settings.settings.versions, kind);
+      setSkip(main ? [main] : []);
       setAcquisition(discoverAcquisition(kind, item, libraries, integrations));
     });
     return () => {
@@ -146,7 +154,6 @@ export function DiscoverDetails({
       ? discoverAcquisitionHint(kind, item, acquisition.missing)
       : null;
   const availableSeasons = seasons.filter((season) => season.episodes > 0);
-  const chosenProfile = profile || profiles.find((entry) => entry.is_default)?.id || "";
   const overview = item.overview ?? details?.overview;
   const languageChoices = kind === "books" ? bookRequestLanguages(item, details, wanted) : [];
   const chosenLanguages =
@@ -167,12 +174,7 @@ export function DiscoverDetails({
           integration,
           scopes: discoverScopes(picked, episode),
           languages: chosenLanguages,
-          automatic: automatic
-            ? {
-                decisionProfile: chosenProfile || null,
-                language: provider ? "" : audio,
-              }
-            : null,
+          automatic: automatic ? { language: provider ? "" : audio } : null,
         });
         if (identity.admin && !provider)
           localStorage.setItem(lastChoiceKey, JSON.stringify({ audio } satisfies LastChoice));
@@ -185,8 +187,34 @@ export function DiscoverDetails({
       }
     })();
   };
+  const requestVersion = (resolution: number) => {
+    setBusy(true);
+    setProblem("");
+    void (async () => {
+      try {
+        await requestDiscoverTitle(api, {
+          item,
+          kind,
+          integration,
+          scopes: [{ type: "title" }],
+          languages: [],
+          automatic: { language: provider ? "" : audio },
+          resolution,
+        });
+        setVersions((current) => [...current, { resolution, held: false, request: null }]);
+        onRequested();
+      } catch (error) {
+        setProblem(message(error));
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
   const owned = item.in_library;
   const pending = (item.request && !addingLanguages) || sent;
+  const video = Boolean(versionCategoryOf(kind));
+  const mainRequest = !(owned && video && item.entity === "movie");
+  const extraVersions = identity.admin && video && acquisition?.automatic && (owned || pending);
   return (
     <Modal title={item.title} className="discover-modal" onClose={onClose} busy={busy}>
       <div className="discover-details" data-kind={kind}>
@@ -239,7 +267,7 @@ export function DiscoverDetails({
             )}
           </div>
         ) : null}
-        {pending ? (
+        {!mainRequest ? null : pending ? (
           <div className="discover-details-sent" role="status">
             <p>{sent ? "Requested." : "Already requested."}</p>
             <button type="button" onClick={openRequests}>
@@ -309,26 +337,15 @@ export function DiscoverDetails({
               {busy
                 ? "Requesting…"
                 : owned
-                  ? "Request another version"
+                  ? video
+                    ? "Request missing episodes"
+                    : "Request another version"
                   : acquisition?.automatic
                     ? "Request and download"
                     : "Request"}
             </button>
             {identity.admin && !provider && libraries.length > 0 && (
-              <Disclosure label="Decisions and language" expandedLabel="Decisions and language">
-                <label>
-                  Decision profile
-                  <select
-                    value={chosenProfile}
-                    onChange={(event) => setProfile(event.target.value)}
-                  >
-                    {profiles.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <Disclosure label="Options" expandedLabel="Options">
                 <label>
                   Audio
                   <select value={audio} onChange={(event) => setAudio(event.target.value)}>
@@ -364,6 +381,15 @@ export function DiscoverDetails({
             {problem && <p role="alert">{problem}</p>}
           </form>
         )}
+        {extraVersions && (
+          <RequestVersions
+            versions={versions}
+            skip={skip}
+            disabled={busy}
+            request={requestVersion}
+          />
+        )}
+        {problem && (pending || !mainRequest) && <p role="alert">{problem}</p>}
       </div>
     </Modal>
   );

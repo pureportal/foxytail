@@ -101,6 +101,7 @@ export function PlayerControls({
   files,
   source,
   ready,
+  switching,
   preferences,
   quality,
   subtitleDelay,
@@ -129,6 +130,7 @@ export function PlayerControls({
   files: FileTracks[];
   source?: FileTracks;
   ready: boolean;
+  switching: boolean;
   preferences: PlayerPreferences;
   quality: QualityOption | null;
   subtitleDelay: number;
@@ -165,7 +167,9 @@ export function PlayerControls({
   const lastCaption = useRef<SubtitleChoice>(null);
   const skippedChapters = useRef(new Set<number>());
   const rateBeforeHold = useRef<number | null>(null);
-  const duration = session?.plan.duration ?? 0;
+  const [knownDuration, setKnownDuration] = useState(session?.plan.duration ?? 0);
+  if (session && session.plan.duration !== knownDuration) setKnownDuration(session.plan.duration);
+  const duration = session?.plan.duration ?? knownDuration;
   const timeline = session?.plan.start_position ?? 0;
   const position = state.position + timeline;
   const chapters = source?.chapters ?? [];
@@ -258,7 +262,10 @@ export function PlayerControls({
   const togglePictureInPicture = async () => {
     const video = element.current;
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
-    else if (video instanceof HTMLVideoElement) await video.requestPictureInPicture();
+    else if (video instanceof HTMLVideoElement) {
+      await video.requestPictureInPicture();
+      if (document.fullscreenElement) await document.exitFullscreen();
+    }
   };
   const seekBy = (seconds: number) => {
     void onSeek(position + seconds).catch(onError);
@@ -437,7 +444,7 @@ export function PlayerControls({
         <PlayerTrackMenu
           source={source}
           session={session}
-          ready={ready}
+          ready={ready && !switching}
           preferences={preferences}
           subtitleDelay={subtitleDelay}
           localSubtitle={localSubtitle}
@@ -491,7 +498,7 @@ export function PlayerControls({
           files={files}
           source={source}
           session={session}
-          ready={ready}
+          ready={ready && !switching}
           rate={state.rate}
           quality={quality}
           preferences={preferences}

@@ -6,16 +6,16 @@ import { isWindows, invoke } from "./native";
 import { startWindowsPlayback, type NativeSnapshot } from "./windowsPlayback";
 import { subtitlePreparationLimit, waitForPlaybackAsset } from "./playbackAssets";
 import {
-  preferredTracks,
-  qualityLimit,
-  type LyricsView,
-  type SleepTimer,
-  type QualityOption,
-} from "@foxytail/features";
+  holdFrame,
+  openPlaybackSession,
+  requestedQuality,
+  type PreparedSession,
+  type Selection,
+} from "./playbackSession";
+import type { LyricsView, SleepTimer } from "@foxytail/features";
 import { MusicDock } from "./MusicDock";
 import { Spinner } from "./Spinner";
 import { PlayerSurface } from "./PlayerSurface";
-import { capabilities } from "./playbackCapabilities";
 import { PlayerControls } from "./PlayerControls";
 import { SubtitleOverlay } from "./SubtitleOverlay";
 import { subtitleFileToVtt } from "./subtitleFiles";
@@ -34,30 +34,6 @@ import {
   type TitleTracks,
 } from "./playerPreferences";
 import "./player.css";
-
-type Conversion = "audio" | "video";
-
-type Selection = {
-  file_id?: string;
-  expected_fingerprint?: string;
-  video_track?: number;
-  audio_track?: number;
-  subtitle_track?: number;
-  subtitle_file_id?: string;
-  tracks_chosen?: boolean;
-  conversion?: Conversion;
-  quality?: QualityOption | null;
-};
-
-function requestedQuality(
-  selection: Selection,
-  file: FileTracks | undefined,
-  preferences: PlayerPreferences,
-) {
-  if (selection.quality !== undefined) return selection.quality;
-  const video = file?.tracks.find((track) => track.kind === "video");
-  return qualityLimit(video, preferences.maxQuality);
-}
 
 export function Player({
   api,
@@ -132,7 +108,10 @@ export function Player({
   const transitioning = useRef(false);
   const completed = useRef(false);
   const resumePosition = useRef(item.position ?? 0);
-  const retiredSession = useRef<string | null>(null);
+  const preparedSession = useRef<PreparedSession | null>(null);
+  const pendingSwitch = useRef<AbortController | null>(null);
+  const filesRef = useRef<FileTracks[]>([]);
+  const [switching, setSwitching] = useState(false);
   const activeSession = useRef<string | null>(null);
   const failRenewal = useEffectEvent((id: string, error: unknown) => {
     if (activeSession.current !== id) return;
@@ -147,88 +126,48 @@ export function Player({
     videoPlayback ? preferences.volumeBoost : 100,
     onError,
   );
-  const titleKey = item.series_id ?? item.id;
+  const titleKey = item.series_id ?? item.movie_id ?? item.id;
   useEffect(() => {
     let disposed = false;
     const playbackApi = api.sessionClient();
-    let active: PlaybackSession | null = null;
     let adaptive: shaka.Player | null = null;
     let text: HTMLTrackElement | null = null;
     const controller = new AbortController();
     const video = element.current!;
+    const prepared = preparedSession.current;
+    preparedSession.current = null;
+    let active: PlaybackSession | null = prepared?.active ?? null;
     async function load() {
-      const available = await playbackApi.request<FileTracks[]>(`/api/v1/items/${item.id}/tracks`);
-      const source =
-        available.find((candidate) => candidate.file_id === (selection.file_id ?? file?.id)) ??
-        available[0];
-      const { supported, conversion } = await capabilities(video, source);
+      const { active: opened, available } =
+        prepared ??
+        (await openPlaybackSession({
+          client: playbackApi,
+          item,
+          file,
+          selection,
+          video,
+          preferences: preferencesRef.current,
+          titleKey,
+          position: resumePosition.current,
+          known: filesRef.current,
+          signal: controller.signal,
+          discard: (id) => discardSession(playbackApi, id),
+        }));
+      active = opened;
       if (disposed) return;
+      filesRef.current = available;
       setFiles(available);
-      const remembered = item.protected ? undefined : readTitleTracks(titleKey);
-      const automatic =
-        item.kind === "music" || selection.tracks_chosen || !source
-          ? {}
-          : preferredTracks(source, {
-              ...preferencesRef.current,
-              ...remembered,
-              forcedSubtitles:
-                preferencesRef.current.forcedSubtitles && remembered?.subtitleLanguage !== "",
-            });
-      const quality = requestedQuality(
-        selection,
-        item.kind === "music" ? undefined : source,
-        preferencesRef.current,
-      );
-      const chosenFile = selection.file_id ?? file?.id;
-      const fixedFile = chosenFile ?? (Object.keys(automatic).length ? source?.file_id : undefined);
-      active = await playbackApi.request<PlaybackSession>("/api/v1/playback/sessions", "POST", {
-        item_id: item.id,
-        capabilities: quality
-          ? {
-              ...supported,
-              max_width: quality.max_width,
-              max_height: quality.max_height,
-              max_bitrate: quality.max_bitrate,
-            }
-          : supported,
-        conversion: selection.conversion ?? conversion,
-        ...(fixedFile ? { file_id: fixedFile } : {}),
-        ...(selection.expected_fingerprint || file
-          ? { expected_fingerprint: selection.expected_fingerprint ?? file?.fingerprint }
-          : {}),
-        ...automatic,
-        ...(selection.video_track != null ? { video_track: selection.video_track } : {}),
-        ...(selection.audio_track != null ? { audio_track: selection.audio_track } : {}),
-        ...(selection.subtitle_track != null ? { subtitle_track: selection.subtitle_track } : {}),
-        ...(selection.subtitle_file_id ? { subtitle_file_id: selection.subtitle_file_id } : {}),
-        ...(resumePosition.current > 0 ? { start_position: resumePosition.current } : {}),
-      });
-      if (
-        available.find((file) => file.file_id === active!.file_id)?.fingerprint !==
-        active.source_fingerprint
-      ) {
-        await playbackApi.request(`/api/v1/playback/sessions/${active.session_id}`, "DELETE");
-        active = null;
-        throw new ApiError("source_changed", 409);
-      }
-      if (disposed) {
-        await playbackApi.request(`/api/v1/playback/sessions/${active.session_id}`, "DELETE");
-        return;
-      }
-      await onSession?.(active.session_id);
+      await onSession?.(opened.session_id);
       if (disposed) return;
-      activeSession.current = active.session_id;
-      setSession(active);
-      if (active.plan.delivery === "hls-fmp4")
-        await waitForPlaybackAsset(active.media_url, controller.signal);
-      if (disposed) return;
+      activeSession.current = opened.session_id;
+      setSession(opened);
       if (isWindows() && item.kind === "music") {
         const startup = await startWindowsPlayback(
           invoke,
           {
             origin: api.origin,
-            mediaUrl: active.media_url,
-            sessionId: active.session_id,
+            mediaUrl: opened.media_url,
+            sessionId: opened.session_id,
             position: resumePosition.current,
           },
           () => disposed,
@@ -242,8 +181,8 @@ export function Player({
         setEngine("html");
         setEngineReason(startup.reason);
       } else setEngine("html");
-      const startAt = Math.max(0, resumePosition.current - (active.plan.start_position ?? 0));
-      if (active.plan.delivery === "hls-fmp4") {
+      const startAt = Math.max(0, resumePosition.current - (opened.plan.start_position ?? 0));
+      if (opened.plan.delivery === "hls-fmp4") {
         const { default: shaka } = await import("shaka-player");
         if (disposed) return;
         shaka.polyfill.installAll();
@@ -263,7 +202,7 @@ export function Player({
           return;
         }
         try {
-          await adaptive.load(active.media_url, startAt);
+          await adaptive.load(opened.media_url, startAt);
         } catch (error) {
           if (disposed) return;
           const code = error instanceof shaka.util.Error ? error.code : "unknown";
@@ -275,15 +214,15 @@ export function Player({
           return;
         }
       } else {
-        video.src = active.media_url;
+        video.src = opened.media_url;
         video.currentTime = startAt;
       }
-      if (active.subtitle_url) {
-        const file = available.find((file) => file.file_id === active!.file_id);
-        const selected = active.plan.subtitle_file_id
-          ? file?.sidecars.find((track) => track.id === active!.plan.subtitle_file_id)
-          : file?.tracks.find((track) => track.index === active!.plan.subtitle_track);
-        const subtitleUrl = active.subtitle_url;
+      if (opened.subtitle_url) {
+        const file = available.find((file) => file.file_id === opened.file_id);
+        const selected = opened.plan.subtitle_file_id
+          ? file?.sidecars.find((track) => track.id === opened.plan.subtitle_file_id)
+          : file?.tracks.find((track) => track.index === opened.plan.subtitle_track);
+        const subtitleUrl = opened.subtitle_url;
         setSubtitleStatus("preparing");
         void waitForPlaybackAsset(subtitleUrl, controller.signal, subtitlePreparationLimit)
           .then(() => {
@@ -357,62 +296,91 @@ export function Player({
         );
       if (adaptivePlayer.current === adaptive) adaptivePlayer.current = null;
       if (adaptive) void adaptive.destroy();
-      if (active && retiredSession.current !== active.session_id)
-        void playbackApi
-          .request(`/api/v1/playback/sessions/${active.session_id}`, "DELETE", undefined, {
-            keepalive: true,
-          })
-          .catch((error) => {
-            if (!(error instanceof ApiError) || error.status !== 401) onError(error);
-          });
+      if (active) discardSession(playbackApi, active.session_id);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
     };
   }, [api, item, onError, onSession, selection, file]);
   function currentPosition() {
     return (element.current?.currentTime ?? 0) + (session?.plan.start_position ?? 0);
   }
+  function discardSession(client: Api, id: string) {
+    void client
+      .request(`/api/v1/playback/sessions/${id}`, "DELETE", undefined, { keepalive: true })
+      .catch((error) => {
+        if (!(error instanceof ApiError) || error.status !== 401) onError(error);
+      });
+  }
   async function switchSession(change: Selection, position?: number) {
-    if (!session || transitioning.current) return;
+    const media = element.current;
+    if (!session || !media || transitioning.current) return;
     transitioning.current = true;
-    setReady(false);
+    setSwitching(true);
+    const controller = new AbortController();
+    pendingSwitch.current = controller;
+    const seeking = position !== undefined;
+    const resumePlaying = !media.paused;
+    if (seeking) media.pause();
+    const next: Selection = {
+      ...selection,
+      file_id: session.file_id,
+      expected_fingerprint: session.source_fingerprint,
+      tracks_chosen: true,
+      video_track: session.plan.video_track ?? undefined,
+      audio_track: session.plan.audio_track ?? undefined,
+      subtitle_track: session.plan.subtitle_track ?? undefined,
+      subtitle_file_id: session.plan.subtitle_file_id ?? undefined,
+      ...change,
+    };
     try {
-      await save();
-      const media = element.current;
-      if (media && engine === "html" && ready)
-        playbackState.current = {
-          paused: media.paused,
-          rate: adaptivePlayer.current?.getPlaybackRate() ?? media.playbackRate,
-          volume: media.volume,
-          muted: media.muted,
-        };
       const snapshot =
         engine === "native"
           ? await invoke<NativeSnapshot>("player_snapshot", { sessionId: session.session_id })
           : null;
-      resumePosition.current =
+      const from =
         position ?? snapshot?.position ?? (ready ? currentPosition() : resumePosition.current);
-      await api.request(`/api/v1/playback/sessions/${session.session_id}`, "DELETE");
-      retiredSession.current = session.session_id;
+      const client = api.sessionClient();
+      const prepared = await openPlaybackSession({
+        client,
+        item,
+        file,
+        selection: next,
+        video: media,
+        preferences: preferencesRef.current,
+        titleKey,
+        position: from,
+        known: files,
+        signal: controller.signal,
+        discard: (id) => discardSession(client, id),
+      });
+      await save().catch(onError);
+      if (controller.signal.aborted) {
+        discardSession(client, prepared.active.session_id);
+        return;
+      }
+      if (engine === "html" && ready)
+        playbackState.current = {
+          paused: seeking ? !resumePlaying : media.paused,
+          rate: adaptivePlayer.current?.getPlaybackRate() ?? media.playbackRate,
+          volume: media.volume,
+          muted: media.muted,
+        };
+      resumePosition.current = seeking || !ready || engine === "native" ? from : currentPosition();
+      holdFrame(media);
       sequence.current = 0;
       completed.current = false;
+      preparedSession.current = prepared;
+      setReady(false);
       setNativeState(null);
       setSession(null);
-      setSelection({
-        ...selection,
-        file_id: session.file_id,
-        expected_fingerprint: session.source_fingerprint,
-        tracks_chosen: true,
-        video_track: session.plan.video_track ?? undefined,
-        audio_track: session.plan.audio_track ?? undefined,
-        subtitle_track: session.plan.subtitle_track ?? undefined,
-        subtitle_file_id: session.plan.subtitle_file_id ?? undefined,
-        ...change,
-      });
+      setSelection(next);
     } catch (error) {
-      setReady(true);
+      if (controller.signal.aborted) return;
+      if (seeking && resumePlaying) void media.play().catch(onError);
       onError(error);
     } finally {
+      if (pendingSwitch.current === controller) pendingSwitch.current = null;
       transitioning.current = false;
+      setSwitching(false);
     }
   }
   function recover(failure: Error) {
@@ -468,9 +436,7 @@ export function Player({
       await switchSession({ subtitle_track: undefined, subtitle_file_id: undefined });
   }
   function chooseAudio(track: Track) {
-    const audioLanguage = track.language ?? "";
-    changePreferences({ ...preferencesRef.current, audioLanguage });
-    rememberTracks({ audioLanguage });
+    rememberTracks({ audioLanguage: track.language ?? "" });
     void switchSession({ audio_track: track.index });
   }
   function chooseSubtitle(choice: SubtitleChoice) {
@@ -479,9 +445,9 @@ export function Player({
     const localOnly = Boolean(localSubtitle) && !serverSubtitle;
     setLocalSubtitle(null);
     if (!choice && localOnly) return;
-    const language = choice?.track?.language ?? choice?.sidecar?.language ?? "";
-    changePreferences({ ...preferencesRef.current, subtitleLanguage: language });
-    rememberTracks({ subtitleLanguage: language });
+    rememberTracks({
+      subtitleLanguage: choice?.track?.language ?? choice?.sidecar?.language ?? "",
+    });
     setSubtitleDelay(0);
     rememberSubtitleDelay(0);
     void switchSession({
@@ -506,10 +472,12 @@ export function Player({
   }
   function retry() {
     onDismissError();
+    filesRef.current = [];
     setReady(false);
     setSession(null);
     setSelection({ ...selection });
   }
+  useEffect(() => () => pendingSwitch.current?.abort(), []);
   async function persistProgress() {
     const video = element.current;
     if (!ready || !session || !video || activeSession.current !== session.session_id) return;
@@ -752,7 +720,7 @@ export function Player({
     <PlayerSurface
       title={item.title}
       element={element}
-      keepControlsVisible={!ready || Boolean(error)}
+      keepControlsVisible={!ready || switching || Boolean(error)}
       onClose={close}
     >
       <div className={`player-viewport player-fit-${preferences.fit}`}>
@@ -803,7 +771,7 @@ export function Player({
             <button onClick={retry}>Try again</button>
           </div>
         )}
-        {!ready && !error && <Spinner label="Loading playback" />}
+        {(!ready || switching) && !error && <Spinner label="Loading playback" />}
       </div>
       {engine === "html" && (
         <PlayerControls
@@ -814,6 +782,7 @@ export function Player({
           files={files}
           source={source}
           ready={ready}
+          switching={switching}
           preferences={preferences}
           quality={requestedQuality(selection, source, preferences)}
           subtitleDelay={subtitleDelay}

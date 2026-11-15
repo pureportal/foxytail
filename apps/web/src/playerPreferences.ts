@@ -1,3 +1,15 @@
+import type { Item } from "@foxytail/contracts";
+import type { TrackPreferences } from "@foxytail/features";
+
+export const languageCategories = ["movies", "series", "anime"] as const;
+export type LanguageCategory = (typeof languageCategories)[number];
+export type LanguagePreference = Required<TrackPreferences>;
+
+export function languageCategory(item: Pick<Item, "kind" | "category">): LanguageCategory {
+  if (item.category === "anime") return "anime";
+  return item.kind === "movie" ? "movies" : "series";
+}
+
 export type PlayerPreferences = {
   subtitleSize: number;
   subtitlePosition: "bottom" | "middle" | "top";
@@ -8,11 +20,9 @@ export type PlayerPreferences = {
   bufferBehind: number;
   volume: number;
   muted: boolean;
-  audioLanguage: string;
-  subtitleLanguage: string;
+  languages: Record<LanguageCategory, LanguagePreference>;
   fit: "contain" | "cover" | "fill";
   nightMode: boolean;
-  forcedSubtitles: boolean;
   autoplayNext: boolean;
   skipIntros: boolean;
   maxQuality: number;
@@ -32,11 +42,13 @@ export const defaultPlayerPreferences: PlayerPreferences = {
   bufferBehind: 30,
   volume: 1,
   muted: false,
-  audioLanguage: "",
-  subtitleLanguage: "",
+  languages: {
+    movies: { audioLanguage: "en", subtitleLanguage: "", forcedSubtitles: false },
+    series: { audioLanguage: "en", subtitleLanguage: "", forcedSubtitles: false },
+    anime: { audioLanguage: "ja", subtitleLanguage: "en", forcedSubtitles: true },
+  },
   fit: "contain",
   nightMode: false,
-  forcedSubtitles: true,
   autoplayNext: true,
   skipIntros: false,
   maxQuality: 0,
@@ -85,6 +97,20 @@ export function captionStyle(preferences: PlayerPreferences) {
 export const pictureAdjustments = ["brightness", "contrast", "saturation"] as const;
 export const pictureAdjustmentRange = { min: 50, max: 150, step: 5 } as const;
 
+function parseLanguage(value: unknown, fallback: LanguagePreference): LanguagePreference {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const language = (saved: unknown, defaultValue: string) =>
+    typeof saved === "string" && saved.length <= 32 ? saved : defaultValue;
+  return {
+    audioLanguage: language(record.audioLanguage, fallback.audioLanguage),
+    subtitleLanguage: language(record.subtitleLanguage, fallback.subtitleLanguage),
+    forcedSubtitles:
+      typeof record.forcedSubtitles === "boolean"
+        ? record.forcedSubtitles
+        : fallback.forcedSubtitles,
+  };
+}
+
 export function parsePlayerPreferences(value: unknown): PlayerPreferences {
   const result: PlayerPreferences = { ...defaultPlayerPreferences };
   if (!value || typeof value !== "object") return result;
@@ -111,13 +137,7 @@ export function parsePlayerPreferences(value: unknown): PlayerPreferences {
   assign("fit");
   if (typeof record.volume === "number" && record.volume >= 0 && record.volume <= 1)
     result.volume = record.volume;
-  for (const key of [
-    "muted",
-    "nightMode",
-    "autoplayNext",
-    "forcedSubtitles",
-    "skipIntros",
-  ] as const)
+  for (const key of ["muted", "nightMode", "autoplayNext", "skipIntros"] as const)
     if (typeof record[key] === "boolean") result[key] = record[key];
   for (const key of pictureAdjustments) {
     const saved = record[key];
@@ -125,10 +145,16 @@ export function parsePlayerPreferences(value: unknown): PlayerPreferences {
     if (typeof saved === "number" && saved >= min && saved <= max && saved % step === 0)
       result[key] = saved;
   }
-  for (const key of ["audioLanguage", "subtitleLanguage"] as const) {
-    const saved = record[key];
-    if (typeof saved === "string" && saved.length <= 32) result[key] = saved;
-  }
+  const languages =
+    record.languages && typeof record.languages === "object"
+      ? (record.languages as Record<string, unknown>)
+      : {};
+  result.languages = Object.fromEntries(
+    languageCategories.map((category) => [
+      category,
+      parseLanguage(languages[category], defaultPlayerPreferences.languages[category]),
+    ]),
+  ) as PlayerPreferences["languages"];
   return result;
 }
 

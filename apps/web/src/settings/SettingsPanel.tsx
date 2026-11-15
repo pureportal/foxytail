@@ -11,7 +11,7 @@ import { AssistantSettings } from "./Assistant";
 import { YoutubeSettings } from "./YouTube";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
-import { DecisionSettings } from "./Decisions";
+import { QualitySettings } from "./Quality";
 import { DeviceSettings } from "./Devices";
 import { IndexerSettings } from "./Indexers";
 import { LibrarySettings } from "./Libraries";
@@ -106,8 +106,8 @@ export function SettingsPanel({
       return <IndexerSettings api={api} run={run} />;
     case "Requests":
       return <RequestPolicyAdministration api={api} identity={identity} run={run} />;
-    case "Decisions":
-      return <DecisionSettings api={api} run={run} />;
+    case "Quality":
+      return <QualitySettings api={api} restricted={identity.unlocked} run={run} />;
     case "Naming":
       return <NamingSettings api={api} run={run} />;
     case "Users":

@@ -3,14 +3,77 @@ import { languageOptions, languageTag } from "@foxytail/features";
 import { SubtitleAppearance } from "../SubtitleAppearance";
 import {
   captionStyle,
+  languageCategories,
   maxQualityChoices,
   readPlayerPreferences,
   savePlayerPreferences,
+  type LanguageCategory,
+  type LanguagePreference,
   type PlayerPreferences,
 } from "../playerPreferences";
 
 const forcedOnly = "forced";
 const off = "off";
+
+const categoryNames: Record<LanguageCategory, string> = {
+  movies: "Movies",
+  series: "Series",
+  anime: "Anime",
+};
+
+function LanguageFields({
+  category,
+  languages,
+  onChange,
+}: {
+  category: LanguageCategory;
+  languages: LanguagePreference;
+  onChange: (languages: LanguagePreference) => void;
+}) {
+  const audio = languageTag(languages.audioLanguage);
+  const subtitles = languageTag(languages.subtitleLanguage);
+  return (
+    <fieldset className="playback-languages">
+      <legend>{categoryNames[category]}</legend>
+      <label>
+        Audio
+        <select
+          value={audio}
+          onChange={(event) => onChange({ ...languages, audioLanguage: event.target.value })}
+        >
+          <option value="">File default</option>
+          {languageOptions(audio).map(({ tag, name }) => (
+            <option key={tag} value={tag}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Subtitles
+        <select
+          value={subtitles || (languages.forcedSubtitles ? forcedOnly : off)}
+          onChange={(event) => {
+            const value = event.target.value;
+            onChange({
+              ...languages,
+              subtitleLanguage: value === forcedOnly || value === off ? "" : value,
+              forcedSubtitles: value !== off,
+            });
+          }}
+        >
+          <option value={off}>Off</option>
+          <option value={forcedOnly}>Forced only</option>
+          {languageOptions(subtitles).map(({ tag, name }) => (
+            <option key={tag} value={tag}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </fieldset>
+  );
+}
 
 export function PlaybackSettings({ onError }: { onError: (error: unknown) => void }) {
   const [preferences, setPreferences] = useState(readPlayerPreferences);
@@ -22,49 +85,26 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
       onError(error);
     }
   };
-  const audio = languageTag(preferences.audioLanguage);
-  const subtitles = languageTag(preferences.subtitleLanguage);
   return (
     <>
       <section className="settings-section">
         <h2>Playback on this device</h2>
         <div className="playback-settings-fields">
-          <label>
-            Audio language
-            <select
-              value={audio}
-              onChange={(event) => change({ ...preferences, audioLanguage: event.target.value })}
-            >
-              <option value="">File default</option>
-              {languageOptions(audio).map(({ tag, name }) => (
-                <option key={tag} value={tag}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Subtitles
-            <select
-              value={subtitles || (preferences.forcedSubtitles ? forcedOnly : off)}
-              onChange={(event) => {
-                const value = event.target.value;
+          {languageCategories.map((category) => (
+            <LanguageFields
+              key={category}
+              category={category}
+              languages={preferences.languages[category]}
+              onChange={(languages) =>
                 change({
                   ...preferences,
-                  subtitleLanguage: value === forcedOnly || value === off ? "" : value,
-                  forcedSubtitles: value !== off,
-                });
-              }}
-            >
-              <option value={off}>Off</option>
-              <option value={forcedOnly}>Forced only</option>
-              {languageOptions(subtitles).map(({ tag, name }) => (
-                <option key={tag} value={tag}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+                  languages: { ...preferences.languages, [category]: languages },
+                })
+              }
+            />
+          ))}
+        </div>
+        <div className="playback-settings-fields">
           <label>
             Maximum quality
             <select

@@ -5,7 +5,6 @@ import {
   packLabel,
   releaseFacts,
   releaseReasons,
-  ruleReason,
   scoreLabel,
 } from "@foxytail/features";
 
@@ -19,11 +18,10 @@ const hidden = new Set([
   "preferred_format",
   "preferred_language",
   "preferred_group",
-  "required_words_matched",
 ]);
 
 function reasonText(code: string) {
-  return ruleReason(code) ?? releaseReasons[code] ?? code.replaceAll("_", " ");
+  return releaseReasons[code] ?? code.replaceAll("_", " ");
 }
 
 export function ReleaseCandidates({

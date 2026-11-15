@@ -19,12 +19,14 @@ const vpnNames: Record<Settings["vpn"], string> = {
 export function DownloaderStatus({
   settings,
   speed,
+  remaining,
   busy,
   onReconnect,
   onConfigure,
 }: {
   settings: Settings;
   speed: string | null;
+  remaining: string | null;
   busy: boolean;
   onReconnect: () => void;
   onConfigure: () => void;
@@ -46,6 +48,12 @@ export function DownloaderStatus({
             <span className="downloader-status-chip">
               <Icon name="arrowDown" />
               {speed}
+            </span>
+          )}
+          {remaining && (
+            <span className="downloader-status-chip">
+              <Icon name="clock" />
+              {remaining} left
             </span>
           )}
         </div>

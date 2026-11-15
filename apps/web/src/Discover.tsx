@@ -11,11 +11,19 @@ import {
   discoverProviderSetup,
   discoverSearchCopy,
   discoverSorts as sorts,
+  discoverTab,
+  discoverTabs,
+  discoverVariants,
   restrictedDiscoverKinds as restrictedKinds,
+  autoRequestTarget,
+  findAutoRequest,
+  loadAutoRequests,
+  type AutoRequestRule,
   type DiscoverList as List,
   type DiscoverSearch,
 } from "@foxytail/features";
 import type { DiscoverGenre, DiscoverItem, Identity } from "@foxytail/contracts";
+import { AutoRequestButton } from "./AutoRequestButton";
 import { DiscoverDetails } from "./DiscoverDetails";
 import { DiscoverGrid, DiscoverRow } from "./DiscoverBrowse";
 import { FilterSelect, FilterToggle, TitleFilters } from "./TitleFilters";
@@ -39,8 +47,8 @@ function readFilters(search: string, unlocked: boolean) {
   const params = new URLSearchParams(search);
   const kind =
     kinds.find(
-      ([value]) => value === params.get("kind") && (unlocked || !restrictedKinds.includes(value)),
-    )?.[0] ?? "movie";
+      (value) => value === params.get("kind") && (unlocked || !restrictedKinds.includes(value)),
+    ) ?? "movie";
   const category = bookCategories.find((value) => value === params.get("category")) ?? "book";
   const supported = filtersFor(kind, category);
   return {
@@ -89,6 +97,33 @@ export function Discover({
   );
   const [setup, setSetup] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [autoRequests, setAutoRequests] = useState<AutoRequestRule[] | null>(null);
+  useEffect(() => {
+    if (!identity.admin) return;
+    let active = true;
+    void run(async () => {
+      const rules = await loadAutoRequests(api);
+      if (active) setAutoRequests(rules);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, run, identity.admin]);
+  const autoRequestAction = (list: string, label: string) => {
+    const target = autoRequestTarget(filters.kind, list);
+    if (!target || !autoRequests) return undefined;
+    return (
+      <AutoRequestButton
+        key={`${target.kind}:${target.list}`}
+        api={api}
+        target={target}
+        label={label}
+        rule={findAutoRequest(autoRequests, target)}
+        run={run}
+        onSaved={setAutoRequests}
+      />
+    );
+  };
   const update = useCallback(
     (changes: Partial<Filters>, replace = false) => {
       const next = { ...filters, ...changes };
@@ -143,19 +178,20 @@ export function Discover({
     : (lists.find(([value]) => value === filters.list)?.[1] ?? (browsing ? null : "Results"));
   const provider = discoverProviderSetup(setup, filters.category);
   const searchCopy = discoverSearchCopy(filters.kind, filters.category);
+  const variants = discoverVariants(filters.kind);
   return (
     <section className="discover-page" data-kind={filters.kind}>
       <div className="discover-heading">
         <h1>Discover</h1>
         <nav className="discover-kinds" aria-label="Media type">
           <TabIndicator />
-          {kinds
+          {discoverTabs
             .filter(([value]) => identity.unlocked || !restrictedKinds.includes(value))
             .map(([value, label]) => (
               <button
                 key={value}
                 type="button"
-                aria-current={filters.kind === value ? "page" : undefined}
+                aria-current={discoverTab(filters.kind) === value ? "page" : undefined}
                 onClick={() => update({ kind: value, genre: "" })}
               >
                 {label}
@@ -163,6 +199,21 @@ export function Discover({
             ))}
         </nav>
       </div>
+      {variants.length > 0 && (
+        <nav className="view-tabs category-tabs discover-categories" aria-label="Category">
+          <TabIndicator />
+          {variants.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={value === filters.kind ? "page" : undefined}
+              onClick={() => update({ kind: value, genre: "" })}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {filters.kind === "books" && (
         <nav className="view-tabs category-tabs discover-categories" aria-label="Book types">
           <TabIndicator />
@@ -270,6 +321,7 @@ export function Discover({
                 onSetup={setSetup}
                 version={version}
                 spotlight={position === 0}
+                action={autoRequestAction(list, label)}
               />
             ))
           ) : (

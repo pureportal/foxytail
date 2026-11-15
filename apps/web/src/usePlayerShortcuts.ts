@@ -32,6 +32,7 @@ export function usePlayerShortcuts(
   actions: PlayerShortcutActions,
 ) {
   const keydown = useEffectEvent((event: KeyboardEvent) => {
+    if (document.pictureInPictureElement) return;
     if (event.key === "Escape") {
       if (actions.closePanel()) event.preventDefault();
       return;

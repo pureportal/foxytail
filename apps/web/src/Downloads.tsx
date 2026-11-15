@@ -3,11 +3,10 @@ import { ImportReview } from "./ImportReview";
 import { useConfirm } from "./Confirmation";
 import { Spinner } from "./Spinner";
 import { ActionDialog } from "./ActionDialog";
-import { DownloadRow } from "./DownloadRow";
+import { DownloadRow, SubmissionRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
 import "./downloads.css";
-import { message, downloadSpeed, holdsKind, submissionStatus } from "@foxytail/features";
-import { ApiError } from "@foxytail/sdk";
+import { downloadSpeed, downloadsRemaining, holdsKind } from "@foxytail/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   downloader_reconnect,
@@ -151,80 +150,65 @@ export function Downloads({
     })();
   };
 
-  const rows = (entries: Download[], history: boolean) => (
-    <ul className="rows">
-      {entries.map((download) => {
-        const request = requests.find((request) => request.id === download.request_id);
-        return (
-          <DownloadRow
-            key={download.download_id}
-            api={api}
-            download={download}
-            request={request}
-            history={history}
-            busy={busy}
-            onAction={(name) => action(download, name)}
-          >
-            {history && download.status === "Completed" && !download.import_state && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  change(async () => {
-                    await downloads_action(api, {
-                      action: "import",
-                      download_id: download.download_id,
-                    });
-                  })
-                }
-              >
-                Import download
-              </button>
-            )}
-            {history && download.import_state === "needs_attention" && (
-              <ActionDialog label="Review import">
-                {() => (
-                  <ImportReview
-                    api={api}
-                    download={download.download_id}
-                    libraries={libraries.filter(
-                      (library) =>
-                        library.managed &&
-                        Boolean(request && holdsKind(library, request.kind)) &&
-                        library.protected === request?.protected,
-                    )}
-                    run={run}
-                    changed={refresh}
-                  />
-                )}
-              </ActionDialog>
-            )}
-          </DownloadRow>
-        );
-      })}
-    </ul>
-  );
+  const rows = (entries: Download[], history: boolean) =>
+    entries.map((download) => {
+      const request = requests.find((request) => request.id === download.request_id);
+      return (
+        <DownloadRow
+          key={download.download_id}
+          api={api}
+          download={download}
+          request={request}
+          history={history}
+          busy={busy}
+          onAction={(name) => action(download, name)}
+        >
+          {history && download.status === "Completed" && !download.import_state && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                change(async () => {
+                  await downloads_action(api, {
+                    action: "import",
+                    download_id: download.download_id,
+                  });
+                })
+              }
+            >
+              Import download
+            </button>
+          )}
+          {history && download.import_state === "needs_attention" && (
+            <ActionDialog label="Review import">
+              {() => (
+                <ImportReview
+                  api={api}
+                  download={download.download_id}
+                  libraries={libraries.filter(
+                    (library) =>
+                      library.managed &&
+                      Boolean(request && holdsKind(library, request.kind)) &&
+                      library.protected === request?.protected,
+                  )}
+                  run={run}
+                  changed={refresh}
+                />
+              )}
+            </ActionDialog>
+          )}
+        </DownloadRow>
+      );
+    });
 
   const entries = history ? downloads.history : downloads.queue;
+  const submissions = history ? [] : downloads.submissions;
+  const queued = downloads.queue.length + downloads.submissions.length;
 
   return (
     <section className="downloads-page">
       <div className="page-heading">
         <h1>Downloads</h1>
-        {configured && (
-          <nav className="view-tabs" aria-label="Downloads">
-            <TabIndicator />
-            <button aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}>
-              Queue
-              {downloads.queue.length > 0 && (
-                <span className="download-count">{downloads.queue.length}</span>
-              )}
-            </button>
-            <button aria-current={history ? "page" : undefined} onClick={() => setHistory(true)}>
-              History
-            </button>
-          </nav>
-        )}
         <div className="actions">
           {configured && (
             <button
@@ -237,7 +221,7 @@ export function Downloads({
             </button>
           )}
           {configured && approved.length > 0 && (
-            <ActionDialog label="Upload NZB" icon="plus" disabled={busy}>
+            <ActionDialog label="Upload NZB" icon="upload" disabled={busy}>
               {(close) => (
                 <form
                   aria-busy={busy}
@@ -317,6 +301,7 @@ export function Downloads({
           <DownloaderStatus
             settings={settings}
             speed={downloadSpeed(downloads.queue)}
+            remaining={downloadsRemaining(downloads.queue)}
             busy={busy}
             onConfigure={configure}
             onReconnect={() =>
@@ -325,37 +310,38 @@ export function Downloads({
               })
             }
           />
-          {downloads.submissions.length > 0 && (
-            <ul className="rows">
-              {downloads.submissions.map((submission) => (
-                <li key={submission.acquisition_id}>
-                  <h3>{submission.title}</h3>
-                  <span>{submissionStatus(submission)}</span>
-                  {submission.error_code && (
-                    <p>{message(new ApiError(submission.error_code, 502))}</p>
-                  )}
-                  {submission.status === "pending_submission" && (
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        change(async () => {
-                          await download_submission_cancel(api, { id: submission.acquisition_id });
-                        })
-                      }
-                    >
-                      Cancel submission
-                    </button>
-                  )}
-                </li>
+          <nav className="view-tabs downloads-tabs" aria-label="Downloads">
+            <TabIndicator />
+            <button aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}>
+              Queue
+              {queued > 0 && <span className="download-count">{queued}</span>}
+            </button>
+            <button aria-current={history ? "page" : undefined} onClick={() => setHistory(true)}>
+              History
+            </button>
+          </nav>
+          {entries.length || submissions.length ? (
+            <ul className="download-list">
+              {submissions.map((submission) => (
+                <SubmissionRow
+                  key={submission.acquisition_id}
+                  api={api}
+                  submission={submission}
+                  request={requests.find((request) => request.id === submission.request_id)}
+                  busy={busy}
+                  onCancel={() =>
+                    change(async () => {
+                      await download_submission_cancel(api, { id: submission.acquisition_id });
+                    })
+                  }
+                />
               ))}
+              {rows(entries, history)}
             </ul>
-          )}
-          {entries.length ? (
-            rows(entries, history)
           ) : (
             <div className="empty-state">
-              <Icon name="download" />
-              <h2>{history ? "No completed downloads" : "Your queue is empty"}</h2>
+              <Icon name={history ? "history" : "download"} />
+              <h2>{history ? "No finished downloads yet" : "Nothing downloading"}</h2>
             </div>
           )}
         </>

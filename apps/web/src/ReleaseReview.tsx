@@ -1,4 +1,3 @@
-import { isVideoKind } from "@foxytail/features";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ReleaseCandidates } from "./ReleaseCandidates";
 import {
@@ -7,19 +6,12 @@ import {
   ReleaseCatalog,
   ReleaseSubmission,
   holdsKind,
-  releasePolicy,
-  releasePolicyDraft,
+  releaseSearchInput,
 } from "@foxytail/features";
 import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseSchedule } from "./ReleaseSchedule";
 import { request_search_monitor, type Api } from "@foxytail/sdk";
-import type {
-  DecisionProfile,
-  Integration,
-  Library,
-  MediaRequest,
-  ReleaseCandidate,
-} from "@foxytail/contracts";
+import type { Integration, Library, MediaRequest, ReleaseCandidate } from "@foxytail/contracts";
 
 export function ReleaseReview({
   api,
@@ -40,7 +32,6 @@ export function ReleaseReview({
 }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [profiles, setProfiles] = useState<DecisionProfile[]>([]);
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<ReleaseCandidate | null>(null);
@@ -73,15 +64,13 @@ export function ReleaseReview({
     setSelected(null);
     void run(async () => {
       try {
-        const [integrations, libraries, , monitor, profiles] = await Promise.all([
+        const [integrations, libraries, , monitor] = await Promise.all([
           api.request<Integration[]>("/api/v1/integrations"),
           api.request<Library[]>("/api/v1/libraries"),
           catalog.refresh(),
           request_search_monitor(api, { id: request.id }),
-          api.request<DecisionProfile[]>("/api/v1/decision-profiles"),
         ]);
         if (generation.current !== operation) return;
-        setProfiles(profiles);
         setIntegrations(integrations.filter((integration) => integration.enabled));
         setLibraries(
           libraries.filter(
@@ -123,10 +112,9 @@ export function ReleaseReview({
           setSelected(null);
           void run(async () => {
             try {
-              const result = await search.search({
-                indexer_id: scheduleState.draft.indexer,
-                policy: releasePolicy(scheduleState.draft.policy),
-              });
+              const result = await search.search(
+                releaseSearchInput(scheduleState.draft.indexer, scheduleState.draft.search),
+              );
               if (generation.current !== operation) return;
               await acceptSearch(result);
             } finally {
@@ -154,33 +142,10 @@ export function ReleaseReview({
             ))}
           </select>
         </label>
-        {isVideoKind(request.kind) && (
-          <label>
-            Decision profile
-            <select
-              value={scheduleState.draft.profile}
-              disabled={working || !scheduleState.loaded}
-              onChange={(event) => {
-                const profile = profiles.find((entry) => entry.id === event.target.value);
-                schedule.edit({
-                  profile: profile?.id ?? "",
-                  ...(profile ? { policy: releasePolicyDraft(profile.policy) } : {}),
-                });
-              }}
-            >
-              <option value="">Custom</option>
-              {profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <ReleaseFilters
           kind={request.kind}
-          value={scheduleState.draft.policy}
-          change={(policy) => schedule.edit({ policy, profile: "" })}
+          value={scheduleState.draft.search}
+          change={(search) => schedule.edit({ search })}
           disabled={working || !scheduleState.loaded}
         />
         <button

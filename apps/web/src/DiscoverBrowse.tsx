@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { DiscoverItem, DiscoverPage } from "@foxytail/contracts";
 import {
@@ -141,6 +141,7 @@ export function DiscoverRow({
   onSetup,
   version,
   spotlight = false,
+  action,
 }: {
   api: Api;
   search: DiscoverSearch;
@@ -153,6 +154,7 @@ export function DiscoverRow({
   onSetup: (code: string) => void;
   version: number;
   spotlight?: boolean;
+  action?: ReactNode;
 }) {
   const [page, setPage] = useState<DiscoverPage | null>(null);
   const path = discoverPagePath(search, 1, list);
@@ -182,6 +184,7 @@ export function DiscoverRow({
       <section className="discover-row" aria-label={label}>
         <header>
           <h2>{label}</h2>
+          {action}
           <button type="button" className="discover-see-all" onClick={seeAll}>
             See all
             <Icon name="chevronRight" />

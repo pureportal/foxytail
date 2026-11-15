@@ -227,6 +227,28 @@
     width: 100%;
   }
 }
+.media-poster-rating {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.4rem;
+  border-radius: var(--pill);
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+}
+.media-poster-rating .app-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: #ffd166;
+}
 .media-poster-watched {
   position: absolute;
   top: 0.5rem;

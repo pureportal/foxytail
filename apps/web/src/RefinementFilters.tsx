@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { WatchStatus } from "@foxytail/contracts";
 import {
   addedWithinDays,
+  ratingSourceChoices,
   ratingThresholds,
   runtimeLabels,
   type TitleRefinement,
@@ -104,10 +105,18 @@ export function RefinementFilters({
         value={filters.ratingMin === null ? "" : String(filters.ratingMin)}
         options={[
           ["", "Any rating"],
-          ...ratingThresholds.map((rating) => [String(rating), `${rating}+ on TMDB`] as const),
+          ...ratingThresholds.map((rating) => [String(rating), `${rating}+`] as const),
         ]}
         onChange={(rating) => apply({ ratingMin: rating ? Number(rating) : null })}
         quick={[String(quickRating)]}
+      />
+      <FilterSelect
+        label="Rated by"
+        value={filters.ratingSource}
+        options={ratingSourceChoices}
+        onChange={(ratingSource) =>
+          apply({ ratingSource: ratingSource as TitleRefinement["ratingSource"] })
+        }
       />
       <FilterSelect
         label="Length"

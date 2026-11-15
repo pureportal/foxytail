@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { isWindows } from "./native";
 import { WindowTitlebar } from "./WindowTitlebar";
+import { usePictureInPicture } from "./usePictureInPicture";
 import { usePlayerChrome } from "./usePlayerChrome";
 
 export function PlayerSurface({
@@ -21,8 +22,11 @@ export function PlayerSurface({
   const surface = useRef<HTMLElement>(null);
   const desktop = isWindows();
   const controlsVisible = usePlayerChrome(element, keepControlsVisible);
+  const pictureInPicture = usePictureInPicture(element);
+  const trigger = useRef<Element | null>(null);
   useEffect(() => {
-    const trigger = document.activeElement;
+    if (pictureInPicture) return;
+    trigger.current ??= document.activeElement;
     const root = document.getElementById("root");
     const inert = root?.inert ?? false;
     const overflow = document.documentElement.style.overflow;
@@ -38,16 +42,23 @@ export function PlayerSurface({
         delete root.dataset.covered;
       }
       document.documentElement.style.overflow = overflow;
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [pictureInPicture]);
+  useEffect(
+    () => () => {
+      const origin = trigger.current;
+      if (origin instanceof HTMLElement && origin.isConnected)
+        origin.focus({ preventScroll: true });
+    },
+    [],
+  );
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
         !document.fullscreenElement &&
+        !document.pictureInPictureElement &&
         !(event.target instanceof HTMLSelectElement)
       ) {
         event.preventDefault();
@@ -60,8 +71,9 @@ export function PlayerSurface({
   return createPortal(
     <main
       ref={surface}
-      className={`player player-window${desktop ? " player-desktop" : ""}${controlsVisible ? "" : " player-chrome-hidden"}`}
+      className={`player player-window${desktop ? " player-desktop" : ""}${controlsVisible ? "" : " player-chrome-hidden"}${pictureInPicture ? " player-picture" : ""}`}
       aria-label="Video player"
+      inert={pictureInPicture}
       tabIndex={-1}
     >
       <header className="player-heading">

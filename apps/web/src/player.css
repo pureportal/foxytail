@@ -18,6 +18,13 @@
   outline: none;
   overflow: hidden;
 }
+.player-window.player-picture {
+  inset: auto 0 0 auto;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
 .player-icon-button {
   display: inline-flex;
   align-items: center;
@@ -294,6 +301,8 @@ button.player-time:hover:enabled {
   height: 1.5rem;
   display: flex;
   align-items: center;
+  cursor: pointer;
+  touch-action: none;
 }
 .player-rail {
   position: absolute;
@@ -348,7 +357,7 @@ button.player-time:hover:enabled {
   box-shadow: none;
   background: transparent;
   appearance: none;
-  cursor: pointer;
+  pointer-events: none;
 }
 .player-scrubber input::-webkit-slider-runnable-track {
   background: transparent;
@@ -357,6 +366,15 @@ button.player-time:hover:enabled {
   background: transparent;
 }
 .player-scrubber input::-webkit-slider-thumb {
+  opacity: 0;
+  appearance: none;
+}
+.player-scrubber input::-moz-range-thumb {
+  opacity: 0;
+}
+.player-thumb {
+  position: absolute;
+  top: 50%;
   width: 1rem;
   height: 1rem;
   border: 2px solid #fff;
@@ -365,19 +383,17 @@ button.player-time:hover:enabled {
   box-shadow:
     0 0 0 4px rgb(0 0 0 / 0.25),
     0 2px 8px rgb(0 0 0 / 0.5);
-  appearance: none;
-  transform: scale(0.85);
+  transform: translate(-50%, -50%) scale(0.85);
   transition: transform var(--duration-fast) var(--ease-spring);
+  pointer-events: none;
 }
-.player-scrubber:hover input::-webkit-slider-thumb {
-  transform: scale(1.1);
+.player-scrubber:hover .player-thumb,
+.player-scrubber:active .player-thumb {
+  transform: translate(-50%, -50%) scale(1.1);
 }
-.player-scrubber input::-moz-range-thumb {
-  width: 0.9rem;
-  height: 0.9rem;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-accent);
+.player-scrubber:has(input:focus-visible) .player-thumb {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 .player-preview {
   position: absolute;
@@ -536,7 +552,7 @@ button.player-time:hover:enabled {
 .player-choice[data-selected] {
   background: #ffffff1a;
 }
-.player-choice input {
+.player-choice input[type="radio"] {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -885,8 +901,7 @@ button.player-time:hover:enabled {
     width: 2.2rem;
     height: 2.2rem;
   }
-  .player-sound,
-  .player-tools .player-pip {
+  .player-sound {
     display: none;
   }
   .player-panel {
