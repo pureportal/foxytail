@@ -75,9 +75,17 @@ test("switching media types keeps the list and drops filters a provider lacks", 
   await page.goto("/discover?kind=series&list=new&language=de&genre=18");
   await expect(page.getByRole("heading", { name: "New releases", exact: true })).toBeVisible();
   const kinds = page.getByRole("navigation", { name: "Media type" });
-  await kinds.getByRole("button", { name: "Anime", exact: true }).click();
+  const categories = page.getByRole("navigation", { name: "Category" });
+  await categories.getByRole("button", { name: "Anime", exact: true }).click();
   await expect.poll(() => browsed.at(-1)?.get("kind")).toBe("anime");
   expect(browsed.at(-1)?.get("language")).toBeNull();
+  await expect(kinds.getByRole("button", { name: "Series", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await kinds.getByRole("button", { name: "Movies", exact: true }).click();
+  await categories.getByRole("button", { name: "Anime", exact: true }).click();
+  await expect.poll(() => browsed.at(-1)?.get("kind")).toBe("anime_movie");
   await kinds.getByRole("button", { name: "Music", exact: true }).click();
   await expect.poll(() => browsed.at(-1)?.get("kind")).toBe("music");
   expect(browsed.at(-1)?.get("list")).toBe("new");

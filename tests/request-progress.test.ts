@@ -43,16 +43,14 @@ const activity = {
   target_library: "Movies",
   last_search: null,
   policy: {
-    tier: "balanced",
-    target_resolution: 1080,
     format: "any",
-    min_size: null,
-    max_size: null,
+    resolution: 1080,
+    fallback_resolution: 720,
+    fallback_after_hours: 24,
     language: null,
-    required_words: [],
-    excluded_words: [],
-    preferred_groups: [],
-  } as unknown as ReleasePolicy,
+    preferences: { features: [] },
+    upgrade: null,
+  } satisfies ReleasePolicy,
 } satisfies NonNullable<MediaRequest["activity"]>;
 
 const download = {
@@ -279,6 +277,7 @@ test("describes releases in plain terms", () => {
       hardcoded: false,
       upscaled: false,
       poor_audio: false,
+      uncensored: false,
     }),
     ["4K", "Remux", "HEVC", "Dolby Vision + HDR", "Extended", "TrueHD Atmos 7.1", "EN + DE", "GRP"],
   );

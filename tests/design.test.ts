@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  accentChoices,
   accentText,
+  contrastIssues,
   contrastRatio,
   defaultTheme,
   parseTheme,
+  posterRatings,
   serializeTheme,
   themeMetrics,
+  themeRanges,
+  themeStep,
+  themeSteps,
   themes,
   themeStorageKey,
   type Theme,
@@ -16,20 +22,33 @@ const surfaces = ["background", "surface", "raised"] as const;
 const foregrounds = ["text", "muted", "accent", "danger", "success", "warning"] as const;
 const layoutChoices = {
   navigation: ["sidebar", "top"],
-  density: ["comfortable", "compact"],
-  posters: ["small", "medium", "large"],
-  corners: ["soft", "square"],
   motion: ["system", "reduced"],
+  rating: posterRatings,
+} as const;
+const layoutAmounts = {
+  spacing: themeRanges.spacing,
+  radius: themeRanges.radius,
+  posterWidth: themeRanges.posterWidth,
 } as const;
 
 test("presets have unique names and a stable default and storage key", () => {
   assert.deepEqual(
     themes.map((theme) => theme.name),
-    ["Ember", "Midnight", "Evergreen", "Daylight"],
+    [
+      "Ember",
+      "Midnight",
+      "Evergreen",
+      "Graphite",
+      "Rosé",
+      "Ocean",
+      "Daylight",
+      "Paper",
+      "High contrast",
+    ],
   );
   assert.equal(new Set(themes.map((theme) => theme.name)).size, themes.length);
   assert.equal(defaultTheme.name, "Ember");
-  assert.equal(themeStorageKey, "foxytail.design");
+  assert.equal(themeStorageKey, "foxytail.appearance");
 });
 
 for (const theme of themes) {
@@ -41,6 +60,7 @@ for (const theme of themes) {
     assert.equal(serializeTheme(restored), serialized);
     assert.notEqual(restored.colors, theme.colors);
     assert.notEqual(restored.layout, theme.layout);
+    assert.notEqual(restored.typography, theme.typography);
     restored.colors.text = "#123456";
     restored.layout.backdrops = !theme.layout.backdrops;
     assert.deepEqual(theme, original);
@@ -56,6 +76,16 @@ for (const theme of themes) {
       }
     }
     assert.ok(contrastRatio(accentText(theme.colors.accent), theme.colors.accent) >= 4.5);
+    assert.deepEqual(contrastIssues(theme.colors), []);
+  });
+
+  test(`${theme.name} offers only accent swatches that stay readable`, () => {
+    const choices = accentChoices(theme.colors);
+    assert.ok(choices.length >= 4);
+    for (const accent of choices)
+      assert.doesNotThrow(() =>
+        parseTheme(JSON.stringify({ ...theme, colors: { ...theme.colors, accent } })),
+      );
   });
 }
 
@@ -111,15 +141,23 @@ test("all supported layout options round-trip", () => {
       assert.deepEqual(parseTheme(JSON.stringify(theme)), theme);
     }
   }
+  for (const [key, range] of Object.entries(layoutAmounts)) {
+    for (const value of [range.min, range.max]) {
+      const theme = { ...defaultTheme, layout: { ...defaultTheme.layout, [key]: value } };
+      assert.deepEqual(parseTheme(JSON.stringify(theme)), theme);
+    }
+  }
   const theme: Theme = {
     ...defaultTheme,
     name: "Personal cinema",
+    typography: { scale: 130, family: "serif" },
     layout: {
       navigation: "top",
-      density: "compact",
-      posters: "large",
-      corners: "square",
+      spacing: 75,
+      radius: 0,
+      posterWidth: 240,
       backdrops: false,
+      rating: "critics",
       motion: "reduced",
     },
   };
@@ -145,13 +183,13 @@ test("rejects non-object roots and missing schema fields", () => {
 });
 
 test("rejects unsupported versions and invalid names and containers", () => {
-  for (const version of [0, 2, "1", null, [1]]) {
+  for (const version of [0, 1, 3, "2", null, [2]]) {
     assert.throws(() => parseTheme(JSON.stringify({ ...defaultTheme, version })), /theme/i);
   }
   for (const name of ["", "   ", "x".repeat(61), "Cinema\n", "Cinema\u0000", 7, ["Cinema"]]) {
     assert.throws(() => parseTheme(JSON.stringify({ ...defaultTheme, name })), /theme/i);
   }
-  for (const key of ["colors", "layout"]) {
+  for (const key of ["colors", "layout", "typography"]) {
     for (const value of [null, [], "value", true]) {
       assert.throws(() => parseTheme(JSON.stringify({ ...defaultTheme, [key]: value })), /theme/i);
     }
@@ -287,33 +325,89 @@ test("serialization validates runtime input instead of exporting an unusable the
   assert.throws(() => serializeTheme(invalid), /contrast/i);
 });
 
-test("metrics preserve touch targets and change density, poster size, and corners independently", () => {
+for (const [key, range] of Object.entries(layoutAmounts)) {
+  test(`rejects ${key} values outside the range or off the step`, () => {
+    const outside: unknown[] = [range.min - range.step, range.max + range.step, "100", null, 1.5];
+    const values = range.step > 1 ? [...outside, range.min + 1] : outside;
+    for (const value of values) {
+      assert.throws(
+        () =>
+          parseTheme(
+            JSON.stringify({ ...defaultTheme, layout: { ...defaultTheme.layout, [key]: value } }),
+          ),
+        /invalid/i,
+        `${key}: ${JSON.stringify(value)}`,
+      );
+    }
+  });
+}
+
+test("typography accepts the supported range and fonts only", () => {
+  for (const scale of [themeRanges.scale.min, 100, themeRanges.scale.max]) {
+    const theme = { ...defaultTheme, typography: { ...defaultTheme.typography, scale } };
+    assert.deepEqual(parseTheme(JSON.stringify(theme)), theme);
+  }
+  for (const scale of [75, 145, 102, "100", null]) {
+    assert.throws(
+      () =>
+        parseTheme(
+          JSON.stringify({ ...defaultTheme, typography: { ...defaultTheme.typography, scale } }),
+        ),
+      /text size/i,
+    );
+  }
+  for (const family of ["mono", "Serif", null, 1]) {
+    assert.throws(
+      () =>
+        parseTheme(
+          JSON.stringify({ ...defaultTheme, typography: { ...defaultTheme.typography, family } }),
+        ),
+      /font/i,
+    );
+  }
+});
+
+test("named steps sit inside their ranges and are recognized", () => {
+  for (const [key, steps] of Object.entries(themeSteps)) {
+    const range = themeRanges[key as keyof typeof themeRanges];
+    for (const [name, value] of steps) {
+      assert.ok(value >= range.min && value <= range.max && (value - range.min) % range.step === 0);
+      assert.equal(themeStep(key as keyof typeof themeSteps, value), name);
+    }
+  }
+  assert.equal(themeStep("radius", 13), null);
+});
+
+test("metrics preserve touch targets and follow spacing, corners, posters and text size", () => {
   const original = structuredClone(defaultTheme);
   const comfortable = themeMetrics(defaultTheme);
   const compact = themeMetrics({
     ...defaultTheme,
-    layout: { ...defaultTheme.layout, density: "compact" },
+    layout: { ...defaultTheme.layout, spacing: 80 },
   });
   assert.ok(compact.gap < comfortable.gap);
   assert.ok(compact.padding < comfortable.padding);
-  assert.ok(compact.controlHeight <= comfortable.controlHeight);
-  assert.ok(compact.controlHeight >= 44);
+  assert.equal(compact.controlHeight, 44);
   assert.equal(compact.radius, comfortable.radius);
   assert.equal(compact.posterWidth, comfortable.posterWidth);
-
-  const square = themeMetrics({
-    ...defaultTheme,
-    layout: { ...defaultTheme.layout, corners: "square" },
-  });
+  const square = themeMetrics({ ...defaultTheme, layout: { ...defaultTheme.layout, radius: 4 } });
   assert.ok(square.radius < comfortable.radius);
   assert.ok(square.panelRadius < comfortable.panelRadius);
   assert.equal(square.gap, comfortable.gap);
-
-  const widths = layoutChoices.posters.map(
-    (posters) =>
-      themeMetrics({ ...defaultTheme, layout: { ...defaultTheme.layout, posters } }).posterWidth,
+  assert.equal(
+    themeMetrics({ ...defaultTheme, layout: { ...defaultTheme.layout, posterWidth: 208 } })
+      .posterWidth,
+    208,
   );
-  assert.ok(widths[0]! < widths[1]! && widths[1]! < widths[2]!);
+  assert.equal(
+    themeMetrics({ ...defaultTheme, typography: { ...defaultTheme.typography, scale: 115 } })
+      .fontScale,
+    1.15,
+  );
+  assert.ok(
+    themeMetrics({ ...defaultTheme, layout: { ...defaultTheme.layout, radius: 28 } }).panelRadius <=
+      32,
+  );
   for (const theme of themes) {
     for (const value of Object.values(themeMetrics(theme)))
       assert.ok(Number.isFinite(value) && value > 0);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
 import { AcquisitionImport } from "../packages/features/src/acquisition-import.ts";
-import { releasePolicy, releasePolicyDraft } from "../packages/features/src/release-policy.ts";
+import { releaseSearchInput } from "../packages/features/src/release-policy.ts";
 import type { ImportReview } from "@foxytail/contracts";
 
 const reply = (value: unknown, status = 200) => ({
@@ -243,22 +243,15 @@ test("an import rejection retains edits for recovery and serializes duplicate co
   assert.equal(await write, true);
 });
 
-test("release preferences round-trip saved ranges and reject invalid numeric input", () => {
-  const draft = {
-    ...releasePolicyDraft(),
-    minSize: "0.5",
-    maxSize: "200",
-    format: "flac" as const,
-    required: "album, studio edition",
-    excluded: "sample",
-    groups: "TEAM, GROUP",
-    language: " en ",
-  };
-  const policy = releasePolicy(draft);
-  assert.equal(policy.min_size, 524288);
-  assert.deepEqual(policy.required_words, ["album", "studio edition"]);
-  assert.deepEqual(releasePolicy(releasePolicyDraft(policy)), policy);
-  for (const value of ["0", "-1", "NaN", "Infinity", "1e50", "1x"])
-    assert.throws(() => releasePolicy({ ...draft, minSize: value }));
-  assert.throws(() => releasePolicy({ ...draft, minSize: "201" }), /Maximum size/);
+test("manual release searches send only the chosen resolution and format", () => {
+  assert.deepEqual(releaseSearchInput("indexer", { resolution: "2160", format: "any" }), {
+    indexer_id: "indexer",
+    resolution: 2160,
+    format: "any",
+  });
+  assert.deepEqual(releaseSearchInput("indexer", { resolution: "", format: "flac" }), {
+    indexer_id: "indexer",
+    resolution: null,
+    format: "flac",
+  });
 });

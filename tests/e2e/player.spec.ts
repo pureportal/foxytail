@@ -385,8 +385,10 @@ test.describe("Player", () => {
       .toBeGreaterThan(100);
     await expect.poll(() => playbackPosition(page)).toBeGreaterThanOrEqual(49);
 
-    const saved = await page.evaluate(() => localStorage.getItem("foxytail.player.preferences"));
-    expect(JSON.parse(saved!)).toMatchObject({ audioLanguage: "ger", subtitleLanguage: "jpn" });
+    const saved = await page.evaluate(() => localStorage.getItem("foxytail.player.title-tracks"));
+    expect(Object.values(JSON.parse(saved!))).toContainEqual(
+      expect.objectContaining({ audioLanguage: "ger", subtitleLanguage: "jpn" }),
+    );
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem("foxytail.player.preferences"));
@@ -763,7 +765,7 @@ test.describe("Player", () => {
     await page.keyboard.press("z");
     await page.keyboard.press("5");
     await expect.poll(() => playbackPosition(page)).toBeGreaterThanOrEqual(149);
-    await player.getByRole("slider", { name: "Playback position" }).hover();
+    await player.locator(".player-scrubber").hover();
     await expect(player.locator(".player-preview img")).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: "test-results/player-desktop-preview.png" });
     await player.getByRole("button", { name: "Settings", exact: true }).click();

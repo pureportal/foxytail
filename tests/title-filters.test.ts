@@ -118,6 +118,17 @@ test("refinements combine into one bounded request parameter", () => {
     runtime_min: 50,
   });
   assert.equal(new URLSearchParams(movieFilterQuery(defaultMovieFilters)).get("refine"), null);
+  const critics = { ...defaultMovieFilters, ratingMin: 8, ratingSource: "critics" } as const;
+  assert.deepEqual(JSON.parse(new URLSearchParams(movieFilterQuery(critics)).get("refine")!), {
+    rating_min: 8,
+    rating_source: "critics",
+  });
+  assert.equal(
+    new URLSearchParams(movieFilterQuery({ ...defaultMovieFilters, ratingSource: "critics" })).get(
+      "refine",
+    ),
+    null,
+  );
 });
 
 test("resolution buckets have short labels", () => {

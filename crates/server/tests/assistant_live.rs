@@ -303,7 +303,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
             .call(
                 Method::PUT,
                 &format!("/api/v1/requests/{request}/search-monitor"),
-                json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"category":"anime"}}),
+                json!({"generation":null,"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"category":"anime"}}),
             )
             .await;
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());

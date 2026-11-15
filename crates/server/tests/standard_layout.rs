@@ -353,7 +353,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let saved = call(
             Method::PUT,
             format!("/requests/{request}/search-monitor"),
-            json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":3600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":{"downloader_id":downloader["id"]}}),
+            json!({"generation":null,"enabled":true,"interval_seconds":3600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":{"downloader_id":downloader["id"]}}),
         )
         .await
         .unwrap();

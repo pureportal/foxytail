@@ -41,7 +41,7 @@ test("artwork accepts bounded JPEG data and removes obsolete images on replaceme
     { ...image, height: -1 },
     { ...image, data_url: "https://other.example/image" },
     { ...image, data_url: "data:image/svg+xml;base64,PHN2Zz4=" },
-    { ...image, data_url: "data:image/jpeg;base64," + "A".repeat(699076) },
+    { ...image, data_url: "data:image/jpeg;base64," + "A".repeat(2796205) },
   ]) {
     await artwork.load(reference("item"));
     assert.deepEqual(artwork.getSnapshot(), { image: null, status: "unavailable" });
@@ -99,7 +99,7 @@ test("entity artwork uses its explicit resource and an immutable request descrip
 test("backdrops use their own authenticated variant and reject mismatched posters", async () => {
   const backdrop = "b".repeat(64);
   let calls = 0;
-  let result = { ...image, fingerprint: backdrop, width: 780, height: 439 };
+  let result = { ...image, fingerprint: backdrop, width: 1920, height: 1080 };
   const model = new Artwork(
     new Api("https://media.example", "token", async (path, options) => {
       calls++;
@@ -113,6 +113,15 @@ test("backdrops use their own authenticated variant and reject mismatched poster
     "backdrop",
   );
   assert.equal(model.getSnapshot().image?.fingerprint, backdrop);
+  for (const oversized of [{ width: 1921 }, { height: 1081 }]) {
+    result = { ...result, ...oversized };
+    await model.load(
+      { kind: "movie", id: "resource", fingerprint, backdrop_fingerprint: backdrop },
+      "backdrop",
+    );
+    assert.equal(model.getSnapshot().image, null);
+    result = { ...result, width: 1920, height: 1080 };
+  }
   result = { ...result, fingerprint };
   await model.load(
     { kind: "movie", id: "resource", fingerprint, backdrop_fingerprint: backdrop },
@@ -120,6 +129,6 @@ test("backdrops use their own authenticated variant and reject mismatched poster
   );
   assert.equal(model.getSnapshot().status, "unavailable");
   await model.load({ kind: "movie", id: "resource", fingerprint }, "backdrop");
-  assert.equal(calls, 2);
+  assert.equal(calls, 4);
   assert.equal(model.getSnapshot().status, "unavailable");
 });

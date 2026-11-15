@@ -197,19 +197,19 @@ test("users get library access on creation and administrators can reset password
 test("advanced settings reveal expert pages and stay hidden by default", async ({ page }) => {
   await signIn(page);
   await openScreen(page, "Settings");
-  await expect(page.getByRole("tab", { name: "Decisions", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Naming", exact: true })).toHaveCount(0);
   await openSettingsPage(page, "Server");
   await expect(page.getByRole("heading", { name: "Playback cache", exact: true })).toHaveCount(0);
   await showAdvancedSettings(page);
   await expect(page.getByRole("heading", { name: "Playback cache", exact: true })).toBeVisible();
-  await openSettingsPage(page, "Decisions");
+  await openSettingsPage(page, "Naming");
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Decisions", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Naming", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await page.getByRole("switch", { name: "Advanced settings", exact: true }).uncheck();
-  await expect(page.getByRole("tab", { name: "Decisions", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Naming", exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Account", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",

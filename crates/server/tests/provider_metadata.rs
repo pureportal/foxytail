@@ -136,7 +136,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let omdb = manifests.as_array().unwrap().iter().find(|m|m["provider"]=="omdb").unwrap();
         assert_eq!(omdb["search"],false);
         assert_eq!(omdb["artwork"],false);
-        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb").all(|m| m["episode_orders"]==false && m["artwork"]==true && !m["artwork_entities"].as_array().unwrap().is_empty()));
+        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb" && m["provider"]!="mdblist").all(|m| m["episode_orders"]==false && m["artwork"]==true && !m["artwork_entities"].as_array().unwrap().is_empty()));
         assert!(manifests.as_array().unwrap().iter().all(|m| !m["artwork_entities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
         let library=Uuid::new_v4();
         let item=Uuid::new_v4();

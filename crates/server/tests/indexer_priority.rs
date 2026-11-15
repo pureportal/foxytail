@@ -266,7 +266,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let saved = call(
                 Method::PUT,
                 format!("/requests/{request}/search-monitor"),
-                json!({"generation":null,"policy":{"format":"video1080p"},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}}),
+                json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}}),
             )
             .await
             .unwrap();
@@ -367,7 +367,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         let refused: Value = call(
             Method::PUT,
             format!("/requests/{request}/search-monitor"),
-            json!({"generation":null,"policy":{},"enabled":true,"interval_seconds":300}),
+            json!({"generation":null,"enabled":true,"interval_seconds":300}),
         )
         .await
         .unwrap()

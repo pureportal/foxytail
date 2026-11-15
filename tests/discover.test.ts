@@ -9,6 +9,9 @@ import {
   discoverFiltersFor,
   discoverListsFor,
   discoverPagePath,
+  discoverRequestKind,
+  discoverTab,
+  discoverVariants,
   bookRequestLanguages,
   discoverScopes,
   requestDiscoverTitle,
@@ -177,7 +180,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
     integration: "tmdb-integration",
     scopes: discoverScopes([1, 2], ""),
     languages: [],
-    automatic: { decisionProfile: "profile", language: "ja" },
+    automatic: { language: "ja" },
   });
   const requests = calls.filter((call) => call.url === "/api/v1/requests/from-provider");
   assert.deepEqual(
@@ -189,6 +192,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
       scope: { type: "season", season },
       protected: true,
       languages: [],
+      resolution: null,
     })),
   );
   const monitors = calls.filter((call) => call.method === "PUT");
@@ -198,8 +202,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
   );
   assert.deepEqual(monitors[0]!.body, {
     generation: null,
-    decision_profile_id: "profile",
-    policy: { language: "ja" },
+    language: "ja",
     enabled: true,
     interval_seconds: 3600,
     next_search_at: null,
@@ -238,6 +241,7 @@ test("books and music request through their own provider", async () => {
       scope: { type: "title" },
       protected: false,
       languages: ["de", "en"],
+      resolution: null,
     },
   ]);
 });
@@ -270,4 +274,22 @@ test("book requests offer the languages a work exists in and mark the ones alrea
     ),
     ["de", "en", "fr", "es", "it", "ja", "sv"],
   );
+});
+
+test("anime is a category of movies and series", () => {
+  assert.equal(discoverTab("anime_movie"), "movie");
+  assert.equal(discoverTab("anime"), "series");
+  assert.equal(discoverTab("books"), "books");
+  assert.deepEqual(discoverVariants("movie"), [
+    ["movie", "All"],
+    ["anime_movie", "Anime"],
+  ]);
+  assert.deepEqual(discoverVariants("anime"), [
+    ["series", "All"],
+    ["anime", "Anime"],
+  ]);
+  assert.deepEqual(discoverVariants("music"), []);
+  assert.equal(discoverFiltersFor("anime_movie").language, false);
+  const film = { kind: "movie", entity: "movie" } as DiscoverItem;
+  assert.equal(discoverRequestKind("anime_movie", film), "movie");
 });

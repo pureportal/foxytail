@@ -4,7 +4,10 @@ import type { Download } from "@foxytail/contracts";
 import {
   downloadDetails,
   downloadSpeed,
+  downloadsRemaining,
+  downloadTone,
   formatRemaining,
+  requestScopeLabel,
   formatSpeed,
 } from "../packages/features/src/acquisition-status.ts";
 
@@ -43,4 +46,46 @@ test("speeds and remaining times are rounded for display", () => {
     downloadSpeed([download({ speed: 10_000_000 }), download({ speed: 2_500_000 })]),
     "12.5 MB/s",
   );
+});
+
+test("download tones separate progress, waiting, finished and broken states", () => {
+  assert.equal(downloadTone(download({})), "active");
+  assert.equal(downloadTone(download({ status: "Paused" })), "paused");
+  assert.equal(downloadTone(download({ status: "Queued" })), "waiting");
+  assert.equal(downloadTone(download({ status: "Extracting" })), "processing");
+  assert.equal(downloadTone(download({ status: "Failed" })), "failed");
+  assert.equal(downloadTone(download({ stale: true })), "stale");
+  assert.equal(downloadTone(download({ status: "Completed", import_state: "imported" })), "done");
+  assert.equal(
+    downloadTone(download({ status: "Completed", import_state: "importing" })),
+    "processing",
+  );
+  assert.equal(
+    downloadTone(download({ status: "Completed", import_state: "needs_attention" })),
+    "failed",
+  );
+});
+
+test("request scopes name the season or episode being downloaded", () => {
+  assert.equal(requestScopeLabel({ type: "title" }), null);
+  assert.equal(requestScopeLabel({ type: "season", season: 2 }), "Season 2");
+  assert.equal(requestScopeLabel({ type: "season", season: 0 }), "Specials");
+  assert.equal(
+    requestScopeLabel({ type: "episode", season: 3, episode: 4 }),
+    "Season 3 · Episode 4",
+  );
+  assert.equal(requestScopeLabel({ type: "absolute_episode", episode: 1071 }), "Episode 1071");
+});
+
+test("queue time left combines every active download", () => {
+  assert.equal(
+    downloadsRemaining([
+      download({ size: 600_000_000, downloaded: 0, speed: 1_000_000 }),
+      download({ size: 600_000_000, downloaded: 0, speed: 1_000_000 }),
+      download({ size: 9_000_000_000, downloaded: 0, speed: 5_000_000, stale: true }),
+      download({ status: "Paused", size: 9_000_000_000, downloaded: 0 }),
+    ]),
+    "10 min",
+  );
+  assert.equal(downloadsRemaining([download({ status: "Queued", size: 10 })]), null);
 });

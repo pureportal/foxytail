@@ -149,9 +149,13 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
         assert_eq!(ids(&list), ["universe-star-wars", "collection-10", "collection-8650"], "{list}");
         assert_eq!(list[0]["kind"], "universe");
         assert_eq!(list[0]["part_count"], 5);
+        assert_eq!(list[0]["movie_count"], 4);
+        assert_eq!(list[0]["series_count"], 1);
         assert_eq!(list[0]["owned_count"], 3);
         assert_eq!(list[0]["poster"], "11.jpg");
         assert_eq!(list[1]["part_count"], 4);
+        assert_eq!(list[1]["movie_count"], 4);
+        assert_eq!(list[1]["series_count"], 0);
         assert_eq!(list[1]["owned_count"], 2);
         assert_eq!(list[1]["watched_count"], 1);
         assert_eq!(list[1]["started"], true);

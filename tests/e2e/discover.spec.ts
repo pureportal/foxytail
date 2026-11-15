@@ -175,12 +175,7 @@ test("discovers titles and requests one into the chosen library", async ({ page 
     reference: { entity: "movie", id: "2", locale: "en-US" },
     scope: { type: "title" },
   });
-  expect(monitor).toMatchObject({
-    enabled: true,
-    automatic: { downloader_id: downloaderId, category: "" },
-    decision_profile_id: "7b5b3c10-58a4-4e6f-9a31-0d3c6a1f0001",
-  });
-  expect((monitor as { automatic?: object } | null)?.automatic).not.toHaveProperty("library_id");
+  expect(monitor).toMatchObject({ enabled: true, automatic: true });
   await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await expect(dialog).toBeHidden();
 
@@ -477,9 +472,107 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
     protected: true,
     reference: { entity: "movie", id: "61" },
   });
-  expect(monitor).toMatchObject({
-    enabled: true,
-    automatic: { downloader_id: downloaderId },
-  });
+  expect(monitor).toMatchObject({ enabled: true, automatic: true });
   expect((await page.request.post("/api/v1/protected/lock", { headers })).status()).toBe(204);
+});
+
+test("owned movies offer the missing resolutions as extra versions", async ({ page }) => {
+  await page.route("**/api/v1/discover?**", (route) =>
+    route.fulfill({
+      json: {
+        integration_id: integrationId,
+        items: [
+          movie(21, "Owned Classic", {
+            in_library: true,
+            versions: [{ resolution: 1080, held: true, request: null }],
+          }),
+        ],
+        page: 1,
+        total_pages: 1,
+      },
+    }),
+  );
+  await page.route("**/api/v1/discover/genres?**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/discover/details?**", (route) =>
+    route.fulfill({
+      json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
+    }),
+  );
+  await page.route("**/api/v1/libraries", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await route.fulfill({
+      json: [
+        {
+          id: libraryId,
+          name: "Movies",
+          kinds: ["movie"],
+          folders: [
+            {
+              id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
+              kind: "movie",
+              path: "/media/movies",
+              available: true,
+              free_bytes: 500_000_000_000,
+              total_bytes: 1_000_000_000_000,
+            },
+          ],
+          managed: true,
+          protected: false,
+          balanced: false,
+          available: true,
+          count: 1,
+          scanned_at: null,
+        },
+      ],
+    });
+  });
+  await mockAcquisitionIntegrations(page);
+  const requested: Record<string, unknown>[] = [];
+  let monitor: Record<string, unknown> | null = null;
+  const requestId = "2e3d4c5b-6a79-4886-9a5b-b4c3d2e1f0a1";
+  await page.route("**/api/v1/requests/from-provider", async (route) => {
+    requested.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, json: { id: "version-op" } });
+  });
+  await page.route("**/api/v1/provider-operations/version-op", (route) =>
+    route.fulfill({
+      json: {
+        id: "version-op",
+        operation: "request",
+        state: "ready",
+        result: { type: "request", request: { id: requestId, status: "monitoring" } },
+        error_code: null,
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      },
+    }),
+  );
+  await page.route(`**/api/v1/requests/${requestId}/search-monitor`, async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: null });
+    monitor = route.request().postDataJSON();
+    await route.fulfill({ json: {} });
+  });
+
+  await signIn(page);
+  await openScreen(page, "Discover");
+  await page
+    .getByRole("button", { name: /Owned Classic/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Owned Classic", exact: true });
+  const versions = dialog.getByRole("group", { name: "Versions", exact: true });
+  await expect(versions.getByText("1080p", { exact: true })).toBeVisible();
+  await expect(versions.getByRole("button", { name: "Request in 1080p" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Request and download" })).toHaveCount(0);
+  await versions.getByRole("button", { name: "Request in 4K", exact: true }).click();
+  await expect(versions.getByText("4K requested", { exact: true })).toBeVisible();
+  await expect(versions.getByRole("button", { name: "Request in 4K" })).toHaveCount(0);
+  expect(requested).toEqual([
+    expect.objectContaining({
+      kind: "movie",
+      reference: { entity: "movie", id: "21", locale: "en-US" },
+      scope: { type: "title" },
+      resolution: 2160,
+    }),
+  ]);
+  expect(monitor).toMatchObject({ enabled: true, automatic: true });
 });

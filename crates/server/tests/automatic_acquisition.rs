@@ -185,7 +185,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,source_metadata) VALUES($1,$2,$3,'Automatic Movie','monitoring',$4)").bind(request).bind(profile).bind(if television {"series"}else{"movie"}).bind(source).execute(&state.db).await.unwrap();
             if television {sqlx::query("INSERT INTO request_episodes(request_id,season,episode,air_date) VALUES($1,1,2,CURRENT_DATE+1)").bind(request).execute(&state.db).await.unwrap();}
             let path=format!("/requests/{request}/search-monitor");
-            let input=json!({"generation":null,"policy":{"format":"video1080p","preferred_groups":["TEAM"]},"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}});
+            let input=json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}});
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),200,"{mode}: {}",response.text().await.unwrap());
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),409,"stale overwrite: {mode}");
             let original_generation:Uuid=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();

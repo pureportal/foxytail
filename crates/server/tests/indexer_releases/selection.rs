@@ -129,7 +129,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         let accepted = call(
             Method::POST,
             format!("/requests/{request}/release-search"),
-            json!({"indexer_id":indexer,"policy":{"format":"flac"}}),
+            json!({"indexer_id":indexer,"format":"flac"}),
         )
         .await
         .unwrap();

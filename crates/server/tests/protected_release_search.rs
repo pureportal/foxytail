@@ -275,7 +275,6 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         }
         let monitor = json!({
             "generation":null,
-            "policy":{},
             "enabled":true,
             "interval_seconds":3600,
             "next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),

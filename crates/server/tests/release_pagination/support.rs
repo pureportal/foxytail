@@ -87,7 +87,7 @@ impl Fixture {
             self.call(
                 Method::POST,
                 &format!("/requests/{}/release-search", self.request),
-                json!({"indexer_id":self.indexer,"policy":{"format":"flac"}}),
+                json!({"indexer_id":self.indexer,"format":"flac"}),
             )
             .await,
         )

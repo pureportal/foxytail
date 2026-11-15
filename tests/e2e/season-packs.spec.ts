@@ -100,7 +100,6 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
       headers,
       data: {
         generation: null,
-        policy: {},
         enabled: true,
         interval_seconds: 300,
         automatic: { downloader_id: downloader, library_id: library, category: "" },

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
 import { AcquisitionSchedule } from "../packages/features/src/acquisition-schedule.ts";
-import { releasePolicy } from "../packages/features/src/release-policy.ts";
 import type { SearchMonitor } from "@foxytail/contracts";
 
 const reply = (value: unknown, status = 200) => ({
@@ -21,21 +20,20 @@ function saved(): SearchMonitor {
     last_search_at: null,
     last_error: null,
     automatic: true,
+    language: "de",
     policy: {
-      tier: "balanced",
-      target_resolution: 1080,
-      format: "video1080p",
-      min_size: 1048576,
-      max_size: 1073741824,
-      language: "English",
-      required_words: ["Extended"],
-      excluded_words: ["CAM"],
-      preferred_groups: ["TEAM"],
-    } as ReleasePolicy,
+      format: "flac",
+      resolution: 2160,
+      fallback_resolution: 1080,
+      fallback_after_hours: 24,
+      language: "de",
+      preferences: { features: [] },
+      upgrade: null,
+    } satisfies ReleasePolicy,
   };
 }
 
-test("schedules preserve every preference and use the loaded generation", async () => {
+test("schedules keep the audio override, search as wanted and use the loaded generation", async () => {
   let current = saved();
   let writes = 0;
   const model = new AcquisitionSchedule(
@@ -44,7 +42,9 @@ test("schedules preserve every preference and use the loaded generation", async 
       if (options.method === "PUT") {
         const body = JSON.parse(options.body as string);
         assert.equal(body.generation, "first");
-        assert.deepEqual(body.policy, current.policy);
+        assert.equal(body.policy, undefined);
+        assert.equal(body.language, "de");
+        assert.equal(body.format, "flac");
         assert.deepEqual(body.automatic, current.automatic);
         writes++;
         current = { ...current, generation: "second" };
@@ -58,7 +58,7 @@ test("schedules preserve every preference and use the loaded generation", async 
   assert.equal(await model.save(), true);
   assert.equal(writes, 1);
   assert.equal(model.getSnapshot().monitor?.generation, "second");
-  assert.deepEqual(releasePolicy(model.getSnapshot().draft.policy), current.policy);
+  assert.deepEqual(model.getSnapshot().draft.search, { resolution: "", format: "flac" });
 });
 
 test("conflicting edits require an explicit choice and retain unsaved preferences", async () => {

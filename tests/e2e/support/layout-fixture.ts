@@ -110,7 +110,6 @@ export async function layoutFixture(
       },
     ],
     "/devices": [],
-    "/decision-profiles": [],
     "/accounts": [],
     "/integrations": [],
     "/server/connection-options": { public_url: "" },
@@ -230,10 +229,18 @@ export async function layoutFixture(
         item.artwork = { id: `design-${index}`, kind: "item", fingerprint: "a".repeat(64) };
     });
   }
+  let appearance: unknown = null;
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const pathname = url.pathname.replace("/api/v1", "");
+    if (pathname === "/profile/appearance") {
+      if (request.method() === "PUT") {
+        appearance = request.postDataJSON().theme;
+        await route.fulfill({ status: 204 });
+      } else await route.fulfill({ json: { theme: appearance } });
+      return;
+    }
     if (pathname === "/protected/unlock") {
       if (request.postDataJSON().pin !== "2468") {
         await route.fulfill({ status: 403, json: { error: "invalid_pin" } });

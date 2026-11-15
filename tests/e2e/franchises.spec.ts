@@ -8,6 +8,8 @@ const summary = {
   poster: null,
   backdrop: null,
   part_count: 4,
+  movie_count: 4,
+  series_count: 0,
   owned_count: 2,
   watched_count: 1,
   started: true,
@@ -142,10 +144,25 @@ test("movie details lead to a franchise with switchable watch orders", async ({ 
   await expect(page.getByRole("dialog", { name: "Return of the Jedi" })).toBeVisible();
 });
 
-test("franchises screen lists franchises with progress", async ({ page }) => {
+test("movies offer franchises as a view with progress", async ({ page }) => {
   await franchiseFixture(page);
+  await page.goto("/movies");
+  await page
+    .getByRole("navigation", { name: "Movies views" })
+    .getByRole("button", { name: "Franchises", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/franchises$/);
+  await expect(page.getByRole("heading", { name: "Movies", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(".navigation-sidebar").getByRole("button", { name: "Movies", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.locator(".navigation-sidebar").getByRole("button", { name: "Franchises" }),
+  ).toHaveCount(0);
+  await page.goto("/franchises?media=series");
+  await expect(page.getByRole("heading", { name: "Series", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No franchises yet" })).toBeVisible();
   await page.goto("/franchises");
-  await expect(page.getByRole("heading", { name: "Franchises", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "In progress" }).click();
   await page.getByRole("button", { name: /Star Wars Collection/ }).click();
   await expect(page.getByRole("button", { name: "Star Wars", exact: true })).toBeVisible();

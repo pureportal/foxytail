@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   bufferConfiguration,
   defaultPlayerPreferences,
+  languageCategory,
   parsePlayerPreferences,
   parseTitleTracks,
   pictureFilter,
@@ -72,18 +73,12 @@ test("title track choices merge, stay bounded and survive damaged storage", () =
 });
 
 test("device playback defaults and remembered subtitle timing accept only valid values", () => {
-  const saved = parsePlayerPreferences({
-    maxQuality: 720,
-    skipIntros: true,
-    forcedSubtitles: false,
-  });
+  const saved = parsePlayerPreferences({ maxQuality: 720, skipIntros: true });
   assert.equal(saved.maxQuality, 720);
   assert.equal(saved.skipIntros, true);
-  assert.equal(saved.forcedSubtitles, false);
-  const invalid = parsePlayerPreferences({ maxQuality: 721, skipIntros: 1, forcedSubtitles: "no" });
+  const invalid = parsePlayerPreferences({ maxQuality: 721, skipIntros: 1 });
   assert.equal(invalid.maxQuality, 0);
   assert.equal(invalid.skipIntros, false);
-  assert.equal(invalid.forcedSubtitles, true);
   assert.equal(savedSubtitleDelay({ subtitleDelay: -300 }), -300);
   assert.equal(savedSubtitleDelay({ subtitleDelay: 9000000 }), 0);
   assert.equal(savedSubtitleDelay(undefined), 0);
@@ -97,8 +92,6 @@ test("listening and viewing choices persist only with valid values", () => {
   const saved = parsePlayerPreferences({
     volume: 0.35,
     muted: true,
-    audioLanguage: "ger",
-    subtitleLanguage: "en",
     fit: "cover",
     nightMode: true,
     autoplayNext: false,
@@ -106,8 +99,6 @@ test("listening and viewing choices persist only with valid values", () => {
   });
   assert.equal(saved.volume, 0.35);
   assert.equal(saved.muted, true);
-  assert.equal(saved.audioLanguage, "ger");
-  assert.equal(saved.subtitleLanguage, "en");
   assert.equal(saved.fit, "cover");
   assert.equal(saved.nightMode, true);
   assert.equal(saved.autoplayNext, false);
@@ -116,12 +107,32 @@ test("listening and viewing choices persist only with valid values", () => {
     parsePlayerPreferences({
       volume: 4,
       muted: "yes",
-      audioLanguage: 3,
-      subtitleLanguage: "x".repeat(33),
+      languages: { movies: { audioLanguage: 3, subtitleLanguage: "x".repeat(33) }, anime: "ja" },
       fit: "stretch-ish",
       nightMode: 1,
       autoplayNext: "no",
     }),
     defaultPlayerPreferences,
   );
+});
+
+test("languages default per category and accept overrides", () => {
+  assert.deepEqual(defaultPlayerPreferences.languages, {
+    movies: { audioLanguage: "en", subtitleLanguage: "", forcedSubtitles: false },
+    series: { audioLanguage: "en", subtitleLanguage: "", forcedSubtitles: false },
+    anime: { audioLanguage: "ja", subtitleLanguage: "en", forcedSubtitles: true },
+  });
+  const saved = parsePlayerPreferences({
+    languages: { anime: { audioLanguage: "de", subtitleLanguage: "", forcedSubtitles: false } },
+  });
+  assert.deepEqual(saved.languages.anime, {
+    audioLanguage: "de",
+    subtitleLanguage: "",
+    forcedSubtitles: false,
+  });
+  assert.deepEqual(saved.languages.movies, defaultPlayerPreferences.languages.movies);
+  assert.equal(languageCategory({ kind: "movie", category: "standard" }), "movies");
+  assert.equal(languageCategory({ kind: "movie", category: "anime" }), "anime");
+  assert.equal(languageCategory({ kind: "series", category: "standard" }), "series");
+  assert.equal(languageCategory({ kind: "anime", category: "anime" }), "anime");
 });

@@ -155,7 +155,6 @@ await withCacheContainers(
       ]);
       const saved = await api(`/api/v1/requests/${mediaRequest.id}/search-monitor`, "PUT", {
         generation: null,
-        policy: { format: "video1080p" },
         enabled: true,
         interval_seconds: 300,
         automatic: { downloader_id: downloader.id, library_id: library.id, category: "" },

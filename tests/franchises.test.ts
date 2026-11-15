@@ -45,6 +45,8 @@ const detail: FranchiseDetail = {
     kind: "collection",
     name: "Saga",
     part_count: 4,
+    movie_count: 4,
+    series_count: 0,
     owned_count: 2,
     watched_count: 1,
     started: true,
