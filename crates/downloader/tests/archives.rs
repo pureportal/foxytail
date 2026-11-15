@@ -21,7 +21,12 @@ fn config(tool: &str, max_unpacked_bytes: u64) -> Config {
         max_unpacked_bytes,
         archive_tool: tool.into(),
         par2_tool: "par2".into(),
-        free_space: |_| Ok(u64::MAX),
+        disk_space: |_| {
+            Ok(foxytail_downloader::space::DiskSpace {
+                available: u64::MAX,
+                total: u64::MAX,
+            })
+        },
     }
 }
 

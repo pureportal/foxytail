@@ -1,4 +1,9 @@
-use crate::{config::Config, transfer::Interrupted};
+pub use crate::transfer::Wait;
+use crate::{
+    config::Config,
+    space::{Demand, DiskSpace, Forecast},
+    transfer::Interrupted,
+};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -21,6 +26,7 @@ const FIRST_RETRY: Duration = Duration::from_secs(30);
 const LONGEST_RETRY: Duration = Duration::from_secs(15 * 60);
 const SPEED_SAMPLE: Duration = Duration::from_secs(1);
 const NETWORK_CHECK: Duration = Duration::from_secs(3);
+const SPACE_CHECK: Duration = Duration::from_secs(30);
 
 fn now() -> u64 {
     std::time::SystemTime::now()
@@ -55,6 +61,8 @@ pub struct Job {
     pub sealed_password: Option<String>,
     pub downloaded_bytes: u64,
     pub speed: f64,
+    #[serde(skip)]
+    pub waiting: Option<Wait>,
 }
 
 impl Job {
@@ -108,6 +116,7 @@ pub struct Snapshot {
     pub size: u64,
     pub downloaded: u64,
     pub speed: f64,
+    pub waiting: Option<Wait>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -266,17 +275,40 @@ impl Store {
             .collect();
         for job in pruned {
             self.retries().remove(&job.id);
-            let root = job.root(&self.data_directory);
-            let paths = if job.status == "Completed" {
-                vec![job.cache(&self.data_directory)]
-            } else {
-                job.files(&self.data_directory)
-            };
-            tokio::spawn(async move {
-                remove_paths(paths).await;
-                let _ = tokio::fs::remove_dir(root).await;
-            });
+            tokio::spawn(remove_paths(job.files(&self.data_directory)));
         }
+    }
+
+    pub async fn sweep(&self) -> Result<()> {
+        let state = self.state.lock().await;
+        let mut leftovers = Vec::new();
+        let mut entries = match tokio::fs::read_dir(self.data_directory.join("complete")).await {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error.into()),
+        };
+        while let Some(entry) = entries.next_entry().await? {
+            let name = entry.file_name();
+            let Some(id) = name
+                .to_str()
+                .map(|name| name.strip_suffix(".articles").unwrap_or(name))
+                .and_then(|id| Uuid::parse_str(id).ok())
+            else {
+                continue;
+            };
+            if state.jobs.get(&id).is_none_or(|job| job.status == "Failed") {
+                leftovers.push(entry.path());
+            }
+        }
+        leftovers.extend(
+            state
+                .jobs
+                .values()
+                .filter(|job| job.status == "Completed")
+                .map(|job| job.cache(&self.data_directory)),
+        );
+        remove_paths(leftovers).await;
+        Ok(())
     }
 
     pub async fn save(&self, state: &QueueState) -> Result<()> {
@@ -340,6 +372,7 @@ impl Store {
                 sealed_password,
                 downloaded_bytes: 0,
                 speed: 0.0,
+                waiting: None,
             },
         );
         if let Err(error) = self.save(&state).await {
@@ -372,6 +405,7 @@ impl Store {
                     size,
                     downloaded: job.downloaded_bytes.min(size),
                     speed: job.speed,
+                    waiting: job.waiting,
                 }
             })
             .collect()
@@ -399,6 +433,7 @@ impl Store {
                 );
                 job.status = "Queued".into();
                 job.error = None;
+                job.waiting = None;
             }
             Control::Retry => {
                 ensure!(
@@ -407,6 +442,7 @@ impl Store {
                 );
                 job.status = "Queued".into();
                 job.error = None;
+                job.waiting = None;
             }
             Control::Remove => {
                 let active = ACTIVE.contains(&job.status.as_str());
@@ -425,6 +461,52 @@ impl Store {
         Ok(())
     }
 
+    async fn measure(&self, jobs: &[&Job]) -> Result<(DiskSpace, Vec<Demand>)> {
+        let disk_space = self.config().disk_space;
+        let data_directory = self.data_directory.clone();
+        let jobs: Vec<(u64, [PathBuf; 2])> = jobs
+            .iter()
+            .map(|job| {
+                (
+                    job.size(),
+                    [job.folder(&data_directory), job.cache(&data_directory)],
+                )
+            })
+            .collect();
+        tokio::task::spawn_blocking(move || {
+            let demands = jobs
+                .into_iter()
+                .map(|(size, paths)| Demand {
+                    size,
+                    stored: paths
+                        .iter()
+                        .map(|path| crate::space::stored_bytes(path))
+                        .sum(),
+                })
+                .collect();
+            disk_space(&data_directory).map(|space| (space, demands))
+        })
+        .await?
+    }
+
+    pub async fn forecast(&self) -> Result<Forecast> {
+        let state = self.state.lock().await;
+        let mut jobs: Vec<&Job> = state
+            .jobs
+            .values()
+            .filter(|job| job.status == "Queued" || ACTIVE.contains(&job.status.as_str()))
+            .collect();
+        jobs.sort_by_key(|job| {
+            (
+                !ACTIVE.contains(&job.status.as_str()),
+                job.created_at,
+                job.id,
+            )
+        });
+        let (space, demands) = self.measure(&jobs).await?;
+        Ok(crate::space::forecast(space, demands))
+    }
+
     async fn next(&self) -> Result<Next> {
         let mut state = self.state.lock().await;
         self.prune(&mut state, 0);
@@ -433,7 +515,7 @@ impl Store {
         }
         let now = Instant::now();
         let mut wait: Option<Duration> = None;
-        let mut next: Option<&Job> = None;
+        let mut ready: Vec<&Job> = Vec::new();
         {
             let retries = self.retries();
             for job in state.jobs.values().filter(|job| job.status == "Queued") {
@@ -442,22 +524,38 @@ impl Store {
                         let remaining = retry.after - now;
                         wait = Some(wait.map_or(remaining, |current| current.min(remaining)));
                     }
-                    _ if next.is_none_or(|current| {
-                        (job.created_at, job.id) < (current.created_at, current.id)
-                    }) =>
-                    {
-                        next = Some(job)
-                    }
-                    _ => {}
+                    _ => ready.push(job),
                 }
             }
         }
-        let Some(job) = next.cloned() else {
+        ready.sort_by_key(|job| (job.created_at, job.id));
+        let (space, demands) = match self.measure(&ready).await {
+            Ok(measured) => measured,
+            Err(error) => {
+                tracing::warn!(error_code = "download_space_unknown", cause = %error, "Free download space unknown");
+                return Ok(Next::Wait(Some(SPACE_CHECK)));
+            }
+        };
+        let ready: Vec<Uuid> = ready.iter().map(|job| job.id).collect();
+        let room = space.room();
+        let mut next = None;
+        for (id, demand) in ready.into_iter().zip(demands) {
+            let fits = demand.peak() <= room;
+            if fits && next.is_none() {
+                next = Some(id);
+            }
+            if let Some(job) = state.jobs.get_mut(&id) {
+                job.waiting = (!fits).then_some(Wait::DiskSpace);
+            }
+            if !fits {
+                wait = Some(wait.map_or(SPACE_CHECK, |current| current.min(SPACE_CHECK)));
+            }
+        }
+        let Some(job) = next.and_then(|id| state.jobs.get_mut(&id)) else {
             return Ok(Next::Wait(wait));
         };
-        if let Some(current) = state.jobs.get_mut(&job.id) {
-            current.status = "Downloading".into();
-        }
+        job.status = "Downloading".into();
+        let job = job.clone();
         self.save(&state).await?;
         Ok(Next::Job(Box::new(job)))
     }
@@ -468,6 +566,7 @@ impl Store {
             Some(current) if ACTIVE.contains(&current.status.as_str()) => {
                 current.downloaded_bytes = downloaded;
                 current.speed = 0.0;
+                current.waiting = None;
                 match result {
                     Some(Ok(())) => {
                         current.status = "Completed".into();
@@ -476,6 +575,8 @@ impl Store {
                     }
                     Some(Err(error)) if error.is::<Interrupted>() => {
                         current.status = "Queued".into();
+                        current.waiting =
+                            error.downcast_ref::<Interrupted>().map(|cause| cause.wait);
                         current.error = Some(error.to_string());
                         self.postpone(job.id);
                     }
@@ -550,6 +651,7 @@ impl Store {
                                 current.status = progress.stage.into();
                                 if progress.downloaded_bytes > current.downloaded_bytes {
                                     current.error = None;
+                                    current.waiting = None;
                                 }
                                 current.downloaded_bytes = progress.downloaded_bytes;
                                 current.speed = if progress.stage == "Downloading" { bytes_per_second } else { 0.0 };
@@ -575,6 +677,11 @@ impl Store {
             };
             let downloaded = updates.borrow().downloaded_bytes;
             drop(download);
+            if let Some(Err(error)) = &result
+                && !error.is::<Interrupted>()
+            {
+                remove_paths(job.files(&self.data_directory)).await;
+            }
             self.finish(&job, downloaded, result).await?;
         }
     }

@@ -17,10 +17,6 @@ pub(crate) async fn available(path: &Path) -> Result<u64> {
     Ok(usage(path).await?.available)
 }
 
-pub(crate) fn available_now(path: &Path) -> Result<u64> {
-    Ok(space(path)?.available)
-}
-
 pub(crate) async fn usage(path: &Path) -> Result<Usage> {
     let path = path.to_owned();
     tokio::task::spawn_blocking(move || space(&path)).await?
@@ -77,7 +73,7 @@ fn mount_point(path: &Path) -> Result<(String, PathBuf)> {
 }
 
 #[cfg(unix)]
-fn space(path: &Path) -> Result<Usage> {
+pub(crate) fn space(path: &Path) -> Result<Usage> {
     use std::os::unix::ffi::OsStrExt;
     let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
     let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
@@ -93,7 +89,7 @@ fn space(path: &Path) -> Result<Usage> {
 }
 
 #[cfg(windows)]
-fn space(path: &Path) -> Result<Usage> {
+pub(crate) fn space(path: &Path) -> Result<Usage> {
     use std::os::windows::ffi::OsStrExt;
     let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut available = 0;

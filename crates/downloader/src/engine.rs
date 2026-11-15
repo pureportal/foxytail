@@ -10,9 +10,6 @@ use tokio::{
     sync::mpsc,
 };
 
-const GIGABYTE: u64 = 1_000_000_000;
-const RESERVE: u64 = GIGABYTE;
-
 #[derive(Clone)]
 pub struct Progress {
     pub downloaded_bytes: u64,
@@ -34,7 +31,6 @@ pub async fn download(
     password: Option<&str>,
 ) -> Result<()> {
     tokio::fs::create_dir_all(directory).await?;
-    ensure_space(manifest, config, directory).await?;
     let mut names = HashSet::new();
     let mut connections = Vec::<crate::nntp::Connection>::new();
     let mut current = progress.borrow().clone();
@@ -202,47 +198,4 @@ pub async fn download(
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
         _ => Ok(()),
     }
-}
-
-fn used_bytes(path: &Path) -> u64 {
-    let Ok(entries) = std::fs::read_dir(path) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| match entry.file_type() {
-            Ok(kind) if kind.is_dir() => used_bytes(&entry.path()),
-            _ => entry.metadata().map_or(0, |metadata| metadata.len()),
-        })
-        .sum()
-}
-
-async fn ensure_space(
-    manifest: &crate::manifest::Manifest,
-    config: &crate::config::Config,
-    directory: &Path,
-) -> Result<()> {
-    let total: u64 = manifest
-        .files
-        .iter()
-        .flat_map(|file| &file.segments)
-        .map(|segment| segment.bytes)
-        .sum();
-    let free_space = config.free_space;
-    let path = directory.to_owned();
-    let (available, used) = tokio::task::spawn_blocking(move || {
-        let used = used_bytes(&path) + used_bytes(&path.with_extension("articles"));
-        free_space(&path).map(|available| (available, used))
-    })
-    .await??;
-    let required = (2 * total + RESERVE).saturating_sub(used);
-    if available < required {
-        return Err(crate::transfer::Interrupted(format!(
-            "Not enough free space: {} GB needed, {} GB available",
-            required.div_ceil(GIGABYTE),
-            available / GIGABYTE
-        ))
-        .into());
-    }
-    Ok(())
 }

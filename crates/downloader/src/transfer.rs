@@ -15,12 +15,22 @@ const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_millis(4500),
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Wait {
+    DiskSpace,
+    Connection,
+}
+
 #[derive(Debug)]
-pub struct Interrupted(pub String);
+pub struct Interrupted {
+    pub wait: Wait,
+    pub message: String,
+}
 
 impl std::fmt::Display for Interrupted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.message)
     }
 }
 
@@ -90,5 +100,9 @@ pub(crate) async fn part(
             }
         }
     }
-    Err(Interrupted(format!("Connection lost: {failure:#}")).into())
+    Err(Interrupted {
+        wait: Wait::Connection,
+        message: format!("Connection lost: {failure:#}"),
+    }
+    .into())
 }

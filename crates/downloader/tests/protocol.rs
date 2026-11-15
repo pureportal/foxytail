@@ -2,7 +2,7 @@ use foxytail_downloader::{
     config::{Config, NewsServer},
     manifest,
     network::Network,
-    queue::{Control, Store},
+    queue::{Control, Store, Wait},
     yenc,
 };
 use std::{
@@ -35,7 +35,12 @@ fn config(directory: &std::path::Path, port: u16) -> Config {
         max_unpacked_bytes: 10_000_000,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
-        free_space: |_| Ok(u64::MAX),
+        disk_space: |_| {
+            Ok(foxytail_downloader::space::DiskSpace {
+                available: u64::MAX,
+                total: u64::MAX,
+            })
+        },
     }
 }
 
@@ -96,7 +101,6 @@ struct NewsServerFixture {
     port: u16,
     server: tokio::task::JoinHandle<()>,
     outage: Arc<AtomicBool>,
-    served: Arc<Mutex<HashMap<String, usize>>>,
     articles: Arc<Mutex<HashMap<String, Vec<u8>>>>,
 }
 
@@ -109,11 +113,9 @@ async fn news_server_fixture(articles: HashMap<String, Vec<u8>>) -> NewsServerFi
     let articles = Arc::new(Mutex::new(articles));
     let shared_articles = articles.clone();
     let outage = Arc::new(AtomicBool::new(false));
-    let served = Arc::new(Mutex::new(HashMap::new()));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let server_outage = outage.clone();
-    let server_served = served.clone();
     let server = tokio::spawn(async move {
         loop {
             let (socket, _) = listener.accept().await.unwrap();
@@ -122,7 +124,6 @@ async fn news_server_fixture(articles: HashMap<String, Vec<u8>>) -> NewsServerFi
             }
             let articles = articles.clone();
             let outage = server_outage.clone();
-            let served = server_served.clone();
             tokio::spawn(async move {
                 let (read, mut write) = socket.into_split();
                 let mut lines = BufReader::new(read).lines();
@@ -145,7 +146,6 @@ async fn news_server_fixture(articles: HashMap<String, Vec<u8>>) -> NewsServerFi
                             }
                             continue;
                         };
-                        *served.lock().unwrap().entry(id.to_owned()).or_default() += 1;
                         let mut response = b"222 article\r\n".to_vec();
                         for line in article.split_inclusive(|byte| *byte == b'\n') {
                             if line.starts_with(b".") {
@@ -169,7 +169,6 @@ async fn news_server_fixture(articles: HashMap<String, Vec<u8>>) -> NewsServerFi
         port,
         server,
         outage,
-        served,
         articles: shared_articles,
     }
 }
@@ -533,7 +532,7 @@ async fn wait_for(store: &Store, id: uuid::Uuid, wanted: impl Fn(&str, Option<&s
 }
 
 #[tokio::test]
-async fn missing_articles_fail_fast_and_retries_reuse_cached_articles() {
+async fn missing_articles_fail_fast_and_leave_no_files_behind() {
     let content: Vec<u8> = (0..1_000_000).map(|index| (index % 253) as u8).collect();
     let mut all = articles_for(&content);
     let late: HashMap<String, Vec<u8>> = ["part3@fixture.invalid", "part4@fixture.invalid"]
@@ -560,6 +559,10 @@ async fn missing_articles_fail_fast_and_retries_reuse_cached_articles() {
         "{:?}",
         failed.error
     );
+    let mut leftovers = tokio::fs::read_dir(directory.path().join("complete"))
+        .await
+        .unwrap();
+    assert!(leftovers.next_entry().await.unwrap().is_none());
     fixture.articles.lock().unwrap().extend(late);
     store.control(id, Control::Retry).await.unwrap();
     wait_for(&store, id, |status, _| status == "Completed").await;
@@ -574,14 +577,6 @@ async fn missing_articles_fail_fast_and_retries_reuse_cached_articles() {
         .await
         .unwrap(),
         content
-    );
-    assert!(
-        fixture
-            .served
-            .lock()
-            .unwrap()
-            .values()
-            .all(|count| *count == 1)
     );
     worker.abort();
     fixture.server.abort();
@@ -615,20 +610,43 @@ async fn lost_connections_wait_instead_of_failing_and_resume_after_reconnecting(
 }
 
 #[tokio::test]
-async fn full_disks_postpone_downloads() {
+async fn downloads_wait_until_they_fit_above_the_buffer() {
     let directory = tempfile::tempdir().unwrap();
     let mut config = config(directory.path(), 8119);
-    config.free_space = |_| Ok(10);
+    config.disk_space = |_| {
+        Ok(foxytail_downloader::space::DiskSpace {
+            available: 10,
+            total: 1_000_000_000_000,
+        })
+    };
     let store = Store::open(config).await.unwrap();
     let id = store
         .submit(&nzb(4), None, String::new(), None)
         .await
         .unwrap();
     let worker = tokio::spawn(store.clone().work());
-    wait_for(&store, id, |status, error| {
-        status == "Queued" && error.is_some_and(|error| error.starts_with("Not enough free space"))
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let snapshot = store.snapshots().await.remove(0);
+            if snapshot.waiting == Some(Wait::DiskSpace) {
+                assert_eq!((snapshot.id, snapshot.status.as_str()), (id, "Queued"));
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     })
-    .await;
+    .await
+    .unwrap();
+    let forecast = store.forecast().await.unwrap();
+    assert_eq!((forecast.fitting, forecast.waiting), (0, 1));
+    assert_eq!(forecast.buffer, 20_000_000_000);
+    assert!(
+        !directory
+            .path()
+            .join("complete")
+            .join(id.to_string())
+            .exists()
+    );
     worker.abort();
 }
 
@@ -656,4 +674,45 @@ async fn cancelling_removes_downloaded_files() {
     })
     .await
     .unwrap();
+}
+
+#[tokio::test]
+async fn sweeping_removes_leftovers_and_keeps_live_downloads() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::open(config(directory.path(), 8119)).await.unwrap();
+    let complete = directory.path().join("complete");
+    let mut ids = Vec::new();
+    for status in ["Queued", "Completed", "Failed"] {
+        let id = store
+            .submit(&nzb(1), None, String::new(), None)
+            .await
+            .unwrap();
+        let folder = complete.join(id.to_string());
+        tokio::fs::create_dir_all(&folder).await.unwrap();
+        tokio::fs::write(folder.join("payload.bin"), b"payload")
+            .await
+            .unwrap();
+        tokio::fs::create_dir_all(folder.with_extension("articles"))
+            .await
+            .unwrap();
+        store.state.lock().await.jobs.get_mut(&id).unwrap().status = status.into();
+        ids.push(folder);
+    }
+    let orphan = complete.join(uuid::Uuid::new_v4().to_string());
+    let unrelated = complete.join("unrelated");
+    for folder in [&orphan, &unrelated] {
+        tokio::fs::create_dir_all(folder).await.unwrap();
+    }
+    store.sweep().await.unwrap();
+    let [queued, completed, failed] = ids.as_slice() else {
+        unreachable!()
+    };
+    assert!(queued.join("payload.bin").exists());
+    assert!(queued.with_extension("articles").exists());
+    assert!(completed.join("payload.bin").exists());
+    assert!(!completed.with_extension("articles").exists());
+    assert!(!failed.exists());
+    assert!(!failed.with_extension("articles").exists());
+    assert!(!orphan.exists());
+    assert!(unrelated.exists());
 }

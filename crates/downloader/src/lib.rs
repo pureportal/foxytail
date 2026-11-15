@@ -8,6 +8,7 @@ pub mod parity;
 pub mod postprocess;
 pub mod queue;
 mod secrets;
+pub mod space;
 mod transfer;
 pub mod tunnel;
 pub mod vpn;

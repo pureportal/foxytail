@@ -5,11 +5,13 @@ use foxytail_downloader::{
     config::{Config, NewsServer},
     network::Network,
     queue::Store,
+    space::DiskSpace,
     tunnel::Tunnel,
     wireguard::WireGuard,
 };
 use std::{
     net::IpAddr,
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -111,7 +113,15 @@ fn config(state: &AppState, stored: &Stored, network: Network) -> Result<Config>
         max_unpacked_bytes: LARGEST_UNPACKED,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
-        free_space: disk::available_now,
+        disk_space,
+    })
+}
+
+fn disk_space(path: &Path) -> Result<DiskSpace> {
+    let usage = disk::space(path)?;
+    Ok(DiskSpace {
+        available: usage.available,
+        total: usage.total,
     })
 }
 
