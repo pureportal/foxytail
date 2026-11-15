@@ -305,12 +305,6 @@ pub(super) async fn import(
         }
     }
     tx.commit().await?;
-    if super::selected_release(state, id)
-        .await?
-        .is_some_and(|release| release.verified)
-    {
-        super::remove_source(id, source_root).await;
-    }
     Ok(())
 }
 

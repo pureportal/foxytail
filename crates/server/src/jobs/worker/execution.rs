@@ -144,6 +144,7 @@ pub(super) async fn execute(
                 .map(|_| None)
         }
         "reconcile" => crate::integrations::reconcile(state).await,
+        "download_cleanup" => crate::integrations::download_cleanup::run(state).await,
         "download_control" => crate::integrations::download_controls::execute(state, payload).await,
         _ => Err(anyhow::anyhow!("Unknown job kind")),
     }

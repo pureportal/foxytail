@@ -567,9 +567,6 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
                 .collect::<Vec<_>>()
         );
     }
-    let keep_source = details["import_skipped"]
-        .as_array()
-        .is_some_and(|files| files.iter().any(|file| file["reason"] == "unnumbered"));
     details["import_selection"] = selection;
     sqlx::query("UPDATE acquisitions SET status='importing',details=$2 WHERE id=$1")
         .bind(id)
@@ -690,23 +687,7 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         .await?;
     }
     tx.commit().await?;
-    if verified_release.is_some() && !keep_source {
-        remove_source(id, source_root).await;
-    }
     Ok(())
-}
-
-async fn remove_source(id: Uuid, source_root: &Path) {
-    let tracked = source_root
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.starts_with(&format!("foxytail-{id}")));
-    if tracked && tokio::fs::remove_dir_all(source_root).await.is_err() {
-        tracing::warn!(
-            error_code = "download_cleanup_failed",
-            "Completed download kept"
-        );
-    }
 }
 
 async fn selected_release(

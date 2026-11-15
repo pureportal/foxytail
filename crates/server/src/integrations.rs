@@ -1,6 +1,7 @@
 pub(crate) mod bundled;
 pub mod configuration;
 pub mod diagnostics;
+pub(crate) mod download_cleanup;
 pub(crate) mod download_controls;
 pub mod downloads;
 pub mod indexer;

@@ -168,6 +168,7 @@ pub async fn run(state: AppState) -> Result<()> {
     crate::integrations::indexer::maintenance::schedule(&state).await?;
     crate::requests::recovery::schedule(&state).await?;
     crate::integrations::schedule_reconcile(&state).await?;
+    crate::integrations::download_cleanup::schedule(&state).await?;
     let monitors: Vec<Uuid> = sqlx::query_scalar("SELECT m.request_id FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.enabled AND r.status='monitoring'").fetch_all(&state.db).await?;
     for id in monitors {
         enqueue(
