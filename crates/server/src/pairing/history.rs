@@ -99,6 +99,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         timer.tick().await;
-        expire(state).await?;
+        if let Err(error) = expire(state).await {
+            tracing::warn!(error_code = "pairing_expiry_unavailable", cause = %error, "Pairing expiry deferred");
+        }
     }
 }
