@@ -10,7 +10,7 @@ pub(crate) struct ResolvedRequest {
     pub episodes: Vec<ExpectedEpisode>,
     pub languages: Vec<String>,
     pub resolution: Option<u16>,
-    pub upgrade_of: Option<Uuid>,
+    pub upgrade_files: Vec<Uuid>,
 }
 use crate::{
     AppState,
@@ -108,10 +108,7 @@ pub(crate) async fn create_automatic(
     profile: Uuid,
     input: &ResolvedRequest,
 ) -> ApiResult<RequestCreated> {
-    if input.protected {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request"));
-    }
-    let policy = super::policy::storage::lock_policy(connection, profile, false).await?;
+    let policy = super::policy::storage::lock_policy(connection, profile, input.protected).await?;
     store(connection, &policy, profile, true, None, input).await
 }
 
@@ -123,6 +120,7 @@ async fn store(
     session: Option<Uuid>,
     input: &ResolvedRequest,
 ) -> ApiResult<RequestCreated> {
+    let upgrade = !input.upgrade_files.is_empty();
     let provider = input
         .source
         .as_ref()
@@ -145,26 +143,30 @@ async fn store(
         scope,
         external_id.is_none().then_some(&normalized),
         input.resolution,
-        input.upgrade_of
+        upgrade
     ])
     .to_string();
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
         .bind(key)
         .execute(&mut *connection)
         .await?;
-    let existing: Option<(Uuid, String)> = sqlx::query_as("SELECT id,status FROM requests WHERE kind=$1 AND protected=$2 AND (NOT protected OR profile_id=$3) AND scope=$7 AND resolution IS NOT DISTINCT FROM $8::smallint AND upgrade_of IS NOT DISTINCT FROM $9::uuid AND status NOT IN ('cancelled','rejected') AND (($4::text IS NOT NULL AND provider=$4 AND external_id=$5) OR ($4 IS NULL AND provider IS NULL AND external_id IS NULL AND lower(regexp_replace(btrim(title),'[[:space:]]+',' ','g'))=$6)) ORDER BY created_at,id LIMIT 1 FOR UPDATE")
+    let existing: Option<(Uuid, String)> = if upgrade {
+        None
+    } else {
+        sqlx::query_as("SELECT id,status FROM requests WHERE kind=$1 AND protected=$2 AND (NOT protected OR profile_id=$3) AND scope=$7 AND resolution IS NOT DISTINCT FROM $8::smallint AND NOT upgrade AND status NOT IN ('cancelled','rejected') AND (($4::text IS NOT NULL AND provider=$4 AND external_id=$5) OR ($4 IS NULL AND provider IS NULL AND external_id IS NULL AND lower(regexp_replace(btrim(title),'[[:space:]]+',' ','g'))=$6)) ORDER BY created_at,id LIMIT 1 FOR UPDATE")
         .bind(&input.kind).bind(input.protected).bind(profile)
-        .bind(&provider).bind(&external_id).bind(normalized).bind(&scope).bind(input.resolution.map(|value| value as i16)).bind(input.upgrade_of)
-        .fetch_optional(&mut *connection).await?;
-    let unlocked = match session {
+        .bind(&provider).bind(&external_id).bind(normalized).bind(&scope).bind(input.resolution.map(|value| value as i16))
+        .fetch_optional(&mut *connection).await?
+    };
+    let private_access = match session {
         Some(session) => {
             crate::auth::session_identity(connection, session, profile)
                 .await?
                 .unlocked
         }
-        None => false,
+        None => true,
     };
-    if input.protected && !unlocked {
+    if input.protected && !private_access {
         return Err(crate::error::ApiError(
             axum::http::StatusCode::NOT_FOUND,
             "unavailable",
@@ -243,10 +245,17 @@ async fn store(
             "awaiting_approval"
         }
         .to_owned();
-        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata,languages,resolution,upgrade_of) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata,languages,resolution,upgrade) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
             .bind(id).bind(profile).bind(&input.kind).bind(title)
-            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source))).bind(&input.languages).bind(input.resolution.map(|value| value as i16)).bind(input.upgrade_of)
+            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source))).bind(&input.languages).bind(input.resolution.map(|value| value as i16)).bind(upgrade)
             .execute(&mut *connection).await?;
+        sqlx::query(
+            "INSERT INTO request_upgrade_files(request_id,file_id) SELECT $1,unnest($2::uuid[])",
+        )
+        .bind(id)
+        .bind(&input.upgrade_files)
+        .execute(&mut *connection)
+        .await?;
         for episode in &input.episodes {
             sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title,air_date) VALUES($1,$2,$3,$4,$5,$6)")
                 .bind(id).bind(episode.season as i32).bind(episode.episode as i32).bind(&episode.provider_id).bind(&episode.title).bind(episode.air_date).execute(&mut *connection).await?;

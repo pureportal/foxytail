@@ -144,15 +144,12 @@ pub(crate) async fn confirm_identity(
     confirmation: ImportConfirmation,
 ) -> ApiResult<()> {
     let mut tx = state.db.begin().await?;
-    let (request,request_status,kind):(Uuid,String,String)=sqlx::query_as("SELECT r.id,r.status,r.kind FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 AND NOT r.protected FOR UPDATE OF r")
+    let (request,request_status,kind):(Uuid,String,String)=sqlx::query_as("SELECT r.id,r.status,r.kind FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id=$1 FOR UPDATE OF r")
         .bind(id).fetch_one(&mut *tx).await?;
     let (status,source,library,details):(String,Option<String>,Option<Uuid>,Value)=sqlx::query_as("SELECT status,source_directory,library_id,details FROM acquisitions WHERE id=$1 FOR UPDATE").bind(id).fetch_one(&mut *tx).await?;
     ready_for_import(&status, &request_status, source.as_ref())?;
     let destination = library.ok_or(ApiError(StatusCode::CONFLICT, "import_library_required"))?;
     let target = target(&mut tx, destination, &kind).await?;
-    if target.protected {
-        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-    }
     accepts(&target)?;
     let pending = Pending {
         id,
@@ -477,7 +474,6 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
     }
     details["import_manifest"] = json!(manifest);
     let checked_by_assistant = kind == "movie"
-        && !acquisition.protected
         && details.get("import_confirmation").is_none()
         && crate::ai::autopilot_active(&mut tx).await?;
     if inspect_only || checked_by_assistant {
@@ -668,12 +664,11 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         }),
     )
     .await?;
-    let upgrade: bool =
-        sqlx::query_scalar("SELECT upgrade_of IS NOT NULL FROM requests WHERE id=$1")
-            .bind(acquisition.request_id)
-            .fetch_one(&mut *tx)
-            .await?;
-    if upgrade && !missing {
+    let upgrade: bool = sqlx::query_scalar("SELECT upgrade FROM requests WHERE id=$1")
+        .bind(acquisition.request_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if upgrade {
         jobs::enqueue_in(
             &mut tx,
             "quality_replace",

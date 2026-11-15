@@ -95,8 +95,8 @@ async fn effective(
     request: Uuid,
     language: Option<&str>,
 ) -> ApiResult<ReleasePolicy> {
-    let (version, upgrade_of): (Option<i16>, Option<Uuid>) =
-        sqlx::query_as("SELECT resolution,upgrade_of FROM requests WHERE id=$1")
+    let (version, upgrade): (Option<i16>, bool) =
+        sqlx::query_as("SELECT resolution,upgrade FROM requests WHERE id=$1")
             .bind(request)
             .fetch_one(&mut *connection)
             .await?;
@@ -107,8 +107,8 @@ async fn effective(
         version.map(|value| value as u16),
         language,
     );
-    if let Some(file) = upgrade_of {
-        policy.upgrade = Some(upgrade::baseline(connection, request, file, &policy).await?);
+    if upgrade {
+        policy.upgrade = Some(upgrade::baseline(connection, request, &policy).await?);
     }
     Ok(policy)
 }
@@ -126,7 +126,7 @@ async fn refresh_monitors(
     connection: &mut sqlx::PgConnection,
     settings: &WantedSettings,
 ) -> ApiResult<()> {
-    let monitors: Vec<(Uuid, Option<String>, String, Value)> = sqlx::query_as("SELECT m.request_id,m.language_override,r.status,m.policy FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.enabled AND (r.upgrade_of IS NULL OR EXISTS(SELECT 1 FROM media_files f WHERE f.id=r.upgrade_of)) FOR UPDATE OF m")
+    let monitors: Vec<(Uuid, Option<String>, String, Value)> = sqlx::query_as("SELECT m.request_id,m.language_override,r.status,m.policy FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.enabled AND (NOT r.upgrade OR EXISTS(SELECT 1 FROM request_upgrade_files s WHERE s.request_id=r.id)) FOR UPDATE OF m")
         .fetch_all(&mut *connection)
         .await?;
     for (request, language, status, current) in monitors {

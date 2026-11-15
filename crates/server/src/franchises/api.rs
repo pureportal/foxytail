@@ -115,9 +115,9 @@ async fn owned_values(
 ) -> ApiResult<HashMap<String, (String, Value)>> {
     let sql = format!(
         "SELECT DISTINCT ON (key) key,kind,value FROM (
-            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,'movie' AS kind,{movie} AS value FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND {movie_age} AND NOT l.protected AND {present} AND 'movie:'||(w.external_ids->'tmdb:movie'->>'id')=ANY($4)
+            SELECT 'movie:'||(w.external_ids->'tmdb:movie'->>'id') AS key,'movie' AS kind,{movie} AS value FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {access} AND {movie_age} AND {present} AND 'movie:'||(w.external_ids->'tmdb:movie'->>'id')=ANY($4)
             UNION ALL
-            SELECT 'tv:'||(s.external_ids->'tmdb:tv'->>'id'),'tv',{series} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {series_filter} AND NOT l.protected AND 'tv:'||(s.external_ids->'tmdb:tv'->>'id')=ANY($4)
+            SELECT 'tv:'||(s.external_ids->'tmdb:tv'->>'id'),'tv',{series} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {series_filter} AND 'tv:'||(s.external_ids->'tmdb:tv'->>'id')=ANY($4)
         ) t ORDER BY key,(value->>'available_count')::bigint DESC,value->>'id'",
         movie = crate::movies::catalog::movie_value(),
         access = crate::catalog::ACCESS,
@@ -144,7 +144,7 @@ async fn requests(
     keys: &[String],
 ) -> ApiResult<HashMap<String, DiscoverRequest>> {
     let rows: Vec<(String, Uuid, String)> = sqlx::query_as(
-        "SELECT DISTINCT ON (key) key,id,status FROM (SELECT CASE provider WHEN 'tmdb:movie' THEN 'movie:' ELSE 'tv:' END||external_id AS key,id,status,created_at FROM requests WHERE provider IN ('tmdb:movie','tmdb:tv') AND NOT protected AND resolution IS NULL AND upgrade_of IS NULL AND status NOT IN ('cancelled','rejected')) r WHERE key=ANY($1) ORDER BY key,created_at DESC",
+        "SELECT DISTINCT ON (key) key,id,status FROM (SELECT CASE provider WHEN 'tmdb:movie' THEN 'movie:' ELSE 'tv:' END||external_id AS key,id,status,created_at FROM requests WHERE provider IN ('tmdb:movie','tmdb:tv') AND NOT protected AND resolution IS NULL AND NOT upgrade AND status NOT IN ('cancelled','rejected')) r WHERE key=ANY($1) ORDER BY key,created_at DESC",
     )
     .bind(keys)
     .fetch_all(&state.db)

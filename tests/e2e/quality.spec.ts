@@ -58,7 +58,7 @@ test("quality settings choose versions per category and rank release features", 
   await page.screenshot({ path: testInfo.outputPath("quality.png"), fullPage: true });
 
   await panel
-    .getByRole("radiogroup", { name: "Upgrade movies", exact: true })
+    .getByRole("radiogroup", { name: "Upgrade movies and series", exact: true })
     .getByRole("radio", { name: "Yes", exact: true })
     .check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -87,7 +87,7 @@ test("quality settings choose versions per category and rank release features", 
   await expect.poll(order).toEqual(ranked);
   await expect(
     page
-      .getByRole("radiogroup", { name: "Upgrade movies", exact: true })
+      .getByRole("radiogroup", { name: "Upgrade movies and series", exact: true })
       .getByRole("radio", { name: "Yes", exact: true }),
   ).toBeChecked();
   await expect(

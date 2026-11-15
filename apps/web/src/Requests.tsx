@@ -347,7 +347,7 @@ export function Requests({
                     <span>Absolute episode {request.scope.episode}</span>
                   )}
                   {request.resolution && <span>{resolutionLabel(request.resolution)}</span>}
-                  {request.upgrade_of && <span>Upgrade</span>}
+                  {request.upgrade && <span>Upgrade</span>}
                   {(request.languages ?? []).length > 0 && (
                     <span>
                       {request.languages!.map((code) => languageName(code) || code).join(", ")}

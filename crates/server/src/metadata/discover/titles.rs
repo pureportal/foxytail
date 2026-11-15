@@ -384,7 +384,7 @@ async fn annotate(
     .into_iter()
     .collect();
     let requests: Vec<(String, Uuid, String, Option<i16>)> = sqlx::query_as(
-        "SELECT DISTINCT ON (external_id,resolution) external_id,id,status,resolution FROM requests WHERE provider=$1 AND external_id=ANY($2) AND upgrade_of IS NULL AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,resolution,created_at DESC",
+        "SELECT DISTINCT ON (external_id,resolution) external_id,id,status,resolution FROM requests WHERE provider=$1 AND external_id=ANY($2) AND NOT upgrade AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,resolution,created_at DESC",
     )
     .bind(&namespace)
     .bind(&ids)

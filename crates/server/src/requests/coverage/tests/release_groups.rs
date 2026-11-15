@@ -75,7 +75,7 @@ pub(super) async fn verify(state: &AppState, identity: &auth::Identity, root: &F
         episodes: Vec::new(),
         languages: Vec::new(),
         resolution: None,
-        upgrade_of: None,
+        upgrade_files: Vec::new(),
     };
     let request = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(request.status, "monitoring");

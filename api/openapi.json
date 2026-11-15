@@ -20891,12 +20891,8 @@
             "type": "string",
             "format": "date-time"
           },
-          "upgrade_of": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
+          "upgrade": {
+            "type": "boolean"
           },
           "year": {
             "type": [

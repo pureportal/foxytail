@@ -173,7 +173,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<Option<Duration>> {
 }
 
 async fn known(state: &AppState, tmdb: &str) -> ApiResult<bool> {
-    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM auto_requested_titles WHERE entity='movie' AND tmdb_id=$1) OR EXISTS(SELECT 1 FROM requests WHERE provider='tmdb:movie' AND external_id=$1 AND resolution IS NULL AND upgrade_of IS NULL AND status NOT IN ('cancelled','rejected')) OR EXISTS(SELECT 1 FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE NOT l.protected AND w.external_ids->'tmdb:movie'->>'id'=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id))")
+    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM auto_requested_titles WHERE entity='movie' AND tmdb_id=$1) OR EXISTS(SELECT 1 FROM requests WHERE provider='tmdb:movie' AND external_id=$1 AND resolution IS NULL AND NOT upgrade AND status NOT IN ('cancelled','rejected')) OR EXISTS(SELECT 1 FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.external_ids->'tmdb:movie'->>'id'=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id))")
         .bind(tmdb)
         .fetch_one(&state.db)
         .await?)
@@ -217,7 +217,7 @@ async fn apply(
             episodes: Vec::new(),
             languages: Vec::new(),
             resolution: None,
-            upgrade_of: None,
+            upgrade_files: Vec::new(),
         };
         let mut tx = state.db.begin().await?;
         let created = creation::create_automatic(&mut tx, profile, &request).await?;

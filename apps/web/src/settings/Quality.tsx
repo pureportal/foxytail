@@ -276,12 +276,13 @@ export function QualitySettings({
         </div>
         <div className="quality-upgrades">
           <span className="quality-feature-text">
-            <strong>Upgrade movies</strong>
+            <strong>Upgrade movies and series</strong>
             <span>
-              Replaces a movie when a clearly better release appears. The old file is deleted.
+              Replaces a movie or episode when a clearly better release appears. The old file is
+              deleted.
             </span>
           </span>
-          <span className="quality-toggle" role="radiogroup" aria-label="Upgrade movies">
+          <span className="quality-toggle" role="radiogroup" aria-label="Upgrade movies and series">
             {[true, false].map((value) => (
               <label key={String(value)} data-value={value ? "yes" : "no"}>
                 <input

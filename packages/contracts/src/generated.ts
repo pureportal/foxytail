@@ -4814,7 +4814,7 @@ export interface components {
       submission_pending: boolean;
       title: string;
       updated_at: string;
-      upgrade_of?: string | null;
+      upgrade?: boolean;
       year?: number | null;
     };
     MetadataEdit: {

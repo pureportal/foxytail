@@ -161,7 +161,7 @@ pub(super) async fn resolve(
                 episodes,
                 languages,
                 resolution,
-                upgrade_of: None,
+                upgrade_files: Vec::new(),
             })))
         }
         "fetch" | "refresh" => {

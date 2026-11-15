@@ -48,7 +48,7 @@ pub(super) async fn verify(
             .collect(),
         languages: Vec::new(),
         resolution: None,
-        upgrade_of: None,
+        upgrade_files: Vec::new(),
     };
     let created = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(created.status, "monitoring");
@@ -193,7 +193,7 @@ pub(super) async fn verify(
         )),
         languages: Vec::new(),
         resolution: None,
-        upgrade_of: None,
+        upgrade_files: Vec::new(),
     };
     assert_eq!(
         creation::create(state, identity, &input)

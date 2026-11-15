@@ -31,7 +31,7 @@ async fn discover(
     request: Uuid,
 ) -> ApiResult<Option<Coverage>> {
     let row: Option<RequestCoverageRow> = sqlx::query_as(
-        "SELECT kind,scope,source_metadata,protected,resolution,upgrade_of IS NOT NULL FROM requests WHERE id=$1",
+        "SELECT kind,scope,source_metadata,protected,resolution,upgrade FROM requests WHERE id=$1",
     )
     .bind(request)
     .fetch_optional(&mut *connection)
@@ -87,12 +87,31 @@ async fn upgraded(
 ) -> ApiResult<Option<Coverage>> {
     let items: Vec<Uuid> = sqlx::query_scalar("SELECT DISTINCT f.item_id FROM import_journal j JOIN acquisitions a ON a.id=j.acquisition_id JOIN media_files f ON f.path=j.destination AND f.fingerprint=j.fingerprint AND f.available WHERE a.request_id=$1 AND j.state='published'")
         .bind(request)
-        .fetch_all(connection)
+        .fetch_all(&mut *connection)
         .await?;
+    let episodes: Vec<EpisodeLink> = sqlx::query_as("SELECT DISTINCT w.season,w.episode,m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id JOIN tv_seasons n ON n.id=e.season_id JOIN request_episodes w ON w.request_id=$1 AND w.season=n.number AND w.episode=e.number WHERE m.item_id=ANY($2)")
+        .bind(request)
+        .bind(&items)
+        .fetch_all(&mut *connection)
+        .await?;
+    let expected: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM request_episodes WHERE request_id=$1")
+            .bind(request)
+            .fetch_one(connection)
+            .await?;
+    let covered = episodes
+        .iter()
+        .map(|link| (link.season, link.episode))
+        .collect::<std::collections::HashSet<_>>()
+        .len() as i64;
     Ok(Some(Coverage {
-        complete: !items.is_empty(),
+        complete: if expected == 0 {
+            !items.is_empty()
+        } else {
+            covered == expected
+        },
         items,
-        episodes: Vec::new(),
+        episodes,
     }))
 }
 

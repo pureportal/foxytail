@@ -215,7 +215,7 @@ pub struct MediaRequest {
     #[serde(default)]
     pub resolution: Option<u16>,
     #[serde(default)]
-    pub upgrade_of: Option<Uuid>,
+    pub upgrade: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestAssistant {
