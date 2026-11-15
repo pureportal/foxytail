@@ -21,6 +21,8 @@ pub struct FranchiseSummary {
     pub poster: Option<String>,
     pub backdrop: Option<String>,
     pub part_count: u32,
+    pub movie_count: u32,
+    pub series_count: u32,
     pub owned_count: u32,
     pub watched_count: u32,
     pub started: bool,

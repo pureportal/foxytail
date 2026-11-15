@@ -1,6 +1,7 @@
 use super::{
     DetailsQuery, DiscoverDetails, DiscoverGenre, DiscoverItem, DiscoverPage, DiscoverQuery,
-    DiscoverRequest, DiscoverSeason, List, Sort, bad_request, tmdb_get, tmdb_integration,
+    DiscoverRequest, DiscoverSeason, DiscoverVersion, List, Sort, bad_request, tmdb_get,
+    tmdb_integration,
 };
 use crate::{
     AppState, auth,
@@ -11,7 +12,7 @@ use crate::{
 use axum::http::StatusCode;
 use chrono::{Days, NaiveDate, Utc};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use uuid::Uuid;
 
 const CACHE_SECONDS: f64 = 3600.0;
@@ -21,7 +22,7 @@ const ANIMATION_GENRE: u32 = 16;
 
 fn entity(kind: &str) -> Option<&'static str> {
     match kind {
-        "movie" | "adult" => Some("movie"),
+        "movie" | "anime_movie" | "adult" => Some("movie"),
         "series" | "anime" | "hentai" => Some("tv"),
         _ => None,
     }
@@ -45,7 +46,7 @@ struct Refinement {
 }
 
 fn refinement(input: &DiscoverQuery) -> Result<Refinement, &'static str> {
-    let anime = matches!(input.kind.as_str(), "anime" | "hentai");
+    let anime = matches!(input.kind.as_str(), "anime" | "anime_movie" | "hentai");
     let mut genres = Vec::new();
     if anime {
         genres.push(ANIMATION_GENRE);
@@ -333,6 +334,7 @@ fn decode_page(
             in_library: false,
             request: None,
             library_languages: Vec::new(),
+            versions: Vec::new(),
         });
     }
     Ok(DiscoverPage {
@@ -381,27 +383,83 @@ async fn annotate(
     .await?
     .into_iter()
     .collect();
-    let requests: HashMap<String, (Uuid, String)> = sqlx::query_as::<_, (String, Uuid, String)>(
-        "SELECT DISTINCT ON (external_id) external_id,id,status FROM requests WHERE provider=$1 AND external_id=ANY($2) AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,created_at DESC",
+    let requests: Vec<(String, Uuid, String, Option<i16>)> = sqlx::query_as(
+        "SELECT DISTINCT ON (external_id,resolution) external_id,id,status,resolution FROM requests WHERE provider=$1 AND external_id=ANY($2) AND upgrade_of IS NULL AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,resolution,created_at DESC",
     )
     .bind(&namespace)
     .bind(&ids)
     .bind(restricted)
     .bind(identity.profile_id)
     .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .map(|(id, request, status)| (id, (request, status)))
-    .collect();
+    .await?;
+    let held: Vec<(String, i16)> = sqlx::query_as(
+        "SELECT DISTINCT i.external_ids->$1->>'id',video_resolution_class(f.video_resolution) FROM items i JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.item_id=i.id WHERE l.protected=$3 AND l.available AND f.available AND f.video_resolution IS NOT NULL AND i.external_ids->$1->>'id'=ANY($2)",
+    )
+    .bind(&namespace)
+    .bind(&ids)
+    .bind(restricted)
+    .fetch_all(&state.db)
+    .await?;
     for item in &mut page.items {
         item.in_library = available.contains(&item.id);
-        item.request = requests.get(&item.id).map(|(id, status)| DiscoverRequest {
-            id: *id,
-            status: status.clone(),
-            languages: Vec::new(),
-        });
+        let mut versions: BTreeMap<u16, DiscoverVersion> = BTreeMap::new();
+        for (_, resolution) in held.iter().filter(|(id, _)| *id == item.id) {
+            let resolution = *resolution as u16;
+            versions.insert(
+                resolution,
+                DiscoverVersion {
+                    resolution,
+                    held: true,
+                    request: None,
+                },
+            );
+        }
+        for (_, id, status, resolution) in requests.iter().filter(|(id, ..)| *id == item.id) {
+            let request = DiscoverRequest {
+                id: *id,
+                status: status.clone(),
+                languages: Vec::new(),
+            };
+            match resolution {
+                None => item.request = Some(request),
+                Some(resolution) => {
+                    let resolution = *resolution as u16;
+                    versions
+                        .entry(resolution)
+                        .or_insert(DiscoverVersion {
+                            resolution,
+                            held: false,
+                            request: None,
+                        })
+                        .request = Some(request);
+                }
+            }
+        }
+        item.versions = versions.into_values().rev().collect();
     }
     Ok(())
+}
+
+pub(crate) async fn chart(
+    state: &AppState,
+    kind: &str,
+    list: &str,
+) -> ApiResult<Vec<DiscoverItem>> {
+    let input = DiscoverQuery {
+        kind: kind.into(),
+        list: Some(list.into()),
+        ..Default::default()
+    };
+    if restricted(kind) {
+        return Err(bad_request("invalid_discover_kind"));
+    }
+    let refinement = refinement(&input).map_err(bad_request)?;
+    let lookup = lookup(&input, &refinement, Utc::now().date_naive()).map_err(bad_request)?;
+    let integration = tmdb_integration(state).await?;
+    let value = fetch_cached(state, &integration, &lookup.path, &lookup.parameters).await?;
+    decode_page(integration.id, kind, &value, AdultTitles::Exclude)
+        .map(|page| page.items)
+        .map_err(|code| ApiError(StatusCode::BAD_GATEWAY, code))
 }
 
 fn require_access(identity: &auth::Identity, kind: &str) -> ApiResult<&'static str> {
@@ -589,6 +647,7 @@ mod tests {
     fn coming_soon_lists_unreleased_titles_for_every_sort() {
         for (kind, from) in [
             ("movie", "primary_release_date.gte"),
+            ("anime_movie", "primary_release_date.gte"),
             ("series", "first_air_date.gte"),
             ("anime", "first_air_date.gte"),
             ("hentai", "first_air_date.gte"),
@@ -627,6 +686,10 @@ mod tests {
         assert!(has(&anime, "with_genres", "16,35"));
         assert!(has(&anime, "with_original_language", "ja"));
         assert!(!names(&anime).contains(&"air_date.gte"));
+        let films = resolve(&query("anime_movie", "popular")).unwrap();
+        assert_eq!(films.path, "/3/discover/movie");
+        assert!(has(&films, "with_genres", "16"));
+        assert!(has(&films, "with_original_language", "ja"));
         let mut animation = query("anime", "popular");
         animation.genre = Some(ANIMATION_GENRE.to_string());
         assert!(has(&resolve(&animation).unwrap(), "with_genres", "16"));

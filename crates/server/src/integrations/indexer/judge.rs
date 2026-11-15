@@ -4,24 +4,20 @@ use super::{
     quality::{self, PackFit},
     release_name::{self, ReleaseTraits},
     request_identity,
-    rules::CompiledRules,
 };
 use crate::{
     metadata::providers::Patch,
     requests::{coverage::EpisodeState, scope::RequestScope},
 };
-use chrono::{DateTime, Utc};
 
 pub(crate) struct Subject<'a> {
     pub policy: &'a ReleasePolicy,
-    pub rules: &'a CompiledRules<'a>,
     pub categories: &'a [u32],
     pub kind: &'a str,
     pub source: Option<&'a Patch>,
     pub scope: &'a RequestScope,
     pub episodes: &'a [EpisodeState],
     pub languages: &'a [String],
-    pub now: DateTime<Utc>,
 }
 
 pub(crate) fn covers(
@@ -177,24 +173,15 @@ pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> R
     } else {
         request_identity::assess(&mut assessment, release, subject.source, subject.scope);
     }
-    subject.rules.apply(&mut assessment, release, subject.now);
-    if subject
-        .policy
-        .minimum_score
-        .is_some_and(|minimum| assessment.score < minimum)
-    {
-        assessment.eligible = false;
-        assessment.reasons.push("below_minimum_score".into());
-    }
     assessment
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::integrations::indexer::{
-        models::{PackPreference, Preference, QualityTier},
-        release_name::parse,
+    use crate::{
+        integrations::indexer::release_name::parse,
+        wanted::models::{ReleaseFeature, ReleasePreferences},
     };
     use serde_json::json;
 
@@ -251,14 +238,12 @@ mod tests {
             &mut item,
             &Subject {
                 policy,
-                rules: &CompiledRules::new(&policy.rules),
                 categories: &[5040],
                 kind: "series",
                 source: Some(&source),
                 scope,
                 episodes,
                 languages: &[],
-                now: Utc::now(),
             },
         );
         (item, assessment)
@@ -295,7 +280,8 @@ mod tests {
     #[test]
     fn season_pack_passes_identity_reports_coverage_and_is_sized_per_episode() {
         let policy = ReleasePolicy {
-            target_resolution: Some(1080),
+            resolution: Some(1080),
+            fallback_resolution: Some(720),
             ..Default::default()
         };
         let scope = RequestScope::Season { season: 1 };
@@ -373,14 +359,12 @@ mod tests {
             &mut item,
             &Subject {
                 policy: &policy,
-                rules: &CompiledRules::new(&policy.rules),
                 categories: &[5040],
                 kind: "series",
                 source: Some(&source),
                 scope: &scope,
                 episodes: &episodes,
                 languages: &[],
-                now: Utc::now(),
             },
         );
         assert_eq!(item.episode, None);
@@ -391,7 +375,8 @@ mod tests {
     #[test]
     fn real_german_pack_results_rank_like_the_library() {
         let policy = ReleasePolicy {
-            target_resolution: Some(1080),
+            resolution: Some(1080),
+            fallback_resolution: Some(720),
             language: Some("de".into()),
             ..Default::default()
         };
@@ -425,35 +410,50 @@ mod tests {
             "attribution":"TMDB"
         }))
         .unwrap();
-        let mut ranked: Vec<(String, i32)> = results
-            .iter()
-            .filter_map(|(title, size)| {
-                let mut item = release(title, *size);
-                let judged = evaluate(
-                    &mut item,
-                    &Subject {
-                        policy: &policy,
-                        rules: &CompiledRules::new(&policy.rules),
-                        categories: &[5040],
-                        kind: "series",
-                        source: Some(&source),
-                        scope: &scope,
-                        episodes: &episodes,
-                        languages: &[],
-                        now: Utc::now(),
-                    },
-                );
-                judged.eligible.then(|| ((*title).to_owned(), judged.score))
-            })
-            .collect();
-        ranked.sort_by_key(|(_, score)| std::cmp::Reverse(*score));
+        let rank = |policy: &ReleasePolicy| {
+            let mut ranked: Vec<(String, i32)> = results
+                .iter()
+                .filter_map(|(title, size)| {
+                    let mut item = release(title, *size);
+                    let judged = evaluate(
+                        &mut item,
+                        &Subject {
+                            policy,
+                            categories: &[5040],
+                            kind: "series",
+                            source: Some(&source),
+                            scope: &scope,
+                            episodes: &episodes,
+                            languages: &[],
+                        },
+                    );
+                    judged.eligible.then(|| ((*title).to_owned(), judged.score))
+                })
+                .collect();
+            ranked.sort_by_key(|(_, score)| std::cmp::Reverse(*score));
+            ranked
+        };
+        let ranked = rank(&policy);
         assert_eq!(
             ranked.first().map(|(title, _)| title.as_str()),
-            Some("Chernobyl.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-ZEGGE"),
+            Some("Chernobyl.S01.German.DL.1080p.HDR.UHD.BDRip.AV1-WOTT"),
             "{ranked:?}"
         );
         assert!(!ranked.iter().any(|(title, _)| title.contains("2160p")));
         assert!(!ranked.iter().any(|(title, _)| title.contains("YUTeamHD")));
+        let without_hdr = ReleasePolicy {
+            preferences: ReleasePreferences::only(&[
+                ReleaseFeature::OriginalAudio,
+                ReleaseFeature::SurroundSound,
+                ReleaseFeature::Bluray,
+                ReleaseFeature::Hevc,
+            ]),
+            ..policy.clone()
+        };
+        assert_eq!(
+            rank(&without_hdr).first().map(|(title, _)| title.as_str()),
+            Some("Chernobyl.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-ZEGGE")
+        );
     }
 
     #[test]
@@ -478,74 +478,39 @@ mod tests {
     }
 
     #[test]
-    fn pack_preference_can_force_either_shape() {
+    fn wanting_season_packs_raises_packs_above_single_episodes() {
         let scope = RequestScope::Season { season: 1 };
         let episodes = season_one(&[]);
         let pack = "Show.Name.S01.1080p.WEB-DL.x265-GRP";
-        let single = "Show.Name.S01E01.1080p.WEB-DL.x265-GRP";
-        let only_episodes = ReleasePolicy {
-            packs: PackPreference::EpisodesOnly,
+        let plain = ReleasePolicy {
+            preferences: ReleasePreferences::only(&[]),
             ..Default::default()
         };
-        assert!(
-            !judge(pack, 15.0, &only_episodes, &scope, &episodes)
-                .1
-                .eligible
-        );
-        assert!(
-            judge(single, 1.5, &only_episodes, &scope, &episodes)
-                .1
-                .eligible
-        );
-        let only_packs = ReleasePolicy {
-            packs: PackPreference::PacksOnly,
+        let liked = ReleasePolicy {
+            preferences: ReleasePreferences::only(&[ReleaseFeature::SeasonPacks]),
             ..Default::default()
         };
-        assert!(judge(pack, 15.0, &only_packs, &scope, &episodes).1.eligible);
-        assert!(
-            !judge(single, 1.5, &only_packs, &scope, &episodes)
-                .1
-                .eligible
-        );
-        assert!(
-            judge(
-                single,
-                1.5,
-                &only_packs,
-                &RequestScope::Episode {
-                    season: 1,
-                    episode: 1
-                },
-                &episodes
-            )
-            .1
-            .eligible
-        );
+        let base = judge(pack, 15.0, &plain, &scope, &episodes).1;
+        let raised = judge(pack, 15.0, &liked, &scope, &episodes).1;
+        assert!(base.eligible && raised.eligible);
+        assert_eq!(raised.score, base.score + 200);
     }
 
     #[test]
-    fn minimum_score_and_preferences_flow_through_the_whole_pipeline() {
+    fn preferences_flow_through_the_whole_pipeline() {
         let scope = RequestScope::Title;
         let title = "Show.Name.S01E01.1080p.WEB-DL.DDP5.1.H.265-GRP";
         let base = ReleasePolicy {
-            tier: QualityTier::Balanced,
+            preferences: ReleasePreferences::only(&[]),
             ..Default::default()
         };
         let plain = judge(title, 1.5, &base, &scope, &[]).1;
-        let mut boosted = base.clone();
-        boosted
-            .preferences
-            .codec
-            .insert("hevc".into(), Preference::Prefer);
-        let raised = judge(title, 1.5, &boosted, &scope, &[]).1;
-        assert_eq!(raised.score, plain.score + 120);
-        let strict = ReleasePolicy {
-            minimum_score: Some(plain.score + 1),
-            ..base
+        let boosted = ReleasePolicy {
+            preferences: ReleasePreferences::only(&[ReleaseFeature::Hevc]),
+            ..Default::default()
         };
-        let rejected = judge(title, 1.5, &strict, &scope, &[]).1;
-        assert!(!rejected.eligible);
-        assert!(rejected.reasons.contains(&"below_minimum_score".to_owned()));
+        let raised = judge(title, 1.5, &boosted, &scope, &[]).1;
+        assert_eq!(raised.score, plain.score + 200);
     }
 
     #[test]
@@ -569,14 +534,12 @@ mod tests {
                 &mut item,
                 &Subject {
                     policy: &policy,
-                    rules: &CompiledRules::new(&policy.rules),
                     categories: &[6000, 6030],
                     kind: "anime",
                     source: Some(&source),
                     scope: &RequestScope::Title,
                     episodes: &episodes,
                     languages: &[],
-                    now: Utc::now(),
                 },
             );
             (

@@ -3,14 +3,27 @@ use crate::{error::ApiResult, metadata::providers::Patch, requests::scope::Reque
 use std::collections::HashSet;
 use uuid::Uuid;
 
+#[derive(Clone, Copy)]
+pub(super) struct Wanted<'a> {
+    pub kind: &'a str,
+    pub scope: &'a RequestScope,
+    pub source: &'a Patch,
+    pub protected: bool,
+    pub resolution: Option<i16>,
+}
+
 pub(super) async fn discover(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
-    kind: &str,
-    scope: &RequestScope,
-    source: &Patch,
-    protected: bool,
+    wanted: &Wanted<'_>,
 ) -> ApiResult<Option<Coverage>> {
+    let Wanted {
+        kind,
+        scope,
+        source,
+        protected,
+        resolution,
+    } = *wanted;
     let Some(ids) = identities::matching(source, &["tv", "anime"]) else {
         return Ok(None);
     };
@@ -35,7 +48,8 @@ pub(super) async fn discover(
         JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id
         JOIN libraries l ON l.id=i.library_id
         WHERE series.kind=$5 AND i.kind=$5 AND l.available AND l.protected=$7
-          AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)
+          AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available
+                     AND ($8::smallint IS NULL OR video_resolution_class(f.video_resolution)=$8))
           AND NOT EXISTS(SELECT 1 FROM tv_identifiers known JOIN expected identity ON identity.namespace=known.namespace
                          WHERE known.series_id=series.id AND known.external_id<>identity.external_id)
           AND NOT EXISTS(SELECT 1 FROM tv_episode_metadata metadata WHERE metadata.episode_id=e.id AND metadata.item_id=i.id
@@ -43,7 +57,7 @@ pub(super) async fn discover(
                          AND metadata.metadata->'external_ids'->'tmdb:episode'->>'id' IS NOT NULL
                          AND metadata.metadata->'external_ids'->'tmdb:episode'->>'id'<>wanted.provider_id)
         ORDER BY wanted.season,wanted.episode,i.id FOR SHARE OF l
-    "#).bind(request).bind(ids.namespaces).bind(ids.values).bind(absolute).bind(kind).bind(&source.provider).bind(protected).fetch_all(connection).await?;
+    "#).bind(request).bind(ids.namespaces).bind(ids.values).bind(absolute).bind(kind).bind(&source.provider).bind(protected).bind(resolution).fetch_all(connection).await?;
     let positions = episodes
         .iter()
         .map(|link| (link.season, link.episode))

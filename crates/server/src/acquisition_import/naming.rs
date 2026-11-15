@@ -1,6 +1,6 @@
 use crate::{
     integrations::indexer::release_name::{
-        ReleaseAudio, ReleaseCodec, ReleaseHdr, ReleaseSource, ReleaseTraits,
+        self, ReleaseAudio, ReleaseCodec, ReleaseHdr, ReleaseSource, ReleaseTraits,
     },
     naming::template::{Token, Values},
 };
@@ -177,6 +177,42 @@ fn probed_audio(audio: &Value) -> Option<ReleaseAudio> {
     })
 }
 
+pub(crate) fn file_traits(name: &str, probe: &Value, resolution: Option<u16>) -> ReleaseTraits {
+    let mut traits = release_name::parse(name);
+    let video = stream(probe, "video");
+    let audio = stream(probe, "audio");
+    if resolution.is_some() {
+        traits.resolution = resolution;
+    }
+    if let Some(codec) = video.and_then(probed_codec) {
+        traits.codec = codec;
+    }
+    if let Some(hdr) = video.map(probed_hdr).filter(|hdr| *hdr != ReleaseHdr::Sdr) {
+        traits.hdr = hdr;
+    }
+    if let Some(format) = audio.and_then(probed_audio) {
+        traits.audio = format;
+    }
+    if let Some(channels) = audio.and_then(channel_layout) {
+        traits.channels = Some(channels);
+    }
+    let mut languages: Vec<String> = Vec::new();
+    for stream in probe["streams"].as_array().into_iter().flatten() {
+        if stream["codec_type"] == "audio"
+            && let Some(code) = stream["tags"]["language"]
+                .as_str()
+                .and_then(release_name::language_code)
+            && !languages.iter().any(|known| known == code)
+        {
+            languages.push(code.to_owned());
+        }
+    }
+    if !languages.is_empty() {
+        traits.languages = languages;
+    }
+    traits
+}
+
 fn codec_label(codec: ReleaseCodec, source: ReleaseSource) -> Option<&'static str> {
     match (codec, source) {
         (ReleaseCodec::Avc, ReleaseSource::WebDl) => Some("h264"),
@@ -349,6 +385,23 @@ mod tests {
     use crate::integrations::indexer::release_name::parse;
     use crate::naming::Scheme;
     use serde_json::json;
+
+    #[test]
+    fn owned_files_take_their_traits_from_the_probe_over_the_name() {
+        let probe = json!({"streams":[
+            {"codec_type":"video","codec_name":"hevc","width":3840,"height":1608,"color_transfer":"smpte2084"},
+            {"codec_type":"audio","codec_name":"truehd","profile":"Dolby TrueHD + Dolby Atmos","channels":8,"tags":{"language":"eng"}},
+            {"codec_type":"audio","codec_name":"ac3","channels":6,"tags":{"language":"ger"}}
+        ]});
+        let traits = file_traits("Movie (2020) Bluray-1080p x264", &probe, Some(2160));
+        assert_eq!(traits.resolution, Some(2160));
+        assert_eq!(traits.codec, ReleaseCodec::Hevc);
+        assert_eq!(traits.hdr, ReleaseHdr::Hdr10);
+        assert_eq!(traits.audio, ReleaseAudio::TrueHdAtmos);
+        assert_eq!(traits.channels.as_deref(), Some("7.1"));
+        assert_eq!(traits.languages, vec!["en", "de"]);
+        assert_eq!(traits.source, ReleaseSource::Bluray);
+    }
 
     fn movie_file(identity: &TitleIdentity, quality: &FileQuality, extension: &str) -> String {
         Scheme::standard("movie")

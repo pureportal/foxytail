@@ -3,6 +3,7 @@ mod candidates;
 mod decision;
 mod delivery;
 mod retry;
+mod review;
 pub(crate) use delivery::{fail_exhausted, run};
 pub(crate) use retry::after_download_failure;
 
@@ -95,22 +96,30 @@ pub(crate) async fn queue(
         decision::Decision::Review(reason) => return Ok(Outcome::Settled(Some(reason))),
         decision::Decision::Select(candidate) => candidate,
     };
-    let best_score = ranked
-        .candidates
-        .iter()
-        .find(|entry| entry.id == candidate)
-        .map_or(0, |entry| entry.assessment.score);
-    if let Some(reason) = decision::hold(&policy, best_score, oldest_publication, now) {
+    let Some(chosen) = ranked.candidates.iter().find(|entry| entry.id == candidate) else {
+        return Ok(Outcome::Unmatched(None));
+    };
+    if let Some(reason) = decision::hold(&policy, chosen, oldest_publication, now) {
         return Ok(Outcome::Settled(Some(reason)));
     }
+    let alternatives: Vec<Uuid> = ranked
+        .candidates
+        .iter()
+        .filter(|entry| {
+            entry.id != candidate
+                && !attempted.contains(&entry.id)
+                && !entry.assessment.review_required
+        })
+        .map(|entry| entry.id)
+        .collect();
     let selected = super::selection::authorize(&mut tx, request, candidate).await?;
     let policy_matches:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM release_searches s JOIN request_search_monitors m ON m.request_id=s.request_id WHERE s.id=$1 AND m.generation=$2 AND m.indexer_id=s.indexer_id AND s.policy=m.policy)").bind(result.id).bind(generation).fetch_one(&mut *tx).await?;
     if !policy_matches {
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO automatic_acquisitions(id,request_id,generation,profile_id,indexer_id,release_id,guid_hash,library_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
-        .bind(id).bind(request).bind(generation).bind(profile).bind(selected.indexer.id).bind(candidate).bind(security::digest(&selected.guid)).bind(library).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO automatic_acquisitions(id,request_id,generation,profile_id,indexer_id,release_id,guid_hash,library_id,alternatives) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+        .bind(id).bind(request).bind(generation).bind(profile).bind(selected.indexer.id).bind(candidate).bind(security::digest(&selected.guid)).bind(library).bind(&alternatives).execute(&mut *tx).await?;
     jobs::enqueue_in(
         &mut tx,
         "automatic_acquire",

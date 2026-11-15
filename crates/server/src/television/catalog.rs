@@ -38,6 +38,9 @@ pub enum SeriesSort {
     RatingImdb,
     RatingRottenTomatoes,
     RatingMetacritic,
+    RatingMedian,
+    RatingCritics,
+    RatingAudience,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in=Query)]
@@ -176,12 +179,18 @@ impl SeriesSort {
             Self::RatingTmdb
             | Self::RatingImdb
             | Self::RatingRottenTomatoes
-            | Self::RatingMetacritic => {
+            | Self::RatingMetacritic
+            | Self::RatingMedian
+            | Self::RatingCritics
+            | Self::RatingAudience => {
                 let source = match self {
                     Self::RatingTmdb => "tmdb",
                     Self::RatingImdb => "imdb",
                     Self::RatingRottenTomatoes => "rotten_tomatoes",
                     Self::RatingMetacritic => "metacritic",
+                    Self::RatingMedian => "median",
+                    Self::RatingCritics => "critics",
+                    Self::RatingAudience => "audience",
                     _ => unreachable!(),
                 };
                 let score =
@@ -196,8 +205,9 @@ pub(crate) fn series_value() -> String {
     let artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Series);
     let genres = catalog::filters::genre_values(&series_metadata());
     let favorite = favorite();
+    let ratings = crate::metadata::ratings::ratings_sql("tv", "s.external_ids", "s.id");
     format!(
-        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED}),'favorite',{favorite}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))"
+        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED}),'favorite',{favorite}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)),'ratings',{ratings})"
     )
 }
 pub(crate) fn series_filter() -> String {
@@ -343,11 +353,11 @@ pub async fn series(
             "$13::jsonb",
             catalog::filters::RefinementColumns {
                 metadata: &series_metadata(),
-                rating: &crate::metadata::ratings::score_sql(
+                rating: &crate::metadata::ratings::filter_sql(
                     "tv",
                     "s.external_ids",
                     "s.id",
-                    "tmdb"
+                    "$13::jsonb"
                 ),
                 runtime: &runtime(),
                 added: &added(),

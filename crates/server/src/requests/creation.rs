@@ -9,6 +9,8 @@ pub(crate) struct ResolvedRequest {
     pub source: Option<Patch>,
     pub episodes: Vec<ExpectedEpisode>,
     pub languages: Vec<String>,
+    pub resolution: Option<u16>,
+    pub upgrade_of: Option<Uuid>,
 }
 use crate::{
     AppState,
@@ -34,6 +36,22 @@ pub(crate) fn languages(kind: &str, values: &[String]) -> ApiResult<Vec<String>>
         StatusCode::BAD_REQUEST,
         "invalid_request_languages",
     ))
+}
+
+pub(crate) fn resolution(kind: &str, value: Option<u16>) -> ApiResult<Option<u16>> {
+    match value {
+        None => Ok(None),
+        Some(resolution)
+            if matches!(kind, "movie" | "series" | "anime")
+                && crate::wanted::models::RESOLUTIONS.contains(&resolution) =>
+        {
+            Ok(Some(resolution))
+        }
+        Some(_) => Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "invalid_request_resolution",
+        )),
+    }
 }
 
 pub(crate) async fn create(
@@ -74,7 +92,37 @@ pub(crate) async fn create_in(
             "unavailable",
         ));
     }
-    let identity = &current;
+    store(
+        connection,
+        &policy,
+        current.profile_id,
+        current.admin || policy.auto_approve,
+        Some(current.session_id),
+        input,
+    )
+    .await
+}
+
+pub(crate) async fn create_automatic(
+    connection: &mut sqlx::PgConnection,
+    profile: Uuid,
+    input: &ResolvedRequest,
+) -> ApiResult<RequestCreated> {
+    if input.protected {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request"));
+    }
+    let policy = super::policy::storage::lock_policy(connection, profile, false).await?;
+    store(connection, &policy, profile, true, None, input).await
+}
+
+async fn store(
+    connection: &mut sqlx::PgConnection,
+    policy: &super::policy::RequestPolicy,
+    profile: Uuid,
+    approved: bool,
+    session: Option<Uuid>,
+    input: &ResolvedRequest,
+) -> ApiResult<RequestCreated> {
     let provider = input
         .source
         .as_ref()
@@ -91,30 +139,37 @@ pub(crate) async fn create_in(
         .await?;
     let key = json!([
         input.kind,
-        input.protected.then_some(identity.profile_id),
+        input.protected.then_some(profile),
         provider,
         external_id,
         scope,
-        external_id.is_none().then_some(&normalized)
+        external_id.is_none().then_some(&normalized),
+        input.resolution,
+        input.upgrade_of
     ])
     .to_string();
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
         .bind(key)
         .execute(&mut *connection)
         .await?;
-    let existing: Option<(Uuid, String)> = sqlx::query_as("SELECT id,status FROM requests WHERE kind=$1 AND protected=$2 AND (NOT protected OR profile_id=$3) AND scope=$7 AND status NOT IN ('cancelled','rejected') AND (($4::text IS NOT NULL AND provider=$4 AND external_id=$5) OR ($4 IS NULL AND provider IS NULL AND external_id IS NULL AND lower(regexp_replace(btrim(title),'[[:space:]]+',' ','g'))=$6)) ORDER BY created_at,id LIMIT 1 FOR UPDATE")
-        .bind(&input.kind).bind(input.protected).bind(identity.profile_id)
-        .bind(&provider).bind(&external_id).bind(normalized).bind(&scope)
+    let existing: Option<(Uuid, String)> = sqlx::query_as("SELECT id,status FROM requests WHERE kind=$1 AND protected=$2 AND (NOT protected OR profile_id=$3) AND scope=$7 AND resolution IS NOT DISTINCT FROM $8::smallint AND upgrade_of IS NOT DISTINCT FROM $9::uuid AND status NOT IN ('cancelled','rejected') AND (($4::text IS NOT NULL AND provider=$4 AND external_id=$5) OR ($4 IS NULL AND provider IS NULL AND external_id IS NULL AND lower(regexp_replace(btrim(title),'[[:space:]]+',' ','g'))=$6)) ORDER BY created_at,id LIMIT 1 FOR UPDATE")
+        .bind(&input.kind).bind(input.protected).bind(profile)
+        .bind(&provider).bind(&external_id).bind(normalized).bind(&scope).bind(input.resolution.map(|value| value as i16)).bind(input.upgrade_of)
         .fetch_optional(&mut *connection).await?;
-    let current =
-        crate::auth::session_identity(connection, identity.session_id, identity.profile_id).await?;
-    if input.protected && !current.unlocked {
+    let unlocked = match session {
+        Some(session) => {
+            crate::auth::session_identity(connection, session, profile)
+                .await?
+                .unlocked
+        }
+        None => false,
+    };
+    if input.protected && !unlocked {
         return Err(crate::error::ApiError(
             axum::http::StatusCode::NOT_FOUND,
             "unavailable",
         ));
     }
-    let approved = identity.admin || policy.auto_approve;
     let (id, mut status) = if let Some(mut existing) = existing {
         if input.source.is_none() && matches!(input.scope, RequestScope::Season { .. }) {
             let stored: Vec<(i32, i32)> = sqlx::query_as(
@@ -139,11 +194,11 @@ pub(crate) async fn create_in(
             "SELECT EXISTS(SELECT 1 FROM request_interests WHERE request_id=$1 AND profile_id=$2)",
         )
         .bind(existing.0)
-        .bind(identity.profile_id)
+        .bind(profile)
         .fetch_one(&mut *connection)
         .await?;
         if !interested {
-            super::policy::quota::consume(connection, &policy, existing.0).await?;
+            super::policy::quota::consume(connection, policy, existing.0).await?;
         }
         if approved && existing.1 == "awaiting_approval" {
             super::record_change(connection, existing.0, "monitoring", None).await?;
@@ -181,16 +236,16 @@ pub(crate) async fn create_in(
         existing
     } else {
         let id = Uuid::new_v4();
-        super::policy::quota::consume(connection, &policy, id).await?;
+        super::policy::quota::consume(connection, policy, id).await?;
         let status = if approved {
             "monitoring"
         } else {
             "awaiting_approval"
         }
         .to_owned();
-        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata,languages) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-            .bind(id).bind(identity.profile_id).bind(&input.kind).bind(title)
-            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source))).bind(&input.languages)
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,protected,status,scope,source_metadata,languages,resolution,upgrade_of) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
+            .bind(id).bind(profile).bind(&input.kind).bind(title)
+            .bind(&provider).bind(&external_id).bind(input.protected).bind(&status).bind(&scope).bind(input.source.as_ref().map(|source| json!(source))).bind(&input.languages).bind(input.resolution.map(|value| value as i16)).bind(input.upgrade_of)
             .execute(&mut *connection).await?;
         for episode in &input.episodes {
             sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title,air_date) VALUES($1,$2,$3,$4,$5,$6)")
@@ -207,13 +262,13 @@ pub(crate) async fn create_in(
         "INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
     )
     .bind(id)
-    .bind(identity.profile_id)
+    .bind(profile)
     .execute(&mut *connection)
     .await?
     .rows_affected();
     if interested != 0 {
         sqlx::query("INSERT INTO events(profile_id,protected,kind,payload) VALUES($1,$2,'request_created',$3)")
-            .bind(identity.profile_id).bind(input.protected)
+            .bind(profile).bind(input.protected)
             .bind(json!({"request_id":id,"status":status}))
             .execute(&mut *connection).await?;
     }

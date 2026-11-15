@@ -1,4 +1,5 @@
 mod anilist;
+mod mdblist;
 mod musicbrainz;
 mod omdb;
 mod openlibrary;
@@ -57,8 +58,9 @@ pub(crate) trait Provider: Sync {
     fn healthy_response(&self, value: &Value) -> bool;
 }
 
-static PROVIDERS: [(&str, &dyn Provider); 5] = [
+static PROVIDERS: [(&str, &dyn Provider); 6] = [
     ("omdb", &omdb::Omdb),
+    ("mdblist", &mdblist::MdbList),
     ("tmdb", &tmdb::Tmdb),
     ("musicbrainz", &musicbrainz::MusicBrainz),
     ("anilist", &anilist::AniList),

@@ -58,4 +58,6 @@ pub struct ProviderRequestInput {
     pub protected: bool,
     #[serde(default)]
     pub languages: Vec<String>,
+    #[serde(default)]
+    pub resolution: Option<u16>,
 }

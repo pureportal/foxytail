@@ -122,32 +122,64 @@ fn skips_available_episodes_and_previously_dispatched_guids() {
     );
 }
 
+fn at(resolution: u16, score: i32) -> ReleaseCandidate {
+    let mut item = candidate(score);
+    item.assessment.traits.resolution = Some(resolution);
+    item
+}
+
 #[test]
-fn profiles_can_hold_a_winner_for_confirmation_or_a_better_release() {
+fn wanted_quality_wins_over_a_higher_scoring_fallback() {
+    let fallback = at(720, 900);
+    let target = at(1080, 400);
+    let id = target.id;
+    let search = ReleaseSearchResult {
+        id: Uuid::new_v4(),
+        total: 2,
+        next_offset: None,
+        candidates: vec![fallback, target],
+    };
+    assert_eq!(
+        choose(
+            &search,
+            false,
+            &HashSet::new(),
+            &HashSet::new(),
+            Utc::now(),
+            true
+        ),
+        Decision::Select(id)
+    );
+}
+
+#[test]
+fn a_fallback_waits_for_the_wanted_quality_for_the_configured_time() {
     let now = Utc::now();
     let recent = Some(now - chrono::Duration::hours(2));
     let old = Some(now - chrono::Duration::hours(30));
-    assert_eq!(hold(&ReleasePolicy::default(), 500, recent, now), None);
-    let confirm = ReleasePolicy {
-        confirm_downloads: true,
+    let policy = ReleasePolicy {
+        resolution: Some(1080),
+        fallback_resolution: Some(720),
+        fallback_after_hours: 24,
         ..Default::default()
     };
+    let fallback = at(720, 500);
     assert_eq!(
-        hold(&confirm, 500, old, now),
-        Some("automatic_confirmation_required")
+        hold(&policy, &fallback, recent, now),
+        Some("automatic_waiting_for_wanted_quality")
     );
-    let patient = ReleasePolicy {
-        wait_hours: 24,
-        wait_bypass_score: Some(800),
-        ..Default::default()
+    assert_eq!(hold(&policy, &fallback, old, now), None);
+    assert_eq!(hold(&policy, &fallback, None, now), None);
+    assert_eq!(hold(&policy, &at(1080, 100), recent, now), None);
+    let impatient = ReleasePolicy {
+        fallback_after_hours: 0,
+        ..policy.clone()
     };
+    assert_eq!(hold(&impatient, &fallback, recent, now), None);
     assert_eq!(
-        hold(&patient, 500, recent, now),
-        Some("automatic_waiting_for_better")
+        hold(&ReleasePolicy::default(), &fallback, recent, now),
+        None
     );
-    assert_eq!(hold(&patient, 900, recent, now), None);
-    assert_eq!(hold(&patient, 500, old, now), None);
-    assert_eq!(hold(&patient, 500, None, now), None);
 }
 
 #[test]

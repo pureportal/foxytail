@@ -15,6 +15,7 @@ use uuid::Uuid;
 const POINTS_PER_COVERED_EPISODE: i32 = 40;
 const MOST_COUNTED_EPISODES: usize = 12;
 const PACK_FOR_ONE_EPISODE_PENALTY: i32 = 250;
+const CANDIDATES_KEPT: usize = 6;
 
 fn coverage_points(candidate: &ReleaseCandidate, missing: &HashSet<(u32, u32)>) -> i32 {
     if candidate.release.episode.is_some() && candidate.assessment.traits.episodes.len() <= 1 {
@@ -82,8 +83,8 @@ pub(super) async fn ranked(
             candidate.assessment.score += coverage_points(candidate, missing);
         }
     }
-    matching.sort_by_key(|(candidate, _)| std::cmp::Reverse(candidate.assessment.score));
-    let mut candidates = Vec::with_capacity(3);
+    matching.sort_by_key(|(candidate, _)| std::cmp::Reverse(decision::rank(candidate)));
+    let mut candidates = Vec::with_capacity(CANDIDATES_KEPT + 1);
     let mut attempted = HashSet::new();
     let mut available = 0;
     for (candidate, previous) in matching {
@@ -96,7 +97,7 @@ pub(super) async fn ranked(
             available += 1;
         }
         candidates.push(candidate);
-        if available == 2 {
+        if available == CANDIDATES_KEPT {
             break;
         }
     }

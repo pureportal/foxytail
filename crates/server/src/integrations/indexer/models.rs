@@ -1,7 +1,7 @@
-use super::{release_name::ReleaseTraits, rules::DecisionRule};
+use super::release_name::ReleaseTraits;
+use crate::wanted::models::ReleasePreferences;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
@@ -51,76 +51,24 @@ pub enum ReleaseFormat {
     Any,
     Flac,
     Mp3,
-    Video720p,
-    Video1080p,
-    Video2160p,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum QualityTier {
-    #[default]
-    Balanced,
-    Best,
-    Compact,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Preference {
-    Block,
-    Avoid,
-    #[default]
-    Neutral,
-    Prefer,
-    Require,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct TraitPreferences {
-    pub source: BTreeMap<String, Preference>,
-    pub codec: BTreeMap<String, Preference>,
-    pub hdr: BTreeMap<String, Preference>,
-    pub audio: BTreeMap<String, Preference>,
-    pub extras: BTreeMap<String, Preference>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum PackPreference {
-    #[default]
-    Automatic,
-    Prefer,
-    EpisodesOnly,
-    PacksOnly,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ReleasePolicy {
     pub format: ReleaseFormat,
-    pub tier: QualityTier,
-    pub target_resolution: Option<u16>,
-    pub match_library_resolution: bool,
-    pub accepted_resolutions: Vec<u16>,
-    pub min_size: Option<u64>,
-    pub max_size: Option<u64>,
-    pub min_gb_per_hour: Option<f64>,
-    pub max_gb_per_hour: Option<f64>,
+    pub resolution: Option<u16>,
+    pub fallback_resolution: Option<u16>,
+    pub fallback_after_hours: u32,
     pub language: Option<String>,
-    pub preferred_languages: Vec<String>,
-    pub required_words: Vec<String>,
-    pub excluded_words: Vec<String>,
-    pub preferred_groups: Vec<String>,
-    pub blocked_groups: Vec<String>,
-    pub preferences: TraitPreferences,
-    pub packs: PackPreference,
-    pub minimum_score: Option<i32>,
-    pub wait_hours: u32,
-    pub wait_bypass_score: Option<i32>,
-    pub confirm_downloads: bool,
-    pub rules: Vec<DecisionRule>,
+    pub preferences: ReleasePreferences,
+    pub upgrade: Option<UpgradeBaseline>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct UpgradeBaseline {
+    pub resolution: u16,
+    pub score: i32,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]

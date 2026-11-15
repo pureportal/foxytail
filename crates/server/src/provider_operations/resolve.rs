@@ -125,6 +125,7 @@ pub(super) async fn resolve(
                 ContentScope::General
             };
             let languages = crate::requests::creation::languages(&input.kind, &input.languages)?;
+            let resolution = crate::requests::creation::resolution(&input.kind, input.resolution)?;
             let mut source =
                 provider_transport::fetch(state, integration, &input.reference, scope).await?;
             if !languages.is_empty() && integration.kind == "openlibrary" {
@@ -159,6 +160,8 @@ pub(super) async fn resolve(
                 source: Some(source),
                 episodes,
                 languages,
+                resolution,
+                upgrade_of: None,
             })))
         }
         "fetch" | "refresh" => {

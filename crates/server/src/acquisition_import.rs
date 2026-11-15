@@ -668,6 +668,20 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         }),
     )
     .await?;
+    let upgrade: bool =
+        sqlx::query_scalar("SELECT upgrade_of IS NOT NULL FROM requests WHERE id=$1")
+            .bind(acquisition.request_id)
+            .fetch_one(&mut *tx)
+            .await?;
+    if upgrade && !missing {
+        jobs::enqueue_in(
+            &mut tx,
+            "quality_replace",
+            json!({"request_id":acquisition.request_id}),
+            format!("quality_replace:{}", acquisition.request_id),
+        )
+        .await?;
+    }
     if missing
         && crate::integrations::indexer::monitor::search_now(&mut tx, acquisition.request_id)
             .await?

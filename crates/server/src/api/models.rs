@@ -76,8 +76,6 @@ pub struct Library {
     pub count: i64,
     pub scanned_at: Option<DateTime<Utc>>,
     #[serde(default)]
-    pub decision_profile_id: Option<Uuid>,
-    #[serde(default)]
     pub parent_id: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
@@ -93,6 +91,8 @@ pub struct Item {
     pub parent_title: Option<String>,
     pub title: String,
     pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<crate::catalog::filters::category::TitleCategory>,
     pub library_id: Uuid,
     pub protected: bool,
     pub metadata: BTreeMap<String, Value>,
@@ -212,6 +212,10 @@ pub struct MediaRequest {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub scope: crate::requests::scope::RequestScope,
+    #[serde(default)]
+    pub resolution: Option<u16>,
+    #[serde(default)]
+    pub upgrade_of: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestAssistant {

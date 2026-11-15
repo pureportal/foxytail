@@ -39,6 +39,8 @@ pub(super) async fn verify(state: &AppState, identity: &auth::Identity, root: &s
         source: Some(patch),
         episodes: Vec::new(),
         languages: Vec::new(),
+        resolution: None,
+        upgrade_of: None,
     };
     let created = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(created.status, "monitoring");

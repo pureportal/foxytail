@@ -1,7 +1,6 @@
 use super::{
-    ReleaseSearchInput,
     automatic::Outcome,
-    models::ReleasePolicy,
+    models::{ReleaseFormat, ReleasePolicy},
     priority::{self, Ranked},
     search,
 };
@@ -26,14 +25,15 @@ use uuid::Uuid;
 #[serde(deny_unknown_fields)]
 pub struct SearchMonitorInput {
     pub generation: Option<Uuid>,
-    pub policy: ReleasePolicy,
     pub enabled: bool,
     pub interval_seconds: u32,
     pub next_search_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub automatic: bool,
     #[serde(default)]
-    pub decision_profile_id: Option<Uuid>,
+    pub language: Option<String>,
+    #[serde(default)]
+    pub format: ReleaseFormat,
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
@@ -49,11 +49,11 @@ pub struct SearchMonitor {
     #[serde(default)]
     pub automatic: bool,
     #[serde(default)]
-    pub decision_profile_id: Option<Uuid>,
+    pub language: Option<String>,
 }
 
 async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option<SearchMonitor>> {
-    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',automatic_library_id IS NOT NULL,'decision_profile_id',decision_profile_id) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
+    let value: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('generation',generation,'request_id',request_id,'policy',policy,'enabled',enabled,'interval_seconds',interval_seconds,'next_search_at',next_search_at,'last_search_at',last_search_at,'last_error',last_error,'automatic',automatic_library_id IS NOT NULL,'language',language_override) FROM request_search_monitors WHERE request_id=$1").bind(id).fetch_optional(connection).await?;
     crate::api::response::<Option<SearchMonitor>>(json!(value)).map(|Json(value)| value)
 }
 
@@ -83,17 +83,20 @@ pub async fn update(
 ) -> ApiResult<Json<SearchMonitor>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    if !(300..=86400).contains(&input.interval_seconds) || input.policy.validate().is_err() {
+    let language = input
+        .language
+        .as_deref()
+        .map(str::trim)
+        .filter(|language| !language.is_empty());
+    if !(300..=86400).contains(&input.interval_seconds) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_search_monitor"));
     }
-    let language_override = input.decision_profile_id.and(input.policy.language.clone());
     let mut tx = state.db.begin().await?;
-    let (status, protected, owner, kind): (String, bool, Uuid, String) = sqlx::query_as(
-        "SELECT status,protected,profile_id,kind FROM requests WHERE id=$1 FOR UPDATE",
-    )
-    .bind(id)
-    .fetch_one(&mut *tx)
-    .await?;
+    let (status, protected, owner): (String, bool, Uuid) =
+        sqlx::query_as("SELECT status,protected,profile_id FROM requests WHERE id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
     let identity =
         auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
     identity.require_admin()?;
@@ -129,38 +132,72 @@ pub async fn update(
     if existing != input.generation {
         return Err(ApiError(StatusCode::CONFLICT, "search_monitor_changed"));
     }
-    let automatic = if input.enabled && input.automatic {
-        let destination = crate::catalog::destinations::for_request(&mut tx, id).await?;
-        Some(super::SelectRelease {
+    store(
+        &mut tx,
+        id,
+        identity.profile_id,
+        Schedule {
+            enabled: input.enabled,
+            interval_seconds: input.interval_seconds as i32,
+            next_search_at: next,
+            automatic: input.automatic,
+            language,
+            format: input.format,
+        },
+    )
+    .await?;
+    let saved = read(&mut tx, id)
+        .await?
+        .ok_or(ApiError(StatusCode::CONFLICT, "search_monitor_changed"))?;
+    tx.commit().await?;
+    Ok(Json(saved))
+}
+
+pub(crate) struct Schedule<'a> {
+    pub enabled: bool,
+    pub interval_seconds: i32,
+    pub next_search_at: DateTime<Utc>,
+    pub automatic: bool,
+    pub language: Option<&'a str>,
+    pub format: ReleaseFormat,
+}
+
+pub(crate) async fn store(
+    connection: &mut sqlx::PgConnection,
+    id: Uuid,
+    profile: Uuid,
+    schedule: Schedule<'_>,
+) -> ApiResult<()> {
+    let (status, protected, kind): (String, bool, String) =
+        sqlx::query_as("SELECT status,protected,kind FROM requests WHERE id=$1")
+            .bind(id)
+            .fetch_one(&mut *connection)
+            .await?;
+    let automatic = if schedule.enabled && schedule.automatic {
+        let destination = crate::catalog::destinations::for_request(connection, id).await?;
+        let target = super::SelectRelease {
             library_id: destination.library,
             folder_id: None,
-        })
+        };
+        super::automatic::authority::configuration(connection, &target, &kind, protected).await?;
+        Some(target)
     } else {
         None
     };
-    if let Some(target) = automatic.as_ref().filter(|_| input.enabled) {
-        super::automatic::authority::configuration(&mut tx, target, &kind, protected).await?;
+    let mut policy = crate::wanted::policy_for_request(connection, id, schedule.language).await?;
+    policy.format = schedule.format;
+    if policy.validate().is_err() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_search_monitor"));
     }
-    let policy = match input.decision_profile_id {
-        Some(profile) => {
-            crate::decisions::effective_for_monitor(
-                &mut tx,
-                profile,
-                language_override.as_deref(),
-                automatic.as_ref().map(|target| target.library_id),
-            )
-            .await?
-        }
-        None => input.policy,
-    };
-    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_library_id,decision_profile_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,decision_profile_id=excluded.decision_profile_id,language_override=excluded.language_override,season_cursor=NULL,miss_streak=0,last_error=NULL,active_search_id=NULL,updated_at=now()")
-        .bind(id).bind(Uuid::new_v4()).bind(identity.profile_id).bind(json!(policy)).bind(input.enabled).bind(input.interval_seconds as i32).bind(next)
-        .bind(automatic.as_ref().map(|target|target.library_id)).bind(input.decision_profile_id).bind(&language_override).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_library_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,language_override=excluded.language_override,season_cursor=NULL,miss_streak=0,last_error=NULL,active_search_id=NULL,updated_at=now()")
+        .bind(id).bind(Uuid::new_v4()).bind(profile).bind(json!(policy)).bind(schedule.enabled).bind(schedule.interval_seconds).bind(schedule.next_search_at)
+        .bind(automatic.as_ref().map(|target|target.library_id)).bind(schedule.language).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *connection).await?;
     let cancelled =
-        super::automatic::cancel_pending(&mut tx, id, "automatic_acquisition_reconfigured").await?;
+        super::automatic::cancel_pending(connection, id, "automatic_acquisition_reconfigured")
+            .await?;
     if status == "selected" && cancelled {
         crate::requests::record_change(
-            &mut tx,
+            connection,
             id,
             "monitoring",
             Some("automatic_acquisition_reconfigured"),
@@ -168,7 +205,7 @@ pub async fn update(
         .await?;
     }
     let job = jobs::enqueue_in(
-        &mut tx,
+        connection,
         "release_search",
         json!({"request_id":id}),
         format!("release_search:{id}"),
@@ -176,14 +213,10 @@ pub async fn update(
     .await?;
     sqlx::query("UPDATE jobs SET available_at=$2 WHERE id=$1 AND state='queued'")
         .bind(job)
-        .bind(next)
-        .execute(&mut *tx)
+        .bind(schedule.next_search_at)
+        .execute(&mut *connection)
         .await?;
-    let saved = read(&mut tx, id)
-        .await?
-        .ok_or(ApiError(StatusCode::CONFLICT, "search_monitor_changed"))?;
-    tx.commit().await?;
-    Ok(Json(saved))
+    Ok(())
 }
 
 #[derive(sqlx::FromRow)]
@@ -340,10 +373,8 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
             state,
             monitor.generation,
             request_id,
-            ReleaseSearchInput {
-                indexer_id: step.indexer,
-                policy: serde_json::from_value(monitor.policy.clone())?,
-            },
+            step.indexer,
+            serde_json::from_value(monitor.policy.clone())?,
             step.season.map(|season| season as u32),
         )
         .await
@@ -416,6 +447,9 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
         .bind(request_id).bind(monitor.generation).bind(cursor).bind(season).bind(reason).bind(delay.as_secs_f64()).bind(streak).execute(&state.db).await?.rows_affected();
     if updated == 1
         && exhausted
+        && !super::upgrade::close_unmatched(state, request_id)
+            .await
+            .map_err(|error| anyhow::anyhow!(error.1))?
         && let Err(error) =
             super::names::schedule(&mut *state.db.acquire().await?, request_id).await
     {

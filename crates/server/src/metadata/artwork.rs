@@ -73,7 +73,7 @@ fn tmdb_url(configuration: &Value, poster: &str, backdrop: bool) -> ApiResult<Ur
         return Err(unavailable());
     }
     let (sizes, size) = if backdrop {
-        ("backdrop_sizes", "w780")
+        ("backdrop_sizes", "original")
     } else {
         ("poster_sizes", "w500")
     };
@@ -329,13 +329,13 @@ pub(crate) async fn fetch(
 mod tests {
     use super::*;
     #[test]
-    fn backdrop_urls_use_the_configured_landscape_size() {
-        let configuration = json!({"images":{"secure_base_url":"https://image.tmdb.org/t/p/","poster_sizes":["w500"],"backdrop_sizes":["w780"]}});
+    fn backdrop_urls_use_the_full_resolution_original() {
+        let configuration = json!({"images":{"secure_base_url":"https://image.tmdb.org/t/p/","poster_sizes":["w500"],"backdrop_sizes":["w780","original"]}});
         assert_eq!(
             tmdb_url(&configuration, "/backdrop.jpg", true)
                 .unwrap()
                 .as_str(),
-            "https://image.tmdb.org/t/p/w780/backdrop.jpg"
+            "https://image.tmdb.org/t/p/original/backdrop.jpg"
         );
         assert!(tmdb_url(&json!({"images":{"secure_base_url":"https://image.tmdb.org/t/p/","backdrop_sizes":["w300"]}}), "/backdrop.jpg", true).is_err());
         assert!(tmdb_url(&configuration, "/../backdrop.jpg", true).is_err());

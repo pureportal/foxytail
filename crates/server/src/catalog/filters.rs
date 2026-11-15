@@ -59,6 +59,7 @@ pub struct Refinement {
     #[serde(default)]
     pub exclude_genres: Vec<String>,
     pub rating_min: Option<f64>,
+    pub rating_source: Option<crate::metadata::ratings::RatingScore>,
     pub runtime_min: Option<u32>,
     pub runtime_max: Option<u32>,
     #[serde(default)]

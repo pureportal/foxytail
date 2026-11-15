@@ -144,7 +144,7 @@ async fn requests(
     keys: &[String],
 ) -> ApiResult<HashMap<String, DiscoverRequest>> {
     let rows: Vec<(String, Uuid, String)> = sqlx::query_as(
-        "SELECT DISTINCT ON (key) key,id,status FROM (SELECT CASE provider WHEN 'tmdb:movie' THEN 'movie:' ELSE 'tv:' END||external_id AS key,id,status,created_at FROM requests WHERE provider IN ('tmdb:movie','tmdb:tv') AND NOT protected AND status NOT IN ('cancelled','rejected')) r WHERE key=ANY($1) ORDER BY key,created_at DESC",
+        "SELECT DISTINCT ON (key) key,id,status FROM (SELECT CASE provider WHEN 'tmdb:movie' THEN 'movie:' ELSE 'tv:' END||external_id AS key,id,status,created_at FROM requests WHERE provider IN ('tmdb:movie','tmdb:tv') AND NOT protected AND resolution IS NULL AND upgrade_of IS NULL AND status NOT IN ('cancelled','rejected')) r WHERE key=ANY($1) ORDER BY key,created_at DESC",
     )
     .bind(keys)
     .fetch_all(&state.db)

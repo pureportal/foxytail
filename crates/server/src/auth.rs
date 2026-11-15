@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 pub mod access;
 pub mod accounts;
+pub mod appearance;
 mod browser;
 pub mod recovery;
 mod session_scope;

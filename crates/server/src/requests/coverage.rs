@@ -18,6 +18,8 @@ struct EpisodeLink {
     item_id: Uuid,
 }
 
+type RequestCoverageRow = (String, Value, Option<Value>, bool, Option<i16>, bool);
+
 struct Coverage {
     items: Vec<Uuid>,
     episodes: Vec<EpisodeLink>,
@@ -28,14 +30,18 @@ async fn discover(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<Option<Coverage>> {
-    let row: Option<(String, Value, Option<Value>, bool)> =
-        sqlx::query_as("SELECT kind,scope,source_metadata,protected FROM requests WHERE id=$1")
-            .bind(request)
-            .fetch_optional(&mut *connection)
-            .await?;
-    let Some((kind, scope, source, protected)) = row else {
+    let row: Option<RequestCoverageRow> = sqlx::query_as(
+        "SELECT kind,scope,source_metadata,protected,resolution,upgrade_of IS NOT NULL FROM requests WHERE id=$1",
+    )
+    .bind(request)
+    .fetch_optional(&mut *connection)
+    .await?;
+    let Some((kind, scope, source, protected, resolution, upgrade)) = row else {
         return Ok(None);
     };
+    if upgrade {
+        return upgraded(connection, request).await;
+    }
     let scope = serde_json::from_value(scope).map_err(|_| {
         crate::error::ApiError(
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -52,9 +58,20 @@ async fn discover(
         )
     })?;
     match kind.as_str() {
-        "movie" => movies::discover(connection, &source, protected).await,
+        "movie" => movies::discover(connection, &source, protected, resolution).await,
         "series" | "anime" => {
-            television::discover(connection, request, &kind, &scope, &source, protected).await
+            television::discover(
+                connection,
+                request,
+                &television::Wanted {
+                    kind: &kind,
+                    scope: &scope,
+                    source: &source,
+                    protected,
+                    resolution,
+                },
+            )
+            .await
         }
         "music" => music::discover(connection, request, &source, protected).await,
         kind if crate::books::is_book_kind(kind) => {
@@ -62,6 +79,21 @@ async fn discover(
         }
         _ => Ok(None),
     }
+}
+
+async fn upgraded(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+) -> ApiResult<Option<Coverage>> {
+    let items: Vec<Uuid> = sqlx::query_scalar("SELECT DISTINCT f.item_id FROM import_journal j JOIN acquisitions a ON a.id=j.acquisition_id JOIN media_files f ON f.path=j.destination AND f.fingerprint=j.fingerprint AND f.available WHERE a.request_id=$1 AND j.state='published'")
+        .bind(request)
+        .fetch_all(connection)
+        .await?;
+    Ok(Some(Coverage {
+        complete: !items.is_empty(),
+        items,
+        episodes: Vec::new(),
+    }))
 }
 
 pub(crate) async fn link_in(
@@ -131,7 +163,7 @@ pub(crate) async fn episode_states(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<Vec<EpisodeState>> {
-    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND l.protected=r.protected AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e JOIN requests r ON r.id=e.request_id WHERE e.request_id=$1 ORDER BY e.season,e.episode")
+    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND l.protected=r.protected AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available AND (r.resolution IS NULL OR video_resolution_class(f.video_resolution)=r.resolution))),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e JOIN requests r ON r.id=e.request_id WHERE e.request_id=$1 ORDER BY e.season,e.episode")
         .bind(request)
         .fetch_all(connection)
         .await?;

@@ -4,7 +4,22 @@ use anyhow::{Context, Result, ensure};
 use std::{path::Path, process::Stdio, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 
-pub(super) const OUTPUT_LIMIT: u64 = 512 * 1024;
+pub(super) const OUTPUT_LIMIT: u64 = 2 * 1024 * 1024;
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    width: u32,
+    height: u32,
+}
+
+const POSTER: Bounds = Bounds {
+    width: 512,
+    height: 768,
+};
+const BACKDROP: Bounds = Bounds {
+    width: 1920,
+    height: 1080,
+};
 
 pub(super) struct Rendered {
     pub bytes: Vec<u8>,
@@ -29,7 +44,7 @@ pub(super) async fn render(state: &AppState, source: &Source) -> Result<Rendered
         );
         image(state, bytes).await?
     } else if let Input::Embedded { path, stream } = &source.input {
-        execute(state, DecodeInput::Embedded(path, *stream), 512).await?
+        execute(state, DecodeInput::Embedded(path, *stream), POSTER).await?
     } else if let Input::Book { format } = &source.input {
         let bytes = crate::books::inspect::cover(state, &source.path, format)
             .await?
@@ -46,24 +61,24 @@ pub(super) async fn render(state: &AppState, source: &Source) -> Result<Rendered
 }
 
 pub(super) async fn image(state: &AppState, bytes: Vec<u8>) -> Result<Rendered> {
-    decode_image(state, bytes, 512).await
+    decode_image(state, bytes, POSTER).await
 }
 
 pub(super) async fn backdrop(state: &AppState, bytes: Vec<u8>) -> Result<Rendered> {
-    decode_image(state, bytes, 780).await
+    decode_image(state, bytes, BACKDROP).await
 }
 
-async fn decode_image(state: &AppState, bytes: Vec<u8>, max_width: u32) -> Result<Rendered> {
+async fn decode_image(state: &AppState, bytes: Vec<u8>, bounds: Bounds) -> Result<Rendered> {
     ensure!(
         bytes.len() as u64 <= INPUT_LIMIT,
         "Artwork source too large"
     );
     let (codec, width, height) = image_header(&bytes)?;
     dimensions(width, height)?;
-    execute(state, DecodeInput::Image(bytes, codec), max_width).await
+    execute(state, DecodeInput::Image(bytes, codec), bounds).await
 }
 
-async fn execute(state: &AppState, input: DecodeInput<'_>, max_width: u32) -> Result<Rendered> {
+async fn execute(state: &AppState, input: DecodeInput<'_>, bounds: Bounds) -> Result<Rendered> {
     let mut command = tokio::process::Command::new(&state.config.ffmpeg);
     command.args([
         "-hide_banner",
@@ -103,7 +118,10 @@ async fn execute(state: &AppState, input: DecodeInput<'_>, max_width: u32) -> Re
         "-frames:v",
         "1",
         "-vf",
-        &format!("scale=w='min({max_width},iw)':h='min(768,ih)':force_original_aspect_ratio=decrease,setsar=1"),
+        &format!(
+            "scale=w='min({},iw)':h='min({},ih)':force_original_aspect_ratio=decrease,setsar=1",
+            bounds.width, bounds.height
+        ),
         "-threads",
         "2",
         "-c:v",
@@ -140,8 +158,8 @@ async fn execute(state: &AppState, input: DecodeInput<'_>, max_width: u32) -> Re
     let (codec, width, height) = image_header(&bytes)?;
     ensure!(
         codec == "mjpeg"
-            && (1..=u64::from(max_width)).contains(&width)
-            && (1..=768).contains(&height),
+            && (1..=u64::from(bounds.width)).contains(&width)
+            && (1..=u64::from(bounds.height)).contains(&height),
         "Artwork output invalid"
     );
     Ok(Rendered {

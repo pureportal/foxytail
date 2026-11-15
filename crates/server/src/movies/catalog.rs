@@ -32,6 +32,9 @@ pub enum MovieSort {
     RatingImdb,
     RatingRottenTomatoes,
     RatingMetacritic,
+    RatingMedian,
+    RatingCritics,
+    RatingAudience,
 }
 const ADDED: &str = "(SELECT max(i.created_at) FROM movie_items m JOIN items i ON i.id=m.item_id WHERE m.movie_id=w.id)";
 const LAST_WATCHED: &str = "(SELECT max(p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND (p.watched OR p.position>0))";
@@ -61,12 +64,18 @@ impl MovieSort {
             Self::RatingTmdb
             | Self::RatingImdb
             | Self::RatingRottenTomatoes
-            | Self::RatingMetacritic => {
+            | Self::RatingMetacritic
+            | Self::RatingMedian
+            | Self::RatingCritics
+            | Self::RatingAudience => {
                 let source = match self {
                     Self::RatingTmdb => "tmdb",
                     Self::RatingImdb => "imdb",
                     Self::RatingRottenTomatoes => "rotten_tomatoes",
                     Self::RatingMetacritic => "metacritic",
+                    Self::RatingMedian => "median",
+                    Self::RatingCritics => "critics",
+                    Self::RatingAudience => "audience",
                     _ => unreachable!(),
                 };
                 let score =
@@ -152,9 +161,10 @@ pub(crate) fn anime() -> String {
 const RESOLUTION: &str = "($11::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND f.video_resolution=$11)))";
 pub(crate) fn movie_value() -> String {
     format!(
-        "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched),'favorite',{FAVORITE}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)))",
+        "jsonb_build_object('id',w.id,'library_id',w.library_id,'title',w.title,'year',w.year,'external_ids',w.external_ids,'protected',l.protected,'edition_count',(SELECT count(*) FROM movie_editions e WHERE e.movie_id=w.id AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id)),'version_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL),'available_count',(SELECT count(*) FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available AND l.available),'watched',EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched),'favorite',{FAVORITE}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)),'ratings',{ratings})",
         artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Movie),
-        genres = catalog::filters::genre_values(&metadata())
+        genres = catalog::filters::genre_values(&metadata()),
+        ratings = crate::metadata::ratings::ratings_sql("movie", "w.external_ids", "w.id")
     )
 }
 pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
@@ -210,11 +220,11 @@ pub async fn list(
             "$14::jsonb",
             catalog::filters::RefinementColumns {
                 metadata: &metadata(),
-                rating: &crate::metadata::ratings::score_sql(
+                rating: &crate::metadata::ratings::filter_sql(
                     "movie",
                     "w.external_ids",
                     "w.id",
-                    "tmdb"
+                    "$14::jsonb"
                 ),
                 runtime: RUNTIME,
                 added: ADDED,

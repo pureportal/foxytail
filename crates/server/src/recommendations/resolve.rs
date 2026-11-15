@@ -147,7 +147,7 @@ async fn owned(
 }
 
 async fn request(state: &AppState, item: &DiscoverItem) -> Result<Option<DiscoverRequest>> {
-    let row: Option<(Uuid, String)> = sqlx::query_as("SELECT id,status FROM requests WHERE provider=$1 AND external_id=$2 AND NOT protected AND status NOT IN ('cancelled','rejected') ORDER BY created_at DESC LIMIT 1")
+    let row: Option<(Uuid, String)> = sqlx::query_as("SELECT id,status FROM requests WHERE provider=$1 AND external_id=$2 AND NOT protected AND resolution IS NULL AND upgrade_of IS NULL AND status NOT IN ('cancelled','rejected') ORDER BY created_at DESC LIMIT 1")
         .bind(format!("tmdb:{}", item.entity))
         .bind(&item.id)
         .fetch_optional(&state.db)

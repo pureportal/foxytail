@@ -9,6 +9,7 @@ use crate::{
     metadata::providers::Patch,
     requests::scope::RequestScope,
     security,
+    wanted::models::ReleasePreferences,
 };
 use anyhow::Result;
 use serde::Deserialize;
@@ -16,7 +17,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should be one of the accepted resolutions, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language; preferred languages are welcome but not required. Answer quality \"wrong\" only when the streams clearly miss this, otherwise \"fine\". Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should lie between the lowest accepted and the wanted resolution, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language. The owner's preferences (features most important first, preferred audio languages and release groups) describe their taste and are welcome but never required. Answer quality \"wrong\" only when the streams clearly miss the resolution or a required language, otherwise \"fine\". Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
 pub(crate) const CHECKING: &str = "import_quality_check";
 
 #[derive(Debug, Deserialize)]
@@ -265,11 +266,13 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
     {
         required_languages.push(language.to_owned());
     }
+    let preferences: Option<ReleasePreferences> =
+        serde_json::from_value(policy["preferences"].clone()).ok();
     let wanted = json!({
-        "target_resolution": policy["target_resolution"],
-        "accepted_resolutions": policy["accepted_resolutions"],
+        "wanted_resolution": policy["resolution"],
+        "lowest_accepted_resolution": policy["fallback_resolution"],
         "required_languages": required_languages,
-        "preferred_languages": policy["preferred_languages"],
+        "preferences": preferences.map(|preferences| preferences.summary()),
     });
     let section = sections::of_request(&mut *state.db.acquire().await?, request).await?;
     if serde_json::from_value::<RequestScope>(scope)? != RequestScope::Title {

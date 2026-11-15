@@ -43,6 +43,7 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
     'id',i.id,
     'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),
     'title',i.title,'kind',i.kind,'library_id',l.id,'protected',l.protected,
+    'category',item_category(i.id,i.kind,l.protected),
     'metadata',i.metadata-'episode_details'-'episode_members','external_ids',i.external_ids,
     'available',l.available AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available),
     'position',coalesce(p.position,0),'duration',coalesce(p.duration,0),

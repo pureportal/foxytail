@@ -55,7 +55,7 @@ impl Modify for Security {
 #[openapi(
     info(title = "Foxytail API", version = "1.0.0", license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")),
     modifiers(&Security),
-    components(schemas(crate::artwork::models::ArtworkVariant, crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::youtube::models::YoutubeUploadKind)),
+    components(schemas(crate::artwork::models::ArtworkVariant, crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::youtube::models::YoutubeUploadKind, crate::auto_requests::AutoRequestKind, crate::auto_requests::AutoRequestList)),
     paths(
         crate::app_updates::latest, crate::app_updates::download,
         crate::youtube::setup::inspect, crate::youtube::setup::update, crate::youtube::setup::remove,
@@ -79,7 +79,7 @@ impl Modify for Security {
         crate::auth::accounts, crate::auth::create_account, crate::auth::accounts::reset_account_password,
         crate::auth::accounts::update_account, crate::auth::accounts::delete_account, crate::auth::accounts::clear_pin,
         crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,
-        crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::viewers::list, crate::auth::viewers::choose, crate::auth::access::update,
+        crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::viewers::list, crate::auth::viewers::choose, crate::auth::appearance::inspect, crate::auth::appearance::update, crate::auto_requests::inspect, crate::auto_requests::update, crate::auth::access::update,
         crate::pairing::start, crate::pairing::poll, crate::pairing::challenge, crate::pairing::cancel,
         crate::pairing::approve, crate::pairing::devices, crate::pairing::revoke, crate::pairing::credentials::refresh,
         crate::pairing::invitations::create, crate::pairing::invitations::inspect,
@@ -119,8 +119,7 @@ impl Modify for Security {
         crate::integrations::indexer::browse::list, crate::integrations::indexer::submit,
         crate::integrations::indexer::monitor::inspect, crate::integrations::indexer::monitor::update,
         crate::integrations::indexer::automatic::disable,
-        crate::decisions::list, crate::decisions::create, crate::decisions::update, crate::decisions::delete,
-        crate::decisions::test, crate::decisions::assign_library,
+        crate::wanted::inspect, crate::wanted::update,
         crate::naming::inspect, crate::naming::update, crate::naming::preview,
         crate::acquisition_import::review::inspect,
         crate::integrations::downloads::queue, crate::integrations::downloads::action,

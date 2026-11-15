@@ -25,7 +25,6 @@ struct Row {
     available: bool,
     scanned_at: Option<chrono::DateTime<chrono::Utc>>,
     count: i64,
-    decision_profile_id: Option<Uuid>,
     parent_id: Option<Uuid>,
 }
 
@@ -36,7 +35,7 @@ pub async fn list(
 ) -> ApiResult<Json<Vec<crate::api::models::Library>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let sql = format!(
-        "SELECT l.id,l.name,l.managed,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.decision_profile_id,l.parent_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
+        "SELECT l.id,l.name,l.managed,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.parent_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
     );
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(identity.age_limit)
@@ -92,7 +91,6 @@ pub async fn list(
             "available": row.available,
             "scanned_at": row.scanned_at,
             "count": row.count,
-            "decision_profile_id": row.decision_profile_id,
             "parent_id": row.parent_id,
         }));
     }

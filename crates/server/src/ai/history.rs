@@ -12,6 +12,7 @@ use uuid::Uuid;
 pub enum Task {
     ImportIdentity,
     ReleaseNames,
+    ReleasePick,
     BookExplain,
     BookTranslate,
     BookRecap,
@@ -23,9 +24,10 @@ pub enum Task {
 }
 
 impl Task {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::ImportIdentity,
         Self::ReleaseNames,
+        Self::ReleasePick,
         Self::BookExplain,
         Self::BookTranslate,
         Self::BookRecap,
@@ -40,6 +42,7 @@ impl Task {
         match self {
             Self::ImportIdentity => "import_identity",
             Self::ReleaseNames => "release_names",
+            Self::ReleasePick => "release_pick",
             Self::BookExplain => "book_explain",
             Self::BookTranslate => "book_translate",
             Self::BookRecap => "book_recap",
@@ -66,12 +69,13 @@ pub enum RunResult {
     NothingFound,
     Answered,
     Passed,
+    Switched,
     Retried,
     Waiting,
 }
 
 impl RunResult {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Imported,
         Self::Rejected,
         Self::Review,
@@ -79,6 +83,7 @@ impl RunResult {
         Self::NothingFound,
         Self::Answered,
         Self::Passed,
+        Self::Switched,
         Self::Retried,
         Self::Waiting,
     ];
@@ -92,6 +97,7 @@ impl RunResult {
             Self::NothingFound => "nothing_found",
             Self::Answered => "answered",
             Self::Passed => "passed",
+            Self::Switched => "switched",
             Self::Retried => "retried",
             Self::Waiting => "waiting",
         }

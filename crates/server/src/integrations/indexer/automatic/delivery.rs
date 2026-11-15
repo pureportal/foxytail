@@ -134,6 +134,9 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
 }
 
 pub(crate) async fn run(state: &AppState, id: Uuid, owner: Uuid) -> anyhow::Result<()> {
+    if let Err(error) = super::review::pick(state, id).await {
+        tracing::warn!(error_code = "ai_release_pick_unavailable", cause = %error, "Release pick review skipped");
+    }
     let pending:Option<Pending>=sqlx::query_as("SELECT id,request_id,generation,profile_id,indexer_id,release_id,library_id FROM automatic_acquisitions WHERE id=$1 AND state='queued'").bind(id).fetch_optional(&state.db).await?;
     let Some(pending) = pending else {
         return Ok(());

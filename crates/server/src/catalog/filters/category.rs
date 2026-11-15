@@ -17,9 +17,7 @@ impl TitleCategory {
 }
 
 pub fn anime(entity: &str, external_ids: &str) -> String {
-    format!(
-        "EXISTS(SELECT 1 FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND NOT l.protected AND d.details->'genres' ? 'Animation' AND d.details->>'original_language'='ja')"
-    )
+    format!("(NOT l.protected AND title_is_anime('{entity}',{external_ids}))")
 }
 
 pub fn condition(anime: &str, parameter: &str) -> String {

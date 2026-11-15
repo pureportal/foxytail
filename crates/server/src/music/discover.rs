@@ -164,7 +164,7 @@ fn lookup(input: &DiscoverQuery) -> Result<transport::Feed<'static>, &'static st
         List::New | List::Upcoming => (
             "/1/explore/fresh-releases/",
             vec![
-                ("days", if list == List::New { "30" } else { "60" }.into()),
+                ("days", if list == List::New { "14" } else { "60" }.into()),
                 ("sort", "release_date".into()),
                 ("past", (list == List::New).to_string()),
                 ("future", (list == List::Upcoming).to_string()),
@@ -325,6 +325,9 @@ mod tests {
         assert_eq!(upcoming.path, "/1/explore/fresh-releases/");
         assert_eq!(parameter(&upcoming, "future").as_deref(), Some("true"));
         assert_eq!(parameter(&upcoming, "past").as_deref(), Some("false"));
+        let released = lookup(&input("new")).unwrap();
+        assert_eq!(parameter(&released, "days").as_deref(), Some("14"));
+        assert_eq!(parameter(&released, "past").as_deref(), Some("true"));
         let mut search = input("trending");
         search.query = Some("radiohead".into());
         search.page = Some(2);

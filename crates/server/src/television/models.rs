@@ -19,6 +19,8 @@ pub struct TelevisionSeries {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<crate::artwork::models::ArtworkRef>,
     pub genres: Vec<String>,
+    #[serde(default)]
+    pub ratings: Vec<crate::metadata::ratings::TitleRating>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct TelevisionSeriesPage {

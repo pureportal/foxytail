@@ -6,10 +6,7 @@ pub(crate) mod snapshot;
 pub(crate) use prepare::prepare;
 pub(crate) use publish::publish;
 
-use super::{
-    ReleaseSearchInput,
-    models::{IndexedRelease, ReleasePolicy, ReleaseSearchResult},
-};
+use super::models::{IndexedRelease, ReleasePolicy, ReleaseSearchResult};
 use crate::{AppState, error::ApiResult, integrations::get};
 use uuid::Uuid;
 
@@ -43,14 +40,15 @@ pub(super) async fn perform(
     state: &AppState,
     generation: Uuid,
     id: Uuid,
-    input: ReleaseSearchInput,
+    indexer: Uuid,
+    policy: ReleasePolicy,
     season_focus: Option<u32>,
 ) -> ApiResult<ReleaseSearchResult> {
     let mut connection = state.db.acquire().await?;
     monitor_profile(&mut connection, id, generation).await?;
     drop(connection);
-    let integration = get(state, input.indexer_id).await?;
-    let prepared = prepare(state, &integration, id, input.policy, season_focus).await?;
+    let integration = get(state, indexer).await?;
+    let prepared = prepare(state, &integration, id, policy, season_focus).await?;
     let mut tx = state.db.begin().await?;
     snapshot::read(&mut tx, id).await?;
     let profile = monitor_profile(&mut tx, id, generation).await?;

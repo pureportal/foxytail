@@ -1,4 +1,4 @@
-use super::{TitleRating, decode, imdb_sql, valid_imdb};
+use super::{TitleRating, decode, decode_mdblist, imdb_sql, merge, valid_imdb};
 use crate::{
     AppState,
     error::{ApiError, ApiResult},
@@ -18,17 +18,18 @@ pub(super) async fn integration(
         .bind(kind).fetch_optional(&state.db).await
 }
 
-pub(super) async fn fetch(
+async fn request(
     state: &AppState,
     integration: &Integration,
     entity: &str,
     id: &str,
-) -> ApiResult<Option<Vec<TitleRating>>> {
+) -> ApiResult<reqwest::Response> {
     transport::wait_for_slot(state, integration).await?;
     let (client, url) = integrations::client(&integration.base_url, false)
         .await
         .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
-    let provider = adapters::resolve("omdb").unwrap();
+    let provider = adapters::resolve(&integration.kind)
+        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"))?;
     let credential = adapters::credential(state, integration, provider)?;
     let request = provider.fetch(
         adapters::RequestContext {
@@ -43,10 +44,50 @@ pub(super) async fn fetch(
             locale: "en".into(),
         },
     )?;
-    let response = request
+    request
         .send()
         .await
-        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))?;
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "provider_unavailable"))
+}
+
+async fn fetch_mdblist(
+    state: &AppState,
+    integration: &Integration,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Option<Vec<TitleRating>>> {
+    let response = request(state, integration, entity, id).await?;
+    match response.status() {
+        reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN => {
+            return Err(ApiError(
+                StatusCode::BAD_GATEWAY,
+                "provider_credentials_rejected",
+            ));
+        }
+        reqwest::StatusCode::NOT_FOUND => return Ok(None),
+        _ => {}
+    }
+    transport::check_response(state, integration, &response).await?;
+    let value = integrations::response_json(response)
+        .await
+        .map_err(|_| ApiError(StatusCode::BAD_GATEWAY, "invalid_provider_response"))?;
+    if !value["ratings"].is_array() {
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "invalid_provider_response",
+        ));
+    }
+    transport::success(state, integration).await?;
+    Ok(Some(decode_mdblist(&value)))
+}
+
+async fn fetch_omdb(
+    state: &AppState,
+    integration: &Integration,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Option<Vec<TitleRating>>> {
+    let response = request(state, integration, entity, id).await?;
     transport::check_response(state, integration, &response).await?;
     let value = integrations::response_json(response)
         .await
@@ -93,9 +134,11 @@ pub(crate) async fn refresh_library(
     state: &AppState,
     library: Uuid,
 ) -> anyhow::Result<Option<Duration>> {
-    let Some(omdb) = integration(state, "omdb").await? else {
+    let omdb = integration(state, "omdb").await?;
+    let mdblist = integration(state, "mdblist").await?;
+    if omdb.is_none() && mdblist.is_none() {
         return Ok(None);
-    };
+    }
     let tmdb = integration(state, "tmdb").await?;
     let movie_imdb = imdb_sql("movie", "t.external_ids", "t.id");
     let series_imdb = imdb_sql("tv", "t.external_ids", "t.id");
@@ -126,8 +169,15 @@ pub(crate) async fn refresh_library(
                         .bind(entity).bind(id).bind(&imdb).execute(&state.db).await?;
             }
             if let Some(id) = imdb.filter(|id|valid_imdb(id)) {
-                let ratings = fetch(state,&omdb,entity,&id).await?.unwrap_or_default();
-                store(state,entity,&id,&ratings).await?;
+                let primary = match &omdb {
+                    Some(omdb) => fetch_omdb(state, omdb, entity, &id).await?.unwrap_or_default(),
+                    None => Vec::new(),
+                };
+                let extra = match &mdblist {
+                    Some(mdblist) => fetch_mdblist(state, mdblist, entity, &id).await?.unwrap_or_default(),
+                    None => Vec::new(),
+                };
+                store(state,entity,&id,&merge(primary, extra)).await?;
             }
             Ok(())
         }.await;
@@ -145,6 +195,9 @@ pub(crate) async fn refresh_library(
 pub(crate) async fn enqueue_libraries(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
 ) -> ApiResult<()> {
+    sqlx::query("UPDATE title_ratings SET fetched_at='-infinity'")
+        .execute(&mut **tx)
+        .await?;
     let libraries: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM libraries WHERE NOT protected")
         .fetch_all(&mut **tx)
         .await?;

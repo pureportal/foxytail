@@ -1,6 +1,9 @@
-use crate::integrations::indexer::{
-    judge,
-    models::{ReleaseCandidate, ReleasePolicy, ReleaseSearchResult},
+use crate::{
+    integrations::indexer::{
+        judge,
+        models::{ReleaseCandidate, ReleasePolicy, ReleaseSearchResult},
+    },
+    wanted::models::resolution_class,
 };
 use chrono::{DateTime, Utc};
 use std::collections::HashSet;
@@ -39,7 +42,7 @@ pub(super) fn choose(
         .copied()
         .filter(|candidate| !attempted.contains(&candidate.id))
         .collect();
-    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.assessment.score));
+    candidates.sort_by_key(|candidate| std::cmp::Reverse(rank(candidate)));
     let Some(best) = candidates.first() else {
         return if eligible
             .iter()
@@ -78,21 +81,29 @@ pub(super) fn matches(
             }))
 }
 
+pub(super) fn rank(candidate: &ReleaseCandidate) -> (u16, i32) {
+    (
+        candidate
+            .assessment
+            .traits
+            .resolution
+            .map_or(0, resolution_class),
+        candidate.assessment.score,
+    )
+}
+
 pub(super) fn hold(
     policy: &ReleasePolicy,
-    best_score: i32,
+    best: &ReleaseCandidate,
     oldest_publication: Option<DateTime<Utc>>,
     now: DateTime<Utc>,
 ) -> Option<&'static str> {
-    if policy.confirm_downloads {
-        return Some("automatic_confirmation_required");
-    }
-    let waiting = policy.wait_hours > 0
+    let wanted = policy.resolution?;
+    let fallback = rank(best).0 < wanted;
+    let waiting = fallback
+        && policy.fallback_after_hours > 0
         && oldest_publication.is_some_and(|published| {
-            now - published < chrono::Duration::hours(i64::from(policy.wait_hours))
-        })
-        && policy
-            .wait_bypass_score
-            .is_none_or(|bypass| best_score < bypass);
-    waiting.then_some("automatic_waiting_for_better")
+            now - published < chrono::Duration::hours(i64::from(policy.fallback_after_hours))
+        });
+    waiting.then_some("automatic_waiting_for_wanted_quality")
 }

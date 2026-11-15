@@ -1,148 +1,38 @@
 use super::{
-    models::{IndexedRelease, ReleaseAssessment, ReleaseFormat, ReleasePolicy, TraitPreferences},
+    models::{IndexedRelease, ReleaseAssessment, ReleaseFormat, ReleasePolicy},
     release_name::{self, ReleaseTraits},
 };
+use crate::wanted::models::RESOLUTIONS;
 use anyhow::{Result, ensure};
 
 impl ReleasePolicy {
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            self.min_size.is_none_or(|n| n > 0 && n <= i64::MAX as u64)
-                && self.max_size.is_none_or(|n| n > 0 && n <= i64::MAX as u64),
-            "Invalid release size policy"
+            self.resolution
+                .into_iter()
+                .chain(self.fallback_resolution)
+                .all(|value| RESOLUTIONS.contains(&value)),
+            "Invalid resolution"
         );
         ensure!(
-            self.min_size.zip(self.max_size).is_none_or(|(a, b)| a <= b),
-            "Invalid release size range"
+            self.resolution
+                .zip(self.fallback_resolution)
+                .is_none_or(|(wanted, fallback)| fallback <= wanted),
+            "Invalid fallback resolution"
         );
         ensure!(
-            self.target_resolution
-                .is_none_or(|value| matches!(value, 720 | 1080 | 2160)),
-            "Invalid target resolution"
+            self.fallback_resolution.is_none() || self.resolution.is_some(),
+            "Fallback without a wanted resolution"
         );
+        ensure!(self.fallback_after_hours <= 720, "Invalid waiting time");
         ensure!(
             self.language
                 .as_ref()
                 .is_none_or(|v| !v.is_empty() && v.len() <= 80 && !v.chars().any(char::is_control)),
             "Invalid language"
         );
-        ensure!(
-            self.accepted_resolutions
-                .iter()
-                .all(|value| matches!(value, 480 | 576 | 720 | 1080 | 2160)),
-            "Invalid accepted resolution"
-        );
-        for limit in [self.min_gb_per_hour, self.max_gb_per_hour]
-            .into_iter()
-            .flatten()
-        {
-            ensure!(limit.is_finite() && limit > 0.0, "Invalid size per hour");
-        }
-        ensure!(
-            self.min_gb_per_hour
-                .zip(self.max_gb_per_hour)
-                .is_none_or(|(a, b)| a <= b),
-            "Invalid size per hour range"
-        );
-        ensure!(self.wait_hours <= 720, "Invalid waiting time");
-        for score in [self.minimum_score, self.wait_bypass_score]
-            .into_iter()
-            .flatten()
-        {
-            ensure!((-10000..=10000).contains(&score), "Invalid score limit");
-        }
-        validate_preferences(&self.preferences)?;
-        super::rules::validate(&self.rules)?;
-        for values in [
-            &self.required_words,
-            &self.excluded_words,
-            &self.preferred_groups,
-            &self.blocked_groups,
-            &self.preferred_languages,
-        ] {
-            ensure!(
-                values.len() <= 20
-                    && values.iter().all(|v| !v.trim().is_empty()
-                        && v.len() <= 100
-                        && !v.chars().any(char::is_control)),
-                "Invalid release preferences"
-            );
-        }
-        Ok(())
+        self.preferences.validate()
     }
-}
-
-fn validate_preferences(preferences: &TraitPreferences) -> Result<()> {
-    for (values, known) in [
-        (
-            &preferences.source,
-            &[
-                "remux",
-                "bluray",
-                "web_dl",
-                "web_rip",
-                "hdtv",
-                "dvd",
-                "pre_release",
-                "unknown",
-            ][..],
-        ),
-        (
-            &preferences.codec,
-            &["av1", "hevc", "avc", "vc1", "mpeg2", "unknown"][..],
-        ),
-        (
-            &preferences.hdr,
-            &[
-                "sdr",
-                "hlg",
-                "hdr10",
-                "hdr10_plus",
-                "dolby_vision",
-                "dolby_vision_hdr",
-                "dolby_vision_hdr10_plus",
-            ][..],
-        ),
-        (
-            &preferences.audio,
-            &[
-                "true_hd_atmos",
-                "dts_x",
-                "true_hd",
-                "dts_hd_ma",
-                "flac",
-                "lpcm",
-                "e_ac3_atmos",
-                "dts_hd",
-                "e_ac3",
-                "dts",
-                "ac3",
-                "opus",
-                "aac",
-                "mp3",
-                "unknown",
-            ][..],
-        ),
-        (
-            &preferences.extras,
-            &[
-                "disc_image",
-                "three_d",
-                "hardcoded",
-                "poor_audio",
-                "upscaled",
-                "subtitled",
-                "dual_audio",
-                "dub_only",
-            ][..],
-        ),
-    ] {
-        ensure!(
-            values.keys().all(|key| known.contains(&key.as_str())),
-            "Unknown release preference"
-        );
-    }
-    Ok(())
 }
 
 pub(super) fn tokens(title: &str) -> Vec<String> {
@@ -184,13 +74,7 @@ pub(super) fn assess(
     original_language: Option<&str>,
 ) -> ReleaseAssessment {
     let title = tokens(&release.title);
-    let formats = [
-        ("flac", ReleaseFormat::Flac),
-        ("mp3", ReleaseFormat::Mp3),
-        ("720p", ReleaseFormat::Video720p),
-        ("1080p", ReleaseFormat::Video1080p),
-        ("2160p", ReleaseFormat::Video2160p),
-    ];
+    let formats = [("flac", ReleaseFormat::Flac), ("mp3", ReleaseFormat::Mp3)];
     let matched: Vec<_> = formats
         .into_iter()
         .filter(|(word, _)| contains(&title, word))
@@ -225,19 +109,14 @@ pub(super) fn assess(
     if release.passworded {
         reject("password_required");
     }
+    let preferences = &policy.preferences;
     if group.is_some_and(|group| {
-        policy
+        preferences
             .blocked_groups
             .iter()
             .any(|blocked| blocked.trim().eq_ignore_ascii_case(group))
     }) {
         reject("blocked_group");
-    }
-    if policy.min_size.is_some_and(|n| release.size < n) {
-        reject("below_minimum_size");
-    }
-    if policy.max_size.is_some_and(|n| release.size > n) {
-        reject("above_maximum_size");
     }
     if policy.format != ReleaseFormat::Any && policy.format != assessment.format {
         reject("format_mismatch");
@@ -249,14 +128,7 @@ pub(super) fn assess(
     {
         reject("language_mismatch");
     }
-    if policy
-        .required_words
-        .iter()
-        .any(|word| !contains(&title, word))
-    {
-        reject("required_words_missing");
-    }
-    if policy
+    if preferences
         .excluded_words
         .iter()
         .any(|word| contains(&title, word))
@@ -271,17 +143,8 @@ pub(super) fn assess(
         assessment.score += 25;
         assessment.reasons.push("preferred_language".into());
     }
-    if !policy.required_words.is_empty()
-        && !assessment
-            .reasons
-            .iter()
-            .any(|r| r == "required_words_missing")
-    {
-        assessment.score += 20;
-        assessment.reasons.push("required_words_matched".into());
-    }
     if group.is_some_and(|group| {
-        policy
+        preferences
             .preferred_groups
             .iter()
             .any(|v| v.trim().eq_ignore_ascii_case(group))
@@ -315,18 +178,15 @@ mod tests {
 
     #[test]
     fn ranks_explicit_claims_and_rejects_unconfirmed_policy_fields() {
-        let policy = ReleasePolicy {
+        let mut policy = ReleasePolicy {
             format: ReleaseFormat::Flac,
-            min_size: Some(1024),
-            max_size: Some(1024),
             language: Some("en".into()),
-            required_words: vec!["Artist Album".into()],
-            preferred_groups: vec!["team".into()],
             ..Default::default()
         };
+        policy.preferences.preferred_groups = vec!["team".into()];
         let result = assess(&release(), &policy, &[3000, 3040], None);
         assert!(result.eligible);
-        assert_eq!(result.score, 225);
+        assert_eq!(result.score, 205);
         assert!(result.reasons.contains(&"identity_requires_review".into()));
         let mut wrong = release();
         wrong.language = None;
@@ -341,18 +201,12 @@ mod tests {
         ] {
             assert!(rejected.reasons.contains(&code.into()));
         }
-        assert!(
-            !assess(
-                &release(),
-                &ReleasePolicy {
-                    required_words: vec!["art".into()],
-                    ..Default::default()
-                },
-                &[3040],
-                None
-            )
-            .eligible
-        );
+        let mut excluded = ReleasePolicy::default();
+        excluded.preferences.excluded_words = vec!["album".into()];
+        assert!(!assess(&release(), &excluded, &[3040], None).eligible);
+        let mut blocked = ReleasePolicy::default();
+        blocked.preferences.blocked_groups = vec!["Team".into()];
+        assert!(!assess(&release(), &blocked, &[3040], None).eligible);
     }
 
     #[test]
@@ -377,11 +231,11 @@ mod tests {
     }
 
     #[test]
-    fn validates_profiles_and_does_not_invent_quality_for_ambiguous_titles() {
+    fn validates_resolutions_and_does_not_invent_quality_for_ambiguous_titles() {
         assert!(
             ReleasePolicy {
-                min_size: Some(10),
-                max_size: Some(9),
+                resolution: Some(720),
+                fallback_resolution: Some(1080),
                 ..Default::default()
             }
             .validate()
@@ -389,7 +243,16 @@ mod tests {
         );
         assert!(
             ReleasePolicy {
-                required_words: vec!["...".into()],
+                resolution: Some(1440),
+                ..Default::default()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            ReleasePolicy {
+                resolution: Some(2160),
+                fallback_resolution: Some(480),
                 ..Default::default()
             }
             .validate()

@@ -164,6 +164,7 @@ pub struct ReleaseTraits {
     pub hardcoded: bool,
     pub upscaled: bool,
     pub poor_audio: bool,
+    pub uncensored: bool,
 }
 
 impl ReleaseTraits {
@@ -257,6 +258,8 @@ const DESCRIPTOR_TOKENS: &[&str] = &[
     "screener",
     "subbed",
     "omu",
+    "uncensored",
+    "uncen",
 ];
 
 const LANGUAGE_BEFORE_YEAR_TOKENS: &[&str] = &[
@@ -305,6 +308,9 @@ const LANGUAGES: &[(&str, &[&str])] = &[
     ("tr", &["tr", "tur", "turkish"]),
     ("hi", &["hi", "hin", "hindi"]),
     ("ar", &["ar", "ara", "arabic"]),
+    ("cs", &["cs", "cze", "ces", "czech"]),
+    ("sk", &["sk", "slk", "slovak"]),
+    ("hu", &["hu", "hun", "hungarian"]),
 ];
 
 pub(crate) fn language_code(value: &str) -> Option<&'static str> {
@@ -787,7 +793,10 @@ pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
         boundary = index;
         marker = Some(index);
     }
-    let is_descriptor = |token: &String| DESCRIPTOR_TOKENS.contains(&token.as_str());
+    let is_descriptor = |token: &String| {
+        DESCRIPTOR_TOKENS.contains(&token.as_str())
+            || (token.len() >= 5 && language_code(token).is_some())
+    };
     let is_format = |token: &String| FORMAT_TOKENS.contains(&token.as_str());
     let format = all
         .iter()
@@ -837,6 +846,34 @@ pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
         || has_pair(tail, "h", "264")
         || has_pair(tail, "h", "265");
     let complete = has(details, "complete") || has(tail, "complete");
+    let source = source(tail);
+    let disc_image = has(tail, "iso")
+        || [
+            "bd25", "bd50", "bd66", "bd100", "bd5", "bd9", "dvdr", "dvd5", "dvd9",
+        ]
+        .iter()
+        .any(|word| has(tail, word))
+        || (has(tail, "complete") && !encoded && (has(tail, "bluray") || has(tail, "uhd")));
+    let resolution = resolution(tail).or_else(|| {
+        (!disc_image
+            && matches!(
+                source,
+                ReleaseSource::Bluray
+                    | ReleaseSource::WebDl
+                    | ReleaseSource::WebRip
+                    | ReleaseSource::Hdtv
+                    | ReleaseSource::Dvd
+            ))
+        .then_some(480)
+    });
+    let mut hdr = hdr(tail, &raw);
+    if hdr == ReleaseHdr::Sdr
+        && resolution == Some(2160)
+        && matches!(source, ReleaseSource::Bluray | ReleaseSource::Remux)
+        && !has(tail, "sdr")
+    {
+        hdr = ReleaseHdr::Hdr10;
+    }
     let title_words = match all[..title_end].split_last() {
         Some((last, rest)) if last == "the" && complete && !rest.is_empty() => rest,
         _ => &all[..title_end],
@@ -848,10 +885,10 @@ pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
         last_season: final_season,
         complete_series: season.is_none() && complete,
         episodes,
-        resolution: resolution(tail),
-        source: source(tail),
+        resolution,
+        source,
         codec: codec(tail),
-        hdr: hdr(tail, &raw),
+        hdr,
         audio: audio(tail, &raw),
         channels: channels(&raw, tail),
         service: service(tail),
@@ -861,12 +898,7 @@ pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
         subtitled: has(details, "subbed") || has(details, "omu"),
         edition: edition(details),
         proper: has(tail, "proper") || has(tail, "repack") || has(tail, "rerip"),
-        disc_image: has(tail, "iso")
-            || has(tail, "bd25")
-            || has(tail, "bd50")
-            || has(tail, "bd66")
-            || has(tail, "bd100")
-            || (has(tail, "complete") && !encoded && (has(tail, "bluray") || has(tail, "uhd"))),
+        disc_image,
         three_d: has(tail, "3d") || has(tail, "hsbs") || has(tail, "hou"),
         hardcoded: has(tail, "hc")
             || has(tail, "hcsub")
@@ -874,12 +906,34 @@ pub(crate) fn parse(raw_title: &str) -> ReleaseTraits {
             || has(tail, "korsub"),
         upscaled: has(tail, "upscaled") || has(tail, "upscale") || has(tail, "ai"),
         poor_audio: has(tail, "ld") || has(tail, "md") || has(tail, "line") || has(tail, "mic"),
+        uncensored: has(&all, "uncensored") || has(&all, "uncen"),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_scene_conventions_for_untagged_resolution_hdr_and_disc_structures() {
+        assert_eq!(
+            parse("Dune.Part.Two.2024.German.BDRip.x264-DETAiLS").resolution,
+            Some(480)
+        );
+        assert_eq!(parse("Movie.2020.x264-GRP").resolution, None);
+        assert_eq!(
+            parse("Suzume.2022.2160p.UHD.BluRay.x265-LWRTD").hdr,
+            ReleaseHdr::Hdr10
+        );
+        assert_eq!(
+            parse("Movie.2020.2160p.UHD.BluRay.SDR.x265-GRP").hdr,
+            ReleaseHdr::Sdr
+        );
+        assert_eq!(parse("Movie.2020.2160p.WEB.H265-GRP").hdr, ReleaseHdr::Sdr);
+        assert!(parse("Das.Boot.1981.MULTi.PAL.DVDR-Ltu").disc_image);
+        assert!(parse("Night.of.the.Living.Dead.1968.German.1080p.BD5.x264-RedRay").disc_image);
+        assert!(!parse("Movie.2020.1080p.BluRay.x264-GRP").disc_image);
+    }
 
     #[test]
     fn reads_movie_remux_with_dual_language_audio() {

@@ -47,6 +47,8 @@ pub(super) async fn verify(
             })
             .collect(),
         languages: Vec::new(),
+        resolution: None,
+        upgrade_of: None,
     };
     let created = creation::create(state, identity, &input).await.unwrap();
     assert_eq!(created.status, "monitoring");
@@ -190,6 +192,8 @@ pub(super) async fn verify(
             json!({"title":"Catalog anime"}),
         )),
         languages: Vec::new(),
+        resolution: None,
+        upgrade_of: None,
     };
     assert_eq!(
         creation::create(state, identity, &input)

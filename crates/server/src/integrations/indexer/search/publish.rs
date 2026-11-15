@@ -4,7 +4,6 @@ use crate::{
     integrations::indexer::{
         judge,
         models::{ReleaseCandidate, ReleaseSearchResult},
-        rules::CompiledRules,
     },
     requests::coverage,
 };
@@ -63,18 +62,14 @@ pub(crate) async fn publish(
     } else {
         Vec::new()
     };
-    let rules = CompiledRules::new(&policy.rules);
-    let now = Utc::now();
     let subject = judge::Subject {
         policy: &policy,
-        rules: &rules,
         categories: &allowed_categories,
         kind: &current.kind,
         source: source.as_ref(),
         scope: &scope,
         episodes: &episodes,
         languages: &languages,
-        now,
     };
     for (guid, mut release) in releases {
         let assessment = judge::evaluate(&mut release, &subject);

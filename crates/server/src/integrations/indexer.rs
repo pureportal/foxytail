@@ -10,12 +10,12 @@ pub mod priority;
 mod quality;
 pub(crate) mod release_name;
 mod request_identity;
-pub mod rules;
 pub(crate) mod search;
 pub mod searches;
 pub(crate) mod selection;
 pub(crate) mod submission;
 mod transport;
+pub(crate) mod upgrade;
 mod xml;
 
 use crate::{
@@ -28,7 +28,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
 };
-use models::{IndexerCapabilities, ReleasePolicy};
+use models::{IndexerCapabilities, ReleaseFormat, ReleasePolicy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -76,7 +76,36 @@ async fn request(
 pub struct ReleaseSearchInput {
     pub indexer_id: Uuid,
     #[serde(default)]
-    pub policy: ReleasePolicy,
+    pub resolution: Option<u16>,
+    #[serde(default)]
+    pub format: ReleaseFormat,
+}
+
+async fn manual_policy(
+    state: &AppState,
+    request: Uuid,
+    input: &ReleaseSearchInput,
+) -> ApiResult<ReleasePolicy> {
+    let mut connection = state.db.acquire().await?;
+    let language: Option<String> = sqlx::query_scalar(
+        "SELECT language_override FROM request_search_monitors WHERE request_id=$1",
+    )
+    .bind(request)
+    .fetch_optional(&mut *connection)
+    .await?
+    .flatten();
+    let mut policy =
+        crate::wanted::policy_for_request(&mut connection, request, language.as_deref()).await?;
+    policy.format = input.format.clone();
+    if let Some(resolution) = input.resolution {
+        policy.resolution = Some(resolution);
+        policy.fallback_resolution = Some(resolution);
+        policy.fallback_after_hours = 0;
+    }
+    policy
+        .validate()
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_release_policy"))?;
+    Ok(policy)
 }
 
 #[utoipa::path(post, path = "/api/v1/requests/{id}/release-search", operation_id = "request_release_search", tag = "acquisition", params(("id" = Uuid, Path)), request_body = ReleaseSearchInput, responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
@@ -91,10 +120,7 @@ pub async fn search(
 )> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    input
-        .policy
-        .validate()
-        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_release_policy"))?;
+    let policy = manual_policy(&state, id, &input).await?;
     let integration = get(&state, input.indexer_id).await?;
     if integration.kind != "newznab" {
         return Err(ApiError(StatusCode::BAD_REQUEST, "indexer_required"));
@@ -104,7 +130,7 @@ pub async fn search(
         &identity,
         &integration,
         "release_search",
-        json!(input.policy),
+        json!(policy),
         Some(crate::provider_operations::Target::Request(id)),
     )
     .await?;

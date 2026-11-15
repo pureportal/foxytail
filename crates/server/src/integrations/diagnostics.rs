@@ -18,6 +18,7 @@ use uuid::Uuid;
 pub enum Diagnostic {
     Tmdb,
     Omdb,
+    Mdblist,
     Musicbrainz,
     Anilist,
     #[serde(rename = "openlibrary")]
@@ -45,6 +46,7 @@ fn metadata(kind: &str) -> Option<Diagnostic> {
     match kind {
         "tmdb" => Some(Diagnostic::Tmdb),
         "omdb" => Some(Diagnostic::Omdb),
+        "mdblist" => Some(Diagnostic::Mdblist),
         "musicbrainz" => Some(Diagnostic::Musicbrainz),
         "anilist" => Some(Diagnostic::Anilist),
         "openlibrary" => Some(Diagnostic::OpenLibrary),
@@ -91,7 +93,14 @@ mod tests {
 
     #[test]
     fn metadata_diagnostics_name_their_integration_kind() {
-        for kind in ["tmdb", "omdb", "musicbrainz", "anilist", "openlibrary"] {
+        for kind in [
+            "tmdb",
+            "omdb",
+            "mdblist",
+            "musicbrainz",
+            "anilist",
+            "openlibrary",
+        ] {
             let diagnostic = serde_json::to_value(metadata(kind).unwrap()).unwrap();
             assert_eq!(diagnostic["provider"], kind);
         }

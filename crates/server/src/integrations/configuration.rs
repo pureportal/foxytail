@@ -51,7 +51,7 @@ pub async fn create(
         &input.options,
     )
     .await?;
-    if input.kind == "omdb" && input.secret.trim().is_empty() {
+    if matches!(input.kind.as_str(), "omdb" | "mdblist") && input.secret.trim().is_empty() {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "provider_credentials_required",
@@ -61,7 +61,7 @@ pub async fn create(
     let id = Uuid::new_v4();
     let mut tx = state.db.begin().await?;
     sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options,priority) SELECT $1,$2,$3,$4,$5,$6,CASE WHEN $2='newznab' THEN COALESCE(max(priority),0)+1 END FROM integrations WHERE kind='newznab'").bind(id).bind(&input.kind).bind(input.name.trim()).bind(input.base_url).bind(secret).bind(input.options).execute(&mut *tx).await?;
-    if matches!(input.kind.as_str(), "tmdb" | "omdb") {
+    if matches!(input.kind.as_str(), "tmdb" | "omdb" | "mdblist") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
@@ -128,7 +128,7 @@ pub async fn update(
     .bind(options)
     .execute(&mut *tx)
     .await?;
-    if matches!(kind.as_str(), "tmdb" | "omdb") {
+    if matches!(kind.as_str(), "tmdb" | "omdb" | "mdblist") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
@@ -148,7 +148,7 @@ async fn validate(
         || base_url.len() > 2048
         || !matches!(
             kind,
-            "tmdb" | "omdb" | "musicbrainz" | "anilist" | "openlibrary" | "newznab"
+            "tmdb" | "omdb" | "mdblist" | "musicbrainz" | "anilist" | "openlibrary" | "newznab"
         )
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_integration"));
@@ -199,7 +199,7 @@ pub async fn set_enabled(
             .bind(input.enabled)
             .fetch_one(&mut *tx)
             .await?;
-    if matches!(kind.as_str(), "tmdb" | "omdb") {
+    if matches!(kind.as_str(), "tmdb" | "omdb" | "mdblist") {
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;

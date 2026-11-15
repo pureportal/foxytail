@@ -4,13 +4,13 @@ pub mod api;
 pub mod app_updates;
 pub mod artwork;
 pub mod auth;
+pub mod auto_requests;
 pub mod balance;
 pub mod books;
 pub mod catalog;
 pub mod collections;
 pub mod config;
 mod database;
-pub mod decisions;
 pub mod discovery;
 pub mod downloader;
 pub mod error;
@@ -34,6 +34,7 @@ pub mod requests;
 pub mod security;
 pub mod television;
 pub mod uploads;
+pub mod wanted;
 pub mod youtube;
 
 use axum::{
@@ -213,6 +214,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/session/lock",post(auth::access::lock))
         .route("/api/v1/auth/session/resume",post(auth::access::resume))
         .route("/api/v1/auth/session/viewers",get(auth::viewers::list).put(auth::viewers::choose))
+        .route("/api/v1/profile/appearance",get(auth::appearance::inspect).put(auth::appearance::update))
         .route("/api/v1/accounts",get(auth::accounts).post(auth::create_account))
         .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account).delete(auth::accounts::delete_account))
         .route("/api/v1/accounts/{id}/password",put(auth::accounts::reset_account_password))
@@ -331,10 +333,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/downloads/action",post(integrations::downloads::action))
         .route("/api/v1/acquisitions/{id}/submission",get(integrations::submissions::review::inspect).delete(integrations::submissions::review::cancel))
         .route("/api/v1/integrations/{id}/capabilities",post(integrations::indexer::capabilities))
-        .route("/api/v1/decision-profiles",get(decisions::list).post(decisions::create))
-        .route("/api/v1/decision-profiles/test",post(decisions::test))
-        .route("/api/v1/decision-profiles/{id}",put(decisions::update).delete(decisions::delete))
-        .route("/api/v1/libraries/{id}/decision-profile",put(decisions::assign_library))
+        .route("/api/v1/wanted",get(wanted::inspect).put(wanted::update))
         .route("/api/v1/naming",get(naming::inspect))
         .route("/api/v1/naming/{kind}",put(naming::update))
         .route("/api/v1/naming/{kind}/preview",post(naming::preview))
@@ -349,6 +348,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/metadata/search/providers",get(metadata::search::providers))
         .route("/api/v1/provider-operations/{id}",get(provider_operations::inspect).delete(provider_operations::cancel))
         .route("/api/v1/requests/from-provider",post(metadata::search::request))
+        .route("/api/v1/auto-requests",get(auto_requests::inspect))
+        .route("/api/v1/auto-requests/{kind}/{list}",put(auto_requests::update))
         .route("/api/v1/metadata/providers",get(metadata::provider::manifests))
         .route("/api/v1/metadata/credits",get(metadata::provider::credits))
         .route("/api/v1/libraries/{id}/metadata-policy",get(metadata::policy::inspect).put(metadata::policy::update))

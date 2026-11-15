@@ -100,7 +100,7 @@ pub(crate) async fn private_partition(
         return Ok(existing);
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO libraries(id,name,managed,balanced,decision_profile_id,metadata_policy,scan_interval_seconds,protected,parent_id) SELECT $1,name || ' (Private)',managed,balanced,decision_profile_id,metadata_policy,scan_interval_seconds,true,id FROM libraries WHERE id=$2")
+    sqlx::query("INSERT INTO libraries(id,name,managed,balanced,metadata_policy,scan_interval_seconds,protected,parent_id) SELECT $1,name || ' (Private)',managed,balanced,metadata_policy,scan_interval_seconds,true,id FROM libraries WHERE id=$2")
         .bind(id)
         .bind(library)
         .execute(&mut **tx)

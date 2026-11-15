@@ -171,6 +171,8 @@ fn draft(
         poster,
         backdrop,
         part_count: 0,
+        movie_count: 0,
+        series_count: 0,
         owned_count: 0,
         watched_count: 0,
         started: false,
@@ -207,6 +209,8 @@ fn summarize(
         .take()
         .or_else(|| earliest(|title| title.backdrop.as_ref()));
     summary.part_count = counted().count() as u32;
+    summary.movie_count = counted().filter(|key| key.starts_with("movie:")).count() as u32;
+    summary.series_count = counted().filter(|key| key.starts_with("tv:")).count() as u32;
     summary.owned_count = counted().filter(|key| owned.contains_key(*key)).count() as u32;
     summary.watched_count = counted()
         .filter(|key| owned.get(*key).is_some_and(|owned| owned.watched))

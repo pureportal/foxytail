@@ -1,5 +1,5 @@
 pub mod images;
-mod titles;
+pub(crate) mod titles;
 
 use super::{adapters, transport};
 use crate::{
@@ -110,6 +110,14 @@ pub struct DiscoverRequest {
     pub languages: Vec<String>,
 }
 
+#[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct DiscoverVersion {
+    pub resolution: u16,
+    pub held: bool,
+    #[serde(default)]
+    pub request: Option<DiscoverRequest>,
+}
+
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DiscoverItem {
     pub id: String,
@@ -134,6 +142,8 @@ pub struct DiscoverItem {
     pub request: Option<DiscoverRequest>,
     #[serde(default)]
     pub library_languages: Vec<String>,
+    #[serde(default)]
+    pub versions: Vec<DiscoverVersion>,
 }
 
 impl DiscoverItem {
@@ -158,6 +168,7 @@ impl DiscoverItem {
             in_library: false,
             request: None,
             library_languages: Vec::new(),
+            versions: Vec::new(),
         }
     }
 }

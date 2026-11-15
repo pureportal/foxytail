@@ -79,6 +79,15 @@ pub(super) async fn execute(
             crate::integrations::indexer::maintenance::maintain(state).await
         }
         "artwork_refresh" => crate::artwork::refresh::run(state).await,
+        "auto_requests" => crate::auto_requests::run(state).await,
+        "quality_upgrades" => crate::integrations::indexer::upgrade::run(state).await,
+        "quality_replace" => {
+            crate::integrations::indexer::upgrade::replace(
+                state,
+                serde_json::from_value(payload["request_id"].clone())?,
+            )
+            .await
+        }
         "artwork_repair" => {
             crate::artwork::repair::run(state, serde_json::from_value(payload["target"].clone())?)
                 .await
