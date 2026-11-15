@@ -20,7 +20,8 @@ export type SpaceForecast = {
 function fitLabel(fitting: number, waiting: number) {
   const queued = fitting + waiting;
   if (!queued) return null;
-  if (!waiting) return queued === 1 ? "Room for the queued download" : `Room for all ${queued} downloads`;
+  if (!waiting)
+    return queued === 1 ? "Room for the queued download" : `Room for all ${queued} downloads`;
   return `Room for ${fitting} of ${queued} downloads`;
 }
 
