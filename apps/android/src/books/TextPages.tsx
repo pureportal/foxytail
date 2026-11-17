@@ -114,7 +114,9 @@ export function TextPages({
     const text = target.text.slice(starts[page], starts[page + 1] ?? target.text.length).trim();
     return text ? { text: text.slice(0, 3000), context: text.slice(0, 3000) } : null;
   };
-  useEffect(() => onReady(engine.current), []);
+  useEffect(() => {
+    onReady(engine.current);
+  }, []);
   useEffect(() => {
     if (!starts.length) return;
     const offset = starts[page] ?? 0;
