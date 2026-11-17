@@ -8,6 +8,7 @@ import {
   bookEditions,
   bookFilterQuery,
   bookFormatLabel,
+  plainOverview,
   defaultBookFilters,
   preferredFile,
   preferredLanguage,
@@ -200,4 +201,14 @@ test("a book lists more titles by its first author outside its own series", asyn
     ["whipping-star"],
   );
   assert.equal(calls[1], "/api/v1/books?author=Frank+Herbert&sort=year_desc&limit=13");
+});
+
+test("book overviews drop provider markdown", () => {
+  assert.equal(
+    plainOverview(
+      "## Refactoring und Testen ### * Kommentare, Formatierung * Fehler-Handling Aber wenn der **Code nicht sauber** ist, hilft C# nicht.",
+    ),
+    "Refactoring und Testen • Kommentare, Formatierung • Fehler-Handling Aber wenn der Code nicht sauber ist, hilft C# nicht.",
+  );
+  assert.equal(plainOverview("A well-known - classic\n\nstory."), "A well-known - classic story.");
 });

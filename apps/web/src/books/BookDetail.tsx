@@ -8,6 +8,7 @@ import {
   formatBytes,
   languageName,
   languageTag,
+  plainOverview,
   preferredFile,
   preferredLanguage,
   readableFiles,
@@ -156,7 +157,7 @@ export function BookDetail({
             )}
           </div>
         )}
-        {detail.overview && <p className="media-overview">{detail.overview}</p>}
+        {detail.overview && <p className="media-overview">{plainOverview(detail.overview)}</p>}
         {book.genres.length > 0 && (
           <ul className="tag-list" aria-label="Genres">
             {book.genres.slice(0, 12).map((genre) => (

@@ -138,6 +138,16 @@ export function readingPercent(progress: BookProgress | null | undefined) {
   return Math.min(99, Math.max(0, Math.round(progress.fraction * 100)));
 }
 
+export function plainOverview(text: string) {
+  return text
+    .replace(/(^|\s)#{1,6}\s+/g, "$1")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|\s)[*•]\s+(?=\S)/g, "$1• ")
+    .replace(/^• /, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function bookByline(book: Book) {
   const series = book.series
     ? [book.series, volumeLabel(book.volume)].filter(Boolean).join(" · ")
