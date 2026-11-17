@@ -101,7 +101,7 @@ class ReaderPageView(context: ReactContext) : ViewGroup(context) {
     init {
         clipChildren = true
         text.includeFontPadding = false
-        text.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+        text.breakStrategy = LineBreaker.BREAK_STRATEGY_HIGH_QUALITY
         text.hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NORMAL
         text.customSelectionActionModeCallback =
             object : ActionMode.Callback {
