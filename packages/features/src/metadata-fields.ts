@@ -121,3 +121,37 @@ export function metadataSourceLabel(provenance: unknown) {
     );
   return metadataSourceLabels[source] ?? source;
 }
+
+const kindLabels: Record<string, string> = {
+  movie: "Movie",
+  series: "Episode",
+  anime: "Anime episode",
+  music: "Track",
+  book: "Book",
+};
+
+export function metadataKindLabel(kind: string) {
+  return kindLabels[kind] ?? kind;
+}
+
+export function metadataOverridden(provenance: unknown) {
+  return (provenance as { source?: string } | undefined)?.source === "user";
+}
+
+export function metadataLocksChanged(locks: readonly string[], saved: readonly string[]) {
+  return JSON.stringify([...locks].sort()) !== JSON.stringify([...saved].sort());
+}
+
+export function metadataLock(locks: readonly string[], field: string, locked: boolean) {
+  return locked ? [...new Set([...locks, field])] : locks.filter((entry) => entry !== field);
+}
+
+export function metadataSources(
+  provenance: { [key: string]: unknown },
+  fields: readonly MetadataField[],
+) {
+  return [{ key: "title", label: "Title" }, ...fields].flatMap((field) => {
+    const source = metadataSourceLabel(provenance[field.key]);
+    return source ? [{ key: field.key, label: field.label, source }] : [];
+  });
+}

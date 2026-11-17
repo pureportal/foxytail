@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ProviderRequests,
-  holdsAnyKind,
-  holdsKind,
+  catalogImportKind,
+  catalogImportLibraries,
   message,
   waitForProviderOperation,
 } from "@foxytail/features";
@@ -18,10 +18,6 @@ import { Disclosure } from "./Disclosure";
 import { Spinner } from "./Spinner";
 import { Icon } from "./Icon";
 import "./catalog-import.css";
-
-function importKind(library: Library | undefined, kind: string) {
-  return kind === "series" && library && !holdsKind(library, "series") ? "anime" : kind;
-}
 
 export function AddCatalogTitle({
   api,
@@ -85,9 +81,7 @@ function CatalogImportDialog({
     void Promise.all([catalog_libraries(client), metadata_search_providers(client)])
       .then(([allLibraries, allProviders]) => {
         if (!active) return;
-        const libraries = allLibraries.filter((entry) =>
-          kind === "series" ? holdsAnyKind(entry, ["series", "anime"]) : holdsKind(entry, kind),
-        );
+        const libraries = catalogImportLibraries(allLibraries, kind);
         const providers = allProviders.filter((entry) => entry.kinds.includes(kind));
         setLibraries(libraries);
         setProviders(providers);
@@ -140,7 +134,7 @@ function CatalogImportDialog({
         { id: library },
         {
           integration_id: provider,
-          kind: importKind(
+          kind: catalogImportKind(
             libraries.find((entry) => entry.id === library),
             kind,
           ),

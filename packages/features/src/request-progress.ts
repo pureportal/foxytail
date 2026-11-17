@@ -157,7 +157,7 @@ function searchProgress(request: MediaRequest): RequestProgress {
 }
 
 function attentionProgress(request: MediaRequest): RequestProgress {
-  const step = request.download ? 1 : 0;
+  const step = request.reason?.startsWith("import_") ? 2 : request.download ? 1 : 0;
   if (request.reason === "import_quality_check")
     return { ...base, step: 2, label: "Checking files", tone: "working" };
   const retry = when(request.retry_at);

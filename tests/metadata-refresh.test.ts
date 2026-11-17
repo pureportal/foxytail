@@ -19,7 +19,7 @@ test("metadata refresh follows queued work and applies only a confirmed item res
   const api = new Api("", null, async (url, options) => {
     if (url.endsWith("/refresh")) {
       assert.equal(options.method, "POST");
-      assert.deepEqual(JSON.parse(options.body!), input);
+      assert.deepEqual(JSON.parse(options.body as string), input);
       return reply({ id: "operation" }, 202);
     }
     polls++;

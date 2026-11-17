@@ -17,10 +17,12 @@ import {
   toggledFeature,
   versionCategories,
   versionResolutions,
+  wantedListFields,
   withVersion,
   withWanted,
   wordList,
   type VersionCategory,
+  type WantedListField,
 } from "@foxytail/features";
 import { Icon } from "../Icon";
 import "./quality.css";
@@ -182,13 +184,6 @@ function Features({
   );
 }
 
-const listFields = [
-  ["preferred_groups", "Preferred groups"],
-  ["blocked_groups", "Blocked groups"],
-  ["excluded_words", "Excluded words"],
-  ["preferred_languages", "Preferred audio languages"],
-] as const;
-
 export function QualitySettings({
   api,
   restricted,
@@ -200,7 +195,7 @@ export function QualitySettings({
 }) {
   const [stored, setStored] = useState<Wanted | null>(null);
   const [draft, setDraft] = useState<WantedSettings | null>(null);
-  const [lists, setLists] = useState<Record<(typeof listFields)[number][0], string> | null>(null);
+  const [lists, setLists] = useState<Record<WantedListField, string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const accept = useCallback((value: Wanted) => {
@@ -208,8 +203,8 @@ export function QualitySettings({
     setDraft(value.settings);
     setLists(
       Object.fromEntries(
-        listFields.map(([field]) => [field, wordList(value.settings.preferences[field])]),
-      ) as Record<(typeof listFields)[number][0], string>,
+        wantedListFields.map(([field]) => [field, wordList(value.settings.preferences[field])]),
+      ) as Record<WantedListField, string>,
     );
   }, []);
   useEffect(() => {
@@ -218,7 +213,7 @@ export function QualitySettings({
   if (!draft || !lists || !stored) return null;
   const preferences: ReleasePreferences = {
     ...draft.preferences,
-    ...Object.fromEntries(listFields.map(([field]) => [field, parseWordList(lists[field])])),
+    ...Object.fromEntries(wantedListFields.map(([field]) => [field, parseWordList(lists[field])])),
   };
   const next: WantedSettings = { ...draft, preferences };
   const dirty = JSON.stringify(next) !== JSON.stringify(stored.settings);
@@ -308,7 +303,7 @@ export function QualitySettings({
       <details className="quality-lists">
         <summary>Groups and words</summary>
         <div>
-          {listFields.map(([field, label]) => (
+          {wantedListFields.map(([field, label]) => (
             <label key={field}>
               {label}
               <input

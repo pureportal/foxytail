@@ -1,49 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { metadata_policy, metadata_set_policy, type Api } from "@foxytail/sdk";
-import type { Library, components } from "@foxytail/contracts";
-
-type Policy = components["schemas"]["Policy"];
-type Source = components["schemas"]["Source"];
-const names: { [source: string]: string } = {
-  provider: "Provider",
-  tags: "Embedded tags",
-  nfo: "NFO",
-};
-const fields: { [field: string]: string } = {
-  title: "Title",
-  overview: "Overview",
-  year: "Year",
-  genres: "Genres",
-  artist: "Artist",
-  album: "Album",
-  track: "Track",
-  disc: "Disc",
-};
+import type { Library } from "@foxytail/contracts";
+import {
+  chooseMetadataSource,
+  metadataPolicyFields,
+  metadataSourceAt,
+  metadataPolicySourceLabels,
+  metadataSourceRanks,
+  type MetadataPolicy as Policy,
+  type MetadataSource,
+} from "@foxytail/features";
 
 function SourceOrder({
   order,
   onChange,
 }: {
-  order: Source[];
-  onChange: (order: Source[]) => void;
+  order: MetadataSource[];
+  onChange: (order: MetadataSource[]) => void;
 }) {
   return (
     <div className="row">
-      {["First choice", "Second choice", "Third choice"].map((label, index) => (
+      {metadataSourceRanks.map((label, index) => (
         <label key={label}>
           {label}
           <select
-            value={order[3 - index]}
-            onChange={(event) => {
-              const next = [...order];
-              const selected = event.target.value as Source;
-              const previous = next.indexOf(selected);
-              [next[previous], next[3 - index]] = [next[3 - index], next[previous]];
-              onChange(next);
-            }}
+            value={metadataSourceAt(order, index)}
+            onChange={(event) =>
+              onChange(chooseMetadataSource(order, index, event.target.value as MetadataSource))
+            }
           >
-            {Object.entries(names).map(([value, name]) => (
+            {Object.entries(metadataPolicySourceLabels).map(([value, name]) => (
               <option key={value} value={value}>
                 {name}
               </option>
@@ -121,7 +108,7 @@ export function MetadataPolicy({
               <label>
                 Field
                 <select value={field} onChange={(event) => setField(event.target.value)}>
-                  {Object.entries(fields).map(([value, label]) => (
+                  {Object.entries(metadataPolicyFields).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
@@ -140,7 +127,7 @@ export function MetadataPolicy({
             </div>
             {Object.entries(policy.fields).map(([field, order]) => (
               <fieldset key={field}>
-                <legend>{fields[field] ?? field}</legend>
+                <legend>{metadataPolicyFields[field] ?? field}</legend>
                 <SourceOrder
                   order={order}
                   onChange={(order) =>

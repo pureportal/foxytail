@@ -295,3 +295,14 @@ export class ArtworkSelection {
       this.publish({ page: null });
   }
 }
+
+export function artworkSearchKind(entity: string): ProviderSearchInput["kind"] {
+  if (entity === "movie") return "movie";
+  if (entity === "tv") return "series";
+  if (entity === "media") return "anime";
+  return "music";
+}
+
+export function artworkEntityLabel(entity: string) {
+  return entity === "release" ? "Album edition" : "Release group";
+}

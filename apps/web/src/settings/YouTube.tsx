@@ -1,14 +1,9 @@
 import { useEffect, useState } from "react";
 import { youtube_configure, youtube_remove_setup, youtube_setup, type Api } from "@foxytail/sdk";
 import type { YoutubeSetup } from "@foxytail/contracts";
+import { youtubeConsoleLinks } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
-
-const consoleLinks = {
-  api: "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
-  audience: "https://console.cloud.google.com/auth/audience",
-  client: "https://console.cloud.google.com/auth/clients/create",
-};
 
 function CredentialsForm({ api, onSaved }: { api: Api; onSaved: (setup: YoutubeSetup) => void }) {
   return (
@@ -98,19 +93,19 @@ export function YoutubeSettings({
         <>
           <ol className="youtube-setup-steps">
             <li>
-              <a href={consoleLinks.api} target="_blank" rel="noreferrer noopener">
+              <a href={youtubeConsoleLinks.api} target="_blank" rel="noreferrer noopener">
                 Enable the YouTube Data API v3
               </a>{" "}
               in a Google Cloud project.
             </li>
             <li>
-              <a href={consoleLinks.audience} target="_blank" rel="noreferrer noopener">
+              <a href={youtubeConsoleLinks.audience} target="_blank" rel="noreferrer noopener">
                 Set the audience to External and publish the app
               </a>{" "}
               so sign-ins do not expire after 7 days.
             </li>
             <li>
-              <a href={consoleLinks.client} target="_blank" rel="noreferrer noopener">
+              <a href={youtubeConsoleLinks.client} target="_blank" rel="noreferrer noopener">
                 Create an OAuth client
               </a>{" "}
               of type “TVs and Limited Input devices”.

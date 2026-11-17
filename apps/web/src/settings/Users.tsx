@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { auth_delete_account, type Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
-import { allowedAge, canLowerRating, canRaiseRating, childAge } from "@foxytail/features";
+import {
+  accountRoles,
+  accountSummary,
+  accountType,
+  accountTypes,
+  allowedAge,
+  canLowerRating,
+  canRaiseRating,
+  childAge,
+  type AccountType,
+} from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
@@ -9,28 +19,14 @@ import { Icon } from "../Icon";
 import { useAdvanced } from "./advanced";
 
 type Account = components["schemas"]["Account"];
-type AccountType = "standard" | "adult" | "child";
 
-const accountTypes: [AccountType, string][] = [
-  ["standard", "Standard"],
-  ["adult", "Adult"],
-  ["child", "Child"],
-];
-
-function accountType(account: Account): AccountType {
-  return account.child ? "child" : account.adult ? "adult" : "standard";
-}
-
-function accountRoles(data: FormData, admin: boolean) {
-  const type = data.get("type") as AccountType;
-  const child = !admin && type === "child";
-  return {
-    adult: admin || type === "adult",
-    child,
+function formRoles(data: FormData, admin: boolean) {
+  return accountRoles({
+    type: data.get("type") as AccountType,
     admin,
-    birth_year: child ? Number(data.get("birth_year")) : null,
-    rating_offset: child ? Number(data.get("rating_offset")) : 0,
-  };
+    birthYear: Number(data.get("birth_year")),
+    ratingOffset: Number(data.get("rating_offset")),
+  });
 }
 
 function PasswordField({ minLength }: { minLength: number | null }) {
@@ -166,7 +162,7 @@ function CreateAccount({
           name: data.get("name"),
           username: data.get("username"),
           password: data.get("password"),
-          ...accountRoles(data, admin),
+          ...formRoles(data, admin),
         });
         await refresh();
       }}
@@ -209,7 +205,7 @@ function EditAccount({
       action={async (data) => {
         await api.request(`/api/v1/accounts/${account.id}`, "PATCH", {
           name: String(data.get("name") ?? "").trim(),
-          ...(own ? { admin: true, adult: true, child: false } : accountRoles(data, admin)),
+          ...(own ? { admin: true, adult: true, child: false } : formRoles(data, admin)),
         });
         await refresh();
       }}
@@ -263,18 +259,7 @@ export function UserSettings({
               <div className="account-card-header">
                 <div className="integration-card-title">
                   <h3>{account.name}</h3>
-                  <p>
-                    {[
-                      account.username !== account.name && account.username,
-                      account.admin && "Administrator",
-                      account.child
-                        ? `Child · ${account.allowed_age ?? 0}+`
-                        : account.adult && "Adult",
-                      own && "You",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
+                  <p>{accountSummary(account, own)}</p>
                 </div>
                 <div className="account-card-actions">
                   <ActionDialog label="Edit" icon="edit" title={`Edit ${account.name}`}>

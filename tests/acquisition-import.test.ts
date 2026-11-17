@@ -93,7 +93,7 @@ test("filename hints prefill review without changing claims or bypassing confirm
     const writes: unknown[] = [];
     const api = new Api("", null, async (_url, options) => {
       if (options.method === "GET") return reply(value);
-      writes.push(JSON.parse(options.body!));
+      writes.push(JSON.parse(options.body as string));
       return reply({});
     });
     const model = new AcquisitionImport(api, "download");
@@ -142,7 +142,7 @@ test("mixed season files retain selected coordinates and invalidate confirmation
   const writes: unknown[] = [];
   const api = new Api("", null, async (_url, options) => {
     if (options.method === "GET") return reply(value);
-    writes.push(JSON.parse(options.body!));
+    writes.push(JSON.parse(options.body as string));
     return reply({});
   });
   const model = new AcquisitionImport(api, "download");
@@ -170,7 +170,7 @@ test("reinspection discards approvals after the action succeeds and respects run
   const writes: unknown[] = [];
   const api = new Api("", null, async (_url, options) => {
     if (options.method === "GET") return reply(review());
-    writes.push(JSON.parse(options.body!));
+    writes.push(JSON.parse(options.body as string));
     return new Promise((resolve) => {
       finish = resolve;
     });

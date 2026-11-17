@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
+import {
+  gibibytes,
+  playbackCacheChanged,
+  playbackCacheDraft,
+  playbackCacheInput,
+} from "@foxytail/features";
 
 type CacheStatus = components["schemas"]["CacheStatus"];
 type CachePolicy = components["schemas"]["CachePolicy"];
-const gibibyte = 1024 ** 3;
 
 export function PlaybackCacheSettings({
   api,
@@ -20,10 +25,11 @@ export function PlaybackCacheSettings({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   function apply(status: CacheStatus) {
+    const draft = playbackCacheDraft(status.policy);
     setStatus(status);
-    setLimit(String(status.policy.max_bytes / gibibyte));
-    setReserve(String(status.policy.min_free_bytes / gibibyte));
-    setRetention(String(status.policy.retention_seconds / 3600));
+    setLimit(draft.limit);
+    setReserve(draft.reserve);
+    setRetention(draft.retention);
   }
   useEffect(() => {
     let disposed = false;
@@ -35,15 +41,8 @@ export function PlaybackCacheSettings({
       disposed = true;
     };
   }, [api, run]);
-  const maxBytes = Math.round(Number(limit) * gibibyte);
-  const minFreeBytes = Math.round(Number(reserve) * gibibyte);
-  const retentionSeconds = Math.round(Number(retention) * 3600);
-  const dirty = Boolean(
-    status &&
-    (maxBytes !== status.policy.max_bytes ||
-      minFreeBytes !== status.policy.min_free_bytes ||
-      retentionSeconds !== status.policy.retention_seconds),
-  );
+  const draft = { limit, reserve, retention };
+  const dirty = Boolean(status && playbackCacheChanged(draft, status.policy));
   return (
     <section className="settings-section">
       <h2>Playback cache</h2>
@@ -51,11 +50,11 @@ export function PlaybackCacheSettings({
         <>
           <dl>
             <dt>Used</dt>
-            <dd>{(status.used_bytes / gibibyte).toFixed(2)} GiB</dd>
+            <dd>{gibibytes(status.used_bytes, 2)}</dd>
             <dt>Reserved</dt>
-            <dd>{(status.reserved_bytes / gibibyte).toFixed(2)} GiB</dd>
+            <dd>{gibibytes(status.reserved_bytes, 2)}</dd>
             <dt>Disk free</dt>
-            <dd>{(status.free_bytes / gibibyte).toFixed(1)} GiB</dd>
+            <dd>{gibibytes(status.free_bytes, 1)}</dd>
           </dl>
           <form
             data-unsaved={dirty || undefined}
@@ -70,12 +69,7 @@ export function PlaybackCacheSettings({
                   const policy = await api.request<CachePolicy>(
                     "/api/v1/server/playback-cache",
                     "PUT",
-                    {
-                      max_bytes: maxBytes,
-                      min_free_bytes: minFreeBytes,
-                      retention_seconds: retentionSeconds,
-                      revision: status.policy.revision,
-                    },
+                    playbackCacheInput(draft, status.policy),
                   );
                   apply({ ...status, policy });
                   setSaved(true);

@@ -77,13 +77,18 @@ export function removeArtworkImage(api: Api, kind: ArtworkKind, id: string) {
   return artwork_remove_image(api, { kind, id, variant: "backdrop" });
 }
 
-export function candidateLanguages(candidates: readonly ArtworkCandidate[]) {
+export function candidateLanguages(candidates: readonly ArtworkCandidate[], preferred: string) {
   const counts = new Map<string, number>();
   for (const candidate of candidates) {
     const language = candidate.language ?? "";
     counts.set(language, (counts.get(language) ?? 0) + 1);
   }
-  return [...counts.entries()].sort((left, right) => right[1] - left[1]).map(([key]) => key);
+  return [...counts.entries()]
+    .sort(
+      (left, right) =>
+        Number(right[0] === preferred) - Number(left[0] === preferred) || right[1] - left[1],
+    )
+    .map(([key]) => key);
 }
 
 export function filterCandidates(candidates: readonly ArtworkCandidate[], language: string | null) {

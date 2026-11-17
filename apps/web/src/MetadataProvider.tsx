@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { integrations_list, type Api } from "@foxytail/sdk";
-import { MetadataRefresh } from "@foxytail/features";
-import type { Item, components } from "@foxytail/contracts";
-
-type Integration = components["schemas"]["Integration"];
-
-function entity(provider: string, kind: string): string {
-  if (provider === "musicbrainz") return "recording";
-  if (provider === "anilist") return "media";
-  return kind === "movie" ? "movie" : "tv";
-}
+import {
+  MetadataRefresh,
+  metadataLocalePattern,
+  metadataMatchEntity,
+  metadataMatchProviders,
+  metadataReferenceLabel,
+  providerReferencePattern,
+} from "@foxytail/features";
+import type { Integration, Item } from "@foxytail/contracts";
 
 export function MetadataProvider({
   api,
@@ -30,13 +29,7 @@ export function MetadataProvider({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const integrations = (await integrations_list(api)).filter(
-        (integration) =>
-          integration.enabled &&
-          ((integration.kind === "tmdb" && ["movie", "series", "anime"].includes(item.kind)) ||
-            (integration.kind === "musicbrainz" && item.kind === "music") ||
-            (integration.kind === "anilist" && item.kind === "anime")),
-      );
+      const integrations = metadataMatchProviders(await integrations_list(api), item.kind);
       if (!disposed) {
         setIntegrations(integrations);
         setSelected(integrations[0]?.id ?? "");
@@ -52,9 +45,7 @@ export function MetadataProvider({
     return (
       <p className="muted">Enable TMDB, MusicBrainz or AniList in Settings to match metadata.</p>
     );
-  const entityName = entity(integration.kind, item.kind);
-  const idLabel =
-    entityName === "recording" ? "Recording ID" : entityName === "movie" ? "Movie ID" : "Series ID";
+  const entityName = metadataMatchEntity(integration.kind, item.kind);
   return (
     <section className="metadata-provider" aria-label="Metadata provider">
       <form
@@ -88,17 +79,13 @@ export function MetadataProvider({
             </select>
           </label>
           <label>
-            {idLabel}
+            {metadataReferenceLabel(entityName)}
             <input
               name="provider_id"
               key={selected}
               required
               maxLength={36}
-              pattern={
-                entityName === "recording"
-                  ? "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-                  : "[1-9][0-9]{0,9}"
-              }
+              pattern={providerReferencePattern(integration.kind)}
             />
           </label>
           <label>
@@ -109,7 +96,7 @@ export function MetadataProvider({
               required
               minLength={2}
               maxLength={35}
-              pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+              pattern={metadataLocalePattern}
             />
           </label>
           <button>{state.running ? "Refreshing…" : "Refresh metadata"}</button>

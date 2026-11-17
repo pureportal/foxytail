@@ -1,7 +1,7 @@
 import type { Api } from "@foxytail/sdk";
 import type { Identity, Library } from "@foxytail/contracts";
 import { useState } from "react";
-import { isStandardLibrary } from "@foxytail/features";
+import { isStandardLibrary, librarySections, startLibraryScan } from "@foxytail/features";
 import { MetadataPolicy } from "../MetadataPolicy";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
@@ -30,9 +30,7 @@ export function LibrarySettings({
     setScanning(library.id);
     void run(async () => {
       try {
-        await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
-        for (const child of libraries.filter((entry) => entry.parent_id === library.id))
-          await api.request(`/api/v1/libraries/${child.id}/scan`, "POST");
+        await startLibraryScan(api, libraries, library);
         notify(`${library.name} scan started`);
         await refresh();
       } finally {
@@ -64,7 +62,7 @@ export function LibrarySettings({
             key={library.id}
             api={api}
             library={library}
-            sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
+            sections={librarySections(libraries, library)}
             scanning={scanning === library.id}
             refresh={refresh}
             run={run}
@@ -79,7 +77,7 @@ export function LibrarySettings({
             api={api}
             identity={identity}
             library={library}
-            sections={[library, ...libraries.filter((entry) => entry.parent_id === library.id)]}
+            sections={librarySections(libraries, library)}
             scanning={scanning === library.id}
             refresh={refresh}
             run={run}

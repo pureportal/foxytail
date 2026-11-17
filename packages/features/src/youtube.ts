@@ -244,6 +244,13 @@ export function youtubeResume(video: YoutubeVideo) {
     : null;
 }
 
+export function youtubeShareUrl(video: string, seconds: number | null) {
+  const link = new URL(`https://youtu.be/${encodeURIComponent(video)}`);
+  const start = Math.floor(seconds ?? 0);
+  if (start >= 5) link.searchParams.set("t", String(start));
+  return link.toString();
+}
+
 export function youtubeRegion(language: string) {
   const region = /^[a-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(language)?.[1];
   return region?.toUpperCase();
@@ -285,6 +292,8 @@ export function youtubeRemaining(video: YoutubeVideo) {
 }
 
 export type YoutubeFeedGroup = { label: string; videos: YoutubeVideo[] };
+
+export const youtubeFeedPreview = 24;
 
 export function youtubeFeedGroups(videos: readonly YoutubeVideo[], now = Date.now()) {
   const midnight = new Date(now);

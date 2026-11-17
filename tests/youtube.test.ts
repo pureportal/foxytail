@@ -12,6 +12,7 @@ import {
   youtubeRegion,
   youtubeRemaining,
   youtubeRoute,
+  youtubeShareUrl,
   youtubeStart,
 } from "../packages/features/src/youtube.ts";
 
@@ -136,4 +137,10 @@ test("Feeds group uploads by day and show time left", () => {
     "15 min left",
   );
   assert.equal(youtubeRemaining(video({ progress_seconds: 5, duration_seconds: 1500 })), null);
+});
+
+test("Share links start at the current position after the first seconds", () => {
+  assert.equal(youtubeShareUrl("dQw4w9WgXcQ", null), "https://youtu.be/dQw4w9WgXcQ");
+  assert.equal(youtubeShareUrl("dQw4w9WgXcQ", 4.9), "https://youtu.be/dQw4w9WgXcQ");
+  assert.equal(youtubeShareUrl("dQw4w9WgXcQ", 83.7), "https://youtu.be/dQw4w9WgXcQ?t=83");
 });

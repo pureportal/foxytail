@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { youtube_dismiss_progress, youtube_feed, youtube_home, type Api } from "@foxytail/sdk";
 import type { YoutubeHome as Home, YoutubeVideo } from "@foxytail/contracts";
-import { youtubeFeedGroups, youtubeRegion } from "@foxytail/features";
+import { youtubeFeedGroups, youtubeFeedPreview, youtubeRegion } from "@foxytail/features";
 import { Shelf, VideoGrid, VideoRow, YoutubeSkeleton, type OpenView } from "./YoutubeCards";
-
-const FEED_PREVIEW = 24;
 
 export function YoutubeHome({
   api,
@@ -61,13 +59,13 @@ export function YoutubeHome({
               </button>
             }
           >
-            {youtubeFeedGroups(expanded ? feed : feed.slice(0, FEED_PREVIEW)).map((group) => (
+            {youtubeFeedGroups(expanded ? feed : feed.slice(0, youtubeFeedPreview)).map((group) => (
               <div key={group.label} className="yt-feed-group">
                 <h3>{group.label}</h3>
                 <VideoGrid videos={group.videos} open={open} label={group.label} />
               </div>
             ))}
-            {!expanded && feed.length > FEED_PREVIEW && (
+            {!expanded && feed.length > youtubeFeedPreview && (
               <button type="button" className="yt-show-more" onClick={() => setExpanded(true)}>
                 Show more
               </button>

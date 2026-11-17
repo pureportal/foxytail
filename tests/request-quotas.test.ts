@@ -31,7 +31,7 @@ function fixture(handler?: (call: Call) => Promise<RequestPolicy>, protectedRequ
     const call = {
       path: parsed.pathname + parsed.search,
       method: options.method ?? "GET",
-      body: options.body ? JSON.parse(options.body) : undefined,
+      body: options.body ? JSON.parse(options.body as string) : undefined,
     };
     calls.push(call);
     const value = handler ? await handler(call) : policy;

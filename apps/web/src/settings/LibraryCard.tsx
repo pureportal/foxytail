@@ -5,6 +5,7 @@ import {
   folderCapacity,
   folderUsage,
   libraryKindLabels,
+  libraryItemsLabel,
   libraryKindSummary,
   type LibraryKind,
 } from "@foxytail/features";
@@ -43,7 +44,6 @@ export function LibraryCard({
       await refresh();
     });
   const folders = sections.flatMap((section) => section.folders);
-  const count = sections.reduce((total, section) => total + section.count, 0);
   return (
     <li className="library-card" data-unavailable={!library.available || undefined}>
       <header className="library-card-header">
@@ -54,7 +54,7 @@ export function LibraryCard({
               libraryKindSummary({
                 kinds: [...new Set(sections.flatMap((section) => section.kinds))],
               }),
-              `${count} ${count === 1 ? "item" : "items"}`,
+              libraryItemsLabel(sections),
             ]
               .filter(Boolean)
               .join(" · ")}

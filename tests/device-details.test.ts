@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deviceClient } from "../apps/web/src/settings/deviceDetails.ts";
+import { deviceClient } from "../packages/features/src/device-details.ts";
 
 test("device labels distinguish common browsers and operating systems", () => {
   for (const [agent, browser, os] of [

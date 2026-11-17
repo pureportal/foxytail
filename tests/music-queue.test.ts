@@ -20,7 +20,7 @@ function fixture() {
   const api = new Api("https://music.example", "token", async (path, options) => {
     if (options.method === "PUT" || options.method === "POST") {
       if (reject) return { ok: false, status: 403, json: async () => ({ error: "forbidden" }) };
-      const input = JSON.parse(options.body!);
+      const input = JSON.parse(options.body as string);
       if (input.revision !== persisted.revision)
         return { ok: false, status: 409, json: async () => ({ error: "queue_changed" }) };
       if (path.endsWith("/navigate")) {

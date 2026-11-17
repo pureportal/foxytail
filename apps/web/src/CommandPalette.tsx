@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
-import type { TitleTarget } from "@foxytail/features";
-import { ArtworkImage } from "./ArtworkImage";
 import {
-  emptyResults,
+  catalogSearchScopes,
+  emptyCatalogSearch,
   searchCatalog,
-  searchScopes,
-  type SearchResults,
-  type SearchScope,
-} from "./commandSearch";
+  type CatalogSearchResults,
+  type CatalogSearchScope,
+  type TitleTarget,
+} from "@foxytail/features";
+import { ArtworkImage } from "./ArtworkImage";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Icon, type IconName } from "./Icon";
 import type { Screen } from "./routes";
@@ -25,7 +25,7 @@ const destinations = [
 
 export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
-type Results = SearchResults & { query: string; scope: SearchScope };
+type Results = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
 
 type Entry = {
   key: string;
@@ -59,8 +59,12 @@ export function CommandPalette({
   onAsk?: (question: string) => void;
 }) {
   const [search, setSearch] = useState("");
-  const [scope, setScope] = useState<SearchScope>("all");
-  const [results, setResults] = useState<Results>({ ...emptyResults, query: "", scope: "all" });
+  const [scope, setScope] = useState<CatalogSearchScope>("all");
+  const [results, setResults] = useState<Results>({
+    ...emptyCatalogSearch,
+    query: "",
+    scope: "all",
+  });
   const query = search.trim();
   const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
@@ -103,7 +107,7 @@ export function CommandPalette({
   const advanced = localStorage.getItem("foxytail.settings.advanced") === "true";
   const titles =
     results.query === query && results.scope === scope && query.length >= 2 ? results : null;
-  const scopeLabel = searchScopes.find(([value]) => value === scope)?.[1] ?? "";
+  const scopeLabel = catalogSearchScopes.find(([value]) => value === scope)?.[1] ?? "";
   const groups: [string, Entry[]][] = titles
     ? [
         [
@@ -189,7 +193,7 @@ export function CommandPalette({
         <kbd>Esc</kbd>
       </div>
       <div className="command-scopes" role="group" aria-label="Search in">
-        {searchScopes.map(([value, label]) => (
+        {catalogSearchScopes.map(([value, label]) => (
           <button
             key={value}
             type="button"

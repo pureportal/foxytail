@@ -1,48 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { integrations_list, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
-import { integrationUrl } from "@foxytail/features";
+import {
+  enableMetadataProvider,
+  metadataCacheSeconds,
+  metadataIntegrations,
+  metadataProviderNeedsSetup,
+  metadataProviders,
+  saveMetadataProvider,
+  type MetadataProvider,
+} from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { IntegrationCard } from "./IntegrationCard";
-
-type ProviderKind = "tmdb" | "omdb" | "mdblist" | "anilist" | "musicbrainz" | "openlibrary";
-type Provider = { kind: ProviderKind; name: string; detail: string; url: string; keyUrl?: string };
-
-const providers: Provider[] = [
-  {
-    kind: "omdb",
-    name: "OMDb",
-    detail: "IMDb, Rotten Tomatoes, Metacritic",
-    url: "https://www.omdbapi.com",
-    keyUrl: "https://www.omdbapi.com/apikey.aspx",
-  },
-  {
-    kind: "mdblist",
-    name: "MDBList",
-    detail:
-      "Trakt, Letterboxd, Rotten Tomatoes audience, Metacritic users, Roger Ebert, MyAnimeList",
-    url: "https://api.mdblist.com",
-    keyUrl: "https://mdblist.com/preferences/",
-  },
-  { kind: "tmdb", name: "TMDB", detail: "Movies and series", url: "https://api.themoviedb.org" },
-  {
-    kind: "anilist",
-    name: "AniList",
-    detail: "Anime and manga",
-    url: "https://graphql.anilist.co",
-  },
-  { kind: "musicbrainz", name: "MusicBrainz", detail: "Music", url: "https://musicbrainz.org" },
-  {
-    kind: "openlibrary",
-    name: "Open Library",
-    detail: "Books and comics",
-    url: "https://openlibrary.org",
-  },
-];
-const defaultCacheSeconds = 86400;
 
 function ContactField({ defaultValue }: { defaultValue?: string | null }) {
   return (
@@ -59,25 +31,6 @@ function ContactField({ defaultValue }: { defaultValue?: string | null }) {
   );
 }
 
-function createProvider(
-  api: Api,
-  provider: Provider,
-  base_url: string,
-  options: object,
-  secret = "",
-) {
-  return api.request<{ id: string }>("/api/v1/integrations", "POST", {
-    kind: provider.kind,
-    name: provider.name,
-    base_url,
-    secret,
-    options: {
-      ...(provider.keyUrl ? {} : { cache_ttl_seconds: defaultCacheSeconds }),
-      ...options,
-    },
-  });
-}
-
 function ProviderEdit({
   api,
   provider,
@@ -85,7 +38,7 @@ function ProviderEdit({
   refresh,
 }: {
   api: Api;
-  provider: Provider;
+  provider: MetadataProvider;
   integration?: Integration;
   refresh: () => Promise<void>;
 }) {
@@ -97,25 +50,12 @@ function ProviderEdit({
           success="Saved."
           onSaved={close}
           action={async (data) => {
-            const secret = String(data.get("secret") ?? "");
-            const base_url = integrationUrl(String(data.get("url") ?? ""));
-            const options = {
-              ...(provider.keyUrl
-                ? {}
-                : { cache_ttl_seconds: Math.round(Number(data.get("cache_hours")) * 3600) }),
-              ...(provider.kind === "musicbrainz" ? { contact: data.get("contact") } : {}),
-            };
-            if (integration)
-              await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
-                name: integration.name,
-                base_url,
-                ...(secret ? { secret } : {}),
-                options,
-              });
-            else {
-              const { id } = await createProvider(api, provider, base_url, options, secret);
-              await api.request(`/api/v1/integrations/${id}`, "PATCH", { enabled: false });
-            }
+            await saveMetadataProvider(api, provider, integration, {
+              url: String(data.get("url") ?? ""),
+              secret: String(data.get("secret") ?? ""),
+              cacheHours: String(data.get("cache_hours")),
+              contact: String(data.get("contact") ?? ""),
+            });
             await refresh();
           }}
         >
@@ -155,7 +95,7 @@ function ProviderEdit({
                 max={24}
                 step="any"
                 required
-                defaultValue={(integration?.cache_ttl_seconds ?? defaultCacheSeconds) / 3600}
+                defaultValue={(integration?.cache_ttl_seconds ?? metadataCacheSeconds) / 3600}
               />
             </label>
           )}
@@ -172,26 +112,26 @@ function UnconfiguredProvider({
   refresh,
 }: {
   api: Api;
-  provider: Provider;
+  provider: MetadataProvider;
   run: (work: () => Promise<void>) => Promise<void>;
   refresh: () => Promise<void>;
 }) {
   const advanced = useAdvanced();
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const create = async (options: object, secret = "") => {
-    await createProvider(api, provider, provider.url, options, secret);
+  const create = async (setup?: { secret?: string; contact?: string }) => {
+    await enableMetadataProvider(api, provider, setup);
     await refresh();
   };
   const enable = () => {
-    if (provider.kind === "musicbrainz" || provider.keyUrl) {
+    if (metadataProviderNeedsSetup(provider)) {
       setAsking(true);
       return;
     }
     setSaving(true);
     void run(async () => {
       try {
-        await create({});
+        await create();
       } finally {
         setSaving(false);
       }
@@ -227,9 +167,10 @@ function UnconfiguredProvider({
             success="Enabled."
             onSaved={() => setAsking(false)}
             action={(data) =>
-              provider.keyUrl
-                ? create({}, String(data.get("secret") ?? "").trim())
-                : create({ contact: data.get("contact") })
+              create({
+                secret: String(data.get("secret") ?? ""),
+                contact: String(data.get("contact") ?? ""),
+              })
             }
           >
             {provider.keyUrl ? (
@@ -269,11 +210,7 @@ export function MetadataSettings({
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
   const refresh = useCallback(async () => {
     const integrations = await integrations_list(api);
-    setIntegrations(
-      integrations.filter((integration) =>
-        providers.some((provider) => provider.kind === integration.kind),
-      ),
-    );
+    setIntegrations(metadataIntegrations(integrations));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -283,7 +220,7 @@ export function MetadataSettings({
       <h2 className="settings-page-title">Metadata providers</h2>
       {integrations && (
         <ul className="integration-list">
-          {providers.map((provider) => {
+          {metadataProviders.map((provider) => {
             const configured = integrations.filter(
               (integration) => integration.kind === provider.kind,
             );

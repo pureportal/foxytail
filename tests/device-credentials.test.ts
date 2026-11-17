@@ -108,7 +108,7 @@ test("a device access expiry rotates once across concurrent session clients befo
         assert.equal(options.credentials, "omit");
         assert.equal(options.redirect, "error");
         assert.equal(options.headers!.Authorization, undefined);
-        const body = JSON.parse(options.body!);
+        const body = JSON.parse(options.body as string);
         assert.equal(body.refresh_token, JSON.parse(initial).refresh_token);
         assert.match(body.request_id, /^[a-f0-9-]{36}$/);
         started.resolve();
@@ -144,7 +144,7 @@ test("a lost refresh reply resumes after process recreation with the same durabl
   const replacement = credential({ access_token: "b".repeat(64), refresh_token: "d".repeat(64) });
   const bodies: string[] = [];
   const transport = async (_url: string, options: FetchOptions) => {
-    bodies.push(options.body!);
+    bodies.push(options.body as string);
     if (bodies.length === 1) throw new TypeError("Lost reply");
     return reply(replacement);
   };
@@ -179,7 +179,7 @@ test("failed rotated-credential storage keeps its prepared request recoverable w
     storage.read()!,
     "https://media.example",
     trustedRefreshTransport(async (_url, options) => {
-      bodies.push(options.body!);
+      bodies.push(options.body as string);
       return reply(replacement);
     }),
     storage.storage,
@@ -224,7 +224,7 @@ test("independent refreshers agree on one prepared request through protected-sto
   const requests: string[] = [];
   const replacement = credential({ access_token: "b".repeat(64), refresh_token: "d".repeat(64) });
   const transport = async (_url: string, options: FetchOptions) => {
-    requests.push(options.body!);
+    requests.push(options.body as string);
     return reply(replacement);
   };
   const clients = Array.from(

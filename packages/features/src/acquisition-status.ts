@@ -18,6 +18,18 @@ export const requestGroupLabels = {
 } as const;
 export type RequestGroup = keyof typeof requestGroupLabels;
 
+export const requestKindLabels: Record<string, string> = {
+  movie: "Movies",
+  series: "Series",
+  anime: "Anime",
+  music: "Music",
+  book: "Books",
+  children: "Children's books",
+  comic: "Comics",
+  manga: "Manga",
+  adult: "Protected",
+};
+
 export function requestGroup(request: MediaRequest): RequestGroup {
   switch (request.status) {
     case "awaiting_approval":

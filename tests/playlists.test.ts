@@ -182,7 +182,7 @@ test("playlist writes serialize edits and prevent switching the target during a 
   assert.equal(model.getSnapshot().selectedId, "list");
   assert.equal(model.getSnapshot().busy, true);
   assert.equal(writes.length, 1);
-  assert.deepEqual(JSON.parse(writes[0].body!), {
+  assert.deepEqual(JSON.parse(writes[0].body as string), {
     name: "List",
     revision: 1,
     definition: { kind: "manual", items: ["a", "b"] },
@@ -250,7 +250,7 @@ test("smart creation snapshots its rules and selects evaluated tracks without en
     new Api("https://media.example", "test-token", async (url, options) => {
       const route = new URL(url).pathname;
       if (options.method === "POST") {
-        posted = JSON.parse(options.body!);
+        posted = JSON.parse(options.body as string);
         started();
         await blocked;
         return response({ id: "smart" });
@@ -301,7 +301,7 @@ test("conflicting smart edits retain the draft target and deletion uses the relo
     new Api("https://media.example", "test-token", async (url, options) => {
       const address = new URL(url);
       if (options.method === "PUT") {
-        update = JSON.parse(options.body!);
+        update = JSON.parse(options.body as string);
         return { ok: false, status: 409, json: async () => ({ error: "playlist_changed" }) };
       }
       if (options.method === "DELETE") {

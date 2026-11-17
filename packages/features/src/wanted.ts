@@ -149,3 +149,12 @@ export function extraResolutions(versions: readonly DiscoverVersion[] | undefine
   const taken = new Set((versions ?? []).map((version) => version.resolution));
   return versionResolutions.filter((resolution) => !taken.has(resolution));
 }
+
+export const wantedListFields = [
+  ["preferred_groups", "Preferred groups"],
+  ["blocked_groups", "Blocked groups"],
+  ["excluded_words", "Excluded words"],
+  ["preferred_languages", "Preferred audio languages"],
+] as const;
+
+export type WantedListField = (typeof wantedListFields)[number][0];

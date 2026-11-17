@@ -31,7 +31,7 @@ function fixture(work?: (path: string, options: FetchOptions) => Promise<unknown
   const calls: Array<{ path: string; body: unknown }> = [];
   const current = record();
   const api = new Api("https://music.invalid", null, async (path, options) => {
-    calls.push({ path, body: options.body ? JSON.parse(options.body) : null });
+    calls.push({ path, body: options.body ? JSON.parse(options.body as string) : null });
     const value = work ? await work(path, options) : current;
     return { ok: true, status: 200, json: async () => value };
   });

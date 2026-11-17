@@ -94,7 +94,8 @@ test("artwork galleries use the matched TMDB title and filter by language", () =
     { file: "b.jpg", width: 1, height: 1, language: null, rating: 4 },
     { file: "c.jpg", width: 1, height: 1, language: "en", rating: 3 },
   ];
-  assert.deepEqual(candidateLanguages(candidates), ["en", ""]);
+  assert.deepEqual(candidateLanguages(candidates, "de"), ["en", ""]);
+  assert.deepEqual(candidateLanguages(candidates, ""), ["", "en"]);
   assert.deepEqual(
     filterCandidates(candidates, "").map((candidate) => candidate.file),
     ["b.jpg"],

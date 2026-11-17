@@ -4,6 +4,19 @@ import type { components } from "@foxytail/contracts";
 type DeviceInvitationLink = components["schemas"]["Invitation"];
 type DeviceInvitationReview = components["schemas"]["InvitationReview"];
 
+export const deviceInvitationStatusLabels: Record<
+  components["schemas"]["InvitationStatus"],
+  string
+> = {
+  pending: "Waiting for device",
+  claimed: "Review device",
+  approved: "Waiting for connection",
+  consumed: "Device connected",
+  denied: "Device denied",
+  cancelled: "Invitation cancelled",
+  expired: "Invitation expired",
+};
+
 interface Snapshot {
   invitation: DeviceInvitationLink | null;
   review: DeviceInvitationReview | null;

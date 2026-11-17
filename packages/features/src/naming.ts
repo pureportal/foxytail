@@ -10,3 +10,17 @@ export const namingProblemText: Record<string, (detail: string | null | undefine
       : `Add {${detail}} outside any < > section.`,
   path_separator: () => "Folder names cannot contain /. Use / in the file name instead.",
 };
+
+export const namingKindLabels: Record<string, string> = {
+  movie: "Movies",
+  series: "Series",
+  anime: "Anime",
+};
+
+export function withNamingToken(value: string, start: number, end: number, token: string) {
+  const inserted = `{${token}}`;
+  return {
+    value: `${value.slice(0, start)}${inserted}${value.slice(end)}`,
+    cursor: start + inserted.length,
+  };
+}

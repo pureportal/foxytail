@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
-import { message } from "@foxytail/features";
+import {
+  movie_metadata_automatic,
+  movie_metadata_link,
+  movie_metadata_links,
+  type Api,
+} from "@foxytail/sdk";
+import {
+  imdbIdPattern,
+  message,
+  movieMetadataLinkUrls,
+  movieMetadataLinksInput,
+  tmdbIdPattern,
+} from "@foxytail/features";
 import type { components } from "@foxytail/contracts";
 import { ActionForm } from "./ActionForm";
 import { Spinner } from "./Spinner";
@@ -27,7 +38,7 @@ export function MovieMetadataLinks({
     setError("");
     void run(async () => {
       try {
-        const links = await api.request<Links>(`/api/v1/movies/${id}/metadata-links`);
+        const links = await movie_metadata_links(api, { id });
         if (!disposed) setLinks(links);
       } catch (error) {
         if (!disposed) setError(message(error));
@@ -52,24 +63,11 @@ export function MovieMetadataLinks({
     <section>
       <h3>Metadata providers</h3>
       <div className="actions">
-        {links.tmdb_id && (
-          <a
-            href={`https://www.themoviedb.org/movie/${encodeURIComponent(links.tmdb_id)}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            TMDB
+        {movieMetadataLinkUrls(links).map((link) => (
+          <a key={link.label} href={link.url} target="_blank" rel="noreferrer">
+            {link.label}
           </a>
-        )}
-        {links.imdb_id && (
-          <a
-            href={`https://www.imdb.com/title/${encodeURIComponent(links.imdb_id)}/`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            IMDb
-          </a>
-        )}
+        ))}
         {!links.manual && <span>Automatic matching</span>}
       </div>
       <ActionForm
@@ -78,11 +76,12 @@ export function MovieMetadataLinks({
         success="Saved."
         disabled={resetting}
         action={async (data) => {
-          const tmdb_id = String(data.get("tmdb_id") ?? "").trim() || null;
-          const imdb_id = String(data.get("imdb_id") ?? "").trim() || null;
-          if (!tmdb_id && !imdb_id) throw new Error("Enter a TMDB or IMDb ID.");
-          await api.request(`/api/v1/movies/${id}/metadata-links`, "PUT", { tmdb_id, imdb_id });
-          setLinks({ tmdb_id, imdb_id, manual: true });
+          const input = movieMetadataLinksInput(
+            String(data.get("tmdb_id") ?? ""),
+            String(data.get("imdb_id") ?? ""),
+          );
+          await movie_metadata_link(api, { id }, input);
+          setLinks({ ...input, manual: true });
           await onRefresh();
         }}
       >
@@ -91,7 +90,7 @@ export function MovieMetadataLinks({
           <input
             name="tmdb_id"
             defaultValue={links.tmdb_id ?? ""}
-            pattern="[1-9][0-9]{0,9}"
+            pattern={tmdbIdPattern}
             maxLength={10}
             inputMode="numeric"
             autoComplete="off"
@@ -102,7 +101,7 @@ export function MovieMetadataLinks({
           <input
             name="imdb_id"
             defaultValue={links.imdb_id ?? ""}
-            pattern="tt[0-9]{7,10}"
+            pattern={imdbIdPattern}
             maxLength={12}
             placeholder="tt0133093"
             autoComplete="off"
@@ -118,8 +117,8 @@ export function MovieMetadataLinks({
             void run(async () => {
               setResetting(true);
               try {
-                await api.request(`/api/v1/movies/${id}/metadata-links`, "DELETE");
-                setLinks(await api.request<Links>(`/api/v1/movies/${id}/metadata-links`));
+                await movie_metadata_automatic(api, { id });
+                setLinks(await movie_metadata_links(api, { id }));
                 await onRefresh();
               } finally {
                 setResetting(false);

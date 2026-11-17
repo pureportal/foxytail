@@ -7,9 +7,9 @@ import type {
   TelevisionSeries,
 } from "@foxytail/contracts";
 
-export type SearchScope = "all" | "movies" | "series" | "books" | "albums" | "franchises";
+export type CatalogSearchScope = "all" | "movies" | "series" | "books" | "albums" | "franchises";
 
-export const searchScopes: readonly (readonly [SearchScope, string])[] = [
+export const catalogSearchScopes: readonly (readonly [CatalogSearchScope, string])[] = [
   ["all", "All"],
   ["movies", "Movies"],
   ["series", "Series"],
@@ -18,7 +18,7 @@ export const searchScopes: readonly (readonly [SearchScope, string])[] = [
   ["franchises", "Franchises"],
 ];
 
-export type SearchResults = {
+export type CatalogSearchResults = {
   movies: Movie[];
   series: TelevisionSeries[];
   books: Book[];
@@ -26,7 +26,7 @@ export type SearchResults = {
   franchises: FranchiseSummary[];
 };
 
-export const emptyResults: SearchResults = {
+export const emptyCatalogSearch: CatalogSearchResults = {
   movies: [],
   series: [],
   books: [],
@@ -40,12 +40,13 @@ const MIXED_LIMIT = 5;
 export async function searchCatalog(
   api: Api,
   query: string,
-  scope: SearchScope,
-): Promise<SearchResults> {
+  scope: CatalogSearchScope,
+): Promise<CatalogSearchResults> {
   const limit = scope === "all" ? MIXED_LIMIT : SCOPED_LIMIT;
   const parameters = new URLSearchParams({ query, limit: String(limit) });
-  const wanted = (category: Exclude<SearchScope, "all">) => scope === "all" || scope === category;
-  const page = async <T>(category: Exclude<SearchScope, "all">, path: string) =>
+  const wanted = (category: Exclude<CatalogSearchScope, "all">) =>
+    scope === "all" || scope === category;
+  const page = async <T>(category: Exclude<CatalogSearchScope, "all">, path: string) =>
     wanted(category) ? (await api.request<{ items: T[] }>(`${path}?${parameters}`)).items : [];
   const failSoft = <T>(work: Promise<T[]>) => work.catch(() => [] as T[]);
   const [movies, series, books, albums, franchises] = await Promise.all([

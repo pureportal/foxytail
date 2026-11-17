@@ -62,6 +62,7 @@ export {
   requestStatus,
   requestGroup,
   requestGroupLabels,
+  requestKindLabels,
   downloadStatus,
   downloadDetails,
   downloadActivity,
@@ -99,13 +100,21 @@ export {
   versionCategories,
   versionCategoryOf,
   versionResolutions,
+  wantedListFields,
   wantedResolution,
   withVersion,
   withWanted,
   wordList,
   type VersionCategory,
+  type WantedListField,
 } from "./wanted.ts";
-export { namingProblemText } from "./naming.ts";
+export { namingKindLabels, namingProblemText, withNamingToken } from "./naming.ts";
+export {
+  downloaderUpdate,
+  nordvpnCountryOptions,
+  vpnChoices,
+  type DownloaderDraft,
+} from "./downloader-settings.ts";
 export {
   PairingAdministration,
   pairingPolicyConsequence,
@@ -123,7 +132,7 @@ export {
   playlistRulesReady,
 } from "./playlist-rules.ts";
 export { Artwork } from "./artwork.ts";
-export { ArtworkSelection } from "./artwork-selection.ts";
+export { ArtworkSelection, artworkEntityLabel, artworkSearchKind } from "./artwork-selection.ts";
 export { providerCredits } from "./provider-credits.ts";
 export {
   DevicePairing,
@@ -134,10 +143,15 @@ export * from "./request-policy.ts";
 export * from "./manual-request.ts";
 export * from "./request-quota-usage.ts";
 export * from "./request-policy-profiles.ts";
-export { DeviceInvitations } from "./device-invitations.ts";
+export { DeviceInvitations, deviceInvitationStatusLabels } from "./device-invitations.ts";
+export { deviceClient } from "./device-details.ts";
 export { MusicMetadata, musicMetadataFields } from "./music-metadata.ts";
 export * from "./library-folders.ts";
+export * from "./catalog-import.ts";
 export * from "./storage-balance.ts";
+export * from "./library-administration.ts";
+export * from "./metadata-providers.ts";
+export * from "./metadata-policy.ts";
 export * from "./related-titles.ts";
 export { integrationUrl } from "./integration-address.ts";
 export {
@@ -195,9 +209,16 @@ export {
 } from "./ratings.ts";
 export * from "./artwork-images.ts";
 export * from "./metadata-fields.ts";
+export * from "./metadata-match.ts";
+export * from "./movie-metadata-links.ts";
 export * from "./youtube.ts";
 export * from "./recommendations.ts";
 export * from "./recommendation-conversation.ts";
 export * from "./image-cache.ts";
 export * from "./artwork-refresh.ts";
 export { allowedAge, canLowerRating, canRaiseRating, childAge } from "./age-ratings.ts";
+export * from "./accounts.ts";
+export * from "./mimorii.ts";
+export * from "./playback-cache.ts";
+export { youtubeConsoleLinks } from "./youtube-setup.ts";
+export * from "./catalog-search.ts";

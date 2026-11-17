@@ -10,7 +10,7 @@ function fixture(handler: (input: Input) => Promise<void> = async () => {}) {
   const api = new Api("https://server.example", null, async (url, options) => {
     assert.equal(new URL(url).pathname, "/api/v1/requests");
     assert.equal(options.method, "POST");
-    const input = JSON.parse(options.body!);
+    const input = JSON.parse(options.body as string);
     calls.push(input);
     await handler(input);
     return { ok: true, status: 200, json: async () => ({ id: "request", status: "monitoring" }) };

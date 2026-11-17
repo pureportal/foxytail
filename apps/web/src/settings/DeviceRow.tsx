@@ -1,6 +1,6 @@
 import type { Device } from "@foxytail/contracts";
+import { deviceClient } from "@foxytail/features";
 import { Icon } from "../Icon";
-import { deviceClient } from "./deviceDetails";
 
 const dateTime = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

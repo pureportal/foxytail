@@ -1,8 +1,5 @@
 import type { BalanceMove, BalancePlan } from "@foxytail/contracts";
-import { formatBytes, moveStatus, shortPath } from "@foxytail/features";
-
-const when = (value: string) =>
-  new Date(value).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+import { balanceMoveTime, formatBytes, moveStatus, shortPath } from "@foxytail/features";
 
 export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves: BalanceMove[] }) {
   return (
@@ -44,7 +41,7 @@ export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves:
                 <span className="storage-move-size">{formatBytes(move.bytes)}</span>
                 <span className="storage-move-state">
                   {moveStatus(move)}
-                  <time dateTime={move.updated_at}>{when(move.updated_at)}</time>
+                  <time dateTime={move.updated_at}>{balanceMoveTime(move.updated_at)}</time>
                 </span>
               </li>
             ))}

@@ -5,6 +5,14 @@ import {
   type MetricDefinition,
 } from "./MimoriiMetricFields";
 import type { Api } from "@foxytail/sdk";
+import {
+  mimoriiDefaultUrl,
+  mimoriiEnrollmentUrl,
+  mimoriiError,
+  mimoriiFailure,
+  mimoriiPolicy,
+  mimoriiStatusLabel,
+} from "@foxytail/features";
 import { useConfirm } from "../Confirmation";
 
 type ConnectionStatus = {
@@ -19,17 +27,9 @@ type ConnectionStatus = {
   last_error: string | null;
 };
 
-const errors: Record<string, string> = {
-  mimorii_invalid_url: "Enter an HTTPS Mimorii server URL.",
-  mimorii_invalid_code: "Paste the enrollment code from Mimorii.",
-  mimorii_code_rejected: "The code was rejected. Create a new enrollment code in Mimorii.",
-  mimorii_unreachable: "Mimorii could not be reached. Check the server URL and try again.",
-  mimorii_report_rejected: "Mimorii rejected the report. Check the monitor and try again.",
-};
-
 export function MimoriiSettings({ api }: { api: Api }) {
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
-  const [baseUrl, setBaseUrl] = useState("https://mimorii.app");
+  const [baseUrl, setBaseUrl] = useState(mimoriiDefaultUrl);
   const [code, setCode] = useState("");
   const [policy, setPolicy] = useState<ReportingPolicy>({
     enabled: false,
@@ -52,11 +52,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
         if (active) {
           setStatus(result);
           if (!initialized.current) {
-            setPolicy({
-              enabled: result.enabled,
-              report_problems: result.report_problems,
-              metrics: result.metrics,
-            });
+            setPolicy(mimoriiPolicy(result));
             initialized.current = true;
           }
           setLoadError(false);
@@ -73,21 +69,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
     };
   }, [api, busy, retry]);
 
-  let enrollmentUrl: string | null = null;
-  try {
-    const url = new URL(baseUrl.trim());
-    if (
-      url.protocol === "https:" ||
-      (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
-    ) {
-      url.pathname = `${url.pathname.replace(/\/$/, "").replace(/\/api$/, "")}/app/monitoring/heartbeats`;
-      url.search = "connect=foxytail";
-      url.hash = "";
-      if (!url.username && !url.password) enrollmentUrl = url.toString();
-    }
-  } catch {
-    enrollmentUrl = null;
-  }
+  const enrollmentUrl = mimoriiEnrollmentUrl(baseUrl);
 
   async function connect() {
     setBusy(true);
@@ -102,9 +84,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
       );
       setCode("");
     } catch (failure) {
-      setError(
-        errors[failure instanceof Error ? failure.message : ""] ?? "Connection failed. Try again.",
-      );
+      setError(mimoriiFailure(failure, "Connection failed. Try again."));
     } finally {
       setBusy(false);
     }
@@ -139,10 +119,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
     try {
       setStatus(await api.request<ConnectionStatus>("/api/v1/server/mimorii", "PATCH", policy));
     } catch (failure) {
-      setError(
-        errors[failure instanceof Error ? failure.message : ""] ??
-          "Settings could not be saved. Try again.",
-      );
+      setError(mimoriiFailure(failure, "Settings could not be saved. Try again."));
     } finally {
       setBusy(false);
     }
@@ -155,20 +132,14 @@ export function MimoriiSettings({ api }: { api: Api }) {
         !loadError && <p role="status">Loading…</p>
       ) : status.connected ? (
         <>
-          <p role="status">
-            {!status.enabled
-              ? "Reporting paused"
-              : status.last_error
-                ? "Reports failing"
-                : "Connected"}
-          </p>
+          <p role="status">{mimoriiStatusLabel(status)}</p>
           <p className="connection-address">{status.base_url}</p>
           {status.last_sent_at && (
             <p className="muted">Last report: {new Date(status.last_sent_at).toLocaleString()}</p>
           )}
           {status.last_error && (
             <p role="alert">
-              {errors[status.last_error] ?? "Health reports could not be sent. Check Mimorii."}
+              {mimoriiError(status.last_error, "Health reports could not be sent. Check Mimorii.")}
             </p>
           )}
           <button disabled={busy} onClick={() => void disconnect()}>

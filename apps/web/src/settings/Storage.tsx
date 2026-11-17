@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
-import { activeMove, balanceableLibraries, message, runActive } from "@foxytail/features";
+import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
 import { StorageDisks } from "./StorageDisks";
 import { StorageBalancing } from "./StorageBalancing";
 import { StorageMoves } from "./StorageMoves";
@@ -33,7 +33,7 @@ export function StorageSettings({
       await Promise.all([load(), loadPlan()]);
     });
   }, [run, load, loadPlan]);
-  const running = balance !== null && (runActive(balance) || activeMove(balance) !== null);
+  const running = balance !== null && balanceRunning(balance);
   const wasRunning = useRef(false);
   useEffect(() => {
     if (!running) {

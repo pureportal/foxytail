@@ -1,6 +1,7 @@
 import type { StorageBalance } from "@foxytail/contracts";
 import {
   activeMove,
+  balanceRunTime,
   formatBytes,
   moveStatus,
   percentLabel,
@@ -8,15 +9,6 @@ import {
   runTotals,
   shortPath,
 } from "@foxytail/features";
-
-const when = (value: string) =>
-  new Date(value).toLocaleString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 
 export function StorageStatus({ balance, running }: { balance: StorageBalance; running: boolean }) {
   const move = activeMove(balance);
@@ -54,11 +46,13 @@ export function StorageStatus({ balance, running }: { balance: StorageBalance; r
         <p>
           <strong>{outcome}</strong>
           <span className="muted">
-            {[totals, when(balance.run.finished_at)].filter(Boolean).join(" · ")}
+            {[totals, balanceRunTime(balance.run.finished_at)].filter(Boolean).join(" · ")}
           </span>
         </p>
       )}
-      {balance.next_run_at && <p className="muted">Next run {when(balance.next_run_at)}</p>}
+      {balance.next_run_at && (
+        <p className="muted">Next run {balanceRunTime(balance.next_run_at)}</p>
+      )}
     </div>
   );
 }

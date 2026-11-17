@@ -1,19 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { Identity, components } from "@foxytail/contracts";
-import { DeviceInvitations, message } from "@foxytail/features";
+import type { Identity } from "@foxytail/contracts";
+import { DeviceInvitations, deviceInvitationStatusLabels, message } from "@foxytail/features";
 import QRCode from "qrcode";
 import { Spinner } from "./Spinner";
-
-const statusLabels: Record<components["schemas"]["InvitationStatus"], string> = {
-  pending: "Waiting for device",
-  claimed: "Review device",
-  approved: "Waiting for connection",
-  consumed: "Device connected",
-  denied: "Device denied",
-  cancelled: "Invitation cancelled",
-  expired: "Invitation expired",
-};
 
 export function DeviceInvitation({
   api,
@@ -102,7 +92,7 @@ export function DeviceInvitation({
       ) : (
         <>
           <div className="invitation-summary">
-            <p role="status">{statusLabels[status]}</p>
+            <p role="status">{deviceInvitationStatusLabels[status]}</p>
             {!terminal && (
               <time dateTime={state.invitation.expires_at}>
                 Expires{" "}

@@ -4,6 +4,7 @@ import {
   displayPath,
   folderCapacity,
   folderUsage,
+  libraryItemsLabel,
   libraryRoots,
   sectionLabels,
 } from "@foxytail/features";
@@ -69,14 +70,13 @@ export function StandardLibraryCard({
   openSchedule: () => void;
 }) {
   const roots = libraryRoots(sections);
-  const count = sections.reduce((total, entry) => total + entry.count, 0);
   return (
     <li className="library-card" data-unavailable={!library.available || undefined}>
       <header className="library-card-header">
         <div className="library-card-title">
           <h3>{library.name}</h3>
           <p>
-            {`${count} ${count === 1 ? "item" : "items"}`}
+            {libraryItemsLabel(sections)}
             {!library.available && <span className="warning-text"> · Offline</span>}
           </p>
         </div>

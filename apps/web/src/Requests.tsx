@@ -12,6 +12,7 @@ import {
   skippedFileText,
   requestGroup,
   requestGroupLabels,
+  requestKindLabels,
   requestQuotaMessage,
   type RequestGroup,
   type TitleTarget,
@@ -35,17 +36,6 @@ import { DiscoverImageView } from "./DiscoverPoster";
 import { DownloadActivityBar, RequestProgressView } from "./RequestProgress";
 import "./requests.css";
 
-const kindLabels: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-  music: "Music",
-  book: "Books",
-  children: "Children's books",
-  comic: "Comics",
-  manga: "Manga",
-  adult: "Protected",
-};
 function mediaAction(kind: string): { icon: IconName; label: string } {
   if (isBookKind(kind)) return { icon: "book", label: "Open book" };
   if (kind === "music") return { icon: "music", label: "Open album" };
@@ -148,7 +138,7 @@ export function Requests({
   }, [requests, submission, run, refresh]);
   const watching = requests.some((request) => !["cancelled", "rejected"].includes(request.status));
   const kinds = [...new Set(requests.map((request) => request.kind))].filter(
-    (value) => value in kindLabels,
+    (value) => value in requestKindLabels,
   );
   const search = query.trim().toLocaleLowerCase();
   const visible = requests.filter(
@@ -251,7 +241,7 @@ export function Requests({
               value={kind}
               options={[
                 ["", "All types"],
-                ...kinds.map((value) => [value, kindLabels[value]!] as const),
+                ...kinds.map((value) => [value, requestKindLabels[value]!] as const),
               ]}
               onChange={setKind}
             />

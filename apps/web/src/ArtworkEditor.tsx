@@ -3,8 +3,12 @@ import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import {
   ArtworkSelection as Model,
+  artworkEntityLabel,
   artworkGallerySource,
   artworkRefreshedLabel,
+  artworkSearchKind,
+  metadataLocalePattern,
+  providerReferencePattern,
 } from "@foxytail/features";
 import { ArtworkPicker } from "./artwork/ArtworkPicker";
 import { Icon } from "./Icon";
@@ -203,7 +207,7 @@ export function ArtworkEditor({
                           >
                             {provider.entities.map((entity) => (
                               <option key={entity} value={entity}>
-                                {entity === "release" ? "Album edition" : "Release group"}
+                                {artworkEntityLabel(entity)}
                               </option>
                             ))}
                           </select>
@@ -215,14 +219,7 @@ export function ArtworkEditor({
                           void run(() =>
                             model.search({
                               integration_id: providerId,
-                              kind:
-                                entity === "movie"
-                                  ? "movie"
-                                  : entity === "tv"
-                                    ? "series"
-                                    : entity === "media"
-                                      ? "anime"
-                                      : "music",
+                              kind: artworkSearchKind(entity),
                               query,
                               locale,
                               page: 1,
@@ -253,7 +250,7 @@ export function ArtworkEditor({
                               required
                               minLength={2}
                               maxLength={35}
-                              pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+                              pattern={metadataLocalePattern}
                               disabled={disabled}
                               onChange={(event) => {
                                 model.resetSearch();
@@ -296,14 +293,7 @@ export function ArtworkEditor({
                             void run(() =>
                               model.search({
                                 integration_id: providerId,
-                                kind:
-                                  entity === "movie"
-                                    ? "movie"
-                                    : entity === "tv"
-                                      ? "series"
-                                      : entity === "media"
-                                        ? "anime"
-                                        : "music",
+                                kind: artworkSearchKind(entity),
                                 query,
                                 locale,
                                 entity,
@@ -330,11 +320,7 @@ export function ArtworkEditor({
                               required
                               maxLength={36}
                               disabled={disabled}
-                              pattern={
-                                provider.provider === "musicbrainz"
-                                  ? "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-                                  : "[1-9][0-9]{0,9}"
-                              }
+                              pattern={providerReferencePattern(provider.provider)}
                               onChange={(event) => setProviderReference(event.target.value)}
                             />
                           </label>

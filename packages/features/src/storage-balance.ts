@@ -60,6 +60,24 @@ export function runActive(balance: StorageBalance) {
   return Boolean(balance.run && !balance.run.finished_at);
 }
 
+export function balanceRunning(balance: StorageBalance) {
+  return runActive(balance) || activeMove(balance) !== null;
+}
+
+export function balanceRunTime(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function balanceMoveTime(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+}
+
 const outcomeLabels: Record<NonNullable<BalanceRun["outcome"]>, string> = {
   balanced: "Balanced",
   window_ended: "Time window ended",

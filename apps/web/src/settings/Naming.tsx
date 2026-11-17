@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { NamingPreview, NamingScheme, NamingSettings as Settings } from "@foxytail/contracts";
-import { message, namingProblemText } from "@foxytail/features";
+import { message, namingKindLabels, namingProblemText, withNamingToken } from "@foxytail/features";
 import "./naming.css";
-
-const kindLabels: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-};
 
 type Field = "folder" | "file";
 
@@ -76,13 +70,12 @@ export function NamingSettings({
     const value = field === "folder" ? folder : file;
     const start = input?.selectionStart ?? value.length;
     const end = input?.selectionEnd ?? value.length;
-    const next = `${value.slice(0, start)}{${token}}${value.slice(end)}`;
-    (field === "folder" ? setFolder : setFile)(next);
+    const next = withNamingToken(value, start, end, token);
+    (field === "folder" ? setFolder : setFile)(next.value);
     setSaved(false);
     requestAnimationFrame(() => {
       input?.focus();
-      const position = start + token.length + 2;
-      input?.setSelectionRange(position, position);
+      input?.setSelectionRange(next.cursor, next.cursor);
     });
   }
   function save() {
@@ -104,7 +97,7 @@ export function NamingSettings({
         <h2>Folder and file names</h2>
       </div>
       <div className="view-tabs naming-kinds" role="group" aria-label="Library type">
-        {Object.entries(kindLabels).map(([value, label]) => (
+        {Object.entries(namingKindLabels).map(([value, label]) => (
           <button
             key={value}
             type="button"

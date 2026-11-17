@@ -32,7 +32,7 @@ function fixture(handler?: (call: Call) => Promise<unknown>) {
     const call = {
       path: parsed.pathname + parsed.search,
       method: options.method ?? "GET",
-      body: options.body ? (JSON.parse(options.body) as unknown) : undefined,
+      body: options.body ? (JSON.parse(options.body as string) as unknown) : undefined,
     };
     calls.push(call);
     const value = handler

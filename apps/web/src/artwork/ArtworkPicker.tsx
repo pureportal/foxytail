@@ -152,8 +152,7 @@ function Gallery({
   onChoose: (file: string) => void;
 }) {
   const all = variant === "poster" ? candidates.posters : candidates.backdrops;
-  const languages = candidateLanguages(all);
-  const preferred = navigator.language.slice(0, 2).toLowerCase();
+  const languages = candidateLanguages(all, navigator.language.slice(0, 2).toLowerCase());
   const [language, setLanguage] = useState<string | null>(null);
   const shown = filterCandidates(all, language);
   if (!all.length)
@@ -165,18 +164,16 @@ function Gallery({
           <button type="button" aria-pressed={language === null} onClick={() => setLanguage(null)}>
             All
           </button>
-          {[...languages]
-            .sort((left, right) => Number(right === preferred) - Number(left === preferred))
-            .map((code) => (
-              <button
-                key={code || "none"}
-                type="button"
-                aria-pressed={language === code}
-                onClick={() => setLanguage(code)}
-              >
-                {code ? languageName(code) || code.toUpperCase() : "No text"}
-              </button>
-            ))}
+          {languages.map((code) => (
+            <button
+              key={code || "none"}
+              type="button"
+              aria-pressed={language === code}
+              onClick={() => setLanguage(code)}
+            >
+              {code ? languageName(code) || code.toUpperCase() : "No text"}
+            </button>
+          ))}
         </div>
       )}
       <ul aria-label={`${variantLabels[variant]} choices`}>

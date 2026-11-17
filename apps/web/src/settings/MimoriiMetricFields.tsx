@@ -1,3 +1,10 @@
+import {
+  mimoriiGroupSelected,
+  mimoriiMetricGroups,
+  toggleMimoriiGroup,
+  toggleMimoriiMetric,
+} from "@foxytail/features";
+
 export type MetricDefinition = { key: string; label: string; group: string };
 export type ReportingPolicy = { enabled: boolean; report_problems: boolean; metrics: string[] };
 
@@ -12,7 +19,6 @@ export function MimoriiMetricFields({
   disabled: boolean;
   onChange: (policy: ReportingPolicy) => void;
 }) {
-  const groups = [...new Set(available.map((metric) => metric.group))];
   return (
     <fieldset disabled={disabled}>
       <label className="row">
@@ -34,23 +40,12 @@ export function MimoriiMetricFields({
       <p className="muted">
         Only selected metrics are sent. Sending reports also reveals when this server is online.
       </p>
-      {groups.map((group) => {
-        const metrics = available.filter((metric) => metric.group === group);
-        const all = metrics.every((metric) => policy.metrics.includes(metric.key));
+      {mimoriiMetricGroups(available).map(({ group, metrics }) => {
+        const all = mimoriiGroupSelected(policy, metrics);
         return (
           <details key={group}>
             <summary>{group}</summary>
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...policy,
-                  metrics: all
-                    ? policy.metrics.filter((key) => !metrics.some((metric) => metric.key === key))
-                    : [...new Set([...policy.metrics, ...metrics.map((metric) => metric.key)])],
-                })
-              }
-            >
+            <button type="button" onClick={() => onChange(toggleMimoriiGroup(policy, metrics))}>
               {all ? "Clear" : "Select all"} {group.toLowerCase()}
             </button>
             {metrics.map((metric) => (
@@ -59,12 +54,7 @@ export function MimoriiMetricFields({
                   type="checkbox"
                   checked={policy.metrics.includes(metric.key)}
                   onChange={(event) =>
-                    onChange({
-                      ...policy,
-                      metrics: event.target.checked
-                        ? [...policy.metrics, metric.key]
-                        : policy.metrics.filter((key) => key !== metric.key),
-                    })
+                    onChange(toggleMimoriiMetric(policy, metric.key, event.target.checked))
                   }
                 />
                 {metric.label}

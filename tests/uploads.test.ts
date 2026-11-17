@@ -25,50 +25,43 @@ test("uploads resend lost parts, follow the server offset and report the import"
     status,
     json: async () => value,
   });
+  const offsets: number[] = [];
+  let failed = false;
+  let skipped = false;
   const api = new Api("", null, async (url, options) => {
     if (url === "/api/v1/uploads" && options.method === "POST") return json(upload());
     if (url === "/api/v1/uploads/upload") {
       if (stored.received === content.size && stored.state === "queued") stored.state = "imported";
       return json(upload());
     }
+    if (url.startsWith("/api/v1/uploads/upload/content")) {
+      const offset = Number(new URL(url, "https://server.invalid").searchParams.get("offset"));
+      const body = options.body as Blob;
+      offsets.push(offset);
+      if (!failed && offset === 8) {
+        failed = true;
+        throw new TypeError("network down");
+      }
+      if (!skipped && offset === 16) {
+        skipped = true;
+        stored.received = 18;
+        return json({ error: "upload_offset_mismatch" }, 409);
+      }
+      stored.received = offset + body.size;
+      if (stored.received === content.size) stored.state = "queued";
+      return json(upload());
+    }
     return json({ error: "not_found" }, 404);
   });
-  const offsets: number[] = [];
-  let failed = false;
-  let skipped = false;
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    const offset = Number(
-      new URL(String(input), "https://server.invalid").searchParams.get("offset"),
-    );
-    const body = init?.body as Blob;
-    offsets.push(offset);
-    if (!failed && offset === 8) {
-      failed = true;
-      throw new TypeError("network down");
-    }
-    if (!skipped && offset === 16) {
-      skipped = true;
-      stored.received = 18;
-      return new Response(JSON.stringify({ error: "upload_offset_mismatch" }), { status: 409 });
-    }
-    stored.received = offset + body.size;
-    if (stored.received === content.size) stored.state = "queued";
-    return new Response(JSON.stringify(upload()));
-  }) as typeof fetch;
-  try {
-    const queue = new UploadQueue(api, null);
-    const imported = new Promise<UploadEntry>((resolve) => queue.onImported(resolve));
-    await queue.add(content, { type: "series", series_id: "series" }, "Show");
-    const entry = await imported;
-    assert.equal(entry.state, "imported");
-    assert.equal(entry.itemId, "item");
-    assert.deepEqual(offsets, [0, 8, 8, 16, 18]);
-    assert.equal(stored.received, content.size);
-    queue.stop();
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  const queue = new UploadQueue(api, null);
+  const imported = new Promise<UploadEntry>((resolve) => queue.onImported(resolve));
+  await queue.add(content, { type: "series", series_id: "series" }, "Show");
+  const entry = await imported;
+  assert.equal(entry.state, "imported");
+  assert.equal(entry.itemId, "item");
+  assert.deepEqual(offsets, [0, 8, 8, 16, 18]);
+  assert.equal(stored.received, content.size);
+  queue.stop();
 });
 
 test("a resumed upload only accepts the same file", async () => {

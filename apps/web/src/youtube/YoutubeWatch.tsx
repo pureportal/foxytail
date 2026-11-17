@@ -19,6 +19,7 @@ import {
   youtubeDuration,
   youtubeMeta,
   youtubeResume,
+  youtubeShareUrl,
   youtubeSubscribers,
 } from "@foxytail/features";
 import { Icon } from "../Icon";
@@ -211,20 +212,17 @@ export function YoutubeWatch({
       }
     });
   const share = async () => {
-    const link = new URL("https://youtu.be/");
-    link.pathname = `/${video}`;
-    const seconds = Math.floor(latest.current?.position ?? 0);
-    if (seconds >= 5) link.searchParams.set("t", String(seconds));
+    const link = youtubeShareUrl(video, latest.current?.position ?? null);
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try {
-        await navigator.share({ title: detail?.video.title, url: link.toString() });
+        await navigator.share({ title: detail?.video.title, url: link });
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         throw error;
       }
       return;
     }
-    await navigator.clipboard.writeText(link.toString());
+    await navigator.clipboard.writeText(link);
     setShared(true);
     window.setTimeout(() => setShared(false), 2000);
   };

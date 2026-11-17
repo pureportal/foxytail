@@ -24,7 +24,7 @@ export * from "./generated-api.ts";
 export interface FetchOptions {
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Blob;
   credentials?: "omit" | "include";
   redirect?: "error";
   cache?: "no-store";
@@ -187,7 +187,7 @@ export class Api {
     }
     const send = async (token: string | null) => {
       if (token) headers.Authorization = `Bearer ${token}`;
-      return fetch(`${this.origin}${path}`, {
+      return this.transport(`${this.origin}${path}`, {
         method: "PUT",
         headers,
         body,
@@ -195,10 +195,10 @@ export class Api {
         redirect: "error",
         cache: "no-store",
         signal,
-      } as RequestInit);
+      });
     };
     const deviceSession = this.deviceSession;
-    let response: Response;
+    let response: Awaited<ReturnType<Transport>>;
     try {
       let token = deviceSession ? await deviceSession.authorization() : this.token;
       if (generation !== this.generation) throw new ApiError("session_changed", 409);

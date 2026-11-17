@@ -12,8 +12,13 @@ import {
   metadataChanged,
   metadataDraft,
   metadataFields,
+  metadataKindLabel,
+  metadataLock,
+  metadataLocksChanged,
+  metadataOverridden,
   metadataPatch,
   metadataSourceLabel,
+  metadataSources,
   type MetadataDraft,
 } from "@foxytail/features";
 import { Modal } from "./Modal";
@@ -28,14 +33,6 @@ import "./metadata-editor.css";
 type Record = components["schemas"]["MetadataRecord"];
 type History = components["schemas"]["MetadataHistory"];
 type Tab = "details" | "artwork" | "provider" | "history";
-
-const kindLabels: { [kind: string]: string } = {
-  movie: "Movie",
-  series: "Episode",
-  anime: "Anime episode",
-  music: "Track",
-  book: "Book",
-};
 
 export function MetadataEditor({
   api,
@@ -76,8 +73,7 @@ export function MetadataEditor({
     record &&
     draft &&
     baseline &&
-    (metadataChanged(draft, baseline) ||
-      JSON.stringify([...locks].sort()) !== JSON.stringify([...record.locked_fields].sort())),
+    (metadataChanged(draft, baseline) || metadataLocksChanged(locks, record.locked_fields)),
   );
   const load = async () => {
     const [record, history] = await Promise.all([
@@ -128,9 +124,7 @@ export function MetadataEditor({
     setSaved(false);
   };
   const lock = (field: string, locked: boolean) => {
-    setLocks((current) =>
-      locked ? [...new Set([...current, field])] : current.filter((entry) => entry !== field),
-    );
+    setLocks((current) => metadataLock(current, field, locked));
     setSaved(false);
   };
   const frame =
@@ -142,7 +136,7 @@ export function MetadataEditor({
         wide={wide}
         locked={locks.includes(field)}
         source={metadataSourceLabel(record?.provenance[field])}
-        canReset={(record?.provenance[field] as { source?: string } | undefined)?.source === "user"}
+        canReset={metadataOverridden(record?.provenance[field])}
         disabled={busy}
         onLock={(locked) => lock(field, locked)}
         onReset={() =>
@@ -178,7 +172,7 @@ export function MetadataEditor({
         )}
         <div>
           <strong>{draft?.title || item.title}</strong>
-          <span>{kindLabels[item.kind] ?? item.kind}</span>
+          <span>{metadataKindLabel(item.kind)}</span>
         </div>
       </div>
       <nav className="view-tabs metadata-editor-tabs" aria-label="Metadata sections">
@@ -298,15 +292,12 @@ export function MetadataEditor({
                 </tr>
               </thead>
               <tbody>
-                {[{ key: "title", label: "Title" }, ...fields].map((field) => {
-                  const source = metadataSourceLabel(record.provenance[field.key]);
-                  return source ? (
-                    <tr key={field.key}>
-                      <td>{field.label}</td>
-                      <td>{source}</td>
-                    </tr>
-                  ) : null;
-                })}
+                {metadataSources(record.provenance, fields).map((field) => (
+                  <tr key={field.key}>
+                    <td>{field.label}</td>
+                    <td>{field.source}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { downloader_reconnect, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
+import { downloaderUpdate, nordvpnCountryOptions, vpnChoices } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { Spinner } from "../Spinner";
 import { Icon } from "../Icon";
@@ -9,178 +10,12 @@ import "./download-settings.css";
 type Settings = components["schemas"]["DownloaderSettings"];
 type Vpn = components["schemas"]["Vpn"];
 
-const vpnChoices: [Vpn, string][] = [
-  ["none", "None"],
-  ["nordvpn", "NordVPN"],
-  ["wireguard", "WireGuard"],
-];
-
 const states: Record<Settings["state"], string> = {
   unconfigured: "Not set up",
   connecting: "Connecting…",
   ready: "Connected",
   failed: "Connection failed",
 };
-
-const nordvpnCountries = [
-  "AD",
-  "AE",
-  "AF",
-  "AG",
-  "AL",
-  "AM",
-  "AO",
-  "AR",
-  "AT",
-  "AU",
-  "AZ",
-  "BA",
-  "BB",
-  "BD",
-  "BE",
-  "BF",
-  "BG",
-  "BH",
-  "BJ",
-  "BM",
-  "BN",
-  "BO",
-  "BR",
-  "BS",
-  "BT",
-  "BW",
-  "BZ",
-  "CA",
-  "CH",
-  "CL",
-  "CO",
-  "CR",
-  "CV",
-  "CY",
-  "CZ",
-  "DE",
-  "DK",
-  "DO",
-  "DZ",
-  "EC",
-  "EE",
-  "EG",
-  "ES",
-  "ET",
-  "FI",
-  "FJ",
-  "FR",
-  "GB",
-  "GE",
-  "GH",
-  "GL",
-  "GM",
-  "GR",
-  "GT",
-  "GU",
-  "GY",
-  "HK",
-  "HN",
-  "HR",
-  "HU",
-  "ID",
-  "IE",
-  "IL",
-  "IM",
-  "IN",
-  "IQ",
-  "IS",
-  "IT",
-  "JE",
-  "JM",
-  "JO",
-  "JP",
-  "KE",
-  "KG",
-  "KH",
-  "KM",
-  "KR",
-  "KW",
-  "KY",
-  "KZ",
-  "LA",
-  "LB",
-  "LC",
-  "LI",
-  "LK",
-  "LR",
-  "LT",
-  "LU",
-  "LV",
-  "LY",
-  "MA",
-  "MC",
-  "MD",
-  "ME",
-  "MG",
-  "MK",
-  "MM",
-  "MN",
-  "MR",
-  "MT",
-  "MU",
-  "MV",
-  "MW",
-  "MX",
-  "MY",
-  "MZ",
-  "NG",
-  "NL",
-  "NO",
-  "NP",
-  "NZ",
-  "PA",
-  "PE",
-  "PG",
-  "PH",
-  "PK",
-  "PL",
-  "PR",
-  "PT",
-  "PY",
-  "QA",
-  "RO",
-  "RS",
-  "SC",
-  "SE",
-  "SG",
-  "SI",
-  "SK",
-  "SL",
-  "SN",
-  "SO",
-  "SR",
-  "SV",
-  "TD",
-  "TH",
-  "TJ",
-  "TN",
-  "TR",
-  "TT",
-  "TW",
-  "TZ",
-  "UA",
-  "US",
-  "UY",
-  "UZ",
-  "VE",
-  "VN",
-  "YE",
-  "ZA",
-  "ZM",
-];
-
-function countryOptions() {
-  const names = new Intl.DisplayNames(undefined, { type: "region" });
-  return nordvpnCountries
-    .map((code) => ({ code, name: names.of(code) ?? code }))
-    .sort((left, right) => left.name.localeCompare(right.name));
-}
 
 function VpnFields({ vpn, settings }: { vpn: Vpn; settings: Settings }) {
   const [config, setConfig] = useState("");
@@ -203,7 +38,7 @@ function VpnFields({ vpn, settings }: { vpn: Vpn; settings: Settings }) {
           Country
           <select name="vpn_country" defaultValue={settings.vpn_country ?? ""}>
             <option value="">Fastest</option>
-            {countryOptions().map((country) => (
+            {nordvpnCountryOptions().map((country) => (
               <option key={country.code} value={country.code}>
                 {country.name}
               </option>
@@ -299,20 +134,20 @@ export function DownloadSettings({
         success="Saved. Connecting…"
         onSaved={() => void load()}
         action={async (data) => {
-          const password = String(data.get("password") ?? "");
-          const secret = String(data.get("vpn_secret") ?? "").trim();
-          const country = String(data.get("vpn_country") ?? "").trim();
-          await api.request("/api/v1/downloader", "PUT", {
-            host: String(data.get("host") ?? "").trim(),
-            port: Number(data.get("port")),
-            username: String(data.get("username") ?? "").trim(),
-            ...(password ? { password } : {}),
-            connections: Number(data.get("connections")),
-            tls: true,
-            vpn,
-            ...(secret ? { vpn_secret: secret } : {}),
-            ...(vpn === "nordvpn" && country ? { vpn_country: country } : {}),
-          });
+          await api.request(
+            "/api/v1/downloader",
+            "PUT",
+            downloaderUpdate({
+              host: String(data.get("host") ?? ""),
+              port: Number(data.get("port")),
+              username: String(data.get("username") ?? ""),
+              password: String(data.get("password") ?? ""),
+              connections: Number(data.get("connections")),
+              vpn,
+              vpnSecret: String(data.get("vpn_secret") ?? ""),
+              vpnCountry: String(data.get("vpn_country") ?? ""),
+            }),
+          );
         }}
       >
         <fieldset>
@@ -378,7 +213,7 @@ export function DownloadSettings({
         <fieldset>
           <legend>VPN</legend>
           <div className="download-settings-vpn" role="radiogroup" aria-label="VPN">
-            {vpnChoices.map(([value, label]) => (
+            {vpnChoices.map(({ id: value, label }) => (
               <label key={value}>
                 <input
                   type="radio"
