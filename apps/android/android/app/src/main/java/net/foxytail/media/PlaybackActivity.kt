@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.media3.common.Player
 import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R.drawable as Media3Drawables
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -92,6 +93,10 @@ class PlaybackActivity : Activity() {
         view.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 showTitle(title.text, visibility == View.VISIBLE)
+                view.subtitleView?.setBottomPaddingFraction(
+                    if (visibility == View.VISIBLE) CONTROLS_SUBTITLE_PADDING
+                    else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
+                )
             }
         )
         pictureDialog = VideoPictureDialog(this, view)
@@ -344,6 +349,7 @@ class PlaybackActivity : Activity() {
 
     private companion object {
         const val CHAPTER_MARKER_COLOR = 0xCCFFFFFF.toInt()
+        const val CONTROLS_SUBTITLE_PADDING = 0.22f
     }
 
     private fun show(button: ImageButton, visible: Boolean) {
