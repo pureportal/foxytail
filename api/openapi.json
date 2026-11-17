@@ -10709,6 +10709,10 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
           }
         ]
       }

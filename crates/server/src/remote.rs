@@ -91,7 +91,7 @@ pub async fn send(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(post, path = "/api/v1/remote/receiver", operation_id = "remote_receive", tag = "remote", request_body = ReceiverPresence, responses((status = 200, body = RemoteCommands), (status = "default", body = crate::api::models::Error)), security(("bearer" = [])))]
+#[utoipa::path(post, path = "/api/v1/remote/receiver", operation_id = "remote_receive", tag = "remote", request_body = ReceiverPresence, responses((status = 200, body = RemoteCommands), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn receive(
     State(state): State<AppState>,
     headers: HeaderMap,
