@@ -58,6 +58,10 @@ jobs:
           sudo apt-get install -y build-essential pkg-config nasm libx264-dev libopenh264-dev libzimg-dev libva-dev libvpl-dev
           bash scripts/build-test-ffmpeg.sh "$RUNNER_TEMP/foxytail-test-ffmpeg"
           printf 'MEDIA_FFMPEG=%s/bin/ffmpeg\nMEDIA_FFPROBE=%s/bin/ffprobe\n' "$RUNNER_TEMP/foxytail-test-ffmpeg" "$RUNNER_TEMP/foxytail-test-ffmpeg" >> "$GITHUB_ENV"
+      - name: Install archive test tools
+        run: |
+          sudo apt-get install -y 7zip par2
+          printf 'FOXYTAIL_TEST_7ZIP=%s\nFOXYTAIL_TEST_PAR2=%s\n' "$(command -v 7z)" "$(command -v par2)" >> "$GITHUB_ENV"
       - name: Start NNTP download test services
         run: bash scripts/start-download-test-service.sh
       - run: pnpm install --frozen-lockfile
