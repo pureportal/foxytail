@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Api } from "@foxytail/sdk";
-import { TelevisionLibrary } from "../packages/features/src/television-library.ts";
+import { TelevisionLibrary, seriesCardMeta } from "../packages/features/src/television-library.ts";
 import { expectedEpisode, orderEntry } from "../packages/features/src/television-input.ts";
 
 function deferred<T>() {
@@ -278,4 +278,15 @@ test("catalog editor reads reject stale scope while inputs preserve explicit num
   assert.throws(() => expectedEpisode("1", "2", "", "", "2027-02-29"), /YYYY-MM-DD/);
   assert.throws(() => expectedEpisode("", "2", "", "", ""), /season and episode/);
   assert.equal(orderEntry("2", "1", "Group", false, ["first", "second"]).episode_ids.length, 2);
+});
+
+test("series cards shorten complete episode counts", () => {
+  assert.equal(
+    seriesCardMeta({ available_count: 25, episode_count: 25, genres: ["Animation", "Drama"] }),
+    "25 episodes · Animation",
+  );
+  assert.equal(
+    seriesCardMeta({ available_count: 3, episode_count: 12, genres: [] }),
+    "3/12 episodes",
+  );
 });

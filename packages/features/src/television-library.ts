@@ -438,3 +438,15 @@ export function seriesOverview(metadata: Record<string, unknown> | null | undefi
     ? metadata.overview
     : "";
 }
+
+export function seriesCardMeta(series: {
+  available_count: number;
+  episode_count: number;
+  genres: string[];
+}) {
+  const episodes =
+    series.available_count === series.episode_count
+      ? `${series.episode_count} episodes`
+      : `${series.available_count}/${series.episode_count} episodes`;
+  return [episodes, series.genres[0]].filter(Boolean).join(" · ");
+}

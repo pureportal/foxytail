@@ -11,6 +11,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage } from "@foxytail/contracts";
 import {
   TelevisionLibrary,
+  seriesCardMeta,
   seriesOverview,
   activeFilterCount,
   filterValues,
@@ -547,14 +548,7 @@ export function Television({
                     })
                   }
                 >
-                  <span>
-                    {[
-                      `${series.available_count}/${series.episode_count} episodes`,
-                      series.genres[0],
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                  <span>{seriesCardMeta(series)}</span>
                 </MediaPoster>
               ))}
             </ul>
