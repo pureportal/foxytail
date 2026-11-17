@@ -80,6 +80,7 @@ export function Books({
   onBack,
   manage,
   findBooks,
+  readRemotely,
 }: {
   api: Api;
   identity: Identity;
@@ -89,6 +90,7 @@ export function Books({
   onBack: () => void;
   manage: (page: string) => void;
   findBooks: (category: BookCategory | "") => void;
+  readRemotely: ((book: string) => Promise<void>) | null;
 }) {
   const admin = identity.admin;
   const model = useMemo(() => new Model(api), [api]);
@@ -195,7 +197,11 @@ export function Books({
             busy={disabled}
             heading={focus.heading}
             onBack={onBack}
-            onRead={openReader}
+            onRead={
+              readRemotely
+                ? () => void run(() => readRemotely(state.selected!.book.id))
+                : openReader
+            }
             onOpen={open}
             onBrowse={browse}
             onFinished={(finished) =>

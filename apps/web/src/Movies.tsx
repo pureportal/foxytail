@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
+import type { MoviePlaybackResolver } from "./playbackCapabilities";
 import type {
   Movie,
-  MoviePlayback,
+  MoviePlaybackInput,
   MovieVersion,
   MovieReview,
   ExtraType,
@@ -22,7 +23,6 @@ import {
   watchStatusLabels,
   type MovieFilters,
 } from "@foxytail/features";
-import { capabilities } from "./playbackCapabilities";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
 import { TitleCast } from "./TitleCast";
@@ -72,7 +72,11 @@ export function Movies({
   api: Api;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
-  play: (resolve: () => Promise<MoviePlayback | null>) => Promise<void>;
+  play: (
+    movie: string,
+    input: Omit<MoviePlaybackInput, "capabilities">,
+    resolve?: MoviePlaybackResolver,
+  ) => Promise<void>;
   route: MovieRoute;
   onRoute: (route: MovieRoute, replace?: boolean) => void;
   onBack: () => void;
@@ -200,18 +204,21 @@ export function Movies({
     editionVersions.find((version) => version.resolution === chosenResolution) ??
     editionVersions[0];
   const start = (version?: MovieVersion, resume = true, position?: number) => {
+    const movie = state.selected?.movie.id;
+    if (!movie || state.loading || state.busy) return Promise.resolve();
     playbackTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return play(() =>
-      model.playback(async () => ({
-        capabilities: (await capabilities(document.createElement("video"))).supported,
+    return play(
+      movie,
+      {
         edition_id: version?.extra_type ? null : state.edition,
         file_id: version?.file_id ?? null,
         expected_fingerprint: version?.fingerprint ?? null,
         resolution: !version && resolutions.length > 1 ? chosenResolution : null,
         resume,
         start_at: position ?? null,
-      })),
+      },
+      (request) => model.playback(request),
     );
   };
   const mainItem = state.versions.find((version) => !version.extra_type)?.item;
@@ -596,24 +603,7 @@ export function Movies({
                         setWatched: (watched) => model.setWatched(movie.id, watched),
                       },
                       open: () => onRoute({ detail: movie.id, search: route.search }),
-                      play: () =>
-                        void run(() =>
-                          play(async () =>
-                            api.request<MoviePlayback>(
-                              `/api/v1/movies/${movie.id}/playback`,
-                              "POST",
-                              {
-                                capabilities: (await capabilities(document.createElement("video")))
-                                  .supported,
-                                edition_id: null,
-                                file_id: null,
-                                expected_fingerprint: null,
-                                resume: true,
-                                start_at: null,
-                              },
-                            ),
-                          ),
-                        ),
+                      play: () => void run(() => play(movie.id, { resume: true })),
                       editArtwork: () =>
                         setArtworkTarget({ kind: "movie", id: movie.id, title: movie.title }),
                     })

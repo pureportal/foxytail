@@ -2511,6 +2511,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/remote/receiver": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["remote_receive"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/remote/receivers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["remote_receivers"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/remote/receivers/{id}/commands": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["remote_send"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/request-policy-profiles": {
     parameters: {
       query?: never;
@@ -5561,6 +5609,9 @@ export interface components {
       count: number;
       reason: string;
     };
+    ReceiverPresence: {
+      name: string;
+    };
     Recommendation: {
       answer?: components["schemas"]["RecommendationAnswer"] | null;
       error?: string | null;
@@ -5761,6 +5812,47 @@ export interface components {
       uncensored: boolean;
       upscaled: boolean;
       year: number | null;
+    };
+    RemoteCommand:
+      | {
+          edition_id?: string | null;
+          expected_fingerprint?: string | null;
+          file_id?: string | null;
+          movie_id: string;
+          resume: boolean;
+          start_at?: number | null;
+          type: "movie";
+        }
+      | {
+          order?: components["schemas"]["EpisodeOrder"] | null;
+          order_id?: string | null;
+          series_id?: string | null;
+          start_episode_id?: string | null;
+          type: "series";
+        }
+      | {
+          item_id: string;
+          type: "item";
+        }
+      | {
+          items: string[];
+          position: number;
+          type: "music";
+        }
+      | {
+          book_id: string;
+          type: "book";
+        }
+      | {
+          type: "stop";
+        };
+    RemoteCommands: {
+      commands: components["schemas"]["RemoteCommand"][];
+    };
+    RemoteReceiver: {
+      id: string;
+      local: boolean;
+      name: string;
     };
     ReportingPolicy: {
       enabled: boolean;
@@ -12797,6 +12889,95 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Recommendation"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  remote_receive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReceiverPresence"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RemoteCommands"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  remote_receivers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RemoteReceiver"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  remote_send: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RemoteCommand"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {

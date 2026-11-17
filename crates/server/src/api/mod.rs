@@ -130,6 +130,7 @@ impl Modify for Security {
         crate::playback::plan, crate::playback::create, crate::playback::cancel,
         crate::playback::progress, crate::playback::renew, crate::playback::original,
         crate::playback::hls, crate::music::playlists::browse::list, crate::music::playlists::create,
+        crate::remote::receivers, crate::remote::send, crate::remote::receive,
         crate::playback::offline::prepare, crate::playback::offline::remove, crate::playback::offline::complete,
         crate::playback::offline::delivery::media, crate::playback::offline::delivery::hls, crate::playback::offline::delivery::subtitle,
         crate::playback::offline::delivery::artwork, crate::playback::offline::sync::sync,

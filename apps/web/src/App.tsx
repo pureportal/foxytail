@@ -17,6 +17,7 @@ import {
   savedServers,
   renameSavedServer,
   movies_playback,
+  remote_send,
   serverCapabilities,
   type SavedServer,
   type ServerConnection,
@@ -27,6 +28,9 @@ import type {
   PairingChallenge,
   CollectionChoice,
   MoviePlayback,
+  MoviePlaybackInput,
+  RemoteCommand,
+  RemoteReceiver,
 } from "@foxytail/contracts";
 import { isWindows, invoke } from "./native";
 import { ViewerChoices, WhoIsWatching } from "./WhoIsWatching";
@@ -66,7 +70,8 @@ import { useRemoteControl } from "./useRemoteControl";
 import { Home } from "./Home";
 import { Modal } from "./Modal";
 import { ErrorNotice } from "./ErrorNotice";
-import { Toasts } from "./Toasts";
+import { Toasts, notify } from "./Toasts";
+import { RemotePlaybackButton } from "./RemotePlayback";
 import { Activation } from "./Activation";
 import { ScreenLoader } from "./ScreenLoader";
 import { useUnsavedChanges } from "./useUnsavedChanges";
@@ -77,7 +82,7 @@ import {
   type OfflineEntry,
   type TitleTarget,
 } from "@foxytail/features";
-import { capabilities } from "./playbackCapabilities";
+import { capabilities, type MoviePlaybackResolver } from "./playbackCapabilities";
 import { desktopOfflineStore } from "./offline/desktopStore";
 import { OfflineProvider } from "./offline/OfflineContext";
 import { useOfflineSync } from "./offline/useOfflineSync";
@@ -182,6 +187,7 @@ export function App() {
   const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
   const [homeVersion, setHomeVersion] = useState(0);
   const [playing, setPlaying] = useState<Item | null>(null);
+  const [remoteTarget, setRemoteTarget] = useState<RemoteReceiver | null>(null);
   const [playingFile, setPlayingFile] = useState<{ id: string; fingerprint: string } | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
   const [queuePlayback, setQueuePlayback] = useState<"music" | "television" | null>(null);
@@ -361,6 +367,9 @@ export function App() {
     setPlayingFile(null);
   }, [api, identity?.profile_id, identity?.unlocked]);
   useEffect(() => {
+    setRemoteTarget(null);
+  }, [api, identity?.session_id, identity?.profile_id]);
+  useEffect(() => {
     if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
     if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
@@ -391,7 +400,28 @@ export function App() {
   useEffect(() => {
     if (identity) void run(() => musicQueue.restore());
   }, [musicQueue, Boolean(identity), run]);
+  async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
+    try {
+      await remote_send(api, { id: target.id }, command);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
+      throw error;
+    }
+    notify(command.type === "stop" ? `Stopped on ${target.name}` : `Playing on ${target.name}`);
+  }
   function playItem(item: Item) {
+    if (remoteTarget) {
+      const target = remoteTarget;
+      void run(() =>
+        playRemotely(
+          target,
+          item.kind === "music"
+            ? { type: "music", items: [item.id], position: 0 }
+            : { type: "item", item_id: item.id },
+        ),
+      );
+      return;
+    }
     setError("");
     sleepTimer.clear();
     setPlayingFile(null);
@@ -428,23 +458,32 @@ export function App() {
     });
   }
   function playMovieById(id: string) {
-    return playMovie(async () =>
-      movies_playback(
-        api,
-        { id },
-        {
-          capabilities: (await capabilities(document.createElement("video"))).supported,
-          resume: true,
-        },
-      ),
-    );
+    return playMovie(id, { resume: true });
   }
-  async function playMovie(resolve: () => Promise<MoviePlayback | null>) {
+  async function playMovie(
+    movie: string,
+    input: Omit<MoviePlaybackInput, "capabilities">,
+    resolve: MoviePlaybackResolver = async (request) =>
+      movies_playback(api, { id: movie }, await request()),
+  ) {
+    if (remoteTarget)
+      return playRemotely(remoteTarget, {
+        type: "movie",
+        movie_id: movie,
+        edition_id: input.edition_id ?? null,
+        file_id: input.file_id ?? null,
+        expected_fingerprint: input.expected_fingerprint ?? null,
+        resume: input.resume ?? true,
+        start_at: input.start_at ?? null,
+      });
     const generation = scope.current;
     const action = ++videoAction.current;
     let selected: MoviePlayback | null;
     try {
-      selected = await resolve();
+      selected = await resolve(async () => ({
+        ...input,
+        capabilities: (await capabilities(document.createElement("video"))).supported,
+      }));
     } catch (error) {
       if (generation === scope.current && action === videoAction.current) throw error;
       return;
@@ -472,6 +511,7 @@ export function App() {
     setPlaying({ ...item, position: 0 });
   }
   async function startMusic(items: string[], position = 0) {
+    if (remoteTarget) return playRemotely(remoteTarget, { type: "music", items, position });
     sleepTimer.clear();
     setPlayingFile(null);
     videoAction.current++;
@@ -502,6 +542,14 @@ export function App() {
     setPlaying(result.item);
   }
   async function startVideo(series?: string, from?: VideoQueueStart) {
+    if (remoteTarget)
+      return playRemotely(remoteTarget, {
+        type: "series",
+        series_id: series ?? null,
+        start_episode_id: from?.start_episode_id ?? null,
+        order: from?.order ?? null,
+        order_id: from?.order_id ?? null,
+      });
     sleepTimer.clear();
     const generation = scope.current;
     const action = ++videoAction.current;
@@ -895,6 +943,16 @@ export function App() {
             navigate={(name) => leaveTo(name)}
             onSearch={() => setSearching(true)}
           >
+            {browsing && identity && (
+              <RemotePlaybackButton
+                api={api}
+                target={remoteTarget}
+                choose={setRemoteTarget}
+                stop={() => {
+                  if (remoteTarget) void run(() => playRemotely(remoteTarget, { type: "stop" }));
+                }}
+              />
+            )}
             {browsing && identity?.admin && <UploadButton api={api} identity={identity} />}
             {browsing && identity && (identity.shared || !identity.child) && (
               <button
@@ -1381,7 +1439,9 @@ export function App() {
                         play={startMusic}
                         resume={() => {
                           const state = musicQueue.getSnapshot().queue;
-                          return playQueued(state.items[state.position] ?? null, scope.current);
+                          return remoteTarget
+                            ? startMusic(state.items, state.position)
+                            : playQueued(state.items[state.position] ?? null, scope.current);
                         }}
                         clear={async () => {
                           await musicQueue.clear();
@@ -1403,6 +1463,11 @@ export function App() {
                           navigate({ screen: "Books", ...next }, { replace })
                         }
                         onBack={() => back({ screen: "Books", detail: null, search: route.search })}
+                        readRemotely={
+                          remoteTarget
+                            ? (book) => playRemotely(remoteTarget, { type: "book", book_id: book })
+                            : null
+                        }
                         manage={(page) => show("Settings", page)}
                         findBooks={(category) =>
                           navigate({

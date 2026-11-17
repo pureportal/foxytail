@@ -2516,6 +2516,43 @@ export function recommendations_ask(
   >(route, "POST", body, options);
 }
 
+export function remote_receive(
+  api: Api,
+  body: NonNullable<operations["remote_receive"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["remote_receive"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote/receiver";
+  return api.request<operations["remote_receive"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function remote_receivers(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["remote_receivers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote/receivers";
+  return api.request<
+    operations["remote_receivers"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function remote_send(
+  api: Api,
+  parameters: operations["remote_send"]["parameters"]["path"],
+  body: NonNullable<operations["remote_send"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/remote/receivers/{id}/commands".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "POST", body, options);
+}
+
 export function request_automatic_acquisition_disable(
   api: Api,
   parameters: operations["request_automatic_acquisition_disable"]["parameters"]["path"],

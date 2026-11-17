@@ -47,6 +47,7 @@ const drawings = {
   arrowDown: require("./assets/icons/arrowDown.png"),
   trash: require("./assets/icons/trash.png"),
   edit: require("./assets/icons/edit.png"),
+  cast: require("./assets/icons/cast.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;

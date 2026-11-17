@@ -99,7 +99,11 @@ async fn main() -> anyhow::Result<()> {
             let listener = tokio::net::TcpListener::bind(&state.config.listen).await?;
             tracing::info!(listen=%state.config.listen,"Server listening");
             let monitoring = tokio::spawn(media_server::mimorii::run(state.clone()));
-            axum::serve(listener, media_server::router(state))
+            axum::serve(
+                listener,
+                media_server::router(state)
+                    .into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
                 .with_graceful_shutdown(async {
                     let _ = tokio::signal::ctrl_c().await;
                 })

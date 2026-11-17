@@ -1,0 +1,129 @@
+use crate::{
+    AppState, auth,
+    error::{ApiError, ApiResult},
+};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{Extensions, HeaderMap, StatusCode},
+};
+use models::{ReceiverPresence, RemoteCommand, RemoteCommands, RemoteReceiver};
+use serde_json::{Value, json};
+use std::{
+    net::IpAddr,
+    time::{Duration, Instant},
+};
+use uuid::Uuid;
+
+pub mod models;
+mod network;
+
+const RECEIVE_WINDOW: Duration = Duration::from_secs(15);
+const RECEIVE_INTERVAL: Duration = Duration::from_millis(500);
+const AVAILABLE_RECEIVER: &str = "r.last_seen>clock_timestamp()-interval '40 seconds' AND s.device AND NOT s.revoked AND NOT s.locked AND s.expires_at>clock_timestamp() AND s.id<>$1 AND ($3 OR s.account_id=$2 OR EXISTS(SELECT 1 FROM shared_device_viewers v WHERE v.session_id=s.id AND v.account_id=$2))";
+
+#[utoipa::path(get, path = "/api/v1/remote/receivers", operation_id = "remote_receivers", tag = "remote", responses((status = 200, body = Vec<RemoteReceiver>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn receivers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    extensions: Extensions,
+) -> ApiResult<Json<Vec<RemoteReceiver>>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let caller = network::client_address(&headers, &extensions);
+    let query = format!(
+        "SELECT r.session_id,r.name,r.address FROM remote_receivers r JOIN sessions s ON s.id=r.session_id WHERE {AVAILABLE_RECEIVER}"
+    );
+    let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(identity.session_id)
+        .bind(identity.account_id)
+        .bind(identity.admin)
+        .fetch_all(&state.db)
+        .await?;
+    let mut receivers: Vec<RemoteReceiver> = rows
+        .into_iter()
+        .map(|(id, name, address)| RemoteReceiver {
+            id,
+            name,
+            local: caller
+                .zip(address.and_then(|address| address.parse::<IpAddr>().ok()))
+                .is_some_and(|(caller, receiver)| network::same_network(caller, receiver)),
+        })
+        .collect();
+    receivers.sort_by_cached_key(|receiver| (!receiver.local, receiver.name.to_lowercase()));
+    Ok(Json(receivers))
+}
+
+#[utoipa::path(post, path = "/api/v1/remote/receivers/{id}/commands", operation_id = "remote_send", tag = "remote", params(("id" = Uuid, Path)), request_body = RemoteCommand, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn send(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(command): Json<RemoteCommand>,
+) -> ApiResult<StatusCode> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    command.validate()?;
+    auth::throttle(&state, &format!("remote_send:{}", identity.session_id), 60).await?;
+    let command = serde_json::to_value(&command)
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_remote_command"))?;
+    let mut tx = state.db.begin().await?;
+    sqlx::query(
+        "DELETE FROM remote_commands WHERE receiver_id=$1 AND created_at<clock_timestamp()-interval '30 seconds'",
+    )
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+    let query = format!(
+        "INSERT INTO remote_commands(receiver_id,sender_session_id,command) SELECT r.session_id,$1,$5 FROM remote_receivers r JOIN sessions s ON s.id=r.session_id WHERE r.session_id=$4 AND {AVAILABLE_RECEIVER}"
+    );
+    let queued = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(identity.session_id)
+        .bind(identity.account_id)
+        .bind(identity.admin)
+        .bind(id)
+        .bind(command)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if queued == 0 {
+        return Err(ApiError(StatusCode::NOT_FOUND, "receiver_unavailable"));
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(post, path = "/api/v1/remote/receiver", operation_id = "remote_receive", tag = "remote", request_body = ReceiverPresence, responses((status = 200, body = RemoteCommands), (status = "default", body = crate::api::models::Error)), security(("bearer" = [])))]
+pub async fn receive(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    extensions: Extensions,
+    Json(presence): Json<ReceiverPresence>,
+) -> ApiResult<Json<RemoteCommands>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let name = models::validate_name(&presence.name)?;
+    let address = network::client_address(&headers, &extensions).map(|address| address.to_string());
+    let registered = sqlx::query(
+        "INSERT INTO remote_receivers(session_id,name,address,last_seen) SELECT s.id,$2,$3,clock_timestamp() FROM sessions s WHERE s.id=$1 AND s.device ON CONFLICT(session_id) DO UPDATE SET name=excluded.name,address=excluded.address,last_seen=excluded.last_seen",
+    )
+    .bind(identity.session_id)
+    .bind(name)
+    .bind(address)
+    .execute(&state.db)
+    .await?
+    .rows_affected();
+    if registered == 0 {
+        return Err(ApiError(StatusCode::FORBIDDEN, "device_required"));
+    }
+    let deadline = Instant::now() + RECEIVE_WINDOW;
+    loop {
+        let commands: Vec<Value> = sqlx::query_scalar(
+            "WITH taken AS (DELETE FROM remote_commands WHERE receiver_id=$1 RETURNING id,command,created_at) SELECT command FROM taken WHERE created_at>clock_timestamp()-interval '30 seconds' ORDER BY id",
+        )
+        .bind(identity.session_id)
+        .fetch_all(&state.db)
+        .await?;
+        if !commands.is_empty() || Instant::now() >= deadline {
+            return crate::api::response(json!({ "commands": commands }));
+        }
+        tokio::time::sleep(RECEIVE_INTERVAL).await;
+    }
+}

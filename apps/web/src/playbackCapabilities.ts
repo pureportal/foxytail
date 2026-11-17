@@ -1,4 +1,13 @@
-import type { Capabilities, FileTracks } from "@foxytail/contracts";
+import type {
+  Capabilities,
+  FileTracks,
+  MoviePlayback,
+  MoviePlaybackInput,
+} from "@foxytail/contracts";
+
+export type MoviePlaybackResolver = (
+  request: () => Promise<MoviePlaybackInput>,
+) => Promise<MoviePlayback | null>;
 
 export async function capabilities(
   media: HTMLMediaElement,

@@ -87,11 +87,15 @@ export function Books({
   api,
   run,
   initialBook,
+  openReader = false,
+  readRemotely,
   returnTo,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   initialBook?: string | null;
+  openReader?: boolean;
+  readRemotely: ((book: string) => Promise<void>) | null;
   returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
@@ -116,8 +120,19 @@ export function Books({
   };
   useEffect(() => () => model.clear(), [model]);
   useEffect(() => {
-    if (initialBook) void run(() => model.select(initialBook));
-  }, [model, run, initialBook]);
+    if (!initialBook) return;
+    void run(async () => {
+      await model.select(initialBook);
+      const opened = model.getSnapshot().selected;
+      if (!openReader || opened?.book.id !== initialBook) return;
+      const file = preferredFile(
+        opened,
+        preferredLanguage(opened, deviceLanguages),
+        androidReadable,
+      );
+      if (file) setReading(file.id);
+    });
+  }, [model, run, initialBook, openReader]);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 350);
     return () => clearTimeout(timer);
@@ -132,6 +147,8 @@ export function Books({
     });
   }, [model, run, category, search, browsing]);
   const selected = state.selected;
+  const read = (file: string) =>
+    readRemotely && selected ? void run(() => readRemotely(selected.book.id)) : setReading(file);
   const file = selected?.files.find((entry) => entry.id === reading) ?? null;
   const language = !selected
     ? null
@@ -265,7 +282,7 @@ export function Books({
                           : `Continue · ${percent}%`
                     }
                     disabled={disabled}
-                    action={() => setReading(primary.id)}
+                    action={() => read(primary.id)}
                   />
                 )}
                 {readable
@@ -275,7 +292,7 @@ export function Books({
                       key={entry.id}
                       title={`Read ${bookFormatLabel(entry.format)}`}
                       disabled={disabled}
-                      action={() => setReading(entry.id)}
+                      action={() => read(entry.id)}
                     />
                   ))}
                 <TitleStateButtons

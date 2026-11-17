@@ -54,6 +54,7 @@ const icons = {
   arrowDown: "ArrowDown",
   trash: "Trash2",
   edit: "Pencil",
+  cast: "Cast",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
 const size = 72;

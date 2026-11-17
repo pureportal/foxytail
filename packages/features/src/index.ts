@@ -222,3 +222,4 @@ export * from "./mimorii.ts";
 export * from "./playback-cache.ts";
 export { youtubeConsoleLinks } from "./youtube-setup.ts";
 export * from "./catalog-search.ts";
+export * from "./remote-playback.ts";

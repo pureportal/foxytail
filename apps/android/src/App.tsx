@@ -11,6 +11,7 @@ import {
   BackHandler,
   Platform,
   StyleSheet,
+  ToastAndroid,
   View,
   useTVEventHandler,
 } from "react-native";
@@ -18,7 +19,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Api,
   ApiError,
+  catalog_item,
   checkServer,
+  remote_send,
   savedServers,
   renameSavedServer,
   serverConnection,
@@ -35,6 +38,8 @@ import type {
   PairingChallenge,
   CollectionChoice,
   MoviePlaybackInput,
+  RemoteCommand,
+  RemoteReceiver,
 } from "@foxytail/contracts";
 import Media from "./specs/NativeMedia";
 import { nativeTransport } from "./transport";
@@ -60,6 +65,7 @@ import {
   OfflineLibrary,
   message,
   offlineOwner,
+  receiveRemoteCommands,
   type TitleTarget,
   type VideoQueueStart,
 } from "@foxytail/features";
@@ -76,6 +82,7 @@ import { Settings, type SettingsPage } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
 import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
+import { RemotePlaybackButton } from "./RemotePlayback";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
@@ -172,8 +179,13 @@ export function App() {
   const [franchiseTarget, setFranchiseTarget] = useState<string | null>(null);
   const [askQuestion, setAskQuestion] = useState<string | null>(null);
   const [queueRequest, setQueueRequest] = useState(0);
+  const [remoteTarget, setRemoteTarget] = useState<RemoteReceiver | null>(null);
+  const [remoteReading, setRemoteReading] = useState<{ book: string; request: number } | null>(
+    null,
+  );
   const selectTab = useCallback((value: NativeTab) => {
     setSettingsPage(null);
+    setRemoteReading(null);
     setReturnTab(null);
     setSeriesTarget(null);
     setReleaseTarget(null);
@@ -385,6 +397,29 @@ export function App() {
   useEffect(() => {
     setPickedNzb(null);
   }, [api, identity?.profile_id]);
+  useEffect(() => {
+    setRemoteTarget(null);
+  }, [api, identity?.session_id, identity?.profile_id]);
+  const remoteCommand = useRef<(command: RemoteCommand) => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    remoteCommand.current = handleRemoteCommand;
+  });
+  useEffect(() => {
+    if (!Platform.isTV || Platform.OS !== "android" || !api || !identity) return;
+    return receiveRemoteCommands(
+      api,
+      Platform.constants.Model,
+      (command) => remoteCommand.current(command),
+      (failure) => {
+        if (
+          failure instanceof ApiError &&
+          ["session_changed", "sign_in_required", "session_locked"].includes(failure.code)
+        )
+          return;
+        setError(message(failure));
+      },
+    );
+  }, [api, identity?.session_id, identity?.profile_id]);
   useEffect(() => {
     setSeriesTarget(null);
     setReleaseTarget(null);
@@ -850,8 +885,72 @@ export function App() {
       ],
     );
   }
+  async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
+    if (!api) return;
+    try {
+      await remote_send(api, { id: target.id }, command);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
+      throw error;
+    }
+    ToastAndroid.show(
+      command.type === "stop" ? `Stopped on ${target.name}` : `Playing on ${target.name}`,
+      ToastAndroid.SHORT,
+    );
+  }
+  async function handleRemoteCommand(command: RemoteCommand) {
+    switch (command.type) {
+      case "movie":
+        return playMovie(command.movie_id, {
+          edition_id: command.edition_id,
+          file_id: command.file_id,
+          expected_fingerprint: command.expected_fingerprint,
+          resume: command.resume,
+          start_at: command.start_at,
+        });
+      case "series":
+        return playSeries(
+          command.series_id ?? undefined,
+          command.start_episode_id
+            ? {
+                start_episode_id: command.start_episode_id,
+                order: command.order ?? undefined,
+                order_id: command.order_id ?? undefined,
+              }
+            : undefined,
+        );
+      case "item":
+        if (api) await play(await catalog_item(api, { id: command.item_id }));
+        return;
+      case "music":
+        selectTab("music");
+        setQueueRequest((value) => value + 1);
+        return startMusic(command.items, command.position);
+      case "book":
+        selectTab("books");
+        setBookTarget(command.book_id);
+        setRemoteReading((current) => ({
+          book: command.book_id,
+          request: (current?.request ?? 0) + 1,
+        }));
+        return;
+      case "stop":
+        playIntent.current++;
+        return Media.stop();
+    }
+  }
   async function startMusic(items?: string[], position = 0) {
     if (!api || !identity || !musicQueue) return;
+    if (remoteTarget) {
+      if (items) return playRemotely(remoteTarget, { type: "music", items, position });
+      await musicQueue.restore();
+      const { queue } = musicQueue.getSnapshot();
+      return playRemotely(remoteTarget, {
+        type: "music",
+        items: queue.items,
+        position: queue.position,
+      });
+    }
     const generation = scope.current;
     const intent = ++playIntent.current;
     await Media.stop();
@@ -868,6 +967,8 @@ export function App() {
     );
   }
   async function play(item: Item) {
+    if (remoteTarget && item.kind !== "music")
+      return playRemotely(remoteTarget, { type: "item", item_id: item.id });
     if (item.kind === "music") {
       await startMusic([item.id]);
       return;
@@ -886,6 +987,14 @@ export function App() {
     );
   }
   async function playSeries(series?: string, from?: VideoQueueStart) {
+    if (remoteTarget)
+      return playRemotely(remoteTarget, {
+        type: "series",
+        series_id: series ?? null,
+        start_episode_id: from?.start_episode_id ?? null,
+        order: from?.order ?? null,
+        order_id: from?.order_id ?? null,
+      });
     if (!identity || !videoQueue) return;
     const generation = scope.current;
     const intent = ++playIntent.current;
@@ -907,6 +1016,16 @@ export function App() {
     }
   }
   async function playMovie(movie: string, input: Omit<MoviePlaybackInput, "capabilities">) {
+    if (remoteTarget)
+      return playRemotely(remoteTarget, {
+        type: "movie",
+        movie_id: movie,
+        edition_id: input.edition_id ?? null,
+        file_id: input.file_id ?? null,
+        expected_fingerprint: input.expected_fingerprint ?? null,
+        resume: input.resume ?? true,
+        start_at: input.start_at ?? null,
+      });
     if (!identity) return;
     const generation = scope.current;
     const intent = ++playIntent.current;
@@ -927,6 +1046,7 @@ export function App() {
   }
   function openTitle(target: TitleTarget) {
     setReturnTab(tab);
+    setRemoteReading(null);
     if (target.type === "series") {
       setSeriesTarget(target.id);
       setTab("series");
@@ -1109,6 +1229,16 @@ export function App() {
                     });
                     const restored = await api!.restore();
                     await acceptIdentity(restored, generation, api!);
+                  }}
+                />
+              )}
+              {!Platform.isTV && (
+                <RemotePlaybackButton
+                  api={api!}
+                  target={remoteTarget}
+                  choose={setRemoteTarget}
+                  stop={() => {
+                    if (remoteTarget) void run(() => playRemotely(remoteTarget, { type: "stop" }));
                   }}
                 />
               )}
@@ -1357,10 +1487,16 @@ export function App() {
               )}
               {tab === "books" && (
                 <Books
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profile_id}:${identity.unlocked}:${remoteReading?.request ?? 0}`}
                   api={api!}
                   run={run}
                   initialBook={bookTarget}
+                  openReader={remoteReading?.book === bookTarget}
+                  readRemotely={
+                    remoteTarget
+                      ? (book) => playRemotely(remoteTarget, { type: "book", book_id: book })
+                      : null
+                  }
                   returnTo={returnTo}
                 />
               )}

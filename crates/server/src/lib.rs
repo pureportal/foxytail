@@ -30,6 +30,7 @@ pub mod pairing;
 pub mod playback;
 pub mod provider_operations;
 pub mod recommendations;
+pub mod remote;
 pub mod requests;
 pub mod security;
 pub mod television;
@@ -374,6 +375,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/playback/sessions/{id}/subtitles.vtt",get(playback::subtitles::serve).head(playback::subtitles::serve))
         .route("/api/v1/playback/sessions/{id}/preview.jpg",get(playback::preview::serve))
         .route("/api/v1/playback/sessions/{id}/hls/{asset}",get(playback::hls).head(playback::hls))
+        .route("/api/v1/remote/receivers",get(remote::receivers))
+        .route("/api/v1/remote/receivers/{id}/commands",post(remote::send))
+        .route("/api/v1/remote/receiver",post(remote::receive))
         .route("/api/v1/music/playlists",get(music::playlists::list).post(music::playlists::create))
         .route("/api/v1/music/artists",get(music::catalog::artists))
         .route("/api/v1/music/metadata/{kind}/{id}",get(music::entities::inspect).put(music::entities::edit))
