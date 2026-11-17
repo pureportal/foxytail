@@ -115,8 +115,11 @@ pub(crate) fn sections(
     path: &std::path::Path,
     format: &str,
 ) -> anyhow::Result<Vec<BookTextSection>> {
-    let documents = match format {
-        "epub" => super::inspect::epub::documents(path)?,
+    let documents: Vec<(Option<String>, String)> = match format {
+        "epub" => super::inspect::epub::documents(path)?
+            .into_iter()
+            .map(|chapter| (chapter.title, chapter.markup))
+            .collect(),
         "fb2" | "fbz" => {
             let source = super::inspect::fb2::source(path, format)?;
             let body = source
@@ -124,7 +127,7 @@ pub(crate) fn sections(
                 .map_or(source.as_str(), |start| &source[start..]);
             body.split("<section")
                 .skip(1)
-                .map(|section| format!("<body>{section}"))
+                .map(|section| (None, format!("<body>{section}")))
                 .collect()
         }
         "txt" => {
@@ -142,14 +145,16 @@ pub(crate) fn sections(
         _ => anyhow::bail!("Text unavailable"),
     };
     Ok(documents
-        .iter()
-        .map(|document| {
-            let blocks = blocks(document);
+        .into_iter()
+        .map(|(title, document)| {
+            let blocks = blocks(&document);
             BookTextSection {
-                title: blocks
-                    .iter()
-                    .find(|block| block.heading)
-                    .map(|block| block.text.chars().take(120).collect()),
+                title: title.or_else(|| {
+                    blocks
+                        .iter()
+                        .find(|block| block.heading)
+                        .map(|block| block.text.chars().take(120).collect())
+                }),
                 blocks,
             }
         })

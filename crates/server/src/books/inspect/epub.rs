@@ -65,7 +65,89 @@ fn percent_decode(value: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
-pub(crate) fn documents(path: &Path) -> Result<Vec<String>> {
+pub(crate) struct Chapter {
+    pub title: Option<String>,
+    pub markup: String,
+}
+
+fn label(node: Node) -> Option<String> {
+    let title = text(node).split_whitespace().collect::<Vec<_>>().join(" ");
+    (!title.is_empty()).then(|| title.chars().take(120).collect())
+}
+
+fn nav_titles(markup: &str, base: &str) -> Vec<(String, String)> {
+    let Ok(document) = Document::parse(markup) else {
+        return Vec::new();
+    };
+    let navs: Vec<Node> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "nav")
+        .collect();
+    let toc = navs
+        .iter()
+        .find(|nav| {
+            nav.attributes()
+                .any(|attribute| attribute.name() == "type" && attribute.value().contains("toc"))
+        })
+        .or(navs.first());
+    toc.map(|nav| {
+        nav.descendants()
+            .filter(|node| node.tag_name().name() == "a")
+            .filter_map(|link| Some((resolve(base, link.attribute("href")?), label(link)?)))
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+fn ncx_titles(markup: &str, base: &str) -> Vec<(String, String)> {
+    let Ok(document) = Document::parse(markup) else {
+        return Vec::new();
+    };
+    document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "navPoint")
+        .filter_map(|point| {
+            let title = local(point, "navLabel").next().and_then(label)?;
+            let source = local(point, "content").next()?.attribute("src")?;
+            Some((resolve(base, source), title))
+        })
+        .collect()
+}
+
+fn directory(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(directory, _)| directory)
+}
+
+fn contents(
+    archive: &mut zip::ZipArchive<std::fs::File>,
+    base: &str,
+    items: &[Node],
+    spine: Node,
+) -> Vec<(String, String)> {
+    let nav = items.iter().find(|item| {
+        item.attribute("properties")
+            .is_some_and(|properties| properties.split_whitespace().any(|value| value == "nav"))
+    });
+    let ncx = spine
+        .attribute("toc")
+        .and_then(|id| items.iter().find(|item| item.attribute("id") == Some(id)));
+    let read = |archive: &mut zip::ZipArchive<std::fs::File>, item: &Node| {
+        let path = resolve(base, item.attribute("href")?);
+        let markup = String::from_utf8(entry(archive, &path, XML_LIMIT).ok()?).ok()?;
+        Some((markup, directory(&path).to_owned()))
+    };
+    if let Some((markup, location)) = nav.and_then(|item| read(archive, item)) {
+        let titles = nav_titles(&markup, &location);
+        if !titles.is_empty() {
+            return titles;
+        }
+    }
+    ncx.and_then(|item| read(archive, item))
+        .map(|(markup, location)| ncx_titles(&markup, &location))
+        .unwrap_or_default()
+}
+
+pub(crate) fn documents(path: &Path) -> Result<Vec<Chapter>> {
     let mut archive = zip::ZipArchive::new(std::fs::File::open(path)?)?;
     let container = String::from_utf8(entry(&mut archive, "META-INF/container.xml", XML_LIMIT)?)?;
     let container = Document::parse(&container)?;
@@ -78,9 +160,7 @@ pub(crate) fn documents(path: &Path) -> Result<Vec<String>> {
     let opf = String::from_utf8(entry(&mut archive, &opf_path, XML_LIMIT)?)?;
     let opf = Document::parse(&opf)?;
     let package = opf.root_element();
-    let base = opf_path
-        .rsplit_once('/')
-        .map_or("", |(directory, _)| directory);
+    let base = directory(&opf_path);
     let items: Vec<Node> = local(package, "manifest")
         .next()
         .map(|manifest| local(manifest, "item").collect())
@@ -88,6 +168,7 @@ pub(crate) fn documents(path: &Path) -> Result<Vec<String>> {
     let spine = local(package, "spine")
         .next()
         .context("EPUB spine missing")?;
+    let titles = contents(&mut archive, base, &items, spine);
     let mut documents = Vec::new();
     let mut total = 0;
     for reference in local(spine, "itemref").take(5000) {
@@ -102,10 +183,17 @@ pub(crate) fn documents(path: &Path) -> Result<Vec<String>> {
         }) else {
             continue;
         };
-        let bytes = entry(&mut archive, &resolve(base, href), XML_LIMIT)?;
+        let location = resolve(base, href);
+        let bytes = entry(&mut archive, &location, XML_LIMIT)?;
         total += bytes.len();
         ensure!(total <= 64 * 1024 * 1024, "EPUB text too large");
-        documents.push(String::from_utf8_lossy(&bytes).into_owned());
+        documents.push(Chapter {
+            title: titles
+                .iter()
+                .find(|(target, _)| *target == location)
+                .map(|(_, title)| title.clone()),
+            markup: String::from_utf8_lossy(&bytes).into_owned(),
+        });
     }
     Ok(documents)
 }
@@ -264,6 +352,50 @@ mod tests {
             .unwrap();
         writer.write_all(b"jpeg-bytes").unwrap();
         writer.finish().unwrap();
+    }
+
+    #[test]
+    fn chapters_take_titles_from_the_table_of_contents() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("book.epub");
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        let files = [
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>"#,
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata/><manifest><item id="nav" href="nav.xhtml" properties="nav"/><item id="c1" href="text/one.xhtml"/><item id="c2" href="text/two%20b.xhtml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>"#,
+            ),
+            (
+                "OEBPS/nav.xhtml",
+                r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><a href="text/two%20b.xhtml">Wrong</a></nav><nav epub:type="toc"><ol><li><a href="text/one.xhtml">  The   Beginning </a></li><li><a href="text/two%20b.xhtml#part">Second</a></li></ol></nav></body></html>"#,
+            ),
+            (
+                "OEBPS/text/one.xhtml",
+                "<html><body><p>One</p></body></html>",
+            ),
+            (
+                "OEBPS/text/two b.xhtml",
+                "<html><body><p>Two</p></body></html>",
+            ),
+        ];
+        for (name, content) in files {
+            writer.start_file(name, options).unwrap();
+            writer.write_all(content.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap();
+        let chapters = documents(&path).unwrap();
+        assert_eq!(
+            chapters
+                .iter()
+                .map(|chapter| chapter.title.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("The Beginning"), Some("Second")]
+        );
     }
 
     #[test]
