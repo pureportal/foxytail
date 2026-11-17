@@ -23,6 +23,7 @@ function createPalette(theme: Theme) {
     accentTint: alpha(colors.accent, 0.14),
     accentBorder: alpha(colors.accent, 0.42),
     accentGlow: alpha(colors.accent, 0.38),
+    haze: alpha(colors.background, 0.2),
     scrim: alpha(colors.background, 0.64),
     shade: alpha(colors.background, 0.92),
     clear: alpha(colors.background, 0),

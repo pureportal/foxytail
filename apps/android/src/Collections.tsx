@@ -9,8 +9,7 @@ import {
   collectionTargetKey,
 } from "@foxytail/features";
 import {
-  focusScrollEdge,
-  listEndPadding,
+  pageScroll,
   ActionRow,
   Button,
   Chip,
@@ -74,8 +73,7 @@ export function Collections({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       refreshControl={pullRefresh}
       data={[...saved, ...choices]}
       keyExtractor={(entry) => `${entry.saved ? "saved" : "choice"}:${entry.id}`}

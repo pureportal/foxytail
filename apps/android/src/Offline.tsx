@@ -18,7 +18,7 @@ import {
 import type { Api } from "@foxytail/sdk";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { Button, Check, focusScrollEdge, listEndPadding, useStyles } from "./controls";
+import { Button, Check, pageScroll, useStyles } from "./controls";
 import { Choice } from "./Choice";
 import { useOfflineSnapshot } from "./offline/OfflineContext";
 import Media from "./specs/NativeMedia";
@@ -232,9 +232,8 @@ export function Offline({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      style={{ flex: 1 }}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
+      style={[pageScroll.style, { flex: 1 }]}
       data={groups}
       keyExtractor={(group) => group.key}
       ListHeaderComponent={

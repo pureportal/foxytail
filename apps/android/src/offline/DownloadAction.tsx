@@ -3,7 +3,7 @@ import { offlineStatus, offlineStatusLabel } from "@foxytail/features";
 import { Button } from "../controls";
 import { useOffline, useOfflineSnapshot, type OfflineValue } from "./OfflineContext";
 
-type Props = { items: string[]; title: string; fileId?: string; label?: string };
+type Props = { items: string[]; title: string; fileId?: string; label?: string; compact?: boolean };
 
 export function DownloadAction(props: Props) {
   const offline = useOffline();
@@ -17,6 +17,7 @@ function Download({
   title,
   fileId,
   label = "Download",
+  compact = false,
 }: Props & { offline: OfflineValue }) {
   const snapshot = useOfflineSnapshot(offline.library);
   const [starting, setStarting] = useState(false);
@@ -28,7 +29,8 @@ function Download({
   const text = offlineStatusLabel(status, fraction, label);
   return (
     <Button
-      title={text}
+      title={compact ? undefined : text}
+      icon={status === "ready" ? "check" : status === "paused" ? "pause" : "download"}
       label={`${text}: ${title}`}
       busy={starting}
       selected={status === "ready"}

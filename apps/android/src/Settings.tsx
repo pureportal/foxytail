@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
-import { Button, focusScrollEdge, listEndPadding, useStyles } from "./controls";
+import { Button, pageScroll, useStyles } from "./controls";
 import { useBack } from "./useBack";
 import { DeviceSettings } from "./DeviceSettings";
 import { PinSettings } from "./PinSettings";
@@ -173,8 +173,8 @@ function SettingsIndex({
   const palette = usePalette();
   return (
     <ScrollView
-      contentContainerStyle={{ gap: 20, paddingBottom: listEndPadding }}
-      fadingEdgeLength={focusScrollEdge}
+      {...pageScroll}
+      contentContainerStyle={[pageScroll.contentContainerStyle, { gap: 20 }]}
     >
       {groups
         .filter((group) => admin || !group.admin)

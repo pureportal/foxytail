@@ -18,14 +18,28 @@ export function TitleStateButtons({
   onFavorite: (favorite: boolean) => void;
   onWatched: (watched: boolean) => void;
 }) {
-  return titleStateChoices(type, { favorite, watched, started }).map((choice) => (
-    <Button
-      key={choice.label}
-      title={choice.label}
-      icon={choice.kind === "favorite" ? "heart" : choice.value ? "check" : "refresh"}
-      selected={choice.kind === "favorite" && favorite}
-      disabled={disabled}
-      action={() => (choice.kind === "favorite" ? onFavorite : onWatched)(choice.value)}
-    />
-  ));
+  const choices = titleStateChoices(type, { favorite, watched, started });
+  return [
+    ...choices.filter((choice) => choice.kind === "watched"),
+    ...choices.filter((choice) => choice.kind === "favorite"),
+  ].map((choice) =>
+    choice.kind === "favorite" ? (
+      <Button
+        key={choice.label}
+        label={choice.label}
+        icon="heart"
+        selected={favorite}
+        disabled={disabled}
+        action={() => onFavorite(choice.value)}
+      />
+    ) : (
+      <Button
+        key={choice.label}
+        title={choice.label}
+        icon={choice.value ? "check" : "refresh"}
+        disabled={disabled}
+        action={() => onWatched(choice.value)}
+      />
+    ),
+  );
 }

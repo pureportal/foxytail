@@ -20,7 +20,7 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
-import { Button, focusScrollEdge, IconButton, listEndPadding, SearchField } from "./controls";
+import { Button, pageScroll, IconButton, SearchField } from "./controls";
 import { CatalogSearch } from "./CatalogSearch";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { MediaPoster, usePosterWidth, type PosterAction } from "./MediaPoster";
@@ -411,11 +411,7 @@ export function Home({
           ask={ask}
         />
       ) : (
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: listEndPadding }}
-          refreshControl={pullRefresh}
-          fadingEdgeLength={focusScrollEdge}
-        >
+        <ScrollView {...pageScroll} refreshControl={pullRefresh}>
           {content?.requests && (
             <RequestStatus summary={content.requests} open={() => show("requests")} />
           )}

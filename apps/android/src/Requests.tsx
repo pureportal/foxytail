@@ -21,16 +21,7 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
-import {
-  Button,
-  Chip,
-  ChipRow,
-  focusScrollEdge,
-  IconButton,
-  listEndPadding,
-  SearchField,
-  useStyles,
-} from "./controls";
+import { Button, Chip, ChipRow, pageScroll, IconButton, SearchField, useStyles } from "./controls";
 import { PageHeading } from "./PageHeading";
 import { ReleaseReview } from "./ReleaseReview";
 import { RequestMedia } from "./RequestMedia";
@@ -240,8 +231,7 @@ export function Requests({
       refreshControl={pullRefresh}
       keyboardShouldPersistTaps="handled"
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       data={visible}
       keyExtractor={(request) => request.id}
       onScrollToIndexFailed={({ index, averageItemLength }) => {

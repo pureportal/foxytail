@@ -39,8 +39,18 @@ export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
 }
 
 const focusScrollMargin = 72;
-export const focusScrollEdge = Platform.isTV ? { start: 0, end: focusScrollMargin } : 0;
+const focusScrollEdge = Platform.isTV ? { start: 0, end: focusScrollMargin } : 0;
 export const listEndPadding = Platform.isTV ? focusScrollMargin : 32;
+export const focusInset = Platform.isTV ? 16 : 0;
+export const pageScroll = {
+  fadingEdgeLength: focusScrollEdge,
+  style: { marginHorizontal: -focusInset },
+  contentContainerStyle: {
+    paddingHorizontal: focusInset,
+    paddingTop: focusInset / 2,
+    paddingBottom: listEndPadding,
+  },
+};
 
 const minimumTouchTarget = 48;
 
@@ -130,7 +140,7 @@ export function Button({
   destructive = false,
   onFocused,
 }: {
-  title: string;
+  title?: string;
   action: () => void;
   disabled?: boolean;
   selected?: boolean;
@@ -185,6 +195,7 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.button,
+        !title && styles.iconOnly,
         selected && styles.selected,
         destructive && styles.destructive,
         focused && styles.focused,
@@ -199,15 +210,17 @@ export function Button({
       ) : (
         icon && <Icon name={icon} size={18} color={foreground} />
       )}
-      <Text
-        style={[
-          styles.label,
-          { color: primary || destructive ? foreground : palette.text },
-          primary && { fontWeight: "700" },
-        ]}
-      >
-        {title}
-      </Text>
+      {title && (
+        <Text
+          style={[
+            styles.label,
+            { color: primary || destructive ? foreground : palette.text },
+            primary && { fontWeight: "700" },
+          ]}
+        >
+          {title}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -304,17 +317,20 @@ export function Chip({
   );
 }
 
+const rowRingInset = Platform.isTV ? 6 : 0;
+
 export function ChipRow({ children }: { children: ReactNode }) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
+      style={{ flexGrow: 0, marginHorizontal: -rowRingInset }}
       contentContainerStyle={{
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
         paddingVertical: 4,
+        paddingHorizontal: rowRingInset,
       }}
     >
       {children}
@@ -329,8 +345,13 @@ export function ActionRow({ children }: { children: ReactNode }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ flexDirection: "row", alignItems: "center" }}
+      style={{ flexGrow: 0, marginHorizontal: -rowRingInset }}
+      contentContainerStyle={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 4,
+        paddingHorizontal: rowRingInset,
+      }}
     >
       {children}
     </ScrollView>
@@ -390,6 +411,7 @@ function createStyles(theme: Theme) {
       borderRadius: 999,
       paddingHorizontal: 22,
     },
+    iconOnly: { width: controlHeight, paddingHorizontal: 0, borderRadius: controlHeight / 2 },
     primaryFocused: { borderColor: palette.text },
     destructive: { borderColor: `${palette.danger}66` },
     selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },

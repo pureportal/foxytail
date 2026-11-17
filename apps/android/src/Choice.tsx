@@ -57,6 +57,7 @@ export function Choice<Value extends string>({
             renderItem={({ item }) => (
               <Button
                 title={item.label}
+                icon={item.id === value ? "check" : undefined}
                 selected={item.id === value}
                 preferredFocus={item.id === value}
                 action={() => {

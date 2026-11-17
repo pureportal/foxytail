@@ -27,15 +27,7 @@ import {
   type DiscoverSearch,
 } from "@foxytail/features";
 import { Choice } from "./Choice";
-import {
-  focusScrollEdge,
-  listEndPadding,
-  Button,
-  Chip,
-  ChipRow,
-  SearchField,
-  useStyles,
-} from "./controls";
+import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
 import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverCard, DiscoverCardPlaceholder, useRailCardWidth } from "./DiscoverCard";
 import { DiscoverSpotlight } from "./DiscoverSpotlight";
@@ -271,8 +263,7 @@ function DiscoverGrid({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
@@ -541,8 +532,7 @@ export function Discover({
       ) : browsing ? (
         <FlatList
           removeClippedSubviews={!Platform.isTV}
-          fadingEdgeLength={focusScrollEdge}
-          contentContainerStyle={{ paddingBottom: listEndPadding }}
+          {...pageScroll}
           data={lists}
           keyExtractor={([value]) => `${kind}:${current.category}:${value}`}
           ListHeaderComponent={header}

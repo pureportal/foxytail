@@ -16,7 +16,7 @@ import {
 } from "@foxytail/features";
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { TitleStateButtons } from "./TitleStateButtons";
-import { focusScrollEdge, listEndPadding, Button, Chip, useStyles } from "./controls";
+import { pageScroll, Button, Chip, useStyles } from "./controls";
 import { HeroOverview, MediaHero } from "./MediaPoster";
 import { MovieVersionRequest } from "./MovieVersionRequest";
 import { DownloadAction } from "./offline/DownloadAction";
@@ -211,10 +211,7 @@ export function MovieDetail({
       />
     ));
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
-      fadingEdgeLength={focusScrollEdge}
-    >
+    <ScrollView {...pageScroll}>
       <View style={styles.row}>
         <Button icon="back" title={back.label} action={back.action} />
         {admin && (

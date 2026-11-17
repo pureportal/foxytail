@@ -129,7 +129,9 @@ export function EpisodeRow({
           </View>
           <Icon name="play" size={18} color={focused ? palette.accent : palette.muted} />
         </Pressable>
-        {item && playable && !item.protected && <DownloadAction items={[item.id]} title={title} />}
+        {item && playable && !item.protected && (
+          <DownloadAction items={[item.id]} title={title} compact />
+        )}
         <IconButton
           icon="check"
           label={episode.watched ? "Mark unwatched" : "Mark watched"}

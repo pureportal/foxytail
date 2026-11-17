@@ -20,9 +20,9 @@ import { Text } from "./ThemedText";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { useTheme } from "./ThemeProvider";
 import { ThemedModal } from "./ThemedModal";
-import { Button } from "./controls";
+import { Button, focusInset } from "./controls";
 import { Icon } from "./Icon";
-import { usePalette } from "./palette";
+import { usePalette, type Palette } from "./palette";
 import { textStyles } from "./typography";
 
 export type PosterAction = { title: string; action: () => void; disabled?: boolean };
@@ -55,7 +55,8 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
   const columns = Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
   return {
     columns,
-    onLayout: (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout),
+    onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+      setAvailable({ width: layout.width - focusInset * 2, height: layout.height }),
     window: {
       initialNumToRender: columns * 3,
       maxToRenderPerBatch: columns * 2,
@@ -272,10 +273,17 @@ export const MediaPoster = memo(function MediaPoster({
   );
 });
 
+function heroTextShadow(palette: Palette) {
+  return { textShadowColor: palette.shade, textShadowRadius: 10 };
+}
+
 export function HeroOverview({ text }: { text: string }) {
   const palette = usePalette();
   return (
-    <Text numberOfLines={Platform.isTV ? 4 : 6} style={{ color: palette.text, opacity: 0.86 }}>
+    <Text
+      numberOfLines={Platform.isTV ? 4 : 6}
+      style={{ color: palette.text, opacity: 0.9, ...heroTextShadow(palette) }}
+    >
       {text}
     </Text>
   );
@@ -312,33 +320,29 @@ export function Hero({
         backgroundColor: palette.surface,
         borderWidth: 1,
         borderColor: palette.hairline,
-        minHeight: backdrop ? (Platform.isTV ? 240 : 280) : undefined,
+        minHeight: backdrop ? (Platform.isTV ? 300 : 320) : undefined,
         justifyContent: "flex-end",
       }}
     >
       {backdrop && (
         <>
           {backdrop}
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundImage: `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 48%, ${palette.clear} 100%)`,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundImage: `linear-gradient(0deg, ${palette.surface} 0%, ${palette.clear} 55%)`,
-            }}
-          />
+          {[
+            `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 50%, ${palette.haze} 80%, ${palette.clear} 100%)`,
+            `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 18%, ${palette.haze} 50%, ${palette.clear} 75%)`,
+          ].map((gradient) => (
+            <View
+              key={gradient}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundImage: gradient,
+              }}
+            />
+          ))}
         </>
       )}
       <View
@@ -365,10 +369,18 @@ export function Hero({
           </View>
         )}
         <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
-          <Text accessibilityRole="header" numberOfLines={3} style={textStyles.display}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={3}
+            style={[textStyles.display, heroTextShadow(palette)]}
+          >
             {title}
           </Text>
-          {meta && <Text style={[textStyles.label, { color: palette.text }]}>{meta}</Text>}
+          {meta && (
+            <Text style={[textStyles.label, { color: palette.text }, heroTextShadow(palette)]}>
+              {meta}
+            </Text>
+          )}
           {overview && <HeroOverview text={overview} />}
           {children}
         </View>

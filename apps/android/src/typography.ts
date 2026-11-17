@@ -25,7 +25,7 @@ export const textStyles = {
     fontSize: 32,
     lineHeight: tv ? 37 : 38,
     fontWeight: "800",
-    letterSpacing: tv ? -1.6 : -1.2,
+    letterSpacing: -0.8,
   },
 } as const satisfies Record<string, TextStyle>;
 

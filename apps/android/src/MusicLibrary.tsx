@@ -11,7 +11,9 @@ import {
   type MusicBrowse,
   type MusicLibrary as Library,
 } from "@foxytail/features";
-import { focusScrollEdge, listEndPadding, Button, useStyles } from "./controls";
+import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles } from "./controls";
+import { EmptyCatalog } from "./EmptyCatalog";
+import { textStyles } from "./typography";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
@@ -54,8 +56,7 @@ export function MusicLibrary({
       <>
         <FlatList
           removeClippedSubviews={!Platform.isTV}
-          fadingEdgeLength={focusScrollEdge}
-          contentContainerStyle={{ paddingBottom: listEndPadding }}
+          {...pageScroll}
           key={state.selected.release.id}
           accessibilityLabel="Album tracks"
           data={state.tracks}
@@ -210,8 +211,7 @@ export function MusicLibrary({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       refreshControl={pullRefresh}
       key={`albums-${grid.columns}`}
       numColumns={grid.columns}
@@ -222,11 +222,17 @@ export function MusicLibrary({
       keyExtractor={(release) => release.id}
       ListHeaderComponent={
         <View style={styles.form}>
-          <Button
-            title="Refresh music"
-            disabled={state.loading}
-            action={() => void run(() => model.refresh())}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text accessibilityRole="header" style={textStyles.section}>
+              Albums
+            </Text>
+            <IconButton
+              icon="refresh"
+              label="Refresh music"
+              disabled={state.loading}
+              action={() => void run(() => model.refresh())}
+            />
+          </View>
           {(state.artist || state.genre || state.label || state.year !== null) && (
             <View style={styles.row}>
               {[
@@ -254,11 +260,11 @@ export function MusicLibrary({
             </View>
           )}
           {state.genres.length > 0 && (
-            <ScrollView horizontal contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            <ChipRow>
               {state.genres.map((genre) => {
                 const pressed = genre.name.toLowerCase() === state.genre.toLowerCase();
                 return (
-                  <Button
+                  <Chip
                     key={genre.name}
                     title={genre.name}
                     selected={pressed}
@@ -267,7 +273,7 @@ export function MusicLibrary({
                   />
                 );
               })}
-            </ScrollView>
+            </ChipRow>
           )}
         </View>
       }
@@ -283,6 +289,17 @@ export function MusicLibrary({
           open={() => void run(() => model.selectRelease(release.id))}
         />
       )}
+      ListEmptyComponent={
+        state.loading ? undefined : (
+          <EmptyCatalog
+            title={
+              state.artist || state.genre || state.label || state.year !== null
+                ? "No matching albums"
+                : "No albums yet"
+            }
+          />
+        )
+      }
       ListFooterComponent={
         state.releaseCursor ? (
           <Button

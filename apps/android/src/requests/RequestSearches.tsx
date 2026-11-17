@@ -6,7 +6,7 @@ import type { MediaRequest } from "@foxytail/contracts";
 import { AssistantHistory } from "../AssistantHistory";
 import { Disclosure } from "../Disclosure";
 import { Text } from "../ThemedText";
-import { Button, focusScrollEdge, listEndPadding, useStyles } from "../controls";
+import { Button, pageScroll, useStyles } from "../controls";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
 import { useBack } from "../useBack";
@@ -107,8 +107,8 @@ export function RequestSearches({
   }, [api, request.id]);
   return (
     <ScrollView
-      contentContainerStyle={{ gap: 10, paddingBottom: listEndPadding }}
-      fadingEdgeLength={focusScrollEdge}
+      {...pageScroll}
+      contentContainerStyle={[pageScroll.contentContainerStyle, { gap: 10 }]}
     >
       <View style={styles.row}>
         <Button

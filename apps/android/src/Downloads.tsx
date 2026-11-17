@@ -20,7 +20,7 @@ import type {
   MediaRequest,
   components,
 } from "@foxytail/contracts";
-import { Button, focusScrollEdge, IconButton, listEndPadding, useStyles } from "./controls";
+import { Button, pageScroll, IconButton, useStyles } from "./controls";
 import { PageHeading } from "./PageHeading";
 import { DownloadRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
@@ -183,8 +183,7 @@ export function Downloads({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       {...memory.listProps}
       refreshControl={pullRefresh}
       data={rows}

@@ -31,12 +31,14 @@ function Tab({
   title,
   selected,
   disabled,
+  preferredFocus,
   action,
   palette,
 }: {
   title: string;
   selected: boolean;
   disabled: boolean;
+  preferredFocus: boolean;
   action: () => void;
   palette: Palette;
 }) {
@@ -47,6 +49,7 @@ function Tab({
       accessibilityLabel={title}
       accessibilityState={{ selected, disabled: Platform.isTV ? undefined : disabled }}
       disabled={!Platform.isTV && disabled}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onPress={() => {
@@ -74,11 +77,13 @@ export function Tabs<Value extends string>({
   value,
   change,
   disabled = false,
+  preferredFocus = false,
 }: {
   options: readonly (readonly [Value, string])[];
   value: Value | null;
   change: (value: Value) => void;
   disabled?: boolean;
+  preferredFocus?: boolean;
 }) {
   const palette = usePalette();
   return (
@@ -97,6 +102,7 @@ export function Tabs<Value extends string>({
           title={title}
           selected={id === value}
           disabled={disabled}
+          preferredFocus={preferredFocus && id === value}
           action={() => change(id)}
           palette={palette}
         />
