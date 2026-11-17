@@ -198,21 +198,31 @@ export function youtubeDuration(totalSeconds: number) {
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
-const ageUnits: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
+const ageUnits = [
   ["year", 365 * 24 * 3600],
   ["month", 30 * 24 * 3600],
   ["week", 7 * 24 * 3600],
   ["day", 24 * 3600],
   ["hour", 3600],
   ["minute", 60],
-];
+] as const;
+
+const adjacentAges: Partial<Record<(typeof ageUnits)[number][0], readonly [string, string]>> = {
+  year: ["last year", "next year"],
+  month: ["last month", "next month"],
+  week: ["last week", "next week"],
+  day: ["yesterday", "tomorrow"],
+};
 
 export function youtubeAge(date: string, now = Date.now()) {
   const seconds = Math.round((Date.parse(date) - now) / 1000);
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, size] of ageUnits)
-    if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
-  return format.format(0, "minute");
+  const [unit, size] = ageUnits.find(([, size]) => Math.abs(seconds) >= size) ?? ["minute", 60];
+  const value = Math.trunc(seconds / size);
+  if (value === 0) return `this ${unit}`;
+  const adjacent = adjacentAges[unit];
+  if (adjacent && Math.abs(value) === 1) return adjacent[value < 0 ? 0 : 1];
+  const amount = `${Math.abs(value)} ${unit}${Math.abs(value) === 1 ? "" : "s"}`;
+  return value < 0 ? `${amount} ago` : `in ${amount}`;
 }
 
 export function youtubeMeta(video: YoutubeVideo, now = Date.now()) {

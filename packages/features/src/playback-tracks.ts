@@ -239,8 +239,8 @@ export function preferredTracks(file: FileTracks, preferences: TrackPreferences)
   );
   const rank = (track: { forced: boolean; hearing_impaired: boolean }) =>
     Number(track.forced) * 2 + Number(track.hearing_impaired);
-  const bestEmbedded = embedded.toSorted((a, b) => rank(a) - rank(b))[0];
-  const bestExternal = external.toSorted((a, b) => rank(a) - rank(b))[0];
+  const bestEmbedded = embedded.sort((a, b) => rank(a) - rank(b))[0];
+  const bestExternal = external.sort((a, b) => rank(a) - rank(b))[0];
   if (bestEmbedded && (!bestExternal || rank(bestEmbedded) <= rank(bestExternal)))
     selection.subtitle_track = bestEmbedded.index;
   else if (bestExternal) selection.subtitle_file_id = bestExternal.id;
@@ -371,5 +371,5 @@ export function languageOptions(selected: string): { tag: string; name: string }
   const tags = current && !commonLanguages.includes(current) ? [current] : [];
   return [...commonLanguages, ...tags]
     .map((tag) => ({ tag, name: languageName(tag) || tag }))
-    .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
