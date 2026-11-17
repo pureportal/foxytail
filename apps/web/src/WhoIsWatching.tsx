@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
+import { ViewerAvatar } from "./ViewerAvatar";
 import "./who-is-watching.css";
 
 type Viewer = components["schemas"]["Viewer"];
@@ -71,10 +73,15 @@ export function ViewerChoices({
                   )
                 }
               >
-                <span className="viewer-avatar" aria-hidden="true">
-                  {viewer.name.trim().charAt(0).toUpperCase()}
+                <span className="viewer-portrait">
+                  <ViewerAvatar name={viewer.name} avatar={viewer.avatar} />
+                  {chosen && (
+                    <span className="viewer-check" aria-hidden="true">
+                      <Icon name="check" />
+                    </span>
+                  )}
                 </span>
-                <span>{viewer.name}</span>
+                <span className="viewer-name">{viewer.name}</span>
               </button>
             </li>
           );

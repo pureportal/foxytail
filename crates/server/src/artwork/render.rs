@@ -10,15 +10,23 @@ pub(super) const OUTPUT_LIMIT: u64 = 2 * 1024 * 1024;
 struct Bounds {
     width: u32,
     height: u32,
+    fill: bool,
 }
 
 const POSTER: Bounds = Bounds {
     width: 512,
     height: 768,
+    fill: false,
 };
 const BACKDROP: Bounds = Bounds {
     width: 1920,
     height: 1080,
+    fill: false,
+};
+const AVATAR: Bounds = Bounds {
+    width: 256,
+    height: 256,
+    fill: true,
 };
 
 pub(super) struct Rendered {
@@ -68,6 +76,10 @@ pub(super) async fn backdrop(state: &AppState, bytes: Vec<u8>) -> Result<Rendere
     decode_image(state, bytes, BACKDROP).await
 }
 
+pub(crate) async fn avatar(state: &AppState, bytes: Vec<u8>) -> Result<Vec<u8>> {
+    Ok(decode_image(state, bytes, AVATAR).await?.bytes)
+}
+
 async fn decode_image(state: &AppState, bytes: Vec<u8>, bounds: Bounds) -> Result<Rendered> {
     ensure!(
         bytes.len() as u64 <= INPUT_LIMIT,
@@ -112,16 +124,24 @@ async fn execute(state: &AppState, input: DecodeInput<'_>, bounds: Bounds) -> Re
                 .arg(format!("0:{stream}"));
         }
     }
+    let filter = if bounds.fill {
+        format!(
+            "scale=w={0}:h={1}:force_original_aspect_ratio=increase,crop={0}:{1},setsar=1",
+            bounds.width, bounds.height
+        )
+    } else {
+        format!(
+            "scale=w='min({},iw)':h='min({},ih)':force_original_aspect_ratio=decrease,setsar=1",
+            bounds.width, bounds.height
+        )
+    };
     command.args([
         "-map_metadata",
         "-1",
         "-frames:v",
         "1",
         "-vf",
-        &format!(
-            "scale=w='min({},iw)':h='min({},ih)':force_original_aspect_ratio=decrease,setsar=1",
-            bounds.width, bounds.height
-        ),
+        &filter,
         "-threads",
         "2",
         "-c:v",

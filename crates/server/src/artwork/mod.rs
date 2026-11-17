@@ -8,7 +8,7 @@ pub mod models;
 pub(crate) mod provider;
 pub(crate) mod reference;
 pub mod refresh;
-mod render;
+pub(crate) mod render;
 pub(crate) mod repair;
 mod scan;
 pub(crate) mod selection;

@@ -2075,6 +2075,127 @@
         ]
       }
     },
+    "/api/v1/auth/me/avatar": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_avatar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_update_avatar",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_remove_avatar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/session/lock": {
       "post": {
         "tags": [
@@ -16663,6 +16784,17 @@
         },
         "additionalProperties": false
       },
+      "Avatar": {
+        "type": "object",
+        "properties": {
+          "data_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "BalanceDisk": {
         "type": "object",
         "required": [
@@ -28641,6 +28773,12 @@
           "child"
         ],
         "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "child": {
             "type": "boolean"
           },

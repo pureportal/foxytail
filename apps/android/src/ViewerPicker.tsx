@@ -1,12 +1,94 @@
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { Button, useStyles } from "./controls";
+import { Icon } from "./Icon";
+import { usePalette } from "./palette";
+import { ViewerAvatar } from "./ViewerAvatar";
+import { textStyles } from "./typography";
 
 type Viewer = components["schemas"]["Viewer"];
+
+const avatarSize = Platform.isTV ? 104 : 80;
+
+function ViewerTile({
+  viewer,
+  chosen,
+  disabled,
+  preferredFocus,
+  toggle,
+}: {
+  viewer: Viewer;
+  chosen: boolean;
+  disabled: boolean;
+  preferredFocus: boolean;
+  toggle: () => void;
+}) {
+  const palette = usePalette();
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={viewer.name}
+      accessibilityState={{ selected: chosen, disabled: Platform.isTV ? undefined : disabled }}
+      disabled={!Platform.isTV && disabled}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={() => {
+        if (!disabled) toggle();
+      }}
+      style={({ pressed }) => ({
+        width: avatarSize + 32,
+        alignItems: "center",
+        gap: 10,
+        transform: [{ scale: pressed ? 0.97 : focused ? 1.06 : 1 }],
+      })}
+    >
+      <View
+        style={{
+          padding: 3,
+          borderRadius: avatarSize,
+          borderWidth: 3,
+          borderColor: focused ? palette.text : chosen ? palette.accent : palette.clear,
+        }}
+      >
+        <ViewerAvatar name={viewer.name} avatar={viewer.avatar} size={avatarSize} chosen={chosen} />
+        {chosen && (
+          <View
+            style={{
+              position: "absolute",
+              right: -2,
+              bottom: -2,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 2,
+              borderColor: palette.background,
+              backgroundColor: palette.accent,
+            }}
+          >
+            <Icon name="check" size={16} color={palette.onAccent} />
+          </View>
+        )}
+      </View>
+      <Text
+        numberOfLines={2}
+        style={[
+          textStyles.label,
+          { textAlign: "center", color: focused || chosen ? palette.text : palette.muted },
+        ]}
+      >
+        {viewer.name}
+      </Text>
+    </Pressable>
+  );
+}
 
 export function ViewerChoices({
   api,
@@ -38,17 +120,17 @@ export function ViewerChoices({
   }, [api]);
   return (
     <>
-      <View style={[styles.row, { gap: 8 }]}>
+      <View style={[styles.row, { justifyContent: "center", gap: 24, paddingVertical: 8 }]}>
         {viewers?.map((viewer, index) => {
           const chosen = selected.includes(viewer.id);
           return (
-            <Button
+            <ViewerTile
               key={viewer.id}
-              title={viewer.name}
-              selected={chosen}
+              viewer={viewer}
+              chosen={chosen}
               disabled={busy}
               preferredFocus={index === 0}
-              action={() =>
+              toggle={() =>
                 setSelected((current) =>
                   chosen ? current.filter((id) => id !== viewer.id) : [...current, viewer.id],
                 )
@@ -62,21 +144,23 @@ export function ViewerChoices({
           {error}
         </Text>
       )}
-      <Button
-        title={submitLabel}
-        primary
-        busy={busy}
-        disabled={!viewers || busy || (!allowEmpty && selected.length === 0)}
-        action={() => {
-          setBusy(true);
-          setError("");
-          api
-            .chooseViewers(selected)
-            .then(onChosen)
-            .catch((error: unknown) => setError(message(error)))
-            .finally(() => setBusy(false));
-        }}
-      />
+      <View style={{ alignItems: "center" }}>
+        <Button
+          title={submitLabel}
+          primary
+          busy={busy}
+          disabled={!viewers || busy || (!allowEmpty && selected.length === 0)}
+          action={() => {
+            setBusy(true);
+            setError("");
+            api
+              .chooseViewers(selected)
+              .then(onChosen)
+              .catch((error: unknown) => setError(message(error)))
+              .finally(() => setBusy(false));
+          }}
+        />
+      </View>
     </>
   );
 }
@@ -90,17 +174,19 @@ export function WhoIsWatching({
 }) {
   const styles = useStyles();
   return (
-    <ScrollView contentContainerStyle={styles.form}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Who's watching?
-      </Text>
-      <ViewerChoices
-        api={api}
-        initial={[]}
-        submitLabel="Start"
-        allowEmpty={false}
-        onChosen={onChosen}
-      />
+    <ScrollView contentContainerStyle={{ alignItems: "center", paddingVertical: 24 }}>
+      <View style={[styles.form, { width: "100%", maxWidth: Platform.isTV ? 640 : 560 }]}>
+        <Text accessibilityRole="header" style={[styles.heading, { textAlign: "center" }]}>
+          Who's watching?
+        </Text>
+        <ViewerChoices
+          api={api}
+          initial={[]}
+          submitLabel="Start"
+          allowEmpty={false}
+          onChosen={onChosen}
+        />
+      </View>
     </ScrollView>
   );
 }

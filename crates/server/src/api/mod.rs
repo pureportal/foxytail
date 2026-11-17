@@ -79,7 +79,7 @@ impl Modify for Security {
         crate::auth::accounts, crate::auth::create_account, crate::auth::accounts::reset_account_password,
         crate::auth::accounts::update_account, crate::auth::accounts::delete_account, crate::auth::accounts::clear_pin,
         crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,
-        crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::viewers::list, crate::auth::viewers::choose, crate::auth::appearance::inspect, crate::auth::appearance::update, crate::auto_requests::inspect, crate::auto_requests::update, crate::auth::access::update,
+        crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::viewers::list, crate::auth::viewers::choose, crate::auth::avatar::inspect, crate::auth::avatar::update, crate::auth::avatar::remove, crate::auth::appearance::inspect, crate::auth::appearance::update, crate::auto_requests::inspect, crate::auto_requests::update, crate::auth::access::update,
         crate::pairing::start, crate::pairing::poll, crate::pairing::challenge, crate::pairing::cancel,
         crate::pairing::approve, crate::pairing::devices, crate::pairing::revoke, crate::pairing::credentials::refresh,
         crate::pairing::invitations::create, crate::pairing::invitations::inspect,

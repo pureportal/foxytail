@@ -1,11 +1,15 @@
+.who-is-watching h1 {
+  text-align: center;
+}
 .viewer-choices {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
 }
 .viewer-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  gap: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem 1.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -13,31 +17,60 @@
 .viewer-tile {
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 1rem 0.5rem;
-  border: 2px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  gap: 0.625rem;
+  width: 7rem;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
   overflow-wrap: anywhere;
+  transition: color var(--duration-fast) var(--ease-out);
 }
+.viewer-tile:hover,
+.viewer-tile:focus-visible,
 .viewer-tile[aria-pressed="true"] {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+  color: var(--text);
 }
-.viewer-avatar {
+.viewer-tile:focus-visible {
+  outline: none;
+}
+.viewer-portrait {
+  position: relative;
   display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  font-size: 1.5rem;
-  font-weight: 700;
+}
+.viewer-tile:hover .viewer-avatar {
+  transform: scale(1.04);
+}
+.viewer-tile:focus-visible .viewer-avatar {
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 0 5px var(--text);
 }
 .viewer-tile[aria-pressed="true"] .viewer-avatar {
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 0 5px var(--color-accent);
+}
+.viewer-check {
+  position: absolute;
+  right: -0.125rem;
+  bottom: -0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--background);
+  border-radius: 50%;
   background: var(--color-accent);
   color: var(--on-accent);
+}
+.viewer-check svg {
+  width: 1rem;
+  height: 1rem;
+}
+.viewer-name {
+  font-weight: 600;
+  text-align: center;
 }
 .viewer-hint {
   margin: 0;

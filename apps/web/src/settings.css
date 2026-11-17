@@ -231,6 +231,22 @@
   }
 }
 
+.profile-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.profile-photo .viewer-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-right: 0.5rem;
+  font-size: 1.75rem;
+}
+.profile-photo button {
+  background: transparent;
+}
 .account-actions {
   display: flex;
   flex-wrap: wrap;

@@ -211,6 +211,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/login",post(auth::login))
         .route("/api/v1/auth/logout",post(auth::logout))
         .route("/api/v1/auth/me",get(auth::me).patch(auth::access::update))
+        .route("/api/v1/auth/me/avatar",get(auth::avatar::inspect).put(auth::avatar::update).delete(auth::avatar::remove).layer(axum::extract::DefaultBodyLimit::max(auth::avatar::UPLOAD_LIMIT)))
         .route("/api/v1/auth/approve",post(auth::access::approve))
         .route("/api/v1/auth/session/lock",post(auth::access::lock))
         .route("/api/v1/auth/session/resume",post(auth::access::resume))

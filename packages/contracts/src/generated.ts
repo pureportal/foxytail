@@ -575,6 +575,22 @@ export interface paths {
     patch: operations["auth_update_me"];
     trace?: never;
   };
+  "/api/v1/auth/me/avatar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["auth_avatar"];
+    put: operations["auth_update_avatar"];
+    post?: never;
+    delete: operations["auth_remove_avatar"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/session/lock": {
     parameters: {
       query?: never;
@@ -3969,6 +3985,9 @@ export interface components {
     AutopilotSetting: {
       enabled: boolean;
     };
+    Avatar: {
+      data_url?: string | null;
+    };
     BalanceDisk: {
       folders: components["schemas"]["BalanceFolder"][];
       free_bytes: number;
@@ -6455,6 +6474,7 @@ export interface components {
     };
     VideoQueueStatus: "idle" | "ready" | "playing" | "blocked" | "complete";
     Viewer: {
+      avatar?: string | null;
       child: boolean;
       id: string;
       name: string;
@@ -7927,6 +7947,91 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Identity"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_avatar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Avatar"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_update_avatar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": number[];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Avatar"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_remove_avatar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Avatar"];
         };
       };
       default: {

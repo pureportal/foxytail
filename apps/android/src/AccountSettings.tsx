@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { Identity } from "@foxytail/contracts";
+import type { Api } from "@foxytail/sdk";
 import { Button, Field, useStyles } from "./controls";
+import { ProfilePhoto } from "./ProfilePhoto";
 import { Text } from "./ThemedText";
 
 const lockDurations = [5, 15, 30, 60] as const;
 
 export function AccountSettings({
+  api,
   identity,
   run,
   update,
 }: {
+  api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
   update: (changes: { name?: string; unlock_minutes?: number }) => Promise<void>;
@@ -20,6 +24,7 @@ export function AccountSettings({
   const trimmed = name.trim();
   return (
     <View style={styles.form}>
+      {!identity.shared && <ProfilePhoto api={api} name={identity.profile_name} run={run} />}
       <Field label="Name" value={name} maxLength={64} onChangeText={setName} />
       <Text style={styles.muted}>{identity.username}</Text>
       <View style={styles.row}>

@@ -3,6 +3,7 @@ import type { Identity } from "@foxytail/contracts";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
+import { ProfilePhoto } from "./ProfilePhoto";
 
 const lockDurations = [5, 15, 30, 60] as const;
 
@@ -25,6 +26,7 @@ export function AccountSettings({
     <>
       <section className="settings-section">
         <h2 className="settings-page-title">Account</h2>
+        {!identity.shared && <ProfilePhoto api={api} name={identity.profile_name} run={run} />}
         <ActionForm
           label="Save name"
           success="Name saved."

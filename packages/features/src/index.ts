@@ -208,6 +208,7 @@ export {
   type TitleRating,
 } from "./ratings.ts";
 export * from "./artwork-images.ts";
+export * from "./avatar.ts";
 export * from "./metadata-fields.ts";
 export * from "./metadata-match.ts";
 export * from "./movie-metadata-links.ts";

@@ -16,6 +16,7 @@ pub struct Viewer {
     pub id: Uuid,
     pub name: String,
     pub child: bool,
+    pub avatar: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -29,14 +30,14 @@ async fn candidates(
     identity: &Identity,
 ) -> ApiResult<Vec<Viewer>> {
     let viewers = if identity.shared {
-        sqlx::query_as("SELECT a.id,p.name,a.child FROM shared_device_viewers v JOIN accounts a ON a.id=v.account_id JOIN profiles p ON p.account_id=a.id WHERE v.session_id=$1 ORDER BY lower(p.name),a.id")
+        sqlx::query_as("SELECT a.id,p.name,a.child,avatar_data_url(p.avatar) AS avatar FROM shared_device_viewers v JOIN accounts a ON a.id=v.account_id JOIN profiles p ON p.account_id=a.id WHERE v.session_id=$1 ORDER BY lower(p.name),a.id")
             .bind(identity.session_id)
             .fetch_all(connection)
             .await?
     } else if identity.child {
         Vec::new()
     } else {
-        sqlx::query_as("SELECT a.id,p.name,a.child FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.child AND a.id<>$1 ORDER BY lower(p.name),a.id")
+        sqlx::query_as("SELECT a.id,p.name,a.child,avatar_data_url(p.avatar) AS avatar FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.child AND a.id<>$1 ORDER BY lower(p.name),a.id")
             .bind(identity.account_id)
             .fetch_all(connection)
             .await?

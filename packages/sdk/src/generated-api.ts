@@ -289,6 +289,19 @@ export function auth_approve_settings(
   >(route, "POST", body, options);
 }
 
+export function auth_avatar(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["auth_avatar"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/me/avatar";
+  return api.request<operations["auth_avatar"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function auth_choose_viewers(
   api: Api,
   body: NonNullable<
@@ -379,6 +392,16 @@ export function auth_me(
     undefined,
     options,
   );
+}
+
+export function auth_remove_avatar(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["auth_remove_avatar"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/me/avatar";
+  return api.request<
+    operations["auth_remove_avatar"]["responses"][200]["content"]["application/json"]
+  >(route, "DELETE", undefined, options);
 }
 
 export function auth_reset_account_password(

@@ -287,7 +287,7 @@ export function Settings({
             />
           )}
           {page === "account" && (
-            <AccountSettings identity={identity} run={run} update={updateAccount} />
+            <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
           )}
           {page === "appearance" && <Appearance />}
           {page === "playback" && <PlaybackSettings run={run} />}
