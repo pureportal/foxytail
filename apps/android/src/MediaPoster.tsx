@@ -11,7 +11,6 @@ import {
   Pressable,
   View,
   useWindowDimensions,
-  type ImageStyle,
   type LayoutChangeEvent,
 } from "react-native";
 import type { Api } from "@foxytail/sdk";
@@ -22,6 +21,7 @@ import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { useTheme } from "./ThemeProvider";
 import { ThemedModal } from "./ThemedModal";
 import { Button } from "./controls";
+import { Icon } from "./Icon";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 
@@ -71,6 +71,8 @@ export const MediaPoster = memo(function MediaPoster({
   meta,
   progress,
   ratings,
+  watched = false,
+  unavailable = false,
   open,
   disabled,
   columns,
@@ -88,6 +90,8 @@ export const MediaPoster = memo(function MediaPoster({
   meta?: string;
   progress?: number;
   ratings?: readonly TitleRating[];
+  watched?: boolean;
+  unavailable?: boolean;
   open?: () => void;
   disabled?: boolean;
   columns?: number;
@@ -107,7 +111,14 @@ export const MediaPoster = memo(function MediaPoster({
   const choice = theme.layout.rating;
   const badge = ratings && choice !== "off" ? ratingBadge(ratings, choice) : null;
   const ratingName = ratingGroupLabels[choice as RatingGroup] ?? ratingSourceLabel(choice);
-  const label = accessibilityLabel ?? (meta ? `${title}, ${meta}` : title);
+  const detail = [meta, unavailable ? "Not on disk" : null].filter(Boolean).join(" · ");
+  const label = [
+    accessibilityLabel ?? title,
+    accessibilityLabel ? null : detail,
+    watched ? "Watched" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <View style={{ width: width ?? `${100 / (columns ?? 1)}%`, padding: metrics.gap / 2 }}>
       <Pressable
@@ -151,7 +162,10 @@ export const MediaPoster = memo(function MediaPoster({
             <ArtworkImage
               api={api}
               artwork={artwork}
-              style={[artworkStyle, { borderRadius: metrics.radius - 1 }]}
+              style={[
+                artworkStyle,
+                { borderRadius: metrics.radius - 1, opacity: unavailable ? 0.45 : 1 },
+              ]}
             />
           ) : (
             <Text
@@ -160,6 +174,23 @@ export const MediaPoster = memo(function MediaPoster({
             >
               {title}
             </Text>
+          )}
+          {watched && (
+            <View
+              style={{
+                position: "absolute",
+                top: 6,
+                left: 6,
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: palette.accent,
+              }}
+            >
+              <Icon name="check" size={13} color={palette.onAccent} />
+            </View>
           )}
           {badge && (
             <View
@@ -215,9 +246,9 @@ export const MediaPoster = memo(function MediaPoster({
         >
           {title}
         </Text>
-        {meta && (
+        {detail !== "" && (
           <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-            {meta}
+            {detail}
           </Text>
         )}
       </Pressable>
@@ -259,7 +290,7 @@ export function Hero({
   shape = "poster",
   children,
 }: {
-  poster?: (style: ImageStyle) => ReactNode;
+  poster?: ReactNode;
   backdrop?: ReactNode;
   title: string;
   meta?: string;
@@ -318,13 +349,21 @@ export function Hero({
           padding: Platform.isTV ? 20 : metrics.padding,
         }}
       >
-        {poster?.({
-          width: posterWidth,
-          height: shape === "square" ? posterWidth : posterWidth * 1.5,
-          borderRadius: metrics.radius,
-          borderWidth: 1,
-          borderColor: palette.hairlineStrong,
-        })}
+        {poster && (
+          <View
+            style={{
+              width: posterWidth,
+              height: shape === "square" ? posterWidth : posterWidth * 1.5,
+              borderRadius: metrics.radius,
+              borderWidth: 1,
+              borderColor: palette.hairlineStrong,
+              backgroundColor: palette.raised,
+              overflow: "hidden",
+            }}
+          >
+            {poster}
+          </View>
+        )}
         <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
           <Text accessibilityRole="header" numberOfLines={3} style={textStyles.display}>
             {title}
@@ -356,7 +395,7 @@ export function MediaHero({
     <Hero
       {...hero}
       poster={
-        artwork ? (style) => <ArtworkImage api={api} artwork={artwork} style={style} /> : undefined
+        artwork ? <ArtworkImage api={api} artwork={artwork} style={artworkFill} /> : undefined
       }
       backdrop={
         theme.layout.backdrops && artwork?.backdrop_fingerprint ? (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Image, Linking, Platform, ScrollView, View } from "react-native";
+import { Image, Linking, Platform, ScrollView, Share, View } from "react-native";
 import {
   youtube_playlist,
   youtube_rate,
@@ -15,9 +15,11 @@ import {
   youtubeMeta,
   youtubeRemaining,
   youtubeResume,
+  youtubeShareUrl,
   youtubeSubscribers,
 } from "@foxytail/features";
 import { Button, IconButton, useStyles } from "../controls";
+import Media from "../specs/NativeMedia";
 import { Text } from "../ThemedText";
 import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
@@ -96,8 +98,10 @@ export function YoutubeWatch({
   const [detail, setDetail] = useState<YoutubeVideoDetail | null>(null);
   const [queue, setQueue] = useState<YoutubePlaylistPage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
   useEffect(() => {
     setDetail(null);
+    setShared(false);
     void run(async () => setDetail(await youtube_video(api, { id: video })));
   }, [api, run, video]);
   useEffect(() => {
@@ -140,6 +144,16 @@ export function YoutubeWatch({
         { subscribed: !detail.subscribed },
       );
       return { ...detail, subscribed: result.subscribed };
+    });
+  const share = () =>
+    void run(async () => {
+      const link = youtubeShareUrl(video, resume);
+      if (!tv) {
+        await Share.share({ title: detail.video.title, message: link });
+        return;
+      }
+      await Media.copyText(link);
+      setShared(true);
     });
   const upNext = queue?.items.filter((item) => item.id !== video) ?? [];
   const width = tv ? 480 : undefined;
@@ -220,6 +234,7 @@ export function YoutubeWatch({
               disabled={busy}
               action={() => void rate("dislike")}
             />
+            <Button title={shared ? "Copied" : "Share"} action={share} />
           </View>
           {detail.channel.subscriber_count ? (
             <Text style={styles.muted}>{youtubeSubscribers(detail.channel.subscriber_count)}</Text>

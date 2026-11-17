@@ -26,9 +26,6 @@ export function ManualRequestForm({
   const seasonal = state.kind === "series" || state.numbering === "season";
   return (
     <View style={styles.form}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Request a title
-      </Text>
       <Field
         key={submission}
         label="Title"
@@ -37,44 +34,46 @@ export function ManualRequestForm({
         editable={!state.busy}
         onChangeText={(value) => model.setTitle(value)}
       />
-      <Choice
-        label="Type"
-        value={state.kind}
-        disabled={state.busy}
-        change={(value) => model.setKind(value as ManualRequestKind)}
-        options={[
-          { id: "movie", label: "Movie" },
-          { id: "series", label: "Series" },
-          { id: "anime", label: "Anime" },
-          { id: "music", label: "Album" },
-        ]}
-      />
-      {state.kind === "anime" && (
+      <View style={styles.row}>
         <Choice
-          label="Numbering"
-          value={state.numbering}
+          label="Type"
+          value={state.kind}
           disabled={state.busy}
-          change={(value) => model.setNumbering(value as ManualEpisodeNumbering)}
+          change={(value) => model.setKind(value as ManualRequestKind)}
           options={[
-            { id: "absolute", label: "Absolute" },
-            { id: "season", label: "Season" },
+            { id: "movie", label: "Movie" },
+            { id: "series", label: "Series" },
+            { id: "anime", label: "Anime" },
+            { id: "music", label: "Album" },
           ]}
         />
-      )}
+        {state.kind === "anime" && (
+          <Choice
+            label="Numbering"
+            value={state.numbering}
+            disabled={state.busy}
+            change={(value) => model.setNumbering(value as ManualEpisodeNumbering)}
+            options={[
+              { id: "absolute", label: "Absolute" },
+              { id: "season", label: "Season" },
+            ]}
+          />
+        )}
+        {episodic && seasonal && (
+          <Choice
+            label="Scope"
+            value={state.extent}
+            disabled={state.busy}
+            change={(value) => model.setExtent(value as ManualRequestExtent)}
+            options={[
+              { id: "episode", label: "Episode" },
+              { id: "season", label: "Season" },
+            ]}
+          />
+        )}
+      </View>
       {episodic && (
         <>
-          {seasonal && (
-            <Choice
-              label="Scope"
-              value={state.extent}
-              disabled={state.busy}
-              change={(value) => model.setExtent(value as ManualRequestExtent)}
-              options={[
-                { id: "episode", label: "Episode" },
-                { id: "season", label: "Season" },
-              ]}
-            />
-          )}
           {seasonal && (
             <Field
               label="Season"
@@ -113,19 +112,22 @@ export function ManualRequestForm({
           {state.error || state.scopeError}
         </Text>
       )}
-      <Button
-        title={state.busy ? "Requesting…" : "Request"}
-        disabled={!state.canSubmit && !state.busy}
-        busy={state.busy}
-        action={() =>
-          void run(async () => {
-            if (await model.submit()) {
-              setSubmission((value) => value + 1);
-              await created();
-            }
-          })
-        }
-      />
+      <View style={styles.row}>
+        <Button
+          primary
+          title={state.busy ? "Requesting…" : "Request"}
+          disabled={!state.canSubmit && !state.busy}
+          busy={state.busy}
+          action={() =>
+            void run(async () => {
+              if (await model.submit()) {
+                setSubmission((value) => value + 1);
+                await created();
+              }
+            })
+          }
+        />
+      </View>
     </View>
   );
 }

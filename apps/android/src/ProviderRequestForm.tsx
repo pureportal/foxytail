@@ -2,23 +2,24 @@ import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { TextInput, View } from "react-native";
 import { ProviderRequests } from "@foxytail/features";
-import { metadata_search_providers, type Api } from "@foxytail/sdk";
+import type { Api } from "@foxytail/sdk";
 import type { RequestScope, SearchHit, SearchProvider } from "@foxytail/contracts";
-import { Button, useStyles } from "./controls";
+import { Button, SearchField, useStyles } from "./controls";
 
 export function ProviderRequestForm({
   api,
+  providers,
   run,
   created,
 }: {
   api: Api;
+  providers: readonly SearchProvider[];
   run: (work: () => Promise<void>) => Promise<void>;
   created: () => Promise<void>;
 }) {
   const styles = useStyles();
   const model = useMemo(() => new ProviderRequests(api), [api]);
   const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [providers, setProviders] = useState<SearchProvider[] | null>(null);
   const [kind, setKind] = useState("movie");
   const [provider, setProvider] = useState("");
   const [query, setQuery] = useState("");
@@ -32,17 +33,7 @@ export function ProviderRequestForm({
     ((scope !== "episode" && scope !== "absolute_episode") ||
       (/^\d{1,5}$/.test(episode) && Number(episode) >= 1 && Number(episode) <= 10000));
   const busy = snapshot.searching || snapshot.requesting || snapshot.cancelling;
-  useEffect(() => {
-    let active = true;
-    void run(async () => {
-      const result = await metadata_search_providers(api);
-      if (active) setProviders(result);
-    });
-    return () => {
-      active = false;
-      model.clear();
-    };
-  }, [api, model, run]);
+  useEffect(() => () => model.clear(), [model]);
   function input(page: number) {
     return {
       integration_id: provider,
@@ -70,13 +61,11 @@ export function ProviderRequestForm({
     });
     if (result) await created();
   }
-  if (!providers?.length) return null;
   return (
     <View style={styles.form}>
-      <Text style={styles.heading}>Find a title</Text>
-      <TextInput
+      <SearchField
         accessibilityLabel="Search"
-        style={styles.input}
+        placeholder="Search"
         value={query}
         onChangeText={(text) => {
           model.clear();
@@ -141,22 +130,26 @@ export function ProviderRequestForm({
           ))}
         </View>
       )}
-      <Button
-        title="Search titles"
-        disabled={busy || !provider || !query.trim()}
-        action={() => void run(() => model.search(input(1)))}
-      />
-      {busy && (
+      <View style={styles.row}>
         <Button
-          title="Cancel operation"
-          action={() =>
-            void run(async () => {
-              await model.cancel();
-              await created();
-            })
-          }
+          primary
+          title="Search titles"
+          disabled={busy || !provider || !query.trim()}
+          action={() => void run(() => model.search(input(1)))}
         />
-      )}
+        {busy && (
+          <Button
+            destructive
+            title="Cancel operation"
+            action={() =>
+              void run(async () => {
+                await model.cancel();
+                await created();
+              })
+            }
+          />
+        )}
+      </View>
       {snapshot.page && (
         <>
           {(kind === "series" || kind === "anime") && (
@@ -213,19 +206,23 @@ export function ProviderRequestForm({
               </Text>
               {hit.artist && <Text style={styles.text}>{hit.artist}</Text>}
               {hit.disambiguation && <Text style={styles.text}>{hit.disambiguation}</Text>}
-              <Button
-                title="Request title"
-                disabled={busy || !validScope}
-                action={() => void run(() => request(hit))}
-              />
+              <View style={styles.row}>
+                <Button
+                  title="Request title"
+                  disabled={busy || !validScope}
+                  action={() => void run(() => request(hit))}
+                />
+              </View>
             </View>
           ))}
           {snapshot.page.next_page && (
-            <Button
-              title="Next titles"
-              disabled={busy}
-              action={() => void run(() => model.search(input(snapshot.page!.next_page!)))}
-            />
+            <View style={styles.row}>
+              <Button
+                title="Next titles"
+                disabled={busy}
+                action={() => void run(() => model.search(input(snapshot.page!.next_page!)))}
+              />
+            </View>
           )}
         </>
       )}

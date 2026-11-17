@@ -18,7 +18,7 @@ import {
 import type { Api } from "@foxytail/sdk";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { Button, Check, useStyles } from "./controls";
+import { Button, Check, focusScrollEdge, listEndPadding, useStyles } from "./controls";
 import { Choice } from "./Choice";
 import { useOfflineSnapshot } from "./offline/OfflineContext";
 import Media from "./specs/NativeMedia";
@@ -135,6 +135,7 @@ function Entry({
         )}
         <Button
           title="Delete"
+          destructive
           label={`Delete ${label}`}
           action={() => void run(() => library.remove(api, owner, [entry.item_id]))}
         />
@@ -178,6 +179,7 @@ function Group({
         {!single && (
           <Button
             title="Delete all"
+            destructive
             label={`Delete ${group.title}`}
             action={() =>
               void props.run(async () => {
@@ -231,11 +233,13 @@ export function Offline({
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       style={{ flex: 1 }}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
       data={groups}
       keyExtractor={(group) => group.key}
       ListHeaderComponent={
         <View style={styles.form}>
-          {connect && <Button title="Connect to server" action={connect} />}
+          {connect && <Button preferredFocus title="Connect to server" action={connect} />}
           <Text accessibilityRole="header" style={styles.heading}>
             Offline
           </Text>
@@ -263,6 +267,7 @@ export function Offline({
               {watched.length > 0 && (
                 <Button
                   title="Delete watched"
+                  destructive
                   action={() =>
                     void run(() =>
                       library.remove(
@@ -276,6 +281,7 @@ export function Offline({
               )}
               <Button
                 title="Delete all downloads"
+                destructive
                 action={() =>
                   void run(async () => {
                     if (

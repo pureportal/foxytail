@@ -5,6 +5,7 @@ import { ApiError, downloads_action, type Api } from "@foxytail/sdk";
 import type { MediaRequest } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { Choice } from "./Choice";
+import { ThemedModal } from "./ThemedModal";
 
 export type NzbFile = { name: string; nzb: string };
 export type NzbSelection = {
@@ -22,6 +23,7 @@ export function NzbUpload({
   changed,
   run,
   selection,
+  close,
 }: {
   api: Api;
   requests: MediaRequest[];
@@ -29,6 +31,7 @@ export function NzbUpload({
   changed: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
   selection: NzbSelection;
+  close: () => void;
 }) {
   const styles = useStyles();
   const [request, setRequest] = useState("");
@@ -73,32 +76,42 @@ export function NzbUpload({
         throw new ApiError("invalid_provider_response", 502);
       selection.clear(file);
       if (scope !== generation.current) return;
+      close();
       await changed();
     } finally {
       if (scope === generation.current) setWorking(false);
     }
   }
   return (
-    <View style={styles.form}>
-      <Choice
-        label="Request"
-        value={wanted?.id ?? ""}
-        options={approved.map((request) => ({ id: request.id, label: request.title }))}
-        disabled={busy || working}
-        change={setRequest}
-      />
-      <Button
-        title={selection.unlocked ? "Lock and choose NZB" : "Choose NZB"}
-        disabled={busy || working}
-        action={() => void run(choose)}
-      />
-      {file && <Text style={styles.text}>{file.name || "NZB selected"}</Text>}
-      {selection.pendingUnlock && <Text style={styles.text}>Unlock to submit the NZB.</Text>}
-      <Button
-        title="Submit NZB"
-        disabled={busy || working || !file || !wanted}
-        action={() => void run(submit)}
-      />
-    </View>
+    <ThemedModal title="Upload NZB" close={close}>
+      <View style={styles.form}>
+        <View style={styles.row}>
+          <Choice
+            label="Request"
+            value={wanted?.id ?? ""}
+            options={approved.map((request) => ({ id: request.id, label: request.title }))}
+            disabled={busy || working}
+            change={setRequest}
+          />
+          <Button
+            preferredFocus={!file}
+            title={selection.unlocked ? "Lock and choose NZB" : "Choose NZB"}
+            disabled={busy || working}
+            action={() => void run(choose)}
+          />
+        </View>
+        {file && <Text style={styles.text}>{file.name || "NZB selected"}</Text>}
+        {selection.pendingUnlock && <Text style={styles.text}>Unlock to submit the NZB.</Text>}
+        <View style={styles.row}>
+          <Button
+            primary
+            preferredFocus={Boolean(file)}
+            title="Submit NZB"
+            disabled={busy || working || !file || !wanted}
+            action={() => void run(submit)}
+          />
+        </View>
+      </View>
+    </ThemedModal>
   );
 }

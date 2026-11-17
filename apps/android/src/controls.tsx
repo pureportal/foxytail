@@ -42,6 +42,13 @@ const focusScrollMargin = 72;
 export const focusScrollEdge = Platform.isTV ? { start: 0, end: focusScrollMargin } : 0;
 export const listEndPadding = Platform.isTV ? focusScrollMargin : 32;
 
+const minimumTouchTarget = 48;
+
+function touchSlop(height: number) {
+  if (Platform.isTV || height >= minimumTouchTarget) return undefined;
+  return (minimumTouchTarget - height) / 2;
+}
+
 export function SearchField({ style, ...props }: TextInputProps) {
   const palette = usePalette();
   return (
@@ -77,18 +84,36 @@ export function Check({
 }) {
   const styles = useStyles();
   const palette = usePalette();
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.row, { gap: 8 }]}>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={change}
-        disabled={disabled}
-        trackColor={{ false: palette.border, true: palette.accent }}
-        thumbColor={value ? palette.text : palette.muted}
-      />
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled: Platform.isTV ? undefined : disabled }}
+      disabled={!Platform.isTV && disabled}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={() => {
+        if (!disabled) change(!value);
+      }}
+      style={({ pressed }) => [
+        styles.check,
+        focused && styles.focused,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <Switch
+          focusable={false}
+          value={value}
+          disabled={disabled}
+          trackColor={{ false: palette.border, true: palette.accent }}
+          thumbColor={value ? palette.text : palette.muted}
+        />
+      </View>
       <Text style={styles.text}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -102,6 +127,8 @@ export function Button({
   primary = false,
   icon,
   preferredFocus = false,
+  destructive = false,
+  onFocused,
 }: {
   title: string;
   action: () => void;
@@ -112,6 +139,8 @@ export function Button({
   primary?: boolean;
   icon?: IconName;
   preferredFocus?: boolean;
+  destructive?: boolean;
+  onFocused?: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -126,10 +155,17 @@ export function Button({
     return () => cancelAnimationFrame(frame);
   }, [available]);
   const claimFocus = available && settled && !claimed;
-  const foreground = primary ? palette.onAccent : selected ? palette.accent : palette.text;
+  const foreground = primary
+    ? palette.onAccent
+    : destructive
+      ? palette.danger
+      : selected
+        ? palette.accent
+        : palette.text;
   return (
     <Pressable
       hasTVPreferredFocus={claimFocus}
+      hitSlop={touchSlop(styles.button.minHeight)}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
       accessibilityState={{
@@ -141,6 +177,7 @@ export function Button({
       onFocus={() => {
         setFocused(true);
         setClaimed(true);
+        onFocused?.();
       }}
       onBlur={() => setFocused(false)}
       onPress={() => {
@@ -149,6 +186,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         selected && styles.selected,
+        destructive && styles.destructive,
         focused && styles.focused,
         primary && styles.primary,
         focused && primary && styles.primaryFocused,
@@ -164,7 +202,7 @@ export function Button({
       <Text
         style={[
           styles.label,
-          { color: primary ? palette.onAccent : palette.text },
+          { color: primary || destructive ? foreground : palette.text },
           primary && { fontWeight: "700" },
         ]}
       >
@@ -195,6 +233,7 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+      hitSlop={touchSlop(styles.iconButton.height)}
       disabled={!Platform.isTV && disabled}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -242,6 +281,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
       accessibilityState={{ selected, disabled: Platform.isTV ? undefined : disabled }}
+      hitSlop={touchSlop(styles.chip.minHeight)}
       disabled={!Platform.isTV && disabled}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -276,6 +316,21 @@ export function ChipRow({ children }: { children: ReactNode }) {
         gap: 6,
         paddingVertical: 4,
       }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function ActionRow({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  if (!Platform.isTV) return <View style={styles.row}>{children}</View>;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ flexDirection: "row", alignItems: "center" }}
     >
       {children}
     </ScrollView>
@@ -336,6 +391,7 @@ function createStyles(theme: Theme) {
       paddingHorizontal: 22,
     },
     primaryFocused: { borderColor: palette.text },
+    destructive: { borderColor: `${palette.danger}66` },
     selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
     focused: { ...ring, backgroundColor: palette.surfaceHover },
     iconButton: {
@@ -357,6 +413,15 @@ function createStyles(theme: Theme) {
       borderColor: palette.hairlineStrong,
     },
     chipText: { fontFamily, ...textStyles.small, fontWeight: "600" },
+    check: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 8,
+      minHeight: Platform.isTV ? controlHeight : minimumTouchTarget,
+      paddingRight: 12,
+      borderRadius: metrics.radius,
+    },
     pressed: { transform: [{ scale: 0.97 }] },
     disabled: { opacity: 0.45 },
     row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },

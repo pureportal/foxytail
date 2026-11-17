@@ -41,6 +41,13 @@ class MainActivity : ReactActivity() {
     internal fun chooseNzb() {
         nzbDocument.launch(arrayOf("application/x-nzb", "application/xml", "text/xml", "application/octet-stream"))
     }
+    private val document = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        (application as MainApplication).reactHost.currentReactContext
+            ?.getNativeModule(MediaModule::class.java)?.selectedDocument(uri)
+    }
+    internal fun chooseDocument(types: Array<String>) {
+        document.launch(types)
+    }
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val direction = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP

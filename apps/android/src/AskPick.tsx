@@ -80,14 +80,21 @@ export function AskPick({
   const palette = usePalette();
   const creator = recommendationCreator(pick);
   const label = recommendationActionLabels[action];
+  const [focused, setFocused] = useState(false);
   return (
     <View style={[styles.item, { flexDirection: "row", gap: 12 }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${pick.title}`}
         disabled={!onOpen}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onPress={onOpen ?? undefined}
-        style={({ pressed }) => pressed && styles.pressed}
+        style={({ pressed }) => [
+          { alignSelf: "flex-start", borderRadius: 8 },
+          focused && styles.focused,
+          pressed && styles.pressed,
+        ]}
       >
         <Artwork api={api} pick={pick} width={80} height={pick.kind === "song" ? 80 : 120} />
       </Pressable>

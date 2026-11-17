@@ -4,7 +4,7 @@ import { Alert, FlatList, View, Platform } from "react-native";
 import { AcquisitionImport } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
-import { Button, Check, useStyles } from "./controls";
+import { ActionRow, Button, Check, useStyles } from "./controls";
 import { useBack } from "./useBack";
 import { ImportReviewFile } from "./ImportReviewFile";
 
@@ -38,19 +38,49 @@ export function ImportReview({
   }, [model, run]);
   const header = (
     <View style={styles.form}>
-      <Button title="Close import review" action={close} />
+      <View style={styles.row}>
+        <Button preferredFocus icon="back" title="Close import review" action={close} />
+      </View>
       <Text accessibilityRole="header" style={styles.heading}>
         {review?.title ?? "Import review"}
       </Text>
-      <Button
-        title="Refresh import review"
-        disabled={busy}
-        action={() =>
-          void run(async () => {
-            await model.load();
-          })
-        }
-      />
+      <ActionRow>
+        <Button
+          icon="refresh"
+          title="Refresh import review"
+          disabled={busy}
+          action={() =>
+            void run(async () => {
+              await model.load();
+            })
+          }
+        />
+        {review?.can_reinspect && (
+          <Button
+            title="Reinspect files"
+            disabled={busy}
+            action={() =>
+              Alert.alert(
+                "Reinspect files",
+                "This discards the current approval and checks the source files again.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Reinspect files",
+                    onPress: () =>
+                      void run(async () => {
+                        if (await model.reinspect()) {
+                          await changed();
+                          close();
+                        }
+                      }),
+                  },
+                ],
+              )
+            }
+          />
+        )}
+      </ActionRow>
       {busy && !review && (
         <Text accessibilityLiveRegion="polite" style={styles.text}>
           Loading import review...
@@ -58,31 +88,6 @@ export function ImportReview({
       )}
       {review && (
         <>
-          {review.can_reinspect && (
-            <Button
-              title="Reinspect files"
-              disabled={busy}
-              action={() =>
-                Alert.alert(
-                  "Reinspect files",
-                  "This discards the current approval and checks the source files again.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "Reinspect files",
-                      onPress: () =>
-                        void run(async () => {
-                          if (await model.reinspect()) {
-                            await changed();
-                            close();
-                          }
-                        }),
-                    },
-                  ],
-                )
-              }
-            />
-          )}
           <View>
             <Text style={styles.text}>Import library</Text>
             <Text style={styles.text}>{destination?.name ?? "Unavailable"}</Text>

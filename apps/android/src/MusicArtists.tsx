@@ -5,7 +5,6 @@ import type { MusicLibrary } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import type { Api } from "@foxytail/sdk";
 import { ArtworkImage } from "./ArtworkImage";
-import { ArtworkEditor } from "./ArtworkEditor";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 
 export function MusicArtists({
@@ -48,16 +47,6 @@ export function MusicArtists({
                 action={() => setEditor(artist.id)}
               />
             )}
-            {admin && (
-              <ArtworkEditor
-                api={api}
-                kind="artist"
-                id={artist.id}
-                title={artist.name}
-                run={run}
-                onChange={async (artwork) => model.updateArtwork("artist", artist.id, artwork)}
-              />
-            )}
             <Button
               title={artist.name}
               selected={state.artist?.id === artist.id}
@@ -83,6 +72,7 @@ export function MusicArtists({
           id={editor}
           close={() => setEditor(null)}
           onChange={() => model.reloadMetadata()}
+          onArtworkChange={async (artwork) => model.updateArtwork("artist", editor, artwork)}
         />
       )}
     </>

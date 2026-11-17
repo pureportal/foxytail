@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, TextInput, View, Platform } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { CollectionChoice } from "@foxytail/contracts";
 import {
@@ -11,10 +11,13 @@ import {
 import {
   focusScrollEdge,
   listEndPadding,
+  ActionRow,
   Button,
   Chip,
   ChipRow,
   IconButton,
+  Input,
+  SearchField,
   useStyles,
 } from "./controls";
 import { PageHeading, Tabs } from "./PageHeading";
@@ -118,60 +121,68 @@ export function Collections({
             </ChipRow>
           )}
           {mode === "collections" && (
-            <>
-              <TextInput
-                accessibilityLabel="Collection name"
-                style={styles.input}
-                value={name}
-                maxLength={120}
-                editable={!disabled}
-                onChangeText={setName}
-              />
-              <Button
-                title="Create collection"
-                disabled={disabled || !state.library || !name.trim()}
-                action={() =>
-                  void run(async () => {
-                    await model.create(name);
-                    setName("");
-                  })
-                }
-              />
+            <View style={styles.form}>
               <View style={styles.row}>
-                {state.collections.map((collection) => (
-                  <Button
-                    key={collection.id}
-                    title={collection.name}
-                    selected={state.selected?.id === collection.id}
-                    disabled={disabled}
-                    action={() => void run(() => model.select(collection.id))}
-                  />
-                ))}
-              </View>
-              {state.collectionCursor && (
-                <Button
-                  title="More collections"
-                  disabled={disabled}
-                  action={() => void run(() => model.more("collections"))}
+                <Input
+                  accessibilityLabel="Collection name"
+                  placeholder="New collection"
+                  style={{ flex: 1, maxWidth: 360 }}
+                  value={name}
+                  maxLength={120}
+                  editable={!disabled}
+                  onChangeText={setName}
                 />
+                <Button
+                  icon="plus"
+                  title="Create collection"
+                  disabled={disabled || !state.library || !name.trim()}
+                  action={() =>
+                    void run(async () => {
+                      await model.create(name);
+                      setName("");
+                    })
+                  }
+                />
+              </View>
+              {state.collections.length > 0 && (
+                <ChipRow>
+                  {state.collections.map((collection) => (
+                    <Chip
+                      key={collection.id}
+                      title={collection.name}
+                      selected={state.selected?.id === collection.id}
+                      disabled={disabled}
+                      action={() => void run(() => model.select(collection.id))}
+                    />
+                  ))}
+                  {state.collectionCursor && (
+                    <Chip
+                      title="More collections"
+                      disabled={disabled}
+                      action={() => void run(() => model.more("collections"))}
+                    />
+                  )}
+                </ChipRow>
               )}
               {state.selected && (
-                <>
-                  <TextInput
+                <View style={styles.row}>
+                  <Input
                     accessibilityLabel="Rename collection"
-                    style={styles.input}
+                    style={{ flex: 1, maxWidth: 360 }}
                     value={rename}
                     maxLength={120}
                     editable={!disabled}
                     onChangeText={setRename}
                   />
                   <Button
-                    title="Rename collection"
+                    title="Rename"
+                    label="Rename collection"
                     disabled={disabled || !rename.trim()}
                     action={() => void run(() => model.rename(rename))}
                   />
                   <Button
                     title="Delete collection"
+                    destructive
                     disabled={disabled}
                     action={() =>
                       Alert.alert(
@@ -188,65 +199,72 @@ export function Collections({
                       )
                     }
                   />
-                </>
+                </View>
               )}
-            </>
+            </View>
           )}
           {(mode === "watchlist" || state.selected) && (
-            <>
-              <TextInput
+            <View style={styles.row}>
+              <SearchField
                 accessibilityLabel="Find items"
-                style={styles.input}
+                style={{ flex: 1, maxWidth: 480 }}
                 value={query}
                 maxLength={200}
                 editable={!disabled}
                 onChangeText={setQuery}
+                returnKeyType="search"
+                onSubmitEditing={() => void run(() => model.search(query))}
               />
               <Button
                 title="Search items"
                 disabled={disabled}
                 action={() => void run(() => model.search(query))}
               />
-            </>
+            </View>
           )}
         </>
       }
       renderItem={({ item: row }) => (
         <View style={styles.item}>
           <Text style={styles.text}>{collectionChoiceLabel(row.choice)}</Text>
-          {row.saved && !row.choice.available && <Text>Unavailable</Text>}
-          {row.saved && (
-            <Button
-              title={row.choice.target.type === "item" ? "Play" : "Open"}
-              disabled={disabled || (row.choice.target.type === "item" && !row.choice.available)}
-              action={() => void run(() => open(row.choice))}
-            />
-          )}
-          {row.choice.kind !== "music" && (
-            <Button
-              title={row.choice.watchlisted ? "Remove from watchlist" : "Add to watchlist"}
-              disabled={disabled}
-              action={() => void run(() => model.watch(row.choice, !row.choice.watchlisted))}
-            />
-          )}
-          {mode === "collections" && !row.saved && (
-            <Button
-              title="Add to collection"
-              disabled={
-                disabled ||
-                state.entries.some(
-                  (entry) =>
-                    collectionTargetKey(entry.choice.target) ===
-                    collectionTargetKey(row.choice.target),
-                )
-              }
-              action={() => void run(() => model.edit({ type: "add", target: row.choice.target }))}
-            />
-          )}
-          {mode === "collections" && row.saved && (
-            <View style={styles.row}>
+          {row.saved && !row.choice.available && <Text style={styles.muted}>Unavailable</Text>}
+          <ActionRow>
+            {row.saved && (
               <Button
-                title="Move up"
+                primary
+                title={row.choice.target.type === "item" ? "Play" : "Open"}
+                disabled={disabled || (row.choice.target.type === "item" && !row.choice.available)}
+                action={() => void run(() => open(row.choice))}
+              />
+            )}
+            {mode === "collections" && !row.saved && (
+              <Button
+                icon="plus"
+                title="Add to collection"
+                disabled={
+                  disabled ||
+                  state.entries.some(
+                    (entry) =>
+                      collectionTargetKey(entry.choice.target) ===
+                      collectionTargetKey(row.choice.target),
+                  )
+                }
+                action={() =>
+                  void run(() => model.edit({ type: "add", target: row.choice.target }))
+                }
+              />
+            )}
+            {row.choice.kind !== "music" && (
+              <Button
+                title={row.choice.watchlisted ? "Remove from watchlist" : "Add to watchlist"}
+                disabled={disabled}
+                action={() => void run(() => model.watch(row.choice, !row.choice.watchlisted))}
+              />
+            )}
+            {mode === "collections" && row.saved && (
+              <IconButton
+                icon="arrowUp"
+                label="Move up"
                 disabled={disabled || row.index <= 0}
                 action={() =>
                   void run(() =>
@@ -258,8 +276,11 @@ export function Collections({
                   )
                 }
               />
-              <Button
-                title="Move down"
+            )}
+            {mode === "collections" && row.saved && (
+              <IconButton
+                icon="arrowDown"
+                label="Move down"
                 disabled={disabled || row.index + 1 >= state.entries.length}
                 action={() =>
                   void run(() =>
@@ -271,13 +292,16 @@ export function Collections({
                   )
                 }
               />
+            )}
+            {mode === "collections" && row.saved && (
               <Button
                 title="Remove"
+                destructive
                 disabled={disabled}
                 action={() => void run(() => model.edit({ type: "remove", entry_id: row.id }))}
               />
-            </View>
-          )}
+            )}
+          </ActionRow>
         </View>
       )}
       ListFooterComponent={

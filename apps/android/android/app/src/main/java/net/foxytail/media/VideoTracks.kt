@@ -4,24 +4,12 @@ import java.util.Locale
 import java.util.UUID
 import org.json.JSONObject
 
-private val bibliographicLanguages =
-    mapOf(
-        "alb" to "sqi", "arm" to "hye", "baq" to "eus", "bur" to "mya", "chi" to "zho",
-        "cze" to "ces", "dut" to "nld", "fre" to "fra", "geo" to "kat", "ger" to "deu",
-        "gre" to "ell", "ice" to "isl", "mac" to "mkd", "mao" to "mri", "may" to "msa",
-        "per" to "fas", "rum" to "ron", "slo" to "slk", "tib" to "bod", "wel" to "cym",
-    )
-
 private val audioFormats =
     mapOf(
         "ac3" to "Dolby Digital", "eac3" to "Dolby Digital Plus", "truehd" to "Dolby TrueHD",
         "dts" to "DTS", "aac" to "AAC", "flac" to "FLAC", "opus" to "Opus", "mp3" to "MP3",
         "vorbis" to "Vorbis",
     )
-
-private val twoLetterLanguages by lazy {
-    Locale.getISOLanguages().associateBy { Locale.forLanguageTag(it).isO3Language }
-}
 
 private val videoCodecs = mapOf("h264" to "H.264", "hevc" to "HEVC", "av1" to "AV1", "vp9" to "VP9")
 
@@ -66,7 +54,7 @@ internal data class VideoQuality(val width: Int, val height: Int, val bitrate: L
     val label = "${height}p"
 }
 
-private val qualitySteps =
+internal val qualitySteps =
     listOf(
         VideoQuality(3840, 2160, 20_000_000),
         VideoQuality(2560, 1440, 12_000_000),
@@ -75,15 +63,6 @@ private val qualitySteps =
         VideoQuality(854, 480, 2_000_000),
         VideoQuality(640, 360, 1_000_000),
     )
-
-private fun languageName(code: String): String {
-    val normalized = code.lowercase()
-    val terminology = bibliographicLanguages[normalized] ?: normalized
-    val name =
-        Locale.forLanguageTag(twoLetterLanguages[terminology] ?: terminology)
-            .getDisplayLanguage(Locale.ENGLISH)
-    return name.takeIf { it.isNotEmpty() && !it.equals(normalized, true) } ?: code
-}
 
 private fun channelLayout(channels: Int): String =
     when (channels) {

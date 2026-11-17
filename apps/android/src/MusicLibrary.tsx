@@ -15,7 +15,6 @@ import { focusScrollEdge, listEndPadding, Button, useStyles } from "./controls";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
-import { ArtworkEditor } from "./ArtworkEditor";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { useBack, type ReturnTo } from "./useBack";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -135,18 +134,6 @@ export function MusicLibrary({
               {admin && (
                 <Button title="Edit album" action={() => setEditor(state.selected!.release.id)} />
               )}
-              {admin && (
-                <ArtworkEditor
-                  api={api}
-                  kind="release"
-                  id={state.selected.release.id}
-                  title={state.selected.release.title}
-                  run={run}
-                  onChange={async (artwork) =>
-                    model.updateArtwork("release", state.selected!.release.id, artwork)
-                  }
-                />
-              )}
             </View>
           }
           renderItem={({ item: track }) => (
@@ -215,6 +202,7 @@ export function MusicLibrary({
             id={editor}
             close={() => setEditor(null)}
             onChange={() => model.reloadMetadata()}
+            onArtworkChange={async (artwork) => model.updateArtwork("release", editor, artwork)}
           />
         )}
       </>

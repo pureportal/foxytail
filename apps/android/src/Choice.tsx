@@ -22,7 +22,8 @@ export function Choice<Value extends string>({
   chip?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.id === value);
+  const selectedIndex = options.findIndex((option) => option.id === value);
+  const selected = options[selectedIndex];
   const title = selected ? `${label}: ${selected.label}` : label;
   return (
     <>
@@ -51,11 +52,13 @@ export function Choice<Value extends string>({
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 4 }}
             data={options}
+            initialNumToRender={Math.max(10, selectedIndex + 1)}
             keyExtractor={(option) => option.id}
             renderItem={({ item }) => (
               <Button
                 title={item.label}
                 selected={item.id === value}
+                preferredFocus={item.id === value}
                 action={() => {
                   change(item.id);
                   setOpen(false);

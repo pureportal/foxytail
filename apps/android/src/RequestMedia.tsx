@@ -63,15 +63,20 @@ export function RequestMedia({
       keyExtractor={(row) => row.key}
       ListHeaderComponent={
         <View style={styles.form}>
-          <Button title="Back to requests" action={close} />
+          <View style={styles.row}>
+            <Button preferredFocus icon="back" title="Back to requests" action={close} />
+          </View>
           <Text accessibilityRole="header" style={styles.heading}>
             {request.title}
           </Text>
-          <Button
-            title="Refresh media"
-            disabled={loading}
-            action={() => setAttempt((value) => value + 1)}
-          />
+          <View style={styles.row}>
+            <Button
+              icon="refresh"
+              title="Refresh media"
+              disabled={loading}
+              action={() => setAttempt((value) => value + 1)}
+            />
+          </View>
           {loading && (
             <Text accessibilityLiveRegion="polite" style={styles.text}>
               Loading media...

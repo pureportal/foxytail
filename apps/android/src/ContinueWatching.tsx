@@ -118,6 +118,7 @@ const Card = memo(function Card({
             }}
           />
           <Button
+            destructive
             title="Remove from Continue watching"
             icon="close"
             action={() => {

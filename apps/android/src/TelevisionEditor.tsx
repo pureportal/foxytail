@@ -80,7 +80,7 @@ export function TelevisionEditor({
       keyExtractor={(_, index) => index.toString()}
       ListHeaderComponent={
         <>
-          <Button title="Back to episodes" action={close} />
+          <Button preferredFocus icon="back" title="Back to episodes" action={close} />
           <Button
             title="Create episode order"
             disabled={state.loading}
@@ -322,6 +322,7 @@ export function TelevisionEditor({
               )}
               {draft.kind === "order" && draft.id && (
                 <Button
+                  destructive
                   title="Delete order"
                   disabled={state.loading}
                   action={() =>
@@ -376,6 +377,7 @@ export function TelevisionEditor({
               }}
             />
             <Button
+              destructive
               title="Remove"
               action={() => {
                 if (draft.kind === "order")

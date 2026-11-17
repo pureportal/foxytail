@@ -82,6 +82,7 @@ export function SavedServerOptions({
           <Button title="Change address" disabled={busy} action={() => setEditing("address")} />
           <Button
             title="Forget server"
+            destructive
             disabled={busy}
             action={() => {
               close();

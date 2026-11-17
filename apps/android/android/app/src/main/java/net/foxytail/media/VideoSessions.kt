@@ -34,8 +34,12 @@ internal class VideoSource(
 
 internal data class VideoPosition(val position: Double, val duration: Double, val playing: Boolean)
 
-internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSONObject) {
-    @Volatile var quality: VideoQuality? = null
+internal class VideoSessions(
+    val api: PlaybackApi,
+    private val capabilities: JSONObject,
+    val preferences: PlaybackPreferences,
+) {
+    @Volatile var quality: VideoQuality? = qualitySteps.find { it.height == preferences.maxQuality }
 
     var queue: VideoQueueSession? = null
         private set
@@ -119,6 +123,7 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             VideoSelection(selected),
             position,
             hash,
+            preferTracks = true,
         )
     }
 
@@ -128,6 +133,7 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
         position: Double? = null,
         fingerprint: String? = null,
         conversion: String? = null,
+        preferTracks: Boolean = selection == null,
     ): VideoSource {
         playbackId(itemId)
         if (stopped) throw PlaybackApiError("playback_stopped")
@@ -138,15 +144,20 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
         require(files.length() in 1..1000)
         val tracks = (0 until files.length()).map { VideoTracks(files.getJSONObject(it)) }
         require(tracks.map { it.fileId }.toSet().size == tracks.size)
-        if (selection != null) tracks.single { it.fileId == selection.fileId }.validate(selection)
-        val input = selection?.json() ?: JSONObject()
-        val selectedFingerprint =
-            if (selection == null) null
-            else tracks.single { it.fileId == selection.fileId }.fingerprint
+        val considered = selection?.let { chosen -> tracks.indexOfFirst { it.fileId == chosen.fileId } } ?: 0
+        require(considered >= 0)
+        val preferred =
+            if (preferTracks)
+                preferredTracks(files.getJSONObject(considered), preferences.languages(detail))
+            else null
+        val requested = preferred ?: selection
+        if (requested != null) tracks[considered].validate(requested)
+        val input = requested?.json() ?: JSONObject()
+        val selectedFingerprint = requested?.let { tracks[considered].fingerprint }
         require(fingerprint == null || fingerprint == selectedFingerprint)
         if (selectedFingerprint != null) input.put("expected_fingerprint", selectedFingerprint)
         val limits =
-            quality?.let {
+            quality?.takeIf { it in tracks[considered].qualities }?.let {
                 JSONObject(capabilities.toString())
                     .put("max_width", it.width)
                     .put("max_height", it.height)
@@ -169,15 +180,15 @@ internal class VideoSessions(val api: PlaybackApi, private val capabilities: JSO
             val chosen = VideoSelection.fromPlan(fileId, plan)
             file.validate(chosen)
             require(
-                selection != null ||
+                requested != null ||
                     chosen.subtitle == null && chosen.sidecar == null && chosen.offsetMillis == 0
             )
             require(
-                selection == null ||
+                requested == null ||
                     chosen ==
-                        selection.copy(
-                            audio = selection.audio ?: chosen.audio,
-                            video = selection.video ?: chosen.video,
+                        requested.copy(
+                            audio = requested.audio ?: chosen.audio,
+                            video = requested.video ?: chosen.video,
                         )
             )
             require(

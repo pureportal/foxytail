@@ -5,7 +5,6 @@ import {
   ai_autopilot,
   ai_connect,
   ai_disconnect,
-  ai_history,
   ai_overview,
   ai_sign_in_code,
   type Api,
@@ -17,16 +16,14 @@ import {
   assistantConnectionName,
   assistantConnectionStatus,
   assistantRecommendedLabel,
-  assistantRunOutcome,
   assistantSignInLabel,
-  assistantTaskLabels,
   assistantVendors,
   type AssistantConnection,
   type AssistantOverview,
   type AssistantProvider,
-  type AssistantRun,
 } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
+import { AssistantHistory } from "./AssistantHistory";
 import { Choice } from "./Choice";
 import { Button, Check, Field, useStyles } from "./controls";
 import { usePalette } from "./palette";
@@ -97,7 +94,12 @@ function SignInStep({
         <Button
           title={redirect ? "Continue to OpenRouter" : "Open sign-in page"}
           primary
-          action={() => void run(() => Linking.openURL(url))}
+          action={() =>
+            void run(async () => {
+              if (step.code) await Media.copyText(step.code);
+              await Linking.openURL(url);
+            })
+          }
         />
       )}
       {!step.code && !redirect && (
@@ -356,11 +358,8 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const palette = usePalette();
   const [overview, setOverview] = useState<AssistantOverview | null>(null);
   const [stale, setStale] = useState(false);
-  const [history, setHistory] = useState<AssistantRun[]>([]);
   const refresh = useCallback(async () => {
-    const [current, runs] = await Promise.all([ai_overview(api), ai_history(api, {})]);
-    setOverview(current);
-    setHistory(runs.runs.slice(0, 20));
+    setOverview(await ai_overview(api));
     setStale(false);
   }, [api]);
   const signingIn = overview?.connections.some((connection) => connection.state === "signing_in");
@@ -411,31 +410,7 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
               ))}
             </View>
           ))}
-          {history.length > 0 && (
-            <View style={{ gap: 8 }}>
-              <Text accessibilityRole="header" style={styles.section}>
-                History
-              </Text>
-              {history.map((entry) => {
-                const outcome = assistantRunOutcome(entry);
-                return (
-                  <View key={entry.id} style={{ gap: 2, paddingVertical: 6 }}>
-                    <Text style={[styles.label, { fontWeight: "700" }]}>{entry.title}</Text>
-                    <Text
-                      style={[
-                        styles.muted,
-                        outcome.status === "failed" && { color: palette.danger },
-                        outcome.status === "done" && { color: palette.success },
-                      ]}
-                    >
-                      {`${assistantTaskLabels[entry.task]} · ${outcome.label} · ${new Date(entry.created_at).toLocaleString()}`}
-                    </Text>
-                    {entry.summary && <Text style={styles.text}>{entry.summary}</Text>}
-                  </View>
-                );
-              })}
-            </View>
-          )}
+          {overview.connections.length > 0 && <AssistantHistory api={api} />}
         </>
       )}
     </ScrollView>

@@ -1,10 +1,10 @@
 import { Text } from "./ThemedText";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
-import { Button, useStyles } from "./controls";
+import { Button, focusScrollEdge, listEndPadding, useStyles } from "./controls";
 import { useBack } from "./useBack";
 import { DeviceSettings } from "./DeviceSettings";
 import { PinSettings } from "./PinSettings";
@@ -15,6 +15,18 @@ import { AppUpdateSettings } from "./AppUpdates";
 import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
 import { AccountSettings } from "./AccountSettings";
+import { DownloaderSettings } from "./settings/DownloaderSettings";
+import { IndexerSettings } from "./settings/IndexerSettings";
+import { QualitySettings } from "./settings/QualitySettings";
+import { NamingSettings } from "./settings/NamingSettings";
+import { LibrarySettings } from "./settings/library/Libraries";
+import { StorageSettings } from "./settings/library/Storage";
+import { MetadataSettings } from "./settings/library/Metadata";
+import { UserSettings } from "./settings/Users";
+import { ServerSettings } from "./settings/Server";
+import { YoutubeSettings } from "./settings/YouTubeSetup";
+import { MimoriiSettings } from "./settings/Mimorii";
+import { PlaybackSettings } from "./settings/Playback";
 import { Icon, type IconName } from "./Icon";
 import { usePalette } from "./palette";
 import { useTheme } from "./ThemeProvider";
@@ -29,8 +41,21 @@ const titles = {
   pairing: "Device pairing",
   quotas: "Request policy",
   assistant: "AI",
+  downloader: "Downloader",
+  indexers: "Indexers",
+  quality: "Quality",
+  naming: "Naming",
+  libraries: "Libraries",
+  storage: "Storage",
+  metadata: "Metadata",
+  playback: "Playback",
+  users: "Users",
+  server: "Server",
+  youtube: "YouTube",
+  monitoring: "Monitoring",
 };
-type Page = keyof typeof titles;
+export type SettingsPage = keyof typeof titles;
+type Page = SettingsPage;
 
 const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
   {
@@ -39,7 +64,28 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     pages: [
       ["account", "users"],
       ["appearance", "palette"],
+      ["playback", "play"],
       ["pin", "lock"],
+    ],
+  },
+  {
+    name: "Library",
+    admin: true,
+    pages: [
+      ["libraries", "collections"],
+      ["storage", "server"],
+      ["metadata", "info"],
+    ],
+  },
+  {
+    name: "Downloads",
+    admin: true,
+    pages: [
+      ["downloader", "download"],
+      ["indexers", "search"],
+      ["quotas", "requests"],
+      ["quality", "filter"],
+      ["naming", "text"],
     ],
   },
   {
@@ -54,14 +100,29 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     name: "System",
     admin: true,
     pages: [
+      ["users", "users"],
       ["pairing", "key"],
-      ["quotas", "requests"],
+      ["server", "server"],
       ["assistant", "sparkles"],
+      ["youtube", "youtube"],
+      ["monitoring", "heart"],
     ],
   },
 ];
 
-function SettingsLink({ page, icon, open }: { page: Page; icon: IconName; open: () => void }) {
+function SettingsLink({
+  page,
+  icon,
+  open,
+  preferredFocus = false,
+  onFocused,
+}: {
+  page: Page;
+  icon: IconName;
+  open: () => void;
+  preferredFocus?: boolean;
+  onFocused?: () => void;
+}) {
   const { theme } = useTheme();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
@@ -69,8 +130,12 @@ function SettingsLink({ page, icon, open }: { page: Page; icon: IconName; open: 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={titles[page]}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onPress={open}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        onFocused?.();
+      }}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -93,11 +158,24 @@ function SettingsLink({ page, icon, open }: { page: Page; icon: IconName; open: 
   );
 }
 
-function SettingsIndex({ admin, open }: { admin: boolean; open: (page: Page) => void }) {
+function SettingsIndex({
+  admin,
+  open,
+  returnTo,
+  returned,
+}: {
+  admin: boolean;
+  open: (page: Page) => void;
+  returnTo: Page | null;
+  returned: () => void;
+}) {
   const { theme } = useTheme();
   const palette = usePalette();
   return (
-    <ScrollView contentContainerStyle={{ gap: 20, paddingBottom: 24 }}>
+    <ScrollView
+      contentContainerStyle={{ gap: 20, paddingBottom: listEndPadding }}
+      fadingEdgeLength={focusScrollEdge}
+    >
       {groups
         .filter((group) => admin || !group.admin)
         .map((group) => (
@@ -127,7 +205,14 @@ function SettingsIndex({ admin, open }: { admin: boolean; open: (page: Page) => 
               }}
             >
               {group.pages.map(([page, icon]) => (
-                <SettingsLink key={page} page={page} icon={icon} open={() => open(page)} />
+                <SettingsLink
+                  key={page}
+                  page={page}
+                  icon={icon}
+                  open={() => open(page)}
+                  preferredFocus={page === returnTo}
+                  onFocused={page === returnTo ? returned : undefined}
+                />
               ))}
             </View>
           </View>
@@ -144,6 +229,7 @@ export function Settings({
   expire,
   savePin,
   updateAccount,
+  initialPage = null,
 }: {
   api: Api;
   identity: Identity;
@@ -152,10 +238,16 @@ export function Settings({
   expire: () => Promise<void>;
   savePin: (pin: string, password: string) => Promise<void>;
   updateAccount: (changes: { name?: string; unlock_minutes?: number }) => Promise<void>;
+  initialPage?: Page | null;
 }) {
   const styles = useStyles();
-  const [page, setPage] = useState<Page | null>(null);
+  const [page, setPage] = useState<Page | null>(initialPage);
+  const [opened, setOpened] = useState<Page | null>(null);
   const back = useCallback(() => setPage(null), []);
+  const open = (next: Page) => {
+    setOpened(next);
+    setPage(next);
+  };
   const approved = identity.settings_approved;
   useBack(back, approved && page !== null);
   useEffect(() => {
@@ -170,7 +262,13 @@ export function Settings({
     <View style={{ flex: 1, minHeight: 0 }}>
       {approved && page !== null && (
         <View style={[styles.row, { marginTop: 4 }]}>
-          <Button title="Settings" label="Back to settings" icon="back" action={back} />
+          <Button
+            preferredFocus
+            title="Settings"
+            label="Back to settings"
+            icon="back"
+            action={back}
+          />
         </View>
       )}
       <Text accessibilityRole="header" style={styles.heading}>
@@ -180,11 +278,25 @@ export function Settings({
         <SettingsApproval identity={identity} approve={approve} run={run} />
       ) : (
         <>
-          {page === null && <SettingsIndex admin={identity.admin} open={setPage} />}
+          {page === null && (
+            <SettingsIndex
+              admin={identity.admin}
+              open={open}
+              returnTo={opened}
+              returned={() => setOpened(null)}
+            />
+          )}
           {page === "account" && (
             <AccountSettings identity={identity} run={run} update={updateAccount} />
           )}
           {page === "appearance" && <Appearance />}
+          {page === "playback" && <PlaybackSettings run={run} />}
+          {page === "users" && identity.admin && (
+            <UserSettings api={api} identity={identity} run={run} />
+          )}
+          {page === "server" && identity.admin && <ServerSettings api={api} run={run} />}
+          {page === "youtube" && identity.admin && <YoutubeSettings api={api} run={run} />}
+          {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
           {page === "updates" && <AppUpdateSettings />}
           {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
           {page === "pin" && <PinSettings run={run} save={savePin} hasPin={identity.pin} />}
@@ -195,6 +307,17 @@ export function Settings({
           {page === "quotas" && identity.admin && (
             <RequestPolicyAdministration api={api} identity={identity} run={run} />
           )}
+          {page === "downloader" && identity.admin && <DownloaderSettings api={api} run={run} />}
+          {page === "indexers" && identity.admin && <IndexerSettings api={api} run={run} />}
+          {page === "quality" && identity.admin && (
+            <QualitySettings api={api} restricted={identity.unlocked} run={run} />
+          )}
+          {page === "naming" && identity.admin && <NamingSettings api={api} run={run} />}
+          {page === "libraries" && identity.admin && (
+            <LibrarySettings api={api} identity={identity} run={run} />
+          )}
+          {page === "storage" && identity.admin && <StorageSettings api={api} run={run} />}
+          {page === "metadata" && identity.admin && <MetadataSettings api={api} run={run} />}
         </>
       )}
     </View>

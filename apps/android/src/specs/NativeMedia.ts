@@ -7,6 +7,10 @@ export interface Spec extends TurboModule {
   setAutomaticAppUpdates(enabled: boolean): Promise<void>;
   readTheme(): Promise<string | null>;
   writeTheme(theme: string): Promise<void>;
+  playbackPreferences(): Promise<string>;
+  savePlaybackPreferences(preferences: string): Promise<void>;
+  readerPreferences(): Promise<string | null>;
+  saveReaderPreferences(preferences: string): Promise<void>;
   request(url: string, options: string): Promise<string>;
   bookResource(url: string, version: string): Promise<string>;
   pdfPage(path: string, page: number, width: number): Promise<string>;
@@ -27,6 +31,10 @@ export interface Spec extends TurboModule {
     unlocked: boolean,
   ): Promise<string>;
   selectNzb(): Promise<string | null>;
+  canPickDocuments(): Promise<boolean>;
+  pickTextDocument(): Promise<string | null>;
+  pickImage(): Promise<string | null>;
+  copyText(text: string): Promise<void>;
   canScanServerCode(): Promise<boolean>;
   scanServerCode(): Promise<string | null>;
   discoverServers(): Promise<string>;

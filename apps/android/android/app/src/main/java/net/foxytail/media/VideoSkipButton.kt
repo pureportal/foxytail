@@ -7,6 +7,8 @@ import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
+import android.widget.Toast
+import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -16,6 +18,8 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
     private var target: VideoChapter? = null
     private var offered: VideoChapter? = null
     private var dismissed: VideoChapter? = null
+    private var skippedItem: String? = null
+    private val skipped = mutableSetOf<Int>()
     private val tick =
         object : Runnable {
             override fun run() {
@@ -64,6 +68,23 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
         val current = video?.takeIf { !it.closed && !it.busy }
         val position = (current?.controls?.currentPosition ?: 0) / 1000.0
         val chapter = current?.source?.chapters?.find { position >= it.start && position < it.end }
+        if (video?.source?.itemId != skippedItem) {
+            skippedItem = video?.source?.itemId
+            skipped.clear()
+        }
+        if (current != null && chapter != null && skipsAutomatically(current, chapter)) {
+            skipped.add(chapter.index)
+            current.controls.seekTo((chapter.end * 1000).toLong())
+            Toast.makeText(
+                    button.context,
+                    if (chapter.recap) "Recap skipped" else "Intro skipped",
+                    Toast.LENGTH_SHORT,
+                )
+                .show()
+            target = null
+            hide()
+            return
+        }
         val label = chapter?.skipLabel(current.source.duration)
         if (chapter != dismissed) dismissed = null
         if (chapter == null || label == null || chapter == dismissed) {
@@ -79,6 +100,12 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
             if (!view.isControllerFullyVisible) button.requestFocus()
         }
     }
+
+    private fun skipsAutomatically(current: VideoController, chapter: VideoChapter) =
+        current.preferences.skipIntros &&
+            chapter.intro &&
+            chapter.index !in skipped &&
+            current.controls.playbackState == Player.STATE_READY
 
     private fun hide() {
         if (button.visibility == View.GONE) return

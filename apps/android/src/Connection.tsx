@@ -1,6 +1,13 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import { ActivityIndicator, AppState, Image, Platform, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { PairingChallenge } from "@foxytail/contracts";
@@ -105,6 +112,11 @@ export function Connection({
       ),
   );
   const discovered = useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
+  const addressRow = useRef<ComponentRef<typeof View> & { requestTVFocus(): void }>(null);
+  const firstVisit = servers.length === 0;
+  useEffect(() => {
+    if (Platform.isTV && firstVisit) addressRow.current?.requestTVFocus();
+  }, [firstVisit]);
   const pairingActive = challenge !== null;
   const searchable = loaded && !failed && !pairingActive;
   useEffect(() => {
@@ -189,7 +201,7 @@ export function Connection({
             ) : pairing.phase === "saving" || pairing.phase === "connecting" ? (
               <ActivityIndicator color={palette.accent} accessibilityLabel="Connecting" />
             ) : pairing.phase === "retry" ? (
-              <Button primary title="Retry connection" action={retryPairing} />
+              <Button primary preferredFocus title="Retry connection" action={retryPairing} />
             ) : pairing.phase === "cancel_retry" ? null : (
               <PairingCode challenge={challenge} run={run} />
             )}
@@ -208,8 +220,8 @@ export function Connection({
                   Saved servers could not be read.
                 </Text>
                 <View style={styles.row}>
-                  <Button title="Try again" action={reload} disabled={busy} />
-                  <Button title="Reset saved servers" action={reset} disabled={busy} />
+                  <Button preferredFocus title="Try again" action={reload} disabled={busy} />
+                  <Button destructive title="Reset saved servers" action={reset} disabled={busy} />
                 </View>
               </View>
             )}
@@ -274,6 +286,8 @@ export function Connection({
             )}
             <Section title="Server URL">
               <View
+                ref={addressRow}
+                collapsable={false}
                 style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}
               >
                 <Input

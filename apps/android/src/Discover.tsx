@@ -8,7 +8,6 @@ import {
   discoverBookCategories,
   discoverFiltersFor,
   discoverGenresPath,
-  discoverItemMeta,
   discoverTab,
   discoverTabs,
   discoverVariants,
@@ -19,11 +18,14 @@ import {
   discoverSearchCopy,
   discoverSorts,
   restrictedDiscoverKinds,
+  autoRequestTarget,
+  findAutoRequest,
+  loadAutoRequests,
+  type AutoRequestRule,
   type DiscoverKind,
   type DiscoverList,
   type DiscoverSearch,
 } from "@foxytail/features";
-import { artworkFill } from "./ArtworkImage";
 import { Choice } from "./Choice";
 import {
   focusScrollEdge,
@@ -36,9 +38,10 @@ import {
 } from "./controls";
 import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverCard, DiscoverCardPlaceholder, useRailCardWidth } from "./DiscoverCard";
-import { DiscoverImage } from "./DiscoverImage";
+import { DiscoverSpotlight } from "./DiscoverSpotlight";
 import { DiscoverTitle } from "./DiscoverTitle";
-import { Hero, HeroOverview, usePosterColumns } from "./MediaPoster";
+import { AutoRequest } from "./AutoRequest";
+import { usePosterColumns } from "./MediaPoster";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
@@ -86,42 +89,6 @@ async function loadPage(
   }
 }
 
-function DiscoverFeature({
-  api,
-  kind,
-  item,
-  open,
-}: {
-  api: Api;
-  kind: DiscoverKind;
-  item: DiscoverItem;
-  open: () => void;
-}) {
-  const { theme } = useTheme();
-  return (
-    <Hero
-      title={item.title}
-      meta={discoverItemMeta(item, kind) || undefined}
-      shape={kind === "music" ? "square" : "poster"}
-      poster={
-        item.poster
-          ? (style) => <DiscoverImage api={api} file={item.poster} size="w342" style={style} />
-          : undefined
-      }
-      backdrop={
-        theme.layout.backdrops && item.backdrop ? (
-          <DiscoverImage api={api} file={item.backdrop} size="w1280" style={artworkFill} />
-        ) : undefined
-      }
-    >
-      {item.overview ? <HeroOverview text={item.overview} /> : null}
-      <View style={{ flexDirection: "row" }}>
-        <Button primary icon="info" title="Details" action={open} />
-      </View>
-    </Hero>
-  );
-}
-
 function DiscoverRow({
   api,
   search,
@@ -133,7 +100,9 @@ function DiscoverRow({
   run,
   open,
   seeAll,
+  seeAllFocus,
   onSetup,
+  action,
 }: {
   api: Api;
   search: DiscoverSearch;
@@ -145,7 +114,9 @@ function DiscoverRow({
   run: Run;
   open: Open;
   seeAll: () => void;
+  seeAllFocus: { preferredFocus?: boolean; onFocused?: () => void };
   onSetup: (code: string) => void;
+  action?: ReactElement;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -167,13 +138,11 @@ function DiscoverRow({
   const items = page?.items.filter((item) => !hideOwned || !item.in_library) ?? null;
   if (items && !items.length) return null;
   const choose = (item: DiscoverItem) => open(item, page!.integration_id);
-  const feature = featured
-    ? (items?.find((item) => item.backdrop) ?? items?.find((item) => item.poster))
-    : undefined;
+
   return (
     <View style={{ marginBottom: metrics.gap }}>
-      {feature && (
-        <DiscoverFeature api={api} kind={search.kind} item={feature} open={() => choose(feature)} />
+      {featured && items && (
+        <DiscoverSpotlight api={api} kind={search.kind} items={items} open={choose} />
       )}
       {featured && !items && (
         <View
@@ -191,7 +160,13 @@ function DiscoverRow({
         <Text accessibilityRole="header" style={textStyles.section}>
           {label}
         </Text>
-        <Button title="See all" label={`See all ${label.toLowerCase()}`} action={seeAll} />
+        <Button
+          title="See all"
+          label={`See all ${label.toLowerCase()}`}
+          action={seeAll}
+          {...seeAllFocus}
+        />
+        {action}
       </View>
       {items ? (
         <FlatList
@@ -355,6 +330,7 @@ export function Discover({
   const styles = useStyles();
   const [search, setSearch] = useState(browse);
   const [list, setList] = useState<DiscoverList | null>(null);
+  const [returnList, setReturnList] = useState<DiscoverList | null>(null);
   const [query, setQuery] = useState("");
   const [hideOwned, setHideOwned] = useState(false);
   const [genres, setGenres] = useState<DiscoverGenre[]>([]);
@@ -363,6 +339,18 @@ export function Discover({
     null,
   );
   const [version, setVersion] = useState(0);
+  const [autoRequests, setAutoRequests] = useState<AutoRequestRule[] | null>(null);
+  useEffect(() => {
+    if (!identity.admin) return;
+    let active = true;
+    void run(async () => {
+      const rules = await loadAutoRequests(api);
+      if (active) setAutoRequests(rules);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, run, identity.admin]);
   const tabs = discoverTabs.filter(
     ([kind]) => identity.unlocked || !restrictedDiscoverKinds.includes(kind),
   );
@@ -392,6 +380,22 @@ export function Discover({
       active = false;
     };
   }, [api, run, kind, current.category, supported.genre]);
+  const autoRequest = (value: DiscoverList, label: string) => {
+    const target = autoRequestTarget(kind, value);
+    if (!target || !autoRequests) return undefined;
+    return (
+      <AutoRequest
+        api={api}
+        target={target}
+        label={label}
+        rule={findAutoRequest(autoRequests, target)}
+        run={run}
+        saved={setAutoRequests}
+      />
+    );
+  };
+  const clearFilters = () =>
+    setSearch((value) => ({ ...value, genre: "", year: "", language: "" }));
   const reset = () => {
     setList(null);
     setQuery("");
@@ -504,10 +508,13 @@ export function Discover({
           selected={hideOwned}
           action={() => setHideOwned((value) => !value)}
         />
+        {Boolean(current.genre || current.year || current.language) && (
+          <Chip title="Clear all" action={clearFilters} />
+        )}
       </ChipRow>
       {!browsing && !provider && (
         <View style={[styles.row, { marginBottom: 4 }]}>
-          <Button icon="back" title="Discover" action={reset} />
+          <Button preferredFocus icon="back" title="Discover" action={reset} />
           <Text accessibilityRole="header" style={[textStyles.section, { marginLeft: 8 }]}>
             {heading}
           </Text>
@@ -550,8 +557,17 @@ export function Discover({
               version={version}
               run={run}
               open={(item, integration) => setSelected({ item, integration })}
-              seeAll={() => setList(value)}
+              seeAll={() => {
+                setReturnList(value);
+                setList(value);
+              }}
+              seeAllFocus={
+                returnList === value && list === null
+                  ? { preferredFocus: true, onFocused: () => setReturnList(null) }
+                  : {}
+              }
               onSetup={setSetup}
+              action={autoRequest(value, label)}
             />
           )}
         />

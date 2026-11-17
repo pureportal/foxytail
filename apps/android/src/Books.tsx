@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, Platform, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
+import { FlatList, Platform, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { Book, BookCategory } from "@foxytail/contracts";
+import type { Book, BookCategory, BookSeries } from "@foxytail/contracts";
 import {
+  activeBookFilterCount,
   Books as Model,
   bookByline,
   bookCategoryLabels,
@@ -28,15 +29,27 @@ import {
   SearchField,
   useStyles,
 } from "./controls";
+import { BookBrowsing } from "./BookBrowsing";
+import { EmptyCatalog } from "./EmptyCatalog";
 import { PageHeading, Tabs } from "./PageHeading";
 import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { useBack, type ReturnTo } from "./useBack";
+import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const deviceLanguages = [languageTag(Intl.DateTimeFormat().resolvedOptions().locale)];
+
+type Row = { type: "book"; book: Book } | { type: "series"; series: BookSeries };
+
+function seriesMeta(series: BookSeries) {
+  const volumes = series.volumes === 1 ? "1 volume" : `${series.volumes} volumes`;
+  return series.finished > 0 && series.finished < series.volumes
+    ? `${volumes} · ${series.finished} read`
+    : volumes;
+}
 
 function meta(book: Book) {
   const percent = readingPercent(book.progress);
@@ -46,6 +59,28 @@ function meta(book: Book) {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+function BookShelf({
+  books,
+  render,
+}: {
+  books: readonly Book[];
+  render: (book: Book) => ReactElement;
+}) {
+  return (
+    <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      horizontal
+      data={books}
+      keyExtractor={(book) => book.id}
+      showsHorizontalScrollIndicator={false}
+      initialNumToRender={8}
+      maxToRenderPerBatch={6}
+      windowSize={5}
+      renderItem={({ item }) => render(item)}
+    />
+  );
 }
 
 export function Books({
@@ -62,6 +97,7 @@ export function Books({
   const styles = useStyles();
   const { theme } = useTheme();
   const grid = usePosterColumns();
+  const memory = useListMemory<Row>("books");
   const shelfWidth = usePosterWidth();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -154,7 +190,14 @@ export function Books({
         keyExtractor={(volume) => volume.id}
         ListHeaderComponent={
           <>
-            <Button title={back.label} action={back.action} />
+            <View style={styles.row}>
+              <Button
+                icon="back"
+                preferredFocus={!primary}
+                title={back.label}
+                action={back.action}
+              />
+            </View>
             <MediaHero
               api={api}
               artwork={book.artwork}
@@ -183,16 +226,16 @@ export function Books({
                 </View>
               )}
               {book.genres.length > 0 && (
-                <View style={styles.row}>
+                <ChipRow>
                   {book.genres.slice(0, 12).map((genre) => (
-                    <Button
+                    <Chip
                       key={genre}
                       title={genre}
                       disabled={disabled}
                       action={() => browse({ genres: [genre] })}
                     />
                   ))}
-                </View>
+                </ChipRow>
               )}
               {facts.length > 0 && (
                 <Text style={{ color: theme.colors.muted }}>{facts.join(" · ")}</Text>
@@ -258,10 +301,10 @@ export function Books({
                 <Text accessibilityRole="header" style={styles.heading}>
                   More by {book.authors[0]}
                 </Text>
-                <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
-                  {state.related.map((other) => (
+                <BookShelf
+                  books={state.related}
+                  render={(other) => (
                     <MediaPoster
-                      key={other.id}
                       api={api}
                       artwork={other.artwork}
                       title={other.title}
@@ -269,8 +312,8 @@ export function Books({
                       width={shelfWidth}
                       open={() => void run(() => model.select(other.id))}
                     />
-                  ))}
-                </ScrollView>
+                  )}
+                />
               </>
             )}
             {selected.volumes.length > 1 && <Text style={styles.heading}>{book.series}</Text>}
@@ -291,21 +334,36 @@ export function Books({
     );
   }
   const categories = state.facets.categories;
+  const filters: BookFilters = { ...defaultBookFilters, category, ...browsing };
+  const active = activeBookFilterCount(filters);
+  const showSeries = filters.view === "series" && !filters.series;
+  const rows: Row[] = showSeries
+    ? state.series.map((series) => ({ type: "series" as const, series }))
+    : state.books.map((book) => ({ type: "book" as const, book }));
+  const apply = (change: Partial<BookFilters>) =>
+    setBrowsing((current) => ({ ...current, ...change }));
+  const clear = () =>
+    setBrowsing((current) => ({
+      ...(current.sort ? { sort: current.sort } : {}),
+      ...(current.view ? { view: current.view } : {}),
+    }));
+  const filtered = Boolean(search) || active > 0;
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       fadingEdgeLength={focusScrollEdge}
       contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...memory.listProps}
       refreshControl={pullRefresh}
       key={grid.columns}
       numColumns={grid.columns}
       onLayout={grid.onLayout}
       {...grid.window}
-      data={state.books}
-      keyExtractor={(book) => book.id}
+      data={rows}
+      keyExtractor={(row) => (row.type === "book" ? row.book.id : `series:${row.series.name}`)}
       onEndReachedThreshold={1.5}
       onEndReached={() => {
-        if (state.cursor && !disabled) void run(() => model.more());
+        if ((state.cursor || state.seriesCursor) && !disabled) void run(() => model.more());
       }}
       ListHeaderComponent={
         <>
@@ -322,46 +380,35 @@ export function Books({
                   ]}
                   value={category}
                   change={(value) => {
-                    setBrowsing({});
+                    setBrowsing((current) => ({
+                      ...(current.sort ? { sort: current.sort } : {}),
+                      ...(current.view ? { view: current.view } : {}),
+                    }));
                     setCategory(value);
                   }}
                 />
               )
             }
           />
-          <SearchField
-            style={{ maxWidth: 480 }}
-            accessibilityLabel="Search books"
-            placeholder="Titles, authors or series"
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
+          <BookBrowsing
+            filters={filters}
+            facets={state.facets}
+            active={active}
+            disabled={disabled}
+            apply={apply}
+            clear={clear}
+            search={
+              <SearchField
+                style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
+                accessibilityLabel="Search books"
+                placeholder="Titles, authors or series"
+                value={query}
+                onChangeText={setQuery}
+                returnKeyType="search"
+              />
+            }
           />
-          {Object.keys(browsing).length > 0 && (
-            <ChipRow>
-              {[
-                browsing.author,
-                browsing.series,
-                ...(browsing.genres ?? []),
-                browsing.publisher,
-                browsing.year ? String(browsing.year) : null,
-                browsing.language ? languageName(browsing.language) || browsing.language : null,
-              ]
-                .filter((value): value is string => Boolean(value))
-                .map((value) => (
-                  <Chip
-                    key={value}
-                    title={value}
-                    label={`Remove ${value}`}
-                    icon="close"
-                    selected
-                    disabled={disabled}
-                    action={() => setBrowsing({})}
-                  />
-                ))}
-            </ChipRow>
-          )}
-          {!search && state.reading.length > 0 && (
+          {!filtered && state.reading.length > 0 && (
             <>
               <Text
                 accessibilityRole="header"
@@ -369,39 +416,70 @@ export function Books({
               >
                 Continue reading
               </Text>
-              <ScrollView horizontal>
-                {state.reading.map((book) => (
-                  <View key={book.id} style={{ width: Platform.isTV ? 156 : 140 }}>
-                    <MediaPoster
-                      api={api}
-                      artwork={book.artwork}
-                      title={book.title}
-                      meta={meta(book)}
-                      columns={1}
-                      open={() => void run(() => model.select(book.id))}
-                    />
-                  </View>
-                ))}
-              </ScrollView>
+              <BookShelf
+                books={state.reading}
+                render={(book) => (
+                  <MediaPoster
+                    api={api}
+                    artwork={book.artwork}
+                    title={book.title}
+                    meta={meta(book)}
+                    width={shelfWidth}
+                    open={() => void run(() => model.select(book.id))}
+                  />
+                )}
+              />
             </>
-          )}
-          {!state.loading && state.books.length === 0 && (
-            <Text style={[styles.text, { marginVertical: 24 }]}>
-              {search ? "No matching books" : "No books yet"}
-            </Text>
           )}
         </>
       }
-      renderItem={({ item }) => (
-        <MediaPoster
-          api={api}
-          artwork={item.artwork}
-          title={item.title}
-          meta={meta(item)}
-          columns={grid.columns}
-          open={() => void run(() => model.select(item.id))}
-        />
-      )}
+      ListEmptyComponent={
+        state.loading ? undefined : (
+          <EmptyCatalog
+            title={filtered ? "No matching books" : showSeries ? "No series yet" : "No books yet"}
+            clear={
+              filtered
+                ? () => {
+                    setQuery("");
+                    setSearch("");
+                    clear();
+                  }
+                : undefined
+            }
+          />
+        )
+      }
+      renderItem={({ item: row }) =>
+        row.type === "book" ? (
+          <MediaPoster
+            api={api}
+            artwork={row.book.artwork}
+            title={row.book.title}
+            meta={meta(row.book)}
+            watched={readingPercent(row.book.progress) === 100}
+            columns={grid.columns}
+            open={() => {
+              memory.remember(row.book.id);
+              void run(() => model.select(row.book.id));
+            }}
+            {...memory.focusProps(row.book.id)}
+          />
+        ) : (
+          <MediaPoster
+            api={api}
+            artwork={row.series.artwork}
+            title={row.series.name}
+            meta={seriesMeta(row.series)}
+            watched={row.series.finished === row.series.volumes}
+            progress={
+              row.series.finished > 0 ? row.series.finished / row.series.volumes : undefined
+            }
+            columns={grid.columns}
+            disabled={disabled}
+            open={() => apply({ view: "titles", series: row.series.name })}
+          />
+        )
+      }
     />
   );
 }

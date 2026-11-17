@@ -1,11 +1,14 @@
 package net.foxytail.media
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.net.Uri
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.modules.blob.BlobModule
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -35,6 +38,22 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
     override fun cancelServerDiscovery(promise: Promise) { serverDiscovery.cancel(promise) }
     override fun selectNzb(promise: Promise) { nzbPicker.choose(promise) }
     internal fun selectedNzb(uri: Uri?) { nzbPicker.selected(uri) }
+    private val documents = DocumentPicker(context)
+    override fun canPickDocuments(promise: Promise) { promise.resolve(documents.available()) }
+    override fun pickTextDocument(promise: Promise) { documents.chooseText(promise) }
+    override fun pickImage(promise: Promise) { documents.chooseImage(promise) }
+    internal fun selectedDocument(uri: Uri?) { documents.selected(uri) }
+    override fun copyText(text: String, promise: Promise) {
+        context.runOnUiQueueThread {
+            try {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(ClipData.newPlainText("Foxytail", text))
+                promise.resolve(null)
+            } catch (error: Exception) {
+                promise.reject("copy_failed", "Text could not be copied.", error)
+            }
+        }
+    }
     override fun canScanServerCode(promise: Promise) { promise.resolve(serverCodes.available()) }
     override fun scanServerCode(promise: Promise) { serverCodes.choose(promise) }
     internal fun scannedServerCode(selection: String?, value: String?) { serverCodes.selected(selection, value) }
@@ -69,6 +88,49 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             }
         }
     }
+
+    override fun readerPreferences(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(context.getSharedPreferences("reader", android.content.Context.MODE_PRIVATE).getString("preferences", null))
+            } catch (error: Exception) {
+                promise.reject("reader_preferences_failed", "Reading settings could not be read.", error)
+            }
+        }
+    }
+
+    override fun saveReaderPreferences(preferences: String, promise: Promise) {
+        if (preferences.length > 4096) {
+            promise.reject("reader_preferences_too_large", "Reading settings are too large.")
+            return
+        }
+        network.execute {
+            val store = context.getSharedPreferences("reader", android.content.Context.MODE_PRIVATE)
+            if (store.edit().putString("preferences", preferences).commit()) promise.resolve(null)
+            else promise.reject("reader_preferences_failed", "Reading settings could not be saved. Try again.")
+        }
+    }
+
+    override fun playbackPreferences(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(PlaybackPreferences.read(context).json().toString())
+            } catch (error: Exception) {
+                promise.reject("playback_preferences_failed", "Playback settings could not be read.", error)
+            }
+        }
+    }
+
+    override fun savePlaybackPreferences(preferences: String, promise: Promise) {
+        network.execute {
+            try {
+                PlaybackPreferences.save(context, preferences)
+                promise.resolve(null)
+            } catch (error: Exception) {
+                promise.reject("playback_preferences_failed", "Playback settings could not be saved. Try again.", error)
+            }
+        }
+    }
     private val http =
         OkHttpClient.Builder()
             .followRedirects(false)
@@ -77,6 +139,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             .addInterceptor(DeviceAuthorizationInterceptor())
             .build()
     private val books by lazy { BookResources(context, http) }
+    private val uploads by lazy { http.newBuilder().callTimeout(2, TimeUnit.MINUTES).build() }
 
     init {
         ArtworkCache.install(context.cacheDir)
@@ -263,11 +326,17 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                     sessionOrigin = origin
                     sessionAuthorization = authorization
                 }
+                val blob = values.optJSONObject("blob")
                 val body =
                     if (method == "GET" || method == "HEAD") null
+                    else if (blob != null)
+                        requireNotNull(
+                            context.getNativeModule(BlobModule::class.java)
+                                ?.resolve(blob.getString("blobId"), blob.getInt("offset"), blob.getInt("size"))
+                        ).toRequestBody("application/octet-stream".toMediaType())
                     else
                         values.optString("body", "").toRequestBody("application/json".toMediaType())
-                http.newCall(request.method(method, body).build()).execute().use { response ->
+                (if (blob == null) http else uploads).newCall(request.method(method, body).build()).execute().use { response ->
                     require(response.code !in 300..399)
                     val buffer = Buffer()
                     response.body?.source()?.let { source ->
@@ -430,6 +499,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                     VideoSessions(
                         PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion),
                         videoCapabilities(reactApplicationContext),
+                        PlaybackPreferences.read(reactApplicationContext),
                     )
                 val prepared = sessions
                 synchronized(playbackGeneration) {
@@ -879,6 +949,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
     override fun invalidate() {
         serverDiscovery.close()
         nzbPicker.close()
+        documents.close()
         serverCodes.close()
         nextPlayback()
         context.runOnUiQueueThread {

@@ -29,6 +29,7 @@ export function YoutubeSignIn({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
   const pending = account.sign_in;
   const url = pending?.url;
   useEffect(() => {
@@ -101,7 +102,22 @@ export function YoutubeSignIn({
             </View>
           </View>
           {!Platform.isTV && (
-            <Button primary title="Open Google" action={() => void Linking.openURL(pending.url)} />
+            <View style={[styles.row, { justifyContent: "center" }]}>
+              <Button
+                primary
+                title="Open Google"
+                action={() => void Linking.openURL(pending.url)}
+              />
+              <Button
+                title={copied ? "Code copied" : "Copy code"}
+                action={() =>
+                  void Media.copyText(pending.code).then(
+                    () => setCopied(true),
+                    (failure: unknown) => setError(message(failure)),
+                  )
+                }
+              />
+            </View>
           )}
           <Text style={styles.muted}>Waiting for Google</Text>
           <Button

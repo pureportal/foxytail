@@ -53,6 +53,7 @@ private val videoCodecs =
         MimeTypes.VIDEO_H265 to "hevc",
         MimeTypes.VIDEO_AV1 to "av1",
         "video/x-vnd.on2.vp9" to "vp9",
+        MimeTypes.VIDEO_MPEG2 to "mpeg2video",
     )
 
 private val dolbyVisionBaseLayers =

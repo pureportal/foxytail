@@ -35,6 +35,12 @@ private val creditsTitle =
         RegexOption.IGNORE_CASE,
     )
 
+internal val VideoChapter.recap: Boolean
+    get() = title?.let(recapTitle::matches) == true
+
+internal val VideoChapter.intro: Boolean
+    get() = title?.let(introTitle::matches) == true
+
 internal fun VideoChapter.skipLabel(duration: Double): String? {
     val name = title ?: return null
     return when {

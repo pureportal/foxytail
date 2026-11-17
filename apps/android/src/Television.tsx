@@ -4,6 +4,7 @@ import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage, TelevisionSeries } from "@foxytail/contracts";
 import {
+  activeFilterCount,
   TelevisionLibrary,
   defaultSeriesFilters,
   filterValues,
@@ -13,10 +14,10 @@ import {
   type SeriesFilters,
   type VideoQueue,
   type VideoQueueStart,
-  titleStateChoices,
   type TitleTarget,
 } from "@foxytail/features";
-import { ArtworkEditor } from "./ArtworkEditor";
+import { ArtworkDialog, ArtworkEditor } from "./ArtworkEditor";
+import { seriesActions } from "./catalogActions";
 import { TitleStateButtons } from "./TitleStateButtons";
 import {
   focusScrollEdge,
@@ -27,7 +28,10 @@ import {
   SearchField,
   useStyles,
 } from "./controls";
+import { AddCatalogTitle } from "./AddCatalogTitle";
+import { EmptyCatalog } from "./EmptyCatalog";
 import { EpisodeRow } from "./EpisodeRow";
+import { DownloadAction } from "./offline/DownloadAction";
 import { LibraryChips } from "./LibraryChips";
 import { HeroOverview, MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { TelevisionEditor } from "./TelevisionEditor";
@@ -60,6 +64,7 @@ export function Television({
   initialSeries,
   returnTo,
   openFranchise,
+  manageLibraries,
 }: {
   api: Api;
   admin: boolean;
@@ -70,6 +75,7 @@ export function Television({
   initialSeries?: string | null;
   returnTo?: ReturnTo;
   openFranchise: (id: string, from: TitleTarget) => void;
+  manageLibraries: () => void;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -80,6 +86,7 @@ export function Television({
   const [query, setQuery] = useState("");
   const [resultFocus, setResultFocus] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [artworkSeries, setArtworkSeries] = useState<TelevisionSeries | null>(null);
   const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
   const [series, setSeries] = useState("");
   const [title, setTitle] = useState("");
@@ -128,12 +135,28 @@ export function Television({
   const tag = (value: string) => {
     setQuery("");
     void run(() =>
-      model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
+      model.refresh("", {
+        ...state.filters,
+        tags: filterValues([...state.filters.tags, value]),
+      }),
     );
   };
   const pullRefresh = usePullToRefresh(run, () =>
     Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
   );
+  const active = activeFilterCount(state.filters);
+  const clearFilters = () =>
+    void run(() =>
+      model.refresh(query, {
+        ...defaultSeriesFilters,
+        category: state.filters.category,
+        sort: state.filters.sort,
+      }),
+    );
+  const resetBrowsing = () => {
+    setQuery("");
+    void run(() => model.refresh("", { ...defaultSeriesFilters, sort: state.filters.sort }));
+  };
   if (state.selected && editingCatalog)
     return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
   if (state.selected) {
@@ -143,6 +166,16 @@ export function Television({
     const overview = seriesOverview(selected.metadata) || (details?.overview ?? "");
     const firstAired = Number(details?.release_date?.slice(0, 4)) || null;
     const absoluteOrder = state.order === "absolute";
+    const seasonItems =
+      state.season == null
+        ? []
+        : state.episodes.flatMap((episode) => {
+            const item = episode.available
+              ? episode.versions.find((version) => version.available !== false)
+              : undefined;
+            return item && !item.protected ? [item.id] : [];
+          });
+    const seasonName = state.season === 0 ? "Specials" : `Season ${state.season}`;
     return (
       <FlatList
         removeClippedSubviews={!Platform.isTV}
@@ -277,8 +310,26 @@ export function Television({
                   />
                 </View>
               )}
+              {seasonItems.length > 1 && (
+                <View style={styles.row}>
+                  <DownloadAction
+                    items={seasonItems}
+                    title={seasonName}
+                    label={
+                      state.season === 0 ? "Download specials" : `Download season ${state.season}`
+                    }
+                  />
+                </View>
+              )}
             </TitleSection>
           </>
+        }
+        ListEmptyComponent={
+          state.loading ? undefined : (
+            <Text style={[styles.muted, { marginVertical: 12 }]}>
+              No episodes in this selection
+            </Text>
+          )
         }
         renderItem={({ item: episode }) => (
           <EpisodeRow
@@ -314,7 +365,12 @@ export function Television({
               api={api}
               run={run}
               filter={{ series_id: state.selected.series.id }}
-              open={(id) => openFranchise(id, { type: "series", id: state.selected!.series.id })}
+              open={(id) =>
+                openFranchise(id, {
+                  type: "series",
+                  id: state.selected!.series.id,
+                })
+              }
             />
             <TitleAbout details={details} browse={browse} tag={tag} />
           </>
@@ -342,6 +398,8 @@ export function Television({
       ListHeaderComponent={
         filesOpen ? (
           <Button
+            preferredFocus
+            icon="back"
             title="Back to series"
             action={() => {
               setFilesOpen(false);
@@ -364,10 +422,13 @@ export function Television({
             />
             <TitleBrowsing
               filters={state.filters}
+              facets={state.facets}
+              unit="episode"
               sortLabels={seriesSortLabels}
-              fourK={state.facets.resolutions.includes(2160)}
+              active={active}
               disabled={state.loading}
               apply={apply}
+              clear={clearFilters}
               search={
                 <SearchField
                   style={{ flex: 1, maxWidth: 480 }}
@@ -384,12 +445,35 @@ export function Television({
                 />
               }
               actions={
-                <IconButton
-                  icon="refresh"
-                  label="Refresh series"
-                  disabled={state.loading}
-                  action={() => void run(() => model.refresh(query))}
-                />
+                <>
+                  <IconButton
+                    icon="refresh"
+                    label="Refresh series"
+                    disabled={state.loading}
+                    action={() => void run(() => model.refresh(query))}
+                  />
+                  {admin && (
+                    <Button
+                      title="Unmatched"
+                      label="Unmatched files"
+                      disabled={state.loading}
+                      action={() => {
+                        setFilesOpen(true);
+                        void run(() => model.reviews());
+                      }}
+                    />
+                  )}
+                  {admin && (
+                    <AddCatalogTitle
+                      api={api}
+                      kind="series"
+                      onAdded={async () => {
+                        await model.refresh(query, state.filters);
+                        await model.loadFacets();
+                      }}
+                    />
+                  )}
+                </>
               }
               chips={
                 <LibraryChips
@@ -403,6 +487,14 @@ export function Television({
           </>
         )
       }
+      ListEmptyComponent={
+        filesOpen || state.loading ? undefined : (
+          <EmptyCatalog
+            title={state.query || active > 0 ? "No matching series" : "No series yet"}
+            clear={state.query || active > 0 ? resetBrowsing : undefined}
+          />
+        )
+      }
       renderItem={({ item, index }) => (
         <MediaPoster
           api={api}
@@ -410,7 +502,12 @@ export function Television({
           ratings={item.ratings}
           title={item.title}
           columns={grid.columns}
-          meta={`${item.available_count}/${item.episode_count} episodes`}
+          meta={[`${item.available_count}/${item.episode_count} episodes`, item.genres[0]]
+            .filter(Boolean)
+            .join(" · ")}
+          watched={item.episode_count > 0 && item.watched_count === item.episode_count}
+          progress={item.episode_count > 0 ? item.watched_count / item.episode_count : 0}
+          unavailable={item.available_count === 0}
           open={() => {
             setReview(null);
             memory.remember(item.id);
@@ -420,54 +517,30 @@ export function Television({
           {...(resultFocus && !state.loading && index === 0
             ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
             : {})}
-          actions={() => [
-            {
-              title: "Play next",
-              disabled: item.available_count === 0,
-              action: () => void run(() => playNext(item.id)),
-            },
-            ...titleStateChoices("series", {
-              favorite: item.favorite,
-              watched: item.episode_count > 0 && item.watched_count === item.episode_count,
-              started: item.watched_count > 0,
-            }).map((choice) => ({
-              title: choice.label,
-              action: () =>
-                void run(() =>
-                  choice.kind === "favorite"
-                    ? model.setFavorite(item.id, choice.value)
-                    : model.setWatched(item.id, choice.value),
-                ),
-            })),
-            {
-              title: "Episodes",
-              action: () => {
+          actions={() =>
+            seriesActions({
+              api,
+              admin,
+              run,
+              id: item.id,
+              libraryId: item.library_id,
+              available: item.available_count > 0,
+              state: {
+                favorite: item.favorite,
+                watched: item.episode_count > 0 && item.watched_count === item.episode_count,
+                started: item.watched_count > 0,
+                setFavorite: (favorite) => model.setFavorite(item.id, favorite),
+                setWatched: (watched) => model.setWatched(item.id, watched),
+              },
+              open: () => {
                 memory.remember(item.id);
                 void run(() => model.select(item.id));
               },
-            },
-            {
-              title: "Add to watchlist",
-              action: () =>
-                void run(async () => {
-                  await api.request("/api/v1/watchlist", "PUT", {
-                    target: { type: "series", id: item.id },
-                    saved: true,
-                  });
-                }),
-            },
-            ...(admin
-              ? [
-                  {
-                    title: "Scan library",
-                    action: () =>
-                      void run(async () => {
-                        await api.request(`/api/v1/libraries/${item.library_id}/scan`, "POST");
-                      }),
-                  },
-                ]
-              : []),
-          ]}
+              playNext: () => void run(() => playNext(item.id)),
+              editArtwork: () => setArtworkSeries(item),
+              manageLibraries,
+            })
+          }
         />
       )}
       ListFooterComponent={
@@ -504,7 +577,12 @@ export function Television({
             {review && (
               <View style={styles.item}>
                 <Text style={styles.heading}>{review.item.title}</Text>
-                <Button title="New series" selected={!series} action={() => setSeries("")} />
+                <Button
+                  preferredFocus
+                  title="New series"
+                  selected={!series}
+                  action={() => setSeries("")}
+                />
                 {state.series
                   .filter(
                     (entry) =>
@@ -581,14 +659,15 @@ export function Television({
               </View>
             )}
           </>
-        ) : admin ? (
-          <Button
-            title="Unmatched files"
-            disabled={state.loading}
-            action={() => {
-              setFilesOpen(true);
-              void run(() => model.reviews());
-            }}
+        ) : artworkSeries ? (
+          <ArtworkDialog
+            api={api}
+            kind="series"
+            id={artworkSeries.id}
+            title={artworkSeries.title}
+            run={run}
+            onChange={() => model.refresh(query, state.filters)}
+            close={() => setArtworkSeries(null)}
           />
         ) : undefined
       }

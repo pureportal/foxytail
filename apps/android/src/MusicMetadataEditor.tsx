@@ -3,10 +3,11 @@ import { useTheme } from "./ThemeProvider";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Keyboard, Modal, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { MusicEntityKind } from "@foxytail/contracts";
+import type { ArtworkRef, MusicEntityKind } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { MusicMetadata, musicMetadataFields, message } from "@foxytail/features";
 import { Button, Field, useStyles } from "./controls";
+import { ArtworkPanel } from "./artwork/ArtworkPanel";
 
 export function MusicMetadataEditor({
   api,
@@ -14,12 +15,14 @@ export function MusicMetadataEditor({
   id,
   close,
   onChange,
+  onArtworkChange,
 }: {
   api: Api;
   kind: MusicEntityKind;
   id: string;
   close: () => void;
   onChange: () => Promise<void>;
+  onArtworkChange: (artwork: ArtworkRef | null) => Promise<void>;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -123,6 +126,22 @@ export function MusicMetadataEditor({
               if (!historyOpen) void run(() => model.history());
             }}
           />
+          {state.record && (
+            <>
+              <Text accessibilityRole="header" style={styles.section}>
+                Artwork
+              </Text>
+              <ArtworkPanel
+                api={api}
+                kind={kind}
+                id={id}
+                title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
+                square
+                run={run}
+                onChange={onArtworkChange}
+              />
+            </>
+          )}
           {historyOpen && (
             <View>
               {state.historyLoading ? (

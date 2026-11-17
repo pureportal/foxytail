@@ -25,7 +25,7 @@ export function ReleaseTarget({
   const [confirmed, setConfirmed] = useState(false);
   return (
     <ScrollView contentContainerStyle={styles.form}>
-      <Button title="Back to releases" action={close} />
+      <Button preferredFocus icon="back" title="Back to releases" action={close} />
       <Text accessibilityRole="header" style={styles.heading}>
         {release.release.title}
       </Text>

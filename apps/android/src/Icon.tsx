@@ -41,6 +41,12 @@ const drawings = {
   pause: require("./assets/icons/pause.png"),
   skipBack: require("./assets/icons/skipBack.png"),
   skipForward: require("./assets/icons/skipForward.png"),
+  filter: require("./assets/icons/filter.png"),
+  text: require("./assets/icons/text.png"),
+  arrowUp: require("./assets/icons/arrowUp.png"),
+  arrowDown: require("./assets/icons/arrowDown.png"),
+  trash: require("./assets/icons/trash.png"),
+  edit: require("./assets/icons/edit.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;

@@ -82,6 +82,7 @@ export function MusicQueueControls({
           action={() => void run(() => play())}
         />
         <Button
+          destructive
           title="Clear queue"
           disabled={state.busy || !state.queue.items.length}
           action={() =>

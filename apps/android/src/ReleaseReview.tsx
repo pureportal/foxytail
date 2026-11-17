@@ -122,6 +122,7 @@ export function ReleaseReview({
         Preparing download
       </Text>
       <Button
+        destructive
         title="Cancel submission"
         disabled={submitting.cancelling}
         action={() => void run(cancel)}
@@ -162,7 +163,7 @@ export function ReleaseReview({
       keyExtractor={(candidate) => candidate.id}
       ListHeaderComponent={
         <View style={styles.form}>
-          <Button title="Close release review" action={close} />
+          <Button preferredFocus icon="back" title="Close release review" action={close} />
           <Text accessibilityRole="header" style={styles.heading}>
             {request.title}
           </Text>
@@ -204,6 +205,7 @@ export function ReleaseReview({
               />
               {searching.running && (
                 <Button
+                  destructive
                   title="Cancel search"
                   disabled={searching.cancelling}
                   action={() =>

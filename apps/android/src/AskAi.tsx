@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
@@ -90,6 +90,8 @@ export function AskAi({
   playSeries,
   playMusic,
   openRequests,
+  question: initialQuestion,
+  questionAsked,
 }: {
   api: Api;
   identity: Identity;
@@ -99,6 +101,8 @@ export function AskAi({
   playSeries: (id: string) => Promise<void>;
   playMusic: (items: string[], position: number) => Promise<void>;
   openRequests: () => void;
+  question?: string | null;
+  questionAsked?: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -113,6 +117,11 @@ export function AskAi({
     integration: string;
   } | null>(null);
   const category = recommendationCategory(kind);
+  useEffect(() => {
+    if (!initialQuestion) return;
+    conversation.ask(initialQuestion);
+    questionAsked?.();
+  }, [conversation, initialQuestion]);
   const ask = (text: string, kind?: RecommendationKind) => {
     if (!text.trim() || busy) return;
     Keyboard.dismiss();
@@ -254,27 +263,28 @@ export function AskAi({
                   })
                 )}
                 {answer.sources.length > 0 && (
-                  <View style={[styles.row, { gap: 8 }]}>
+                  <ChipRow>
                     {answer.sources.map((source) => (
-                      <Button
+                      <Chip
                         key={source.url}
                         title={source.title}
                         action={() => void run(() => Linking.openURL(source.url))}
                       />
                     ))}
-                  </View>
+                  </ChipRow>
                 )}
                 {index === 0 && (
-                  <View style={[styles.row, { gap: 8 }]}>
+                  <ChipRow>
                     {turnCategory.refinements.map((refinement) => (
-                      <Button
+                      <Chip
                         key={refinement}
+                        icon="sparkles"
                         title={refinement}
                         disabled={busy}
                         action={() => ask(refinement, turn.kind)}
                       />
                     ))}
-                  </View>
+                  </ChipRow>
                 )}
               </>
             )}

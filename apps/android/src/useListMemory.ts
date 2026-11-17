@@ -12,7 +12,14 @@ export function useListMemory<Row>(key: string) {
   const pending = useRef(memory?.offset ?? 0);
   return {
     focusProps(id: string) {
-      return id === memory?.focus ? { preferredFocus: true, onFocused: () => setMemory(null) } : {};
+      if (id !== memory?.focus) return {};
+      return {
+        preferredFocus: true,
+        onFocused: () => {
+          if (memories.get(key) === memory) memories.delete(key);
+          setMemory(null);
+        },
+      };
     },
     remember(focus: string) {
       const saved = { offset: offset.current, focus };

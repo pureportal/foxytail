@@ -1,17 +1,17 @@
 import { Text } from "./ThemedText";
-import { useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, FlatList, Platform, StyleSheet, View } from "react-native";
+import { AppState, FlatList, Platform, View } from "react-native";
 import {
   ManualRequestDraft,
   ReleaseSubmission,
   isBookKind,
   isVideoKind,
   itemTitles,
-  languageName,
-  requestAssistantNote,
-  requestStatus,
+  requestGroup,
+  requestGroupLabels,
+  requestKindLabels,
   requestQuotaMessage,
+  type RequestGroup,
   type TitleTarget,
 } from "@foxytail/features";
 import {
@@ -21,36 +21,59 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
-import { Button, IconButton, useStyles } from "./controls";
+import {
+  Button,
+  Chip,
+  ChipRow,
+  focusScrollEdge,
+  IconButton,
+  listEndPadding,
+  SearchField,
+  useStyles,
+} from "./controls";
 import { PageHeading } from "./PageHeading";
-import { ProviderRequestForm } from "./ProviderRequestForm";
 import { ReleaseReview } from "./ReleaseReview";
 import { RequestMedia } from "./RequestMedia";
 import { RequestEpisodes } from "./RequestEpisodes";
-
-import { ManualRequestForm } from "./ManualRequestForm";
+import { RequestComposer } from "./RequestComposer";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { RequestCard } from "./requests/RequestCard";
+import { DownloadActivity } from "./requests/DownloadActivity";
+import { RequestSearches } from "./requests/RequestSearches";
+import { useListMemory } from "./useListMemory";
+
+type RequestView = "episodes" | "media" | "searches" | "releases";
+
 export function Requests({
   api,
   identity,
   run,
   play,
   openTitle,
+  discover,
 }: {
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
   openTitle: (target: TitleTarget) => void;
+  discover?: () => void;
 }) {
   const styles = useStyles();
-  const requestStyles = useRequestsStyles();
   const [requests, setRequests] = useState<MediaRequest[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [searches, setSearches] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState<RequestGroup | "">("");
+  const [kind, setKind] = useState("");
+  const memory = useListMemory<MediaRequest>("requests");
+  const list = memory.listProps.ref;
   const [quota, setQuota] = useState<RequestQuotaUsage | null>(null);
   const [review, setReview] = useState<string | null>(null);
   const [disabling, setDisabling] = useState<string | null>(null);
   const [available, setAvailable] = useState<string | null>(null);
   const [episodes, setEpisodes] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
   const generation = useRef(0);
   const manualDraft = useMemo(() => new ManualRequestDraft(api), [api]);
   const submissions = useMemo(() => new Map<string, ReleaseSubmission>(), [api]);
@@ -74,6 +97,7 @@ export function Requests({
     if (scope === generation.current) {
       setRequests(result);
       setQuota(quota);
+      setLoaded(true);
     }
   }, [api]);
   useEffect(() => {
@@ -125,10 +149,43 @@ export function Requests({
     if (titles.length === 1) openTitle(titles[0]!.target);
     else setAvailable(id);
   }
+  const kinds = [...new Set(requests.map((request) => request.kind))].filter(
+    (value) => value in requestKindLabels,
+  );
+  const search = query.trim().toLocaleLowerCase();
+  const visible = requests.filter(
+    (request) =>
+      (!search || request.title.toLocaleLowerCase().includes(search)) &&
+      (!group || requestGroup(request) === group) &&
+      (!kind || request.kind === kind),
+  );
+  const clearFilters = () => {
+    setQuery("");
+    setGroup("");
+    setKind("");
+  };
+  const reveal = (request: MediaRequest) => {
+    clearFilters();
+    const index = requests.findIndex((entry) => entry.id === request.id);
+    if (index < 0) return;
+    requestAnimationFrame(() =>
+      list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
+    );
+  };
   const selected = requests.find((request) => request.id === review);
+  const searchRequest = requests.find((request) => request.id === searches);
   const media = requests.find((request) => request.id === available);
   const episodeRequest = requests.find((request) => request.id === episodes);
   const pullRefresh = usePullToRefresh(run, refresh);
+  if (searchRequest)
+    return (
+      <RequestSearches
+        key={searchRequest.id}
+        api={api}
+        request={searchRequest}
+        close={() => setSearches(null)}
+      />
+    );
   if (episodeRequest)
     return (
       <RequestEpisodes
@@ -179,14 +236,25 @@ export function Requests({
   }
   return (
     <FlatList
+      {...memory.listProps}
       refreshControl={pullRefresh}
       keyboardShouldPersistTaps="handled"
       removeClippedSubviews={!Platform.isTV}
-      data={requests}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      data={visible}
       keyExtractor={(request) => request.id}
+      onScrollToIndexFailed={({ index, averageItemLength }) => {
+        list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+        setTimeout(
+          () => list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
+          250,
+        );
+      }}
       ListHeaderComponent={
         <View style={styles.form}>
           <PageHeading title="Requests">
+            <Button primary icon="plus" title="Request a title" action={() => setComposing(true)} />
             <IconButton
               icon="refresh"
               label="Refresh requests"
@@ -201,77 +269,94 @@ export function Requests({
               {requestQuotaMessage(quota)}
             </Text>
           )}
-          <ProviderRequestForm api={api} run={run} created={refresh} />
-          <ManualRequestForm model={manualDraft} run={run} created={refresh} />
+          {composing && (
+            <RequestComposer
+              api={api}
+              model={manualDraft}
+              run={run}
+              created={async () => {
+                setComposing(false);
+                await refresh();
+              }}
+              close={() => setComposing(false)}
+            />
+          )}
+          <DownloadActivity api={api} requests={requests} reveal={reveal} />
+          {requests.length > 0 && (
+            <View style={{ gap: 4 }}>
+              <SearchField
+                accessibilityLabel="Search requests"
+                placeholder="Search requests"
+                value={query}
+                onChangeText={setQuery}
+              />
+              <ChipRow>
+                <Chip title="Any status" selected={!group} action={() => setGroup("")} />
+                {(Object.entries(requestGroupLabels) as [RequestGroup, string][]).map(
+                  ([value, label]) => (
+                    <Chip
+                      key={value}
+                      title={label}
+                      selected={group === value}
+                      action={() => setGroup(group === value ? "" : value)}
+                    />
+                  ),
+                )}
+              </ChipRow>
+              {kinds.length > 1 && (
+                <ChipRow>
+                  <Chip title="All types" selected={!kind} action={() => setKind("")} />
+                  {kinds.map((value) => (
+                    <Chip
+                      key={value}
+                      title={requestKindLabels[value]!}
+                      selected={kind === value}
+                      action={() => setKind(kind === value ? "" : value)}
+                    />
+                  ))}
+                </ChipRow>
+              )}
+            </View>
+          )}
         </View>
       }
-      renderItem={({ item }) => (
-        <View style={styles.item}>
-          <Text style={[styles.text, requestStyles.title]}>{item.title}</Text>
-          {item.scope.type === "season" && (
-            <Text style={[styles.text, requestStyles.detail]}>Season {item.scope.season}</Text>
-          )}
-          {item.scope.type === "episode" && (
-            <Text style={[styles.text, requestStyles.detail]}>
-              Season {item.scope.season}, episode {item.scope.episode}
+      ListEmptyComponent={
+        !loaded ? undefined : (
+          <View style={{ alignItems: "center", gap: 8, paddingVertical: 32 }}>
+            <Text style={styles.section}>
+              {requests.length ? "No matching requests" : "No requests yet"}
             </Text>
-          )}
-          {item.scope.type === "absolute_episode" && (
-            <Text style={[styles.text, requestStyles.detail]}>
-              Absolute episode {item.scope.episode}
-            </Text>
-          )}
-          {(item.languages ?? []).length > 0 && (
-            <Text style={[styles.text, requestStyles.detail]}>
-              {item.languages!.map((code) => languageName(code) || code).join(", ")}
-            </Text>
-          )}
-          <Text style={[styles.text, requestStyles.status]}>{requestStatus(item)}</Text>
-          {requestAssistantNote(item) && (
-            <Text style={[styles.text, requestStyles.detail]}>{requestAssistantNote(item)}</Text>
-          )}
-          <View style={styles.row}>
-            {item.scope.type === "season" && (
+            {requests.length > 0 && <Button title="Clear filters" action={clearFilters} />}
+            {!requests.length && discover && (
+              <Button title="Discover titles" primary action={discover} />
+            )}
+          </View>
+        )
+      }
+      renderItem={({ item }) => {
+        const opened = (view: RequestView) => () => {
+          memory.remember(`${item.id}:${view}`);
+          if (view === "episodes") setEpisodes(item.id);
+          if (view === "media") setAvailable(item.id);
+          if (view === "searches") setSearches(item.id);
+          if (view === "releases") setReview(item.id);
+        };
+        const returning = (view: RequestView) => memory.focusProps(`${item.id}:${view}`);
+        return (
+          <RequestCard api={api} request={item}>
+            {identity.admin && item.status === "awaiting_approval" && (
               <Button
-                title="View episodes"
-                label={`View episodes for ${item.title}`}
-                action={() => setEpisodes(item.id)}
+                title="Approve"
+                primary
+                action={() => void run(() => transition(item.id, "monitoring"))}
               />
             )}
-            {identity.admin && item.automatic_acquisition && (
-              <Button
-                title="Disable automatic downloads"
-                disabled={disabling !== null}
-                action={() =>
-                  void run(async () => {
-                    setDisabling(item.id);
-                    try {
-                      await request_automatic_acquisition_disable(api, { id: item.id });
-                      await refresh();
-                    } finally {
-                      setDisabling(null);
-                    }
-                  })
-                }
-              />
-            )}
-            {(item.status === "available" ||
-              ["episodes_pending", "media_pending", "languages_pending"].includes(
-                item.reason ?? "",
-              )) &&
-              (isVideoKind(item.kind) ? (
-                <Button title="View media" action={() => setAvailable(item.id)} />
-              ) : (
-                <Button
-                  title={isBookKind(item.kind) ? "Open book" : "Open album"}
-                  action={() => void run(() => openRequestTitle(item.id))}
-                />
-              ))}
             {identity.admin && item.status === "monitoring" && (
               <Button
                 title="Find releases"
                 disabled={item.submission_pending && !item.submission_operation_id}
-                action={() => setReview(item.id)}
+                action={opened("releases")}
+                {...returning("releases")}
               />
             )}
             {identity.admin && item.status === "needs_attention" && (
@@ -280,40 +365,82 @@ export function Requests({
                 action={() => void run(() => transition(item.id, "monitoring"))}
               />
             )}
+            {(item.status === "available" ||
+              ["episodes_pending", "media_pending", "languages_pending"].includes(
+                item.reason ?? "",
+              )) &&
+              (isVideoKind(item.kind) ? (
+                <Button
+                  title="View media"
+                  icon="movies"
+                  action={opened("media")}
+                  {...returning("media")}
+                />
+              ) : (
+                <Button
+                  title={isBookKind(item.kind) ? "Open book" : "Open album"}
+                  icon={isBookKind(item.kind) ? "book" : "music"}
+                  action={() =>
+                    void run(async () => {
+                      memory.remember(`${item.id}:media`);
+                      await openRequestTitle(item.id);
+                    })
+                  }
+                  {...returning("media")}
+                />
+              ))}
+            {(item.scope.type === "season" || item.episode_summary) && (
+              <Button
+                title="View episodes"
+                label={`View episodes for ${item.title}`}
+                action={opened("episodes")}
+                {...returning("episodes")}
+              />
+            )}
+            {identity.admin && item.activity?.last_search_at && (
+              <Button
+                title="Search history"
+                action={opened("searches")}
+                {...returning("searches")}
+              />
+            )}
+            {identity.admin &&
+              item.automatic_acquisition &&
+              !["available", "cancelled", "rejected"].includes(item.status) && (
+                <Button
+                  title="Disable automatic downloads"
+                  destructive
+                  disabled={disabling !== null}
+                  action={() =>
+                    void run(async () => {
+                      setDisabling(item.id);
+                      try {
+                        await request_automatic_acquisition_disable(api, { id: item.id });
+                        await refresh();
+                      } finally {
+                        setDisabling(null);
+                      }
+                    })
+                  }
+                />
+              )}
             {identity.admin && item.status === "awaiting_approval" && (
-              <>
-                <Button
-                  title="Approve"
-                  action={() => void run(() => transition(item.id, "monitoring"))}
-                />
-                <Button
-                  title="Reject"
-                  action={() => void run(() => transition(item.id, "rejected"))}
-                />
-              </>
+              <Button
+                title="Reject"
+                destructive
+                action={() => void run(() => transition(item.id, "rejected"))}
+              />
             )}
             {["awaiting_approval", "monitoring", "needs_attention"].includes(item.status) && (
               <Button
                 title="Cancel request"
+                destructive
                 action={() => void run(() => transition(item.id, "cancelled"))}
               />
             )}
-          </View>
-        </View>
-      )}
+          </RequestCard>
+        );
+      }}
     />
-  );
-}
-
-function useRequestsStyles() {
-  const { theme } = useTheme();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        title: { fontSize: 20, fontWeight: "600" },
-        detail: { fontSize: 16, color: theme.colors.muted },
-        status: { fontSize: 14, color: theme.colors.muted, textTransform: "capitalize" },
-      }),
-    [theme],
   );
 }

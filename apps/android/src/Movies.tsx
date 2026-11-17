@@ -4,6 +4,7 @@ import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
+  activeFilterCount,
   defaultMovieFilters,
   extraTypes,
   filterValues,
@@ -11,11 +12,11 @@ import {
   Movies as Model,
   type MovieFilters,
   type RelatedTitleFilter,
-  titleStateChoices,
   type TitleTarget,
 } from "@foxytail/features";
 import { MediaPoster, usePosterColumns } from "./MediaPoster";
 import { LibraryChips } from "./LibraryChips";
+import { EmptyCatalog } from "./EmptyCatalog";
 import { MovieDetail } from "./MovieDetail";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
@@ -28,6 +29,9 @@ import {
   SearchField,
   useStyles,
 } from "./controls";
+import { AddCatalogTitle } from "./AddCatalogTitle";
+import { ArtworkDialog } from "./ArtworkEditor";
+import { movieActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -45,6 +49,7 @@ export function Movies({
   initialMovie,
   returnTo,
   openFranchise,
+  manageLibraries,
 }: {
   api: Api;
   admin: boolean;
@@ -53,6 +58,7 @@ export function Movies({
   initialMovie?: string | null;
   returnTo?: ReturnTo;
   openFranchise: (id: string, from: TitleTarget) => void;
+  manageLibraries: () => void;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -62,6 +68,8 @@ export function Movies({
   const [resultFocus, setResultFocus] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [review, setReview] = useState<MovieReview | null>(null);
+  const [choices, setChoices] = useState<Movie[]>([]);
+  const [artworkMovie, setArtworkMovie] = useState<Movie | null>(null);
   const [movie, setMovie] = useState("");
   const [edition, setEdition] = useState("");
   const [extra, setExtra] = useState<ExtraType | "">("");
@@ -96,12 +104,23 @@ export function Movies({
   const tag = (value: string) => {
     setQuery("");
     void run(() =>
-      model.refresh("", { ...state.filters, tags: filterValues([...state.filters.tags, value]) }),
+      model.refresh("", {
+        ...state.filters,
+        tags: filterValues([...state.filters.tags, value]),
+      }),
     );
   };
   const pullRefresh = usePullToRefresh(run, () =>
     Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
   );
+  const active = activeFilterCount(state.filters);
+  const keep = { category: state.filters.category, sort: state.filters.sort };
+  const clearFilters = () =>
+    void run(() => model.refresh(query, { ...defaultMovieFilters, ...keep }));
+  const resetBrowsing = () => {
+    setQuery("");
+    void run(() => model.refresh("", { ...defaultMovieFilters, sort: state.filters.sort }));
+  };
   if (state.selected)
     return (
       <MovieDetail
@@ -149,7 +168,7 @@ export function Movies({
           {reviewing ? (
             <>
               <View style={styles.row}>
-                <Button icon="back" title="Back to movies" action={closeReview} />
+                <Button preferredFocus icon="back" title="Back to movies" action={closeReview} />
               </View>
               <Text style={styles.heading}>Movie matches</Text>
               {!state.loading && state.reviews.length === 0 && <Text>No movies to match</Text>}
@@ -170,10 +189,13 @@ export function Movies({
               />
               <TitleBrowsing
                 filters={state.filters}
+                facets={state.facets}
+                unit="movie"
                 sortLabels={movieSortLabels}
-                fourK={state.facets.resolutions.includes(2160)}
+                active={active}
                 disabled={disabled}
                 apply={apply}
+                clear={clearFilters}
                 search={
                   <SearchField
                     style={{ flex: 1, maxWidth: 480 }}
@@ -191,12 +213,37 @@ export function Movies({
                   />
                 }
                 actions={
-                  <IconButton
-                    icon="refresh"
-                    label="Refresh movies"
-                    disabled={disabled}
-                    action={() => void run(() => model.refresh(query))}
-                  />
+                  <>
+                    <IconButton
+                      icon="refresh"
+                      label="Refresh movies"
+                      disabled={disabled}
+                      action={() => void run(() => model.refresh(query))}
+                    />
+                    {admin && (
+                      <Button
+                        title="Matches"
+                        label="Review movie matches"
+                        disabled={disabled}
+                        action={() =>
+                          void run(async () => {
+                            await model.reviews();
+                            setReviewing(true);
+                          })
+                        }
+                      />
+                    )}
+                    {admin && (
+                      <AddCatalogTitle
+                        api={api}
+                        kind="movie"
+                        onAdded={async () => {
+                          await model.refresh(query, state.filters);
+                          await model.loadFacets();
+                        }}
+                      />
+                    )}
+                  </>
                 }
                 chips={
                   <LibraryChips
@@ -214,17 +261,16 @@ export function Movies({
               <Text style={styles.text}>{review.item.title}</Text>
               <Text>Movie</Text>
               <View style={styles.row}>
-                {state.movies
-                  .filter((item) => item.library_id === review.item.library_id)
-                  .map((item) => (
-                    <Button
-                      key={item.id}
-                      title={item.title}
-                      selected={movie === item.id}
-                      disabled={disabled}
-                      action={() => setMovie(item.id)}
-                    />
-                  ))}
+                {choices.map((item, index) => (
+                  <Button
+                    key={item.id}
+                    preferredFocus={index === 0}
+                    title={item.year ? `${item.title} (${item.year})` : item.title}
+                    selected={movie === item.id}
+                    disabled={disabled}
+                    action={() => setMovie(item.id)}
+                  />
+                ))}
               </View>
               <Text>Type</Text>
               <View style={styles.row}>
@@ -276,6 +322,14 @@ export function Movies({
           )}
         </>
       }
+      ListEmptyComponent={
+        reviewing || state.loading ? undefined : (
+          <EmptyCatalog
+            title={state.query || active > 0 ? "No matching movies" : "No movies yet"}
+            clear={state.query || active > 0 ? resetBrowsing : undefined}
+          />
+        )
+      }
       renderItem={({ item: row, index }) =>
         row.type === "movie" ? (
           <MediaPoster
@@ -284,17 +338,31 @@ export function Movies({
             ratings={row.movie.ratings}
             title={row.movie.title}
             meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
+            watched={row.movie.watched}
+            unavailable={row.movie.available_count === 0}
             columns={columns}
             open={() => openMovie(row.movie.id)}
             {...memory.focusProps(row.movie.id)}
             {...(resultFocus && !state.loading && index === 0
               ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
               : {})}
-            actions={() => [
-              {
-                title: "Play",
-                disabled: row.movie.available_count === 0,
-                action: () =>
+            actions={() =>
+              movieActions({
+                api,
+                admin,
+                run,
+                id: row.movie.id,
+                libraryId: row.movie.library_id,
+                available: row.movie.available_count > 0,
+                state: {
+                  favorite: row.movie.favorite,
+                  watched: row.movie.watched,
+                  started: false,
+                  setFavorite: (favorite) => model.setFavorite(row.movie.id, favorite),
+                  setWatched: (watched) => model.setWatched(row.movie.id, watched),
+                },
+                open: () => openMovie(row.movie.id),
+                play: () =>
                   void run(() =>
                     play(row.movie.id, {
                       edition_id: null,
@@ -304,46 +372,10 @@ export function Movies({
                       start_at: null,
                     }),
                   ),
-              },
-              { title: "Details", action: () => openMovie(row.movie.id) },
-              ...titleStateChoices("movie", {
-                favorite: row.movie.favorite,
-                watched: row.movie.watched,
-                started: false,
-              }).map((choice) => ({
-                title: choice.label,
-                action: () =>
-                  void run(() =>
-                    choice.kind === "favorite"
-                      ? model.setFavorite(row.movie.id, choice.value)
-                      : model.setWatched(row.movie.id, choice.value),
-                  ),
-              })),
-              {
-                title: "Add to watchlist",
-                action: () =>
-                  void run(async () => {
-                    await api.request("/api/v1/watchlist", "PUT", {
-                      target: { type: "movie", id: row.movie.id },
-                      saved: true,
-                    });
-                  }),
-              },
-              ...(admin
-                ? [
-                    {
-                      title: "Scan library",
-                      action: () =>
-                        void run(async () => {
-                          await api.request(
-                            `/api/v1/libraries/${row.movie.library_id}/scan`,
-                            "POST",
-                          );
-                        }),
-                    },
-                  ]
-                : []),
-            ]}
+                editArtwork: () => setArtworkMovie(row.movie),
+                manageLibraries,
+              })
+            }
           />
         ) : (
           <View style={styles.item}>
@@ -356,11 +388,9 @@ export function Movies({
                 setMovie("");
                 setEdition("");
                 setExtra("");
-                void run(() =>
-                  model.refresh("", {
-                    ...defaultMovieFilters,
-                    library: row.review.item.library_id,
-                  }),
+                setChoices([]);
+                void run(async () =>
+                  setChoices(await model.movieChoices(row.review.item.library_id)),
                 );
               }}
             />
@@ -369,23 +399,22 @@ export function Movies({
       }
       ListFooterComponent={
         <>
-          {admin && !reviewing && (
-            <Button
-              title="Review movie matches"
-              disabled={disabled}
-              action={() =>
-                void run(async () => {
-                  await model.reviews();
-                  setReviewing(true);
-                })
-              }
-            />
-          )}
           {state.reviewCursor && reviewing && (
             <Button
               title="More reviews"
               disabled={disabled}
               action={() => void run(() => model.more("reviews"))}
+            />
+          )}
+          {artworkMovie && (
+            <ArtworkDialog
+              api={api}
+              kind="movie"
+              id={artworkMovie.id}
+              title={artworkMovie.title}
+              run={run}
+              onChange={() => model.refresh(query, state.filters)}
+              close={() => setArtworkMovie(null)}
             />
           )}
         </>

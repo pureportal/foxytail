@@ -40,6 +40,8 @@ export function MusicPlaylists({
           <View style={styles.form}>
             <View style={styles.row}>
               <Button
+                preferredFocus
+                icon="back"
                 title="Back to playlists"
                 disabled={state.busy}
                 action={() => {
@@ -74,6 +76,7 @@ export function MusicPlaylists({
                 action={() => void run(() => play(state.selected!.items!.map((item) => item.id)))}
               />
               <Button
+                destructive
                 title="Delete playlist"
                 disabled={state.busy || state.loading || !state.selected}
                 action={() => {
@@ -126,6 +129,7 @@ export function MusicPlaylists({
               />
               {state.selected?.kind === "manual" && (
                 <Button
+                  destructive
                   title="Remove from playlist"
                   disabled={state.busy || state.loading}
                   action={() => void run(() => model.remove(track.id))}

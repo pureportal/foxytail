@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
+import {
+  catalog_update_library,
+  storage_balance,
+  storage_balance_plan,
+  storage_balance_run,
+  storage_balance_stop,
+  storage_balance_update,
+  type Api,
+} from "@foxytail/sdk";
+import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
+import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
+import { Button, Check, listEndPadding, useStyles } from "../../controls";
+import { Text } from "../../ThemedText";
+import { StorageBalancing } from "./StorageBalancing";
+import { StorageDisks } from "./StorageDisks";
+import { StorageMoves } from "./StorageMoves";
+import { StorageStatus } from "./StorageStatus";
+import type { Run } from "./actions";
+
+export function StorageSettings({ api, run }: { api: Api; run: Run }) {
+  const styles = useStyles();
+  const [balance, setBalance] = useState<StorageBalance | null>(null);
+  const [plan, setPlan] = useState<BalancePlan | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pollError, setPollError] = useState("");
+  const [savedRevision, setSavedRevision] = useState<number | null>(null);
+  const load = useCallback(async () => {
+    setBalance(await storage_balance(api));
+  }, [api]);
+  const loadPlan = useCallback(async () => {
+    setPlan(await storage_balance_plan(api));
+  }, [api]);
+  useEffect(() => {
+    void run(async () => {
+      await Promise.all([load(), loadPlan()]);
+    });
+  }, [run, load, loadPlan]);
+  const running = balance !== null && balanceRunning(balance);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (!running) {
+      if (wasRunning.current) void run(loadPlan);
+      wasRunning.current = false;
+      return;
+    }
+    wasRunning.current = true;
+    const timer = setInterval(() => {
+      load().then(
+        () => setPollError(""),
+        (error) => setPollError(message(error)),
+      );
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [running, load, loadPlan, run]);
+  const act = (work: () => Promise<void>) => {
+    setBusy(true);
+    return run(async () => {
+      try {
+        await work();
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+  const save = (settings: BalanceSettings) =>
+    act(async () => {
+      const saved = await storage_balance_update(api, settings);
+      setSavedRevision(saved.revision);
+      await Promise.all([load(), loadPlan()]);
+    });
+  const toggleLibrary = (library: string, balanced: boolean) =>
+    void act(async () => {
+      await catalog_update_library(api, { id: library }, { balanced });
+      await Promise.all([load(), loadPlan()]);
+    });
+  if (!balance)
+    return (
+      <Text accessibilityRole="progressbar" style={styles.text}>
+        Loading…
+      </Text>
+    );
+  const libraries = balanceableLibraries(balance);
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text accessibilityRole="header" style={styles.section}>
+        Disks
+      </Text>
+      <StorageDisks disks={balance.disks} />
+      <View style={[styles.row, { justifyContent: "space-between", gap: 8 }]}>
+        <Text accessibilityRole="header" style={styles.section}>
+          Balancing
+        </Text>
+        {running ? (
+          <Button
+            title="Stop"
+            disabled={busy}
+            action={() =>
+              void act(async () => {
+                await storage_balance_stop(api);
+                await load();
+              })
+            }
+          />
+        ) : (
+          <Button
+            title="Run now"
+            primary
+            disabled={busy || !libraries.length || plan?.count === 0}
+            action={() =>
+              void act(async () => {
+                await storage_balance_run(api);
+                await load();
+              })
+            }
+          />
+        )}
+      </View>
+      <StorageStatus balance={balance} running={running} />
+      {pollError !== "" && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {pollError}
+        </Text>
+      )}
+      <StorageBalancing
+        key={balance.settings.revision}
+        settings={balance.settings}
+        busy={busy}
+        confirmed={savedRevision === balance.settings.revision}
+        save={save}
+      />
+      <Text style={styles.label}>Libraries</Text>
+      {libraries.length ? (
+        libraries.map((library) => (
+          <Check
+            key={library.id}
+            label={library.name}
+            value={library.balanced}
+            disabled={busy}
+            change={(balanced) => toggleLibrary(library.id, balanced)}
+          />
+        ))
+      ) : (
+        <Text style={styles.muted}>Add a folder on another disk to a library to balance it.</Text>
+      )}
+      <Text accessibilityRole="header" style={styles.section}>
+        Moves
+      </Text>
+      <StorageMoves plan={plan} moves={balance.moves} />
+    </ScrollView>
+  );
+}

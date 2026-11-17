@@ -6,13 +6,17 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.Player
 import androidx.media3.ui.DefaultTimeBar
@@ -30,6 +34,12 @@ class PlaybackActivity : Activity() {
     private lateinit var version: ImageButton
     private lateinit var sleep: ImageButton
     private lateinit var quality: ImageButton
+    private lateinit var picture: ImageButton
+    private lateinit var stream: ImageButton
+    private lateinit var title: TextView
+    private lateinit var remote: PlaybackRemote
+    private lateinit var pictureDialog: VideoPictureDialog
+    private lateinit var streamDialog: VideoStreamDialog
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
     private var engine: Player? = null
@@ -39,6 +49,13 @@ class PlaybackActivity : Activity() {
     private var errorDialog: AlertDialog? = null
     private var lastError: String? = null
     private val changed: () -> Unit = { refresh() }
+    private val screen =
+        object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                keepScreenOn(player)
+                showTitle(player.mediaMetadata.title, view.isControllerFullyVisible)
+            }
+        }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -54,13 +71,38 @@ class PlaybackActivity : Activity() {
                 setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                 setShutterBackgroundColor(Color.BLACK)
                 setBackgroundColor(Color.BLACK)
+                resizeMode = PlayerStore.resizeMode
                 requestFocus()
             }
-        view.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress).apply {
-            setKeyTimeIncrement(SEEK_STEP_MS)
-            setAdMarkerColor(CHAPTER_MARKER_COLOR)
-            setPlayedAdMarkerColor(CHAPTER_MARKER_COLOR)
-        }
+        val timeBar =
+            view.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress).apply {
+                setKeyTimeIncrement(SEEK_STEP_MS)
+                setAdMarkerColor(CHAPTER_MARKER_COLOR)
+                setPlayedAdMarkerColor(CHAPTER_MARKER_COLOR)
+            }
+        title =
+            TextView(this).apply {
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setShadowLayer(8f, 0f, 2f, Color.BLACK)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                visibility = View.GONE
+            }
+        view.setControllerVisibilityListener(
+            PlayerView.ControllerVisibilityListener { visibility ->
+                showTitle(title.text, visibility == View.VISIBLE)
+            }
+        )
+        pictureDialog = VideoPictureDialog(this, view)
+        streamDialog = VideoStreamDialog(this)
+        remote =
+            PlaybackRemote(
+                view,
+                timeBar,
+                { if (audio.isShown) trackDialog?.audio() },
+                { if (subtitles.isShown) trackDialog?.subtitles() },
+            )
         audio =
             controlButton(R.string.playback_audio, Media3Drawables.exo_styled_controls_audiotrack) {
                 trackDialog?.audio()
@@ -96,10 +138,30 @@ class PlaybackActivity : Activity() {
             controlButton(R.string.playback_quality, R.drawable.playback_quality) {
                 trackDialog?.quality()
             }
+        stream =
+            controlButton(R.string.playback_stream, R.drawable.playback_info) {
+                PlayerStore.player?.let { streamDialog.open(it, video?.source) }
+            }
+        picture =
+            controlButton(R.string.playback_picture, R.drawable.playback_picture) {
+                pictureDialog.open()
+            }
         view.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls).apply {
-            listOf(sleep, quality, chapters, delay, subtitles, videoTrack, audio, version)
+            listOf(
+                    stream,
+                    sleep,
+                    picture,
+                    quality,
+                    chapters,
+                    delay,
+                    subtitles,
+                    videoTrack,
+                    audio,
+                    version,
+                )
                 .forEach { addView(it, 0) }
         }
+        highlightFocus(view.findViewById(androidx.media3.ui.R.id.exo_controller))
         skip = VideoSkipButton(this, view)
         preparing = ProgressBar(this).apply { visibility = View.GONE }
         setContentView(
@@ -111,6 +173,18 @@ class PlaybackActivity : Activity() {
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT,
                     ),
+                )
+                addView(
+                    title,
+                    FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP,
+                        )
+                        .apply {
+                            val margin = (48 * resources.displayMetrics.density).toInt()
+                            setMargins(margin, margin / 2, margin, 0)
+                        },
                 )
                 addView(
                     skip.button,
@@ -151,11 +225,26 @@ class PlaybackActivity : Activity() {
             setOnClickListener { action() }
         }
 
+    private fun highlightFocus(group: ViewGroup) {
+        for (index in 0 until group.childCount) {
+            when (val child = group.getChildAt(index)) {
+                is ImageButton -> child.setBackgroundResource(R.drawable.playback_control)
+                is ViewGroup -> highlightFocus(child)
+            }
+        }
+    }
+
     private fun bind() {
         if (video?.changed === changed) video?.changed = null
         trackDialog?.close()
         chapterDialog?.close()
+        pictureDialog.close()
+        streamDialog.close()
+        engine?.removeListener(screen)
         engine = PlayerStore.player
+        engine?.addListener(screen)
+        engine?.let(::keepScreenOn)
+        showTitle(engine?.mediaMetadata?.title, view.isControllerFullyVisible)
         video = PlayerStore.video
         video?.changed = changed
         trackDialog = video?.let { VideoTrackDialog(this, it) }
@@ -198,6 +287,8 @@ class PlaybackActivity : Activity() {
         show(videoTrack, source != null && source.tracks.videos.size > 1)
         show(version, source != null && source.versions.size > 1)
         show(sleep, source != null)
+        show(picture, source != null)
+        show(stream, engine != null && PlayerStore.music == null)
         show(quality, source != null && source.tracks.qualities.isNotEmpty())
         show(subtitles, source != null && source.tracks.subtitles.isNotEmpty())
         subtitles.setImageResource(
@@ -209,7 +300,7 @@ class PlaybackActivity : Activity() {
             subtitle && source?.subtitleBurnIn == false && !source.subtitleEmbedded,
         )
         show(chapters, source != null && source.chapters.size > 1)
-        listOf(audio, videoTrack, subtitles, delay, chapters, version, sleep, quality)
+        listOf(audio, videoTrack, subtitles, delay, chapters, version, sleep, quality, picture)
             .forEach { it.isEnabled = current?.busy == false }
         view.setShowPreviousButton(current?.queued == true)
         view.setShowNextButton(current?.queued == true)
@@ -235,8 +326,23 @@ class PlaybackActivity : Activity() {
         lastError = current?.errorCode
     }
 
+    private fun showTitle(text: CharSequence?, controls: Boolean) {
+        title.text = text
+        title.visibility = if (controls && !text.isNullOrEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun keepScreenOn(player: Player) {
+        view.keepScreenOn =
+            player.playWhenReady &&
+                player.playbackState in listOf(Player.STATE_BUFFERING, Player.STATE_READY)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::remote.isInitialized && remote.handle(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     private companion object {
-        const val SEEK_STEP_MS = 10_000L
         const val CHAPTER_MARKER_COLOR = 0xCCFFFFFF.toInt()
     }
 
@@ -275,11 +381,14 @@ class PlaybackActivity : Activity() {
     }
 
     override fun onDestroy() {
+        engine?.removeListener(screen)
         if (::view.isInitialized) view.player = null
         if (video?.changed === changed) video?.changed = null
         trackDialog?.close()
         errorDialog?.dismiss()
         chapterDialog?.close()
+        if (::pictureDialog.isInitialized) pictureDialog.close()
+        if (::streamDialog.isInitialized) streamDialog.close()
         super.onDestroy()
     }
 }

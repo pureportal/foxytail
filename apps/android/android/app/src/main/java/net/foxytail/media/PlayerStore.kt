@@ -1,17 +1,22 @@
 package net.foxytail.media
 
+import android.app.ActivityManager
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
 import java.util.concurrent.CompletableFuture
 import okhttp3.OkHttpClient
+
+internal const val SEEK_STEP_MS = 10_000L
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerStore {
@@ -31,6 +36,7 @@ object PlayerStore {
         private set
 
     var foreground = false
+    internal var resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
     var sessionId: String? = null
         private set
 
@@ -55,11 +61,26 @@ object PlayerStore {
                 }
         return ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(sources)
+            .setLoadControl(loadControl(context))
+            .setSeekBackIncrementMs(SEEK_STEP_MS)
+            .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
             .apply {
                 setAudioAttributes(audio, true)
                 setHandleAudioBecomingNoisy(true)
             }
+    }
+
+    private fun loadControl(context: Context): DefaultLoadControl {
+        val heapBytes =
+            context.getSystemService(ActivityManager::class.java).memoryClass * 1024 * 1024
+        val defaultBytes =
+            DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE +
+                DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE +
+                DefaultLoadControl.DEFAULT_TEXT_BUFFER_SIZE
+        return DefaultLoadControl.Builder()
+            .setTargetBufferBytes(minOf(defaultBytes, heapBytes / 3))
+            .build()
     }
 
     internal fun loadVideo(

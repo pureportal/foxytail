@@ -2,7 +2,6 @@ import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, FlatList, View, Platform } from "react-native";
 import {
-  ApiError,
   downloader_reconnect,
   downloader_settings,
   downloads_action,
@@ -13,7 +12,7 @@ import {
   download_submission_cancel,
   type Api,
 } from "@foxytail/sdk";
-import { downloadSpeed, message, submissionStatus } from "@foxytail/features";
+import { downloadSpeed, downloadsRemaining } from "@foxytail/features";
 import type {
   Download,
   DownloadQueue,
@@ -21,12 +20,15 @@ import type {
   MediaRequest,
   components,
 } from "@foxytail/contracts";
-import { Button, IconButton, useStyles } from "./controls";
+import { Button, focusScrollEdge, IconButton, listEndPadding, useStyles } from "./controls";
 import { PageHeading } from "./PageHeading";
 import { DownloadRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
+import { DownloadSpace } from "./DownloadSpace";
 import { ImportReview } from "./ImportReview";
 import { NzbUpload, type NzbSelection } from "./NzbUpload";
+import { SubmissionRow } from "./SubmissionRow";
+import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 type Row =
@@ -57,6 +59,12 @@ export function Downloads({
   const [queueLoaded, setQueueLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Download | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const nzbPending = Boolean(selection.file) || selection.pendingUnlock;
+  useEffect(() => {
+    if (nzbPending) setUploading(true);
+  }, [nzbPending]);
+  const memory = useListMemory<Row>("downloads");
   const generation = useRef(0);
   const changing = useRef(false);
   const refresh = useCallback(async () => {
@@ -175,12 +183,23 @@ export function Downloads({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
+      fadingEdgeLength={focusScrollEdge}
+      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...memory.listProps}
       refreshControl={pullRefresh}
       data={rows}
       keyExtractor={(row) => `${row.type}:${row.id}`}
       ListHeaderComponent={
         <View style={styles.form}>
           <PageHeading title="Downloads">
+            {requests.some((request) => request.status === "monitoring") && (
+              <Button
+                icon="download"
+                title="Upload NZB"
+                disabled={busy}
+                action={() => setUploading(true)}
+              />
+            )}
             <IconButton
               icon="refresh"
               label="Refresh downloads"
@@ -197,18 +216,23 @@ export function Downloads({
             <DownloaderStatus
               settings={settings}
               speed={downloadSpeed(downloads.queue)}
+              remaining={downloadsRemaining(downloads.queue)}
               busy={busy}
               reconnect={() => change(() => downloader_reconnect(api))}
             />
           )}
-          <NzbUpload
-            api={api}
-            requests={requests}
-            busy={busy}
-            run={run}
-            changed={refresh}
-            selection={selection}
-          />
+          {downloads.space && <DownloadSpace space={downloads.space} />}
+          {uploading && (
+            <NzbUpload
+              api={api}
+              requests={requests}
+              busy={busy}
+              run={run}
+              changed={refresh}
+              selection={selection}
+              close={() => setUploading(false)}
+            />
+          )}
         </View>
       }
       ListEmptyComponent={queueLoaded ? <Text style={styles.text}>No downloads.</Text> : undefined}
@@ -218,50 +242,34 @@ export function Downloads({
             {item.title}
           </Text>
         ) : item.type === "submission" ? (
-          <View style={styles.item}>
-            <Text accessibilityRole="header" style={styles.label}>
-              {item.value.title}
-            </Text>
-            <Text style={styles.text}>{submissionStatus(item.value)}</Text>
-            {item.value.error_code && (
-              <Text style={styles.text}>{message(new ApiError(item.value.error_code, 502))}</Text>
-            )}
-            {item.value.status === "pending_submission" && (
-              <Button
-                title="Cancel submission"
-                disabled={busy}
-                action={() =>
-                  change(() => download_submission_cancel(api, { id: item.value.acquisition_id }))
-                }
-              />
-            )}
-            {requests.some(
-              (request) =>
-                request.id === item.value.request_id && request.status === "needs_attention",
-            ) && (
-              <Button
-                title="Resume request"
-                disabled={busy}
-                action={() =>
-                  change(() =>
-                    requests_transition(
-                      api,
-                      { id: item.value.request_id },
-                      { status: "monitoring" },
-                    ),
-                  )
-                }
-              />
-            )}
-          </View>
+          <SubmissionRow
+            api={api}
+            submission={item.value}
+            request={requests.find((request) => request.id === item.value.request_id)}
+            busy={busy}
+            resume={() =>
+              change(() =>
+                requests_transition(api, { id: item.value.request_id }, { status: "monitoring" }),
+              )
+            }
+            cancel={() =>
+              change(() => download_submission_cancel(api, { id: item.value.acquisition_id }))
+            }
+          />
         ) : (
           <DownloadRow
+            api={api}
             download={item.value}
+            request={requests.find((request) => request.id === item.value.request_id)}
             history={item.history}
             libraries={targets(item.value)}
             busy={busy}
             action={(actionName) => action(item.value, actionName)}
-            review={() => setReview(item.value)}
+            review={() => {
+              memory.remember(item.value.download_id);
+              setReview(item.value);
+            }}
+            reviewFocus={memory.focusProps(item.value.download_id)}
             importFile={() =>
               change(() =>
                 downloads_action(api, { action: "import", download_id: item.value.download_id }),

@@ -14,10 +14,11 @@ import {
   type Movies,
   type RelatedTitleFilter,
 } from "@foxytail/features";
-import { ArtworkEditor } from "./ArtworkEditor";
+import { MetadataEditor } from "./metadata/MetadataEditor";
 import { TitleStateButtons } from "./TitleStateButtons";
-import { focusScrollEdge, listEndPadding, Button, useStyles } from "./controls";
+import { focusScrollEdge, listEndPadding, Button, Chip, useStyles } from "./controls";
 import { HeroOverview, MediaHero } from "./MediaPoster";
+import { MovieVersionRequest } from "./MovieVersionRequest";
 import { DownloadAction } from "./offline/DownloadAction";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
@@ -160,6 +161,9 @@ export function MovieDetail({
 }) {
   const styles = useStyles();
   const [chapterVersion, setChapterVersion] = useState<MovieVersion | null>(null);
+  const [editing, setEditing] = useState(false);
+  const editableItem = state.versions.find((version) => !version.extra_type)?.item;
+  const [resolution, setResolution] = useState<number | null>(null);
   useBack(back.action);
   const selected = state.selected!;
   const movie = selected.movie;
@@ -172,9 +176,17 @@ export function MovieDetail({
     ? metadata.genres.filter((genre): genre is string => typeof genre === "string")
     : (details?.genres ?? movie.genres);
   const edition = selected.editions.find((item) => item.id === state.edition);
-  const offlineVersion = state.versions.find(
+  const resolutions = edition?.resolutions ?? [];
+  const chosenResolution =
+    resolution !== null && resolutions.includes(resolution) ? resolution : (resolutions[0] ?? null);
+  const editionVersions = state.versions.filter(
     (version) => !version.extra_type && version.edition_id === state.edition && version.available,
   );
+  const chosenVersion =
+    resolutions.length > 1
+      ? editionVersions.find((version) => version.resolution === chosenResolution)
+      : undefined;
+  const offlineVersion = chosenVersion ?? editionVersions[0];
   const resumes = (id: string | null | undefined) =>
     Boolean(selected.editions.find((item) => item.id === id)?.resume?.position);
   const start: Start = (version, resume = true, position) =>
@@ -206,16 +218,25 @@ export function MovieDetail({
       <View style={styles.row}>
         <Button icon="back" title={back.label} action={back.action} />
         {admin && (
-          <ArtworkEditor
-            api={api}
-            kind="movie"
-            id={movie.id}
-            title={movie.title}
-            run={run}
-            onChange={async (artwork) => model.updateArtwork(movie.id, artwork)}
+          <Button
+            icon="edit"
+            title="Edit"
+            disabled={!editableItem}
+            action={() => setEditing(true)}
           />
         )}
       </View>
+      {editing && editableItem && (
+        <MetadataEditor
+          api={api}
+          item={editableItem}
+          run={run}
+          movie={movie.id}
+          onArtworkChange={async (artwork) => model.updateArtwork(movie.id, artwork)}
+          onSaved={() => model.select(movie.id)}
+          onClose={() => setEditing(false)}
+        />
+      )}
       <MediaHero api={api} artwork={movie.artwork} title={movie.title}>
         <TitleFacts
           details={details}
@@ -240,6 +261,19 @@ export function MovieDetail({
             ))}
           </View>
         )}
+        {resolutions.length > 1 && chosenResolution !== null && (
+          <View accessibilityLabel="Resolution" style={[styles.row, { gap: 6 }]}>
+            {resolutions.map((entry) => (
+              <Chip
+                key={entry}
+                title={resolutionLabel(entry)}
+                selected={entry === chosenResolution}
+                disabled={disabled}
+                action={() => setResolution(entry)}
+              />
+            ))}
+          </View>
+        )}
         <View style={styles.row}>
           {edition && (
             <Button
@@ -248,7 +282,7 @@ export function MovieDetail({
               icon="play"
               title={edition.resume?.position ? "Resume movie" : "Play movie"}
               disabled={disabled || !edition.available_count}
-              action={() => start()}
+              action={() => start(chosenVersion)}
             />
           )}
           {offlineVersion && !movie.protected && (
@@ -275,6 +309,14 @@ export function MovieDetail({
       {state.versions.length > 0 && (
         <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
           {versions(state.versions)}
+          {admin && (
+            <MovieVersionRequest
+              api={api}
+              movie={movie}
+              resolutions={selected.editions.flatMap((item) => item.resolutions)}
+              run={run}
+            />
+          )}
           {state.versionCursor && (
             <Button
               title="More versions"

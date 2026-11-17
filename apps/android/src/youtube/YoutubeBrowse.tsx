@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import {
   youtube_feed,
   youtube_history,
@@ -16,8 +16,9 @@ import type {
   YoutubeSearchResults,
   YoutubeVideo,
 } from "@foxytail/contracts";
-import { youtubeRegion } from "@foxytail/features";
-import { Button } from "../controls";
+import { youtubeFeedGroups, youtubeFeedPreview, youtubeRegion } from "@foxytail/features";
+import { Button, useStyles } from "../controls";
+import { Text } from "../ThemedText";
 import {
   ChannelRow,
   Empty,
@@ -31,8 +32,6 @@ import {
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
-const FEED_ROW = 30;
-
 function deviceRegion() {
   return youtubeRegion(Intl.DateTimeFormat().resolvedOptions().locale);
 }
@@ -40,6 +39,8 @@ function deviceRegion() {
 export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [home, setHome] = useState<Home | null>(null);
   const [feed, setFeed] = useState<YoutubeVideo[] | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const styles = useStyles();
   useEffect(() => {
     void run(async () => setHome(await youtube_home(api, { region: deviceRegion() })));
     void run(async () => setFeed(await youtube_feed(api)));
@@ -57,7 +58,19 @@ export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run:
           title="New from subscriptions"
           action={<Button title="All" action={() => open({ kind: "subscriptions" })} />}
         >
-          <VideoRow videos={feed.slice(0, FEED_ROW)} open={open} />
+          {youtubeFeedGroups(expanded ? feed : feed.slice(0, youtubeFeedPreview)).map((group) => (
+            <View key={group.label} style={{ gap: 8 }}>
+              <Text accessibilityRole="header" style={styles.label}>
+                {group.label}
+              </Text>
+              <VideoRow videos={group.videos} open={open} />
+            </View>
+          ))}
+          {!expanded && feed.length > youtubeFeedPreview && (
+            <View style={styles.row}>
+              <Button title="Show more" action={() => setExpanded(true)} />
+            </View>
+          )}
         </Shelf>
       )}
       {home && home.popular.length > 0 && (

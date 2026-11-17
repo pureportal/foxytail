@@ -38,7 +38,7 @@ export function ReleaseSchedule({
       <Text accessibilityRole="header" style={styles.heading}>
         Search schedule
       </Text>
-      <Button title="Back to releases" disabled={busy} action={close} />
+      <Button preferredFocus icon="back" title="Back to releases" disabled={busy} action={close} />
       <Check
         label="Repeat search"
         value={value.repeat}

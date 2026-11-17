@@ -19,6 +19,9 @@ import { useTheme } from "./ThemeProvider";
 import { ThemePreset } from "./ThemePreset";
 import { ThemedModal } from "./ThemedModal";
 import { AppearancePreview } from "./AppearancePreview";
+import { message } from "@foxytail/features";
+import Media from "./specs/NativeMedia";
+import { useDocumentPicking } from "./useDocumentPicking";
 import { AccentSwatches } from "./AccentSwatches";
 import { ThemeColorsEditor } from "./ThemeColorsEditor";
 
@@ -44,6 +47,12 @@ export function Appearance() {
   const [editing, setEditing] = useState<"import" | "export" | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [invalid, setInvalid] = useState("");
+  const documents = useDocumentPicking();
+  const transfer = (work: () => Promise<void>) =>
+    void work().then(
+      () => setInvalid(""),
+      (failure: unknown) => setInvalid(message(failure)),
+    );
   const layout = (change: Partial<Theme["layout"]>) =>
     void update((current) => ({ ...current, layout: { ...current.layout, ...change } }));
   const typography = (change: Partial<Theme["typography"]>) =>
@@ -203,6 +212,7 @@ export function Appearance() {
               }}
             />
             <Button
+              destructive
               title="Reset appearance"
               disabled={disabled}
               action={() => void update(defaultTheme)}
@@ -243,7 +253,24 @@ export function Appearance() {
               </Text>
             )}
           </ScrollView>
-          <Button title="Apply theme" disabled={disabled} action={applyTheme} />
+          <View style={styles.row}>
+            <Button title="Apply theme" disabled={disabled} action={applyTheme} />
+            {editing === "import" && documents && (
+              <Button
+                title="Load file"
+                disabled={disabled}
+                action={() =>
+                  transfer(async () => {
+                    const loaded = await Media.pickTextDocument();
+                    if (loaded !== null) setSource(loaded);
+                  })
+                }
+              />
+            )}
+            {editing === "export" && (
+              <Button title="Copy" action={() => transfer(() => Media.copyText(source))} />
+            )}
+          </View>
         </ThemedModal>
       )}
       {!editing && error && (

@@ -120,10 +120,13 @@ internal class VideoController(
     }
 
     val quality: VideoQuality?
-        get() = sessions.quality
+        get() = sessions.quality?.takeIf { it in source.tracks.qualities }
+
+    val preferences: PlaybackPreferences
+        get() = sessions.preferences
 
     fun changeQuality(value: VideoQuality?) {
-        if (closed || busy || value == sessions.quality) return
+        if (closed || busy || value == quality) return
         sessions.quality = value
         switchTo(source.selection, null)
     }
@@ -361,7 +364,7 @@ internal class VideoController(
 
     override fun onPlaybackStateChanged(state: Int) {
         if (state == Player.STATE_ENDED) {
-            if (queued) advance(1, true) else reportProgress()
+            if (queued && preferences.autoplayNext) advance(1, true) else reportProgress()
         }
     }
 

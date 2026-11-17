@@ -12,18 +12,28 @@ import {
   franchiseCountLabel,
   franchiseDiscoverItem,
   franchiseProgress,
+  franchisesWith,
   loadFranchise,
   loadFranchises,
   nextPart,
   orderedGroups,
   partState,
   partYear,
+  type FranchiseMedia,
   type PartState,
   type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import { focusScrollEdge, listEndPadding, Button, IconButton, useStyles } from "./controls";
-import { PageHeading } from "./PageHeading";
+import {
+  focusScrollEdge,
+  listEndPadding,
+  Button,
+  Chip,
+  ChipRow,
+  IconButton,
+  useStyles,
+} from "./controls";
+import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { Icon } from "./Icon";
@@ -34,6 +44,7 @@ import { TitleSection } from "./TitleDetails";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { useBack, type ReturnTo } from "./useBack";
+import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const stateLabels: Partial<Record<PartState, string>> = {
@@ -77,12 +88,16 @@ function Tile({
   label,
   disabled = false,
   highlighted = false,
+  preferredFocus = false,
+  onFocused,
   action,
   children,
 }: {
   label: string;
   disabled?: boolean;
   highlighted?: boolean;
+  preferredFocus?: boolean;
+  onFocused?: () => void;
   action: () => void;
   children: ReactNode;
 }) {
@@ -93,17 +108,24 @@ function Tile({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onFocus={() => setFocused(true)}
+      accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+      disabled={!Platform.isTV && disabled}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
+      onFocus={() => {
+        setFocused(true);
+        onFocused?.();
+      }}
       onBlur={() => setFocused(false)}
-      onPress={action}
+      onPress={() => {
+        if (!disabled) action();
+      }}
       style={({ pressed }) => [
         styles.item,
         { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 4 },
         highlighted && { borderColor: palette.accentBorder },
         focused && styles.focused,
         pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
       {children}
@@ -115,16 +137,25 @@ export function FranchiseCard({
   api,
   franchise,
   open,
+  preferredFocus,
+  onFocused,
 }: {
   api: Api;
   franchise: FranchiseSummary;
   open: () => void;
+  preferredFocus?: boolean;
+  onFocused?: () => void;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const width = Platform.isTV ? 176 : 128;
   return (
-    <Tile label={franchise.name} action={open}>
+    <Tile
+      label={franchise.name}
+      action={open}
+      preferredFocus={preferredFocus}
+      onFocused={onFocused}
+    >
       <View
         style={{
           width,
@@ -297,7 +328,7 @@ function FranchisePage({
       fadingEdgeLength={focusScrollEdge}
     >
       <View style={styles.row}>
-        <Button icon="back" title={back.label} action={back.action} />
+        <Button icon="back" title={back.label} preferredFocus={!next} action={back.action} />
       </View>
       <Hero
         title={franchise.name}
@@ -418,6 +449,9 @@ export function Franchises({
   const [list, setList] = useState<FranchiseSummary[] | null>(null);
   const [detail, setDetail] = useState<FranchiseDetail | null>(null);
   const [busy, setBusy] = useState(false);
+  const [media, setMedia] = useState<FranchiseMedia | "">("");
+  const [progress, setProgress] = useState(false);
+  const memory = useListMemory<FranchiseSummary>("franchises");
   const load = useCallback(
     (id: string | null) =>
       run(async () => {
@@ -435,6 +469,11 @@ export function Franchises({
     void load(selected);
   }, [load, selected]);
   const pullRefresh = usePullToRefresh(run, async () => setList(await loadFranchises(api)));
+  const relevant = list && media ? franchisesWith(list, media) : list;
+  const inProgress = (relevant ?? []).filter(
+    (franchise) => franchise.started && franchise.watched_count < franchise.part_count,
+  );
+  const shown = progress ? inProgress : (relevant ?? []);
   if (selected)
     return detail?.franchise.id === selected ? (
       <FranchisePage
@@ -457,15 +496,51 @@ export function Franchises({
       removeClippedSubviews={!Platform.isTV}
       fadingEdgeLength={focusScrollEdge}
       contentContainerStyle={{ paddingBottom: listEndPadding }}
-      data={list ?? []}
+      {...memory.listProps}
+      data={shown}
       keyExtractor={(franchise) => franchise.id}
       refreshControl={pullRefresh}
-      ListHeaderComponent={<PageHeading title="Franchises" />}
+      ListHeaderComponent={
+        <>
+          <PageHeading
+            title="Franchises"
+            tabs={
+              <Tabs
+                options={[
+                  ["", "All"],
+                  ["movies", "Movies"],
+                  ["series", "Series"],
+                ]}
+                value={media}
+                change={setMedia}
+              />
+            }
+          />
+          {(inProgress.length > 0 || progress) && (
+            <ChipRow>
+              <Chip
+                icon={progress ? "check" : undefined}
+                title="In progress"
+                selected={progress}
+                action={() => setProgress((value) => !value)}
+              />
+            </ChipRow>
+          )}
+        </>
+      }
       ListEmptyComponent={
         list === null ? undefined : <Text style={styles.muted}>No franchises yet</Text>
       }
       renderItem={({ item }) => (
-        <FranchiseCard api={api} franchise={item} open={() => select(item.id)} />
+        <FranchiseCard
+          api={api}
+          franchise={item}
+          open={() => {
+            memory.remember(item.id);
+            select(item.id);
+          }}
+          {...memory.focusProps(item.id)}
+        />
       )}
     />
   );

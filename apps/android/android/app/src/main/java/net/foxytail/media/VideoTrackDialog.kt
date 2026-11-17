@@ -2,11 +2,13 @@ package net.foxytail.media
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
 import android.widget.ArrayAdapter
-import android.widget.EditText
-import java.math.BigDecimal
-import kotlin.math.roundToInt
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Locale
 
 private val sleepMinutes = listOf(1, 5, 15, 30, 60, 90, 120, 180)
 
@@ -158,40 +160,59 @@ internal class VideoTrackDialog(
     fun delay() {
         if (!available()) return
         close()
-        val input =
-            EditText(activity).apply {
-                inputType =
-                    InputType.TYPE_CLASS_NUMBER or
-                        InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                        InputType.TYPE_NUMBER_FLAG_SIGNED
-                setText(
-                    BigDecimal.valueOf(video.source.selection.offsetMillis.toLong(), 3)
-                        .stripTrailingZeros()
-                        .toPlainString()
-                )
-                selectAll()
+        var offset = video.source.selection.offsetMillis
+        val density = activity.resources.displayMetrics.density
+        val value =
+            TextView(activity).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                gravity = Gravity.CENTER
+                minWidth = (120 * density).toInt()
+                text = delayLabel(offset)
             }
-        val current =
-            AlertDialog.Builder(activity)
-                .setTitle("Subtitle delay (seconds)")
-                .setView(input)
-                .setPositiveButton("Apply delay", null)
-                .setNegativeButton("Cancel", null)
-                .create()
-        dialog = current
-        current.setOnShowListener {
-            current.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val seconds = input.text.toString().trim().replace(',', '.').toDoubleOrNull()
-                if (seconds == null || !seconds.isFinite() || seconds !in -600.0..600.0) {
-                    input.error = "Enter a delay from -600 to 600 seconds."
-                } else if (available()) {
-                    video.select(
-                        video.source.selection.copy(offsetMillis = (seconds * 1000).roundToInt())
-                    )
-                    close()
+        fun step(change: Int, label: String, description: String) =
+            Button(activity).apply {
+                text = label
+                contentDescription = description
+                setOnClickListener {
+                    offset = (offset + change).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+                    value.text = delayLabel(offset)
                 }
             }
-        }
-        current.show()
+        val later = step(DELAY_STEP_MS, "+", "Show subtitles later")
+        val padding = (16 * density).toInt()
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle("Subtitle delay")
+                .setView(
+                    LinearLayout(activity).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(padding, padding, padding, 0)
+                        addView(step(-DELAY_STEP_MS, "−", "Show subtitles earlier"))
+                        addView(value)
+                        addView(later)
+                    }
+                )
+                .setPositiveButton("Apply") { _, _ -> applyDelay(offset) }
+                .setNeutralButton("Reset") { _, _ -> applyDelay(0) }
+                .setNegativeButton("Cancel", null)
+                .create()
+                .also { shown ->
+                    shown.show()
+                    later.requestFocus()
+                }
+    }
+
+    private fun applyDelay(offset: Int) {
+        if (available() && offset != video.source.selection.offsetMillis)
+            video.select(video.source.selection.copy(offsetMillis = offset))
+        dialog = null
+    }
+
+    private fun delayLabel(offset: Int) =
+        (if (offset > 0) "+" else "") + String.format(Locale.ROOT, "%.1f s", offset / 1000.0)
+
+    private companion object {
+        const val DELAY_STEP_MS = 100
+        const val MAX_DELAY_MS = 600_000
     }
 }

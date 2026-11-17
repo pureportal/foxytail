@@ -48,6 +48,12 @@ const icons = {
   thumbsUp: "ThumbsUp",
   thumbsDown: "ThumbsDown",
   ellipsis: "Ellipsis",
+  filter: "ListFilter",
+  text: "Type",
+  arrowUp: "ArrowUp",
+  arrowDown: "ArrowDown",
+  trash: "Trash2",
+  edit: "Pencil",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
 const size = 72;

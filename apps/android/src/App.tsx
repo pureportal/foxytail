@@ -72,7 +72,7 @@ import { Connection } from "./Connection";
 import { Credits } from "./Credits";
 import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } from "./Navigation";
 import { ProtectedToggle } from "./ProtectedToggle";
-import { Settings } from "./Settings";
+import { Settings, type SettingsPage } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
 import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
@@ -137,6 +137,7 @@ export function App() {
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("home");
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [assistant, setAssistant] = useState(false);
   useEffect(() => {
     setAssistant(false);
@@ -169,8 +170,10 @@ export function App() {
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
   const [bookTarget, setBookTarget] = useState<string | null>(null);
   const [franchiseTarget, setFranchiseTarget] = useState<string | null>(null);
+  const [askQuestion, setAskQuestion] = useState<string | null>(null);
   const [queueRequest, setQueueRequest] = useState(0);
   const selectTab = useCallback((value: NativeTab) => {
+    setSettingsPage(null);
     setReturnTab(null);
     setSeriesTarget(null);
     setReleaseTarget(null);
@@ -938,6 +941,10 @@ export function App() {
       setTab("music");
     }
   }
+  function manageLibraries() {
+    selectTab("settings");
+    setSettingsPage("libraries");
+  }
   function openFranchise(id: string, from: TitleTarget) {
     setReturnTab(tab);
     if (from.type === "movie") setMovieTarget(from.id);
@@ -1043,7 +1050,7 @@ export function App() {
             {error}
           </Text>
         )}
-        <Button title="Retry hide" action={() => void run(hide)} />
+        <Button preferredFocus title="Retry hide" action={() => void run(hide)} />
         <Button title="Sign out" action={() => void run(signOut)} />
       </SafeAreaView>
     );
@@ -1052,7 +1059,11 @@ export function App() {
     ? {
         label: `Back to ${tabLabel(returnTab).toLowerCase()}`,
         action: () => {
-          const targets = { movie: movieTarget, series: seriesTarget, franchise: franchiseTarget };
+          const targets = {
+            movie: movieTarget,
+            series: seriesTarget,
+            franchise: franchiseTarget,
+          };
           selectTab(returnTab);
           if (returnTab === "movies") setMovieTarget(targets.movie);
           if (returnTab === "series") setSeriesTarget(targets.series);
@@ -1093,7 +1104,9 @@ export function App() {
                   hide={() => void run(hide)}
                   unlock={async (pin) => {
                     const generation = scope.current;
-                    await api!.request("/api/v1/protected/unlock", "POST", { pin });
+                    await api!.request("/api/v1/protected/unlock", "POST", {
+                      pin,
+                    });
                     const restored = await api!.restore();
                     await acceptIdentity(restored, generation, api!);
                   }}
@@ -1211,7 +1224,20 @@ export function App() {
                   play={play}
                   playSeries={playSeries}
                   open={openTitle}
+                  openFranchise={(id) => {
+                    setReturnTab(tab);
+                    setFranchiseTarget(id);
+                    setTab("franchises");
+                  }}
                   show={selectTab}
+                  ask={
+                    assistant
+                      ? (question) => {
+                          setAskQuestion(question);
+                          selectTab("ask");
+                        }
+                      : undefined
+                  }
                 />
               )}
               {tab === "discover" && !identity.child && (
@@ -1232,6 +1258,7 @@ export function App() {
                   run={run}
                   play={play}
                   openTitle={openTitle}
+                  discover={() => selectTab("discover")}
                 />
               )}
               {tab === "downloads" && identity.admin && (
@@ -1259,6 +1286,7 @@ export function App() {
                   initialMovie={movieTarget}
                   returnTo={returnTo}
                   openFranchise={openFranchise}
+                  manageLibraries={manageLibraries}
                 />
               )}
               {tab === "series" && (
@@ -1273,6 +1301,7 @@ export function App() {
                   initialSeries={seriesTarget}
                   returnTo={returnTo}
                   openFranchise={openFranchise}
+                  manageLibraries={manageLibraries}
                 />
               )}
               {tab === "youtube" && !identity.child && (
@@ -1294,6 +1323,8 @@ export function App() {
                   playSeries={(id) => playSeries(id)}
                   playMusic={startMusic}
                   openRequests={() => selectTab("requests")}
+                  question={askQuestion}
+                  questionAsked={() => setAskQuestion(null)}
                 />
               )}
               {tab === "franchises" && (
@@ -1346,10 +1377,11 @@ export function App() {
               )}
               {tab === "settings" && !identity.shared && (
                 <Settings
-                  key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}`}
+                  key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}:${settingsPage}`}
                   api={api!}
                   identity={identity}
                   run={run}
+                  initialPage={settingsPage}
                   approve={async (secret) => {
                     const generation = scope.current;
                     await acceptIdentity(await api!.approveSettings(secret), generation, api!);
@@ -1360,7 +1392,10 @@ export function App() {
                   }
                   savePin={(pin, password) =>
                     updateSession(async (client) => {
-                      await client.request("/api/v1/protected/pin", "PUT", { pin, password });
+                      await client.request("/api/v1/protected/pin", "PUT", {
+                        pin,
+                        password,
+                      });
                       return client.restore();
                     })
                   }

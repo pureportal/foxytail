@@ -31,9 +31,9 @@ class VideoQueueLiveTest {
                 .put("containers", JSONArray(listOf("mp4")))
                 .put("video_codecs", JSONArray(listOf("h264")))
                 .put("audio_codecs", JSONArray(listOf("aac")))
-        val sessions = VideoSessions(api, capabilities)
-        val restored = VideoSessions(api, capabilities)
-        val reset = VideoSessions(api, capabilities)
+        val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
+        val restored = VideoSessions(api, capabilities, fileDefaultTracks)
+        val reset = VideoSessions(api, capabilities, fileDefaultTracks)
         val episodes =
             api.request("/api/v1/television/series/$series/episodes?order=aired&season=1")
                 .getJSONArray("items")

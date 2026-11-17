@@ -1,12 +1,13 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Image, Linking, Modal, Pressable, View, Platform } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FlatList, Image, Linking, Pressable, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits, message } from "@foxytail/features";
-import { Button, IconButton, useStyles } from "./controls";
+import { ActionRow, Button, IconButton, useStyles } from "./controls";
+import { usePalette } from "./palette";
+import { ThemedModal } from "./ThemedModal";
 
 export function Credits({
   api,
@@ -66,80 +67,89 @@ export function Credits({
   return (
     <>
       <IconButton icon="info" label="Credits" action={show} />
-      <Modal visible={open} onRequestClose={close} animationType="none">
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, padding: 16 }}>
+      {open && (
+        <ThemedModal title="Credits" close={close}>
+          {loading && <Text style={styles.text}>Loading credits…</Text>}
+          {!!error && (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.text, { color: theme.colors.danger }]}
+            >
+              {error}
+            </Text>
+          )}
           <FlatList
             removeClippedSubviews={!Platform.isTV}
+            style={{ flexGrow: 0 }}
             data={credits}
             keyExtractor={(credit) => credit.provider}
             initialNumToRender={4}
-            ListHeaderComponent={
-              <View style={styles.form}>
-                <Text accessibilityRole="header" style={styles.heading}>
-                  Credits
-                </Text>
-                <Button title="Close credits" action={close} />
-                {loading && <Text style={styles.text}>Loading credits…</Text>}
-                {!!error && (
-                  <Text
-                    accessibilityRole="alert"
-                    accessibilityLiveRegion="polite"
-                    style={[styles.text, { color: theme.colors.danger }]}
-                  >
-                    {error}
-                  </Text>
-                )}
-              </View>
-            }
-            renderItem={({ item: credit }) => {
+            renderItem={({ item: credit, index }) => {
               const provider = providerCredits[credit.provider];
+              const visit = () =>
+                void run(async () => {
+                  await Linking.openURL(provider.url);
+                });
               return (
                 <View style={styles.item}>
                   {credit.provider === "tmdb" ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel="TMDB"
-                      style={{ minHeight: 48, justifyContent: "center" }}
-                      onPress={() =>
-                        void run(async () => {
-                          await Linking.openURL(provider.url);
-                        })
-                      }
-                    >
-                      <Image
-                        source={require("./assets/tmdb.png")}
-                        style={{ width: 128, height: 17 }}
-                        resizeMode="contain"
-                        accessibilityLabel="TMDB"
-                      />
-                    </Pressable>
+                    <CreditLogo preferredFocus={index === 0} open={visit} />
                   ) : (
-                    <Button
-                      title={provider.name}
-                      action={() =>
-                        void run(async () => {
-                          await Linking.openURL(provider.url);
-                        })
-                      }
-                    />
+                    <Button preferredFocus={index === 0} title={provider.name} action={visit} />
                   )}
                   {credit.attribution !== provider.name && (
                     <Text style={styles.text}>{credit.attribution}</Text>
                   )}
-                  <Button
-                    title={`${provider.name} terms`}
-                    action={() =>
-                      void run(async () => {
-                        await Linking.openURL(provider.terms);
-                      })
-                    }
-                  />
+                  <ActionRow>
+                    <Button
+                      title={`${provider.name} terms`}
+                      action={() =>
+                        void run(async () => {
+                          await Linking.openURL(provider.terms);
+                        })
+                      }
+                    />
+                  </ActionRow>
                 </View>
               );
             }}
           />
-        </SafeAreaView>
-      </Modal>
+        </ThemedModal>
+      )}
     </>
+  );
+}
+
+function CreditLogo({ preferredFocus, open }: { preferredFocus: boolean; open: () => void }) {
+  const palette = usePalette();
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="TMDB"
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={open}
+      style={{
+        alignSelf: "flex-start",
+        minHeight: 48,
+        justifyContent: "center",
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        backgroundColor: focused ? palette.surfaceHover : "transparent",
+        outlineColor: palette.accent,
+        outlineStyle: "solid",
+        outlineWidth: focused ? 2 : 0,
+      }}
+    >
+      <Image
+        source={require("./assets/tmdb.png")}
+        style={{ width: 128, height: 17 }}
+        resizeMode="contain"
+        accessibilityLabel="TMDB"
+      />
+    </Pressable>
   );
 }

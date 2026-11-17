@@ -116,6 +116,7 @@ export function PlaylistRulesEditor({
             </View>
           )}
           <Button
+            destructive
             title="Remove rule"
             label={`Remove rule ${index + 1}`}
             disabled={disabled || value.conditions.length === 1}

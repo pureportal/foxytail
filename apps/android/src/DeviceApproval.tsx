@@ -12,10 +12,12 @@ type Account = components["schemas"]["Account"];
 export function DeviceApproval({
   api,
   admin,
+  initialCode,
   changed,
 }: {
   api: Api;
   admin: boolean;
+  initialCode?: string;
   changed: () => Promise<void>;
 }) {
   const styles = useStyles();
@@ -36,6 +38,13 @@ export function DeviceApproval({
     },
     [],
   );
+  useEffect(() => {
+    if (!initialCode) return;
+    setCode(initialCode);
+    setPending(null);
+    setError("");
+    setResult("");
+  }, [initialCode]);
   const busy = operation !== null;
   async function perform(action: "review" | "approve" | "deny") {
     if (inFlight.current) return;

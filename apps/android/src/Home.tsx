@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Pressable, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Book, Identity, Item } from "@foxytail/contracts";
 import {
-  Catalog,
   itemTitle,
   loadHome,
   readingPercent,
@@ -21,9 +20,11 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
-import { focusScrollEdge, listEndPadding, SearchField, useStyles } from "./controls";
-import { MediaPoster, usePosterColumns, usePosterWidth, type PosterAction } from "./MediaPoster";
-import { ArtworkDialog } from "./ArtworkEditor";
+import { Button, focusScrollEdge, IconButton, listEndPadding, SearchField } from "./controls";
+import { CatalogSearch } from "./CatalogSearch";
+import { EmptyCatalog } from "./EmptyCatalog";
+import { MediaPoster, usePosterWidth, type PosterAction } from "./MediaPoster";
+import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
 import { useListMemory } from "./useListMemory";
@@ -268,7 +269,9 @@ export function Home({
   play,
   playSeries,
   open,
+  openFranchise,
   show,
+  ask,
 }: {
   api: Api;
   identity: Identity;
@@ -278,17 +281,15 @@ export function Home({
   play: (item: Item) => Promise<void>;
   playSeries: (series: string) => Promise<void>;
   open: (target: TitleTarget) => void;
+  openFranchise: (id: string) => void;
   show: (tab: NativeTab) => void;
+  ask?: (question: string) => void;
 }) {
-  const styles = useStyles();
   const posterWidth = usePosterWidth();
-  const grid = usePosterColumns();
-  const catalog = useMemo(() => new Catalog(api), [api]);
-  const results = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
   const memory = useListMemory<Item>("home");
   const [content, setContent] = useState<HomeContent | null>(null);
   const [version, setVersion] = useState(0);
-  const [artwork, setArtwork] = useState<Item | null>(null);
+  const [editing, setEditing] = useState<Item | null>(null);
   const [resultFocus, setResultFocus] = useState(false);
   const searching = query.trim() !== "";
   useEffect(() => {
@@ -301,22 +302,10 @@ export function Home({
       current = false;
     };
   }, [api, run, identity.child, version]);
-  useEffect(() => {
-    if (!searching) return;
-    const timer = setTimeout(
-      () => void run(() => catalog.refresh({ query: query.trim(), group_titles: true })),
-      250,
-    );
-    return () => {
-      clearTimeout(timer);
-      catalog.clear();
-    };
-  }, [catalog, query, searching, run]);
   const change = (work: () => Promise<unknown>) =>
     void run(async () => {
       await work();
       setVersion((value) => value + 1);
-      if (searching) await catalog.refresh({ query: query.trim(), group_titles: true });
     });
   const openItem = (item: Item, target: TitleTarget) => {
     memory.remember(item.id);
@@ -343,7 +332,7 @@ export function Home({
       })),
       ...(identity.admin
         ? [
-            { title: "Artwork", action: () => setArtwork(item) },
+            { title: "Edit metadata", action: () => setEditing(item) },
             {
               title: "Scan library",
               action: () =>
@@ -355,11 +344,7 @@ export function Home({
         : []),
     ];
   };
-  const poster = (
-    item: Item,
-    layout: { width: number } | { columns: number },
-    claimFocus = false,
-  ) => {
+  const poster = (item: Item) => {
     const target = itemTitle(item);
     return (
       <MediaPoster
@@ -367,15 +352,16 @@ export function Home({
         artwork={item.artwork}
         title={item.parent_title ?? item.title}
         meta={itemMeta(item)}
+        watched={target?.type === "movie" && item.watched === true}
+        unavailable={target?.type !== "release" && item.available === false}
         progress={
           titleOnly(target) || item.watched
             ? undefined
             : (item.position ?? 0) / (item.duration || 1)
         }
-        {...layout}
+        width={posterWidth}
         open={target ? () => openItem(item, target) : undefined}
         {...memory.focusProps(item.id)}
-        {...(claimFocus ? { preferredFocus: true, onFocused: () => setResultFocus(false) } : {})}
         actions={() => itemActions(item, target)}
       />
     );
@@ -407,34 +393,22 @@ export function Home({
           value={query}
           onChangeText={onQuery}
           accessibilityLabel="Search"
-          placeholder="Search library"
+          placeholder="Search titles"
           returnKeyType="search"
           onSubmitEditing={() => setResultFocus(true)}
         />
+        {ask && <IconButton icon="sparkles" label="Ask AI" action={() => show("ask")} />}
       </View>
       {searching ? (
-        <FlatList
-          removeClippedSubviews={!Platform.isTV}
-          fadingEdgeLength={focusScrollEdge}
-          contentContainerStyle={{ paddingBottom: listEndPadding }}
-          {...memory.listProps}
-          key={grid.columns}
-          numColumns={grid.columns}
-          onLayout={grid.onLayout}
-          {...grid.window}
-          accessibilityState={{ busy: results.loading }}
-          data={results.items}
-          keyExtractor={(item) => item.id}
-          onEndReachedThreshold={1.5}
-          onEndReached={() => {
-            if (results.nextCursor !== null && !results.loading) void run(() => catalog.more());
-          }}
-          ListEmptyComponent={
-            results.loading ? undefined : <Text style={styles.muted}>No matching items</Text>
-          }
-          renderItem={({ item, index }) =>
-            poster(item, { columns: grid.columns }, resultFocus && index === 0)
-          }
+        <CatalogSearch
+          api={api}
+          query={query}
+          run={run}
+          focusResults={resultFocus}
+          resultsFocused={() => setResultFocus(false)}
+          open={open}
+          openFranchise={openFranchise}
+          ask={ask}
         />
       ) : (
         <ScrollView
@@ -479,24 +453,26 @@ export function Home({
                 label: `See all ${shelfTitles[shelf.section].tab}`,
                 action: () => show(shelfTitles[shelf.section].tab),
               }}
-              render={(item) => poster(item, { width: posterWidth })}
+              render={poster}
             />
           ))}
-          {empty && <Text style={styles.muted}>Your library is empty</Text>}
+          {empty && (
+            <EmptyCatalog title="Your library is empty">
+              {identity.admin && (
+                <Button icon="plus" title="Add a library" action={() => show("settings")} />
+              )}
+            </EmptyCatalog>
+          )}
         </ScrollView>
       )}
-      {artwork && (
-        <ArtworkDialog
+      {editing && (
+        <MetadataEditor
           api={api}
-          kind="item"
-          id={artwork.id}
-          title={artwork.title}
+          item={editing}
           run={run}
-          onChange={async (value) => {
-            catalog.updateArtwork(artwork.id, value);
-            setVersion((current) => current + 1);
-          }}
-          close={() => setArtwork(null)}
+          onArtworkChange={async () => setVersion((current) => current + 1)}
+          onSaved={async () => setVersion((current) => current + 1)}
+          onClose={() => setEditing(null)}
         />
       )}
     </View>

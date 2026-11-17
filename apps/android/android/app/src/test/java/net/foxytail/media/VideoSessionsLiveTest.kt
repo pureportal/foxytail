@@ -13,6 +13,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
+internal val fileDefaultTracks =
+    PlaybackPreferences(
+        listOf("movies", "series", "anime").associateWith { LanguagePreference("", "", false) },
+        autoplayNext = true,
+        skipIntros = false,
+        maxQuality = 0,
+    )
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
 class VideoSessionsLiveTest {
@@ -33,7 +41,7 @@ class VideoSessionsLiveTest {
                 .put("containers", JSONArray().put("mp4"))
                 .put("video_codecs", JSONArray().put("h264"))
                 .put("audio_codecs", JSONArray().put("aac"))
-        val sessions = VideoSessions(api, capabilities)
+        val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
         val movie = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_MOVIE_WORK"))
         try {
             val first = sessions.startMovie(movie, null, null, null, false, null)
@@ -105,7 +113,7 @@ class VideoSessionsLiveTest {
                 .put("max_width", 1920)
                 .put("max_height", 1080)
                 .put("max_bitrate", 0)
-        val sessions = VideoSessions(api, capabilities)
+        val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
         val movie = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_MOVIE"))
         val sensitive = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_SENSITIVE"))
         try {

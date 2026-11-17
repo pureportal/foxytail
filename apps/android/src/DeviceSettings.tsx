@@ -1,10 +1,11 @@
-import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
-import { Button, useStyles } from "./controls";
+import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { DeviceApproval } from "./DeviceApproval";
+import { DeviceInvitation } from "./DeviceInvitation";
+import { DeviceRow } from "./DeviceRow";
 
 export function DeviceSettings({
   api,
@@ -21,6 +22,13 @@ export function DeviceSettings({
   const inFlight = useRef(false);
   const [devices, setDevices] = useState<Device[]>([]);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<"code" | "invitation">("code");
+  const [code, setCode] = useState<string>();
+  const invitationCode = useCallback((value: string | undefined) => {
+    setCode(value);
+    if (value) setMethod("code");
+  }, []);
+  const others = devices.filter((device) => !device.current);
   const refresh = useCallback(async () => {
     const current = generation.current;
     const read = ++reading.current;
@@ -34,27 +42,34 @@ export function DeviceSettings({
       generation.current++;
     };
   }, [refresh, run]);
-  function revoke(device: Device) {
+  function revoke(targets: Device[]) {
     if (inFlight.current) return;
     const current = generation.current;
+    const single = targets.length === 1;
     inFlight.current = true;
     setBusy(true);
     Alert.alert(
-      "Revoke device",
-      `Sign out ${device.name}?`,
+      single ? "Revoke device" : "Revoke other devices",
+      single
+        ? `Sign out ${targets[0]!.name}?`
+        : `Sign out ${targets.length} other devices? This device stays signed in.`,
       [
         { text: "Cancel", style: "cancel", onPress: finish },
         {
-          text: "Revoke device",
+          text: single ? "Revoke device" : "Revoke devices",
           style: "destructive",
           onPress: () => {
             if (current !== generation.current) return;
             void run(async () => {
               try {
-                await api.request(`/api/v1/devices/${encodeURIComponent(device.id)}`, "DELETE");
-                if (current === generation.current) await refresh();
+                for (const device of targets)
+                  await api.request(`/api/v1/devices/${encodeURIComponent(device.id)}`, "DELETE");
               } finally {
-                finish();
+                try {
+                  if (current === generation.current) await refresh();
+                } finally {
+                  finish();
+                }
               }
             });
           },
@@ -75,29 +90,43 @@ export function DeviceSettings({
       keyExtractor={(device) => device.id}
       ListHeaderComponent={
         <View style={styles.form}>
-          <DeviceApproval api={api} admin={admin} changed={refresh} />
+          {admin && (
+            <ChipRow>
+              <Chip
+                title="Device code"
+                selected={method === "code"}
+                action={() => setMethod("code")}
+              />
+              <Chip
+                title="Invitation"
+                selected={method === "invitation"}
+                action={() => setMethod("invitation")}
+              />
+            </ChipRow>
+          )}
+          {admin && (
+            <View style={{ display: method === "invitation" ? "flex" : "none" }}>
+              <DeviceInvitation api={api} onCode={invitationCode} />
+            </View>
+          )}
+          {method === "code" && (
+            <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
+          )}
           <View style={styles.row}>
             <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
+            {others.length > 1 && (
+              <Button
+                destructive
+                title="Revoke other devices"
+                disabled={busy}
+                action={() => revoke(others)}
+              />
+            )}
           </View>
         </View>
       }
       renderItem={({ item }) => (
-        <View style={styles.item}>
-          <Text style={styles.text}>{item.name}</Text>
-          <Text style={styles.text}>{new Date(item.last_seen).toLocaleString()}</Text>
-          {item.current ? (
-            <Text style={styles.text}>Current session</Text>
-          ) : (
-            <View style={styles.row}>
-              <Button
-                title="Revoke device"
-                label={`Revoke ${item.name}`}
-                disabled={busy}
-                action={() => revoke(item)}
-              />
-            </View>
-          )}
-        </View>
+        <DeviceRow device={item} busy={busy} revoke={() => revoke([item])} />
       )}
     />
   );
