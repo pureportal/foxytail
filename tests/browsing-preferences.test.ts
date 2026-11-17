@@ -43,6 +43,13 @@ test("remembered filters retain order and selection without saving searches or d
     for (const excluded of ["q", "related", "cursor"]) assert(!saved.has(excluded));
     assert.equal(rememberedSearch(screen, "?sort=invalid&resolution=999&library=bad"), "");
   }
+  const books = new URLSearchParams(
+    rememberedSearch("Books", "?sort=author&genre=Fantasy&view=series&q=private&read=file")!,
+  );
+  assert.equal(books.get("sort"), "author");
+  assert.equal(books.get("genre"), "Fantasy");
+  assert.equal(books.get("view"), "series");
+  for (const excluded of ["q", "read"]) assert(!books.has(excluded));
   assert.equal(rememberedSearch("Settings", "?secret=value"), null);
 });
 

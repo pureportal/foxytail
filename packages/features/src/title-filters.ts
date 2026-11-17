@@ -68,7 +68,7 @@ export const defaultMovieFilters: MovieFilters = {
   status: "",
   available: false,
   resolution: null,
-  sort: "title",
+  sort: "added",
 };
 
 export const defaultSeriesFilters: SeriesFilters = {
@@ -81,7 +81,7 @@ export const defaultSeriesFilters: SeriesFilters = {
   status: "",
   available: false,
   resolution: null,
-  sort: "title",
+  sort: "added",
 };
 
 export const watchStatusLabels: Record<WatchStatus, string> = {

@@ -11,6 +11,8 @@ export interface Spec extends TurboModule {
   savePlaybackPreferences(preferences: string): Promise<void>;
   readerPreferences(): Promise<string | null>;
   saveReaderPreferences(preferences: string): Promise<void>;
+  browsingSorts(): Promise<string | null>;
+  saveBrowsingSorts(sorts: string): Promise<void>;
   request(url: string, options: string): Promise<string>;
   bookResource(url: string, version: string): Promise<string>;
   pdfPage(path: string, page: number, width: number): Promise<string>;

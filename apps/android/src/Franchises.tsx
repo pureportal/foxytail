@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { FlatList, Platform, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type {
   FranchiseDetail,
@@ -24,16 +24,9 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import {
-  focusScrollEdge,
-  listEndPadding,
-  Button,
-  Chip,
-  ChipRow,
-  IconButton,
-  useStyles,
-} from "./controls";
-import { PageHeading, Tabs } from "./PageHeading";
+import { focusInset, pageScroll, Button, Chip, ChipRow, IconButton, useStyles } from "./controls";
+import { LibraryViewTabs } from "./LibraryViewTabs";
+import { PageHeading } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { Icon } from "./Icon";
@@ -88,16 +81,12 @@ function Tile({
   label,
   disabled = false,
   highlighted = false,
-  preferredFocus = false,
-  onFocused,
   action,
   children,
 }: {
   label: string;
   disabled?: boolean;
   highlighted?: boolean;
-  preferredFocus?: boolean;
-  onFocused?: () => void;
   action: () => void;
   children: ReactNode;
 }) {
@@ -110,11 +99,7 @@ function Tile({
       accessibilityLabel={label}
       accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
       disabled={!Platform.isTV && disabled}
-      hasTVPreferredFocus={Platform.isTV && preferredFocus}
-      onFocus={() => {
-        setFocused(true);
-        onFocused?.();
-      }}
+      onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onPress={() => {
         if (!disabled) action();
@@ -133,55 +118,73 @@ function Tile({
   );
 }
 
+export const franchiseCardWidth = Platform.isTV ? 240 : 260;
+
 export function FranchiseCard({
   api,
   franchise,
+  width,
   open,
-  preferredFocus,
+  preferredFocus = false,
   onFocused,
 }: {
   api: Api;
   franchise: FranchiseSummary;
+  width: number | `${number}%`;
   open: () => void;
   preferredFocus?: boolean;
   onFocused?: () => void;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
-  const width = Platform.isTV ? 176 : 128;
+  const [focused, setFocused] = useState(false);
+  const metrics = themeMetrics(theme);
   return (
-    <Tile
-      label={franchise.name}
-      action={open}
-      preferredFocus={preferredFocus}
-      onFocused={onFocused}
-    >
-      <View
-        style={{
-          width,
-          height: (width * 9) / 16,
-          borderRadius: themeMetrics(theme).radius,
-          overflow: "hidden",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: palette.raised,
+    <View style={{ width, padding: metrics.gap / 2 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${franchise.name}, ${franchiseCountLabel(franchise)}`}
+        hasTVPreferredFocus={Platform.isTV && preferredFocus}
+        onFocus={() => {
+          setFocused(true);
+          onFocused?.();
         }}
+        onBlur={() => setFocused(false)}
+        onPress={open}
+        style={({ pressed }) => ({
+          gap: 8,
+          transform: [{ scale: focused ? 1.03 : pressed ? 0.98 : 1 }],
+        })}
       >
-        <Icon name="franchises" size={24} color={palette.muted} />
-        <DiscoverImage
-          api={api}
-          file={franchise.backdrop ?? franchise.poster}
-          size="w500"
-          style={artworkFill}
-        />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-        <Text numberOfLines={2} style={textStyles.label}>
+        <View
+          style={{
+            aspectRatio: 16 / 9,
+            borderRadius: metrics.radius,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: palette.raised,
+            borderWidth: 1,
+            borderColor: palette.hairline,
+            outlineColor: palette.accent,
+            outlineStyle: "solid",
+            outlineWidth: focused ? 2 : 0,
+            outlineOffset: 3,
+          }}
+        >
+          <Icon name="franchises" size={24} color={palette.muted} />
+          <DiscoverImage
+            api={api}
+            file={franchise.backdrop ?? franchise.poster}
+            size="w500"
+            style={[artworkFill, { borderRadius: metrics.radius - 1 }]}
+          />
+        </View>
+        <Text numberOfLines={1} style={textStyles.label}>
           {franchise.name}
         </Text>
         <Progress franchise={franchise} />
-      </View>
-    </Tile>
+      </Pressable>
+    </View>
   );
 }
 
@@ -323,10 +326,7 @@ function FranchisePage({
   };
   let position = 0;
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
-      fadingEdgeLength={focusScrollEdge}
-    >
+    <ScrollView {...pageScroll}>
       <View style={styles.row}>
         <Button icon="back" title={back.label} preferredFocus={!next} action={back.action} />
       </View>
@@ -426,6 +426,9 @@ export function Franchises({
   api,
   identity,
   run,
+  media,
+  showLibrary,
+  focusViewTabs,
   selected,
   select,
   returnTo,
@@ -437,6 +440,9 @@ export function Franchises({
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
+  media: FranchiseMedia;
+  showLibrary: () => void;
+  focusViewTabs: boolean;
   selected: string | null;
   select: (id: string | null) => void;
   returnTo?: ReturnTo;
@@ -449,8 +455,9 @@ export function Franchises({
   const [list, setList] = useState<FranchiseSummary[] | null>(null);
   const [detail, setDetail] = useState<FranchiseDetail | null>(null);
   const [busy, setBusy] = useState(false);
-  const [media, setMedia] = useState<FranchiseMedia | "">("");
   const [progress, setProgress] = useState(false);
+  const window = useWindowDimensions();
+  const [listWidth, setListWidth] = useState(window.width);
   const memory = useListMemory<FranchiseSummary>("franchises");
   const load = useCallback(
     (id: string | null) =>
@@ -469,11 +476,12 @@ export function Franchises({
     void load(selected);
   }, [load, selected]);
   const pullRefresh = usePullToRefresh(run, async () => setList(await loadFranchises(api)));
-  const relevant = list && media ? franchisesWith(list, media) : list;
+  const relevant = list ? franchisesWith(list, media) : null;
   const inProgress = (relevant ?? []).filter(
     (franchise) => franchise.started && franchise.watched_count < franchise.part_count,
   );
   const shown = progress ? inProgress : (relevant ?? []);
+  const columns = Math.max(1, Math.floor(listWidth / franchiseCardWidth));
   if (selected)
     return detail?.franchise.id === selected ? (
       <FranchisePage
@@ -494,25 +502,24 @@ export function Franchises({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       {...memory.listProps}
+      key={columns}
+      numColumns={columns}
+      onLayout={(event) => setListWidth(event.nativeEvent.layout.width - focusInset * 2)}
       data={shown}
       keyExtractor={(franchise) => franchise.id}
       refreshControl={pullRefresh}
       ListHeaderComponent={
         <>
           <PageHeading
-            title="Franchises"
+            title={media === "series" ? "Series" : "Movies"}
             tabs={
-              <Tabs
-                options={[
-                  ["", "All"],
-                  ["movies", "Movies"],
-                  ["series", "Series"],
-                ]}
-                value={media}
-                change={setMedia}
+              <LibraryViewTabs
+                franchises
+                focused={focusViewTabs}
+                showLibrary={showLibrary}
+                showFranchises={() => undefined}
               />
             }
           />
@@ -535,6 +542,7 @@ export function Franchises({
         <FranchiseCard
           api={api}
           franchise={item}
+          width={`${100 / columns}%`}
           open={() => {
             memory.remember(item.id);
             select(item.id);

@@ -1,6 +1,6 @@
 import { themeMetrics, type Theme } from "@foxytail/design";
 import { Text } from "./ThemedText";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTheme } from "./ThemeProvider";
 import {
   Image,
@@ -19,11 +19,12 @@ import { ThemedModal } from "./ThemedModal";
 
 type DestinationGroup = "home" | "media" | "explore" | "saved" | "settings";
 
+type DestinationElement = ComponentRef<typeof View>;
+
 const destinations = [
   ["home", "Home", "home", "home"],
   ["movies", "Movies", "movies", "media"],
   ["series", "Series", "series", "media"],
-  ["franchises", "Franchises", "franchises", "media"],
   ["music", "Music", "music", "media"],
   ["books", "Books", "book", "media"],
   ["youtube", "YouTube", "youtube", "media"],
@@ -65,18 +66,21 @@ function Destination({
   selected,
   action,
   width,
+  ref,
 }: {
   label: string;
   icon: IconName;
   selected: boolean;
   action: () => void;
   width?: number;
+  ref?: Ref<DestinationElement>;
 }) {
   const styles = useNavigationStyles();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
@@ -169,10 +173,12 @@ function DestinationGroups({
   entries,
   tab,
   select,
+  selectedRef,
 }: {
   entries: (typeof destinations)[number][];
   tab: NativeTab;
   select: (tab: NativeTab) => void;
+  selectedRef?: Ref<DestinationElement>;
 }) {
   const styles = useNavigationStyles();
   const group = (name: DestinationGroup) =>
@@ -181,6 +187,7 @@ function DestinationGroups({
       .map(([value, label, icon]) => (
         <Destination
           key={value}
+          ref={tab === value ? selectedRef : undefined}
           label={label}
           icon={icon}
           selected={tab === value}
@@ -278,6 +285,8 @@ export function Navigation({
   const styles = useNavigationStyles();
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 48);
+  const [selectedDestination, setSelectedDestination] = useState<DestinationElement | null>(null);
+  const entry = Platform.isTV && selectedDestination ? [selectedDestination] : undefined;
   const visible = destinations.filter(
     ([value]) =>
       (value !== "downloads" || admin) &&
@@ -290,7 +299,7 @@ export function Navigation({
     return (
       <TVFocusGuideView
         accessibilityRole="tablist"
-        autoFocus={Platform.isTV}
+        destinations={entry}
         trapFocusDown={Platform.isTV}
         trapFocusLeft={Platform.isTV}
         style={styles.sidebar}
@@ -299,7 +308,12 @@ export function Navigation({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.sidebarContent}
         >
-          <DestinationGroups entries={visible} tab={tab} select={select} />
+          <DestinationGroups
+            entries={visible}
+            tab={tab}
+            select={select}
+            selectedRef={setSelectedDestination}
+          />
         </ScrollView>
       </TVFocusGuideView>
     );
@@ -311,7 +325,7 @@ export function Navigation({
   return (
     <TVFocusGuideView
       accessibilityRole="tablist"
-      autoFocus={Platform.isTV}
+      destinations={entry}
       trapFocusLeft={Platform.isTV}
       trapFocusRight={Platform.isTV}
       style={styles.tabs}
@@ -320,6 +334,7 @@ export function Navigation({
       {visible.map(([value, label, icon]) => (
         <Destination
           key={value}
+          ref={tab === value ? setSelectedDestination : undefined}
           label={label}
           icon={icon}
           selected={tab === value}

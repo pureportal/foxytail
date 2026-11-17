@@ -8,6 +8,7 @@ import {
   TelevisionLibrary,
   defaultSeriesFilters,
   filterValues,
+  seriesCardMeta,
   seriesOverview,
   seriesSortLabels,
   type RelatedTitleFilter,
@@ -19,24 +20,17 @@ import {
 import { ArtworkDialog, ArtworkEditor } from "./ArtworkEditor";
 import { seriesActions } from "./catalogActions";
 import { TitleStateButtons } from "./TitleStateButtons";
-import {
-  focusScrollEdge,
-  listEndPadding,
-  Button,
-  IconButton,
-  Input,
-  SearchField,
-  useStyles,
-} from "./controls";
+import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { EpisodeRow } from "./EpisodeRow";
 import { DownloadAction } from "./offline/DownloadAction";
-import { LibraryChips } from "./LibraryChips";
+import { LibraryFilter } from "./LibraryFilter";
 import { HeroOverview, MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
 import { TelevisionEditor } from "./TelevisionEditor";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
+import { LibraryViewTabs } from "./LibraryViewTabs";
 import {
   KeyCrew,
   TitleAbout,
@@ -48,6 +42,7 @@ import {
 } from "./TitleDetails";
 import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
+import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -64,7 +59,10 @@ export function Television({
   initialSeries,
   returnTo,
   openFranchise,
+  openFranchises,
+  focusViewTabs,
   manageLibraries,
+  browsingMemory,
 }: {
   api: Api;
   admin: boolean;
@@ -75,7 +73,10 @@ export function Television({
   initialSeries?: string | null;
   returnTo?: ReturnTo;
   openFranchise: (id: string, from: TitleTarget) => void;
+  openFranchises: () => void;
+  focusViewTabs: boolean;
   manageLibraries: () => void;
+  browsingMemory: BrowsingMemory;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -95,15 +96,27 @@ export function Television({
   const [absolute, setAbsolute] = useState("");
   useEffect(() => {
     let disposed = false;
+    let forget = () => {};
     void run(async () => {
-      await Promise.all([model.refresh(), model.loadFacets()]);
-      if (!disposed && initialSeries) await model.select(initialSeries);
+      const filters = await browsingMemory.restore(
+        "series",
+        defaultSeriesFilters,
+        seriesSortLabels,
+      );
+      if (disposed) return;
+      await Promise.all([model.refresh("", filters), model.loadFacets()]);
+      if (disposed) return;
+      forget = model.subscribe(() =>
+        browsingMemory.remember("series", { ...model.getSnapshot().filters, related: null }),
+      );
+      if (initialSeries) await model.select(initialSeries);
     });
     return () => {
       disposed = true;
+      forget();
       model.clear();
     };
-  }, [model, run, initialSeries]);
+  }, [model, run, initialSeries, browsingMemory]);
   useEffect(() => {
     const selected = model.getSnapshot();
     if (selected.selected && playback.queue?.series?.id === selected.selected.series.id)
@@ -179,8 +192,7 @@ export function Television({
     return (
       <FlatList
         removeClippedSubviews={!Platform.isTV}
-        fadingEdgeLength={focusScrollEdge}
-        contentContainerStyle={{ paddingBottom: listEndPadding }}
+        {...pageScroll}
         data={state.episodes}
         keyExtractor={(episode) => episode.occurrence_id}
         ListHeaderComponent={
@@ -246,11 +258,14 @@ export function Television({
             {playback.queue?.series?.id === show.id && (
               <>
                 {playback.queue.status !== "complete" && (
-                  <Button
-                    title="Resume queue"
-                    disabled={playback.busy || playback.queue.status === "blocked"}
-                    action={() => void run(() => playNext())}
-                  />
+                  <View style={styles.row}>
+                    <Button
+                      icon="play"
+                      title="Resume queue"
+                      disabled={playback.busy || playback.queue.status === "blocked"}
+                      action={() => void run(() => playNext())}
+                    />
+                  </View>
                 )}
                 {playback.queue.status === "complete" && <Text>Queue finished.</Text>}
                 {playback.queue.reason === "episode_unavailable" && (
@@ -381,8 +396,7 @@ export function Television({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       {...memory.listProps}
       refreshControl={pullRefresh}
       key={grid.columns}
@@ -411,13 +425,21 @@ export function Television({
             <PageHeading
               title="Series"
               tabs={
-                <CategoryTabs
-                  value={state.filters.category}
-                  categories={state.facets.categories}
-                  labels={categoryLabels}
-                  disabled={state.loading}
-                  change={(category) => apply({ category })}
-                />
+                <>
+                  <LibraryViewTabs
+                    franchises={false}
+                    focused={focusViewTabs}
+                    showLibrary={() => undefined}
+                    showFranchises={openFranchises}
+                  />
+                  <CategoryTabs
+                    value={state.filters.category}
+                    categories={state.facets.categories}
+                    labels={categoryLabels}
+                    disabled={state.loading}
+                    change={(category) => apply({ category })}
+                  />
+                </>
               }
             />
             <TitleBrowsing
@@ -475,8 +497,8 @@ export function Television({
                   )}
                 </>
               }
-              chips={
-                <LibraryChips
+              library={
+                <LibraryFilter
                   api={api}
                   kinds={seriesKinds}
                   value={state.filters.library}
@@ -502,9 +524,7 @@ export function Television({
           ratings={item.ratings}
           title={item.title}
           columns={grid.columns}
-          meta={[`${item.available_count}/${item.episode_count} episodes`, item.genres[0]]
-            .filter(Boolean)
-            .join(" · ")}
+          meta={seriesCardMeta(item)}
           watched={item.episode_count > 0 && item.watched_count === item.episode_count}
           progress={item.episode_count > 0 ? item.watched_count / item.episode_count : 0}
           unavailable={item.available_count === 0}

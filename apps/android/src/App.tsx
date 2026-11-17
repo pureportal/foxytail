@@ -82,6 +82,7 @@ import { Settings, type SettingsPage } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
 import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
+import { BrowsingMemory } from "./browsingMemory";
 import { RemotePlaybackButton } from "./RemotePlayback";
 
 const startupAttempts = 4;
@@ -177,6 +178,18 @@ export function App() {
   const [movieTarget, setMovieTarget] = useState<string | null>(null);
   const [bookTarget, setBookTarget] = useState<string | null>(null);
   const [franchiseTarget, setFranchiseTarget] = useState<string | null>(null);
+  const [franchiseView, setFranchiseView] = useState(false);
+  const [viewSwitched, setViewSwitched] = useState(false);
+  const [browsingSession, setBrowsingSession] = useState(0);
+  const browsingScope =
+    identity && serverId
+      ? JSON.stringify([serverId, identity.account_id, identity.profile_id])
+      : "";
+  const browsingMemory = useMemo(
+    () => new BrowsingMemory(browsingScope),
+    [browsingScope, browsingSession],
+  );
+  const [returnFranchises, setReturnFranchises] = useState(false);
   const [askQuestion, setAskQuestion] = useState<string | null>(null);
   const [queueRequest, setQueueRequest] = useState(0);
   const [remoteTarget, setRemoteTarget] = useState<RemoteReceiver | null>(null);
@@ -187,11 +200,14 @@ export function App() {
     setSettingsPage(null);
     setRemoteReading(null);
     setReturnTab(null);
+    setReturnFranchises(false);
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
     setBookTarget(null);
     setFranchiseTarget(null);
+    setFranchiseView(false);
+    setViewSwitched(false);
     setTab(value);
   }, []);
   const leaveTab = useRef<(() => boolean) | null>(null);
@@ -216,10 +232,14 @@ export function App() {
     setQuery("");
     setTab("home");
     setReturnTab(null);
+    setReturnFranchises(false);
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
     setBookTarget(null);
+    setFranchiseTarget(null);
+    setFranchiseView(false);
+    setBrowsingSession((session) => session + 1);
   }, []);
   const musicClient = useMemo(
     () => (api && identity ? api.sessionClient() : null),
@@ -817,6 +837,12 @@ export function App() {
       setConnecting(false);
     }
   }
+  function confirmSignOut() {
+    Alert.alert("Sign out?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: () => void run(signOut) },
+    ]);
+  }
   function forgetServer(server: SavedServer) {
     Alert.alert(
       "Forget server?",
@@ -1046,6 +1072,8 @@ export function App() {
   }
   function openTitle(target: TitleTarget) {
     setReturnTab(tab);
+    setReturnFranchises(franchiseView);
+    setFranchiseView(false);
     setRemoteReading(null);
     if (target.type === "series") {
       setSeriesTarget(target.id);
@@ -1065,12 +1093,23 @@ export function App() {
     selectTab("settings");
     setSettingsPage("libraries");
   }
-  function openFranchise(id: string, from: TitleTarget) {
+  function openFranchise(id: string, from?: TitleTarget) {
     setReturnTab(tab);
-    if (from.type === "movie") setMovieTarget(from.id);
-    if (from.type === "series") setSeriesTarget(from.id);
+    setReturnFranchises(franchiseView);
+    if (from?.type === "movie") setMovieTarget(from.id);
+    if (from?.type === "series") setSeriesTarget(from.id);
     setFranchiseTarget(id);
-    setTab("franchises");
+    setFranchiseView(true);
+    setTab(from?.type === "series" ? "series" : "movies");
+  }
+  function openFranchises() {
+    selectTab(tab);
+    setFranchiseView(true);
+    setViewSwitched(true);
+  }
+  function showLibrary() {
+    selectTab(tab);
+    setViewSwitched(true);
   }
   async function openSaved({ target }: CollectionChoice) {
     if (!api) return;
@@ -1177,17 +1216,20 @@ export function App() {
   const owner = identity && serverId ? offlineOwner(serverId, identity.account_id) : null;
   const returnTo = returnTab
     ? {
-        label: `Back to ${tabLabel(returnTab).toLowerCase()}`,
+        label: `Back to ${returnFranchises ? "franchises" : tabLabel(returnTab).toLowerCase()}`,
         action: () => {
           const targets = {
             movie: movieTarget,
             series: seriesTarget,
             franchise: franchiseTarget,
+            franchises: returnFranchises,
           };
           selectTab(returnTab);
-          if (returnTab === "movies") setMovieTarget(targets.movie);
-          if (returnTab === "series") setSeriesTarget(targets.series);
-          if (returnTab === "franchises") setFranchiseTarget(targets.franchise);
+          if (targets.franchises) {
+            setFranchiseView(true);
+            setFranchiseTarget(targets.franchise);
+          } else if (returnTab === "movies") setMovieTarget(targets.movie);
+          else if (returnTab === "series") setSeriesTarget(targets.series);
         },
       }
     : undefined;
@@ -1257,7 +1299,7 @@ export function App() {
                 action={() => void run(switchServer)}
               />
               {!identity.shared && (
-                <IconButton icon="signOut" label="Sign out" action={() => void run(signOut)} />
+                <IconButton icon="signOut" label="Sign out" action={confirmSignOut} />
               )}
             </>
           ) : (
@@ -1354,11 +1396,7 @@ export function App() {
                   play={play}
                   playSeries={playSeries}
                   open={openTitle}
-                  openFranchise={(id) => {
-                    setReturnTab(tab);
-                    setFranchiseTarget(id);
-                    setTab("franchises");
-                  }}
+                  openFranchise={openFranchise}
                   show={selectTab}
                   ask={
                     assistant
@@ -1406,7 +1444,7 @@ export function App() {
                   }}
                 />
               )}
-              {tab === "movies" && (
+              {tab === "movies" && !franchiseView && (
                 <Movies
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
@@ -1416,10 +1454,13 @@ export function App() {
                   initialMovie={movieTarget}
                   returnTo={returnTo}
                   openFranchise={openFranchise}
+                  openFranchises={openFranchises}
+                  focusViewTabs={viewSwitched}
                   manageLibraries={manageLibraries}
+                  browsingMemory={browsingMemory}
                 />
               )}
-              {tab === "series" && (
+              {tab === "series" && !franchiseView && (
                 <Television
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
@@ -1431,7 +1472,10 @@ export function App() {
                   initialSeries={seriesTarget}
                   returnTo={returnTo}
                   openFranchise={openFranchise}
+                  openFranchises={openFranchises}
+                  focusViewTabs={viewSwitched}
                   manageLibraries={manageLibraries}
+                  browsingMemory={browsingMemory}
                 />
               )}
               {tab === "youtube" && !identity.child && (
@@ -1457,15 +1501,18 @@ export function App() {
                   questionAsked={() => setAskQuestion(null)}
                 />
               )}
-              {tab === "franchises" && (
+              {(tab === "movies" || tab === "series") && franchiseView && (
                 <Franchises
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profile_id}:${identity.unlocked}:${tab}`}
                   api={api!}
                   identity={identity}
                   run={run}
+                  media={tab}
+                  showLibrary={showLibrary}
+                  focusViewTabs={viewSwitched}
                   selected={franchiseTarget}
                   select={setFranchiseTarget}
-                  returnTo={returnTab === "franchises" ? undefined : returnTo}
+                  returnTo={returnTo}
                   openTitle={openTitle}
                   playMovie={(id) => playMovie(id, { resume: true })}
                   playSeries={(id) => playSeries(id)}
@@ -1498,6 +1545,7 @@ export function App() {
                       : null
                   }
                   returnTo={returnTo}
+                  browsingMemory={browsingMemory}
                 />
               )}
               {tab === "offline" && owner && (

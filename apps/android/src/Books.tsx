@@ -9,9 +9,11 @@ import {
   bookCategoryLabels,
   bookEditions,
   bookFormatLabel,
+  bookSortLabels,
   defaultBookFilters,
   languageName,
   languageTag,
+  plainOverview,
   preferredFile,
   preferredLanguage,
   readableFiles,
@@ -20,15 +22,7 @@ import {
   type BookFilters,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
-import {
-  focusScrollEdge,
-  listEndPadding,
-  Button,
-  Chip,
-  ChipRow,
-  SearchField,
-  useStyles,
-} from "./controls";
+import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
 import { BookBrowsing } from "./BookBrowsing";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { PageHeading, Tabs } from "./PageHeading";
@@ -37,6 +31,7 @@ import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { useBack, type ReturnTo } from "./useBack";
+import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -72,6 +67,7 @@ function BookShelf({
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       horizontal
+      style={{ marginBottom: 16 }}
       data={books}
       keyExtractor={(book) => book.id}
       showsHorizontalScrollIndicator={false}
@@ -90,6 +86,7 @@ export function Books({
   openReader = false,
   readRemotely,
   returnTo,
+  browsingMemory,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -97,6 +94,7 @@ export function Books({
   openReader?: boolean;
   readRemotely: ((book: string) => Promise<void>) | null;
   returnTo?: ReturnTo;
+  browsingMemory: BrowsingMemory;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -111,6 +109,7 @@ export function Books({
   const [reading, setReading] = useState<string | null>(null);
   const [chosenLanguage, setChosenLanguage] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState<Partial<BookFilters>>({});
+  const [restored, setRestored] = useState(false);
   const disabled = state.loading || state.busy;
   const browse = (change: Partial<BookFilters>) => {
     setBrowsing(change);
@@ -119,6 +118,27 @@ export function Books({
     model.close();
   };
   useEffect(() => () => model.clear(), [model]);
+  useEffect(() => {
+    let active = true;
+    void run(async () => {
+      const { category: kept, ...rest } = await browsingMemory.restore(
+        "books",
+        defaultBookFilters,
+        bookSortLabels,
+      );
+      if (!active) return;
+      setCategory(kept);
+      setBrowsing(rest);
+      setRestored(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [browsingMemory, run]);
+  useEffect(() => {
+    if (restored)
+      browsingMemory.remember("books", { ...defaultBookFilters, category, ...browsing });
+  }, [browsingMemory, restored, category, browsing]);
   useEffect(() => {
     if (!initialBook) return;
     void run(async () => {
@@ -138,6 +158,7 @@ export function Books({
     return () => clearTimeout(timer);
   }, [query]);
   useEffect(() => {
+    if (!restored) return;
     void run(async () => {
       await Promise.all([
         model.refresh(search, { ...defaultBookFilters, category, ...browsing }),
@@ -145,7 +166,7 @@ export function Books({
         model.loadReading(category),
       ]);
     });
-  }, [model, run, category, search, browsing]);
+  }, [model, run, restored, category, search, browsing]);
   const selected = state.selected;
   const read = (file: string) =>
     readRemotely && selected ? void run(() => readRemotely(selected.book.id)) : setReading(file);
@@ -197,8 +218,7 @@ export function Books({
     return (
       <FlatList
         removeClippedSubviews={!Platform.isTV}
-        fadingEdgeLength={focusScrollEdge}
-        contentContainerStyle={{ paddingBottom: listEndPadding }}
+        {...pageScroll}
         key={grid.columns}
         numColumns={grid.columns}
         onLayout={grid.onLayout}
@@ -219,7 +239,7 @@ export function Books({
               api={api}
               artwork={book.artwork}
               title={book.title}
-              overview={selected.overview ?? undefined}
+              overview={selected.overview ? plainOverview(selected.overview) : undefined}
             >
               {(book.authors.length > 0 || book.series) && (
                 <View style={styles.row}>
@@ -368,8 +388,7 @@ export function Books({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       {...memory.listProps}
       refreshControl={pullRefresh}
       key={grid.columns}
@@ -407,6 +426,26 @@ export function Books({
               )
             }
           />
+          {!filtered && state.reading.length > 0 && (
+            <>
+              <Text accessibilityRole="header" style={[styles.section, { marginBottom: 8 }]}>
+                Continue reading
+              </Text>
+              <BookShelf
+                books={state.reading}
+                render={(book) => (
+                  <MediaPoster
+                    api={api}
+                    artwork={book.artwork}
+                    title={book.title}
+                    meta={meta(book)}
+                    width={shelfWidth}
+                    open={() => void run(() => model.select(book.id))}
+                  />
+                )}
+              />
+            </>
+          )}
           <BookBrowsing
             filters={filters}
             facets={state.facets}
@@ -425,29 +464,6 @@ export function Books({
               />
             }
           />
-          {!filtered && state.reading.length > 0 && (
-            <>
-              <Text
-                accessibilityRole="header"
-                style={[styles.section, { marginTop: 12, marginBottom: 8 }]}
-              >
-                Continue reading
-              </Text>
-              <BookShelf
-                books={state.reading}
-                render={(book) => (
-                  <MediaPoster
-                    api={api}
-                    artwork={book.artwork}
-                    title={book.title}
-                    meta={meta(book)}
-                    width={shelfWidth}
-                    open={() => void run(() => model.select(book.id))}
-                  />
-                )}
-              />
-            </>
-          )}
         </>
       }
       ListEmptyComponent={

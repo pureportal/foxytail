@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { FranchiseSummary } from "@foxytail/contracts";
 import { loadFranchises, type FranchiseFilter } from "@foxytail/features";
-import { FranchiseCard } from "./Franchises";
+import { FranchiseCard, franchiseCardWidth } from "./Franchises";
 import { TitleSection } from "./TitleDetails";
 
 export function TitleFranchises({
@@ -32,14 +33,17 @@ export function TitleFranchises({
   if (!franchises.length) return null;
   return (
     <TitleSection title="Franchises">
-      {franchises.map((franchise) => (
-        <FranchiseCard
-          key={franchise.id}
-          api={api}
-          franchise={franchise}
-          open={() => open(franchise.id)}
-        />
-      ))}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 }}>
+        {franchises.map((franchise) => (
+          <FranchiseCard
+            key={franchise.id}
+            api={api}
+            franchise={franchise}
+            width={franchiseCardWidth}
+            open={() => open(franchise.id)}
+          />
+        ))}
+      </View>
     </TitleSection>
   );
 }

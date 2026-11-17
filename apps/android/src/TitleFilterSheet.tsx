@@ -9,6 +9,7 @@ import {
   watchStatusLabels,
   type TitleRefinement,
 } from "@foxytail/features";
+import type { ReactNode } from "react";
 import { FilterSheet, MultiFilter, SelectFilter, ToggleFilter } from "./FilterSheet";
 
 export type RefinableTitles = TitleRefinement & {
@@ -38,6 +39,7 @@ export function TitleFilterSheet({
   apply,
   clear,
   close,
+  library,
 }: {
   filters: RefinableTitles;
   facets: TitleFacets;
@@ -46,6 +48,7 @@ export function TitleFilterSheet({
   apply: (change: Partial<RefinableTitles>) => void;
   clear: () => void;
   close: () => void;
+  library?: ReactNode;
 }) {
   const years = facets.years ?? [];
   const decade = filters.decade ?? null;
@@ -100,6 +103,7 @@ export function TitleFilterSheet({
         ]}
         change={(status) => apply({ status })}
       />
+      {library}
       <SelectFilter
         label="Rating"
         value={filters.ratingMin === null ? "" : String(filters.ratingMin)}

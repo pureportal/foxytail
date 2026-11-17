@@ -111,6 +111,28 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
+    override fun browsingSorts(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(context.getSharedPreferences("browsing", android.content.Context.MODE_PRIVATE).getString("sorts", null))
+            } catch (error: Exception) {
+                promise.reject("browsing_sorts_failed", "Sort order could not be read.", error)
+            }
+        }
+    }
+
+    override fun saveBrowsingSorts(sorts: String, promise: Promise) {
+        if (sorts.length > 16384) {
+            promise.reject("browsing_sorts_too_large", "Sort order is too large.")
+            return
+        }
+        network.execute {
+            val store = context.getSharedPreferences("browsing", android.content.Context.MODE_PRIVATE)
+            if (store.edit().putString("sorts", sorts).commit()) promise.resolve(null)
+            else promise.reject("browsing_sorts_failed", "Sort order could not be saved.")
+        }
+    }
+
     override fun playbackPreferences(promise: Promise) {
         network.execute {
             try {
@@ -136,6 +158,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             .followRedirects(false)
             .followSslRedirects(false)
             .callTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .addInterceptor(DeviceAuthorizationInterceptor())
             .build()
     private val books by lazy { BookResources(context, http) }

@@ -156,7 +156,7 @@ export function TitleBrowsing<Sort extends string>({
   clear,
   search,
   actions,
-  chips,
+  library,
 }: {
   filters: Browsable<Sort>;
   facets: TitleFacets;
@@ -168,7 +168,7 @@ export function TitleBrowsing<Sort extends string>({
   clear: () => void;
   search: ReactNode;
   actions?: ReactNode;
-  chips?: ReactNode;
+  library?: ReactNode;
 }) {
   const [sheet, setSheet] = useState(false);
   const unwatched = filters.status === "unwatched";
@@ -251,7 +251,6 @@ export function TitleBrowsing<Sort extends string>({
             action={() => apply(toggle.change)}
           />
         ))}
-        {chips}
         {active > 0 && <Chip title="Clear all" disabled={disabled} action={clear} />}
       </ChipRow>
       {sheet && (
@@ -263,6 +262,7 @@ export function TitleBrowsing<Sort extends string>({
           apply={apply}
           clear={clear}
           close={() => setSheet(false)}
+          library={library}
         />
       )}
     </View>

@@ -15,24 +15,18 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { MediaPoster, usePosterColumns } from "./MediaPoster";
-import { LibraryChips } from "./LibraryChips";
+import { LibraryFilter } from "./LibraryFilter";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { MovieDetail } from "./MovieDetail";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
-import {
-  focusScrollEdge,
-  listEndPadding,
-  Button,
-  IconButton,
-  Input,
-  SearchField,
-  useStyles,
-} from "./controls";
+import { LibraryViewTabs } from "./LibraryViewTabs";
+import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { movieActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
+import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -49,7 +43,10 @@ export function Movies({
   initialMovie,
   returnTo,
   openFranchise,
+  openFranchises,
+  focusViewTabs,
   manageLibraries,
+  browsingMemory,
 }: {
   api: Api;
   admin: boolean;
@@ -58,7 +55,10 @@ export function Movies({
   initialMovie?: string | null;
   returnTo?: ReturnTo;
   openFranchise: (id: string, from: TitleTarget) => void;
+  openFranchises: () => void;
+  focusViewTabs: boolean;
   manageLibraries: () => void;
+  browsingMemory: BrowsingMemory;
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
@@ -81,15 +81,23 @@ export function Movies({
   };
   useEffect(() => {
     let disposed = false;
+    let forget = () => {};
     void run(async () => {
-      await Promise.all([model.refresh(), model.loadFacets()]);
-      if (!disposed && initialMovie) await model.select(initialMovie);
+      const filters = await browsingMemory.restore("movies", defaultMovieFilters, movieSortLabels);
+      if (disposed) return;
+      await Promise.all([model.refresh("", filters), model.loadFacets()]);
+      if (disposed) return;
+      forget = model.subscribe(() =>
+        browsingMemory.remember("movies", { ...model.getSnapshot().filters, related: null }),
+      );
+      if (initialMovie) await model.select(initialMovie);
     });
     return () => {
       disposed = true;
+      forget();
       model.clear();
     };
-  }, [model, run, initialMovie]);
+  }, [model, run, initialMovie, browsingMemory]);
   const closeReview = () => {
     setReviewing(false);
     setReview(null);
@@ -147,8 +155,7 @@ export function Movies({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      fadingEdgeLength={focusScrollEdge}
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
+      {...pageScroll}
       {...memory.listProps}
       refreshControl={pullRefresh}
       key={columns}
@@ -178,13 +185,21 @@ export function Movies({
               <PageHeading
                 title="Movies"
                 tabs={
-                  <CategoryTabs
-                    value={state.filters.category}
-                    categories={state.facets.categories}
-                    labels={categoryLabels}
-                    disabled={disabled}
-                    change={(category) => apply({ category })}
-                  />
+                  <>
+                    <LibraryViewTabs
+                      franchises={false}
+                      focused={focusViewTabs}
+                      showLibrary={() => undefined}
+                      showFranchises={openFranchises}
+                    />
+                    <CategoryTabs
+                      value={state.filters.category}
+                      categories={state.facets.categories}
+                      labels={categoryLabels}
+                      disabled={disabled}
+                      change={(category) => apply({ category })}
+                    />
+                  </>
                 }
               />
               <TitleBrowsing
@@ -245,8 +260,8 @@ export function Movies({
                     )}
                   </>
                 }
-                chips={
-                  <LibraryChips
+                library={
+                  <LibraryFilter
                     api={api}
                     kinds={movieKinds}
                     value={state.filters.library}

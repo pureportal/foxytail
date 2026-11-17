@@ -23,9 +23,9 @@ test("decades group years newest first without duplicates", () => {
   assert.deepEqual(decades([]), []);
 });
 
-test("default filters add no query parameters", () => {
-  assert.equal(movieFilterQuery(defaultMovieFilters), "");
-  assert.equal(seriesFilterQuery(defaultSeriesFilters), "");
+test("default filters only request recently added titles", () => {
+  assert.equal(movieFilterQuery(defaultMovieFilters), "&sort=added");
+  assert.equal(seriesFilterQuery(defaultSeriesFilters), "&sort=added");
   assert.equal(activeFilterCount(defaultMovieFilters), 0);
   assert.equal(activeFilterCount(defaultSeriesFilters), 0);
 });
@@ -144,7 +144,7 @@ test("resolution buckets have short labels", () => {
   ]);
 });
 
-test("series filters scope by library and ignore the default sort", () => {
+test("series filters scope by library", () => {
   const filters = {
     ...defaultSeriesFilters,
     library: "series-library",
@@ -153,11 +153,11 @@ test("series filters scope by library and ignore the default sort", () => {
   } as const;
   assert.equal(
     seriesFilterQuery(filters),
-    "&library_id=series-library&status=watched&resolution=720",
+    "&library_id=series-library&status=watched&resolution=720&sort=added",
   );
   assert.equal(
     seriesFilterQuery({ ...filters, category: "anime" }),
-    "&category=anime&library_id=series-library&status=watched&resolution=720",
+    "&category=anime&library_id=series-library&status=watched&resolution=720&sort=added",
   );
   assert.equal(activeFilterCount(filters), 3);
   assert.equal(activeFilterCount({ ...filters, category: "anime" }), 3);
@@ -205,9 +205,9 @@ test("series paging keeps the selected tag and clearing it resets the cursor", a
   await model.moreSeries();
   await model.refresh("", defaultSeriesFilters);
   assert.deepEqual(paths, [
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D",
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&cursor=next",
-    "/api/v1/television/series?query=",
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added",
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&cursor=next",
+    "/api/v1/television/series?query=&sort=added",
   ]);
 });
 
@@ -224,7 +224,7 @@ test("series refresh keeps loaded facets and applies filters", async () => {
   );
   await model.loadFacets();
   await model.refresh("", { ...defaultSeriesFilters, available: true });
-  assert.equal(paths.at(-1), "/api/v1/television/series?query=&available=true");
+  assert.equal(paths.at(-1), "/api/v1/television/series?query=&available=true&sort=added");
   assert.deepEqual(model.getSnapshot().facets, {
     genres: ["Mystery"],
     kinds: ["series"],

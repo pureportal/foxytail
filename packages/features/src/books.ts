@@ -43,7 +43,7 @@ export const defaultBookFilters: BookFilters = {
   year: null,
   publisher: "",
   status: "",
-  sort: "title",
+  sort: "added",
   view: "titles",
 };
 
@@ -123,7 +123,10 @@ export function bookFilterQuery(filters: BookFilters) {
   if (filters.year !== null) params.set("year", String(filters.year));
   if (filters.publisher) params.set("publisher", filters.publisher);
   if (filters.status) params.set("status", filters.status);
-  params.set("sort", filters.series && filters.sort === "title" ? "series" : filters.sort);
+  params.set(
+    "sort",
+    filters.series && filters.sort === defaultBookFilters.sort ? "series" : filters.sort,
+  );
   return params;
 }
 

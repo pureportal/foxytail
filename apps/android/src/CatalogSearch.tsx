@@ -9,8 +9,8 @@ import {
   type CatalogSearchScope,
   type TitleTarget,
 } from "@foxytail/features";
-import { Button, Chip, ChipRow, focusScrollEdge, listEndPadding, useStyles } from "./controls";
-import { FranchiseCard } from "./Franchises";
+import { Button, Chip, ChipRow, pageScroll, useStyles } from "./controls";
+import { FranchiseCard, franchiseCardWidth } from "./Franchises";
 import { MediaPoster, usePosterWidth } from "./MediaPoster";
 import { Text } from "./ThemedText";
 import { textStyles } from "./typography";
@@ -172,11 +172,7 @@ export function CatalogSearch({
   const empty = results !== null && rails.length === 0 && results.franchises.length === 0;
   const firstRail = rails[0]?.[0];
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingBottom: listEndPadding }}
-      fadingEdgeLength={focusScrollEdge}
-      keyboardShouldPersistTaps="handled"
-    >
+    <ScrollView {...pageScroll} keyboardShouldPersistTaps="handled">
       <ChipRow>
         {catalogSearchScopes.map(([value, label]) => (
           <Chip
@@ -199,18 +195,27 @@ export function CatalogSearch({
       ) : (
         <View style={{ marginTop: 8 }}>
           {results.franchises.length > 0 && (
-            <View style={{ marginBottom: 20, maxWidth: 640 }}>
+            <View style={{ marginBottom: 20 }}>
               <Text accessibilityRole="header" style={textStyles.section}>
                 Franchises
               </Text>
-              {results.franchises.map((franchise) => (
-                <FranchiseCard
-                  key={franchise.id}
-                  api={api}
-                  franchise={franchise}
-                  open={() => openFranchise(franchise.id)}
-                />
-              ))}
+              <FlatList
+                removeClippedSubviews={!Platform.isTV}
+                horizontal
+                data={results.franchises}
+                keyExtractor={(franchise) => franchise.id}
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -12 }}
+                contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
+                renderItem={({ item }) => (
+                  <FranchiseCard
+                    api={api}
+                    franchise={item}
+                    width={franchiseCardWidth}
+                    open={() => openFranchise(item.id)}
+                  />
+                )}
+              />
             </View>
           )}
           {rails.map(([title, entries, square]) => (
