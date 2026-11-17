@@ -105,10 +105,18 @@ pub async fn check_windows_update(
     let endpoint = origin
         .join(&format!("/api/v1/app-updates/windows/{installer}"))
         .map_err(|_| "Invalid update server.")?;
-    let update = app.updater_builder().endpoints(vec![endpoint]).map_err(|_| "Invalid update server.")?
-        .header("Authorization", authorization).map_err(|_| "Sign in again to check for updates.")?
-        .timeout(Duration::from_secs(30)).configure_client(|client| client.https_only(true))
-        .build().map_err(|_| "Could not initialize updates.")?.check().await
+    let update = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|_| "Invalid update server.")?
+        .header("Authorization", authorization)
+        .map_err(|_| "Sign in again to check for updates.")?
+        .timeout(Duration::from_secs(30))
+        .configure_client(|client| client.https_only(true))
+        .build()
+        .map_err(|_| "Could not initialize updates.")?
+        .check()
+        .await
         .map_err(|_| "Could not check for updates. Check the connection.")?;
     let Some(mut update) = update else {
         return Ok(None);
