@@ -39,7 +39,10 @@ pub async fn update(
         state.speech.enable(&state);
     } else if let Err(error) = state.speech.disable(&state).await {
         tracing::warn!(error_code = "speech_remove_failed", cause = %error, "Speech model removal failed");
-        return Err(ApiError(StatusCode::INTERNAL_SERVER_ERROR, "speech_remove_failed"));
+        return Err(ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "speech_remove_failed",
+        ));
     }
     Ok(StatusCode::NO_CONTENT)
 }

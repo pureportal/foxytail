@@ -32,8 +32,8 @@ fn create(directory: &Path) -> Result<OfflineRecognizer> {
     };
     config.model_config.tokens = path(model::TOKENS);
     config.model_config.model_type = Some("nemo_transducer".into());
-    config.model_config.num_threads = std::thread::available_parallelism()
-        .map_or(1, |threads| threads.get().min(THREADS)) as i32;
+    config.model_config.num_threads =
+        std::thread::available_parallelism().map_or(1, |threads| threads.get().min(THREADS)) as i32;
     OfflineRecognizer::create(&config).context("Speech model could not be loaded")
 }
 

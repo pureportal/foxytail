@@ -45,8 +45,7 @@ const FILES: [ModelFile; 4] = [
     },
 ];
 
-pub(super) const DOWNLOAD_SIZE: u64 =
-    FILES[0].size + FILES[1].size + FILES[2].size + FILES[3].size;
+pub(super) const DOWNLOAD_SIZE: u64 = FILES[0].size + FILES[1].size + FILES[2].size + FILES[3].size;
 
 fn root(state: &AppState) -> PathBuf {
     state.config.data_root.join("speech")

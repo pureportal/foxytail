@@ -49,7 +49,10 @@ impl Default for Speech {
 
 impl Speech {
     pub fn status(&self, state: &AppState) -> SpeechStatus {
-        let install = self.install.lock().unwrap_or_else(|error| error.into_inner());
+        let install = self
+            .install
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let (state, progress) = match &*install {
             Install::Downloading { progress, .. } => {
                 (SpeechState::Downloading, Some(*progress.borrow()))
@@ -70,7 +73,10 @@ impl Speech {
     }
 
     fn enable(&self, state: &AppState) {
-        let mut install = self.install.lock().unwrap_or_else(|error| error.into_inner());
+        let mut install = self
+            .install
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         if matches!(*install, Install::Downloading { .. }) || model::installed(state) {
             return;
         }
@@ -100,7 +106,10 @@ impl Speech {
 
     async fn disable(&self, state: &AppState) -> anyhow::Result<()> {
         let running = {
-            let mut install = self.install.lock().unwrap_or_else(|error| error.into_inner());
+            let mut install = self
+                .install
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
             match std::mem::replace(&mut *install, Install::Idle) {
                 Install::Downloading { task, .. } => Some(task),
                 _ => None,

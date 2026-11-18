@@ -316,7 +316,10 @@ mod tests {
         assert!(typed["properties"].get("understood").is_none());
         assert_eq!(typed["required"], json!(["intro", "source", "picks"]));
         let spoken = schema(RecommendationKind::Any, true);
-        assert_eq!(spoken["properties"]["understood"], json!({"type": "string"}));
+        assert_eq!(
+            spoken["properties"]["understood"],
+            json!({"type": "string"})
+        );
         assert_eq!(spoken["required"][0], "understood");
         assert!(!instructions("en", RecommendationKind::Any, false, false).contains("understood"));
         assert!(instructions("en", RecommendationKind::Any, false, true).contains("understood"));
