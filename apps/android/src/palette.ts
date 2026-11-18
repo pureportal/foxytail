@@ -19,7 +19,9 @@ function createPalette(theme: Theme) {
     hairlineStrong: alpha(colors.text, 0.14),
     control: alpha(colors.raised, 0.62),
     field: alpha(colors.raised, 0.7),
-    panel: alpha(colors.surface, 0.58),
+    glass: alpha(colors.surface, 0.72),
+    glassStrong: alpha(colors.surface, 0.88),
+    glassBorder: alpha(colors.text, 0.1),
     accentTint: alpha(colors.accent, 0.14),
     accentBorder: alpha(colors.accent, 0.42),
     accentGlow: alpha(colors.accent, 0.38),
@@ -27,6 +29,10 @@ function createPalette(theme: Theme) {
     scrim: alpha(colors.background, 0.64),
     shade: alpha(colors.background, 0.92),
     clear: alpha(colors.background, 0),
+    ambient: [
+      `radial-gradient(circle at 12% 0%, ${alpha(colors.accent, 0.09)}, ${alpha(colors.accent, 0)} 60%)`,
+      `radial-gradient(circle at 100% 0%, ${alpha(colors.raised, 0.6)}, ${alpha(colors.raised, 0)} 55%)`,
+    ].join(", "),
   };
 }
 

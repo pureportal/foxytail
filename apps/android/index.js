@@ -6,6 +6,7 @@ import "@formatjs/intl-displaynames/locale-data/en.js";
 import { AppRegistry } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { App } from "./src/App";
+import { DialogHost } from "./src/ConfirmDialog";
 import { ThemeProvider } from "./src/ThemeProvider";
 
 function Root() {
@@ -13,6 +14,7 @@ function Root() {
     <SafeAreaProvider>
       <ThemeProvider>
         <App />
+        <DialogHost />
       </ThemeProvider>
     </SafeAreaProvider>
   );

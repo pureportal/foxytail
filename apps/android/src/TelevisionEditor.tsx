@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, TextInput, View, Platform } from "react-native";
+import { FlatList, TextInput, View, Platform } from "react-native";
 import {
   TelevisionLibrary,
   episodeChoiceLabel,
@@ -277,7 +278,7 @@ export function TelevisionEditor({
                       title={`Restore ${new Date(entry.changed_at).toLocaleString()}`}
                       disabled={state.loading}
                       action={() =>
-                        Alert.alert(
+                        showDialog(
                           draft.kind === "order"
                             ? "Restore this episode order for everyone using it?"
                             : "Restore the expected episode list?",
@@ -326,7 +327,7 @@ export function TelevisionEditor({
                   title="Delete order"
                   disabled={state.loading}
                   action={() =>
-                    Alert.alert(`Delete ${draft.value.name}?`, undefined, [
+                    showDialog(`Delete ${draft.value.name}?`, undefined, [
                       { text: "Cancel", style: "cancel" },
                       {
                         text: "Delete",

@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Playlists } from "@foxytail/features";
 import { Button, Field, useStyles } from "./controls";
 import { MusicPlaylistForm } from "./MusicPlaylistForm";
@@ -82,7 +83,7 @@ export function MusicPlaylists({
                 action={() => {
                   const selected = state.selected;
                   if (!selected) return;
-                  Alert.alert("Delete playlist?", selected.name, [
+                  showDialog("Delete playlist?", selected.name, [
                     { text: "Cancel", style: "cancel" },
                     {
                       text: "Delete",

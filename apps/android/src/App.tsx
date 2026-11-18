@@ -1,4 +1,6 @@
+import { showDialog } from "./ConfirmDialog";
 import { AppearanceDialog } from "./AppearanceDialog";
+import { FloatingError } from "./FloatingError";
 import { useWindowDimensions } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
@@ -6,7 +8,6 @@ import { useProfileAppearance, useTheme } from "./ThemeProvider";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   BackHandler,
   Platform,
@@ -87,6 +88,7 @@ import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 import { BrowsingMemory } from "./browsingMemory";
 import { RemotePlaybackButton } from "./RemotePlayback";
+import { themePalette } from "./palette";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
@@ -875,13 +877,13 @@ export function App() {
     }
   }
   function confirmSignOut() {
-    Alert.alert("Sign out?", undefined, [
+    showDialog("Sign out?", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: "Sign out", style: "destructive", onPress: () => void run(signOut) },
     ]);
   }
   function forgetServer(server: SavedServer) {
-    Alert.alert(
+    showDialog(
       "Forget server?",
       `Remove saved addresses and credentials for ${server.name} from this device?`,
       [
@@ -916,37 +918,33 @@ export function App() {
     );
   }
   function resetServers() {
-    Alert.alert(
-      "Reset saved servers?",
-      "Remove saved addresses and credentials from this device?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Reset saved servers",
-          style: "destructive",
-          onPress: () =>
-            void run(async () => {
-              if (connectionBusy.current) return;
-              connectionBusy.current = true;
-              setConnecting(true);
-              try {
-                if (challenge) await retirePendingPairing();
-                scope.current++;
-                clearBrowsing();
-                setChallenge(null);
-                setChoosingViewers(false);
-                api?.forgetSession();
-                setApi(null);
-                await Media.resetServers();
-                await reloadServers();
-              } finally {
-                connectionBusy.current = false;
-                setConnecting(false);
-              }
-            }),
-        },
-      ],
-    );
+    showDialog("Reset saved servers?", "Remove saved addresses and credentials from this device?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Reset saved servers",
+        style: "destructive",
+        onPress: () =>
+          void run(async () => {
+            if (connectionBusy.current) return;
+            connectionBusy.current = true;
+            setConnecting(true);
+            try {
+              if (challenge) await retirePendingPairing();
+              scope.current++;
+              clearBrowsing();
+              setChallenge(null);
+              setChoosingViewers(false);
+              api?.forgetSession();
+              setApi(null);
+              await Media.resetServers();
+              await reloadServers();
+            } finally {
+              connectionBusy.current = false;
+              setConnecting(false);
+            }
+          }),
+      },
+    ]);
   }
   async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
     if (!api) return;
@@ -1370,9 +1368,11 @@ export function App() {
           </ThemedModal>
         )}
         {error !== "" && (!challenge || pairingState.error === null) && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
+          <FloatingError
+            message={error}
+            dismiss={() => setError("")}
+            style={{ top: 8, left: 12, right: 12 }}
+          />
         )}
         {!identity && offlineMode && storedOwner ? (
           <Offline
@@ -1668,7 +1668,7 @@ function useAppStyles() {
         container: {
           flex: 1,
           backgroundColor: theme.colors.background,
-          backgroundImage: `radial-gradient(circle at 8% 0%, ${theme.colors.accent}17, ${theme.colors.accent}00 55%)`,
+          backgroundImage: themePalette(theme).ambient,
           paddingHorizontal: Platform.isTV ? 20 : themeMetrics(theme).padding,
           paddingVertical: Platform.isTV ? 12 : themeMetrics(theme).padding,
         },

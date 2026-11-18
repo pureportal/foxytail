@@ -67,6 +67,7 @@ export function ThemedModal({
           style={{
             flex: 1,
             backgroundColor: theme.colors.background,
+            backgroundImage: palette.ambient,
             padding: Platform.isTV ? 20 : 16,
             gap: 8,
           }}
@@ -77,11 +78,11 @@ export function ThemedModal({
       </Modal>
     );
   return (
-    <Modal transparent visible onRequestClose={close} animationType="none">
+    <Modal transparent visible onRequestClose={close} animationType="fade">
       <SafeAreaView
         style={{
           flex: 1,
-          backgroundColor: size === "wide" ? palette.shade : palette.scrim,
+          backgroundColor: palette.scrim,
           padding: Platform.isTV ? 32 : 16,
           justifyContent: "center",
           alignItems: "center",
@@ -93,12 +94,13 @@ export function ThemedModal({
             width: "100%",
             maxWidth: panelWidths[size],
             maxHeight: height - (Platform.isTV ? 64 : 80),
-            borderRadius: metrics.panelRadius,
+            borderRadius: metrics.panelRadius * 1.35,
             padding: metrics.padding,
-            backgroundColor: size === "wide" ? palette.background : palette.surface,
+            backgroundColor: palette.surface,
+            backgroundImage: `linear-gradient(180deg, ${palette.raised}8c 0%, ${palette.raised}00 35%)`,
             borderWidth: 1,
-            borderColor: palette.hairlineStrong,
-            boxShadow: "0 30px 70px -20px #000000b3",
+            borderColor: palette.glassBorder,
+            boxShadow: "0 30px 70px -20px #000000b3, 0 0 0 1px #00000033",
             gap: 12,
           }}
         >

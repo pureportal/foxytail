@@ -1,5 +1,6 @@
+import { showDialog } from "./ConfirmDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import { Button, Chip, ChipRow, useStyles } from "./controls";
@@ -48,7 +49,7 @@ export function DeviceSettings({
     const single = targets.length === 1;
     inFlight.current = true;
     setBusy(true);
-    Alert.alert(
+    showDialog(
       single ? "Revoke device" : "Revoke other devices",
       single
         ? `Sign out ${targets[0]!.name}?`
@@ -75,7 +76,6 @@ export function DeviceSettings({
           },
         },
       ],
-      { cancelable: true, onDismiss: finish },
     );
     function finish() {
       if (current !== generation.current) return;

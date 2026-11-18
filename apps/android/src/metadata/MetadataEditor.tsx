@@ -1,5 +1,6 @@
+import { showDialog } from "../ConfirmDialog";
 import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import type { ArtworkRef, Item } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { themeMetrics } from "@foxytail/design";
@@ -69,7 +70,7 @@ export function MetadataEditor({
       onClose();
       return;
     }
-    Alert.alert("Discard unsaved changes?", undefined, [
+    showDialog("Discard unsaved changes?", undefined, [
       { text: "Keep editing", style: "cancel" },
       { text: "Discard changes", style: "destructive", onPress: onClose },
     ]);

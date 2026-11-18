@@ -1,5 +1,6 @@
+import { showDialog } from "../ConfirmDialog";
 import { useEffect, useState } from "react";
-import { Alert, Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView, View } from "react-native";
 import { youtube_configure, youtube_remove_setup, youtube_setup, type Api } from "@foxytail/sdk";
 import type { YoutubeSetup } from "@foxytail/contracts";
 import { youtubeConsoleLinks } from "@foxytail/features";
@@ -128,23 +129,18 @@ export function YoutubeSettings({ api, run }: { api: Api; run: Run }) {
   }, [api, run]);
   if (!setup) return null;
   const remove = () =>
-    Alert.alert(
-      "Remove YouTube",
-      "Everyone is signed out of YouTube.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () =>
-            void run(async () => {
-              await youtube_remove_setup(api);
-              setSetup(await youtube_setup(api));
-            }),
-        },
-      ],
-      { cancelable: true },
-    );
+    showDialog("Remove YouTube", "Everyone is signed out of YouTube.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          void run(async () => {
+            await youtube_remove_setup(api);
+            setSetup(await youtube_setup(api));
+          }),
+      },
+    ]);
   return (
     <ScrollView
       contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}

@@ -51,7 +51,7 @@ export function ServerTile({
           borderRadius: metrics.panelRadius,
           borderWidth: 1,
           borderColor: focused ? palette.accent : palette.hairline,
-          backgroundColor: focused ? palette.surfaceHover : palette.panel,
+          backgroundColor: focused ? palette.surfaceHover : palette.glass,
           opacity: disabled && !connecting ? 0.55 : 1,
           transform: [{ scale: pressed ? 0.985 : 1 }],
         })}

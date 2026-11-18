@@ -1,5 +1,6 @@
+import { showDialog } from "../ConfirmDialog";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { IntegrationCheck, message, type IntegrationDiagnostic } from "@foxytail/features";
@@ -56,23 +57,18 @@ export function IntegrationCard({
     });
   };
   const remove = () =>
-    Alert.alert(
-      `Remove ${integration.name}?`,
-      undefined,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () =>
-            void run(async () => {
-              await api.request(`/api/v1/integrations/${integration.id}`, "DELETE");
-              await refresh();
-            }),
-        },
-      ],
-      { cancelable: true },
-    );
+    showDialog(`Remove ${integration.name}?`, undefined, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          void run(async () => {
+            await api.request(`/api/v1/integrations/${integration.id}`, "DELETE");
+            await refresh();
+          }),
+      },
+    ]);
   const status = !integration.enabled
     ? null
     : state.running

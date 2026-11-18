@@ -1,5 +1,6 @@
+import { showDialog } from "../../ConfirmDialog";
 import { useState, type ReactNode } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { catalog_delete_library, catalog_update_library, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { libraryItemsLabel } from "@foxytail/features";
@@ -79,7 +80,7 @@ export function LibraryHeader({
   const palette = usePalette();
   const [renaming, setRenaming] = useState(false);
   const remove = () =>
-    Alert.alert(
+    showDialog(
       "Delete library",
       `${library.name} and its titles will be removed from Foxytail. Files on disk stay.`,
       [
@@ -94,7 +95,6 @@ export function LibraryHeader({
             }),
         },
       ],
-      { cancelable: true },
     );
   return (
     <View style={{ gap: 6 }}>

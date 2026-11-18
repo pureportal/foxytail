@@ -1,5 +1,6 @@
+import { showDialog } from "./ConfirmDialog";
 import { useState } from "react";
-import { Alert, FlatList, ScrollView, View, Platform } from "react-native";
+import { FlatList, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { MoviePlaybackInput, MovieVersion } from "@foxytail/contracts";
 import {
@@ -223,7 +224,7 @@ export function MovieDetail({
         onDelete={
           admin
             ? () =>
-                Alert.alert(
+                showDialog(
                   "Delete file?",
                   `${version.filename} will be permanently deleted from disk.`,
                   [

@@ -1,5 +1,6 @@
+import { showDialog } from "../ConfirmDialog";
 import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import {
   mimorii_disconnect,
   mimorii_enroll,
@@ -17,6 +18,7 @@ import {
   type MimoriiPolicy,
 } from "@foxytail/features";
 import { Button, listEndPadding, useStyles } from "../controls";
+import { FloatingError } from "../FloatingError";
 import { Text } from "../ThemedText";
 import { MimoriiEnrollment } from "./MimoriiEnrollment";
 import { MimoriiMetrics } from "./MimoriiMetrics";
@@ -86,30 +88,25 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
       );
     }, "Connection failed. Try again.");
   const disconnect = (current: ConnectionStatus) =>
-    Alert.alert(
-      "Disconnect Mimorii",
-      "Disconnect and pause this monitor in Mimorii?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Disconnect",
-          style: "destructive",
-          onPress: () =>
-            void attempt(async () => {
-              await mimorii_disconnect(api);
-              setBaseUrl(current.base_url);
-              setStatus({
-                ...current,
-                connected: false,
-                last_attempt_at: null,
-                last_sent_at: null,
-                last_error: null,
-              });
-            }, "Mimorii could not be disconnected. Try again."),
-        },
-      ],
-      { cancelable: true },
-    );
+    showDialog("Disconnect Mimorii", "Disconnect and pause this monitor in Mimorii?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Disconnect",
+        style: "destructive",
+        onPress: () =>
+          void attempt(async () => {
+            await mimorii_disconnect(api);
+            setBaseUrl(current.base_url);
+            setStatus({
+              ...current,
+              connected: false,
+              last_attempt_at: null,
+              last_sent_at: null,
+              last_error: null,
+            });
+          }, "Mimorii could not be disconnected. Try again."),
+      },
+    ]);
   return (
     <ScrollView
       contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}
@@ -174,7 +171,13 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
           {error}
         </Text>
       )}
-      {loadError && (
+      {loadError && status && (
+        <FloatingError
+          message="Connection status could not be refreshed."
+          dismiss={() => setLoadError(false)}
+        />
+      )}
+      {loadError && !status && (
         <View style={styles.form}>
           <Text accessibilityRole="alert" style={styles.error}>
             Connection status could not be loaded.

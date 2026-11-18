@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import { AcquisitionImport } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
@@ -60,7 +61,7 @@ export function ImportReview({
             title="Reinspect files"
             disabled={busy}
             action={() =>
-              Alert.alert(
+              showDialog(
                 "Reinspect files",
                 "This discards the current approval and checks the source files again.",
                 [

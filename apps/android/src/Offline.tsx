@@ -1,5 +1,6 @@
+import { showDialog } from "./ConfirmDialog";
 import { useMemo } from "react";
-import { Alert, FlatList, Image, Platform, StyleSheet, View } from "react-native";
+import { FlatList, Image, Platform, StyleSheet, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import {
   formatBytes,
@@ -46,7 +47,7 @@ function status(entry: OfflineEntry) {
 
 function confirm(title: string, message: string, action: string) {
   return new Promise<boolean>((resolve) =>
-    Alert.alert(title, message, [
+    showDialog(title, message, [
       { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
       { text: action, style: "destructive", onPress: () => resolve(true) },
     ]),

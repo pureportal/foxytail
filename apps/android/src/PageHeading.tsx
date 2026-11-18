@@ -93,7 +93,7 @@ export function Tabs<Value extends string>({
       style={styles.tabScroll}
       contentContainerStyle={[
         styles.tabs,
-        { borderColor: palette.hairline, backgroundColor: palette.panel },
+        { borderColor: palette.hairline, backgroundColor: palette.glass },
       ]}
     >
       {options.map(([id, title]) => (

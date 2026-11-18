@@ -1,5 +1,6 @@
+import { showDialog } from "../ConfirmDialog";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, Platform, Pressable, View } from "react-native";
+import { FlatList, Platform, Pressable, View } from "react-native";
 import {
   auth_accounts,
   auth_clear_account_pin,
@@ -71,24 +72,19 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
       ? accounts?.find((account) => account.id === dialog.id)
       : undefined;
   const remove = (account: Account) =>
-    Alert.alert(
-      "Delete account",
-      `${account.name} will be deleted. Their requests move to you.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete account",
-          style: "destructive",
-          onPress: () =>
-            void run(async () => {
-              await auth_delete_account(api, { id: account.id });
-              close();
-              await refresh();
-            }),
-        },
-      ],
-      { cancelable: true },
-    );
+    showDialog("Delete account", `${account.name} will be deleted. Their requests move to you.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete account",
+        style: "destructive",
+        onPress: () =>
+          void run(async () => {
+            await auth_delete_account(api, { id: account.id });
+            close();
+            await refresh();
+          }),
+      },
+    ]);
   return (
     <>
       <FlatList

@@ -5,6 +5,7 @@ import { formatBytes, message, releaseReasons, type RequestSearch } from "@foxyt
 import type { MediaRequest } from "@foxytail/contracts";
 import { AssistantHistory } from "../AssistantHistory";
 import { Disclosure } from "../Disclosure";
+import { FloatingError } from "../FloatingError";
 import { Text } from "../ThemedText";
 import { Button, pageScroll, useStyles } from "../controls";
 import { usePalette } from "../palette";
@@ -95,7 +96,11 @@ export function RequestSearches({
     let active = true;
     const load = () =>
       request_searches(api, { id: request.id }).then(
-        (found) => active && setSearches(found),
+        (found) => {
+          if (!active) return;
+          setSearches(found);
+          setError("");
+        },
         (failure: unknown) => active && setError(message(failure)),
       );
     void load();
@@ -122,7 +127,8 @@ export function RequestSearches({
       <Text accessibilityRole="header" style={styles.heading}>
         Search history for {request.title}
       </Text>
-      {error !== "" && <Text style={styles.error}>{error}</Text>}
+      {error !== "" && searches && <FloatingError message={error} dismiss={() => setError("")} />}
+      {error !== "" && !searches && <Text style={styles.error}>{error}</Text>}
       {searches?.length === 0 && <Text style={styles.muted}>No searches yet.</Text>}
       {searches?.map((search, index) => (
         <SearchEntry key={search.id} search={search} open={index === 0} />

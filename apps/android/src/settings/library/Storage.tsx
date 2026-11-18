@@ -12,6 +12,7 @@ import {
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
 import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
 import { Button, Check, listEndPadding, useStyles } from "../../controls";
+import { FloatingError } from "../../FloatingError";
 import { Text } from "../../ThemedText";
 import { StorageBalancing } from "./StorageBalancing";
 import { StorageDisks } from "./StorageDisks";
@@ -121,11 +122,7 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
         )}
       </View>
       <StorageStatus balance={balance} running={running} />
-      {pollError !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {pollError}
-        </Text>
-      )}
+      {pollError !== "" && <FloatingError message={pollError} dismiss={() => setPollError("")} />}
       <StorageBalancing
         key={balance.settings.revision}
         settings={balance.settings}

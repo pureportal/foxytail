@@ -1,4 +1,5 @@
-import { Alert, View } from "react-native";
+import { showDialog } from "./ConfirmDialog";
+import { View } from "react-native";
 import { speech_update, type Api } from "@foxytail/sdk";
 import {
   speechDownloadNotice,
@@ -26,23 +27,18 @@ export function VoiceInput({
   const palette = usePalette();
   const label = speechStatusLabel(status);
   const change = (enabled: boolean) =>
-    Alert.alert(
-      "Voice input",
-      enabled ? speechDownloadNotice(status) : speechRemovalNotice,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: enabled ? "Download" : "Turn off",
-          style: enabled ? "default" : "destructive",
-          onPress: () =>
-            void run(async () => {
-              await speech_update(api, { enabled });
-              await refresh();
-            }),
-        },
-      ],
-      { cancelable: true },
-    );
+    showDialog("Voice input", enabled ? speechDownloadNotice(status) : speechRemovalNotice, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: enabled ? "Download" : "Turn off",
+        style: enabled ? "default" : "destructive",
+        onPress: () =>
+          void run(async () => {
+            await speech_update(api, { enabled });
+            await refresh();
+          }),
+      },
+    ]);
   return (
     <View style={[styles.row, { gap: 12 }]}>
       <Check label="Voice input" value={speechEnabled(status)} change={change} />

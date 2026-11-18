@@ -1,5 +1,6 @@
+import { showDialog } from "./ConfirmDialog";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, Linking, Platform, ScrollView, View } from "react-native";
+import { Image, Linking, Platform, ScrollView, View } from "react-native";
 import {
   ai_activate,
   ai_autopilot,
@@ -25,6 +26,7 @@ import {
 import Media from "./specs/NativeMedia";
 import { AssistantHistory } from "./AssistantHistory";
 import { Choice } from "./Choice";
+import { FloatingError } from "./FloatingError";
 import { Button, Check, Field, useStyles } from "./controls";
 import { usePalette } from "./palette";
 import { Text } from "./ThemedText";
@@ -232,7 +234,7 @@ function MethodRow({
   };
   const disconnect = () => {
     if (!connection) return;
-    Alert.alert(
+    showDialog(
       provider.vendor,
       connection.state === "signing_in"
         ? `Sign-in to ${provider.vendor} will stop.`
@@ -249,7 +251,6 @@ function MethodRow({
             }),
         },
       ],
-      { cancelable: true },
     );
   };
   return (
@@ -379,7 +380,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   }, [refresh, changing]);
   return (
     <ScrollView contentContainerStyle={[styles.form, { paddingBottom: 32 }]}>
-      {stale && <Text style={styles.error}>Status could not be refreshed.</Text>}
+      {stale && (
+        <FloatingError message="Status could not be refreshed." dismiss={() => setStale(false)} />
+      )}
       {!overview ? (
         <Text accessibilityRole="progressbar" style={styles.text}>
           Loading…

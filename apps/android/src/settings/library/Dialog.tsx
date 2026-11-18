@@ -1,5 +1,6 @@
+import { showDialog } from "../../ConfirmDialog";
 import type { ReactNode } from "react";
-import { Alert, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 import { useStyles } from "../../controls";
 import { ThemedModal } from "../../ThemedModal";
 import { Text } from "../../ThemedText";
@@ -26,15 +27,10 @@ export function Dialog({
       close();
       return;
     }
-    Alert.alert(
-      "Discard changes?",
-      undefined,
-      [
-        { text: "Keep editing", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: close },
-      ],
-      { cancelable: true },
-    );
+    showDialog("Discard changes?", undefined, [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: close },
+    ]);
   };
   return (
     <ThemedModal title={title} close={requestClose}>

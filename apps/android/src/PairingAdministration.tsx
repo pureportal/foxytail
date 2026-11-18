@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import {
   PairingAdministration,
@@ -116,19 +117,14 @@ export function PairingAdministrationPanel({
                       draft,
                       (consequence) =>
                         new Promise<boolean>((resolve) => {
-                          Alert.alert(
-                            "Device pairing",
-                            consequence,
-                            [
-                              { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-                              {
-                                text: "Save settings",
-                                style: "destructive",
-                                onPress: () => resolve(true),
-                              },
-                            ],
-                            { cancelable: true, onDismiss: () => resolve(false) },
-                          );
+                          showDialog("Device pairing", consequence, [
+                            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+                            {
+                              text: "Save settings",
+                              style: "destructive",
+                              onPress: () => resolve(true),
+                            },
+                          ]);
                         }),
                     );
                   })

@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { CollectionChoice } from "@foxytail/contracts";
 import {
@@ -183,7 +184,7 @@ export function Collections({
                     destructive
                     disabled={disabled}
                     action={() =>
-                      Alert.alert(
+                      showDialog(
                         `Delete ${state.selected!.name}?`,
                         "Its saved entries will be removed.",
                         [

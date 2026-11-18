@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Alert, FlatList, View, Platform } from "react-native";
+import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
@@ -402,7 +403,7 @@ export function Movies({
                 deleteFiles:
                   row.movie.version_count > 0
                     ? () =>
-                        Alert.alert(
+                        showDialog(
                           "Delete files?",
                           `All files of ${row.movie.title} will be permanently deleted from disk.`,
                           [
