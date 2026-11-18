@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, ScrollView, View, Platform } from "react-native";
+import { Alert, FlatList, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { MoviePlaybackInput, MovieVersion } from "@foxytail/contracts";
 import {
@@ -72,12 +72,14 @@ function VersionCard({
   resume,
   start,
   chapters,
+  onDelete,
 }: {
   version: MovieVersion;
   disabled: boolean;
   resume: boolean;
   start: Start;
   chapters: () => void;
+  onDelete?: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -129,6 +131,16 @@ function VersionCard({
             title={`${version.chapters.length} chapters`}
             disabled={unavailable}
             action={chapters}
+          />
+        )}
+        {onDelete && (
+          <Button
+            icon="trash"
+            title="Delete"
+            label={`Delete ${version.filename}`}
+            destructive
+            disabled={disabled}
+            action={onDelete}
           />
         )}
       </View>
@@ -208,6 +220,23 @@ export function MovieDetail({
         resume={resumes(version.edition_id)}
         start={start}
         chapters={() => setChapterVersion(version)}
+        onDelete={
+          admin
+            ? () =>
+                Alert.alert(
+                  "Delete file?",
+                  `${version.filename} will be permanently deleted from disk.`,
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Delete",
+                      style: "destructive",
+                      onPress: () => void run(() => model.deleteFile(version.file_id)),
+                    },
+                  ],
+                )
+            : undefined
+        }
       />
     ));
   return (

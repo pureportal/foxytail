@@ -257,6 +257,23 @@ export class Movies {
       if (generation === this.generation) await this.select(movie);
     });
   }
+  deleteFile(file: string) {
+    const movie = this.state.selected?.movie.id;
+    if (!movie) return Promise.resolve();
+    return this.mutation(async (generation) => {
+      await this.api.request(
+        `/api/v1/movies/${encodeURIComponent(movie)}/files/${encodeURIComponent(file)}`,
+        "DELETE",
+      );
+      if (generation === this.generation) await this.select(movie);
+    });
+  }
+  deleteFiles(id: string) {
+    return this.mutation(async () => {
+      await this.api.request(`/api/v1/movies/${encodeURIComponent(id)}/files`, "DELETE");
+      this.patchMovie(id, { available_count: 0, version_count: 0 });
+    });
+  }
   async playback(input: () => Promise<MoviePlaybackInput>): Promise<MoviePlayback | null> {
     const movie = this.state.selected?.movie.id;
     if (!movie || this.state.loading || this.state.busy) return null;

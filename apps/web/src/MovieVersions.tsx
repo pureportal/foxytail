@@ -22,11 +22,13 @@ function VersionCard({
   disabled,
   resume,
   play,
+  onDelete,
 }: {
   version: MovieVersion;
   disabled: boolean;
   resume: boolean;
   play: (version: MovieVersion, resume?: boolean, position?: number) => void;
+  onDelete?: (version: MovieVersion) => void;
 }) {
   const audio = trackLanguages(version.tracks, "audio");
   const subtitles = trackLanguages(version.tracks, "subtitle");
@@ -91,6 +93,17 @@ function VersionCard({
             From start
           </button>
         )}
+        {onDelete && (
+          <button
+            className="button-with-icon danger"
+            disabled={disabled}
+            aria-label={`Delete ${version.filename}`}
+            onClick={() => onDelete(version)}
+          >
+            <Icon name="trash" />
+            Delete
+          </button>
+        )}
       </div>
       {version.chapters.length > 0 && (
         <details className="movie-version-chapters">
@@ -119,11 +132,13 @@ export function MovieVersions({
   disabled,
   resume,
   play,
+  onDelete,
 }: {
   rows: MovieVersion[];
   disabled: boolean;
   resume: (edition: string | null | undefined) => boolean;
   play: (version: MovieVersion, resume?: boolean, position?: number) => void;
+  onDelete?: (version: MovieVersion) => void;
 }) {
   return (
     <ul className="movie-versions">
@@ -134,6 +149,7 @@ export function MovieVersions({
           disabled={disabled}
           resume={resume(version.edition_id)}
           play={play}
+          onDelete={onDelete}
         />
       ))}
     </ul>

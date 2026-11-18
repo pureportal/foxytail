@@ -1,6 +1,6 @@
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, View, Platform } from "react-native";
+import { Alert, FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
@@ -399,6 +399,22 @@ export function Movies({
                   ),
                 editArtwork: () => setArtworkMovie(row.movie),
                 manageLibraries,
+                deleteFiles:
+                  row.movie.version_count > 0
+                    ? () =>
+                        Alert.alert(
+                          "Delete files?",
+                          `All files of ${row.movie.title} will be permanently deleted from disk.`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Delete",
+                              style: "destructive",
+                              onPress: () => void run(() => model.deleteFiles(row.movie.id)),
+                            },
+                          ],
+                        )
+                    : undefined,
               })
             }
           />

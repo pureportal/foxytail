@@ -93,6 +93,7 @@ export function movieActions(
     state: TitleState;
     play: () => void;
     open: () => void;
+    deleteFiles?: () => void;
   },
 ): MenuAction[] {
   return [
@@ -101,6 +102,17 @@ export function movieActions(
     ...stateActions("movie", options.run, options.state),
     watchlist(options.api, options.run, "movie", options.id),
     ...management(options),
+    ...(options.admin && options.deleteFiles
+      ? [
+          "separator" as const,
+          {
+            label: "Delete files",
+            icon: "trash",
+            danger: true,
+            onSelect: options.deleteFiles,
+          } as const,
+        ]
+      : []),
   ];
 }
 

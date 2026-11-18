@@ -302,6 +302,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/movies/{id}/metadata-links",get(metadata::ratings::links::inspect).put(metadata::ratings::links::update).delete(metadata::ratings::links::automatic))
         .route("/api/v1/movies/{id}/versions",get(movies::catalog::versions))
         .route("/api/v1/movies/{id}/edition",put(movies::catalog::select_edition))
+        .route("/api/v1/movies/{id}/files",delete(movies::deletion::remove_all))
+        .route("/api/v1/movies/{id}/files/{file_id}",delete(movies::deletion::remove_one))
         .route("/api/v1/movies/{id}/playback",post(movies::playback::resolve))
         .route("/api/v1/items",get(catalog::browse::items))
         .route("/api/v1/continue-watching",get(catalog::continue_watching::list))

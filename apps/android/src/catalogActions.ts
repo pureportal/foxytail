@@ -66,11 +66,16 @@ function shared(type: "movie" | "series", options: Common): PosterAction[] {
   ];
 }
 
-export function movieActions(options: Common & { play: () => void }): PosterAction[] {
+export function movieActions(
+  options: Common & { play: () => void; deleteFiles?: () => void },
+): PosterAction[] {
   return [
     { title: "Play", disabled: !options.available, action: options.play },
     { title: "Details", action: options.open },
     ...shared("movie", options),
+    ...(options.admin && options.deleteFiles
+      ? [{ title: "Delete files", action: options.deleteFiles }]
+      : []),
   ];
 }
 

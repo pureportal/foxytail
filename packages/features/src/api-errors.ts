@@ -220,6 +220,9 @@ const errorText: Record<string, string> = {
   library_in_use:
     "Downloads, imports or moves into this library are still running. Wait or cancel them.",
   protected_unlock_required: "Unlock protected libraries first.",
+  file_playing: "This file is playing. Stop playback and try again.",
+  file_outside_library: "This file is outside the library folders and can't be deleted here.",
+  file_delete_failed: "The file could not be deleted. Check the server's folder permissions.",
   library_folder_unavailable:
     "No library folder is available for this title. Check Settings → Libraries.",
   protected_library_required: "Adult folders need a protected library.",

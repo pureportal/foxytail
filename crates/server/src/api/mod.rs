@@ -99,6 +99,7 @@ impl Modify for Security {
         crate::artwork::refresh::inspect, crate::artwork::refresh::update, crate::artwork::refresh::refresh_all, crate::artwork::refresh::refresh_one,
         crate::artwork::images::candidates, crate::artwork::images::choose, crate::artwork::images::upload, crate::artwork::images::remove,
         crate::movies::catalog::versions, crate::movies::catalog::select_edition,
+        crate::movies::deletion::remove_all, crate::movies::deletion::remove_one,
         crate::movies::matching::reviews, crate::movies::matching::assign,
         crate::movies::playback::resolve,
         crate::catalog::browse::items, crate::catalog::continue_watching::list, crate::catalog::continue_watching::dismiss, crate::catalog::item, crate::catalog::import::import, crate::artwork::get, crate::artwork::selection::inspect,crate::artwork::selection::select,

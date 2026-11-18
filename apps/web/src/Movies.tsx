@@ -42,9 +42,10 @@ import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { Modal } from "./Modal";
+import { useConfirm } from "./Confirmation";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { MultiValueFilter } from "./MultiValueFilter";
-import { QuickFilters, RefinementFilters } from "./RefinementFilters";
+import { QuickFilters, RefinementFilters, titleSortMenu } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
 import { DownloadButton } from "./offline/DownloadButton";
@@ -85,6 +86,7 @@ export function Movies({
   openFranchises: () => void;
 }) {
   const model = useMemo(() => new Model(api), [api]);
+  const confirm = useConfirm();
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const focus = useCatalogFocus(state.selected?.movie.id);
   const routeQuery = searchQuery(route.search);
@@ -228,6 +230,23 @@ export function Movies({
   const genres = Array.isArray(metadata?.genres)
     ? metadata.genres.filter((genre): genre is string => typeof genre === "string")
     : (details?.genres ?? []);
+  const deleteFile = async (version: MovieVersion) => {
+    if (
+      !(await confirm(`${version.filename} will be permanently deleted from disk.`, "Delete file"))
+    )
+      return;
+    await run(() => model.deleteFile(version.file_id));
+  };
+  const deleteFiles = async (movie: Movie) => {
+    if (
+      !(await confirm(
+        `All files of ${movie.title} will be permanently deleted from disk.`,
+        "Delete files",
+      ))
+    )
+      return;
+    await run(() => model.deleteFiles(movie.id));
+  };
   const versions = (rows: MovieVersion[]) => (
     <MovieVersions
       rows={rows}
@@ -236,6 +255,7 @@ export function Movies({
         Boolean(state.selected?.editions.find((item) => item.id === id)?.resume?.position)
       }
       play={(version, resume, position) => void run(() => start(version, resume, position))}
+      onDelete={admin ? (version) => void deleteFile(version) : undefined}
     />
   );
   return (
@@ -602,6 +622,8 @@ export function Movies({
                       play: () => void run(() => play(movie.id, { resume: true })),
                       editArtwork: () =>
                         setArtworkTarget({ kind: "movie", id: movie.id, title: movie.title }),
+                      deleteFiles:
+                        movie.version_count > 0 ? () => void deleteFiles(movie) : undefined,
                     })
                   }
                 >
