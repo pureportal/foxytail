@@ -8,6 +8,7 @@
   <string name="playback_subtitle_delay">Subtitle delay</string>
   <string name="playback_chapters">Chapters</string>
   <string name="playback_picture">Picture</string>
+  <string name="ambient_light">Ambient light</string>
   <string name="playback_stream">Stream info</string>
   <string name="offline_channel">Offline downloads</string>
   <string name="reader_translate">Translate</string>

@@ -97,6 +97,7 @@ import {
   ZoomOut,
   Download,
   Layers,
+  Lightbulb,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -204,6 +205,7 @@ const drawings = {
   external: ExternalLink,
   microphone: Mic,
   stop: Square,
+  lightbulb: Lightbulb,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof drawings;

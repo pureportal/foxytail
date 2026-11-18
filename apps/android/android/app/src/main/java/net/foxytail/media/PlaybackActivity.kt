@@ -23,6 +23,7 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R.drawable as Media3Drawables
+import net.foxytail.media.ambient.AmbientPlayerDialog
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackActivity : Activity() {
@@ -37,10 +38,12 @@ class PlaybackActivity : Activity() {
     private lateinit var quality: ImageButton
     private lateinit var picture: ImageButton
     private lateinit var stream: ImageButton
+    private lateinit var ambient: ImageButton
     private lateinit var title: TextView
     private lateinit var remote: PlaybackRemote
     private lateinit var pictureDialog: VideoPictureDialog
     private lateinit var streamDialog: VideoStreamDialog
+    private lateinit var ambientDialog: AmbientPlayerDialog
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
     private var engine: Player? = null
@@ -101,6 +104,7 @@ class PlaybackActivity : Activity() {
         )
         pictureDialog = VideoPictureDialog(this, view)
         streamDialog = VideoStreamDialog(this)
+        ambientDialog = AmbientPlayerDialog(this)
         remote =
             PlaybackRemote(
                 view,
@@ -151,9 +155,14 @@ class PlaybackActivity : Activity() {
             controlButton(R.string.playback_picture, R.drawable.playback_picture) {
                 pictureDialog.open()
             }
+        ambient =
+            controlButton(R.string.ambient_light, R.drawable.playback_ambient) {
+                ambientDialog.open()
+            }
         view.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls).apply {
             listOf(
                     stream,
+                    ambient,
                     sleep,
                     picture,
                     quality,
@@ -245,6 +254,8 @@ class PlaybackActivity : Activity() {
         chapterDialog?.close()
         pictureDialog.close()
         streamDialog.close()
+        ambientDialog.close()
+        show(ambient, ambientDialog.available)
         engine?.removeListener(screen)
         engine = PlayerStore.player
         engine?.addListener(screen)
@@ -395,6 +406,7 @@ class PlaybackActivity : Activity() {
         chapterDialog?.close()
         if (::pictureDialog.isInitialized) pictureDialog.close()
         if (::streamDialog.isInitialized) streamDialog.close()
+        if (::ambientDialog.isInitialized) ambientDialog.close()
         super.onDestroy()
     }
 }

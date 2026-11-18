@@ -526,6 +526,7 @@ export function PlayerControls({
             setPanel(null);
           }}
           onShortcuts={() => setPanel("shortcuts")}
+          onError={onError}
         />
       ),
     },

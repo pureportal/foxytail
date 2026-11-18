@@ -1,9 +1,11 @@
 import type { IconName } from "../Icon";
+import { isWindows } from "../native";
 
 export type SettingsPageName =
   | "Account"
   | "Appearance"
   | "Playback"
+  | "Ambient light"
   | "Libraries"
   | "Storage"
   | "Metadata"
@@ -22,7 +24,12 @@ export type SettingsPageName =
 
 type Audience = "everyone" | "admin" | "advanced";
 
-type SettingsPage = { name: SettingsPageName; icon: IconName; audience: Audience };
+type SettingsPage = {
+  name: SettingsPageName;
+  icon: IconName;
+  audience: Audience;
+  windowsOnly?: boolean;
+};
 
 const groups: { name: string; pages: SettingsPage[] }[] = [
   {
@@ -31,6 +38,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Account", icon: "user", audience: "everyone" },
       { name: "Appearance", icon: "palette", audience: "everyone" },
       { name: "Playback", icon: "play", audience: "everyone" },
+      { name: "Ambient light", icon: "lightbulb", audience: "everyone", windowsOnly: true },
     ],
   },
   {
@@ -71,12 +79,13 @@ export function settingsGroups(admin: boolean, advanced: boolean) {
       name: group.name,
       pages: group.pages.filter(
         (page) =>
-          page.audience === "everyone" || (admin && (page.audience === "admin" || advanced)),
+          (!page.windowsOnly || isWindows()) &&
+          (page.audience === "everyone" || (admin && (page.audience === "admin" || advanced))),
       ),
     }))
     .filter((group) => group.pages.length);
 }
 
 export function settingsSlug(name: SettingsPageName) {
-  return name.toLowerCase();
+  return name.toLowerCase().replaceAll(" ", "-");
 }

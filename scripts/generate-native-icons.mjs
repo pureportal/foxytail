@@ -58,6 +58,7 @@ const icons = {
   system: "Settings",
   microphone: "Mic",
   stop: "Square",
+  lightbulb: "Lightbulb",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop"]);
 const size = 72;

@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.ScrollView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import net.foxytail.media.ambient.AmbientEngine
 
 class MainActivity : ReactActivity() {
     private var activeServerCode: String? = null
@@ -66,6 +67,10 @@ class MainActivity : ReactActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+    override fun onResume() {
+        super.onResume()
+        AmbientEngine.resumeScreenCapture(this)
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

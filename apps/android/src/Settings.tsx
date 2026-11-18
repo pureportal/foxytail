@@ -27,6 +27,7 @@ import { ServerSettings } from "./settings/Server";
 import { YoutubeSettings } from "./settings/YouTubeSetup";
 import { MimoriiSettings } from "./settings/Mimorii";
 import { PlaybackSettings } from "./settings/Playback";
+import { AmbientSettings } from "./settings/ambient/AmbientSettings";
 import { Icon, type IconName } from "./Icon";
 import { usePalette } from "./palette";
 import { useTheme } from "./ThemeProvider";
@@ -49,6 +50,7 @@ const titles = {
   storage: "Storage",
   metadata: "Metadata",
   playback: "Playback",
+  ambient: "Ambient light",
   users: "Users",
   server: "Server",
   youtube: "YouTube",
@@ -94,6 +96,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     pages: [
       ["updates", "refresh"],
       ["devices", "devices"],
+      ...(Platform.isTV ? [["ambient", "lightbulb"] satisfies [Page, IconName]] : []),
     ],
   },
   {
@@ -291,6 +294,7 @@ export function Settings({
           )}
           {page === "appearance" && <Appearance />}
           {page === "playback" && <PlaybackSettings run={run} />}
+          {page === "ambient" && <AmbientSettings run={run} />}
           {page === "users" && identity.admin && (
             <UserSettings api={api} identity={identity} run={run} />
           )}

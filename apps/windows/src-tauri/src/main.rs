@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod activation;
+mod ambient;
 mod app_update;
 mod credentials;
 mod discovery;
@@ -83,7 +84,12 @@ fn main() {
             offline::offline_pause,
             offline::offline_remove,
             offline::offline_update,
-            offline::offline_source
+            offline::offline_source,
+            ambient::ambient_settings,
+            ambient::ambient_configure,
+            ambient::ambient_discover,
+            ambient::ambient_inspect,
+            ambient::ambient_highlight
         ])
         .setup(|app| {
             app.manage(offline::Offline::load(app.handle())?);
@@ -123,6 +129,10 @@ fn main() {
                 }
             })
             .build()?;
+            app.manage(ambient::Ambient::load(
+                app.handle(),
+                window.hwnd()?.0 as isize,
+            )?);
             let discovery = app.state::<discovery::Discovery>().inner().clone();
             let app_handle = app.handle().clone();
             window.on_window_event(move |event| {

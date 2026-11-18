@@ -11,6 +11,8 @@ import { useState } from "react";
 import { Icon } from "./Icon";
 import { SleepTimerField } from "./SleepTimerField";
 import { PointerFollowSettings } from "./PointerFollowSettings";
+import { isWindows } from "./native";
+import { AmbientPlayerSetting } from "./settings/ambient/AmbientPlayerSetting";
 import type { PointerFollow } from "./pointerFollow";
 import {
   defaultPlayerPreferences,
@@ -48,6 +50,7 @@ export function PlayerSettingsMenu({
   onSaveFrame,
   onStats,
   onShortcuts,
+  onError,
 }: {
   files: FileTracks[];
   source: FileTracks;
@@ -68,6 +71,7 @@ export function PlayerSettingsMenu({
   onSaveFrame: () => void;
   onStats: () => void;
   onShortcuts: () => void;
+  onError: (error: unknown) => void;
 }) {
   const videos = source.tracks.filter((track) => track.kind === "video");
   const current = videos.find((track) => track.index === session.plan.video_track) ?? videos[0];
@@ -206,6 +210,7 @@ export function PlayerSettingsMenu({
           )}
         </div>
       )}
+      {isWindows() && <AmbientPlayerSetting onError={onError} />}
       <label>
         Volume boost
         <select

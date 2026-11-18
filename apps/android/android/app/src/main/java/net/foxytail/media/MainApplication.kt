@@ -7,6 +7,9 @@ import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import net.foxytail.media.ambient.AmbientEngine
+import net.foxytail.media.ambient.AmbientStore
+import net.foxytail.media.ambient.AppFrames
 
 class MainApplication : Application(), ReactApplication {
     internal val appUpdater by lazy { AppUpdater(this) }
@@ -19,5 +22,7 @@ class MainApplication : Application(), ReactApplication {
         OfflineDownloads.get(this)
         ReactFontManager.getInstance().addCustomFont(this, "Inter", R.font.inter)
         loadReactNative(this)
+        AppFrames.install(this)
+        AmbientEngine.apply(this, AmbientStore.config(this))
     }
 }

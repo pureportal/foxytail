@@ -7,6 +7,7 @@ import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
 import { AccountSettings } from "./Account";
+import { AmbientSettings } from "./ambient/AmbientSettings";
 import { AssistantSettings } from "./Assistant";
 import { YoutubeSettings } from "./YouTube";
 import { Advanced } from "./advanced";
@@ -81,6 +82,8 @@ export function SettingsPanel({
           }
         />
       );
+    case "Ambient light":
+      return <AmbientSettings run={run} />;
     case "Libraries":
       return (
         <LibrarySettings
