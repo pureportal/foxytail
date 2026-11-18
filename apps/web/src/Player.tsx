@@ -18,6 +18,8 @@ import { Spinner } from "./Spinner";
 import { PlayerSurface } from "./PlayerSurface";
 import { PlayerControls } from "./PlayerControls";
 import { SubtitleOverlay } from "./SubtitleOverlay";
+import { PointerFollower } from "./PointerFollower";
+import { readPointerFollow, savePointerFollow, type PointerFollow } from "./pointerFollow";
 import { subtitleFileToVtt } from "./subtitleFiles";
 import { usePlayerAudio } from "./usePlayerAudio";
 import type { SubtitleChoice } from "./PlayerTrackMenu";
@@ -84,6 +86,15 @@ export function Player({
     adaptivePlayer.current?.configure(bufferConfiguration(next));
     try {
       savePlayerPreferences(next);
+    } catch {
+      onError(new Error("Player settings could not be saved on this device."));
+    }
+  }
+  const [follow, setFollow] = useState(readPointerFollow);
+  function changeFollow(next: PointerFollow) {
+    setFollow(next);
+    try {
+      savePointerFollow(next);
     } catch {
       onError(new Error("Player settings could not be saved on this device."));
     }
@@ -803,6 +814,14 @@ export function Player({
           shift={subtitleDelay / 1000 - (session?.plan.start_position ?? 0)}
         />
       </div>
+      {isWindows() && (follow.video || follow.subtitles) && (
+        <PointerFollower
+          element={element}
+          settings={follow}
+          preferences={preferences}
+          onError={onError}
+        />
+      )}
       <div className="player-feedback">
         {subtitleStatus && (
           <p className="player-subtitle-status" role="status">
@@ -838,8 +857,12 @@ export function Player({
           queueLabel="episode"
           upNext={upNext}
           sleepTimer={sleepTimer}
+          follow={isWindows() ? follow : undefined}
           onPreferences={changePreferences}
+          onFollow={changeFollow}
+          seekingTo={seekingTo}
           onSeek={seek}
+          onSeekBy={seekBy}
           onError={onError}
           onAudio={chooseAudio}
           onSubtitle={chooseSubtitle}

@@ -4,6 +4,7 @@ mod app_update;
 mod credentials;
 mod discovery;
 mod external_link;
+mod follow;
 mod offline;
 mod player;
 mod server_url;
@@ -55,6 +56,7 @@ fn main() {
         )
         .manage(player::Player::default())
         .manage(discovery::Discovery::default())
+        .manage(follow::Follower::default())
         .invoke_handler(tauri::generate_handler![
             app_update::windows_updates_available,
             app_update::check_windows_update,
@@ -71,6 +73,8 @@ fn main() {
             load_player,
             control_player,
             player_snapshot,
+            follow::follow_pointer,
+            follow::stop_following,
             offline::offline_entries,
             offline::offline_settings,
             offline::offline_update_settings,
@@ -111,12 +115,24 @@ fn main() {
                                 || (matches!(url.scheme(), "http" | "https")
                                     && url.host_str() == Some("tauri.localhost")))))
             })
-            .on_new_window(move |url, _| external_link::open(&handle, url))
+            .on_new_window(move |url, features| {
+                if follow::requested(&url) {
+                    follow::open(&handle, url, features)
+                } else {
+                    external_link::open(&handle, url)
+                }
+            })
             .build()?;
             let discovery = app.state::<discovery::Discovery>().inner().clone();
+            let app_handle = app.handle().clone();
             window.on_window_event(move |event| {
                 if matches!(event, tauri::WindowEvent::Destroyed)
                     && let Err(error) = discovery.cancel()
+                {
+                    eprintln!("{error}");
+                }
+                if matches!(event, tauri::WindowEvent::Destroyed)
+                    && let Err(error) = follow::close(&app_handle)
                 {
                     eprintln!("{error}");
                 }

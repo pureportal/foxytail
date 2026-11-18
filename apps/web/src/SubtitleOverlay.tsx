@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { captionStyle, type PlayerPreferences } from "./playerPreferences";
+import { renderCues, watchCues } from "./subtitleCues";
 
 export function SubtitleOverlay({
   element,
@@ -38,59 +39,19 @@ export function SubtitleOverlay({
   useEffect(() => {
     const video = element.current;
     if (!video) return;
-    const tracks = new Set<TextTrack>();
-    let displayed: VTTCue[] = [];
-    const update = () => {
-      const current = Array.from(video.textTracks);
-      for (const track of tracks) {
-        if (!current.includes(track)) {
-          track.removeEventListener("cuechange", update);
-          tracks.delete(track);
-        }
-      }
-      for (const track of current) {
-        if (!tracks.has(track)) {
-          tracks.add(track);
-          track.addEventListener("cuechange", update);
-        }
-      }
-      const time = video.currentTime;
-      const cues = current
-        .filter((track) => track.kind === "subtitles" && track.mode === "hidden")
-        .flatMap((track) => Array.from(track.cues ?? []))
-        .filter(
-          (cue): cue is VTTCue =>
-            cue instanceof VTTCue && cue.startTime <= time && time < cue.endTime,
-        );
-      if (cues.length === displayed.length && cues.every((cue, index) => cue === displayed[index]))
-        return;
-      displayed = cues;
-      content.current?.replaceChildren(
-        ...cues.map((cue) => {
-          const caption = document.createElement("span");
-          caption.append(cue.getCueAsHTML());
-          return caption;
-        }),
-      );
-    };
+    const watcher = watchCues(video, (cues) => {
+      if (content.current) renderCues(content.current, cues);
+    });
     const loaded = () => {
       applyShift.current(video);
-      update();
+      watcher.update();
     };
-    refresh.current = update;
-    const events = ["seeked", "timeupdate", "emptied"];
-    for (const event of events) video.addEventListener(event, update);
+    refresh.current = watcher.update;
     video.addEventListener("load", loaded, true);
-    video.textTracks.addEventListener("addtrack", update);
-    video.textTracks.addEventListener("removetrack", update);
-    update();
     return () => {
       refresh.current = () => undefined;
-      for (const event of events) video.removeEventListener(event, update);
       video.removeEventListener("load", loaded, true);
-      video.textTracks.removeEventListener("addtrack", update);
-      video.textTracks.removeEventListener("removetrack", update);
-      for (const track of tracks) track.removeEventListener("cuechange", update);
+      watcher.stop();
     };
   }, [element]);
   return (

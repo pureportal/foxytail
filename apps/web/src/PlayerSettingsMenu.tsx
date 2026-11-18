@@ -10,6 +10,8 @@ import {
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { SleepTimerField } from "./SleepTimerField";
+import { PointerFollowSettings } from "./PointerFollowSettings";
+import type { PointerFollow } from "./pointerFollow";
 import {
   defaultPlayerPreferences,
   pictureAdjustmentRange,
@@ -36,11 +38,13 @@ export function PlayerSettingsMenu({
   preferences,
   queued,
   sleepTimer,
+  follow,
   onRate,
   onQuality,
   onVideo,
   onVersion,
   onPreferences,
+  onFollow,
   onSaveFrame,
   onStats,
   onShortcuts,
@@ -54,11 +58,13 @@ export function PlayerSettingsMenu({
   preferences: PlayerPreferences;
   queued: boolean;
   sleepTimer?: SleepTimer;
+  follow?: PointerFollow;
   onRate: (rate: number) => void;
   onQuality: (quality: QualityOption | null) => void;
   onVideo: (track: number) => void;
   onVersion: (file: string) => void;
   onPreferences: (preferences: PlayerPreferences) => void;
+  onFollow: (follow: PointerFollow) => void;
   onSaveFrame: () => void;
   onStats: () => void;
   onShortcuts: () => void;
@@ -246,6 +252,7 @@ export function PlayerSettingsMenu({
           />
         </label>
       )}
+      {follow && <PointerFollowSettings value={follow} onChange={onFollow} />}
       {sleepTimer && <SleepTimerField model={sleepTimer} />}
       {session.plan.delivery === "hls-fmp4" && (
         <>

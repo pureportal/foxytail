@@ -375,6 +375,12 @@
           "markdownDescription": "Save a theme to a file chosen in the native dialog"
         },
         {
+          "description": "Keep the follower window next to the mouse pointer",
+          "type": "string",
+          "const": "allow-follow-pointer",
+          "markdownDescription": "Keep the follower window next to the mouse pointer"
+        },
+        {
           "description": "Remove a paired device credential",
           "type": "string",
           "const": "allow-forget-credential",
@@ -421,6 +427,12 @@
           "type": "string",
           "const": "allow-save-credential",
           "markdownDescription": "Store a paired device credential"
+        },
+        {
+          "description": "Close the follower window",
+          "type": "string",
+          "const": "allow-stop-following",
+          "markdownDescription": "Close the follower window"
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

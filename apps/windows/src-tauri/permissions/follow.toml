@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-follow-pointer"
+description = "Keep the follower window next to the mouse pointer"
+commands.allow = ["follow_pointer"]
+
+[[permission]]
+identifier = "allow-stop-following"
+description = "Close the follower window"
+commands.allow = ["stop_following"]

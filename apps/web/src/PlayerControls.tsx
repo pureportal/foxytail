@@ -21,6 +21,7 @@ import { subtitleLines } from "./subtitleLines";
 import { usePlayerGestures } from "./usePlayerGestures";
 import { usePlayerShortcuts } from "./usePlayerShortcuts";
 import { savePlaybackRate, type PlayerPreferences } from "./playerPreferences";
+import type { PointerFollow } from "./pointerFollow";
 
 type Panel = "tracks" | "lines" | "chapters" | "settings" | "shortcuts" | null;
 
@@ -110,8 +111,12 @@ export function PlayerControls({
   queueLabel,
   upNext,
   sleepTimer,
+  follow,
   onPreferences,
+  onFollow,
+  seekingTo,
   onSeek,
+  onSeekBy,
   onError,
   onAudio,
   onSubtitle,
@@ -139,8 +144,12 @@ export function PlayerControls({
   queueLabel: string;
   upNext?: string;
   sleepTimer?: SleepTimer;
+  follow?: PointerFollow;
   onPreferences: (preferences: PlayerPreferences) => void;
+  onFollow: (follow: PointerFollow) => void;
+  seekingTo: number | null;
   onSeek: (position: number) => Promise<void>;
+  onSeekBy: (seconds: number) => Promise<void>;
   onError: (error: unknown) => void;
   onAudio: (track: Track) => void;
   onSubtitle: (choice: SubtitleChoice) => void;
@@ -504,11 +513,13 @@ export function PlayerControls({
           preferences={preferences}
           queued={Boolean(onNext)}
           sleepTimer={sleepTimer}
+          follow={follow}
           onRate={setRate}
           onQuality={onQuality}
           onVideo={onVideo}
           onVersion={onVersion}
           onPreferences={onPreferences}
+          onFollow={onFollow}
           onSaveFrame={saveFrame}
           onStats={() => {
             setStats(!stats);

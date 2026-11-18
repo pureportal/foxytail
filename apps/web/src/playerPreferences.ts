@@ -78,7 +78,7 @@ const numbers = {
 
 export const maxQualityChoices = numbers.maxQuality;
 
-const captionColors: Record<PlayerPreferences["subtitleColor"], string> = {
+export const captionColors: Record<PlayerPreferences["subtitleColor"], string> = {
   white: "#fff",
   yellow: "#ffeb3b",
   cyan: "#7fe7ff",
