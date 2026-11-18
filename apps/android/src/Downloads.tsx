@@ -1,6 +1,7 @@
+import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, FlatList, View, Platform } from "react-native";
+import { AppState, FlatList, View, Platform } from "react-native";
 import {
   downloader_reconnect,
   downloader_settings,
@@ -128,7 +129,7 @@ export function Downloads({
       change(() => downloads_action(api, { action, download_id: download.download_id }));
     };
     if (action === "cancel")
-      Alert.alert("Cancel download?", undefined, [
+      showDialog("Cancel download?", undefined, [
         { text: "Keep download", style: "cancel" },
         { text: "Cancel download", style: "destructive", onPress: perform },
       ]);
@@ -253,6 +254,11 @@ export function Downloads({
             }
             cancel={() =>
               change(() => download_submission_cancel(api, { id: item.value.acquisition_id }))
+            }
+            cancelRequest={() =>
+              change(() =>
+                requests_transition(api, { id: item.value.request_id }, { status: "cancelled" }),
+              )
             }
           />
         ) : (

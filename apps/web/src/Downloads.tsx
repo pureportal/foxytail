@@ -17,6 +17,7 @@ import {
   requests_list,
   catalog_libraries,
   download_submission_cancel,
+  requests_transition,
   type Api,
 } from "@foxytail/sdk";
 import type {
@@ -334,6 +335,11 @@ export function Downloads({
                   onCancel={() =>
                     change(async () => {
                       await download_submission_cancel(api, { id: submission.acquisition_id });
+                    })
+                  }
+                  onRequest={(status) =>
+                    change(async () => {
+                      await requests_transition(api, { id: submission.request_id }, { status });
                     })
                   }
                 />

@@ -159,14 +159,17 @@ export function SubmissionRow({
   request,
   busy,
   onCancel,
+  onRequest,
 }: {
   api: Api;
   submission: Submission;
   request: MediaRequest | undefined;
   busy: boolean;
   onCancel: () => void;
+  onRequest: (status: "monitoring" | "cancelled") => void;
 }) {
   const tone = submissionTones[submission.status] ?? "processing";
+  const attention = request?.status === "needs_attention";
   return (
     <DownloadFrame
       api={api}
@@ -175,17 +178,35 @@ export function SubmissionRow({
       tone={tone}
       status={submissionStatus(submission)}
     >
-      {submission.status === "pending_submission" && (
-        <div className="download-footer">
-          <div className="download-actions">
-            <button type="button" disabled={busy} onClick={onCancel}>
-              Cancel submission
-            </button>
-          </div>
-        </div>
-      )}
       {submission.error_code && (
         <p className="download-error">{message(new ApiError(submission.error_code, 502))}</p>
+      )}
+      {(submission.status === "pending_submission" || attention) && (
+        <div className="download-footer">
+          <div className="download-actions">
+            {submission.status === "pending_submission" && (
+              <button type="button" disabled={busy} onClick={onCancel}>
+                Cancel submission
+              </button>
+            )}
+            {attention && (
+              <>
+                <button
+                  type="button"
+                  className="button-with-icon"
+                  disabled={busy}
+                  onClick={() => onRequest("monitoring")}
+                >
+                  <Icon name="replay" />
+                  Resume request
+                </button>
+                <button type="button" disabled={busy} onClick={() => onRequest("cancelled")}>
+                  Cancel request
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </DownloadFrame>
   );

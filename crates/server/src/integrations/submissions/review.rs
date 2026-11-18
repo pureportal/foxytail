@@ -25,7 +25,7 @@ pub(crate) async fn pending(
     state: &AppState,
     identity: &auth::Identity,
 ) -> ApiResult<Vec<SubmissionStatus>> {
-    Ok(sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.download_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id IS NULL AND a.status IN ('pending_submission','submitting','needs_attention','missing') AND (a.status<>'needs_attention' OR a.details ? 'submission_error') AND (NOT r.protected OR ($1 AND r.profile_id=$2)) ORDER BY a.submitted_at DESC,a.id LIMIT 100")
+    Ok(sqlx::query_as("SELECT a.id acquisition_id,a.request_id,r.title,a.status,a.download_id,a.details->>'submission_error' error_code FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.download_id IS NULL AND a.status IN ('pending_submission','submitting','needs_attention','missing') AND (a.status<>'needs_attention' OR a.details ? 'submission_error') AND (a.status IN ('pending_submission','submitting') OR (r.status='needs_attention' AND NOT EXISTS(SELECT 1 FROM acquisitions n WHERE n.request_id=a.request_id AND n.submitted_at>a.submitted_at))) AND (NOT r.protected OR ($1 AND r.profile_id=$2)) ORDER BY a.submitted_at DESC,a.id LIMIT 100")
         .bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?)
 }
 

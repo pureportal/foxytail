@@ -18,6 +18,7 @@ export function SubmissionRow({
   busy,
   resume,
   cancel,
+  cancelRequest,
 }: {
   api: Api;
   submission: components["schemas"]["SubmissionStatus"];
@@ -25,6 +26,7 @@ export function SubmissionRow({
   busy: boolean;
   resume: () => void;
   cancel: () => void;
+  cancelRequest: () => void;
 }) {
   const palette = usePalette();
   const { theme } = useTheme();
@@ -88,6 +90,9 @@ export function SubmissionRow({
       <ActionRow>
         {request?.status === "needs_attention" && (
           <Button title="Resume request" disabled={busy} action={resume} />
+        )}
+        {request?.status === "needs_attention" && (
+          <Button title="Cancel request" destructive disabled={busy} action={cancelRequest} />
         )}
         {submission.status === "pending_submission" && (
           <Button title="Cancel submission" destructive disabled={busy} action={cancel} />
