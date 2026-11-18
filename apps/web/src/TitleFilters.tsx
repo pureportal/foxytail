@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { resolutionLabel } from "@foxytail/features";
 import { Icon, type IconName } from "./Icon";
 import { SearchField } from "./SearchField";
-import { OrderMenu } from "./OrderMenu";
+import { OrderMenu, type OrderDirection } from "./OrderMenu";
 import "./title-filters.css";
 
 const FilterSheet = createContext<{ chips: HTMLElement | null } | null>(null);
@@ -85,7 +85,12 @@ export function TitleFilters({
   query: string;
   onQuery: (query: string) => void;
   onSearch: () => void;
-  sort?: { value: string; options: Record<string, string>; onChange: (sort: string) => void };
+  sort?: {
+    value: string;
+    options: Record<string, string>;
+    onChange: (sort: string) => void;
+    direction?: OrderDirection;
+  };
   active: number;
   onClear: () => void;
   actions?: ReactNode;
@@ -148,16 +153,6 @@ export function TitleFilters({
           />
         </form>
         {actions}
-        {quick && (
-          <div className="title-quick-filters" role="group" aria-label="Quick filters">
-            {quick}
-            {active > 0 && (
-              <button type="button" className="title-filters-clear" onClick={onClear}>
-                Clear all
-              </button>
-            )}
-          </div>
-        )}
         <div className="title-toolbar-controls">
           <button
             type="button"
@@ -174,7 +169,12 @@ export function TitleFilters({
           {sort && <OrderMenu {...sort} />}
         </div>
       </div>
-      <div className="title-filter-chips" role="group" aria-label="Active filters">
+      <div className="title-filter-chips">
+        {quick && (
+          <div className="title-quick-filters" role="group" aria-label="Quick filters">
+            {quick}
+          </div>
+        )}
         {selections.map((selection) => (
           <FilterChip
             key={`${selection.kind}:${selection.value}`}

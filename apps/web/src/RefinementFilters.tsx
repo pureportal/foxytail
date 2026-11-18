@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
-import type { WatchStatus } from "@foxytail/contracts";
+import type { MovieSort, SortOrder, WatchStatus } from "@foxytail/contracts";
 import {
   addedWithinDays,
   ratingSourceChoices,
   ratingThresholds,
   runtimeLabels,
+  titleSortLabels,
+  titleSorts,
   type TitleRefinement,
 } from "@foxytail/features";
 import { MultiValueFilter } from "./MultiValueFilter";
@@ -18,6 +20,23 @@ type Refinable = TitleRefinement & {
 
 export const quickRating = 7.5;
 export const quickAddedDays = 30;
+
+export function titleSortMenu(
+  { sort, order }: { sort: MovieSort; order: SortOrder },
+  apply: (change: { sort?: MovieSort; order?: SortOrder }) => void,
+) {
+  return {
+    value: sort,
+    options: titleSortLabels,
+    onChange: (next: string) =>
+      apply({ sort: next as MovieSort, order: titleSorts[next as MovieSort].order }),
+    direction: {
+      value: order,
+      labels: titleSorts[sort].directions,
+      onChange: (next: SortOrder) => apply({ order: next }),
+    },
+  };
+}
 
 export function QuickFilters({
   filters,

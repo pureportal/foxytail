@@ -114,16 +114,19 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
         let app = media_server::router(state.clone());
         for route in ["/api/v1/movies", "/api/v1/television/series"] {
             for (sort, expected) in [
-                ("added_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
-                ("watched_recent", vec!["Gamma","Alpha","Beta","Missing A","Missing B"]),
-                ("year_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
-                ("year_desc", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
-                ("runtime_asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
-                ("runtime_desc", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
+                ("added&order=asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("watched", vec!["Gamma","Alpha","Beta","Missing A","Missing B"]),
+                ("year&order=asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("year", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
+                ("runtime", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("runtime&order=desc", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
                 ("rating_tmdb", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
+                ("rating_tmdb&order=asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
                 ("rating_imdb", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
                 ("rating_rotten_tomatoes", vec!["Beta","Gamma","Alpha","Missing A","Missing B"]),
                 ("rating_metacritic", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("title", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
+                ("title&order=desc", vec!["Missing B","Missing A","Gamma","Beta","Alpha"]),
             ] {
                 let base = format!("{route}?library_id={library}&sort={sort}");
                 let full = page(&app, &token, &base).await;

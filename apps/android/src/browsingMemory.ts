@@ -1,9 +1,11 @@
 import { ToastAndroid } from "react-native";
+import type { SortOrder } from "@foxytail/contracts";
+import { isSortOrder } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 
 type Page = "movies" | "series" | "books";
-type Sorted = { sort?: string };
-type SavedSorts = Record<string, Partial<Record<Page, string>>>;
+type Sorted = { sort?: string; order?: SortOrder };
+type SavedSorts = Record<string, Partial<Record<Page, Sorted>>>;
 
 let savedSorts: Promise<SavedSorts> | null = null;
 
@@ -28,20 +30,23 @@ export class BrowsingMemory {
   async restore<T extends Sorted>(
     page: Page,
     defaults: T,
-    sorts: Readonly<Record<string, string>>,
+    sorts: Readonly<Record<string, unknown>>,
   ): Promise<T> {
     const kept = this.filters.get(page);
     if (kept) return kept as T;
-    const sort = (await readSorts())[this.scope]?.[page];
-    return sort && Object.hasOwn(sorts, sort) ? { ...defaults, sort } : defaults;
+    const saved = (await readSorts())[this.scope]?.[page];
+    if (!saved?.sort || !Object.hasOwn(sorts, saved.sort)) return defaults;
+    const order = "order" in defaults && isSortOrder(saved.order) ? { order: saved.order } : {};
+    return { ...defaults, sort: saved.sort, ...order };
   }
   remember<T extends Sorted>(page: Page, filters: T) {
     this.filters.set(page, filters);
-    const sort = filters.sort;
+    const { sort, order } = filters;
     if (!sort) return;
     savedSorts = readSorts().then((saved) => {
-      if (saved[this.scope]?.[page] === sort) return saved;
-      const next = { ...saved, [this.scope]: { ...saved[this.scope], [page]: sort } };
+      const current = saved[this.scope]?.[page];
+      if (current?.sort === sort && current.order === order) return saved;
+      const next = { ...saved, [this.scope]: { ...saved[this.scope], [page]: { sort, order } } };
       Media.saveBrowsingSorts(JSON.stringify(next)).catch((error: unknown) =>
         ToastAndroid.show(
           error instanceof Error ? error.message : String(error),

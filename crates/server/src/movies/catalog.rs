@@ -1,4 +1,5 @@
 use super::models::*;
+use crate::catalog::ordering::{Ordering, SortOrder};
 use crate::media::chapters;
 use crate::{
     AppState,
@@ -21,13 +22,10 @@ use uuid::Uuid;
 pub enum MovieSort {
     #[default]
     Title,
-    YearDesc,
-    YearAsc,
     Added,
-    AddedAsc,
-    WatchedRecent,
-    RuntimeDesc,
-    RuntimeAsc,
+    Watched,
+    Year,
+    Runtime,
     RatingTmdb,
     RatingImdb,
     RatingRottenTomatoes,
@@ -41,26 +39,17 @@ const LAST_WATCHED: &str = "(SELECT max(p.updated_at) FROM movie_items m JOIN pr
 const FAVORITE: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN favorites f ON f.item_id=m.item_id AND f.profile_id=$2 WHERE m.movie_id=w.id)";
 const RUNTIME: &str = "(coalesce((SELECT (d.details->>'runtime')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='movie' AND d.provider_id=w.external_ids->'tmdb:movie'->>'id'),(SELECT min(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN nullif((f.probe->'format'->>'duration')::float8,0) END)/60 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL)))";
 impl MovieSort {
-    fn keys(self) -> (String, &'static str) {
-        let number = match self {
-            Self::Title => "0::float8".into(),
-            Self::YearDesc => "coalesce(-w.year::float8,'Infinity'::float8)".into(),
-            Self::YearAsc => "coalesce(w.year::float8,'Infinity'::float8)".into(),
-            Self::Added => format!("(-extract(epoch FROM {ADDED}))::float8"),
-            Self::AddedAsc => {
-                format!("coalesce(extract(epoch FROM {ADDED})::float8,'Infinity'::float8)")
-            }
-            Self::WatchedRecent => {
-                format!("coalesce(-extract(epoch FROM {LAST_WATCHED})::float8,'Infinity'::float8)")
-            }
-            Self::RuntimeDesc | Self::RuntimeAsc => {
-                let direction = if matches!(self, Self::RuntimeDesc) {
-                    "-"
-                } else {
-                    ""
-                };
-                format!("coalesce({direction}{RUNTIME},'Infinity'::float8)")
-            }
+    fn ordering(self, order: Option<SortOrder>) -> Ordering {
+        let order = order.unwrap_or(match self {
+            Self::Title | Self::Runtime => SortOrder::Asc,
+            _ => SortOrder::Desc,
+        });
+        let value = match self {
+            Self::Title => return Ordering::by_text(order, "w.sort_title"),
+            Self::Added => format!("extract(epoch FROM {ADDED})::float8"),
+            Self::Watched => format!("extract(epoch FROM {LAST_WATCHED})::float8"),
+            Self::Year => "w.year::float8".into(),
+            Self::Runtime => RUNTIME.into(),
             Self::RatingTmdb
             | Self::RatingImdb
             | Self::RatingRottenTomatoes
@@ -78,12 +67,10 @@ impl MovieSort {
                     Self::RatingAudience => "audience",
                     _ => unreachable!(),
                 };
-                let score =
-                    crate::metadata::ratings::score_sql("movie", "w.external_ids", "w.id", source);
-                format!("coalesce(-({score}),'Infinity'::float8)")
+                crate::metadata::ratings::score_sql("movie", "w.external_ids", "w.id", source)
             }
         };
-        (number, "w.sort_title")
+        Ordering::by_value(&value, order, "w.sort_title")
     }
 }
 #[derive(Deserialize, utoipa::IntoParams)]
@@ -96,6 +83,7 @@ pub struct MovieQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
     pub sort: Option<MovieSort>,
+    pub order: Option<SortOrder>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
     pub genres: Vec<String>,
@@ -233,7 +221,8 @@ pub async fn list(
         ),
         catalog::filters::category::condition(&anime(), "$15"),
     );
-    let (number, text) = input.sort.unwrap_or_default().keys();
+    let ordering = input.sort.unwrap_or_default().ordering(input.order);
+    let (number, text) = (&ordering.number, ordering.text);
     let status = input.status.map(|status| status.value());
     let category = input.category.map(|category| category.value());
     let anchor: Option<(f64, String, Uuid)> = if let Some(cursor) = input.cursor {
@@ -266,8 +255,10 @@ pub async fn list(
         None
     };
     let sql = format!(
-        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($18::uuid IS NULL OR ({number},{text},w.id)>($16::float8,$17::text,$18::uuid)) ORDER BY {number},{text},w.id LIMIT $19",
-        movie_value()
+        "SELECT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND ($18::uuid IS NULL OR {}) ORDER BY {} LIMIT $19",
+        movie_value(),
+        ordering.after("w.id", "$16", "$17", "$18"),
+        ordering.order_by("w.id")
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)

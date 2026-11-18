@@ -24,8 +24,8 @@ test("decades group years newest first without duplicates", () => {
 });
 
 test("default filters only request recently added titles", () => {
-  assert.equal(movieFilterQuery(defaultMovieFilters), "&sort=added");
-  assert.equal(seriesFilterQuery(defaultSeriesFilters), "&sort=added");
+  assert.equal(movieFilterQuery(defaultMovieFilters), "&sort=added&order=desc");
+  assert.equal(seriesFilterQuery(defaultSeriesFilters), "&sort=added&order=desc");
   assert.equal(activeFilterCount(defaultMovieFilters), 0);
   assert.equal(activeFilterCount(defaultSeriesFilters), 0);
 });
@@ -83,11 +83,12 @@ test("movie filters translate decades into an inclusive year range and encode va
     status: "in_progress",
     available: true,
     resolution: 2160,
-    sort: "year_desc",
+    sort: "year",
+    order: "asc",
   } as const;
   assert.equal(
     movieFilterQuery(filters),
-    "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year_desc",
+    "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year&order=asc",
   );
   assert.equal(activeFilterCount(filters), 6);
 });
@@ -153,11 +154,11 @@ test("series filters scope by library", () => {
   } as const;
   assert.equal(
     seriesFilterQuery(filters),
-    "&library_id=series-library&status=watched&resolution=720&sort=added",
+    "&library_id=series-library&status=watched&resolution=720&sort=added&order=desc",
   );
   assert.equal(
     seriesFilterQuery({ ...filters, category: "anime" }),
-    "&category=anime&library_id=series-library&status=watched&resolution=720&sort=added",
+    "&category=anime&library_id=series-library&status=watched&resolution=720&sort=added&order=desc",
   );
   assert.equal(activeFilterCount(filters), 3);
   assert.equal(activeFilterCount({ ...filters, category: "anime" }), 3);
@@ -181,8 +182,8 @@ test("movie paging keeps the active filters", async () => {
   });
   await model.more("movies");
   assert.deepEqual(paths, [
-    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added",
-    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&cursor=next",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc&cursor=next",
   ]);
   assert.deepEqual(model.getSnapshot().filters, {
     ...defaultMovieFilters,
@@ -205,9 +206,9 @@ test("series paging keeps the selected tag and clearing it resets the cursor", a
   await model.moreSeries();
   await model.refresh("", defaultSeriesFilters);
   assert.deepEqual(paths, [
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added",
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&cursor=next",
-    "/api/v1/television/series?query=&sort=added",
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc",
+    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc&cursor=next",
+    "/api/v1/television/series?query=&sort=added&order=desc",
   ]);
 });
 
@@ -224,7 +225,10 @@ test("series refresh keeps loaded facets and applies filters", async () => {
   );
   await model.loadFacets();
   await model.refresh("", { ...defaultSeriesFilters, available: true });
-  assert.equal(paths.at(-1), "/api/v1/television/series?query=&available=true&sort=added");
+  assert.equal(
+    paths.at(-1),
+    "/api/v1/television/series?query=&available=true&sort=added&order=desc",
+  );
   assert.deepEqual(model.getSnapshot().facets, {
     genres: ["Mystery"],
     kinds: ["series"],

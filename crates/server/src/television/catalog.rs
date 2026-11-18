@@ -1,5 +1,6 @@
 use super::models::*;
 use crate::catalog::ITEM_VALUE;
+use crate::catalog::ordering::{Ordering, SortOrder};
 use crate::{
     AppState,
     auth::{self, Identity},
@@ -28,12 +29,9 @@ pub enum SeriesSort {
     #[default]
     Title,
     Added,
-    AddedAsc,
-    WatchedRecent,
-    YearDesc,
-    YearAsc,
-    RuntimeDesc,
-    RuntimeAsc,
+    Watched,
+    Year,
+    Runtime,
     RatingTmdb,
     RatingImdb,
     RatingRottenTomatoes,
@@ -51,6 +49,7 @@ pub struct SeriesQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
     pub sort: Option<SeriesSort>,
+    pub order: Option<SortOrder>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
     pub genres: Vec<String>,
@@ -143,39 +142,17 @@ fn series_metadata() -> String {
     )
 }
 impl SeriesSort {
-    fn keys(self) -> (String, &'static str) {
-        let number = match self {
-            Self::Title => "0::float8".into(),
-            Self::Added => format!(
-                "(-extract(epoch FROM coalesce({},'epoch')))::float8",
-                added()
-            ),
-            Self::AddedAsc => format!(
-                "coalesce(extract(epoch FROM {})::float8,'Infinity'::float8)",
-                added()
-            ),
-            Self::WatchedRecent => format!(
-                "coalesce(-extract(epoch FROM {})::float8,'Infinity'::float8)",
-                last_watched()
-            ),
-            Self::YearDesc | Self::YearAsc => {
-                let direction = if matches!(self, Self::YearDesc) {
-                    "-"
-                } else {
-                    ""
-                };
-                format!(
-                    "coalesce({direction}(SELECT substring(d.details->>'release_date' FROM '^[0-9]{{4}}')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id'),'Infinity'::float8)"
-                )
-            }
-            Self::RuntimeDesc | Self::RuntimeAsc => {
-                let direction = if matches!(self, Self::RuntimeDesc) {
-                    "-"
-                } else {
-                    ""
-                };
-                format!("coalesce({direction}{},'Infinity'::float8)", runtime())
-            }
+    fn ordering(self, order: Option<SortOrder>) -> Ordering {
+        let order = order.unwrap_or(match self {
+            Self::Title | Self::Runtime => SortOrder::Asc,
+            _ => SortOrder::Desc,
+        });
+        let value = match self {
+            Self::Title => return Ordering::by_text(order, "s.sort_title"),
+            Self::Added => format!("extract(epoch FROM {})::float8", added()),
+            Self::Watched => format!("extract(epoch FROM {})::float8", last_watched()),
+            Self::Year => "(SELECT substring(d.details->>'release_date' FROM '^[0-9]{4}')::float8 FROM title_details d WHERE d.provider='tmdb' AND d.entity='tv' AND d.provider_id=s.external_ids->'tmdb:tv'->>'id')".into(),
+            Self::Runtime => runtime(),
             Self::RatingTmdb
             | Self::RatingImdb
             | Self::RatingRottenTomatoes
@@ -193,12 +170,10 @@ impl SeriesSort {
                     Self::RatingAudience => "audience",
                     _ => unreachable!(),
                 };
-                let score =
-                    crate::metadata::ratings::score_sql("tv", "s.external_ids", "s.id", source);
-                format!("coalesce(-({score}),'Infinity'::float8)")
+                crate::metadata::ratings::score_sql("tv", "s.external_ids", "s.id", source)
             }
         };
-        (number, "s.sort_title")
+        Ordering::by_value(&value, order, "s.sort_title")
     }
 }
 pub(crate) fn series_value() -> String {
@@ -365,7 +340,8 @@ pub async fn series(
             },
         ),
     );
-    let (number, text) = input.sort.unwrap_or_default().keys();
+    let ordering = input.sort.unwrap_or_default().ordering(input.order);
+    let (number, text) = (&ordering.number, ordering.text);
     let status = input.status.map(|status| status.value());
     let category = input.category.map(|category| category.value());
     let anchor = if let Some(cursor) = input.cursor {
@@ -396,8 +372,10 @@ pub async fn series(
         None
     };
     let sql = format!(
-        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($16::uuid IS NULL OR ({number},{text},s.id)>($14::float8,$15::text,$16::uuid)) ORDER BY {number},{text},s.id LIMIT $17",
-        series_value()
+        "SELECT {} FROM tv_series s JOIN libraries l ON l.id=s.library_id WHERE {filter} AND ($16::uuid IS NULL OR {}) ORDER BY {} LIMIT $17",
+        series_value(),
+        ordering.after("s.id", "$14", "$15", "$16"),
+        ordering.order_by("s.id")
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)

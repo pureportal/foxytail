@@ -1,4 +1,10 @@
-import type { MovieSort, SeriesSort, TitleCategory, WatchStatus } from "@foxytail/contracts";
+import type {
+  MovieSort,
+  SeriesSort,
+  SortOrder,
+  TitleCategory,
+  WatchStatus,
+} from "@foxytail/contracts";
 import type { RelatedTitleFilter } from "./related-titles.ts";
 
 export type RuntimeRange = "short" | "medium" | "long";
@@ -33,6 +39,7 @@ export type MovieFilters = TitleRefinement & {
   available: boolean;
   resolution: number | null;
   sort: MovieSort;
+  order: SortOrder;
 };
 
 export type SeriesFilters = TitleRefinement & {
@@ -45,6 +52,7 @@ export type SeriesFilters = TitleRefinement & {
   available: boolean;
   resolution: number | null;
   sort: SeriesSort;
+  order: SortOrder;
 };
 
 export const defaultRefinement: TitleRefinement = {
@@ -69,6 +77,7 @@ export const defaultMovieFilters: MovieFilters = {
   available: false,
   resolution: null,
   sort: "added",
+  order: "desc",
 };
 
 export const defaultSeriesFilters: SeriesFilters = {
@@ -82,6 +91,7 @@ export const defaultSeriesFilters: SeriesFilters = {
   available: false,
   resolution: null,
   sort: "added",
+  order: "desc",
 };
 
 export const watchStatusLabels: Record<WatchStatus, string> = {
@@ -90,25 +100,45 @@ export const watchStatusLabels: Record<WatchStatus, string> = {
   watched: "Watched",
 };
 
-export const movieSortLabels: Record<MovieSort, string> = {
-  title: "A–Z",
-  added: "Recently added",
-  added_asc: "Oldest added",
-  watched_recent: "Recently watched",
-  year_desc: "Year: newest",
-  year_asc: "Year: oldest",
-  runtime_asc: "Playtime: shortest",
-  runtime_desc: "Playtime: longest",
-  rating_tmdb: "TMDB rating",
-  rating_imdb: "IMDb rating",
-  rating_rotten_tomatoes: "Rotten Tomatoes",
-  rating_metacritic: "Metacritic",
-  rating_median: "Median rating",
-  rating_critics: "Critics rating",
-  rating_audience: "Audience rating",
+export type SortChoice = {
+  label: string;
+  order: SortOrder;
+  directions: Record<SortOrder, string>;
 };
 
-export const seriesSortLabels: Record<SeriesSort, string> = { ...movieSortLabels };
+const newestFirst = { desc: "Newest first", asc: "Oldest first" };
+const highestFirst = { desc: "Highest first", asc: "Lowest first" };
+
+export const titleSorts: Record<MovieSort & SeriesSort, SortChoice> = {
+  added: { label: "Date added", order: "desc", directions: newestFirst },
+  title: { label: "Title", order: "asc", directions: { asc: "A–Z", desc: "Z–A" } },
+  watched: {
+    label: "Last watched",
+    order: "desc",
+    directions: { desc: "Most recent first", asc: "Least recent first" },
+  },
+  year: { label: "Release year", order: "desc", directions: newestFirst },
+  runtime: {
+    label: "Playtime",
+    order: "asc",
+    directions: { asc: "Shortest first", desc: "Longest first" },
+  },
+  rating_tmdb: { label: "TMDB rating", order: "desc", directions: highestFirst },
+  rating_imdb: { label: "IMDb rating", order: "desc", directions: highestFirst },
+  rating_rotten_tomatoes: { label: "Rotten Tomatoes", order: "desc", directions: highestFirst },
+  rating_metacritic: { label: "Metacritic", order: "desc", directions: highestFirst },
+  rating_median: { label: "Median rating", order: "desc", directions: highestFirst },
+  rating_critics: { label: "Critics rating", order: "desc", directions: highestFirst },
+  rating_audience: { label: "Audience rating", order: "desc", directions: highestFirst },
+};
+
+export const titleSortLabels = Object.fromEntries(
+  Object.entries(titleSorts).map(([sort, choice]) => [sort, choice.label]),
+) as Record<MovieSort & SeriesSort, string>;
+
+export function isSortOrder(value: unknown): value is SortOrder {
+  return value === "asc" || value === "desc";
+}
 
 export const resolutions = [4320, 2160, 1440, 1080, 720, 576, 480, 360] as const;
 
@@ -208,7 +238,8 @@ export function movieFilterQuery(filters: MovieFilters) {
     available: filters.available,
     resolution: filters.resolution,
     refine: refinementQuery(filters, "movie"),
-    sort: filters.sort === "title" ? null : filters.sort,
+    sort: filters.sort,
+    order: filters.order,
   });
 }
 
@@ -223,7 +254,8 @@ export function seriesFilterQuery(filters: SeriesFilters) {
     available: filters.available,
     resolution: filters.resolution,
     refine: refinementQuery(filters, "episode"),
-    sort: filters.sort === "title" ? null : filters.sort,
+    sort: filters.sort,
+    order: filters.order,
   });
 }
 

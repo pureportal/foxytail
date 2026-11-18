@@ -29,28 +29,29 @@ for (const width of [1280, 390]) {
     await installMultiFilterFixtures(page, "Movies");
     await installMultiFilterFixtures(page, "Series");
     await page.goto("/movies?genre=Drama");
-    await chooseOrder(page, "Recently added");
+    await chooseOrder(page, "Date added");
     await openScreen(page, "Series");
-    await chooseOrder(page, "Year: newest");
+    await chooseOrder(page, "Release year");
     await openScreen(page, "Settings");
     await page.reload();
     await openScreen(page, "Movies");
-    await expectOrder(page, "Recently added");
+    await expectOrder(page, "Date added");
     await expect(page).toHaveURL(/genre=Drama/);
     await page.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(page).not.toHaveURL(/genre=/);
-    await expectOrder(page, "Recently added");
+    await expectOrder(page, "Date added");
     await page.goto("/movies");
-    await expectOrder(page, "Recently added");
-    await page.goto("/movies?sort=year_asc");
-    await expectOrder(page, "Year: oldest");
-    await chooseOrder(page, "A–Z");
+    await expectOrder(page, "Date added");
+    await page.goto("/movies?sort=year&order=asc");
+    await expectOrder(page, "Release year");
+    await expect(page.getByRole("button", { name: "Oldest first", exact: true })).toBeVisible();
+    await chooseOrder(page, "Title");
     await openScreen(page, "Settings");
     await page.reload();
     await openScreen(page, "Movies");
-    await expectOrder(page, "A–Z");
+    await expectOrder(page, "Title");
     await openScreen(page, "Series");
-    await expectOrder(page, "Year: newest");
+    await expectOrder(page, "Release year");
   });
 }
 
@@ -85,7 +86,7 @@ test("browsing choices stay with their profile and view tabs survive reopening",
     }),
   );
   await page.goto("/movies");
-  await chooseOrder(page, "Playtime: longest");
+  await chooseOrder(page, "Playtime");
   await openScreen(page, "Music");
   await page
     .getByRole("navigation", { name: "Music views" })
@@ -106,9 +107,9 @@ test("browsing choices stay with their profile and view tabs survive reopening",
   ).toHaveAttribute("aria-current", "page");
   profile = "second-profile";
   await page.goto("/movies");
-  await expectOrder(page, "A–Z");
-  await chooseOrder(page, "Year: newest");
+  await expectOrder(page, "Title");
+  await chooseOrder(page, "Release year");
   profile = "first-profile";
   await page.goto("/movies");
-  await expectOrder(page, "Playtime: longest");
+  await expectOrder(page, "Playtime");
 });

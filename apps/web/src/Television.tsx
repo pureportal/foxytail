@@ -19,7 +19,6 @@ import {
   relatedTitleLabels,
   languageName,
   type RelatedTitleFilter,
-  seriesSortLabels,
   watchStatusLabels,
   type SeriesFilters,
   type VideoQueue,
@@ -49,7 +48,7 @@ import { Modal } from "./Modal";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
 import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
 import { MultiValueFilter } from "./MultiValueFilter";
-import { QuickFilters, RefinementFilters } from "./RefinementFilters";
+import { QuickFilters, RefinementFilters, titleSortMenu } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch } from "./routes";
 
@@ -406,11 +405,7 @@ export function Television({
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: seriesSearch(query, filters) }, true)}
-            sort={{
-              value: filters.sort,
-              options: seriesSortLabels,
-              onChange: (sort) => applyFilters({ sort: sort as SeriesFilters["sort"] }),
-            }}
+            sort={titleSortMenu(filters, applyFilters)}
             active={activeFilterCount(filters)}
             selections={
               filters.related
@@ -435,6 +430,7 @@ export function Television({
                 ...defaultSeriesFilters,
                 category: filters.category,
                 sort: filters.sort,
+                order: filters.order,
               })
             }
             quick={
@@ -582,7 +578,11 @@ export function Television({
                     onRoute(
                       {
                         detail: null,
-                        search: seriesSearch("", { ...defaultSeriesFilters, sort: filters.sort }),
+                        search: seriesSearch("", {
+                          ...defaultSeriesFilters,
+                          sort: filters.sort,
+                          order: filters.order,
+                        }),
                       },
                       true,
                     );

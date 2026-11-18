@@ -10,7 +10,7 @@ import {
   filterValues,
   seriesCardMeta,
   seriesOverview,
-  seriesSortLabels,
+  titleSorts,
   type RelatedTitleFilter,
   type SeriesFilters,
   type VideoQueue,
@@ -98,11 +98,7 @@ export function Television({
     let disposed = false;
     let forget = () => {};
     void run(async () => {
-      const filters = await browsingMemory.restore(
-        "series",
-        defaultSeriesFilters,
-        seriesSortLabels,
-      );
+      const filters = await browsingMemory.restore("series", defaultSeriesFilters, titleSorts);
       if (disposed) return;
       await Promise.all([model.refresh("", filters), model.loadFacets()]);
       if (disposed) return;
@@ -164,11 +160,18 @@ export function Television({
         ...defaultSeriesFilters,
         category: state.filters.category,
         sort: state.filters.sort,
+        order: state.filters.order,
       }),
     );
   const resetBrowsing = () => {
     setQuery("");
-    void run(() => model.refresh("", { ...defaultSeriesFilters, sort: state.filters.sort }));
+    void run(() =>
+      model.refresh("", {
+        ...defaultSeriesFilters,
+        sort: state.filters.sort,
+        order: state.filters.order,
+      }),
+    );
   };
   if (state.selected && editingCatalog)
     return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
@@ -446,7 +449,7 @@ export function Television({
               filters={state.filters}
               facets={state.facets}
               unit="episode"
-              sortLabels={seriesSortLabels}
+              sorts={titleSorts}
               active={active}
               disabled={state.loading}
               apply={apply}

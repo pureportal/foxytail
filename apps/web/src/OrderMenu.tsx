@@ -1,17 +1,34 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import type { SortOrder } from "@foxytail/contracts";
 import { Icon, type IconName } from "./Icon";
 import "./order-menu.css";
 import { fromRemote } from "./remoteInput";
+
+export type OrderDirection = {
+  value: SortOrder;
+  labels: Record<SortOrder, string>;
+  onChange: (order: SortOrder) => void;
+};
+
+function sortIcon(key: string): IconName {
+  if (key.startsWith("rating_")) return "favorite";
+  if (key.startsWith("runtime")) return "clock";
+  if (key.startsWith("year") || key === "added") return "calendar";
+  if (key.startsWith("watched")) return "history";
+  return "sort";
+}
 
 export function OrderMenu({
   value,
   options,
   onChange,
+  direction,
 }: {
   value: string;
   options: Record<string, string>;
   onChange: (value: string) => void;
+  direction?: OrderDirection;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -148,6 +165,17 @@ export function OrderMenu({
         <span>{options[value]}</span>
         <Icon name="chevronDown" />
       </button>
+      {direction && (
+        <button
+          type="button"
+          className="order-direction"
+          aria-label={direction.labels[direction.value]}
+          title={direction.labels[direction.value]}
+          onClick={() => direction.onChange(direction.value === "asc" ? "desc" : "asc")}
+        >
+          <Icon name={direction.value === "asc" ? "arrowUp" : "arrowDown"} />
+        </button>
+      )}
       {open &&
         createPortal(
           <div
@@ -162,13 +190,7 @@ export function OrderMenu({
               Order by
             </div>
             {choices.map(([key, label], index) => {
-              const icon: IconName = key.startsWith("rating_")
-                ? "favorite"
-                : key.startsWith("runtime_")
-                  ? "clock"
-                  : key.startsWith("year_") || key === "added"
-                    ? "calendar"
-                    : "sort";
+              const icon = sortIcon(key);
               return (
                 <button
                   key={key}

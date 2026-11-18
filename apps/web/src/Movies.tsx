@@ -19,7 +19,6 @@ import {
   relatedTitleLabels,
   languageName,
   type RelatedTitleFilter,
-  movieSortLabels,
   watchStatusLabels,
   type MovieFilters,
 } from "@foxytail/features";
@@ -461,11 +460,7 @@ export function Movies({
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: movieSearch(query, filters) }, true)}
-            sort={{
-              value: filters.sort,
-              options: movieSortLabels,
-              onChange: (sort) => applyFilters({ sort: sort as MovieFilters["sort"] }),
-            }}
+            sort={titleSortMenu(filters, applyFilters)}
             active={activeFilterCount(filters)}
             selections={
               filters.related
@@ -490,6 +485,7 @@ export function Movies({
                 ...defaultMovieFilters,
                 category: filters.category,
                 sort: filters.sort,
+                order: filters.order,
               })
             }
             quick={
@@ -628,7 +624,11 @@ export function Movies({
                     onRoute(
                       {
                         detail: null,
-                        search: movieSearch("", { ...defaultMovieFilters, sort: filters.sort }),
+                        search: movieSearch("", {
+                          ...defaultMovieFilters,
+                          sort: filters.sort,
+                          order: filters.order,
+                        }),
                       },
                       true,
                     );

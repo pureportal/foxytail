@@ -244,6 +244,18 @@
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(6px);
 }
+.media-poster:has(> .more-button) .media-poster-rating {
+  transition: translate var(--duration-fast) ease;
+}
+.media-poster:is(:hover, :focus-within):has(> .more-button) .media-poster-rating,
+.media-poster:has(> .more-button[aria-expanded="true"]) .media-poster-rating {
+  translate: calc(-2.25rem - 0.375rem) 0.375rem;
+}
+@media (hover: none) {
+  .media-poster:has(> .more-button) .media-poster-rating {
+    translate: calc(-2rem - 0.375rem) 0.25rem;
+  }
+}
 .media-poster-rating .app-icon {
   width: 0.75rem;
   height: 0.75rem;

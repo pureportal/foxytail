@@ -124,13 +124,13 @@ test.describe.serial("Title filters and navigation", () => {
     await sheet.getByRole("button", { name: "Done", exact: true }).click();
     await expect(sheet).toBeHidden();
     await region.getByRole("button", { name: /^Order by:/ }).click();
-    await page.getByRole("menuitemradio", { name: "Year: newest", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Release year", exact: true }).click();
     await expect(posters.locator(".media-poster-title")).toHaveText(
       ["Gamma", "Beta", "Delta", "Alpha"].map((name) => `${token} ${name}`),
     );
     await page.reload();
     await expect(
-      region.getByRole("button", { name: "Order by: Year: newest", exact: true }),
+      region.getByRole("button", { name: "Order by: Release year", exact: true }),
     ).toBeVisible();
     await expect(posters.first()).toContainText(`${token} Gamma`);
     const search = region.getByRole("searchbox", { name: "Search movies", exact: true });

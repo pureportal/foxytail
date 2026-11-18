@@ -15,8 +15,8 @@ for (const viewport of [
     await page.emulateMedia({ reducedMotion: "reduce" });
     await mobileFixture(page);
     for (const [path, label, option, sort] of [
-      ["movies", "A–Z", "Playtime: longest", "runtime_desc"],
-      ["series", "A–Z", "Year: newest", "year_desc"],
+      ["movies", "Title", "Playtime", "runtime"],
+      ["series", "Title", "Release year", "year"],
       ["discover", "Default order", "Highest rated", "rating"],
     ]) {
       await page.goto(`/${path}`);

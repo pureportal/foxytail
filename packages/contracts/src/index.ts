@@ -41,6 +41,7 @@ export type FranchisePart = components["schemas"]["FranchisePart"];
 export type MoviePage = components["schemas"]["MoviePage"];
 export type MovieFacets = components["schemas"]["MovieFacets"];
 export type MovieSort = components["schemas"]["MovieSort"];
+export type SortOrder = components["schemas"]["SortOrder"];
 export type CatalogSection = components["schemas"]["CatalogSection"];
 export type CatalogSort = components["schemas"]["CatalogSort"];
 export type WatchStatus = components["schemas"]["WatchStatus"];

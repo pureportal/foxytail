@@ -8,7 +8,7 @@ import {
   defaultMovieFilters,
   extraTypes,
   filterValues,
-  movieSortLabels,
+  titleSorts,
   Movies as Model,
   type MovieFilters,
   type RelatedTitleFilter,
@@ -83,7 +83,7 @@ export function Movies({
     let disposed = false;
     let forget = () => {};
     void run(async () => {
-      const filters = await browsingMemory.restore("movies", defaultMovieFilters, movieSortLabels);
+      const filters = await browsingMemory.restore("movies", defaultMovieFilters, titleSorts);
       if (disposed) return;
       await Promise.all([model.refresh("", filters), model.loadFacets()]);
       if (disposed) return;
@@ -122,12 +122,22 @@ export function Movies({
     Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
   );
   const active = activeFilterCount(state.filters);
-  const keep = { category: state.filters.category, sort: state.filters.sort };
+  const keep = {
+    category: state.filters.category,
+    sort: state.filters.sort,
+    order: state.filters.order,
+  };
   const clearFilters = () =>
     void run(() => model.refresh(query, { ...defaultMovieFilters, ...keep }));
   const resetBrowsing = () => {
     setQuery("");
-    void run(() => model.refresh("", { ...defaultMovieFilters, sort: state.filters.sort }));
+    void run(() =>
+      model.refresh("", {
+        ...defaultMovieFilters,
+        sort: state.filters.sort,
+        order: state.filters.order,
+      }),
+    );
   };
   if (state.selected)
     return (
@@ -206,7 +216,7 @@ export function Movies({
                 filters={state.filters}
                 facets={state.facets}
                 unit="movie"
-                sortLabels={movieSortLabels}
+                sorts={titleSorts}
                 active={active}
                 disabled={disabled}
                 apply={apply}

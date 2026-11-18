@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
-import type { TitleCategory } from "@foxytail/contracts";
+import { Platform, View } from "react-native";
+import type { SortOrder, TitleCategory } from "@foxytail/contracts";
 import {
   addedWithinDays,
   languageName,
@@ -9,9 +9,10 @@ import {
   runtimeLabels,
   watchStatusLabels,
   type RelatedTitleFilter,
+  type SortChoice,
 } from "@foxytail/features";
 import { Choice } from "./Choice";
-import { Chip, ChipRow } from "./controls";
+import { Chip, ChipRow, IconButton } from "./controls";
 import { FiltersButton } from "./FilterSheet";
 import { Tabs } from "./PageHeading";
 import {
@@ -30,6 +31,7 @@ type Browsable<Sort extends string> = RefinableTitles & {
   category: TitleCategory | "";
   related: RelatedTitleFilter | null;
   sort: Sort;
+  order: SortOrder;
 };
 
 type Selection<Sort extends string> = {
@@ -145,11 +147,20 @@ function selections<Sort extends string>(
   ];
 }
 
+function FilterRow({ children }: { children: ReactNode }) {
+  if (Platform.isTV) return <ChipRow>{children}</ChipRow>;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+      {children}
+    </View>
+  );
+}
+
 export function TitleBrowsing<Sort extends string>({
   filters,
   facets,
   unit,
-  sortLabels,
+  sorts,
   active,
   disabled,
   apply,
@@ -161,7 +172,7 @@ export function TitleBrowsing<Sort extends string>({
   filters: Browsable<Sort>;
   facets: TitleFacets;
   unit: TitleUnit;
-  sortLabels: Record<Sort, string>;
+  sorts: Record<Sort, SortChoice>;
   active: number;
   disabled: boolean;
   apply: (change: Partial<Browsable<Sort>>) => void;
@@ -218,17 +229,23 @@ export function TitleBrowsing<Sort extends string>({
         <Choice
           icon="sort"
           label="Sort"
-          options={(Object.entries(sortLabels) as [Sort, string][]).map(([id, label]) => ({
+          options={(Object.entries(sorts) as [Sort, SortChoice][]).map(([id, choice]) => ({
             id,
-            label,
+            label: choice.label,
           }))}
           value={filters.sort}
           disabled={disabled}
-          change={(sort) => apply({ sort })}
+          change={(sort) => apply({ sort, order: sorts[sort].order })}
+        />
+        <IconButton
+          icon={filters.order === "asc" ? "arrowUp" : "arrowDown"}
+          label={sorts[filters.sort].directions[filters.order]}
+          disabled={disabled}
+          action={() => apply({ order: filters.order === "asc" ? "desc" : "asc" })}
         />
         {actions}
       </View>
-      <ChipRow>
+      <FilterRow>
         <FiltersButton active={active} disabled={disabled} open={() => setSheet(true)} />
         {selections(filters, unit).map((selection) => (
           <Chip
@@ -252,7 +269,7 @@ export function TitleBrowsing<Sort extends string>({
           />
         ))}
         {active > 0 && <Chip title="Clear all" disabled={disabled} action={clear} />}
-      </ChipRow>
+      </FilterRow>
       {sheet && (
         <TitleFilterSheet
           filters={filters}

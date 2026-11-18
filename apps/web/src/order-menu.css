@@ -102,3 +102,44 @@
 .order-menu > button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
+.title-sort {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.title-sort > .order-menu-trigger {
+  flex: 1 1 auto;
+  width: auto;
+}
+.title-sort:has(> .order-direction) > .order-menu-trigger {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.order-direction {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0;
+  margin-inline-start: -1px;
+  border: 1px solid var(--hairline-strong);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: var(--pill);
+  border-end-end-radius: var(--pill);
+  background: var(--field);
+  color: var(--text);
+}
+.order-direction:hover:enabled {
+  background: var(--field-hover);
+  border-color: var(--accent-border);
+}
+.order-direction:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.order-direction .app-icon {
+  width: 1rem;
+  height: 1rem;
+}

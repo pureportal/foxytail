@@ -6,13 +6,12 @@ import {
   defaultMovieFilters,
   readRelatedTitleFilter,
   filterValues,
-  defaultSeriesFilters,
-  movieSortLabels,
   addedWithinDays,
   ratingThresholds,
   ratingSourceChoices,
   resolutions,
-  seriesSortLabels,
+  isSortOrder,
+  titleSorts,
   watchStatusLabels,
   type BookFilters,
   type MovieFilters,
@@ -23,7 +22,7 @@ import type {
   BookCategory,
   BookSort,
   MovieSort,
-  SeriesSort,
+  SortOrder,
   TitleCategory,
   WatchStatus,
 } from "@foxytail/contracts";
@@ -104,8 +103,21 @@ export function searchString(
   return query ? `?${query}` : "";
 }
 
-function choice<T extends string>(value: string | null, options: Record<T, string>, fallback: T) {
+function choice<T extends string>(value: string | null, options: Record<T, unknown>, fallback: T) {
   return value !== null && Object.hasOwn(options, value) ? (value as T) : fallback;
+}
+
+function titleOrdering(params: URLSearchParams) {
+  const sort = choice<MovieSort>(params.get("sort"), titleSorts, defaultMovieFilters.sort);
+  const order = params.get("order");
+  return { sort, order: isSortOrder(order) ? order : titleSorts[sort].order };
+}
+
+function titleOrderingSearch({ sort, order }: { sort: MovieSort; order: SortOrder }) {
+  return {
+    sort: sort === defaultMovieFilters.sort ? null : sort,
+    order: order === titleSorts[sort].order ? null : order,
+  };
 }
 
 function status(params: URLSearchParams): WatchStatus | "" {
@@ -181,7 +193,7 @@ export function movieFilters(search: string): MovieFilters {
     status: status(params),
     available: params.get("available") === "1",
     resolution: resolution(params),
-    sort: choice<MovieSort>(params.get("sort"), movieSortLabels, defaultMovieFilters.sort),
+    ...titleOrdering(params),
   };
 }
 
@@ -198,7 +210,7 @@ export function movieSearch(query: string, filters: MovieFilters) {
     available: filters.available ? 1 : null,
     resolution: filters.resolution,
     ...refinementSearch(filters),
-    sort: filters.sort === defaultMovieFilters.sort ? null : filters.sort,
+    ...titleOrderingSearch(filters),
   });
 }
 
@@ -214,7 +226,7 @@ export function seriesFilters(search: string): SeriesFilters {
     status: status(params),
     available: params.get("available") === "1",
     resolution: resolution(params),
-    sort: choice<SeriesSort>(params.get("sort"), seriesSortLabels, defaultSeriesFilters.sort),
+    ...titleOrdering(params),
   };
 }
 
@@ -230,7 +242,7 @@ export function seriesSearch(query: string, filters: SeriesFilters) {
     available: filters.available ? 1 : null,
     resolution: filters.resolution,
     ...refinementSearch(filters),
-    sort: filters.sort === defaultSeriesFilters.sort ? null : filters.sort,
+    ...titleOrderingSearch(filters),
   });
 }
 
