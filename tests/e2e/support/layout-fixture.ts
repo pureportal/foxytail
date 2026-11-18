@@ -125,6 +125,7 @@ export async function layoutFixture(
       delivery: ["original"],
       video_transcoding: false,
       assistant: false,
+      speech: false,
     },
     "/music/queue": { items: [], position: 0, repeat_mode: "off", shuffle: false, revision: 0 },
     "/television/queue": null,

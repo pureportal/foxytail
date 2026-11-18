@@ -55,8 +55,11 @@ const icons = {
   trash: "Trash2",
   edit: "Pencil",
   cast: "Cast",
+  system: "Settings",
+  microphone: "Mic",
+  stop: "Square",
 };
-const filled = new Set(["play", "pause", "skipBack", "skipForward"]);
+const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop"]);
 const size = 72;
 const target = new URL("../apps/android/src/assets/icons/", import.meta.url);
 

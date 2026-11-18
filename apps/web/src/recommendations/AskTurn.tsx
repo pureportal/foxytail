@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Api } from "@foxytail/sdk";
 import {
   recommendationCategory,
+  turnQuestion,
   type RecommendationTurn,
   type RecommendedTitle,
 } from "@foxytail/features";
@@ -29,11 +30,12 @@ export function AskTurn({
 }) {
   const category = recommendationCategory(turn.kind);
   const answer = turn.answer;
+  const question = turnQuestion(turn);
   return (
-    <section className="ask-turn" data-latest={latest || undefined} aria-label={turn.question}>
+    <section className="ask-turn" data-latest={latest || undefined} aria-label={question}>
       <p className="ask-question">
-        <Icon name={category.icon} />
-        {turn.question}
+        <Icon name={turn.spoken ? "microphone" : category.icon} />
+        {question}
       </p>
       {turn.state === "loading" && (
         <div className="ask-thinking" role="status" aria-label="Thinking">
@@ -53,7 +55,7 @@ export function AskTurn({
           {turn.kind === "playlist" ? (
             <AskPlaylist
               api={api}
-              name={turn.question}
+              name={question}
               answer={answer}
               run={run}
               onPlay={onPlayTracks}

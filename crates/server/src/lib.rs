@@ -33,6 +33,7 @@ pub mod recommendations;
 pub mod remote;
 pub mod requests;
 pub mod security;
+pub mod speech;
 pub mod television;
 pub mod uploads;
 pub mod wanted;
@@ -65,6 +66,7 @@ pub struct AppState {
     pub(crate) app_updates: Arc<app_updates::ReleaseSource>,
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
     pub(crate) downloader: Arc<downloader::Host>,
+    pub(crate) speech: Arc<speech::Speech>,
 }
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
     let schema = config.schema.clone();
@@ -100,6 +102,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         server_id,
         encoder_identity: Arc::new(tokio::sync::OnceCell::new()),
         downloader: Arc::new(downloader::Host::default()),
+        speech: Arc::new(speech::Speech::default()),
     })
 }
 #[utoipa::path(get, path = "/.well-known/media-platform", operation_id = "discovery", responses((status = 200, body = api::models::Discovery), (status = "default", body = api::models::Error)), security(()))]
@@ -171,6 +174,7 @@ async fn capabilities(
         delivery: vec!["original".into(), "hls-fmp4".into()],
         video_transcoding: state.config.encoder.is_some() || state.config.cpu_transcode,
         assistant,
+        speech: assistant && state.speech.available(&state),
     }))
 }
 pub fn router(state: AppState) -> Router {
@@ -319,6 +323,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/items/{id}/watched",put(catalog::watched))
         .route("/api/v1/recommendations",post(recommendations::api::ask))
         .route("/api/v1/recommendations/{id}",get(recommendations::api::answer))
+        .route("/api/v1/speech",put(speech::api::update))
+        .route("/api/v1/speech/warmup",post(speech::api::warmup))
+        .route("/api/v1/speech/transcriptions",post(speech::api::transcribe))
         .route("/api/v1/requests",get(requests::list).post(requests::create))
         .route("/api/v1/requests/quota",get(requests::policy::api::inspect_usage))
         .route("/api/v1/request-policy-profiles",get(requests::policy::profiles::list))

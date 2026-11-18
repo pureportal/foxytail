@@ -103,6 +103,7 @@ async function askFixture(page: Page, response: unknown = answer) {
         delivery: ["original"],
         video_transcoding: false,
         assistant: true,
+        speech: false,
       },
     }),
   );
@@ -156,7 +157,7 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page
     .getByRole("group", { name: "Recommend" })
-    .getByRole("button", { name: "Movies" })
+    .getByRole("button", { name: "Movies", exact: true })
     .click();
   await page.getByRole("textbox", { name: "What would you like to watch?" }).fill("Shorter please");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -171,12 +172,14 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
       question: "Something calm tonight",
       kind: "any",
       language: expect.any(String),
+      spoken: false,
       previous: [],
     },
     {
       question: "Shorter please",
       kind: "movie",
       language: expect.any(String),
+      spoken: false,
       previous: [
         { question: "Something calm tonight", titles: ["The Long Journey Home", "Arrival"] },
       ],
@@ -228,12 +231,84 @@ test("Ask AI suggests per category and saves playlists", async ({ page }) => {
     .click();
   await expect(page.getByRole("region", { name: "Calmer" }).getByText("Coastline")).toBeVisible();
   expect(asked).toEqual([
-    { question: "Road trip", kind: "playlist", language: expect.any(String), previous: [] },
+    {
+      question: "Road trip",
+      kind: "playlist",
+      language: expect.any(String),
+      spoken: false,
+      previous: [],
+    },
     {
       question: "Calmer",
       kind: "playlist",
       language: expect.any(String),
+      spoken: false,
       previous: [{ question: "Road trip", titles: ["Highway Lights", "Coastline"] }],
+    },
+  ]);
+  expect(unhandled).toEqual([]);
+});
+
+test("Ask AI takes a spoken question and shows what it understood", async ({ page }) => {
+  const { unhandled, asked } = await askFixture(page, {
+    ...answer,
+    understood: "A nice horror movie with some fun",
+  });
+  await page.route("**/api/v1/server/capabilities", (route) =>
+    route.fulfill({
+      json: {
+        server_id: "layout-server",
+        api_version: "1",
+        delivery: ["original"],
+        video_transcoding: false,
+        assistant: true,
+        speech: true,
+      },
+    }),
+  );
+  await page.route("**/api/v1/speech/warmup", (route) => route.fulfill({ status: 204 }));
+  const recordings: Buffer[] = [];
+  await page.route("**/api/v1/speech/transcriptions", async (route) => {
+    recordings.push(route.request().postDataBuffer()!);
+    await route.fulfill({ json: { text: "A nice horror smoothie with some run" } });
+  });
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      const volume = context.createGain();
+      const microphone = context.createMediaStreamDestination();
+      volume.gain.value = 0.4;
+      tone.connect(volume).connect(microphone);
+      volume.gain.setValueAtTime(0, context.currentTime + 0.8);
+      tone.start();
+      return microphone.stream;
+    };
+  });
+  await page.goto("/ask");
+  await page.getByRole("button", { name: "Speak", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Stop listening", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const turn = page.getByRole("region", { name: "A nice horror movie with some fun" });
+  await expect(turn.getByText("Quiet, thoughtful journeys.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Speak", exact: true })).toBeEnabled();
+  expect(recordings).toHaveLength(1);
+  const wav = recordings[0];
+  expect(wav.subarray(0, 4).toString("ascii")).toBe("RIFF");
+  expect(wav.readUInt16LE(22)).toBe(1);
+  expect(wav.readUInt32LE(24)).toBe(16_000);
+  expect(wav.readUInt16LE(34)).toBe(16);
+  expect(wav.readUInt32LE(40) / 32_000).toBeGreaterThan(1.5);
+  expect(asked).toEqual([
+    {
+      question: "A nice horror smoothie with some run",
+      kind: "any",
+      language: expect.any(String),
+      spoken: true,
+      previous: [],
     },
   ]);
   expect(unhandled).toEqual([]);

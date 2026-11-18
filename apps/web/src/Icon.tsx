@@ -52,6 +52,7 @@ import {
   LogIn,
   LogOut,
   Maximize,
+  Mic,
   Minimize,
   Minus,
   MonitorSmartphone,
@@ -201,6 +202,8 @@ const drawings = {
   bellRing: BellRing,
   history: History,
   external: ExternalLink,
+  microphone: Mic,
+  stop: Square,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof drawings;

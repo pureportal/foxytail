@@ -47,6 +47,8 @@ impl Source {
 
 #[derive(Debug, Deserialize, PartialEq)]
 pub(super) struct Picks {
+    #[serde(default)]
+    pub understood: Option<String>,
     pub intro: String,
     pub source: Source,
     pub picks: Vec<Pick>,
@@ -102,6 +104,10 @@ impl Picks {
             .take(range(kind).1)
             .collect();
         (!picks.is_empty()).then(|| Self {
+            understood: self
+                .understood
+                .map(|understood| clean(&understood, 500))
+                .filter(|understood| !understood.is_empty()),
             intro: clean(&self.intro, 1000),
             source: if kind == RecommendationKind::Playlist {
                 Source::Library
@@ -113,13 +119,13 @@ impl Picks {
     }
 }
 
-pub(super) fn schema(kind: RecommendationKind) -> Value {
+pub(super) fn schema(kind: RecommendationKind, spoken: bool) -> Value {
     let kinds: Vec<&str> = KINDS
         .iter()
         .filter(|(value, _)| kind.allows(*value))
         .map(|(_, name)| *name)
         .collect();
-    json!({
+    let mut schema = json!({
         "type": "object",
         "additionalProperties": false,
         "required": ["intro", "source", "picks"],
@@ -142,10 +148,20 @@ pub(super) fn schema(kind: RecommendationKind) -> Value {
                 },
             },
         },
-    })
+    });
+    if spoken {
+        schema["properties"]["understood"] = json!({"type": "string"});
+        schema["required"] = json!(["understood", "intro", "source", "picks"]);
+    }
+    schema
 }
 
-pub(super) fn instructions(language: &str, kind: RecommendationKind, child: bool) -> String {
+pub(super) fn instructions(
+    language: &str,
+    kind: RecommendationKind,
+    child: bool,
+    spoken: bool,
+) -> String {
     let scope = match kind {
         RecommendationKind::Any => {
             "movies, series, books or songs; recommend movies and series unless the request is about reading or music"
@@ -168,8 +184,13 @@ pub(super) fn instructions(language: &str, kind: RecommendationKind, child: bool
     } else {
         ""
     };
+    let speech = if spoken {
+        " The new request was spoken and written down by speech recognition, so some words may be misheard. Treat it as the request the viewer most likely meant, using the library titles, the earlier turns and similar-sounding words to recover misheard titles, names and words. Put that request in understood as the viewer would have typed it: keep their language and every word that was heard correctly, and change only what was misheard."
+    } else {
+        ""
+    };
     format!(
-        "You recommend what to watch, read and listen to inside a home media app. Allowed picks: {scope}. The input lists the titles in the viewer's library, their recent history and their favorites. The library list is complete for the allowed kinds: a title that is not on it is not in the library. First decide source from the request and the earlier turns: library when the viewer wants titles they already have, outside when they want titles they do not have yet (for example \"not from my library\", \"something new\", \"what should I get\"), otherwise any. With library, pick only titles from the library list and use their exact library title. With outside, pick only titles that are not on the library list. With any, mix the best fits from the library and from outside. Suggest {fewest} to {most} picks that fit the request, best match first; the app shows the best ten that it can match, so give a few more than ten when you can. Give fewer only when the request is very narrow. Every pick must be exactly the allowed kind: for anime, only animated works, never a live-action film or series of the same name; give the year of the version you mean. Use the history and favorites to understand the viewer's taste and do not suggest titles they have already watched or read unless they ask for it. Earlier turns of the conversation are included; treat the new request as a refinement of them and do not repeat titles already suggested unless asked. For every pick give its original release year when you know it, creator (the main author of a book or the main artist of a song, otherwise null) and a reason: one or two short sentences about the work itself and why it fits this request. The app already shows whether a pick is in the library, so never mention in reasons or intro whether a title is or is not in the library, and never mention other picks. intro is one short sentence that sums up the selection. Write intro and reasons in the language with the BCP 47 tag {language}, as plain text without markdown. Search the web for recent or upcoming releases or when the request depends on current information.{audience}"
+        "You recommend what to watch, read and listen to inside a home media app. Allowed picks: {scope}. The input lists the titles in the viewer's library, their recent history and their favorites. The library list is complete for the allowed kinds: a title that is not on it is not in the library. First decide source from the request and the earlier turns: library when the viewer wants titles they already have, outside when they want titles they do not have yet (for example \"not from my library\", \"something new\", \"what should I get\"), otherwise any. With library, pick only titles from the library list and use their exact library title. With outside, pick only titles that are not on the library list. With any, mix the best fits from the library and from outside. Suggest {fewest} to {most} picks that fit the request, best match first; the app shows the best ten that it can match, so give a few more than ten when you can. Give fewer only when the request is very narrow. Every pick must be exactly the allowed kind: for anime, only animated works, never a live-action film or series of the same name; give the year of the version you mean. Use the history and favorites to understand the viewer's taste and do not suggest titles they have already watched or read unless they ask for it. Earlier turns of the conversation are included; treat the new request as a refinement of them and do not repeat titles already suggested unless asked. For every pick give its original release year when you know it, creator (the main author of a book or the main artist of a song, otherwise null) and a reason: one or two short sentences about the work itself and why it fits this request. The app already shows whether a pick is in the library, so never mention in reasons or intro whether a title is or is not in the library, and never mention other picks. intro is one short sentence that sums up the selection. Write intro and reasons in the language with the BCP 47 tag {language}, as plain text without markdown. Search the web for recent or upcoming releases or when the request depends on current information.{audience}{speech}"
     )
 }
 
@@ -190,6 +211,7 @@ mod tests {
     #[test]
     fn picks_are_trimmed_deduplicated_and_limited_to_the_requested_kind() {
         let picks = Picks {
+            understood: Some("  A nice horror movie with some fun ".into()),
             intro: " Mind-bending picks ".into(),
             source: Source::Any,
             picks: vec![
@@ -205,6 +227,10 @@ mod tests {
             ],
         };
         let movies = picks.normalized(RecommendationKind::AnimeMovie).unwrap();
+        assert_eq!(
+            movies.understood.as_deref(),
+            Some("A nice horror movie with some fun")
+        );
         assert_eq!(movies.intro, "Mind-bending picks");
         assert_eq!(
             movies
@@ -216,6 +242,7 @@ mod tests {
         );
         assert_eq!(movies.picks[0].reason, "Because.");
         let empty = Picks {
+            understood: None,
             intro: String::new(),
             source: Source::Any,
             picks: vec![pick("Dark", RecommendedKind::Series)],
@@ -226,6 +253,7 @@ mod tests {
     #[test]
     fn songs_are_told_apart_by_artist() {
         let songs = Picks {
+            understood: Some("   ".into()),
             intro: String::new(),
             source: Source::Outside,
             picks: vec![
@@ -245,6 +273,7 @@ mod tests {
             ],
         };
         let playlist = songs.normalized(RecommendationKind::Playlist).unwrap();
+        assert_eq!(playlist.understood, None);
         assert_eq!(playlist.source, Source::Library);
         assert_eq!(
             playlist
@@ -259,7 +288,8 @@ mod tests {
     #[test]
     fn schema_offers_only_the_requested_kinds() {
         let kinds = |kind| {
-            schema(kind)["properties"]["picks"]["items"]["properties"]["kind"]["enum"].clone()
+            schema(kind, false)["properties"]["picks"]["items"]["properties"]["kind"]["enum"]
+                .clone()
         };
         assert_eq!(kinds(RecommendationKind::AnimeSeries), json!(["series"]));
         assert_eq!(kinds(RecommendationKind::Playlist), json!(["song"]));
@@ -275,8 +305,20 @@ mod tests {
         assert!(Source::Outside.admits(false) && !Source::Outside.admits(true));
         assert!(Source::Any.admits(true) && Source::Any.admits(false));
         assert_eq!(
-            schema(RecommendationKind::Movie)["properties"]["source"]["enum"],
+            schema(RecommendationKind::Movie, false)["properties"]["source"]["enum"],
             json!(["library", "outside", "any"])
         );
+    }
+
+    #[test]
+    fn spoken_requests_ask_for_the_understood_request() {
+        let typed = schema(RecommendationKind::Any, false);
+        assert!(typed["properties"].get("understood").is_none());
+        assert_eq!(typed["required"], json!(["intro", "source", "picks"]));
+        let spoken = schema(RecommendationKind::Any, true);
+        assert_eq!(spoken["properties"]["understood"], json!({"type": "string"}));
+        assert_eq!(spoken["required"][0], "understood");
+        assert!(!instructions("en", RecommendationKind::Any, false, false).contains("understood"));
+        assert!(instructions("en", RecommendationKind::Any, false, true).contains("understood"));
     }
 }

@@ -25,6 +25,7 @@ pub struct AssistantOverview {
     pub active: Option<Uuid>,
     pub providers: Vec<ProviderOption>,
     pub connections: Vec<AssistantConnection>,
+    pub speech: crate::speech::SpeechStatus,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -241,6 +242,7 @@ pub async fn overview(
             })
             .collect(),
         connections,
+        speech: state.speech.status(&state),
     }))
 }
 

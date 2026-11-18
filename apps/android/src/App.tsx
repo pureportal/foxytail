@@ -42,6 +42,7 @@ import type {
   RemoteReceiver,
 } from "@foxytail/contracts";
 import Media from "./specs/NativeMedia";
+import Speech from "./specs/NativeSpeech";
 import { nativeTransport } from "./transport";
 import { Button, IconButton } from "./controls";
 import { ThemedModal } from "./ThemedModal";
@@ -147,12 +148,19 @@ export function App() {
   const [tab, setTab] = useState<NativeTab>("home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [assistant, setAssistant] = useState(false);
+  const [voice, setVoice] = useState(false);
   useEffect(() => {
     setAssistant(false);
+    setVoice(false);
     if (!api || !identity) return;
     let active = true;
     serverCapabilities(api).then(
-      (capabilities) => active && setAssistant(capabilities.assistant),
+      async (capabilities) => {
+        if (!active) return;
+        setAssistant(capabilities.assistant);
+        const microphone = capabilities.speech && (await Speech.available());
+        if (active) setVoice(microphone);
+      },
       () => active && setAssistant(false),
     );
     return () => {
@@ -1499,6 +1507,7 @@ export function App() {
                   openRequests={() => selectTab("requests")}
                   question={askQuestion}
                   questionAsked={() => setAskQuestion(null)}
+                  voice={voice}
                 />
               )}
               {(tab === "movies" || tab === "series") && franchiseView && (

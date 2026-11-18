@@ -8,9 +8,13 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.uimanager.ViewManager
 
 class MediaPackage : BaseReactPackage() {
-    override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? = if (name == MediaModule.NAME) MediaModule(reactContext) else null
+    override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? = when (name) {
+        MediaModule.NAME -> MediaModule(reactContext)
+        SpeechModule.NAME -> SpeechModule(reactContext)
+        else -> null
+    }
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = listOf(ReaderPageViewManager())
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
-        mapOf(MediaModule.NAME to ReactModuleInfo(MediaModule.NAME, MediaModule.NAME, false, false, false, true))
+        listOf(MediaModule.NAME, SpeechModule.NAME).associateWith { ReactModuleInfo(it, it, false, false, false, true) }
     }
 }

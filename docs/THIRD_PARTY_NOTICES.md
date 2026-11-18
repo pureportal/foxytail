@@ -36,6 +36,12 @@ The server uses `notify` 8.2.0 under [CC0](licenses/notify-CC0.txt). Its `notify
 
 The server uses SQLx 0.9.0 with a [vendored PostgreSQL driver patch](../vendor/sqlx-postgres/README.foxytail.md). The published release can return an open transaction to the pool after cancelled BEGIN. The patch also prevents cancelled SAVEPOINT from discarding outer work through duplicate rollback guards. The vendor directory records the original crate checksum and changes. SQLx is dual-licensed under [MIT](licenses/sqlx-MIT.txt) and [Apache-2.0](licenses/sqlx-APACHE.txt); both notices are included in the server image. Cargo's lockfile pins the complete dependency graph.
 
+## Voice input
+
+The server links sherpa-onnx 2.0.1 under [Apache-2.0](licenses/sherpa-onnx-APACHE.txt) through its prebuilt static libraries. They also contain ONNX Runtime (MIT), kaldi-native-fbank, kaldi-decoder, OpenFst and SentencePiece (Apache-2.0), KissFFT (BSD-3-Clause) and utf8proc (MIT). The sherpa-onnx notice is included in the server image.
+
+The speech model is not bundled. When an administrator turns on voice input, the server downloads the int8 export of NVIDIA's [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), pinned by revision and SHA-256, from [k2-fsa's sherpa-onnx conversion](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8). The model is licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/); the conversion quantizes its weights to int8. Recordings are transcribed on the server and are not stored. A spoken recommendation request is sent to the AI provider as transcribed text, like a typed one.
+
 ## Test FFmpeg
 
 `scripts/build-test-ffmpeg.sh` builds checksum-pinned FFmpeg 9.0.2 with GPL-enabled libx264 for synthetic video fixtures, plus OpenH264 and zimg for software-encoding tests. It installs FFmpeg's GPL notices with those test tools. The production server image uses its separate LGPL configuration; its build does not include libx264.

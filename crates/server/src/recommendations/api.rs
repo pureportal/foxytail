@@ -34,6 +34,7 @@ struct Stored {
     kind: RecommendationKind,
     previous: Vec<super::models::RecommendationTurn>,
     child: bool,
+    spoken: bool,
 }
 
 fn invalid() -> ApiError {
@@ -77,6 +78,7 @@ fn input(request: RecommendationRequest, child: bool) -> ApiResult<Value> {
         "kind": request.kind,
         "previous": previous,
         "child": child,
+        "spoken": request.spoken,
     }))
 }
 
@@ -130,11 +132,12 @@ async fn recommend(
         "earlier_turns": stored.previous,
         "viewer": context::viewer(state, viewer, stored.kind).await?,
     });
-    let instructions = prompt::instructions(&stored.language, stored.kind, stored.child);
+    let instructions =
+        prompt::instructions(&stored.language, stored.kind, stored.child, stored.spoken);
     let prompt = ai::Prompt {
         instructions: &instructions,
         input: request.to_string(),
-        schema: prompt::schema(stored.kind),
+        schema: prompt::schema(stored.kind, stored.spoken),
         web_search: true,
     };
     let subject = ai::Subject::new(ai::Task::Recommendations, &stored.question);
@@ -173,6 +176,7 @@ async fn recommend(
         .join(", ");
     ai::history::settle(state, decision.run, ai::RunResult::Answered, Some(&summary)).await?;
     Ok(Ok(RecommendationAnswer {
+        understood: picks.understood.filter(|_| stored.spoken),
         intro: picks.intro,
         picks: titles,
         sources: decision.sources,
@@ -290,6 +294,7 @@ mod tests {
             language: "de-DE".into(),
             kind: RecommendationKind::Any,
             previous: Vec::new(),
+            spoken: false,
         }
     }
 
@@ -298,6 +303,10 @@ mod tests {
         let stored = input(request("  Something like Interstellar "), true).unwrap();
         assert_eq!(stored["question"], "Something like Interstellar");
         assert_eq!(stored["child"], true);
+        assert_eq!(stored["spoken"], false);
+        let mut spoken = request("A nice horror smoothie");
+        spoken.spoken = true;
+        assert_eq!(input(spoken, false).unwrap()["spoken"], true);
         assert!(input(request(" "), false).is_err());
         assert!(input(request(&"x".repeat(501)), false).is_err());
         let mut language = request("Comedy");

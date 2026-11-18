@@ -54,15 +54,19 @@ export class RecommendationConversation {
     this.publish({ kind });
   }
 
-  ask(question: string, kind = this.state.kind) {
+  ask(question: string, kind = this.state.kind, spoken = false) {
     const text = question.trim();
     if (!text || this.state.busy) return;
     const generation = this.generation;
     const earlier = this.state.turns;
-    this.publish({ turns: [...earlier, { question: text, kind, state: "loading" }], busy: true });
+    this.publish({
+      turns: [...earlier, { question: text, spoken, kind, state: "loading" }],
+      busy: true,
+    });
     void askRecommendations(
       this.api,
       text,
+      spoken,
       kind,
       this.language,
       earlier,

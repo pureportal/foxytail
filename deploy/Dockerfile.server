@@ -42,6 +42,7 @@ COPY --from=web /build/apps/web/dist /app/web
 COPY LICENSE /usr/share/licenses/foxytail/LICENSE
 COPY docs/licenses/notify-CC0.txt docs/licenses/notify-types-MIT.txt docs/licenses/notify-types-APACHE.txt /usr/share/licenses/notify/
 COPY docs/licenses/sqlx-MIT.txt docs/licenses/sqlx-APACHE.txt /usr/share/licenses/sqlx/
+COPY docs/licenses/sherpa-onnx-APACHE.txt /usr/share/licenses/sherpa-onnx/
 COPY licenses/discovery/ /usr/share/licenses/foxytail/discovery/
 ENV DB_HOST=db \
     DB_NAME=foxytail \

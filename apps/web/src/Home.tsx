@@ -93,6 +93,7 @@ export function Home({
   onEdit,
   onError,
   assistant,
+  voice,
   ask,
 }: {
   api: Api;
@@ -106,7 +107,8 @@ export function Home({
   onEdit: (item: Item) => void;
   onError: (error: unknown) => void;
   assistant: boolean;
-  ask: (question: string) => void;
+  voice: boolean;
+  ask: (question: string, spoken: boolean) => void;
 }) {
   const [content, setContent] = useState<HomeContent | null>(null);
   const [reload, setReload] = useState(0);
@@ -208,9 +210,11 @@ export function Home({
           {assistant && (
             <div className="home-ask">
               <AskComposer
+                api={api}
                 label="Ask AI what to watch"
                 placeholder="Ask AI what to watch"
                 disabled={false}
+                voice={voice}
                 onAsk={ask}
               />
             </div>

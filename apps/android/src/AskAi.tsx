@@ -8,6 +8,7 @@ import {
   recommendationCategories,
   recommendationCategory,
   recommendationTarget,
+  turnQuestion,
   type RecommendationCategory,
   type RecommendationKind,
   type RecommendedTitle,
@@ -21,6 +22,7 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
+import { useDictation, VoiceButton } from "./VoiceButton";
 
 const locale = Intl.DateTimeFormat().resolvedOptions().locale || "en";
 
@@ -92,6 +94,7 @@ export function AskAi({
   openRequests,
   question: initialQuestion,
   questionAsked,
+  voice,
 }: {
   api: Api;
   identity: Identity;
@@ -103,6 +106,7 @@ export function AskAi({
   openRequests: () => void;
   question?: string | null;
   questionAsked?: () => void;
+  voice: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -122,12 +126,14 @@ export function AskAi({
     conversation.ask(initialQuestion);
     questionAsked?.();
   }, [conversation, initialQuestion]);
-  const ask = (text: string, kind?: RecommendationKind) => {
+  const ask = (text: string, kind?: RecommendationKind, spoken = false) => {
     if (!text.trim() || busy) return;
     Keyboard.dismiss();
     setQuestion("");
-    conversation.ask(text, kind);
+    conversation.ask(text, kind, spoken);
   };
+  const dictation = useDictation(api, (text) => ask(text, undefined, true));
+  const listening = dictation.state.phase === "listening";
   const play = (pick: RecommendedTitle) =>
     void run(() =>
       pick.movie
@@ -151,7 +157,9 @@ export function AskAi({
       <View style={[styles.row, { gap: 8, flexWrap: "nowrap" }]}>
         <Input
           accessibilityLabel={category.prompt}
-          placeholder={turns.length ? "Ask a follow-up" : category.prompt}
+          placeholder={
+            listening ? "Listening…" : turns.length ? "Ask a follow-up" : category.prompt
+          }
           value={question}
           maxLength={500}
           returnKeyType="send"
@@ -159,6 +167,7 @@ export function AskAi({
           onSubmitEditing={() => ask(question)}
           style={{ flex: 1, borderRadius: 999 }}
         />
+        {voice && <VoiceButton {...dictation} disabled={busy} />}
         <Button
           primary
           icon="sparkles"
@@ -167,6 +176,9 @@ export function AskAi({
           action={() => ask(question)}
         />
       </View>
+      {dictation.state.phase === "idle" && dictation.state.error && (
+        <Text style={styles.error}>{dictation.state.error}</Text>
+      )}
       <ChipRow>
         {recommendationCategories.map((option) => (
           <Chip
@@ -211,8 +223,12 @@ export function AskAi({
                 backgroundColor: palette.accentTint,
               }}
             >
-              <Icon name={turnCategory.icon} size={16} color={palette.accent} />
-              <Text style={textStyles.label}>{turn.question}</Text>
+              <Icon
+                name={turn.spoken ? "microphone" : turnCategory.icon}
+                size={16}
+                color={palette.accent}
+              />
+              <Text style={textStyles.label}>{turnQuestion(turn)}</Text>
             </View>
             {turn.state === "loading" && (
               <ActivityIndicator
@@ -228,7 +244,7 @@ export function AskAi({
                 {turn.kind === "playlist" ? (
                   <AskPlaylist
                     api={api}
-                    name={turn.question}
+                    name={turnQuestion(turn)}
                     answer={answer}
                     run={run}
                     play={playTracks}

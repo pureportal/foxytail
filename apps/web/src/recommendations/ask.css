@@ -105,6 +105,44 @@
   background: color-mix(in oklab, var(--text) 8%, transparent);
   opacity: 1;
 }
+.ask-voice {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow 90ms linear;
+}
+.ask-voice:hover:enabled {
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.ask-voice[data-phase="listening"],
+.ask-voice[data-phase="listening"]:hover:enabled {
+  color: var(--color-accent);
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 12px)
+    color-mix(in oklab, var(--color-accent) 22%, transparent);
+}
+.ask-voice[data-phase="listening"] svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ask-voice[data-phase="transcribing"]:disabled {
+  opacity: 1;
+}
+.ask-composer[data-listening] {
+  border-color: color-mix(in oklab, var(--color-accent) 60%, transparent);
+}
 .ask-categories {
   display: flex;
   flex-wrap: wrap;

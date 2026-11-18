@@ -21,6 +21,8 @@ export function AskAi({
   identity,
   run,
   initialQuestion,
+  initialSpoken,
+  voice,
   openTitle,
   playMovie,
   playSeries,
@@ -32,6 +34,8 @@ export function AskAi({
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
   initialQuestion: string;
+  initialSpoken: boolean;
+  voice: boolean;
   openTitle: (target: TitleTarget) => void;
   playMovie: (id: string) => Promise<void>;
   playSeries: (id: string) => Promise<void>;
@@ -53,8 +57,8 @@ export function AskAi({
   } | null>(null);
   const category = recommendationCategory(kind);
   useEffect(() => {
-    if (initialQuestion) conversation.ask(initialQuestion);
-  }, [conversation, initialQuestion]);
+    if (initialQuestion) conversation.ask(initialQuestion, undefined, initialSpoken);
+  }, [conversation, initialQuestion, initialSpoken]);
   const play = (pick: RecommendedTitle) =>
     void run(() =>
       pick.movie
@@ -95,10 +99,12 @@ export function AskAi({
       </div>
       <div className="ask-controls">
         <AskComposer
+          api={api}
           label={category.prompt}
           placeholder={turns.length ? "Ask a follow-up" : category.prompt}
           disabled={busy}
-          onAsk={(question) => conversation.ask(question)}
+          voice={voice}
+          onAsk={(question, spoken) => conversation.ask(question, kind, spoken)}
         />
         <div className="ask-categories" role="group" aria-label="Recommend">
           {recommendationCategories.map((option) => (

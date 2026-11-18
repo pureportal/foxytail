@@ -13,6 +13,7 @@ import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { AssistantConnect } from "./AssistantConnect";
 import { AssistantHistory } from "./AssistantHistory";
+import { VoiceInput } from "./VoiceInput";
 import "./assistant.css";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
@@ -105,17 +106,19 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     setOverview(await ai_overview(api));
     setStale(false);
   }, [api]);
-  const signingIn = overview?.connections.some((connection) => connection.state === "signing_in");
+  const changing =
+    overview?.speech.state === "downloading" ||
+    overview?.connections.some((connection) => connection.state === "signing_in");
   useEffect(() => {
     void run(refresh);
   }, [run, refresh]);
   useEffect(() => {
     const timer = window.setInterval(
       () => void refresh().catch(() => setStale(true)),
-      signingIn ? 1_500 : 15_000,
+      changing ? 1_500 : 15_000,
     );
     return () => window.clearInterval(timer);
-  }, [refresh, signingIn]);
+  }, [refresh, changing]);
   const listed = overview?.connections;
   const firstReady = listed?.find((connection) => connection.state === "ready");
   return (
@@ -180,6 +183,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
                 void refresh().catch(() => setStale(true));
               }}
             />
+          )}
+          {overview.connections.length > 0 && (
+            <VoiceInput api={api} run={run} status={overview.speech} refresh={refresh} />
           )}
           {overview.connections.length > 0 && <AssistantHistory api={api} />}
         </>

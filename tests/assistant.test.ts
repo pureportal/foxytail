@@ -34,6 +34,7 @@ function connection(change: Partial<AssistantConnection>): AssistantConnection {
 
 const overview: AssistantOverview = {
   autopilot: true,
+  speech: { state: "off", progress: null, download_size: 670_576_784 },
   active: "claude-id",
   providers: [
     {

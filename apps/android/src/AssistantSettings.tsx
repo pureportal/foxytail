@@ -28,6 +28,7 @@ import { Choice } from "./Choice";
 import { Button, Check, Field, useStyles } from "./controls";
 import { usePalette } from "./palette";
 import { Text } from "./ThemedText";
+import { VoiceInput } from "./VoiceInput";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -349,6 +350,7 @@ function ActiveChoice({
           })
         }
       />
+      <VoiceInput api={api} run={run} status={overview.speech} refresh={refresh} />
     </View>
   );
 }
@@ -362,17 +364,19 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     setOverview(await ai_overview(api));
     setStale(false);
   }, [api]);
-  const signingIn = overview?.connections.some((connection) => connection.state === "signing_in");
+  const changing =
+    overview?.speech.state === "downloading" ||
+    overview?.connections.some((connection) => connection.state === "signing_in");
   useEffect(() => {
     void run(refresh);
   }, [run, refresh]);
   useEffect(() => {
     const timer = setInterval(
       () => void refresh().catch(() => setStale(true)),
-      signingIn ? 2_000 : 15_000,
+      changing ? 2_000 : 15_000,
     );
     return () => clearInterval(timer);
-  }, [refresh, signingIn]);
+  }, [refresh, changing]);
   return (
     <ScrollView contentContainerStyle={[styles.form, { paddingBottom: 32 }]}>
       {stale && <Text style={styles.error}>Status could not be refreshed.</Text>}

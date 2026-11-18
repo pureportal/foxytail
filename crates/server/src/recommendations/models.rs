@@ -60,6 +60,8 @@ pub struct RecommendationRequest {
     pub kind: RecommendationKind,
     #[serde(default)]
     pub previous: Vec<RecommendationTurn>,
+    #[serde(default)]
+    pub spoken: bool,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
@@ -100,6 +102,7 @@ impl RecommendedTitle {
 
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RecommendationAnswer {
+    pub understood: Option<String>,
     pub intro: String,
     pub picks: Vec<RecommendedTitle>,
     pub sources: Vec<WebSource>,

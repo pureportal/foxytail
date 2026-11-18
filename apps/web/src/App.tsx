@@ -68,6 +68,7 @@ import { Icon } from "./Icon";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { useRemoteControl } from "./useRemoteControl";
 import { Home } from "./Home";
+import { speechRecordingSupported } from "./recommendations/speechRecorder";
 import { Modal } from "./Modal";
 import { ErrorNotice } from "./ErrorNotice";
 import { Toasts, notify } from "./Toasts";
@@ -149,12 +150,18 @@ export function App() {
   const [choosingViewers, setChoosingViewers] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [assistant, setAssistant] = useState(false);
+  const [speech, setSpeech] = useState(false);
   useEffect(() => {
     setAssistant(false);
+    setSpeech(false);
     if (!identity) return;
     let active = true;
     serverCapabilities(api).then(
-      (capabilities) => active && setAssistant(capabilities.assistant),
+      (capabilities) => {
+        if (!active) return;
+        setAssistant(capabilities.assistant);
+        setSpeech(capabilities.speech && speechRecordingSupported());
+      },
       () => active && setAssistant(false),
     );
     return () => {
@@ -450,11 +457,11 @@ export function App() {
     const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
     if (generation === scope.current) playItem(item);
   }
-  function askAi(question: string) {
+  function askAi(question: string, spoken = false) {
     navigate({
       screen: "Ask AI",
       detail: null,
-      search: `?${new URLSearchParams({ q: question })}`,
+      search: `?${new URLSearchParams(spoken ? { q: question, voice: "1" } : { q: question })}`,
     });
   }
   function playMovieById(id: string) {
@@ -1306,6 +1313,7 @@ export function App() {
                         onEdit={setEditing}
                         onError={playbackError}
                         assistant={assistant}
+                        voice={speech}
                         ask={askAi}
                       />
                     )}
@@ -1316,6 +1324,8 @@ export function App() {
                         identity={identity}
                         run={run}
                         initialQuestion={new URLSearchParams(route.search).get("q") ?? ""}
+                        initialSpoken={new URLSearchParams(route.search).get("voice") === "1"}
+                        voice={speech}
                         openTitle={openTitle}
                         playMovie={playMovieById}
                         playSeries={(id) => startVideo(id)}

@@ -15,6 +15,7 @@ export type RecommendedTitle = components["schemas"]["RecommendedTitle"];
 
 export type RecommendationTurn = {
   question: string;
+  spoken: boolean;
   kind: RecommendationKind;
   state: "loading" | "done" | "failed";
   answer?: RecommendationAnswer;
@@ -216,12 +217,16 @@ export async function saveRecommendationPlaylist(api: Api, name: string, items: 
   });
 }
 
+export function turnQuestion(turn: RecommendationTurn) {
+  return turn.answer?.understood ?? turn.question;
+}
+
 export function previousTurns(turns: readonly RecommendationTurn[]) {
   return turns
     .filter((turn) => turn.state === "done" && turn.answer)
     .slice(-PREVIOUS_LIMIT)
     .map((turn) => ({
-      question: turn.question,
+      question: turnQuestion(turn),
       titles: turn.answer!.picks.map((pick) => pick.title),
     }));
 }
@@ -229,6 +234,7 @@ export function previousTurns(turns: readonly RecommendationTurn[]) {
 export async function askRecommendations(
   api: Api,
   question: string,
+  spoken: boolean,
   kind: RecommendationKind,
   language: string,
   earlier: readonly RecommendationTurn[],
@@ -241,6 +247,7 @@ export async function askRecommendations(
       kind,
       language,
       previous: previousTurns(earlier),
+      spoken,
     });
     const started = Date.now();
     while (response.state === "running" && Date.now() - started < 600_000) {
@@ -250,14 +257,15 @@ export async function askRecommendations(
     }
     if (!current()) return null;
     return response.state === "done" && response.answer
-      ? { question, kind, state: "done", answer: response.answer }
+      ? { question, spoken, kind, state: "done", answer: response.answer }
       : {
           question,
+          spoken,
           kind,
           state: "failed",
           error: message(new ApiError(response.error ?? "recommendation_failed", 200)),
         };
   } catch (error) {
-    return current() ? { question, kind, state: "failed", error: message(error) } : null;
+    return current() ? { question, spoken, kind, state: "failed", error: message(error) } : null;
   }
 }

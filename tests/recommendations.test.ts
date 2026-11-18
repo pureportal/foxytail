@@ -10,6 +10,7 @@ import {
   recommendationPlayable,
   recommendationTarget,
   recommendationTracks,
+  turnQuestion,
   type RecommendationTurn,
   type RecommendedTitle,
 } from "../packages/features/src/recommendations.ts";
@@ -83,11 +84,18 @@ function api(responses: unknown[], calls: unknown[][]) {
 
 test("recommendations poll until answered and send earlier turns", async () => {
   const calls: unknown[][] = [];
-  const answer = { intro: "", picks: [pick("Inception", true)], sources: [], integration_id: null };
+  const answer = {
+    understood: null,
+    intro: "",
+    picks: [pick("Inception", true)],
+    sources: [],
+    integration_id: null,
+  };
   const earlier: RecommendationTurn[] = [
-    { question: "Old", kind: "any", state: "failed", error: "No" },
+    { question: "Old", spoken: false, kind: "any", state: "failed", error: "No" },
     {
       question: "Sci-fi",
+      spoken: false,
       kind: "movie",
       state: "done",
       answer: { ...answer, picks: [pick("Dune"), pick("Arrival")] },
@@ -103,13 +111,20 @@ test("recommendations poll until answered and send earlier turns", async () => {
       calls,
     ),
     "Lighter",
+    false,
     "any",
     "de-DE",
     earlier,
     () => true,
     async () => undefined,
   );
-  assert.deepEqual(result, { question: "Lighter", kind: "any", state: "done", answer });
+  assert.deepEqual(result, {
+    question: "Lighter",
+    spoken: false,
+    kind: "any",
+    state: "done",
+    answer,
+  });
   assert.deepEqual(calls[0], [
     "/api/v1/recommendations",
     "POST",
@@ -118,6 +133,7 @@ test("recommendations poll until answered and send earlier turns", async () => {
       kind: "any",
       language: "de-DE",
       previous: [{ question: "Sci-fi", titles: ["Dune", "Arrival"] }],
+      spoken: false,
     },
     undefined,
   ]);
@@ -133,6 +149,7 @@ test("recommendation failures become readable messages and stale answers are dro
   const failed = await askRecommendations(
     api([{ id: "r", state: "failed", error: "recommendation_empty" }], []),
     "?",
+    false,
     "any",
     "en",
     [],
@@ -143,6 +160,7 @@ test("recommendation failures become readable messages and stale answers are dro
   const unavailable = await askRecommendations(
     api([new ApiError("assistant_unavailable", 409)], []),
     "Comedy",
+    false,
     "any",
     "en",
     [],
@@ -153,6 +171,7 @@ test("recommendation failures become readable messages and stale answers are dro
   const stale = await askRecommendations(
     api([{ id: "r", state: "running" }], []),
     "Comedy",
+    false,
     "any",
     "en",
     [],
@@ -164,9 +183,10 @@ test("recommendation failures become readable messages and stale answers are dro
   assert.equal(stale, null);
   const many = Array.from({ length: 6 }, (_, index) => ({
     question: `Q${index}`,
+    spoken: false,
     kind: "any" as const,
     state: "done" as const,
-    answer: { intro: "", picks: [], sources: [], integration_id: null },
+    answer: { understood: null, intro: "", picks: [], sources: [], integration_id: null },
   }));
   assert.deepEqual(
     previousTurns(many).map((turn) => turn.question),
@@ -198,6 +218,7 @@ test("songs open their album and feed playlists", () => {
   assert.equal(recommendationPlayable(song), true);
   assert.deepEqual(
     recommendationTracks({
+      understood: null,
       intro: "",
       picks: [song, pick("Dune")],
       sources: [],
@@ -210,6 +231,7 @@ test("songs open their album and feed playlists", () => {
 test("a conversation keeps turns, follow-up kinds and request state in one place", async () => {
   const calls: unknown[][] = [];
   const answer = {
+    understood: null,
     intro: "",
     picks: [pick("Inception", true), { ...pick("Arrival"), discover: discover("329865") }],
     sources: [],
@@ -251,4 +273,43 @@ test("a conversation keeps turns, follow-up kinds and request state in one place
   conversation.reset();
   assert.deepEqual(conversation.getSnapshot().turns, []);
   assert.ok(updates.length > 0);
+});
+
+test("spoken questions show and carry forward the request the assistant understood", async () => {
+  const calls: unknown[][] = [];
+  const answer = {
+    understood: "A nice horror movie with some fun",
+    intro: "",
+    picks: [pick("Tucker and Dale vs. Evil")],
+    sources: [],
+    integration_id: null,
+  };
+  const conversation = new RecommendationConversation(
+    api(
+      [
+        { id: "a", state: "done", answer },
+        { id: "b", state: "done", answer: { ...answer, understood: null } },
+      ],
+      calls,
+    ),
+    "en",
+  );
+  conversation.ask("A nice horror smoothie with some run", "movie", true);
+  await new Promise((resolve) => setTimeout(resolve));
+  const [first] = conversation.getSnapshot().turns;
+  assert.equal(first!.spoken, true);
+  assert.equal(first!.question, "A nice horror smoothie with some run");
+  assert.equal(turnQuestion(first!), "A nice horror movie with some fun");
+  assert.equal((calls[0]![2] as { spoken: boolean }).spoken, true);
+  conversation.ask("Shorter");
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(calls[1]![2], {
+    question: "Shorter",
+    kind: "any",
+    language: "en",
+    previous: [
+      { question: "A nice horror movie with some fun", titles: ["Tucker and Dale vs. Evil"] },
+    ],
+    spoken: false,
+  });
 });

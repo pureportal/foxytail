@@ -176,7 +176,12 @@ export class Api {
     if (!response.ok) this.rejected(response.status, await response.json().catch(() => null));
     return response.blob();
   }
-  async sendBytes<T>(path: string, body: Blob, signal?: AbortSignal): Promise<T> {
+  async sendBytes<T>(
+    path: string,
+    body: Blob,
+    signal?: AbortSignal,
+    method: "PUT" | "POST" = "PUT",
+  ): Promise<T> {
     const generation = this.generation;
     if (!path.startsWith("/api/v1/") || /[\\#]/.test(path)) throw new Error("Invalid API path");
     const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
@@ -188,7 +193,7 @@ export class Api {
     const send = async (token: string | null) => {
       if (token) headers.Authorization = `Bearer ${token}`;
       return this.transport(`${this.origin}${path}`, {
-        method: "PUT",
+        method,
         headers,
         body,
         credentials: token ? "omit" : "include",
