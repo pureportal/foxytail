@@ -34,6 +34,9 @@ import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 import type { NativeTab } from "./Navigation";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { AppTile } from "./launcher/AppTile";
+import { AppsDialog } from "./launcher/AppsDialog";
+import { launchApp, useLauncher } from "./launcher/launcherStore";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -287,6 +290,9 @@ export function Home({
 }) {
   const posterWidth = usePosterWidth();
   const memory = useListMemory<Item>("home");
+  const { pinnedApps } = useLauncher();
+  const [browsingApps, setBrowsingApps] = useState(false);
+  const launcher = Platform.isTV && !identity.child;
   const [content, setContent] = useState<HomeContent | null>(null);
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState<Item | null>(null);
@@ -412,6 +418,22 @@ export function Home({
         />
       ) : (
         <ScrollView {...pageScroll} refreshControl={pullRefresh}>
+          {launcher && pinnedApps.length > 0 && (
+            <Shelf
+              title="Apps"
+              entries={pinnedApps.map((app) => ({ id: app.package, app }))}
+              more={{ label: "All apps", action: () => setBrowsingApps(true) }}
+              render={({ app }) => (
+                <View style={{ padding: 6 }}>
+                  <AppTile
+                    app={app}
+                    width={posterWidth * 1.6}
+                    action={() => launchApp(app.package)}
+                  />
+                </View>
+              )}
+            />
+          )}
           {content?.requests && (
             <RequestStatus summary={content.requests} open={() => show("requests")} />
           )}
@@ -461,6 +483,7 @@ export function Home({
           )}
         </ScrollView>
       )}
+      {browsingApps && <AppsDialog close={() => setBrowsingApps(false)} />}
       {editing && (
         <MetadataEditor
           api={api}

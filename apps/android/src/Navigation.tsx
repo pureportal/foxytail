@@ -16,14 +16,8 @@ import { Icon, type IconName } from "./Icon";
 import { themePalette, usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { ThemedModal } from "./ThemedModal";
-import { AppGlyph } from "./launcher/AppGlyph";
 import { AppsDialog } from "./launcher/AppsDialog";
-import {
-  launchApp,
-  openSystemSettings,
-  useLauncher,
-  type LauncherApp,
-} from "./launcher/launcherStore";
+import { openSystemSettings, useLauncher } from "./launcher/launcherStore";
 
 type DestinationGroup = "home" | "media" | "explore" | "saved" | "settings";
 
@@ -78,7 +72,7 @@ function Destination({
   ref,
 }: {
   label: string;
-  icon: IconName | LauncherApp;
+  icon: IconName;
   selected?: boolean;
   action: () => void;
   width?: number;
@@ -109,11 +103,7 @@ function Destination({
       {width === undefined && (
         <>
           {selected && <View style={styles.indicator} />}
-          {typeof icon === "string" ? (
-            <Icon name={icon} size={20} color={selected ? palette.accent : palette.muted} />
-          ) : (
-            <AppGlyph app={icon} size={20} />
-          )}
+          <Icon name={icon} size={20} color={selected ? palette.accent : palette.muted} />
         </>
       )}
       <Text
@@ -183,19 +173,6 @@ function BarItem({
   );
 }
 
-function AppDestinations({ apps, width }: { apps: readonly LauncherApp[]; width?: number }) {
-  return apps.map((app) => (
-    <Destination
-      key={app.package}
-      role="button"
-      label={app.label}
-      icon={app}
-      width={width}
-      action={() => launchApp(app.package)}
-    />
-  ));
-}
-
 function DestinationGroups({
   entries,
   tab,
@@ -228,6 +205,7 @@ function DestinationGroups({
   return (
     <>
       {group("home")}
+      {apps}
       {groupHeadings.map(([name, heading]) => {
         const items = group(name);
         if (!items.length) return null;
@@ -240,14 +218,6 @@ function DestinationGroups({
           </View>
         );
       })}
-      {apps && (
-        <View style={styles.group}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Apps
-          </Text>
-          {apps}
-        </View>
-      )}
       <View style={styles.spacer} />
       {group("settings")}
       {system}
@@ -323,7 +293,7 @@ export function Navigation({
   select: (tab: NativeTab) => void;
 }) {
   const styles = useNavigationStyles();
-  const { home, pinnedApps } = useLauncher();
+  const { home } = useLauncher();
   const [browsingApps, setBrowsingApps] = useState(false);
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 48);
@@ -357,18 +327,13 @@ export function Navigation({
             select={select}
             selectedRef={setSelectedDestination}
             apps={
-              (pinnedApps.length > 0 || launcher) && (
-                <>
-                  <AppDestinations apps={pinnedApps} />
-                  {launcher && (
-                    <Destination
-                      role="button"
-                      label="All apps"
-                      icon="more"
-                      action={() => setBrowsingApps(true)}
-                    />
-                  )}
-                </>
+              launcher && (
+                <Destination
+                  role="button"
+                  label="Apps"
+                  icon="more"
+                  action={() => setBrowsingApps(true)}
+                />
               )
             }
             system={
@@ -389,7 +354,7 @@ export function Navigation({
     );
   }
   const columns = Platform.isTV
-    ? visible.length + pinnedApps.length
+    ? visible.length
     : Math.min(4, Math.max(1, Math.floor((available + 6) / (84 * fontScale + 6))));
   const buttonWidth = (available - (columns - 1) * 6) / columns;
   return (
@@ -412,7 +377,6 @@ export function Navigation({
           action={() => select(value)}
         />
       ))}
-      <AppDestinations apps={pinnedApps} width={buttonWidth} />
     </TVFocusGuideView>
   );
 }
@@ -468,8 +432,10 @@ function createNavigationStyles(theme: Theme) {
       overflow: "hidden",
       borderRadius: metrics.panelRadius * 1.35,
       borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.panel,
+      borderColor: palette.glassBorder,
+      backgroundColor: palette.glass,
+      backgroundImage: `linear-gradient(160deg, ${palette.accentTint} 0%, ${palette.clear} 40%)`,
+      boxShadow: "0 10px 24px -12px #0000008c",
     },
     sidebarContent: { flexGrow: 1, padding: 8, gap: 2 },
     tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },

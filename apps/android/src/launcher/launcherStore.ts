@@ -84,9 +84,23 @@ class LauncherStore {
   }
 
   togglePinned(packageName: string) {
-    const pinned = this.snapshot.pinned.includes(packageName)
-      ? this.snapshot.pinned.filter((entry) => entry !== packageName)
-      : [...this.snapshot.pinned, packageName];
+    this.savePinned(
+      this.snapshot.pinned.includes(packageName)
+        ? this.snapshot.pinned.filter((entry) => entry !== packageName)
+        : [...this.snapshot.pinned, packageName],
+    );
+  }
+
+  movePinned(packageName: string, position: number) {
+    const installed = new Set(this.snapshot.apps.map((app) => app.package));
+    const pinned = this.snapshot.pinned.filter(
+      (entry) => entry !== packageName && installed.has(entry),
+    );
+    pinned.splice(position, 0, packageName);
+    this.savePinned(pinned);
+  }
+
+  private savePinned(pinned: string[]) {
     this.update({ ...this.snapshot, pinned });
     this.savedPinned = Promise.resolve(pinned);
     Media.savePinnedApps(JSON.stringify(pinned)).catch(report);
@@ -119,7 +133,12 @@ export function useLauncher() {
     pinnedPosition: (packageName: string) =>
       pinnedApps.findIndex((app) => app.package === packageName),
     togglePinned: (packageName: string) => store.togglePinned(packageName),
+    movePinned: (packageName: string, position: number) => store.movePinned(packageName, position),
   };
+}
+
+export function requestHomeRole() {
+  Media.requestHomeRole().catch(report);
 }
 
 export function launchApp(packageName: string) {

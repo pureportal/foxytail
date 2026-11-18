@@ -1,5 +1,6 @@
 package net.foxytail.media
 
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -8,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -24,6 +26,13 @@ class LauncherApps(private val context: Context) {
         val home = packages.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
         return home?.activityInfo?.packageName == context.packageName
     }
+
+    fun homeRoleIntent(): Intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME)
+        } else {
+            Intent(Settings.ACTION_HOME_SETTINGS)
+        }
 
     fun installed(): JSONArray {
         val activities = linkedMapOf<String, ActivityInfo>()

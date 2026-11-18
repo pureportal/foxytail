@@ -2,111 +2,84 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
-  Pressable,
+  ScrollView,
   StyleSheet,
   TVFocusGuideView,
   View,
 } from "react-native";
-import { themeMetrics } from "@foxytail/design";
 import { Button } from "../controls";
 import { Text } from "../ThemedText";
 import { ThemedModal } from "../ThemedModal";
-import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
 import { useDeviceEvent } from "../useDeviceEvent";
-import { AppGlyph } from "./AppGlyph";
-import { launchApp, useLauncher, type LauncherApp } from "./launcherStore";
+import { AppTile, type FocusDirection } from "./AppTile";
+import { launchApp, requestHomeRole, useLauncher, type LauncherApp } from "./launcherStore";
 
 const columns = 5;
 const gap = 16;
 const focusRoom = 6;
 
-function AppTile({
-  app,
+function PinnedOrder({
+  apps,
   width,
-  position,
-  editing,
-  preferredFocus,
-  action,
+  moving,
+  setMoving,
+  move,
 }: {
-  app: LauncherApp;
+  apps: readonly LauncherApp[];
   width: number;
-  position: number;
-  editing: boolean;
-  preferredFocus: boolean;
-  action: () => void;
+  moving: string | null;
+  setMoving: (packageName: string | null) => void;
+  move: (packageName: string, position: number) => void;
 }) {
-  const { theme } = useTheme();
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  const [failedBanner, setFailedBanner] = useState<string | null>(null);
-  const banner = app.banner && failedBanner !== app.banner ? app.banner : null;
-  const pinned = position >= 0;
+  if (!apps.length) return null;
   return (
-    <Pressable
-      accessibilityRole={editing ? "checkbox" : "button"}
-      accessibilityLabel={app.label}
-      accessibilityState={editing ? { checked: pinned } : undefined}
-      hasTVPreferredFocus={preferredFocus}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onPress={action}
-      style={({ pressed }) => [
-        { width, gap: 8 },
-        editing && !pinned && !focused && styles.dimmed,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View
-        style={[
-          styles.artwork,
-          {
-            borderRadius: themeMetrics(theme).radius,
-            backgroundColor: palette.raised,
-            borderColor: palette.hairline,
-          },
-          focused && {
-            borderColor: palette.accent,
-            outlineColor: palette.accent,
-            outlineStyle: "solid",
-            outlineWidth: 2,
-            outlineOffset: 2,
-          },
-        ]}
-      >
-        {banner ? (
-          <Image
-            accessible={false}
-            source={{ uri: banner }}
-            resizeMode="cover"
-            onError={() => setFailedBanner(banner)}
-            style={styles.banner}
-          />
-        ) : (
-          <AppGlyph app={app} size={Math.round(width * 0.24)} />
-        )}
-        {editing && pinned && (
-          <View style={[styles.badge, { backgroundColor: palette.accent }]}>
-            <Text style={[styles.badgeText, { color: palette.onAccent }]}>{position + 1}</Text>
-          </View>
-        )}
-      </View>
-      <Text
-        numberOfLines={1}
-        style={[textStyles.label, { color: focused ? palette.text : palette.muted }]}
-      >
-        {app.label}
+    <View style={styles.pinned}>
+      <Text accessibilityRole="header" style={textStyles.label}>
+        Order
       </Text>
-    </Pressable>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap, padding: focusRoom }}
+      >
+        {apps.map((app, position) => (
+          <AppTile
+            key={position}
+            app={app}
+            width={width}
+            label={moving === app.package ? `Move ${app.label}` : app.label}
+            badge={position + 1}
+            moving={moving === app.package}
+            preferredFocus={position === 0}
+            hold={
+              moving
+                ? ([
+                    "up",
+                    "down",
+                    ...(position === 0 ? ["left"] : []),
+                    ...(position === apps.length - 1 ? ["right"] : []),
+                  ] as FocusDirection[])
+                : []
+            }
+            action={() => setMoving(moving === app.package ? null : app.package)}
+            focused={() => {
+              if (moving && moving !== app.package) move(moving, position);
+            }}
+          />
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 export function AppsDialog({ close }: { close: () => void }) {
   const palette = usePalette();
-  const { loaded, apps, pinnedPosition, togglePinned } = useLauncher();
+  const { loaded, home, apps, pinnedApps, pinnedPosition, togglePinned, movePinned } =
+    useLauncher();
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
   useDeviceEvent("foxytailHome", close);
   const tileWidth = Math.floor((width - focusRoom * 2 - gap * (columns - 1)) / columns);
@@ -114,20 +87,25 @@ export function AppsDialog({ close }: { close: () => void }) {
     <ThemedModal
       title="Apps"
       size="wide"
-      close={close}
+      close={moving ? () => setMoving(null) : close}
       heading={
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={textStyles.section}>
-            {editing ? "Sidebar apps" : "Apps"}
+            {editing ? "Home apps" : "Apps"}
           </Text>
-          {apps.length > 0 && (
-            <Button
-              title={editing ? "Done" : "Edit sidebar"}
-              icon={editing ? "check" : "edit"}
-              primary={editing}
-              action={() => setEditing((value) => !value)}
-            />
-          )}
+          <View style={styles.actions}>
+            {loaded && !home && !editing && (
+              <Button title="Set as home app" icon="home" action={requestHomeRole} />
+            )}
+            {apps.length > 0 && !moving && (
+              <Button
+                title={editing ? "Done" : "Edit Home apps"}
+                icon={editing ? "check" : "edit"}
+                primary={editing}
+                action={() => setEditing((value) => !value)}
+              />
+            )}
+          </View>
         </View>
       }
     >
@@ -146,24 +124,41 @@ export function AppsDialog({ close }: { close: () => void }) {
               data={apps}
               numColumns={columns}
               keyExtractor={(app) => app.package}
+              removeClippedSubviews={false}
               columnWrapperStyle={{ gap }}
               contentContainerStyle={{ gap: gap + 4, padding: focusRoom }}
-              renderItem={({ item, index }) => (
-                <AppTile
-                  app={item}
-                  width={tileWidth}
-                  position={pinnedPosition(item.package)}
-                  editing={editing}
-                  preferredFocus={index === 0}
-                  action={() => {
-                    if (editing) togglePinned(item.package);
-                    else {
-                      close();
-                      launchApp(item.package);
-                    }
-                  }}
-                />
-              )}
+              ListHeaderComponent={
+                editing ? (
+                  <PinnedOrder
+                    apps={pinnedApps}
+                    width={tileWidth}
+                    moving={moving}
+                    setMoving={setMoving}
+                    move={movePinned}
+                  />
+                ) : undefined
+              }
+              renderItem={({ item, index }) => {
+                const position = pinnedPosition(item.package);
+                return (
+                  <AppTile
+                    app={item}
+                    width={tileWidth}
+                    checked={editing ? position >= 0 : undefined}
+                    badge={editing && position >= 0 ? position + 1 : undefined}
+                    dimmed={editing && position < 0}
+                    focusable={moving === null}
+                    preferredFocus={!editing && index === 0}
+                    action={() => {
+                      if (editing) togglePinned(item.package);
+                      else {
+                        close();
+                        launchApp(item.package);
+                      }
+                    }}
+                  />
+                );
+              }}
             />
           )
         )}
@@ -180,28 +175,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
+  actions: { flexDirection: "row", gap: 8 },
   list: { flexShrink: 1, minHeight: 0 },
   status: { paddingVertical: 48, textAlign: "center" },
-  artwork: {
-    aspectRatio: 16 / 9,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    borderWidth: 1,
-  },
-  banner: { width: "100%", height: "100%" },
-  dimmed: { opacity: 0.45 },
-  pressed: { transform: [{ scale: 0.97 }] },
-  badge: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    minWidth: 26,
-    height: 26,
-    paddingHorizontal: 6,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: { fontSize: 13, lineHeight: 16, fontWeight: "700" },
+  pinned: { gap: 4, marginHorizontal: -focusRoom, marginBottom: 8 },
 });
