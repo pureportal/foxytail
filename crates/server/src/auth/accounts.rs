@@ -36,6 +36,15 @@ pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<
     Ok(account)
 }
 
+fn username_conflict(error: sqlx::Error) -> ApiError {
+    match &error {
+        sqlx::Error::Database(database) if database.is_unique_violation() => {
+            ApiError(StatusCode::CONFLICT, "username_taken")
+        }
+        _ => error.into(),
+    }
+}
+
 fn valid_roles(admin: bool, adult: bool, child: bool) -> bool {
     (!admin || adult) && !(child && adult)
 }
@@ -94,7 +103,8 @@ pub(crate) async fn insert(
     .bind(input.birth_year)
     .bind(input.rating_offset)
     .execute(&mut *connection)
-    .await?;
+    .await
+    .map_err(username_conflict)?;
     sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,$3)")
         .bind(Uuid::new_v4())
         .bind(account)
@@ -107,6 +117,8 @@ pub(crate) async fn insert(
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AccountUpdate {
+    #[serde(default)]
+    username: Option<String>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
@@ -134,6 +146,10 @@ pub async fn update_account(
         .name
         .as_deref()
         .is_some_and(|name| !super::access::valid_name(name))
+        || input
+            .username
+            .as_deref()
+            .is_some_and(|username| !super::access::valid_name(username))
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_account"));
     }
@@ -174,6 +190,14 @@ pub async fn update_account(
     .bind(rating_offset)
     .execute(&mut *tx)
     .await?;
+    if let Some(username) = input.username {
+        sqlx::query("UPDATE accounts SET username=$2 WHERE id=$1")
+            .bind(id)
+            .bind(username.trim())
+            .execute(&mut *tx)
+            .await
+            .map_err(username_conflict)?;
+    }
     if let Some(name) = input.name {
         sqlx::query("UPDATE profiles SET name=$2 WHERE account_id=$1")
             .bind(id)

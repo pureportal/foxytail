@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, Platform, View } from "react-native";
+import { Alert, FlatList, Platform, Pressable, View } from "react-native";
 import {
   auth_accounts,
   auth_clear_account_pin,
@@ -9,16 +9,48 @@ import {
 } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { accountSummary } from "@foxytail/features";
-import { ActionRow, Button, listEndPadding, useStyles } from "../controls";
+import { Button, listEndPadding, useStyles } from "../controls";
+import { Icon } from "../Icon";
+import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
+import { ViewerAvatar } from "../ViewerAvatar";
 import { CreateAccount, EditAccount, ResetPassword } from "./UserForms";
 
 type Account = components["schemas"]["Account"];
 type Run = (work: () => Promise<void>) => Promise<void>;
-type Dialog =
-  | { kind: "create" }
-  | { kind: "edit"; account: Account }
-  | { kind: "password"; account: Account };
+type Dialog = { kind: "create" } | { kind: "edit"; id: string } | { kind: "password"; id: string };
+
+function UserRow({ account, own, open }: { account: Account; own: boolean; open: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${account.name}`}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onPress={open}
+      style={({ pressed }) => [
+        styles.item,
+        { flexDirection: "row", alignItems: "center", gap: 14 },
+        focused && styles.focused,
+        pressed && styles.pressed,
+      ]}
+    >
+      <ViewerAvatar name={account.name} avatar={account.avatar} size={48} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={[styles.label, { fontWeight: "700" }]}>
+          {account.name}
+        </Text>
+        <Text numberOfLines={1} style={styles.muted}>
+          {accountSummary(account, own)}
+        </Text>
+      </View>
+      <Icon name="edit" size={18} color={focused ? palette.text : palette.muted} />
+    </Pressable>
+  );
+}
 
 export function UserSettings({ api, identity, run }: { api: Api; identity: Identity; run: Run }) {
   const styles = useStyles();
@@ -34,6 +66,10 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
   useEffect(() => {
     void run(refresh);
   }, [run, refresh]);
+  const selected =
+    dialog && dialog.kind !== "create"
+      ? accounts?.find((account) => account.id === dialog.id)
+      : undefined;
   const remove = (account: Account) =>
     Alert.alert(
       "Delete account",
@@ -46,6 +82,7 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
           onPress: () =>
             void run(async () => {
               await auth_delete_account(api, { id: account.id });
+              close();
               await refresh();
             }),
         },
@@ -77,55 +114,13 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
             </Text>
           ) : undefined
         }
-        renderItem={({ item: account }) => {
-          const own = account.id === identity.account_id;
-          const summary = accountSummary(account, own);
-          return (
-            <View style={styles.item}>
-              <Text style={[styles.label, { fontWeight: "700" }]}>{account.name}</Text>
-              {summary !== "" && <Text style={styles.muted}>{summary}</Text>}
-              <ActionRow>
-                <Button
-                  icon="edit"
-                  title="Edit"
-                  label={`Edit ${account.name}`}
-                  action={() => setDialog({ kind: "edit", account })}
-                />
-                {!own && (
-                  <Button
-                    icon="lock"
-                    title="Reset password"
-                    label={`Reset password for ${account.name}`}
-                    disabled={passwordMinLength === null}
-                    action={() => setDialog({ kind: "password", account })}
-                  />
-                )}
-                {!own && account.pin && (
-                  <Button
-                    icon="unlock"
-                    title="Remove PIN"
-                    label={`Remove PIN for ${account.name}`}
-                    action={() =>
-                      void run(async () => {
-                        await auth_clear_account_pin(api, { id: account.id });
-                        await refresh();
-                      })
-                    }
-                  />
-                )}
-                {!own && (
-                  <Button
-                    destructive
-                    icon="trash"
-                    title="Delete"
-                    label={`Delete ${account.name}`}
-                    action={() => remove(account)}
-                  />
-                )}
-              </ActionRow>
-            </View>
-          );
-        }}
+        renderItem={({ item: account }) => (
+          <UserRow
+            account={account}
+            own={account.id === identity.account_id}
+            open={() => setDialog({ kind: "edit", id: account.id })}
+          />
+        )}
       />
       {dialog?.kind === "create" && passwordMinLength !== null && (
         <CreateAccount
@@ -136,21 +131,34 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
           close={close}
         />
       )}
-      {dialog?.kind === "edit" && (
+      {dialog?.kind === "edit" && selected && (
         <EditAccount
+          key={selected.id}
           api={api}
           run={run}
-          account={dialog.account}
-          own={dialog.account.id === identity.account_id}
+          account={selected}
+          own={selected.id === identity.account_id}
           refresh={refresh}
           close={close}
+          resetPassword={
+            passwordMinLength === null
+              ? undefined
+              : () => setDialog({ kind: "password", id: selected.id })
+          }
+          clearPin={() =>
+            void run(async () => {
+              await auth_clear_account_pin(api, { id: selected.id });
+              await refresh();
+            })
+          }
+          remove={() => remove(selected)}
         />
       )}
-      {dialog?.kind === "password" && passwordMinLength !== null && (
+      {dialog?.kind === "password" && selected && passwordMinLength !== null && (
         <ResetPassword
           api={api}
           run={run}
-          account={dialog.account}
+          account={selected}
           passwordMinLength={passwordMinLength}
           close={close}
         />

@@ -225,6 +225,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account).delete(auth::accounts::delete_account))
         .route("/api/v1/accounts/{id}/password",put(auth::accounts::reset_account_password))
         .route("/api/v1/accounts/{id}/pin",delete(auth::accounts::clear_pin))
+        .route("/api/v1/accounts/{id}/avatar",put(auth::avatar::update_account).delete(auth::avatar::remove_account).layer(axum::extract::DefaultBodyLimit::max(auth::avatar::UPLOAD_LIMIT)))
         .route("/api/v1/protected/pin",put(auth::set_pin))
         .route("/api/v1/protected/unlock",post(auth::unlock))
         .route("/api/v1/protected/lock",post(auth::lock))

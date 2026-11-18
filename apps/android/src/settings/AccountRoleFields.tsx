@@ -1,18 +1,17 @@
 import { View } from "react-native";
 import {
-  accountTypes,
+  accountRoleOptions,
   allowedAge,
   canLowerRating,
   canRaiseRating,
   childAge,
-  type AccountType,
+  type AccountRole,
 } from "@foxytail/features";
-import { Button, Check, Field, useStyles } from "../controls";
+import { Button, Chip, Field, useStyles } from "../controls";
 import { Text } from "../ThemedText";
 
 export type AccountRoles = {
-  type: AccountType;
-  admin: boolean;
+  role: AccountRole;
   birthYear: string;
   ratingOffset: number;
 };
@@ -84,24 +83,19 @@ export function AccountRoleFields({
   return (
     <>
       <View style={{ gap: 6 }}>
-        <Text style={styles.label}>Type</Text>
-        <View style={styles.row}>
-          {accountTypes.map(([type, label]) => (
-            <Button
-              key={type}
+        <Text style={styles.label}>Role</Text>
+        <View style={[styles.row, { gap: 6 }]}>
+          {accountRoleOptions.map(([role, label]) => (
+            <Chip
+              key={role}
               title={label}
-              selected={roles.type === type}
-              action={() => change({ ...roles, type })}
+              selected={roles.role === role}
+              action={() => change({ ...roles, role })}
             />
           ))}
         </View>
       </View>
-      {roles.type === "child" && !roles.admin && <ChildFields roles={roles} change={change} />}
-      <Check
-        label="Administrator"
-        value={roles.admin}
-        change={(admin) => change({ ...roles, admin })}
-      />
+      {roles.role === "child" && <ChildFields roles={roles} change={change} />}
     </>
   );
 }

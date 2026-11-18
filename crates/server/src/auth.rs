@@ -387,7 +387,7 @@ pub async fn accounts(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<crate::api::models::Account>>> {
     authenticate(&state, &headers).await?.require_admin()?;
-    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'name',p.name,'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'birth_year',a.birth_year,'rating_offset',a.rating_offset,'allowed_age',CASE WHEN a.child THEN allowed_rating(a.birth_year,a.rating_offset) END) FROM accounts a JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.username").fetch_all(&state.db).await?;
+    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'username',a.username,'name',p.name,'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'birth_year',a.birth_year,'rating_offset',a.rating_offset,'allowed_age',CASE WHEN a.child THEN allowed_rating(a.birth_year,a.rating_offset) END,'avatar',avatar_data_url(p.avatar)) FROM accounts a JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.username").fetch_all(&state.db).await?;
     crate::api::response(json!(accounts))
 }
 pub(crate) fn valid_pin(pin: &str) -> bool {

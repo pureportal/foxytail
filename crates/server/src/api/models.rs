@@ -328,6 +328,7 @@ pub struct Account {
     pub birth_year: Option<i16>,
     pub rating_offset: i16,
     pub allowed_age: Option<i32>,
+    pub avatar: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Playlist {

@@ -7,23 +7,30 @@ import { ViewerAvatar } from "../ViewerAvatar";
 export function ProfilePhoto({
   api,
   name,
+  account,
   run,
+  onChange,
 }: {
   api: Api;
   name: string;
+  account?: { id: string; avatar?: string | null };
   run: (work: () => Promise<void>) => Promise<void>;
+  onChange?: () => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<string | null>(account?.avatar ?? null);
   const [busy, setBusy] = useState(false);
+  const accountId = account?.id;
   useEffect(() => {
+    if (accountId) return;
     void run(async () => setAvatar(await loadAvatar(api)));
-  }, [api, run]);
+  }, [api, run, accountId]);
   const change = (work: () => Promise<string | null>) =>
     void run(async () => {
       setBusy(true);
       try {
         setAvatar(await work());
+        await onChange?.();
       } finally {
         setBusy(false);
       }
@@ -47,7 +54,7 @@ export function ProfilePhoto({
           disabled={busy}
           onClick={() =>
             change(async () => {
-              await removeAvatar(api);
+              await removeAvatar(api, accountId);
               return null;
             })
           }
@@ -65,7 +72,7 @@ export function ProfilePhoto({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) change(() => uploadAvatar(api, file));
+          if (file) change(() => uploadAvatar(api, file, accountId));
         }}
       />
     </div>

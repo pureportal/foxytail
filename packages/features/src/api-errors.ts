@@ -194,6 +194,7 @@ const errorText: Record<string, string> = {
   invalid_approval: "Enter your PIN or password.",
   own_administration: "You can't remove your own administrator access.",
   own_account: "You can't delete your own account.",
+  username_taken: "This username is taken.",
   account_in_use: "Downloads for this account are still running. Try again when they finish.",
   invalid_preferences: "Check the account settings and try again.",
   invalid_grant: "This account can't use that library.",
