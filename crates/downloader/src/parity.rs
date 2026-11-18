@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::{HashMap, HashSet},
+    ffi::OsStr,
     path::{Path, PathBuf},
     process::Stdio,
     time::Duration,
@@ -14,12 +15,28 @@ use tokio::{
 struct Inspection {
     sets: HashSet<[u8; 16]>,
     names: Vec<([u8; 16], PathBuf)>,
+    lengths: HashMap<[u8; 16], u64>,
     recoverable: HashSet<[u8; 16]>,
 }
 
 pub struct Recovery {
     pub available: bool,
-    pub files: HashSet<PathBuf>,
+    pub files: HashMap<PathBuf, u64>,
+}
+
+impl Recovery {
+    pub async fn restored(&self, directory: &Path, name: &str, size: Option<u64>) -> Result<bool> {
+        if !self.available {
+            return Ok(false);
+        }
+        for (path, bytes) in &self.files {
+            let matches = path.file_name() == Some(OsStr::new(name)) || size == Some(*bytes);
+            if matches && tokio::fs::try_exists(directory.join(path)).await? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
@@ -27,7 +44,7 @@ async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
     let length = input.metadata().await?.len();
     let mut offset = 0u64;
     let mut sets = HashSet::new();
-    let mut files = HashMap::new();
+    let mut lengths = HashMap::new();
     let mut names = Vec::new();
     let mut recoverable = HashSet::new();
     while offset < length {
@@ -49,7 +66,7 @@ async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
                 ensure!(body.len() > 56, "Invalid PAR2 file description");
                 let bytes = u64::from_le_bytes(body[48..56].try_into().unwrap());
                 ensure!(bytes <= maximum, "PAR2 recovery file exceeds size limit");
-                files.insert(body[..16].to_vec(), bytes);
+                lengths.insert(body[..16].try_into().unwrap(), bytes);
                 std::str::from_utf8(&body[56..])?
                     .trim_end_matches('\0')
                     .to_owned()
@@ -90,7 +107,7 @@ async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
         input.seek(std::io::SeekFrom::Start(offset)).await?;
     }
     ensure!(
-        files
+        lengths
             .values()
             .try_fold(0u64, |total, size| total.checked_add(*size))
             .is_some_and(|total| total <= maximum),
@@ -99,6 +116,7 @@ async fn inspect(path: &Path, maximum: u64) -> Result<Inspection> {
     Ok(Inspection {
         sets,
         names,
+        lengths,
         recoverable,
     })
 }
@@ -108,6 +126,7 @@ pub async fn repair(directory: &Path, tool: &str, maximum: u64) -> Result<Recove
     let mut candidates = Vec::<PathBuf>::new();
     let mut sets = HashMap::new();
     let mut names = Vec::new();
+    let mut lengths = HashMap::new();
     let mut recoverable = HashSet::new();
     while let Some(entry) = entries.next_entry().await? {
         if !entry.file_type().await?.is_file() {
@@ -128,6 +147,7 @@ pub async fn repair(directory: &Path, tool: &str, maximum: u64) -> Result<Recove
             }
             let inspected = inspect(&path, maximum).await?;
             names.extend(inspected.names);
+            lengths.extend(inspected.lengths);
             recoverable.extend(inspected.recoverable);
             for id in inspected.sets {
                 sets.entry(id).or_insert_with(|| path.clone());
@@ -167,7 +187,8 @@ pub async fn repair(directory: &Path, tool: &str, maximum: u64) -> Result<Recove
         available: !sets.is_empty(),
         files: names
             .into_iter()
-            .filter_map(|(id, name)| recoverable.contains(&id).then_some(name))
+            .filter(|(id, _)| recoverable.contains(id))
+            .filter_map(|(id, name)| lengths.get(&id).map(|bytes| (name, *bytes)))
             .collect(),
     })
 }

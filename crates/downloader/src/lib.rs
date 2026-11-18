@@ -1,4 +1,5 @@
 pub mod config;
+mod damage;
 mod dns;
 pub mod engine;
 pub mod manifest;

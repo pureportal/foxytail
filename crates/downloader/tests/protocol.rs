@@ -331,6 +331,56 @@ async fn per_article_obfuscated_names_use_the_nzb_subject() {
 }
 
 #[tokio::test]
+async fn missing_extras_do_not_fail_the_download() {
+    let content: Vec<u8> = (0..400_000).map(|index| (index % 241) as u8).collect();
+    let articles = content
+        .chunks(200_000)
+        .enumerate()
+        .map(|(index, part)| {
+            (
+                format!("f0p{}@fixture.invalid", index + 1),
+                article(
+                    part,
+                    index * 200_000,
+                    content.len(),
+                    index + 1,
+                    "Release.mkv",
+                ),
+            )
+        })
+        .collect();
+    let (port, server) = news_server(articles).await;
+    let directory = tempfile::tempdir().unwrap();
+    let (progress, _) = tokio::sync::watch::channel(foxytail_downloader::engine::Progress {
+        downloaded_bytes: 0,
+        received_bytes: 0,
+        total_bytes: 0,
+        stage: "Downloading",
+    });
+    let folder = directory.path().join("extras");
+    let release = manifest::parse(&nzb_files(&[
+        ("[1/2] - \"Release.mkv\" yEnc (1/2)", 2),
+        ("[01/01] - \"Release.nfo\" yEnc (1/1)", 1),
+    ]))
+    .unwrap();
+    foxytail_downloader::engine::download(
+        &release,
+        &config(directory.path(), port),
+        &folder,
+        progress,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        tokio::fs::read(folder.join("Release.mkv")).await.unwrap(),
+        content
+    );
+    server.abort();
+    let _ = server.await;
+}
+
+#[tokio::test]
 async fn sab_upload_download_pause_history_and_restart() {
     let content: Vec<u8> = (0..1_000_000).map(|index| (index % 256) as u8).collect();
     let (port, server) = news_server(

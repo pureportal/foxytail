@@ -124,7 +124,7 @@ async fn repair_moves_downloaded_files_into_parity_subfolders() {
     let recovery = foxytail_downloader::parity::repair(directory.path(), &tool, 1_000_000)
         .await
         .unwrap();
-    assert!(recovery.files.contains(Path::new("Sample/clip.bin")));
+    assert!(recovery.files.contains_key(Path::new("Sample/clip.bin")));
     assert_eq!(
         tokio::fs::read(directory.path().join("Sample/clip.bin"))
             .await

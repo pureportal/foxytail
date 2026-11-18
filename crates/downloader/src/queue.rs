@@ -556,7 +556,12 @@ impl Store {
         };
         job.status = "Downloading".into();
         let job = job.clone();
-        self.save(&state).await?;
+        if let Err(error) = self.save(&state).await {
+            if let Some(current) = state.jobs.get_mut(&job.id) {
+                current.status = "Queued".into();
+            }
+            return Err(error);
+        }
         Ok(Next::Job(Box::new(job)))
     }
 
@@ -596,93 +601,104 @@ impl Store {
         self.save(&state).await
     }
 
-    pub async fn work(self: Arc<Self>) -> Result<()> {
+    pub async fn work(self: Arc<Self>) {
         loop {
-            if !self.connected() {
-                tokio::select! {_ = self.changed.notified()=>{}, _ = tokio::time::sleep(NETWORK_CHECK)=>{}}
-                continue;
+            if let Err(error) = self.process_next().await {
+                tracing::warn!(error_code = "download_queue_failed", cause = %error, "Download queue paused");
+                tokio::select! {_ = self.changed.notified()=>{}, _ = tokio::time::sleep(SPACE_CHECK)=>{}}
             }
-            let job = match self.next().await? {
-                Next::Job(job) => job,
-                Next::Wait(None) => {
-                    self.changed.notified().await;
-                    continue;
-                }
-                Next::Wait(Some(delay)) => {
-                    tokio::select! {_ = self.changed.notified()=>{}, _ = tokio::time::sleep(delay)=>{}}
-                    continue;
-                }
-            };
-            let config = self.config();
-            let generation = self.generation.load(Ordering::Acquire);
-            let folder = job.folder(&self.data_directory);
-            let mut speed = Speed::new();
-            let (progress, mut updates) = tokio::sync::watch::channel(crate::engine::Progress {
-                downloaded_bytes: 0,
-                received_bytes: 0,
-                total_bytes: job.size(),
-                stage: "Downloading",
-            });
-            let password = job
-                .sealed_password
-                .as_deref()
-                .map(|value| crate::secrets::decrypt(value, &config.archive_key))
-                .transpose()?;
-            let mut download = Box::pin(crate::engine::download(
-                &job.manifest,
-                &config,
-                &folder,
-                progress,
-                password.as_deref(),
-            ));
-            let mut network_check = tokio::time::interval(NETWORK_CHECK);
-            network_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            network_check.tick().await;
-            let result = loop {
-                tokio::select! {
-                    result = &mut download => break Some(result),
-                    changed = updates.changed() => {
-                        if changed.is_ok() {
-                            let progress = updates.borrow_and_update().clone();
-                            let bytes_per_second = speed.sample(progress.received_bytes, SPEED_SAMPLE);
-                            let mut state = self.state.lock().await;
-                            if let Some(current) = state.jobs.get_mut(&job.id)
-                                && ACTIVE.contains(&current.status.as_str()) {
-                                current.status = progress.stage.into();
-                                if progress.downloaded_bytes > current.downloaded_bytes {
-                                    current.error = None;
-                                    current.waiting = None;
-                                }
-                                current.downloaded_bytes = progress.downloaded_bytes;
-                                current.speed = if progress.stage == "Downloading" { bytes_per_second } else { 0.0 };
-                            }
-                        }
-                    }
-                    _ = self.changed.notified() => {
-                        let state = self.state.lock().await;
-                        let stopped = state.paused
-                            || self.generation.load(Ordering::Acquire) != generation
-                            || state.jobs.get(&job.id).is_none_or(|job| !ACTIVE.contains(&job.status.as_str()));
-                        if stopped { break None; }
-                    }
-                    _ = network_check.tick() => {
-                        if !config.network.ready() { break None; }
-                        let bytes_per_second = speed.sample(updates.borrow().received_bytes, NETWORK_CHECK);
-                        if let Some(current) = self.state.lock().await.jobs.get_mut(&job.id)
-                            && current.status == "Downloading" {
-                            current.speed = bytes_per_second;
-                        }
-                    }
-                }
-            };
-            let downloaded = updates.borrow().downloaded_bytes;
-            drop(download);
-            if let Some(Err(error)) = &result
-                && !error.is::<Interrupted>()
-            {
-                remove_paths(job.files(&self.data_directory)).await;
-            }
-            self.finish(&job, downloaded, result).await?;
         }
+    }
+
+    async fn process_next(&self) -> Result<()> {
+        if !self.connected() {
+            tokio::select! {_ = self.changed.notified()=>{}, _ = tokio::time::sleep(NETWORK_CHECK)=>{}}
+            return Ok(());
+        }
+        let job = match self.next().await? {
+            Next::Job(job) => job,
+            Next::Wait(None) => {
+                self.changed.notified().await;
+                return Ok(());
+            }
+            Next::Wait(Some(delay)) => {
+                tokio::select! {_ = self.changed.notified()=>{}, _ = tokio::time::sleep(delay)=>{}}
+                return Ok(());
+            }
+        };
+        let config = self.config();
+        let password = match job
+            .sealed_password
+            .as_deref()
+            .map(|value| crate::secrets::decrypt(value, &config.archive_key))
+            .transpose()
+        {
+            Ok(password) => password,
+            Err(error) => return self.finish(&job, 0, Some(Err(error))).await,
+        };
+        let generation = self.generation.load(Ordering::Acquire);
+        let folder = job.folder(&self.data_directory);
+        let mut speed = Speed::new();
+        let (progress, mut updates) = tokio::sync::watch::channel(crate::engine::Progress {
+            downloaded_bytes: 0,
+            received_bytes: 0,
+            total_bytes: job.size(),
+            stage: "Downloading",
+        });
+        let mut download = Box::pin(crate::engine::download(
+            &job.manifest,
+            &config,
+            &folder,
+            progress,
+            password.as_deref(),
+        ));
+        let mut network_check = tokio::time::interval(NETWORK_CHECK);
+        network_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        network_check.tick().await;
+        let result = loop {
+            tokio::select! {
+                result = &mut download => break Some(result),
+                changed = updates.changed() => {
+                    if changed.is_ok() {
+                        let progress = updates.borrow_and_update().clone();
+                        let bytes_per_second = speed.sample(progress.received_bytes, SPEED_SAMPLE);
+                        let mut state = self.state.lock().await;
+                        if let Some(current) = state.jobs.get_mut(&job.id)
+                            && ACTIVE.contains(&current.status.as_str()) {
+                            current.status = progress.stage.into();
+                            if progress.downloaded_bytes > current.downloaded_bytes {
+                                current.error = None;
+                                current.waiting = None;
+                            }
+                            current.downloaded_bytes = progress.downloaded_bytes;
+                            current.speed = if progress.stage == "Downloading" { bytes_per_second } else { 0.0 };
+                        }
+                    }
+                }
+                _ = self.changed.notified() => {
+                    let state = self.state.lock().await;
+                    let stopped = state.paused
+                        || self.generation.load(Ordering::Acquire) != generation
+                        || state.jobs.get(&job.id).is_none_or(|job| !ACTIVE.contains(&job.status.as_str()));
+                    if stopped { break None; }
+                }
+                _ = network_check.tick() => {
+                    if !config.network.ready() { break None; }
+                    let bytes_per_second = speed.sample(updates.borrow().received_bytes, NETWORK_CHECK);
+                    if let Some(current) = self.state.lock().await.jobs.get_mut(&job.id)
+                        && current.status == "Downloading" {
+                        current.speed = bytes_per_second;
+                    }
+                }
+            }
+        };
+        let downloaded = updates.borrow().downloaded_bytes;
+        drop(download);
+        if let Some(Err(error)) = &result
+            && !error.is::<Interrupted>()
+        {
+            remove_paths(job.files(&self.data_directory)).await;
+        }
+        self.finish(&job, downloaded, result).await
     }
 }

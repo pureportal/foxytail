@@ -1,3 +1,4 @@
+use crate::damage::{Damage, Role};
 use anyhow::{Result, ensure};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use std::{
@@ -20,6 +21,7 @@ pub struct Progress {
 
 struct MissingFile {
     name: Option<String>,
+    size: Option<u64>,
     reason: String,
 }
 
@@ -35,10 +37,14 @@ pub async fn download(
     let mut connections = Vec::<crate::nntp::Connection>::new();
     let mut current = progress.borrow().clone();
     let mut missing = Vec::new();
+    let damage = Damage::new(manifest);
     for (index, file) in manifest.files.iter().enumerate() {
         let cache = directory.with_extension("articles").join(index.to_string());
         tokio::fs::create_dir_all(&cache).await?;
         let encoded_size: u64 = file.segments.iter().map(|segment| segment.bytes).sum();
+        let subject_name = crate::manifest::subject_filename(&file.subject);
+        let role = subject_name.as_deref().map(Role::of);
+        let damage = &damage;
         let chunk_size = file.segments.len().div_ceil(config.server.connections);
         let (sender, mut receiver) = mpsc::channel(config.server.connections);
         let workers = stream::iter(
@@ -69,6 +75,7 @@ pub async fn download(
                                     return Err(error);
                                 }
                                 Err(error) => {
+                                    damage.record(role, segment.bytes)?;
                                     first_error.get_or_insert_with(|| error.to_string());
                                     continue;
                                 }
@@ -86,7 +93,6 @@ pub async fn download(
         .buffer_unordered(config.server.connections)
         .try_collect::<Vec<_>>();
         drop(sender);
-        let subject_name = crate::manifest::subject_filename(&file.subject);
         let partial = directory.join(format!(".file-{index}.partial"));
         let writer = async {
             let mut output = File::create(&partial).await?;
@@ -134,7 +140,7 @@ pub async fn download(
             complete &= next == total + 1;
             output.sync_all().await?;
             drop(output);
-            Ok::<_, anyhow::Error>(Some((name, complete)))
+            Ok::<_, anyhow::Error>(Some((name, complete, total)))
         };
         let (reusable, result) = tokio::try_join!(workers, writer)?;
         let reason = reusable
@@ -146,9 +152,10 @@ pub async fn download(
                 .into_iter()
                 .filter_map(|(connection, _)| connection),
         );
-        let Some((name, complete)) = result else {
+        let Some((name, complete, total)) = result else {
             missing.push(MissingFile {
                 name: subject_name,
+                size: None,
                 reason,
             });
             continue;
@@ -162,6 +169,7 @@ pub async fn download(
         } else {
             missing.push(MissingFile {
                 name: Some(name),
+                size: Some(total),
                 reason,
             });
         }
@@ -177,16 +185,11 @@ pub async fn download(
                 missing.reason
             )
         })?;
-        let recovered = recovery
-            .files
-            .iter()
-            .find(|path| path.file_name() == Some(std::ffi::OsStr::new(&name)));
-        let restored = match recovered {
-            Some(path) => tokio::fs::try_exists(directory.join(path)).await?,
-            None => false,
-        };
+        if Role::of(&name) != Role::Content {
+            continue;
+        }
         ensure!(
-            recovery.available && (name.to_lowercase().ends_with(".par2") || restored),
+            recovery.restored(directory, &name, missing.size).await?,
             "{}; missing articles were not recovered by PAR2",
             missing.reason
         );

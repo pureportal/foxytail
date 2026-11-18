@@ -109,9 +109,10 @@ pub(super) async fn search(
             ("limit", page_size.to_string()),
             ("offset", "0".into()),
         ];
-        let (_, found) = fetch(state, integration, &parameters, 0, page_size).await?;
+        let found = fetch(state, integration, &parameters, 0, page_size).await?;
         releases.extend(
             found
+                .releases
                 .into_iter()
                 .filter(|(guid, _)| guids.insert(guid.clone())),
         );

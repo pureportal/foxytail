@@ -236,6 +236,7 @@ struct Pending {
 }
 
 const NEXT_STEP_DELAY: Duration = Duration::from_secs(5);
+const PERSISTENT_FAILURE_CYCLES: i32 = 3;
 const LONGEST_WAIT_SECONDS: u64 = 7 * 24 * 3600;
 
 pub(crate) fn cycle_delay(interval_seconds: i32, miss_streak: i32) -> Duration {
@@ -430,12 +431,15 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
     let fallback = unmatched
         .then(|| priority::after(&order, step.indexer))
         .flatten();
-    let exhausted = unmatched && result.is_ok() && next_season.is_none() && fallback.is_none();
     let streak = match (next_season, fallback, unmatched) {
         (None, None, true) => monitor.miss_streak.saturating_add(1),
         (_, _, true) => monitor.miss_streak,
         (_, _, false) => 0,
     };
+    let exhausted = unmatched
+        && next_season.is_none()
+        && fallback.is_none()
+        && (result.is_ok() || streak >= PERSISTENT_FAILURE_CYCLES);
     let (cursor, season, delay) = match (next_season, fallback) {
         (Some(season), _) => (Some(step.indexer), Some(season), NEXT_STEP_DELAY),
         (None, Some(next)) => (Some(next), None, NEXT_STEP_DELAY),

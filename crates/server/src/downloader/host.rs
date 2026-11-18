@@ -132,11 +132,7 @@ async fn install(state: &AppState, config: Config) -> Result<()> {
         None => {
             let store = Store::open(config).await?;
             let worker = store.clone();
-            tokio::spawn(async move {
-                if let Err(error) = worker.work().await {
-                    tracing::warn!(error_code = "downloader_stopped", cause = %error, "Downloader stopped");
-                }
-            });
+            tokio::spawn(worker.work());
             *current = Some(store);
         }
     }

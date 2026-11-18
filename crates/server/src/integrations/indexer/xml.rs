@@ -163,11 +163,102 @@ pub(super) fn identifier(value: &str) -> Result<String> {
     Ok(identifier)
 }
 
-pub(super) fn releases(
-    input: &str,
-    offset: u32,
-    limit: u32,
-) -> Result<(u64, Vec<(String, IndexedRelease)>)> {
+pub(super) struct Page {
+    pub total: u64,
+    pub listed: u32,
+    pub releases: Vec<(String, IndexedRelease)>,
+}
+
+fn title(value: &str) -> Result<String> {
+    let readable: String = value.chars().filter(|c| !c.is_control()).collect();
+    text(&readable, 500)
+}
+
+fn release(item: Node<'_, '_>) -> Result<(String, IndexedRelease)> {
+    let mut attributes: HashMap<&str, &str> = HashMap::new();
+    let mut categories = Vec::new();
+    for attr in item
+        .children()
+        .filter(|n| n.has_tag_name((NAMESPACE, "attr")))
+    {
+        let name = attr.attribute("name").unwrap_or("");
+        let value = attr.attribute("value").unwrap_or("");
+        if name == "category" {
+            let id: u32 = value.parse()?;
+            ensure!(id > 0 && categories.len() < 64, "Invalid release category");
+            if !categories.contains(&id) {
+                categories.push(id);
+            }
+        } else if matches!(
+            name,
+            "guid"
+                | "size"
+                | "password"
+                | "language"
+                | "team"
+                | "imdb"
+                | "imdbid"
+                | "tmdb"
+                | "tmdbid"
+                | "season"
+                | "episode"
+                | "subs"
+        ) {
+            attributes.entry(name).or_insert(value);
+        }
+    }
+    let field = |name| {
+        item.children()
+            .find(|n| n.has_tag_name(name))
+            .and_then(|n| n.text())
+    };
+    let guid = identifier(
+        attributes
+            .get("guid")
+            .copied()
+            .or_else(|| field("guid"))
+            .unwrap_or(""),
+    )?;
+    let size = attributes
+        .get("size")
+        .ok_or_else(|| anyhow::anyhow!("Missing release size"))?
+        .parse::<u64>()?;
+    ensure!(size > 0 && size <= i64::MAX as u64, "Invalid release size");
+    let published_at = field("pubDate")
+        .map(DateTime::parse_from_rfc2822)
+        .transpose()?
+        .map(|d| d.with_timezone(&Utc));
+    let passworded = attributes.get("password").copied() == Some("1");
+    let imdb_id = attributes
+        .get("imdbid")
+        .or_else(|| attributes.get("imdb"))
+        .and_then(|value| imdb_identifier(value));
+    let tmdb_id = attributes
+        .get("tmdbid")
+        .or_else(|| attributes.get("tmdb"))
+        .filter(|value| value.parse::<u32>().is_ok_and(|id| id > 0))
+        .map(|value| (*value).to_owned());
+    Ok((
+        guid,
+        IndexedRelease {
+            title: title(field("title").unwrap_or(""))?,
+            size,
+            published_at,
+            categories,
+            passworded,
+            inner_archive: attributes.get("password").copied() == Some("2"),
+            language: optional_text(attributes.get("language").copied()),
+            release_group: optional_text(attributes.get("team").copied()),
+            imdb_id,
+            tmdb_id,
+            season: attributes.get("season").and_then(|v| ordinal(v, 'S')),
+            episode: attributes.get("episode").and_then(|v| ordinal(v, 'E')),
+            subtitles: optional_text(attributes.get("subs").copied()),
+        },
+    ))
+}
+
+pub(super) fn releases(input: &str, offset: u32, limit: u32) -> Result<Page> {
     let document = document(input)?;
     ensure!(
         document.root_element().has_tag_name("rss"),
@@ -191,98 +282,34 @@ pub(super) fn releases(
         "Unexpected result offset"
     );
     ensure!(total <= i64::MAX as u64, "Invalid result count");
-    let mut releases = Vec::new();
-    let mut guids = HashSet::new();
-    for item in channel.children().filter(|n| n.has_tag_name("item")) {
-        ensure!(releases.len() < limit as usize, "Too many release results");
-        let mut attributes: HashMap<&str, &str> = HashMap::new();
-        let mut categories = Vec::new();
-        for attr in item
-            .children()
-            .filter(|n| n.has_tag_name((NAMESPACE, "attr")))
-        {
-            let name = attr.attribute("name").unwrap_or("");
-            let value = attr.attribute("value").unwrap_or("");
-            if name == "category" {
-                let id: u32 = value.parse()?;
-                ensure!(id > 0 && categories.len() < 64, "Invalid release category");
-                if !categories.contains(&id) {
-                    categories.push(id);
-                }
-            } else if matches!(
-                name,
-                "guid"
-                    | "size"
-                    | "password"
-                    | "language"
-                    | "team"
-                    | "imdb"
-                    | "imdbid"
-                    | "tmdb"
-                    | "tmdbid"
-                    | "season"
-                    | "episode"
-                    | "subs"
-            ) {
-                attributes.entry(name).or_insert(value);
-            }
-        }
-        let field = |name| {
-            item.children()
-                .find(|n| n.has_tag_name(name))
-                .and_then(|n| n.text())
-        };
-        let guid = identifier(
-            attributes
-                .get("guid")
-                .copied()
-                .or_else(|| field("guid"))
-                .unwrap_or(""),
-        )?;
-        ensure!(guids.insert(guid.clone()), "Duplicate release identity");
-        let size = attributes
-            .get("size")
-            .ok_or_else(|| anyhow::anyhow!("Missing release size"))?
-            .parse::<u64>()?;
-        ensure!(size > 0 && size <= i64::MAX as u64, "Invalid release size");
-        let published_at = field("pubDate")
-            .map(DateTime::parse_from_rfc2822)
-            .transpose()?
-            .map(|d| d.with_timezone(&Utc));
-        let passworded = attributes.get("password").copied() == Some("1");
-        let imdb_id = attributes
-            .get("imdbid")
-            .or_else(|| attributes.get("imdb"))
-            .and_then(|value| imdb_identifier(value));
-        let tmdb_id = attributes
-            .get("tmdbid")
-            .or_else(|| attributes.get("tmdb"))
-            .filter(|value| value.parse::<u32>().is_ok_and(|id| id > 0))
-            .map(|value| (*value).to_owned());
-        releases.push((
-            guid,
-            IndexedRelease {
-                title: text(field("title").unwrap_or(""), 500)?,
-                size,
-                published_at,
-                categories,
-                passworded,
-                inner_archive: attributes.get("password").copied() == Some("2"),
-                language: optional_text(attributes.get("language").copied()),
-                release_group: optional_text(attributes.get("team").copied()),
-                imdb_id,
-                tmdb_id,
-                season: attributes.get("season").and_then(|v| ordinal(v, 'S')),
-                episode: attributes.get("episode").and_then(|v| ordinal(v, 'E')),
-                subtitles: optional_text(attributes.get("subs").copied()),
-            },
-        ));
-    }
+    let items: Vec<Node<'_, '_>> = channel
+        .children()
+        .filter(|n| n.has_tag_name("item"))
+        .collect();
+    ensure!(items.len() <= limit as usize, "Too many release results");
     ensure!(
-        releases.is_empty() || total >= u64::from(offset) + releases.len() as u64,
+        items.is_empty() || total >= u64::from(offset) + items.len() as u64,
         "Invalid result count"
     );
-    Ok((total, releases))
+    let mut releases = Vec::new();
+    let mut guids = HashSet::new();
+    for item in &items {
+        match release(*item) {
+            Ok((guid, release)) => {
+                if guids.insert(guid.clone()) {
+                    releases.push((guid, release));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(error_code = "indexer_release_unreadable", cause = %error, "Indexer release skipped");
+            }
+        }
+    }
+    Ok(Page {
+        total,
+        listed: items.len() as u32,
+        releases,
+    })
 }
 
 #[cfg(test)]
@@ -296,13 +323,15 @@ mod tests {
         let caps = capabilities(CAPS).unwrap();
         assert_eq!(caps.categories[1].parent_id, Some(3000));
         assert!(!caps.searches[1].available);
-        let (total, releases) = releases(FEED, 0, 100).unwrap();
+        let Page {
+            total, releases, ..
+        } = releases(FEED, 0, 100).unwrap();
         assert_eq!(total, 1);
         assert_eq!(releases[0].0, "abc-1");
-        let nested = super::releases(&FEED.replace("</item>", "<n:attr name='password' value='2'/><n:attr name='team' value='TEAM'/><n:attr name='group' value='alt.binaries.test'/></item>"), 0, 100).unwrap();
-        assert!(nested.1[0].1.inner_archive);
-        assert!(!nested.1[0].1.passworded);
-        assert_eq!(nested.1[0].1.release_group.as_deref(), Some("TEAM"));
+        let nested = super::releases(&FEED.replace("</item>", "<n:attr name='password' value='2'/><n:attr name='team' value='TEAM'/><n:attr name='group' value='alt.binaries.test'/></item>"), 0, 100).unwrap().releases;
+        assert!(nested[0].1.inner_archive);
+        assert!(!nested[0].1.passworded);
+        assert_eq!(nested[0].1.release_group.as_deref(), Some("TEAM"));
         assert_eq!(releases[0].1.title, "Album & Artist FLAC");
         assert_eq!(releases[0].1.imdb_id.as_deref(), Some("tt0012345"));
         let output = serde_json::to_string(&releases[0].1).unwrap();
@@ -320,7 +349,6 @@ mod tests {
         }
         for input in [
             FEED.replace("total='1'", "total='0'"),
-            FEED.replace("value='1024'", "value='0'"),
             FEED.replace("offset='0'", "offset='100'"),
         ] {
             assert!(releases(&input, 0, 100).is_err());
@@ -339,12 +367,13 @@ mod tests {
     #[test]
     fn reads_the_attribute_shapes_real_indexers_send() {
         let attributes = "<n:attr name='password' value='-1'/><n:attr name='imdb' value='9253284'/><n:attr name='imdb' value='9253284'/><n:attr name='tmdb' value='83867'/><n:attr name='language' value='English,German'/><n:attr name='subs' value='English'/><n:attr name='season' value='S01'/><n:attr name='episode' value='E05'/>";
-        let (_, parsed) = releases(
+        let parsed = releases(
             &FEED.replace("<n:attr name='imdb' value='0012345'/>", attributes),
             0,
             100,
         )
-        .unwrap();
+        .unwrap()
+        .releases;
         let release = &parsed[0].1;
         assert!(!release.passworded && !release.inner_archive);
         assert_eq!(release.imdb_id.as_deref(), Some("tt9253284"));
@@ -352,7 +381,7 @@ mod tests {
         assert_eq!(release.language.as_deref(), Some("English,German"));
         assert_eq!(release.subtitles.as_deref(), Some("English"));
         assert_eq!((release.season, release.episode), (Some(1), Some(5)));
-        let (_, blank) = releases(
+        let blank = releases(
             &FEED.replace(
                 "value='0012345'/>",
                 "value='0'/><n:attr name='language' value=''/>",
@@ -360,7 +389,8 @@ mod tests {
             0,
             100,
         )
-        .unwrap();
+        .unwrap()
+        .releases;
         assert_eq!(blank[0].1.imdb_id, None);
         assert_eq!(blank[0].1.language, None);
     }
@@ -368,7 +398,7 @@ mod tests {
     #[test]
     fn enforces_requested_page_offset_size_and_reported_total() {
         let page = FEED.replace("offset='0' total='1'", "offset='2' total='3'");
-        assert_eq!(releases(&page, 2, 1).unwrap().0, 3);
+        assert_eq!(releases(&page, 2, 1).unwrap().total, 3);
         assert!(releases(&page, 0, 1).is_err());
         assert!(releases(&page.replace("total='3'", "total='2'"), 2, 1).is_err());
         let item = FEED
@@ -382,5 +412,43 @@ mod tests {
             .replace("total='1'", "total='2'")
             .replace("</channel>", &format!("<item>{item}</item></channel>"));
         assert!(releases(&duplicate, 0, 1).is_err());
+    }
+
+    #[test]
+    fn unreadable_releases_are_skipped_without_losing_the_page() {
+        let item = FEED
+            .split("<item>")
+            .nth(1)
+            .unwrap()
+            .split("</item>")
+            .next()
+            .unwrap();
+        let mojibake = item
+            .replace(
+                "Album &amp; Artist FLAC",
+                "Album \u{c3}\u{8c}MM\u{c3}\u{98}RT FLAC",
+            )
+            .replace("abc-1", "abc-2");
+        let empty = item
+            .replace("value='1024'", "value='0'")
+            .replace("abc-1", "abc-3");
+        let page = FEED.replace("total='1'", "total='4'").replace(
+            "</channel>",
+            &format!("<item>{mojibake}</item><item>{empty}</item><item>{item}</item></channel>"),
+        );
+        let page = releases(&page, 0, 4).unwrap();
+        assert_eq!(page.listed, 4);
+        let titles: Vec<(&str, &str)> = page
+            .releases
+            .iter()
+            .map(|(guid, release)| (guid.as_str(), release.title.as_str()))
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                ("abc-1", "Album & Artist FLAC"),
+                ("abc-2", "Album \u{c3}MM\u{c3}RT FLAC")
+            ]
+        );
     }
 }

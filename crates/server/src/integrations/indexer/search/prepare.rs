@@ -126,12 +126,12 @@ pub(super) async fn fetch(
     parameters: &[(&str, String)],
     offset: u32,
     page_size: u32,
-) -> ApiResult<(u64, Vec<(String, IndexedRelease)>)> {
+) -> ApiResult<xml::Page> {
     let document = transport::request(state, integration, parameters, 4 * 1024 * 1024).await?;
     match xml::releases(&document, offset, page_size) {
-        Ok(releases) => {
+        Ok(page) => {
             metadata::transport::success(state, integration).await?;
-            Ok(releases)
+            Ok(page)
         }
         Err(_) => {
             metadata::transport::failure(state, integration, None).await?;
@@ -312,12 +312,16 @@ async fn standard(
             })
             .unwrap_or_default(),
     ];
-    let (total, mut releases) = fetch(state, integration, &parameters, offset, page_size).await?;
-    let end = offset.checked_add(releases.len() as u32).ok_or(ApiError(
+    let xml::Page {
+        total,
+        listed,
+        mut releases,
+    } = fetch(state, integration, &parameters, offset, page_size).await?;
+    let end = offset.checked_add(listed).ok_or(ApiError(
         StatusCode::BAD_GATEWAY,
         "invalid_indexer_response",
     ))?;
-    if releases.is_empty() && u64::from(offset) < total {
+    if listed == 0 && u64::from(offset) < total {
         return Err(ApiError(
             StatusCode::BAD_GATEWAY,
             "indexer_pagination_stalled",
@@ -330,9 +334,10 @@ async fn standard(
             named.retain(|(key, _)| *key != parameter && *key != "imdbid" && *key != "offset");
             named.push((parameter, name.clone()));
             named.push(("offset", "0".into()));
-            let (_, found) = fetch(state, integration, &named, 0, page_size).await?;
+            let found = fetch(state, integration, &named, 0, page_size).await?;
             releases.extend(
                 found
+                    .releases
                     .into_iter()
                     .filter(|(guid, _)| guids.insert(guid.clone())),
             );
