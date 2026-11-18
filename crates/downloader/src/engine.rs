@@ -38,6 +38,7 @@ pub async fn download(
     let mut current = progress.borrow().clone();
     let mut missing = Vec::new();
     let damage = Damage::new(manifest);
+    damage.check()?;
     for (index, file) in manifest.files.iter().enumerate() {
         let cache = directory.with_extension("articles").join(index.to_string());
         tokio::fs::create_dir_all(&cache).await?;

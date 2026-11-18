@@ -36,36 +36,47 @@ impl Damage {
         let mut recovery_bytes = 0;
         let mut has_recovery = false;
         let mut identified = true;
+        let mut unlisted = 0;
         for file in &manifest.files {
-            match subject_filename(&file.subject).map(|name| Role::of(&name)) {
+            let role = subject_filename(&file.subject).map(|name| Role::of(&name));
+            let bytes: u64 = file.segments.iter().map(|segment| segment.bytes).sum();
+            match role {
                 Some(Role::Recovery) => {
                     has_recovery = true;
-                    recovery_bytes += file
-                        .segments
-                        .iter()
-                        .map(|segment| segment.bytes)
-                        .sum::<u64>();
+                    recovery_bytes += bytes;
                 }
                 Some(_) => {}
                 None => identified = false,
             }
+            if role != Some(Role::Optional) {
+                let listed = file.segments.len() as u64;
+                let numbered = file
+                    .segments
+                    .last()
+                    .map_or(0, |segment| u64::from(segment.number));
+                unlisted += numbered.saturating_sub(listed) * bytes.div_ceil(listed.max(1));
+            }
         }
         Self {
             capacity: (has_recovery || identified).then_some(recovery_bytes),
-            missing: AtomicU64::new(0),
+            missing: AtomicU64::new(unlisted),
         }
     }
 
-    pub fn record(&self, role: Option<Role>, bytes: u64) -> Result<()> {
-        if role == Some(Role::Optional) {
-            return Ok(());
-        }
-        let missing = self.missing.fetch_add(bytes, Ordering::Relaxed) + bytes;
+    pub fn check(&self) -> Result<()> {
         ensure!(
-            self.capacity.is_none_or(|capacity| missing <= capacity),
+            self.capacity
+                .is_none_or(|capacity| self.missing.load(Ordering::Relaxed) <= capacity),
             "Articles are missing on the news server and cannot be repaired"
         );
         Ok(())
+    }
+
+    pub fn record(&self, role: Option<Role>, bytes: u64) -> Result<()> {
+        if role != Some(Role::Optional) {
+            self.missing.fetch_add(bytes, Ordering::Relaxed);
+        }
+        self.check()
     }
 }
 
@@ -119,6 +130,18 @@ mod tests {
     fn releases_without_recovery_data_stop_at_the_first_missing_article() {
         let damage = Damage::new(&manifest(&[("\"movie.mkv\" yEnc (1/1)", 1000)]));
         assert!(damage.record(Some(Role::Content), 1).is_err());
+    }
+
+    #[test]
+    fn segments_absent_from_the_listing_count_as_missing() {
+        let mut listed = manifest(&[
+            ("\"movie.mkv\" yEnc (1/3)", 100),
+            ("\"movie.vol00+01.par2\" yEnc (1/1)", 150),
+        ]);
+        listed.files[0].segments[0].number = 2;
+        Damage::new(&listed).check().unwrap();
+        listed.files[0].segments[0].number = 3;
+        assert!(Damage::new(&listed).check().is_err());
     }
 
     #[test]

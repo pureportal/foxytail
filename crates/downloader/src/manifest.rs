@@ -109,10 +109,7 @@ pub fn parse(input: &str) -> Result<Manifest> {
                 "Duplicate segment number"
             );
         }
-        ensure!(
-            !ordered.is_empty() && ordered.keys().copied().eq(1..=ordered.len() as u32),
-            "Incomplete segment list"
-        );
+        ensure!(!ordered.is_empty(), "Empty segment list");
         files.push(NzbFile {
             subject,
             segments: ordered.into_values().collect(),

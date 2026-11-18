@@ -196,6 +196,7 @@ fn real_sabnzbd_manifest_and_hostile_inputs() {
         .is_err()
     );
     assert!(manifest::parse(&nzb(2).replace("number='2'", "number='1'")).is_err());
+    assert!(manifest::parse(&nzb(2).replace("number='2'", "number='3'")).is_ok());
     for name in [
         "../escape",
         "C:\\escape",
