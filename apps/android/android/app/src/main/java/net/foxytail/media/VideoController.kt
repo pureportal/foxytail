@@ -138,6 +138,7 @@ internal class VideoController(
         return window.durationMs.takeIf { it != C.TIME_UNSET } ?: 0
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun settleSeek() {
         val completion = seekCompletion ?: return
         seekCompletion = null
