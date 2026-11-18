@@ -249,11 +249,7 @@ test("Ask AI suggests per category and saves playlists", async ({ page }) => {
   expect(unhandled).toEqual([]);
 });
 
-test("Ask AI takes a spoken question and shows what it understood", async ({ page }) => {
-  const { unhandled, asked } = await askFixture(page, {
-    ...answer,
-    understood: "A nice horror movie with some fun",
-  });
+async function enableSpeech(page: Page) {
   await page.route("**/api/v1/server/capabilities", (route) =>
     route.fulfill({
       json: {
@@ -267,11 +263,6 @@ test("Ask AI takes a spoken question and shows what it understood", async ({ pag
     }),
   );
   await page.route("**/api/v1/speech/warmup", (route) => route.fulfill({ status: 204 }));
-  const recordings: Buffer[] = [];
-  await page.route("**/api/v1/speech/transcriptions", async (route) => {
-    recordings.push(route.request().postDataBuffer()!);
-    await route.fulfill({ json: { text: "A nice horror smoothie with some run" } });
-  });
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext();
@@ -285,6 +276,19 @@ test("Ask AI takes a spoken question and shows what it understood", async ({ pag
       tone.start();
       return microphone.stream;
     };
+  });
+}
+
+test("Ask AI takes a spoken question and shows what it understood", async ({ page }) => {
+  const { unhandled, asked } = await askFixture(page, {
+    ...answer,
+    understood: "A nice horror movie with some fun",
+  });
+  await enableSpeech(page);
+  const recordings: Buffer[] = [];
+  await page.route("**/api/v1/speech/transcriptions", async (route) => {
+    recordings.push(route.request().postDataBuffer()!);
+    await route.fulfill({ json: { text: "A nice horror smoothie with some run" } });
   });
   await page.goto("/ask");
   await page.getByRole("button", { name: "Speak", exact: true }).click();
@@ -311,6 +315,28 @@ test("Ask AI takes a spoken question and shows what it understood", async ({ pag
       previous: [],
     },
   ]);
+  expect(unhandled).toEqual([]);
+});
+
+test("Ask AI reports unclear speech without moving the page", async ({ page }) => {
+  const { unhandled } = await askFixture(page, answer);
+  await enableSpeech(page);
+  await page.route("**/api/v1/speech/transcriptions", (route) =>
+    route.fulfill({ status: 422, json: { error: "speech_unclear" } }),
+  );
+  await page.goto("/ask");
+  const categories = page.getByRole("group", { name: "Recommend" });
+  const speak = page.getByRole("button", { name: "Speak", exact: true });
+  await expect(speak).toBeEnabled();
+  const before = (await categories.boundingBox())!;
+  await speak.click();
+  const alert = page.getByRole("alert").filter({ hasText: "Nothing was heard. Try again." });
+  await expect(alert).toBeVisible();
+  const after = (await categories.boundingBox())!;
+  expect(after.y).toBeCloseTo(before.y, 0);
+  expect(after.height).toBeCloseTo(before.height, 0);
+  await page.locator("#ask-question").fill("Something calm");
+  await expect(alert).toBeHidden();
   expect(unhandled).toEqual([]);
 });
 

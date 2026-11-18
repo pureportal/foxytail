@@ -1,63 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { ai_history, type Api } from "@foxytail/sdk";
 import {
-  assistantAttemptLabels,
-  assistantProviderNames,
-  assistantRunOutcome,
+  assistantDayLabel,
+  assistantDays,
   assistantTaskLabels,
   message,
   type AssistantRun,
+  type AssistantTask,
 } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
+import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
+import { AssistantRunEntry } from "./AssistantRunEntry";
 
-function seconds(milliseconds: number) {
-  return `${(milliseconds / 1000).toFixed(milliseconds < 10_000 ? 1 : 0)} s`;
-}
-
-function RunEntry({ run }: { run: AssistantRun }) {
-  const outcome = assistantRunOutcome(run);
-  const time = new Date(run.created_at);
-  return (
-    <li className="assistant-run" data-status={outcome.status}>
-      <details>
-        <summary>
-          <span className="assistant-run-task">{assistantTaskLabels[run.task]}</span>
-          <span className="assistant-run-title">{run.title}</span>
-          <span className="assistant-run-outcome">{outcome.label}</span>
-          <time dateTime={run.created_at}>
-            {time.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
-          </time>
-        </summary>
-        <div className="assistant-run-details">
-          {run.summary && <p>{run.summary}</p>}
-          {run.attempts.length > 0 && (
-            <ol className="assistant-run-attempts">
-              {run.attempts.map((attempt, index) => (
-                <li key={index} data-status={attempt.status}>
-                  <span>{assistantProviderNames[attempt.provider]}</span>
-                  {attempt.model && <span>{attempt.model}</span>}
-                  <span>{assistantAttemptLabels[attempt.status]}</span>
-                  <span>{seconds(attempt.duration_ms)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {run.sources.length > 0 && (
-            <ul className="assistant-sources">
-              {run.sources.map((source) => (
-                <li key={source.url}>
-                  <a href={source.url} target="_blank" rel="noopener noreferrer">
-                    {source.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </details>
-    </li>
-  );
-}
+const tasks = Object.keys(assistantTaskLabels) as AssistantTask[];
 
 export function AssistantHistory({
   api,
@@ -71,11 +27,14 @@ export function AssistantHistory({
   const [runs, setRuns] = useState<AssistantRun[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [task, setTask] = useState<AssistantTask | "">("");
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(
     async (before: string | null, refreshing = false) => {
       const page = await ai_history(api, {
         failed,
+        ...(task ? { task } : {}),
         ...(before ? { before } : {}),
         ...(request ? { request } : {}),
       });
@@ -88,7 +47,7 @@ export function AssistantHistory({
       });
       if (!refreshing) setNext(page.next ?? null);
     },
-    [api, failed, request],
+    [api, failed, task, request],
   );
   useEffect(() => {
     setRuns(null);
@@ -96,40 +55,96 @@ export function AssistantHistory({
     const timer = window.setInterval(() => void load(null, true).catch(() => undefined), 20_000);
     return () => window.clearInterval(timer);
   }, [load]);
+  const older = async () => {
+    if (!next) return;
+    setLoadingOlder(true);
+    try {
+      await load(next);
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+  const filtered = failed || task !== "";
   return (
     <section className="settings-section assistant-history" aria-busy={!runs}>
-      <div className="assistant-history-header">
+      <div className="assistant-section-header">
         <h2>{title}</h2>
         {!request && (
-          <div className="segmented" role="group" aria-label="Show">
-            <button type="button" aria-pressed={!failed} onClick={() => setFailed(false)}>
-              All
-            </button>
-            <button type="button" aria-pressed={failed} onClick={() => setFailed(true)}>
-              Failed
-            </button>
+          <div className="assistant-history-filters">
+            <select
+              aria-label="Task"
+              value={task}
+              onChange={(event) => setTask(event.target.value as AssistantTask | "")}
+            >
+              <option value="">All tasks</option>
+              {tasks.map((option) => (
+                <option key={option} value={option}>
+                  {assistantTaskLabels[option]}
+                </option>
+              ))}
+            </select>
+            <div className="segmented" role="group" aria-label="Show">
+              <button type="button" aria-pressed={!failed} onClick={() => setFailed(false)}>
+                All
+              </button>
+              <button type="button" aria-pressed={failed} onClick={() => setFailed(true)}>
+                Failed
+              </button>
+            </div>
           </div>
         )}
       </div>
-      {error && (
+      {error && runs && <ErrorNotice message={error} dismiss={() => setError("")} />}
+      {error && !runs && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      {!runs && !error && <Spinner label="Loading" />}
-      {runs && runs.length === 0 && <p className="assistant-empty">Nothing yet.</p>}
-      {runs && runs.length > 0 && (
-        <ul className="assistant-runs">
-          {runs.map((run) => (
-            <RunEntry key={run.id} run={run} />
-          ))}
-        </ul>
+      {!runs && !error && (
+        <div className="assistant-loading">
+          <Spinner label="Loading" />
+        </div>
       )}
+      {runs && runs.length === 0 && (
+        <div className="assistant-empty">
+          <p>{filtered ? "Nothing matches." : "Nothing yet."}</p>
+          {filtered && (
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setTask("");
+              }}
+            >
+              Show all
+            </button>
+          )}
+        </div>
+      )}
+      {runs &&
+        assistantDays(runs).map(({ day, groups }) => {
+          const label = assistantDayLabel(day);
+          return (
+            <section key={day} className="assistant-day" aria-label={label}>
+              <h3>{label}</h3>
+              <ul className="assistant-runs">
+                {groups.map((group) => (
+                  <AssistantRunEntry key={group.key} runs={group.runs} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       {next && (
         <button
           type="button"
-          onClick={() => void load(next).catch((failure: unknown) => setError(message(failure)))}
+          className="assistant-older button-with-icon"
+          disabled={loadingOlder}
+          onClick={() => void older()}
         >
+          {loadingOlder ? <Spinner /> : <Icon name="chevronDown" />}
           Show older
         </button>
       )}

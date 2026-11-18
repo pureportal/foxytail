@@ -7,9 +7,13 @@ import {
   assistantActive,
   assistantConnectionLabel,
   assistantConnectionStatus,
+  assistantDayLabel,
+  assistantDays,
   assistantRunOutcome,
+  assistantRunSeconds,
   assistantVendors,
   bookAssistantScope,
+  formatAssistantSeconds,
   preferredTranslationLanguage,
   textFraction,
   type AssistantConnection,
@@ -269,6 +273,67 @@ test("history entries say what Foxytail did with each answer", () => {
   });
   assert.deepEqual(assistantRunOutcome(run({ state: "waiting" })), {
     label: "Usage limit reached",
-    status: "failed",
+    status: "waiting",
   });
+  assert.equal(
+    assistantRunOutcome(run({ task: "release_pick", result: "passed" })).label,
+    "Kept the first choice",
+  );
+  assert.equal(
+    assistantRunOutcome(run({ task: "connection_test", result: "passed" })).label,
+    "Working",
+  );
+});
+
+test("history is grouped by day and repeated runs collapse", () => {
+  const run = (
+    id: string,
+    created_at: string,
+    change: Partial<AssistantRun> = {},
+  ): AssistantRun => ({
+    id,
+    task: "release_pick",
+    title: "South Park",
+    state: "answered",
+    result: "passed",
+    summary: null,
+    provider: "claude_code",
+    model: "sonnet",
+    attempts: [],
+    sources: [],
+    request_id: null,
+    created_at,
+    finished_at: null,
+    ...change,
+  });
+  const days = assistantDays([
+    run("a", new Date(2026, 10, 18, 9, 30).toISOString()),
+    run("b", new Date(2026, 10, 18, 9, 10).toISOString()),
+    run("c", new Date(2026, 10, 18, 8, 0).toISOString(), { title: "Zodiac" }),
+    run("d", new Date(2026, 10, 18, 7, 0).toISOString(), { result: "switched" }),
+    run("e", new Date(2026, 10, 17, 22, 0).toISOString()),
+  ]);
+  assert.deepEqual(
+    days.map(({ day, groups }) => [
+      day,
+      groups.map((group) => group.runs.map((entry) => entry.id)),
+    ]),
+    [
+      ["2026-11-18", [["a", "b"], ["c"], ["d"]]],
+      ["2026-11-17", [["e"]]],
+    ],
+  );
+  assert.equal(days[0].groups[0].key, "b");
+  const now = new Date(2026, 10, 18, 12);
+  assert.equal(assistantDayLabel("2026-11-18", now), "Today");
+  assert.equal(assistantDayLabel("2026-11-17", now), "Yesterday");
+  assert.equal(
+    assistantRunSeconds(
+      run("f", "2026-11-18T10:00:00.000Z", { finished_at: "2026-11-18T10:00:12.500Z" }),
+    ),
+    12.5,
+  );
+  assert.equal(formatAssistantSeconds(4.25), "4.3 s");
+  assert.equal(formatAssistantSeconds(42), "42 s");
+  assert.equal(formatAssistantSeconds(300), "5 min");
 });

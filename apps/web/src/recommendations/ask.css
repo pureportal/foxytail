@@ -29,6 +29,8 @@
   margin-bottom: 1.25rem;
 }
 .ask-composer {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -139,6 +141,30 @@
 }
 .ask-voice[data-phase="transcribing"]:disabled {
   opacity: 1;
+}
+.ask-voice-error {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0.4rem;
+  max-width: calc(100% - 0.8rem);
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-strong);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: var(--shadow-3);
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 560;
+  pointer-events: none;
+  animation: ask-voice-error-in var(--duration-slow) var(--ease-spring);
+}
+@keyframes ask-voice-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .ask-composer[data-listening] {
   border-color: color-mix(in oklab, var(--color-accent) 60%, transparent);

@@ -23,6 +23,12 @@ function useDictation(api: Api, onHeard: (text: string) => void) {
   );
   const state = useSyncExternalStore(dictation.subscribe, dictation.getSnapshot);
   useEffect(() => () => dictation.cancel(), [dictation]);
+  const error = state.phase === "idle" ? state.error : null;
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => dictation.cancel(), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [dictation, error]);
   useEffect(() => {
     if (state.phase !== "listening") return;
     const escape = (event: KeyboardEvent) => {
@@ -31,7 +37,7 @@ function useDictation(api: Api, onHeard: (text: string) => void) {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [dictation, state.phase]);
-  return { dictation, state, button };
+  return { dictation, state, error, button };
 }
 
 export function AskComposer({
@@ -52,71 +58,72 @@ export function AskComposer({
   onAsk: (question: string, spoken: boolean) => void;
 }) {
   const [question, setQuestion] = useState(initial);
-  const { dictation, state, button } = useDictation(api, (text) => {
+  const { dictation, state, error, button } = useDictation(api, (text) => {
     setQuestion("");
     onAsk(text, true);
   });
   const { phase } = state;
   return (
-    <>
-      <form
-        className="ask-composer"
-        data-listening={phase === "listening" || undefined}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const text = question.trim();
-          if (!text || disabled) return;
-          onAsk(text, false);
-          setQuestion("");
+    <form
+      className="ask-composer"
+      data-listening={phase === "listening" || undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const text = question.trim();
+        if (!text || disabled) return;
+        onAsk(text, false);
+        setQuestion("");
+      }}
+    >
+      <Icon name="sparkles" />
+      <label className="sr-only" htmlFor="ask-question">
+        {label}
+      </label>
+      <input
+        id="ask-question"
+        value={question}
+        maxLength={500}
+        placeholder={phase === "listening" ? "Listening…" : placeholder}
+        autoComplete="off"
+        onChange={(event) => {
+          setQuestion(event.target.value);
+          if (error) dictation.cancel();
         }}
-      >
-        <Icon name="sparkles" />
-        <label className="sr-only" htmlFor="ask-question">
-          {label}
-        </label>
-        <input
-          id="ask-question"
-          value={question}
-          maxLength={500}
-          placeholder={phase === "listening" ? "Listening…" : placeholder}
-          autoComplete="off"
-          onChange={(event) => setQuestion(event.target.value)}
-        />
-        {voice && (
-          <button
-            ref={button}
-            type="button"
-            className="ask-voice"
-            data-phase={phase}
-            aria-label={voiceLabels[phase]}
-            aria-pressed={phase === "listening"}
-            disabled={(disabled && phase === "idle") || phase === "transcribing"}
-            onClick={() => dictation.toggle()}
-          >
-            {phase === "transcribing" ? (
-              <Spinner />
-            ) : (
-              <Icon
-                name={phase === "listening" ? "stop" : "microphone"}
-                filled={phase === "listening"}
-              />
-            )}
-          </button>
-        )}
+      />
+      {voice && (
         <button
-          type="submit"
-          className="ask-send"
-          aria-label="Ask"
-          disabled={disabled || !question.trim()}
+          ref={button}
+          type="button"
+          className="ask-voice"
+          data-phase={phase}
+          aria-label={voiceLabels[phase]}
+          aria-pressed={phase === "listening"}
+          disabled={(disabled && phase === "idle") || phase === "transcribing"}
+          onClick={() => dictation.toggle()}
         >
-          <Icon name="arrowUp" />
+          {phase === "transcribing" ? (
+            <Spinner />
+          ) : (
+            <Icon
+              name={phase === "listening" ? "stop" : "microphone"}
+              filled={phase === "listening"}
+            />
+          )}
         </button>
-      </form>
-      {state.phase === "idle" && state.error && (
-        <p className="ask-error" role="alert">
-          {state.error}
+      )}
+      <button
+        type="submit"
+        className="ask-send"
+        aria-label="Ask"
+        disabled={disabled || !question.trim()}
+      >
+        <Icon name="arrowUp" />
+      </button>
+      {error && (
+        <p className="ask-voice-error" role="alert">
+          {error}
         </p>
       )}
-    </>
+    </form>
   );
 }

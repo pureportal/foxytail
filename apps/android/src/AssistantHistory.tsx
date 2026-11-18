@@ -6,6 +6,7 @@ import {
   assistantProviderNames,
   assistantRunOutcome,
   assistantTaskLabels,
+  formatAssistantSeconds,
   message,
   type AssistantRun,
 } from "@foxytail/features";
@@ -14,10 +15,6 @@ import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { Disclosure } from "./Disclosure";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
-
-function seconds(milliseconds: number) {
-  return `${(milliseconds / 1000).toFixed(milliseconds < 10_000 ? 1 : 0)} s`;
-}
 
 function RunEntry({ run }: { run: AssistantRun }) {
   const palette = usePalette();
@@ -31,7 +28,9 @@ function RunEntry({ run }: { run: AssistantRun }) {
       ? palette.danger
       : outcome.status === "done"
         ? palette.success
-        : palette.muted;
+        : outcome.status === "running" || outcome.status === "waiting"
+          ? palette.warning
+          : palette.muted;
   return (
     <Disclosure
       label={`${assistantTaskLabels[run.task]}, ${run.title}`}
@@ -56,14 +55,14 @@ function RunEntry({ run }: { run: AssistantRun }) {
             assistantProviderNames[attempt.provider],
             attempt.model,
             assistantAttemptLabels[attempt.status],
-            seconds(attempt.duration_ms),
+            formatAssistantSeconds(attempt.duration_ms / 1000),
           ]
             .filter(Boolean)
             .join(" · ")}
         </Text>
       ))}
-      {run.sources.map((source) => (
-        <Text key={source.url} style={[textStyles.small, { color: palette.accent }]}>
+      {run.sources.map((source, index) => (
+        <Text key={`${index}:${source.url}`} style={[textStyles.small, { color: palette.accent }]}>
           {source.title}
         </Text>
       ))}

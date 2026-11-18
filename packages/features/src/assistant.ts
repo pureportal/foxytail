@@ -55,10 +55,14 @@ const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
   names_found: "Searching with new names",
   nothing_found: "No other names found",
   answered: "Answered",
-  passed: "Working",
+  passed: "Kept the first choice",
   switched: "Picked a better download",
   retried: "Trying again",
   waiting: "Waiting before the next try",
+};
+
+const passedLabels: Partial<Record<AssistantTask, string>> = {
+  connection_test: "Working",
 };
 
 export const assistantAttemptLabels: Record<AssistantRun["attempts"][number]["status"], string> = {
@@ -80,15 +84,81 @@ export const assistantProviderNames: Record<AssistantConnection["provider"], str
 
 export function assistantRunOutcome(run: AssistantRun) {
   if (run.state === "running") return { label: "Working…", status: "running" as const };
-  if (run.state === "waiting") return { label: "Usage limit reached", status: "failed" as const };
+  if (run.state === "waiting") return { label: "Usage limit reached", status: "waiting" as const };
   if (run.state === "failed") return { label: "Failed", status: "failed" as const };
+  const label =
+    run.result === "passed"
+      ? (passedLabels[run.task] ?? runResults.passed)
+      : run.result
+        ? runResults[run.result]
+        : "Answered";
   return {
-    label: run.result ? runResults[run.result] : "Answered",
+    label,
     status:
       run.result === "review" || run.result === "nothing_found"
         ? ("neutral" as const)
         : ("done" as const),
   };
+}
+
+export function assistantRunSeconds(run: AssistantRun) {
+  if (!run.finished_at) return null;
+  return Math.max(0, (Date.parse(run.finished_at) - Date.parse(run.created_at)) / 1000);
+}
+
+export function formatAssistantSeconds(seconds: number) {
+  if (seconds < 10) return `${seconds.toFixed(1)} s`;
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  return `${Math.round(seconds / 60)} min`;
+}
+
+export type AssistantRunGroup = { key: string; runs: AssistantRun[] };
+export type AssistantDay = { day: string; groups: AssistantRunGroup[] };
+
+function localDay(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function repeats(latest: AssistantRun, run: AssistantRun) {
+  return (
+    latest.task === run.task &&
+    latest.title === run.title &&
+    latest.state !== "running" &&
+    assistantRunOutcome(latest).label === assistantRunOutcome(run).label
+  );
+}
+
+export function assistantDays(runs: AssistantRun[]) {
+  const days: AssistantDay[] = [];
+  for (const run of runs) {
+    const day = localDay(new Date(run.created_at));
+    let current = days.at(-1);
+    if (current?.day !== day) {
+      current = { day, groups: [] };
+      days.push(current);
+    }
+    const group = current.groups.at(-1);
+    if (group && repeats(group.runs[0], run)) {
+      group.runs.push(run);
+      group.key = run.id;
+    } else current.groups.push({ key: run.id, runs: [run] });
+  }
+  return days;
+}
+
+export function assistantDayLabel(day: string, now = new Date()) {
+  const [year, month, date] = day.split("-").map(Number);
+  const value = new Date(year, month - 1, date);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const difference = Math.round((today.getTime() - value.getTime()) / 86_400_000);
+  if (difference === 0) return "Today";
+  if (difference === 1) return "Yesterday";
+  return value.toLocaleDateString(undefined, {
+    weekday: difference < 7 ? "long" : undefined,
+    day: "numeric",
+    month: "long",
+    year: year === now.getFullYear() ? undefined : "numeric",
+  });
 }
 
 export const assistantTextFormats = ["epub", "fb2", "fbz", "txt"];

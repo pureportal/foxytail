@@ -17,6 +17,7 @@ import {
 import { AskPick, AskPlaylist } from "./AskPick";
 import { Button, Chip, ChipRow, Input, useStyles } from "./controls";
 import { DiscoverTitle } from "./DiscoverTitle";
+import { FloatingError } from "./FloatingError";
 import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
@@ -59,7 +60,7 @@ function Starter({
           alignItems: "center",
           gap: 12,
           marginVertical: 0,
-          backgroundColor: palette.panel,
+          backgroundColor: palette.glass,
         },
         focused && styles.focused,
         pressed && styles.pressed,
@@ -154,31 +155,41 @@ export function AskAi({
           <Button icon="refresh" title="New conversation" action={() => conversation.reset()} />
         )}
       </View>
-      <View style={[styles.row, { gap: 8, flexWrap: "nowrap" }]}>
-        <Input
-          accessibilityLabel={category.prompt}
-          placeholder={
-            listening ? "Listening…" : turns.length ? "Ask a follow-up" : category.prompt
-          }
-          value={question}
-          maxLength={500}
-          returnKeyType="send"
-          onChangeText={setQuestion}
-          onSubmitEditing={() => ask(question)}
-          style={{ flex: 1, borderRadius: 999 }}
-        />
-        {voice && <VoiceButton {...dictation} disabled={busy} />}
-        <Button
-          primary
-          icon="sparkles"
-          title="Ask"
-          disabled={busy || !question.trim()}
-          action={() => ask(question)}
-        />
+      <View style={{ zIndex: 2 }}>
+        <View style={[styles.row, { gap: 8, flexWrap: "nowrap" }]}>
+          <Input
+            accessibilityLabel={category.prompt}
+            placeholder={
+              listening ? "Listening…" : turns.length ? "Ask a follow-up" : category.prompt
+            }
+            value={question}
+            maxLength={500}
+            returnKeyType="send"
+            onChangeText={(text) => {
+              setQuestion(text);
+              if (dictation.state.phase === "idle" && dictation.state.error)
+                dictation.dictation.cancel();
+            }}
+            onSubmitEditing={() => ask(question)}
+            style={{ flex: 1, borderRadius: 999 }}
+          />
+          {voice && <VoiceButton {...dictation} disabled={busy} />}
+          <Button
+            primary
+            icon="sparkles"
+            title="Ask"
+            disabled={busy || !question.trim()}
+            action={() => ask(question)}
+          />
+        </View>
+        {dictation.state.phase === "idle" && dictation.state.error && (
+          <FloatingError
+            message={dictation.state.error}
+            dismiss={() => dictation.dictation.cancel()}
+            style={{ top: "100%", marginTop: 6 }}
+          />
+        )}
       </View>
-      {dictation.state.phase === "idle" && dictation.state.error && (
-        <Text style={styles.error}>{dictation.state.error}</Text>
-      )}
       <ChipRow>
         {recommendationCategories.map((option) => (
           <Chip
@@ -250,7 +261,7 @@ export function AskAi({
                     play={playTracks}
                   />
                 ) : (
-                  answer.picks.map((pick) => {
+                  answer.picks.map((pick, pickIndex) => {
                     const action = conversation.action(
                       pick,
                       !identity.child && Boolean(answer.integration_id),
@@ -260,7 +271,7 @@ export function AskAi({
                       setRequesting({ pick, integration: answer.integration_id! });
                     return (
                       <AskPick
-                        key={`${pick.kind}:${pick.title}:${pick.creator ?? ""}`}
+                        key={`${pickIndex}:${pick.kind}:${pick.title}`}
                         api={api}
                         pick={pick}
                         action={action}
@@ -280,9 +291,9 @@ export function AskAi({
                 )}
                 {answer.sources.length > 0 && (
                   <ChipRow>
-                    {answer.sources.map((source) => (
+                    {answer.sources.map((source, sourceIndex) => (
                       <Chip
-                        key={source.url}
+                        key={`${sourceIndex}:${source.url}`}
                         title={source.title}
                         action={() => void run(() => Linking.openURL(source.url))}
                       />

@@ -221,9 +221,10 @@ export function AssistantConnect({
                 <span className="assistant-option-name">
                   {assistantProviderNames[provider.provider]}
                 </span>
-                {provider.access === "api_key" && (
-                  <span className="assistant-option-method">API key</span>
-                )}
+                <span className="assistant-option-method">
+                  {provider.account} · {provider.access === "api_key" ? "API key" : "Sign in"}
+                  {provider.web_search && " · Web search"}
+                </span>
                 <Icon name="chevronRight" />
               </button>
             </li>
