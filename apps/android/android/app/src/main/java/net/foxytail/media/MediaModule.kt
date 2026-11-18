@@ -26,6 +26,7 @@ import org.json.JSONObject
 class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpec(context) {
     companion object {
         const val NAME = "FoxytailMedia"
+        private const val HOME_ROLE_REQUEST = 4107
     }
 
     private val playbackGeneration = AtomicLong()
@@ -164,6 +165,20 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
             promise.resolve(null)
         } catch (error: Exception) {
             promise.reject("system_settings_failed", "Settings could not be opened.", error)
+        }
+    }
+
+    override fun requestHomeRole(promise: Promise) {
+        val activity = context.currentActivity
+        if (activity == null) {
+            promise.reject("home_role_failed", "Open Foxytail to make it the home app.")
+            return
+        }
+        try {
+            activity.startActivityForResult(launcher.homeRoleIntent(), HOME_ROLE_REQUEST)
+            promise.resolve(null)
+        } catch (error: Exception) {
+            promise.reject("home_role_failed", "The home app could not be changed.", error)
         }
     }
 

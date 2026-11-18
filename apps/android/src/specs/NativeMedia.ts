@@ -17,6 +17,7 @@ export interface Spec extends TurboModule {
   launcherApps(): Promise<string>;
   launchApp(packageName: string): Promise<void>;
   openSystemSettings(): Promise<void>;
+  requestHomeRole(): Promise<void>;
   pinnedApps(): Promise<string | null>;
   savePinnedApps(packages: string): Promise<void>;
   request(url: string, options: string): Promise<string>;
