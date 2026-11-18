@@ -67,6 +67,16 @@ class MainActivity : ReactActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val react = (application as MainApplication).reactHost.currentReactContext
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && react?.hasActiveReactInstance() == true) {
+            react.emitDeviceEvent("foxytailHome")
+        }
+    }
+    override fun invokeDefaultOnBackPressed() {
+        if (!LauncherApps(this).isDefaultHome()) super.invokeDefaultOnBackPressed()
+    }
     override fun getMainComponentName() = "Foxytail"
     override fun createReactActivityDelegate(): ReactActivityDelegate = DefaultReactActivityDelegate(this, mainComponentName)
 }

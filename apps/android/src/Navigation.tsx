@@ -16,6 +16,14 @@ import { Icon, type IconName } from "./Icon";
 import { themePalette, usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { ThemedModal } from "./ThemedModal";
+import { AppGlyph } from "./launcher/AppGlyph";
+import { AppsDialog } from "./launcher/AppsDialog";
+import {
+  launchApp,
+  openSystemSettings,
+  useLauncher,
+  type LauncherApp,
+} from "./launcher/launcherStore";
 
 type DestinationGroup = "home" | "media" | "explore" | "saved" | "settings";
 
@@ -63,16 +71,18 @@ export function tabLabel(tab: NativeTab) {
 function Destination({
   label,
   icon,
-  selected,
+  selected = false,
   action,
   width,
+  role = "tab",
   ref,
 }: {
   label: string;
-  icon: IconName;
-  selected: boolean;
+  icon: IconName | LauncherApp;
+  selected?: boolean;
   action: () => void;
   width?: number;
+  role?: "tab" | "button";
   ref?: Ref<DestinationElement>;
 }) {
   const styles = useNavigationStyles();
@@ -81,7 +91,7 @@ function Destination({
   return (
     <Pressable
       ref={ref}
-      accessibilityRole="tab"
+      accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       hasTVPreferredFocus={Platform.isTV && selected}
@@ -99,7 +109,11 @@ function Destination({
       {width === undefined && (
         <>
           {selected && <View style={styles.indicator} />}
-          <Icon name={icon} size={20} color={selected ? palette.accent : palette.muted} />
+          {typeof icon === "string" ? (
+            <Icon name={icon} size={20} color={selected ? palette.accent : palette.muted} />
+          ) : (
+            <AppGlyph app={icon} size={20} />
+          )}
         </>
       )}
       <Text
@@ -169,16 +183,33 @@ function BarItem({
   );
 }
 
+function AppDestinations({ apps, width }: { apps: readonly LauncherApp[]; width?: number }) {
+  return apps.map((app) => (
+    <Destination
+      key={app.package}
+      role="button"
+      label={app.label}
+      icon={app}
+      width={width}
+      action={() => launchApp(app.package)}
+    />
+  ));
+}
+
 function DestinationGroups({
   entries,
   tab,
   select,
   selectedRef,
+  apps,
+  system,
 }: {
   entries: (typeof destinations)[number][];
   tab: NativeTab;
   select: (tab: NativeTab) => void;
   selectedRef?: Ref<DestinationElement>;
+  apps?: ReactNode;
+  system?: ReactNode;
 }) {
   const styles = useNavigationStyles();
   const group = (name: DestinationGroup) =>
@@ -209,8 +240,17 @@ function DestinationGroups({
           </View>
         );
       })}
+      {apps && (
+        <View style={styles.group}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Apps
+          </Text>
+          {apps}
+        </View>
+      )}
       <View style={styles.spacer} />
       {group("settings")}
+      {system}
     </>
   );
 }
@@ -283,6 +323,8 @@ export function Navigation({
   select: (tab: NativeTab) => void;
 }) {
   const styles = useNavigationStyles();
+  const { home, pinnedApps } = useLauncher();
+  const [browsingApps, setBrowsingApps] = useState(false);
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 48);
   const [selectedDestination, setSelectedDestination] = useState<DestinationElement | null>(null);
@@ -296,6 +338,7 @@ export function Navigation({
   );
   if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;
   if (layout === "sidebar") {
+    const launcher = Platform.isTV && !child;
     return (
       <TVFocusGuideView
         accessibilityRole="tablist"
@@ -313,13 +356,40 @@ export function Navigation({
             tab={tab}
             select={select}
             selectedRef={setSelectedDestination}
+            apps={
+              (pinnedApps.length > 0 || launcher) && (
+                <>
+                  <AppDestinations apps={pinnedApps} />
+                  {launcher && (
+                    <Destination
+                      role="button"
+                      label="All apps"
+                      icon="more"
+                      action={() => setBrowsingApps(true)}
+                    />
+                  )}
+                </>
+              )
+            }
+            system={
+              launcher &&
+              home && (
+                <Destination
+                  role="button"
+                  label="TV settings"
+                  icon="system"
+                  action={openSystemSettings}
+                />
+              )
+            }
           />
         </ScrollView>
+        {browsingApps && <AppsDialog close={() => setBrowsingApps(false)} />}
       </TVFocusGuideView>
     );
   }
   const columns = Platform.isTV
-    ? visible.length
+    ? visible.length + pinnedApps.length
     : Math.min(4, Math.max(1, Math.floor((available + 6) / (84 * fontScale + 6))));
   const buttonWidth = (available - (columns - 1) * 6) / columns;
   return (
@@ -342,6 +412,7 @@ export function Navigation({
           action={() => select(value)}
         />
       ))}
+      <AppDestinations apps={pinnedApps} width={buttonWidth} />
     </TVFocusGuideView>
   );
 }

@@ -78,6 +78,8 @@ import { NowPlaying } from "./NowPlaying";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
 import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } from "./Navigation";
+import { LauncherActions } from "./launcher/LauncherActions";
+import { useDeviceEvent } from "./useDeviceEvent";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings, type SettingsPage } from "./Settings";
 import { AppUpdates } from "./AppUpdates";
@@ -235,6 +237,10 @@ export function App() {
     );
     return () => subscription.remove();
   }, []);
+  useDeviceEvent("foxytailHome", () => {
+    setQuery("");
+    selectTab("home");
+  });
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
@@ -341,20 +347,42 @@ export function App() {
     resumed.current = true;
     const last = serverStoreFailed ? undefined : servers.at(-1);
     void run(async () => {
-      if (!last) return;
-      const stored = storedCredentials(await Media.listCredentials(last.server_id, last.origin));
-      if (!stored.length) return;
-      for (let attempt = 1; ; attempt++) {
-        try {
-          await connect(last.origin, last.server_id);
-          return;
-        } catch (error) {
-          if (!(error instanceof TypeError) || attempt === startupAttempts) throw error;
-          await new Promise<void>((resolve) => setTimeout(resolve, attempt * startupRetryMillis));
-        }
-      }
+      if (last) await resumeServer(last);
     }).finally(() => setResuming(false));
   }, [servers, serversLoaded, serverStoreFailed, run]);
+  const unreachableServer = useRef<SavedServer | null>(null);
+  async function resumeServer(last: SavedServer) {
+    const stored = storedCredentials(await Media.listCredentials(last.server_id, last.origin));
+    if (!stored.length) return;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await connect(last.origin, last.server_id);
+        return;
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        if (attempt === startupAttempts) {
+          unreachableServer.current = last;
+          throw error;
+        }
+        await new Promise<void>((resolve) => setTimeout(resolve, attempt * startupRetryMillis));
+      }
+    }
+  }
+  useDeviceEvent("foxytailNetwork", () => {
+    const last = unreachableServer.current;
+    unreachableServer.current = null;
+    if (
+      !last ||
+      identity ||
+      challenge ||
+      connectionBusy.current ||
+      !servers.some(
+        (server) => server.server_id === last.server_id && server.origin === last.origin,
+      )
+    )
+      return;
+    void run(() => resumeServer(last));
+  });
   const video = useVideoPlayback(api, identity, playbackError);
   useEffect(() => {
     if (!api) return;
@@ -667,6 +695,7 @@ export function App() {
     if (connectionBusy.current || signingOut) return;
     if (!serversLoaded || serverStoreFailed)
       throw new Error("Read or reset saved servers before connecting.");
+    unreachableServer.current = null;
     connectionBusy.current = true;
     setConnecting(true);
     try {
@@ -1191,8 +1220,15 @@ export function App() {
   const pendingNzbUnlock = !!(scopedNzb?.requiresUnlock && !identity?.unlocked);
   if (resuming)
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: "center" }]}>
-        <ActivityIndicator size="large" accessibilityLabel="Connecting" />
+      <SafeAreaView style={styles.container}>
+        {Platform.isTV && (
+          <AppHeader>
+            <LauncherActions connected={false} />
+          </AppHeader>
+        )}
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <ActivityIndicator size="large" accessibilityLabel="Connecting" />
+        </View>
       </SafeAreaView>
     );
   if (updatingSession)
@@ -1312,6 +1348,9 @@ export function App() {
             </>
           ) : (
             <IconButton icon="palette" label="Appearance" action={() => setAppearance(true)} />
+          )}
+          {!identity?.child && !(identity && layout === "sidebar") && (
+            <LauncherActions connected={identity !== null} />
           )}
         </AppHeader>
         {partyOpen && identity && api && (

@@ -133,6 +133,61 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
+    private val launcher = LauncherApps(context)
+
+    override fun isHomeApp(promise: Promise) { promise.resolve(launcher.isDefaultHome()) }
+
+    override fun launcherApps(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(launcher.installed().toString())
+            } catch (error: Exception) {
+                promise.reject("launcher_apps_failed", "Apps could not be listed.", error)
+            }
+        }
+    }
+
+    override fun launchApp(packageName: String, promise: Promise) {
+        try {
+            launcher.launch(packageName)
+            promise.resolve(null)
+        } catch (error: android.content.pm.PackageManager.NameNotFoundException) {
+            promise.reject("app_missing", "This app is no longer installed.", error)
+        } catch (error: Exception) {
+            promise.reject("launch_failed", "The app could not be opened.", error)
+        }
+    }
+
+    override fun openSystemSettings(promise: Promise) {
+        try {
+            launcher.openSystemSettings()
+            promise.resolve(null)
+        } catch (error: Exception) {
+            promise.reject("system_settings_failed", "Settings could not be opened.", error)
+        }
+    }
+
+    override fun pinnedApps(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(launcher.pinned())
+            } catch (error: Exception) {
+                promise.reject("pinned_apps_failed", "Sidebar apps could not be read.", error)
+            }
+        }
+    }
+
+    override fun savePinnedApps(packages: String, promise: Promise) {
+        if (packages.length > 16384) {
+            promise.reject("pinned_apps_too_large", "Too many sidebar apps.")
+            return
+        }
+        network.execute {
+            if (launcher.savePinned(packages)) promise.resolve(null)
+            else promise.reject("pinned_apps_failed", "Sidebar apps could not be saved.")
+        }
+    }
+
     override fun playbackPreferences(promise: Promise) {
         network.execute {
             try {
@@ -969,7 +1024,15 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
+    private val networkReturn = NetworkReturn(context)
+
+    override fun initialize() {
+        super.initialize()
+        networkReturn.start()
+    }
+
     override fun invalidate() {
+        networkReturn.close()
         serverDiscovery.close()
         nzbPicker.close()
         documents.close()

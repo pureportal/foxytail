@@ -13,6 +13,12 @@ export interface Spec extends TurboModule {
   saveReaderPreferences(preferences: string): Promise<void>;
   browsingSorts(): Promise<string | null>;
   saveBrowsingSorts(sorts: string): Promise<void>;
+  isHomeApp(): Promise<boolean>;
+  launcherApps(): Promise<string>;
+  launchApp(packageName: string): Promise<void>;
+  openSystemSettings(): Promise<void>;
+  pinnedApps(): Promise<string | null>;
+  savePinnedApps(packages: string): Promise<void>;
   request(url: string, options: string): Promise<string>;
   bookResource(url: string, version: string): Promise<string>;
   pdfPage(path: string, page: number, width: number): Promise<string>;
