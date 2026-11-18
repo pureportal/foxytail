@@ -32,10 +32,11 @@ test("browsing preferences are isolated by server, account and profile", () => {
 
 test("remembered filters retain order and selection without saving searches or detail context", () => {
   const related = encodeURIComponent(JSON.stringify({ field: "cast", value: "Someone" }));
-  const search = `?sort=runtime_desc&genre=Drama&tag=space&status=unwatched&resolution=1080&q=private&related=${related}&cursor=old`;
+  const search = `?sort=runtime&order=desc&genre=Drama&tag=space&status=unwatched&resolution=1080&q=private&related=${related}&cursor=old`;
   for (const screen of ["Movies", "Series"] as const) {
     const saved = new URLSearchParams(rememberedSearch(screen, search)!);
-    assert.equal(saved.get("sort"), "runtime_desc");
+    assert.equal(saved.get("sort"), "runtime");
+    assert.equal(saved.get("order"), "desc");
     assert.equal(saved.get("genre"), "Drama");
     assert.equal(saved.get("tag"), "space");
     assert.equal(saved.get("status"), "unwatched");

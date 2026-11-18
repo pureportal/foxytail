@@ -94,6 +94,7 @@ test("movie filters round-trip and reject invalid values", () => {
     available: true,
     resolution: 2160,
     sort: "added",
+    order: "desc",
   });
   assert.equal(
     movieSearch(" night ", filters),
@@ -113,6 +114,7 @@ test("movie filters round-trip and reject invalid values", () => {
       available: false,
       resolution: null,
       sort: "added",
+      order: "desc",
     },
   );
   assert.equal(searchQuery("?q=%07bell"), "");
@@ -131,6 +133,7 @@ test("series filters ignore the removed kind filter and accept only known sorts"
     available: false,
     resolution: null,
     sort: "added",
+    order: "desc",
   });
   assert.equal(seriesFilters("?sort=unknown").sort, "added");
   assert.equal(seriesSearch("", seriesFilters("?kind=anime")), "");
