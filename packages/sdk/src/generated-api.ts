@@ -394,6 +394,22 @@ export function auth_me(
   );
 }
 
+export function auth_remove_account_avatar(
+  api: Api,
+  parameters: operations["auth_remove_account_avatar"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["auth_remove_account_avatar"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/accounts/{id}/avatar".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["auth_remove_account_avatar"]["responses"][200]["content"]["application/json"]
+  >(route, "DELETE", undefined, options);
+}
+
 export function auth_remove_avatar(
   api: Api,
   options?: RequestOptions,
@@ -1626,6 +1642,29 @@ export function movie_metadata_links(
   return api.request<
     operations["movie_metadata_links"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
+}
+
+export function movies_delete_file(
+  api: Api,
+  parameters: operations["movies_delete_file"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/files/{file_id}"
+    .replace("{id}", encodeURIComponent(String(parameters["id"])))
+    .replace("{file_id}", encodeURIComponent(String(parameters["file_id"])));
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function movies_delete_files(
+  api: Api,
+  parameters: operations["movies_delete_files"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/files".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function movies_detail(
@@ -2879,6 +2918,20 @@ export function setup_status(
     undefined,
     options,
   );
+}
+
+export function speech_update(
+  api: Api,
+  body: NonNullable<operations["speech_update"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/speech";
+  return api.request<void>(route, "PUT", body, options);
+}
+
+export function speech_warmup(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/speech/warmup";
+  return api.request<void>(route, "POST", undefined, options);
 }
 
 export function storage_balance(

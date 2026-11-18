@@ -213,6 +213,115 @@
         ]
       }
     },
+    "/api/v1/accounts/{id}/avatar": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_update_account_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_remove_account_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/accounts/{id}/password": {
       "put": {
         "tags": [
@@ -6745,6 +6854,14 @@
             }
           },
           {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
+            }
+          },
+          {
             "name": "genres",
             "in": "query",
             "required": false,
@@ -7086,6 +7203,95 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movies/{id}/files": {
+      "delete": {
+        "tags": [
+          "movies"
+        ],
+        "operationId": "movies_delete_files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movies/{id}/files/{file_id}": {
+      "delete": {
+        "tags": [
+          "movies"
+        ],
+        "operationId": "movies_delete_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -12347,6 +12553,126 @@
         ]
       }
     },
+    "/api/v1/speech": {
+      "put": {
+        "tags": [
+          "speech"
+        ],
+        "operationId": "speech_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSetting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/speech/transcriptions": {
+      "post": {
+        "tags": [
+          "speech"
+        ],
+        "operationId": "speech_transcribe",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcription"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/speech/warmup": {
+      "post": {
+        "tags": [
+          "speech"
+        ],
+        "operationId": "speech_warmup",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/storage-balance": {
       "get": {
         "tags": [
@@ -13247,6 +13573,14 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/SeriesSort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
             }
           },
           {
@@ -15636,6 +15970,12 @@
             ],
             "format": "int32"
           },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "birth_year": {
             "type": [
               "integer",
@@ -15747,6 +16087,12 @@
               "null"
             ],
             "format": "int32"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "additionalProperties": false
@@ -16554,7 +16900,8 @@
         "required": [
           "autopilot",
           "providers",
-          "connections"
+          "connections",
+          "speech"
         ],
         "properties": {
           "active": {
@@ -16578,6 +16925,9 @@
             "items": {
               "$ref": "#/components/schemas/ProviderOption"
             }
+          },
+          "speech": {
+            "$ref": "#/components/schemas/SpeechStatus"
           }
         }
       },
@@ -21822,13 +22172,10 @@
         "type": "string",
         "enum": [
           "title",
-          "year_desc",
-          "year_asc",
           "added",
-          "added_asc",
-          "watched_recent",
-          "runtime_desc",
-          "runtime_asc",
+          "watched",
+          "year",
+          "runtime",
           "rating_tmdb",
           "rating_imdb",
           "rating_rotten_tomatoes",
@@ -24790,6 +25137,12 @@
             "items": {
               "$ref": "#/components/schemas/WebSource"
             }
+          },
+          "understood": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -24828,6 +25181,9 @@
           },
           "question": {
             "type": "string"
+          },
+          "spoken": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -26981,12 +27337,9 @@
         "enum": [
           "title",
           "added",
-          "added_asc",
-          "watched_recent",
-          "year_desc",
-          "year_asc",
-          "runtime_desc",
-          "runtime_asc",
+          "watched",
+          "year",
+          "runtime",
           "rating_tmdb",
           "rating_imdb",
           "rating_rotten_tomatoes",
@@ -27003,7 +27356,8 @@
           "api_version",
           "delivery",
           "video_transcoding",
-          "assistant"
+          "assistant",
+          "speech"
         ],
         "properties": {
           "api_version": {
@@ -27021,6 +27375,9 @@
           "server_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "speech": {
+            "type": "boolean"
           },
           "video_transcoding": {
             "type": "boolean"
@@ -27207,6 +27564,13 @@
         },
         "additionalProperties": false
       },
+      "SortOrder": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
       "Source": {
         "type": "string",
         "enum": [
@@ -27216,6 +27580,51 @@
           "nfo",
           "user"
         ]
+      },
+      "SpeechSetting": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpeechState": {
+        "type": "string",
+        "enum": [
+          "off",
+          "downloading",
+          "ready",
+          "failed"
+        ]
+      },
+      "SpeechStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "download_size"
+        ],
+        "properties": {
+          "download_size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SpeechState"
+          }
+        }
       },
       "StandardLibraryInput": {
         "type": "object",
@@ -28239,6 +28648,17 @@
             ],
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "Transcription": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
           }
         }
       },

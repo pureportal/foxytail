@@ -47,6 +47,22 @@ export interface paths {
     patch: operations["auth_update_account"];
     trace?: never;
   };
+  "/api/v1/accounts/{id}/avatar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["auth_update_account_avatar"];
+    post?: never;
+    delete: operations["auth_remove_account_avatar"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/accounts/{id}/password": {
     parameters: {
       query?: never;
@@ -1775,6 +1791,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/movies/{id}/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["movies_delete_files"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/movies/{id}/files/{file_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["movies_delete_file"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/movies/{id}/metadata-links": {
     parameters: {
       query?: never;
@@ -2895,6 +2943,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/speech": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["speech_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/speech/transcriptions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["speech_transcribe"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/speech/warmup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["speech_warmup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/storage-balance": {
     parameters: {
       query?: never;
@@ -3752,6 +3848,7 @@ export interface components {
       admin: boolean;
       adult: boolean;
       allowed_age?: number | null;
+      avatar?: string | null;
       birth_year?: number | null;
       child: boolean;
       id: string;
@@ -3777,6 +3874,7 @@ export interface components {
       child?: boolean | null;
       name?: string | null;
       rating_offset?: number | null;
+      username?: string | null;
     };
     Action: {
       action: string;
@@ -3938,6 +4036,7 @@ export interface components {
       autopilot: boolean;
       connections: components["schemas"]["AssistantConnection"][];
       providers: components["schemas"]["ProviderOption"][];
+      speech: components["schemas"]["SpeechStatus"];
     };
     AssistantRun: {
       attempts: components["schemas"]["RunAttempt"][];
@@ -5019,13 +5118,10 @@ export interface components {
     };
     MovieSort:
       | "title"
-      | "year_desc"
-      | "year_asc"
       | "added"
-      | "added_asc"
-      | "watched_recent"
-      | "runtime_desc"
-      | "runtime_asc"
+      | "watched"
+      | "year"
+      | "runtime"
       | "rating_tmdb"
       | "rating_imdb"
       | "rating_rotten_tomatoes"
@@ -5642,6 +5738,7 @@ export interface components {
       intro: string;
       picks: components["schemas"]["RecommendedTitle"][];
       sources: components["schemas"]["WebSource"][];
+      understood?: string | null;
     };
     RecommendationKind:
       | "any"
@@ -5657,6 +5754,7 @@ export interface components {
       language: string;
       previous?: components["schemas"]["RecommendationTurn"][];
       question: string;
+      spoken?: boolean;
     };
     RecommendationState: "running" | "done" | "failed";
     RecommendationTurn: {
@@ -6116,12 +6214,9 @@ export interface components {
     SeriesSort:
       | "title"
       | "added"
-      | "added_asc"
-      | "watched_recent"
-      | "year_desc"
-      | "year_asc"
-      | "runtime_desc"
-      | "runtime_asc"
+      | "watched"
+      | "year"
+      | "runtime"
       | "rating_tmdb"
       | "rating_imdb"
       | "rating_rotten_tomatoes"
@@ -6134,6 +6229,7 @@ export interface components {
       assistant: boolean;
       delivery: string[];
       server_id: string;
+      speech: boolean;
       video_transcoding: boolean;
     };
     SettingsApproval: {
@@ -6177,7 +6273,17 @@ export interface components {
       conditions: components["schemas"]["PlaylistCondition"][];
       mode: components["schemas"]["PlaylistMatch"];
     };
+    SortOrder: "asc" | "desc";
     Source: "file" | "provider" | "tags" | "nfo" | "user";
+    SpeechSetting: {
+      enabled: boolean;
+    };
+    SpeechState: "off" | "downloading" | "ready" | "failed";
+    SpeechStatus: {
+      download_size: number;
+      progress?: number | null;
+      state: components["schemas"]["SpeechState"];
+    };
     StandardLibraryInput: {
       name: string;
       roots: components["schemas"]["LibraryRootInput"][];
@@ -6369,6 +6475,9 @@ export interface components {
       title?: string | null;
       visual_impaired: boolean;
       width?: number | null;
+    };
+    Transcription: {
+      text: string;
     };
     Transition: {
       reason?: string | null;
@@ -6804,6 +6913,68 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_update_account_avatar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": number[];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Avatar"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_remove_account_avatar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Avatar"];
+        };
       };
       default: {
         headers: {
@@ -10663,6 +10834,7 @@ export interface operations {
         cursor?: string;
         limit?: number;
         sort?: components["schemas"]["MovieSort"];
+        order?: components["schemas"]["SortOrder"];
         genres?: string;
         tags?: string;
         related?: string;
@@ -10831,6 +11003,61 @@ export interface operations {
         "application/json": components["schemas"]["EditionPreference"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movies_delete_files: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movies_delete_file: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        file_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {
@@ -14015,6 +14242,91 @@ export interface operations {
       };
     };
   };
+  speech_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpeechSetting"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  speech_transcribe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": number[];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Transcription"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  speech_warmup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   storage_balance: {
     parameters: {
       query?: never;
@@ -14579,6 +14891,7 @@ export interface operations {
         cursor?: string;
         limit?: number;
         sort?: components["schemas"]["SeriesSort"];
+        order?: components["schemas"]["SortOrder"];
         genres?: string;
         tags?: string;
         related?: string;
