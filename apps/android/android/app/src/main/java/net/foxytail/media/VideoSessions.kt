@@ -21,6 +21,7 @@ internal class VideoSource(
     val protectedContent: Boolean,
     val resumePosition: Double,
     val duration: Double,
+    val startPosition: Double,
     var revision: Long,
     val subtitleBurnIn: Boolean,
     val subtitleEmbedded: Boolean,
@@ -165,6 +166,10 @@ internal class VideoSessions(
             } ?: capabilities
         input.put("item_id", itemId).put("capabilities", limits)
         if (conversion != null) input.put("conversion", conversion)
+        val resume =
+            position ?: if (detail.optBoolean("watched")) 0.0 else detail.optDouble("position", 0.0)
+        require(resume.isFinite() && resume >= 0)
+        if (resume > 0) input.put("start_position", resume)
         val session = api.request("/api/v1/playback/sessions", "POST", input)
         val id = playbackId(session.getString("session_id"))
         identifiers.add(id)
@@ -208,7 +213,14 @@ internal class VideoSessions(
                     MediaMetadata.Builder().setTitle(detail.getString("title")).build()
                 )
             if (address.source.encodedPath.endsWith("index.m3u8"))
-                builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                builder
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .setLiveConfiguration(
+                        MediaItem.LiveConfiguration.Builder()
+                            .setMinPlaybackSpeed(1f)
+                            .setMaxPlaybackSpeed(1f)
+                            .build()
+                    )
             if (address.subtitle != null) {
                 val caption =
                     file.selected(chosen) ?: throw PlaybackApiError("playback_response_invalid")
@@ -224,10 +236,8 @@ internal class VideoSessions(
             }
             val duration = plan.getDouble("duration")
             require(duration.isFinite() && duration > 0)
-            val resume =
-                position
-                    ?: if (detail.optBoolean("watched")) 0.0 else detail.optDouble("position", 0.0)
-            require(resume.isFinite() && resume >= 0)
+            val start = plan.optDouble("start_position", 0.0)
+            require(start.isFinite() && start in 0.0..duration)
             val source =
                 VideoSource(
                     itemId,
@@ -239,6 +249,7 @@ internal class VideoSessions(
                     sensitive,
                     resume.coerceAtMost(duration),
                     duration,
+                    start,
                     detail.optLong("revision", 0),
                     plan.optBoolean("subtitle_burn_in"),
                     plan.getBoolean("subtitle_embedded"),

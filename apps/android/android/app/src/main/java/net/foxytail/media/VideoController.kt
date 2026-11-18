@@ -6,10 +6,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
@@ -54,6 +58,8 @@ internal class VideoController(
     private var reportsSinceRenewal = 0
     private val completion = CompletableFuture<Void>()
     private var stalledChecks = 0
+    private var seekCompletion: SettableFuture<Void>? = null
+    private var queuedSeekMs: Long? = null
     val sleepTimer = SleepTimer { player.pause() }
     private val stallWatch =
         object : Runnable {
@@ -70,7 +76,14 @@ internal class VideoController(
             }
         }
     val controls =
-        VideoControls(player, { !closed && !busy }, { sessions.queue?.state }, { advance(it) })
+        VideoControls(
+            player,
+            { !closed && !busy },
+            { sessions.queue?.state },
+            { advance(it) },
+            ::timeline,
+            ::seek,
+        )
     val queued: Boolean
         get() = sessions.queue != null
 
@@ -83,14 +96,55 @@ internal class VideoController(
 
     private fun position(): VideoPosition {
         if (player.currentMediaItem == null) return lastPosition
-        val duration =
-            player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.toDouble()?.div(1000)
-                ?: source.duration
         return VideoPosition(
-            player.currentPosition.coerceAtLeast(0).toDouble() / 1000,
-            duration,
+            source.startPosition + player.currentPosition.coerceAtLeast(0).toDouble() / 1000,
+            source.duration,
             player.playWhenReady,
         )
+    }
+
+    private fun timeline() =
+        if (closed) null
+        else VideoTimeline(millis(source.startPosition), millis(source.duration))
+
+    private fun seek(positionMs: Long): ListenableFuture<*> {
+        val pending = seekCompletion
+        if (pending != null) {
+            queuedSeekMs = positionMs
+            return pending
+        }
+        if (closed || busy) return Futures.immediateVoidFuture()
+        val target = positionMs.coerceIn(0, millis(source.duration))
+        val relative = target - millis(source.startPosition)
+        if (relative >= -SEEK_START_TOLERANCE_MS && relative <= availableMs()) {
+            player.seekTo(relative.coerceAtLeast(0))
+            return Futures.immediateVoidFuture()
+        }
+        val completion = SettableFuture.create<Void>()
+        seekCompletion = completion
+        switchTo(
+            source.selection,
+            null,
+            VideoPosition(target.toDouble() / 1000, source.duration, player.playWhenReady),
+        )
+        return completion
+    }
+
+    private fun availableMs(): Long {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return 0
+        val window = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        if (!window.isDynamic) return Long.MAX_VALUE
+        return window.durationMs.takeIf { it != C.TIME_UNSET } ?: 0
+    }
+
+    private fun settleSeek() {
+        val completion = seekCompletion ?: return
+        seekCompletion = null
+        val queued = queuedSeekMs
+        queuedSeekMs = null
+        completion.set(null)
+        if (queued != null && !closed && !busy) controls.seekTo(queued)
     }
 
     private fun install(next: VideoSource, resume: VideoPosition) {
@@ -108,7 +162,7 @@ internal class VideoController(
                         next.item.localConfiguration?.subtitleConfigurations.isNullOrEmpty(),
                 )
                 .build()
-        player.setMediaItem(next.item, (resume.position * 1000).toLong())
+        player.setMediaItem(next.item, millis(resume.position - next.startPosition).coerceAtLeast(0))
         changedSession(next.sessionId)
         player.prepare()
         player.playWhenReady = resume.playing
@@ -149,12 +203,15 @@ internal class VideoController(
         }
     }
 
-    private fun switchTo(selection: VideoSelection, conversion: String?) {
+    private fun switchTo(
+        selection: VideoSelection,
+        conversion: String?,
+        resume: VideoPosition = position(),
+    ) {
         if (closed || busy) return
         val file = source.versions.single { it.fileId == selection.fileId }
         file.validate(selection)
         val previous = source
-        val resume = position()
         lastPosition = resume
         busy = true
         errorCode = null
@@ -181,12 +238,11 @@ internal class VideoController(
                 }
                 sessions.revoke(previous)
                 main.post {
-                    if (closed || generation != operation) {
-                        return@post
-                    }
+                    if (closed || generation != operation) return@post
                     install(next, resume)
                     busy = false
                     controls.refresh()
+                    settleSeek()
                     changed?.invoke()
                 }
             } catch (error: Exception) {
@@ -199,7 +255,9 @@ internal class VideoController(
                         if (error is PlaybackApiError) error.code else "video_selection_failed"
                     android.util.Log.w("FoxytailMedia", "Track change failed: $errorCode", error)
                     if (previous.revoked) player.clearMediaItems()
+                    else if (seekCompletion != null) player.playWhenReady = resume.playing
                     controls.refresh()
+                    settleSeek()
                     if (
                         conversion != null ||
                             errorCode in
@@ -394,7 +452,7 @@ internal class VideoController(
     }
 
     fun snapshot(): JSONObject =
-        playbackSnapshot(source.sessionId, player)
+        playbackSnapshot(source.sessionId, controls)
             .put("active", !closed)
             .put("playback_id", id)
             .put("busy", busy)
@@ -411,6 +469,8 @@ internal class VideoController(
         sleepTimer.clear()
         player.removeListener(this)
         controls.refresh()
+        seekCompletion?.set(null)
+        seekCompletion = null
         work.execute {
             try {
                 sessions.progress(current, snapshot)
@@ -437,5 +497,8 @@ internal class VideoController(
         const val STALL_CHECK_MS = 2000L
         const val STALL_CHECKS = 3
         const val STALL_BUFFER_MS = 5000L
+        const val SEEK_START_TOLERANCE_MS = 1000L
+
+        fun millis(seconds: Double) = (seconds * 1000).toLong()
     }
 }

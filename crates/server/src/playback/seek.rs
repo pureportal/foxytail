@@ -25,13 +25,19 @@ pub(super) async fn start_position(
     if let Some(start) = cache::prepared_start(state, owner, source, plan, target).await? {
         return Ok(start);
     }
-    let position = match plan.video_track {
-        Some(track) if plan.mode != "video-transcode" => {
-            previous_keyframe(state, source, track, target).await?
-        }
-        _ => target,
-    };
-    Ok((position * 1000.).floor() / 1000.)
+    match plan.video_track {
+        Some(track) if plan.mode != "video-transcode" => Ok(input_seek(
+            previous_keyframe(state, source, track, target).await?,
+        )),
+        _ => Ok(input_seek(target)),
+    }
+}
+
+fn input_seek(keyframe: f64) -> f64 {
+    if keyframe <= 0. {
+        return 0.;
+    }
+    ((keyframe * 1000.).ceil() + 1.) / 1000.
 }
 
 async fn previous_keyframe(
@@ -97,5 +103,15 @@ mod tests {
         let packets = "10.000,K__\n12.500,___\n20.000,K__\n25.000,___\n40.000,K__\nN/A,K__\n";
         assert_eq!(latest_keyframe(packets, 30.), Some(20.));
         assert_eq!(latest_keyframe(packets, 5.), None);
+    }
+
+    #[test]
+    fn input_seek_never_lands_before_the_keyframe() {
+        for keyframe in [12.345, 12.3450004, 0.041708, 3599.999999, 1.0] {
+            let seek = input_seek(keyframe);
+            assert!(seek > keyframe, "{seek} <= {keyframe}");
+            assert!(seek - keyframe <= 0.002, "{seek} drifts from {keyframe}");
+        }
+        assert_eq!(input_seek(0.), 0.);
     }
 }

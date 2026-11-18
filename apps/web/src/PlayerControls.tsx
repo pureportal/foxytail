@@ -171,7 +171,7 @@ export function PlayerControls({
   if (session && session.plan.duration !== knownDuration) setKnownDuration(session.plan.duration);
   const duration = session?.plan.duration ?? knownDuration;
   const timeline = session?.plan.start_position ?? 0;
-  const position = state.position + timeline;
+  const position = seekingTo ?? state.position + timeline;
   const chapters = source?.chapters ?? [];
   const chapter = currentChapter(chapters, position);
   const audioTracks = source?.tracks.filter((track) => track.kind === "audio") ?? [];
@@ -268,7 +268,7 @@ export function PlayerControls({
     }
   };
   const seekBy = (seconds: number) => {
-    void onSeek(position + seconds).catch(onError);
+    void onSeekBy(seconds).catch(onError);
     announce(`${seconds > 0 ? "+" : "−"}${Math.abs(seconds)} s`);
   };
   const applyRate = (rate: number) => {

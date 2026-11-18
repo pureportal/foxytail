@@ -113,6 +113,10 @@ export function Player({
   const filesRef = useRef<FileTracks[]>([]);
   const [switching, setSwitching] = useState(false);
   const activeSession = useRef<string | null>(null);
+  const seekTarget = useRef<number | null>(null);
+  const [seekingTo, setSeekingTo] = useState<number | null>(null);
+  const seekSwitch = useRef(false);
+  const closed = useRef(false);
   const failRenewal = useEffectEvent((id: string, error: unknown) => {
     if (activeSession.current !== id) return;
     onError(error);
@@ -310,7 +314,7 @@ export function Player({
         if (!(error instanceof ApiError) || error.status !== 401) onError(error);
       });
   }
-  async function switchSession(change: Selection, position?: number) {
+  async function switchSession(change: Selection, position?: number, resume?: boolean) {
     const media = element.current;
     if (!session || !media || transitioning.current) return;
     transitioning.current = true;
@@ -318,7 +322,9 @@ export function Player({
     const controller = new AbortController();
     pendingSwitch.current = controller;
     const seeking = position !== undefined;
-    const resumePlaying = !media.paused;
+    seekSwitch.current = seeking;
+    const resumePlaying = resume ?? !media.paused;
+    let switched = false;
     if (seeking) media.pause();
     const next: Selection = {
       ...selection,
@@ -373,14 +379,24 @@ export function Player({
       setNativeState(null);
       setSession(null);
       setSelection(next);
+      switched = true;
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (seeking && resumePlaying) void media.play().catch(onError);
+      if (seeking) {
+        clearSeek();
+        if (resumePlaying) void media.play().catch(onError);
+      }
       onError(error);
     } finally {
       if (pendingSwitch.current === controller) pendingSwitch.current = null;
       transitioning.current = false;
+      seekSwitch.current = false;
       setSwitching(false);
+      const queued = seekTarget.current;
+      if (!switched && queued !== null && !closed.current) {
+        if (seeking && controller.signal.aborted) void switchSession({}, queued, resumePlaying);
+        else void seek(queued).catch(onError);
+      }
     }
   }
   function recover(failure: Error) {
@@ -477,7 +493,13 @@ export function Player({
     setSession(null);
     setSelection({ ...selection });
   }
-  useEffect(() => () => pendingSwitch.current?.abort(), []);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      pendingSwitch.current?.abort();
+    };
+  }, []);
   async function persistProgress() {
     const video = element.current;
     if (!ready || !session || !video || activeSession.current !== session.session_id) return;
@@ -538,31 +560,57 @@ export function Player({
       window.removeEventListener("pageshow", check);
     };
   }, [sleepTimer, ready, session, engine, onError]);
+  function clearSeek() {
+    seekTarget.current = null;
+    setSeekingTo(null);
+  }
   async function seek(position: number) {
-    if (!ready || !session || transitioning.current) return;
-    const duration = engine === "native" ? nativeState?.duration : session.plan.duration;
-    if (duration == null || !Number.isFinite(duration)) return;
-    const target = Math.max(0, Math.min(duration, position));
     if (engine === "native") {
+      const duration = nativeState?.duration;
+      if (!ready || !session || duration == null || !Number.isFinite(duration)) return;
       await invoke("control_player", {
         action: "seek",
-        position: target,
+        position: Math.max(0, Math.min(duration, position)),
         sessionId: session.session_id,
       });
       return;
     }
-    const media = element.current;
-    if (!media) return;
-    const adaptive = adaptivePlayer.current;
-    if (!adaptive) {
-      media.currentTime = target;
+    if (transitioning.current && !pendingSwitch.current) return;
+    const duration = session?.plan.duration;
+    const target = Math.max(0, duration ? Math.min(duration, position) : position);
+    seekTarget.current = target;
+    setSeekingTo(target);
+    if (!ready || !session) return;
+    if (transitioning.current) {
+      if (seekSwitch.current) pendingSwitch.current?.abort();
       return;
     }
+    const media = element.current;
+    if (!media) return;
     const relative = target - (session.plan.start_position ?? 0);
-    const range = adaptive.seekRange();
-    if (relative < range.start - 0.5 || relative > range.end + 0.5) await switchSession({}, target);
-    else media.currentTime = relative;
+    const range = adaptivePlayer.current?.seekRange();
+    if (range && (relative < range.start - 1 || relative > range.end)) {
+      await switchSession({}, target);
+      return;
+    }
+    clearSeek();
+    media.currentTime = Math.max(range?.start ?? 0, relative);
   }
+  function seekBy(offset: number) {
+    if (engine === "native") return seek((nativeState?.position ?? 0) + offset);
+    const base =
+      seekTarget.current ?? (ready && session ? currentPosition() : resumePosition.current);
+    return seek(base + offset);
+  }
+  const settleSeek = useEffectEvent(() => {
+    const target = seekTarget.current;
+    if (target === null) return;
+    if (target === resumePosition.current) clearSeek();
+    else void seek(target).catch(onError);
+  });
+  useEffect(() => {
+    if (ready) settleSeek();
+  }, [ready]);
   async function finish(action?: () => Promise<void>) {
     if (transitioning.current) return;
     transitioning.current = true;
@@ -590,15 +638,14 @@ export function Player({
       else if (action === "play") await media.play();
       else media.pause();
     };
-    const position = () => (engine === "native" ? (nativeState?.position ?? 0) : currentPosition());
     const actions: Partial<Record<MediaSessionAction, MediaSessionActionHandler>> = {
       play: () => void control("play").catch(onError),
       pause: () => void control("pause").then(save).catch(onError),
       seekto: (details) => {
         if (details.seekTime != null) void seek(details.seekTime).catch(onError);
       },
-      seekbackward: (details) => void seek(position() - (details.seekOffset ?? 10)).catch(onError),
-      seekforward: (details) => void seek(position() + (details.seekOffset ?? 10)).catch(onError),
+      seekbackward: (details) => void seekBy(-(details.seekOffset ?? 10)).catch(onError),
+      seekforward: (details) => void seekBy(details.seekOffset ?? 10).catch(onError),
       stop: () => void save().catch(onError).finally(onClose),
       ...(onPrevious ? { previoustrack: () => void finish(onPrevious) } : {}),
       ...(onNext ? { nexttrack: () => void finish(onNext) } : {}),
