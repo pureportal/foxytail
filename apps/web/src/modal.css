@@ -138,11 +138,12 @@
 .modal-feedback:not(:empty) {
   position: sticky;
   top: 4.5rem;
-  z-index: 2;
-  padding: 0.75rem var(--panel-padding) 0;
-  background: var(--surface);
+  z-index: 4;
+  height: 0;
+  padding-inline: var(--panel-padding);
 }
 .modal-feedback .error {
+  margin-top: 0.75rem;
   font-size: 0.875rem;
 }
 .modal :is(.request-panel, .artwork-editor) {

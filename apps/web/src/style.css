@@ -731,6 +731,15 @@ form label {
   box-shadow: var(--shadow-2);
   animation: error-in var(--duration-slow) var(--ease-spring);
 }
+.floating-alert {
+  position: fixed;
+  top: calc(var(--header-height) + 0.75rem);
+  right: 0;
+  left: 0;
+  z-index: 38;
+  width: min(40rem, calc(100vw - 2rem));
+  margin: 0 auto;
+}
 .error > span {
   flex: 1;
   min-width: 0;
@@ -1008,8 +1017,10 @@ button.danger:hover:enabled,
   color: var(--success);
   font-size: 0.875rem;
 }
-.action-form .form-error {
-  margin-top: 1rem;
+.form-actions [role="alert"] {
+  color: var(--danger);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 .disclosure {
   margin-top: 1rem;

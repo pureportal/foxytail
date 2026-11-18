@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
 import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { StorageDisks } from "./StorageDisks";
 import { StorageBalancing } from "./StorageBalancing";
 import { StorageMoves } from "./StorageMoves";
@@ -112,7 +113,7 @@ export function StorageSettings({
           )}
         </div>
         <StorageStatus balance={balance} running={running} />
-        {pollError && <p role="alert">{pollError}</p>}
+        {pollError && <ErrorNotice message={pollError} />}
         <StorageBalancing
           key={balance.settings.revision}
           settings={balance.settings}

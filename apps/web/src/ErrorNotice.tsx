@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 
-export function ErrorNotice({ message, dismiss }: { message: string; dismiss: () => void }) {
+export function ErrorNotice({ message, dismiss }: { message: string; dismiss?: () => void }) {
   const [target, setTarget] = useState<Element | null>(null);
   useLayoutEffect(() => {
     const update = () =>
@@ -17,14 +17,16 @@ export function ErrorNotice({ message, dismiss }: { message: string; dismiss: ()
     });
     return () => observer.disconnect();
   }, []);
-  const notice = (
-    <div role="alert" className="error">
+  return createPortal(
+    <div role="alert" className={target ? "error" : "error floating-alert"}>
       <Icon name="warning" />
       <span>{message}</span>
-      <button className="icon-button" aria-label="Dismiss error" onClick={dismiss}>
-        <Icon name="close" />
-      </button>
-    </div>
+      {dismiss && (
+        <button className="icon-button" aria-label="Dismiss error" onClick={dismiss}>
+          <Icon name="close" />
+        </button>
+      )}
+    </div>,
+    target ?? document.body,
   );
-  return target ? createPortal(notice, target) : notice;
 }

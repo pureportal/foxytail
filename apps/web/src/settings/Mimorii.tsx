@@ -14,6 +14,7 @@ import {
   mimoriiStatusLabel,
 } from "@foxytail/features";
 import { useConfirm } from "../Confirmation";
+import { ErrorNotice } from "../ErrorNotice";
 
 type ConnectionStatus = {
   enabled: boolean;
@@ -214,7 +215,8 @@ export function MimoriiSettings({ api }: { api: Api }) {
         </form>
       )}
       {error && <p role="alert">{error}</p>}
-      {loadError && (
+      {loadError && status && <ErrorNotice message="Connection status could not be refreshed." />}
+      {loadError && !status && (
         <div>
           <p role="alert">Connection status could not be loaded.</p>
           <button disabled={busy} onClick={() => setRetry((value) => value + 1)}>

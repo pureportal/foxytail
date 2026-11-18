@@ -79,13 +79,9 @@ export function ActionForm({
             {label}
           </button>
           {saved && <span role="status">{success}</span>}
+          {error && <span role="alert">{error}</span>}
         </div>
       </fieldset>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
     </form>
   );
 }

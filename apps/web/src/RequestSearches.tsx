@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { request_searches, type Api } from "@foxytail/sdk";
 import { formatBytes, message, releaseReasons, type RequestSearch } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Spinner } from "./Spinner";
 import { AssistantHistory } from "./settings/AssistantHistory";
 import "./settings/assistant.css";
@@ -71,7 +72,11 @@ export function RequestSearches({ api, request }: { api: Api; request: string })
     let active = true;
     const load = () =>
       request_searches(api, { id: request }).then(
-        (found) => active && setSearches(found),
+        (found) => {
+          if (!active) return;
+          setSearches(found);
+          setError("");
+        },
         (failure: unknown) => active && setError(message(failure)),
       );
     void load();
@@ -83,7 +88,8 @@ export function RequestSearches({ api, request }: { api: Api; request: string })
   }, [api, request]);
   return (
     <div className="request-searches">
-      {error && (
+      {error && searches && <ErrorNotice message={error} />}
+      {error && !searches && (
         <p className="form-error" role="alert">
           {error}
         </p>
