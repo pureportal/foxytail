@@ -230,7 +230,7 @@ impl Config {
             .set_password(Some(&secret("REDIS_PASSWORD")?))
             .map_err(|_| anyhow::anyhow!("Invalid Redis address"))?;
         let cache = CacheConfig {
-            max_bytes: value("MEDIA_CACHE_MAX_BYTES", "21474836480").parse()?,
+            max_bytes: value("MEDIA_CACHE_MAX_BYTES", "10995116277760").parse()?,
             min_free_bytes: value("MEDIA_CACHE_MIN_FREE_BYTES", "268435456").parse()?,
             retention_seconds: value("MEDIA_CACHE_RETENTION_SECONDS", "86400").parse()?,
         };

@@ -342,7 +342,7 @@ Configure these values identically on the API and workers:
 
 | Variable | Default |
 | --- | --- |
-| `MEDIA_CACHE_MAX_BYTES` | `21474836480` (20 GiB) |
+| `MEDIA_CACHE_MAX_BYTES` | `10995116277760` (10 TiB) |
 | `MEDIA_CACHE_MIN_FREE_BYTES` | `268435456` (256 MiB) |
 | `MEDIA_CACHE_RETENTION_SECONDS` | `86400` (one day) |
 
