@@ -239,10 +239,6 @@ export function App() {
     );
     return () => subscription.remove();
   }, []);
-  useDeviceEvent("foxytailHome", () => {
-    setQuery("");
-    selectTab("home");
-  });
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
@@ -827,6 +823,14 @@ export function App() {
     }
     if (generation === scope.current) setChoosingViewers(true);
   }, [api, clearBrowsing, privateLease]);
+  useDeviceEvent("foxytailHome", () => {
+    if (identity?.shared) {
+      void run(returnToViewers);
+      return;
+    }
+    setQuery("");
+    selectTab("home");
+  });
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playbackActive = Boolean(video?.playback.playing);
   const restartIdle = useCallback(() => {
