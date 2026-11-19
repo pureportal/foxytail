@@ -17,12 +17,14 @@ const avatarSize = Platform.isTV ? 104 : 80;
 function ViewerTile({
   viewer,
   chosen,
+  order,
   disabled,
   preferredFocus,
   toggle,
 }: {
   viewer: Viewer;
   chosen: boolean;
+  order: number | null;
   disabled: boolean;
   preferredFocus: boolean;
   toggle: () => void;
@@ -73,7 +75,13 @@ function ViewerTile({
               backgroundColor: palette.accent,
             }}
           >
-            <Icon name="check" size={16} color={palette.onAccent} />
+            {order === null ? (
+              <Icon name="check" size={16} color={palette.onAccent} />
+            ) : (
+              <Text style={[textStyles.label, { color: palette.onAccent, fontWeight: "700" }]}>
+                {order}
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -95,12 +103,14 @@ export function ViewerChoices({
   initial,
   submitLabel,
   allowEmpty,
+  ordered = false,
   onChosen,
 }: {
   api: Api;
   initial: string[];
   submitLabel: string;
   allowEmpty: boolean;
+  ordered?: boolean;
   onChosen: (identity: Identity) => Promise<void>;
 }) {
   const styles = useStyles();
@@ -131,6 +141,7 @@ export function ViewerChoices({
               key={viewer.id}
               viewer={viewer}
               chosen={chosen}
+              order={ordered && chosen ? selected.indexOf(viewer.id) + 1 : null}
               disabled={busy}
               preferredFocus={index === 0}
               toggle={() =>
@@ -187,6 +198,7 @@ export function WhoIsWatching({
           initial={[]}
           submitLabel="Start"
           allowEmpty={false}
+          ordered
           onChosen={onChosen}
         />
       </View>

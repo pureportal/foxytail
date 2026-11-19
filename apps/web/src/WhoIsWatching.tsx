@@ -16,6 +16,7 @@ export function ViewerChoices({
   allowEmpty,
   hint,
   empty,
+  ordered = false,
   onChosen,
 }: {
   api: Api;
@@ -23,6 +24,7 @@ export function ViewerChoices({
   submitLabel: string;
   allowEmpty: boolean;
   hint?: string;
+  ordered?: boolean;
   empty?: ReactNode;
   onChosen: (identity: Identity) => void;
 }) {
@@ -77,7 +79,7 @@ export function ViewerChoices({
                   <ViewerAvatar name={viewer.name} avatar={viewer.avatar} />
                   {chosen && (
                     <span className="viewer-check" aria-hidden="true">
-                      <Icon name="check" />
+                      {ordered ? selected.indexOf(viewer.id) + 1 : <Icon name="check" />}
                     </span>
                   )}
                 </span>
@@ -111,6 +113,7 @@ export function WhoIsWatching({
           initial={[]}
           submitLabel="Start"
           allowEmpty={false}
+          ordered
           onChosen={onChosen}
         />
       </section>

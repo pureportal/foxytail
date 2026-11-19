@@ -63,6 +63,8 @@
   border-radius: 50%;
   background: var(--color-accent);
   color: var(--on-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 .viewer-check svg {
   width: 1rem;
