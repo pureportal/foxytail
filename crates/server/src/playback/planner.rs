@@ -135,17 +135,11 @@ fn dolby_codec(codec: &str) -> bool {
     matches!(codec, "ac3" | "eac3")
 }
 
-fn audio_channels(codec: &str, source: u32) -> u32 {
-    let channels = match source {
+fn converted_channels(source: u32) -> u32 {
+    match source {
         0 => 2,
         1 | 2 => source,
-        3..=6 => 6,
-        _ => 8,
-    };
-    if dolby_codec(codec) {
-        channels.min(6)
-    } else {
-        channels
+        _ => 6,
     }
 }
 
@@ -394,7 +388,7 @@ fn plan(
         a
     };
     let output_channels = if audio_conversion {
-        audio_channels(audio_codec, source_channels)
+        converted_channels(source_channels)
     } else {
         source_channels.max(1)
     };

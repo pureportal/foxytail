@@ -293,7 +293,7 @@ fn converted_audio_keeps_surround_channels() {
     assert_eq!(output(&source("dts", 6), &caps), ("aac".into(), 6, 384_000));
     assert_eq!(
         output(&source("truehd", 8), &caps),
-        ("aac".into(), 8, 512_000)
+        ("aac".into(), 6, 384_000)
     );
     assert_eq!(output(&source("dts", 2), &caps), ("aac".into(), 2, 192_000));
     caps.audio_codecs.push("eac3".into());
@@ -341,7 +341,7 @@ fn video_conversion_keeps_audio_the_client_can_play() {
             requested.audio_codec.as_str(),
             requested.output.audio_channels
         ),
-        ("aac", 8)
+        ("aac", 6)
     );
 }
 
