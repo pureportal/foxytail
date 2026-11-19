@@ -120,7 +120,10 @@ export function ViewerChoices({
   }, [api]);
   return (
     <>
-      <View style={[styles.row, { justifyContent: "center", gap: 24, paddingVertical: 8 }]}>
+      <View
+        collapsable={false}
+        style={[styles.row, { justifyContent: "center", gap: 24, paddingVertical: 8 }]}
+      >
         {viewers?.map((viewer, index) => {
           const chosen = selected.includes(viewer.id);
           return (
