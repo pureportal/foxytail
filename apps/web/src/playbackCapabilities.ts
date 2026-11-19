@@ -46,7 +46,6 @@ export async function capabilities(
     if (
       track?.codec === name &&
       ["smpte2084", "arib-std-b67"].includes(track.color_transfer ?? "") &&
-      matchMedia("(video-dynamic-range: high)").matches &&
       navigator.mediaCapabilities
     ) {
       const result = await navigator.mediaCapabilities.decodingInfo({
