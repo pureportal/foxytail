@@ -9,6 +9,7 @@ import { ActionDialog } from "../ActionDialog";
 import { Icon } from "../Icon";
 import { Advanced } from "./advanced";
 import { DeviceRow } from "./DeviceRow";
+import { DeviceViewers } from "./DeviceViewers";
 
 export function DeviceSettings({
   api,
@@ -136,6 +137,16 @@ export function DeviceSettings({
               device={device}
               busy={revoking}
               revoke={() => void revokeDevices([device])}
+              actions={
+                identity.admin &&
+                device.shared && (
+                  <ActionDialog label="Viewers" title={`Viewers on ${device.name}`}>
+                    {(close) => (
+                      <DeviceViewers api={api} device={device} close={close} onSaved={refresh} />
+                    )}
+                  </ActionDialog>
+                )
+              }
             />
           ))}
         </ul>

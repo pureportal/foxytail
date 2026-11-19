@@ -12,10 +12,12 @@ export function DeviceRow({
   device,
   busy,
   revoke,
+  editViewers,
 }: {
   device: Device;
   busy: boolean;
   revoke: () => void;
+  editViewers?: () => void;
 }) {
   const styles = useStyles();
   const { browser, version, os } = deviceClient(device.user_agent);
@@ -55,15 +57,25 @@ export function DeviceRow({
             </Text>
           ))}
       </Disclosure>
-      {!device.current && (
+      {(editViewers || !device.current) && (
         <View style={styles.row}>
-          <Button
-            destructive
-            title="Revoke device"
-            label={`Revoke ${name}`}
-            disabled={busy}
-            action={revoke}
-          />
+          {editViewers && (
+            <Button
+              title="Viewers"
+              label={`Viewers on ${name}`}
+              disabled={busy}
+              action={editViewers}
+            />
+          )}
+          {!device.current && (
+            <Button
+              destructive
+              title="Revoke device"
+              label={`Revoke ${name}`}
+              disabled={busy}
+              action={revoke}
+            />
+          )}
         </View>
       )}
     </View>

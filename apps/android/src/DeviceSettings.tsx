@@ -7,6 +7,7 @@ import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { DeviceApproval } from "./DeviceApproval";
 import { DeviceInvitation } from "./DeviceInvitation";
 import { DeviceRow } from "./DeviceRow";
+import { DeviceViewers } from "./DeviceViewers";
 
 export function DeviceSettings({
   api,
@@ -23,6 +24,7 @@ export function DeviceSettings({
   const inFlight = useRef(false);
   const [devices, setDevices] = useState<Device[]>([]);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Device | null>(null);
   const [method, setMethod] = useState<"code" | "invitation">("code");
   const [code, setCode] = useState<string>();
   const invitationCode = useCallback((value: string | undefined) => {
@@ -84,50 +86,60 @@ export function DeviceSettings({
     }
   }
   return (
-    <FlatList
-      removeClippedSubviews={!Platform.isTV}
-      data={devices}
-      keyExtractor={(device) => device.id}
-      ListHeaderComponent={
-        <View style={styles.form}>
-          {admin && (
-            <ChipRow>
-              <Chip
-                title="Device code"
-                selected={method === "code"}
-                action={() => setMethod("code")}
-              />
-              <Chip
-                title="Invitation"
-                selected={method === "invitation"}
-                action={() => setMethod("invitation")}
-              />
-            </ChipRow>
-          )}
-          {admin && (
-            <View style={{ display: method === "invitation" ? "flex" : "none" }}>
-              <DeviceInvitation api={api} onCode={invitationCode} />
-            </View>
-          )}
-          {method === "code" && (
-            <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
-          )}
-          <View style={styles.row}>
-            <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
-            {others.length > 1 && (
-              <Button
-                destructive
-                title="Revoke other devices"
-                disabled={busy}
-                action={() => revoke(others)}
-              />
+    <>
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        data={devices}
+        keyExtractor={(device) => device.id}
+        ListHeaderComponent={
+          <View style={styles.form}>
+            {admin && (
+              <ChipRow>
+                <Chip
+                  title="Device code"
+                  selected={method === "code"}
+                  action={() => setMethod("code")}
+                />
+                <Chip
+                  title="Invitation"
+                  selected={method === "invitation"}
+                  action={() => setMethod("invitation")}
+                />
+              </ChipRow>
             )}
+            {admin && (
+              <View style={{ display: method === "invitation" ? "flex" : "none" }}>
+                <DeviceInvitation api={api} onCode={invitationCode} />
+              </View>
+            )}
+            {method === "code" && (
+              <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
+            )}
+            <View style={styles.row}>
+              <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
+              {others.length > 1 && (
+                <Button
+                  destructive
+                  title="Revoke other devices"
+                  disabled={busy}
+                  action={() => revoke(others)}
+                />
+              )}
+            </View>
           </View>
-        </View>
-      }
-      renderItem={({ item }) => (
-        <DeviceRow device={item} busy={busy} revoke={() => revoke([item])} />
+        }
+        renderItem={({ item }) => (
+          <DeviceRow
+            device={item}
+            busy={busy}
+            revoke={() => revoke([item])}
+            editViewers={admin && item.shared ? () => setEditing(item) : undefined}
+          />
+        )}
+      />
+      {editing && (
+        <DeviceViewers api={api} device={editing} close={() => setEditing(null)} saved={refresh} />
       )}
-    />
+    </>
   );
 }

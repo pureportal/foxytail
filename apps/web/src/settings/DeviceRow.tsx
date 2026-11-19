@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Device } from "@foxytail/contracts";
 import { deviceClient } from "@foxytail/features";
 import { Icon } from "../Icon";
@@ -9,10 +10,12 @@ export function DeviceRow({
   device,
   busy,
   revoke,
+  actions,
 }: {
   device: Device;
   busy: boolean;
   revoke: () => void;
+  actions?: ReactNode;
 }) {
   const { browser, version, os } = deviceClient(device.user_agent);
   const client = [browser, os].filter(Boolean).join(" on ");
@@ -75,6 +78,7 @@ export function DeviceRow({
           </dl>
         </details>
       </div>
+      {actions}
       {!device.current && (
         <button className="danger" disabled={busy} onClick={revoke}>
           Revoke device

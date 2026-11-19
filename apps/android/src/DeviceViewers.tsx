@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { auth_accounts, pairing_update_viewers, type Api } from "@foxytail/sdk";
+import type { Device, components } from "@foxytail/contracts";
+import { message } from "@foxytail/features";
+import { Button, useStyles } from "./controls";
+import { ThemedModal } from "./ThemedModal";
+import { Text } from "./ThemedText";
+
+type Account = components["schemas"]["Account"];
+
+export function DeviceViewers({
+  api,
+  device,
+  close,
+  saved,
+}: {
+  api: Api;
+  device: Device;
+  close: () => void;
+  saved: () => Promise<void>;
+}) {
+  const styles = useStyles();
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [viewers, setViewers] = useState(device.viewers);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    auth_accounts(api).then(
+      (found) => active && setAccounts(found),
+      (failure: unknown) => active && setError(message(failure)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await pairing_update_viewers(api, { id: device.id }, { accounts: viewers });
+      await saved();
+      close();
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <ThemedModal title={`Viewers on ${device.name}`} close={close} closeDisabled={saving}>
+      <View style={[styles.row, { gap: 8 }]}>
+        {accounts?.map((account) => (
+          <Button
+            key={account.id}
+            title={account.name}
+            selected={viewers.includes(account.id)}
+            disabled={saving}
+            action={() =>
+              setViewers((current) =>
+                current.includes(account.id)
+                  ? current.filter((id) => id !== account.id)
+                  : [...current, account.id],
+              )
+            }
+          />
+        ))}
+      </View>
+      {error !== "" && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
+      <View style={styles.row}>
+        <Button
+          primary
+          title="Save"
+          busy={saving}
+          disabled={!accounts || saving || viewers.length === 0}
+          action={() => void save()}
+        />
+      </View>
+    </ThemedModal>
+  );
+}
