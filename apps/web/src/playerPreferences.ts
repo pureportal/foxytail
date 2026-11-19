@@ -175,7 +175,10 @@ export function savePlayerPreferences(preferences: PlayerPreferences) {
 
 export function bufferConfiguration(preferences: PlayerPreferences) {
   return {
-    manifest: { defaultPresentationDelay: 6 },
+    manifest: {
+      defaultPresentationDelay: 6,
+      hls: { sequenceMode: false, ignoreManifestTimestampsInSegmentsMode: true },
+    },
     streaming: {
       bufferingGoal: preferences.bufferAhead,
       bufferBehind: preferences.bufferBehind,

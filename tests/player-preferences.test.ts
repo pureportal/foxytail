@@ -32,7 +32,10 @@ test("player preferences reject invalid storage values and constrain buffer memo
   assert.equal(settings.subtitlePosition, "top");
   assert.equal(settings.subtitleSize, 150);
   assert.deepEqual(bufferConfiguration(settings), {
-    manifest: { defaultPresentationDelay: 6 },
+    manifest: {
+      defaultPresentationDelay: 6,
+      hls: { sequenceMode: false, ignoreManifestTimestampsInSegmentsMode: true },
+    },
     streaming: {
       bufferingGoal: 120,
       bufferBehind: 0,
