@@ -38,6 +38,9 @@ async fn run_using_connection(
     workload: Workload,
     capacity: &mut sqlx::PgConnection,
 ) -> Result<bool> {
+    if workload.unbounded() {
+        return run_with_capacity(state, workload, capacity).await;
+    }
     let slot = format!("foxytail:{}:{workload:?}", state.config.schema);
     let acquired: bool = control_query(
         sqlx::query_scalar("SELECT pg_try_advisory_lock(hashtextextended($1,0))")
@@ -68,6 +71,14 @@ async fn run_using_connection(
     }
 }
 
+struct ClaimedJob {
+    id: Uuid,
+    kind: String,
+    payload: Value,
+    attempts: i32,
+    owner: Uuid,
+}
+
 async fn run_with_capacity(
     state: &AppState,
     workload: Workload,
@@ -76,6 +87,17 @@ async fn run_with_capacity(
     if workload == Workload::Recovery {
         return recovery::run(capacity).await;
     }
+    let Some(job) = claim(workload, capacity).await? else {
+        return Ok(false);
+    };
+    execute_claimed(state, job, capacity).await?;
+    Ok(true)
+}
+
+async fn claim(
+    workload: Workload,
+    capacity: &mut sqlx::PgConnection,
+) -> Result<Option<ClaimedJob>> {
     let owner = Uuid::new_v4();
     let claim = format!(
         "UPDATE jobs SET state='running',lease_owner=$1,lease_until=now()+interval '60 seconds',attempts=LEAST(attempts+1,10),reschedule_requested=false WHERE id=(SELECT id FROM jobs WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND (attempts<5 OR kind NOT IN ({})) AND workload=$2 ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,kind,payload,attempts",
@@ -88,9 +110,27 @@ async fn run_with_capacity(
             .fetch_optional(&mut *capacity),
     )
     .await?;
-    let Some((id, kind, payload, attempts)) = job else {
-        return Ok(false);
-    };
+    Ok(job.map(|(id, kind, payload, attempts)| ClaimedJob {
+        id,
+        kind,
+        payload,
+        attempts,
+        owner,
+    }))
+}
+
+async fn execute_claimed(
+    state: &AppState,
+    job: ClaimedJob,
+    capacity: &mut sqlx::PgConnection,
+) -> Result<()> {
+    let ClaimedJob {
+        id,
+        kind,
+        payload,
+        attempts,
+        owner,
+    } = job;
     let outcome = {
         let operation = execution::execute(state, &kind, &payload, owner);
         tokio::pin!(operation);
@@ -126,8 +166,44 @@ async fn run_with_capacity(
         .unwrap_or_else(|| retry::delay_seconds(attempts));
     control_query(sqlx::query("UPDATE jobs SET state=CASE WHEN reschedule_requested THEN 'queued' ELSE $1 END,lease_until=NULL,lease_owner=NULL,error_code=CASE WHEN reschedule_requested THEN NULL ELSE $2 END,available_at=CASE WHEN reschedule_requested THEN now() ELSE now()+make_interval(secs=>$3) END,attempts=CASE WHEN $6 OR reschedule_requested THEN 0 ELSE attempts END,reschedule_requested=false WHERE id=$4 AND lease_owner=$5")
         .bind(next_state).bind(if success{None}else{Some("job_failed")}).bind(delay).bind(id).bind(owner).bind(success).execute(&mut *capacity)).await?;
+    Ok(())
+}
+
+async fn run_detached(state: AppState, job: ClaimedJob, mut capacity: sqlx::PgConnection) {
+    let (id, kind) = (job.id, job.kind.clone());
+    if execute_claimed(&state, job, &mut capacity).await.is_err() {
+        tracing::warn!(job_id=%id,kind=%kind,error_code="job_finalize_failed","Worker job could not be finalized");
+    }
+}
+
+async fn dispatch(
+    state: &AppState,
+    workload: Workload,
+    connection: &mut Option<sqlx::PgConnection>,
+) -> Result<bool> {
+    if !workload.unbounded() {
+        return run_using_connection(
+            state,
+            workload,
+            connection
+                .as_mut()
+                .context("Worker control connection unavailable")?,
+        )
+        .await;
+    }
+    let capacity = connection
+        .as_mut()
+        .context("Worker control connection unavailable")?;
+    let Some(job) = claim(workload, capacity).await? else {
+        return Ok(false);
+    };
+    let capacity = connection
+        .take()
+        .context("Worker control connection unavailable")?;
+    tokio::spawn(run_detached(state.clone(), job, capacity));
     Ok(true)
 }
+
 pub(super) async fn run_workload(state: &AppState, workload: Workload) -> Result<()> {
     let mut failures = 0u32;
     let mut connection = None;
@@ -136,14 +212,7 @@ pub(super) async fn run_workload(state: &AppState, workload: Workload) -> Result
             if connection.is_none() {
                 connection = Some(connect(state).await?);
             }
-            run_using_connection(
-                state,
-                workload,
-                connection
-                    .as_mut()
-                    .context("Worker control connection unavailable")?,
-            )
-            .await
+            dispatch(state, workload, &mut connection).await
         }
         .await;
         match result {

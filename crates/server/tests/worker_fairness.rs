@@ -62,6 +62,46 @@ async fn assert_unclaimed(fixture: &Fixture, id: Uuid) {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
+async fn a_running_stream_does_not_block_preparing_another_stream() {
+    let fixture = Fixture::new().await;
+    eprintln!("Worker playback schema: {}", fixture.state.config.schema);
+    let mut held_capacity = None;
+    let outcome = AssertUnwindSafe(async {
+        let transcode = enqueue(
+            &fixture,
+            "transcode",
+            json!({"artifact_id": Uuid::new_v4()}),
+        )
+        .await;
+        held_capacity = Some(fixture.state.db.begin().await.unwrap());
+        let acquired: bool =
+            sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))")
+                .bind(format!(
+                    "foxytail:{}:{:?}",
+                    fixture.state.config.schema,
+                    Workload::Playback
+                ))
+                .fetch_one(&mut **held_capacity.as_mut().unwrap())
+                .await
+                .unwrap();
+        assert!(acquired, "The test could not reserve Playback capacity");
+        assert!(run_one(&fixture, Workload::Playback).await);
+        assert_claimed(&fixture, transcode).await;
+    })
+    .catch_unwind()
+    .await;
+    let cleanup = AssertUnwindSafe(async {
+        if let Some(transaction) = held_capacity.take() {
+            transaction.rollback().await.unwrap();
+        }
+    })
+    .catch_unwind()
+    .await;
+    fixture.finish(outcome.and(cleanup)).await;
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
 async fn old_download_submissions_keep_fifo_order_during_fresh_reconciliation() {
     let fixture = Fixture::new().await;
     eprintln!("Worker FIFO schema: {}", fixture.state.config.schema);

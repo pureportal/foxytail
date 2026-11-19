@@ -24,6 +24,10 @@ impl Workload {
         Self::Recovery,
     ];
 
+    pub(super) fn unbounded(self) -> bool {
+        matches!(self, Self::Playback | Self::Subtitles)
+    }
+
     pub(super) fn value(self) -> &'static str {
         match self {
             Self::Playback => "playback",
