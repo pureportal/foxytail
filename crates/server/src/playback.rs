@@ -19,6 +19,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use uuid::Uuid;
 
 pub mod cache;
+mod completion;
 pub mod lyrics;
 pub mod offline;
 pub mod planner;
@@ -412,7 +413,12 @@ pub async fn progress(
     if revision.unwrap_or(0) != input.revision {
         return Err(ApiError(StatusCode::CONFLICT, "stale_revision"));
     }
-    let revision:i64=sqlx::query_scalar("INSERT INTO progress(profile_id,item_id,position,duration) VALUES($1,$2,$3,$4) ON CONFLICT(profile_id,item_id) DO UPDATE SET position=$3,duration=$4,revision=progress.revision+1,updated_at=now() RETURNING revision").bind(identity.profile_id).bind(item_id).bind(input.position).bind(input.duration).fetch_one(&mut *tx).await?;
+    let completed =
+        completion::movie_completed(&mut tx, item_id, input.position, input.duration).await?;
+    let revision:i64=sqlx::query_scalar("INSERT INTO progress(profile_id,item_id,position,duration,watched) VALUES($1,$2,$3,$4,$5) ON CONFLICT(profile_id,item_id) DO UPDATE SET position=$3,duration=$4,watched=progress.watched OR $5,revision=progress.revision+1,updated_at=now() RETURNING revision").bind(identity.profile_id).bind(item_id).bind(input.position).bind(input.duration).bind(completed).fetch_one(&mut *tx).await?;
+    if completed {
+        completion::mark_party_watched(&mut tx, identity.session_id, item_id).await?;
+    }
     sqlx::query("UPDATE playback_sessions SET event_seq=$1,progress_revision=$3 WHERE id=$2")
         .bind(input.sequence)
         .bind(id)

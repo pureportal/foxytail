@@ -197,6 +197,18 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let reset=value(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(reset["movie"]["favorite"],false);assert_eq!(reset["movie"]["watched"],false);
         assert!(reset["editions"].as_array().unwrap().iter().all(|edition|edition["resume"].is_null()||edition["resume"]["position"].as_f64()==Some(0.)));
         assert_eq!(call(&origin,token,Method::PUT,&format!("{route}/state"),json!({})).await.status(),400);
+        let main_profile=sessions[0].1.profile_id;let party_profile=sessions[1].1.profile_id;
+        sqlx::query("INSERT INTO session_party(session_id,account_id) VALUES($1,$2)").bind(sessions[0].1.session_id).bind(sessions[1].1.account_id).execute(&state.db).await.unwrap();
+        let watched=|profile:Uuid|{let db=state.db.clone();let item:Uuid=high["item"]["id"].as_str().unwrap().parse().unwrap();async move{sqlx::query_scalar::<_,bool>("SELECT watched FROM progress WHERE profile_id=$1 AND item_id=$2").bind(profile).bind(item).fetch_optional(&db).await.unwrap().unwrap_or(false)}};
+        let together=value(&origin,token,Method::POST,"/api/v1/playback/sessions",json!({"item_id":high["item"]["id"],"file_id":high["file_id"],"capabilities":caps})).await;
+        let together_progress=format!("/api/v1/playback/sessions/{}/progress",together["session_id"].as_str().unwrap());
+        let revision:i64=sqlx::query_scalar("SELECT coalesce((SELECT revision FROM progress WHERE profile_id=$1 AND item_id=$2),0)").bind(main_profile).bind(high["item"]["id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
+        let halfway=value(&origin,token,Method::POST,&together_progress,json!({"position":3.,"duration":6.,"sequence":1,"revision":revision})).await;
+        assert!(!watched(main_profile).await);assert!(!watched(party_profile).await);
+        value(&origin,token,Method::POST,&together_progress,json!({"position":5.7,"duration":6.,"sequence":2,"revision":halfway["revision"]})).await;
+        assert!(watched(main_profile).await);assert!(watched(party_profile).await);
+        sqlx::query("DELETE FROM session_party WHERE session_id=$1").bind(sessions[0].1.session_id).execute(&state.db).await.unwrap();
+        assert_eq!(call(&origin,token,Method::DELETE,&format!("/api/v1/playback/sessions/{}",together["session_id"].as_str().unwrap()),Value::Null).await.status(),204);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library_id).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);assert_eq!(call(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps})).await.status(),404);
         assert_eq!(call(&origin,token,Method::GET,&entries,Value::Null).await.status(),404);
