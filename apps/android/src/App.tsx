@@ -1,5 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { AppearanceDialog } from "./AppearanceDialog";
+import { AmbientDialog } from "./settings/ambient/AmbientDialog";
 import { FloatingError } from "./FloatingError";
 import { useWindowDimensions } from "react-native";
 import { themeMetrics } from "@foxytail/design";
@@ -106,6 +107,7 @@ async function viewerRequired(restore: () => Promise<Identity>): Promise<Identit
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
+  const [ambient, setAmbient] = useState(false);
   const { width } = useWindowDimensions();
   const styles = useAppStyles();
   const { theme } = useTheme();
@@ -1303,6 +1305,7 @@ export function App() {
       >
         <AppUpdates connected={api !== null && identity !== null} />
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
+        {ambient && <AmbientDialog run={run} close={() => setAmbient(false)} />}
         <AppHeader>
           {identity ? (
             <>
@@ -1350,6 +1353,9 @@ export function App() {
             </>
           ) : (
             <IconButton icon="palette" label="Appearance" action={() => setAppearance(true)} />
+          )}
+          {Platform.isTV && (!identity || identity.shared) && (
+            <IconButton icon="lightbulb" label="Ambient light" action={() => setAmbient(true)} />
           )}
           {!identity?.child && !(identity && layout === "sidebar") && (
             <LauncherActions connected={identity !== null} />
