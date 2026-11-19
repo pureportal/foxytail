@@ -3,6 +3,7 @@ import { Modal, Platform, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { themeMetrics } from "@foxytail/design";
 import { IconButton } from "./controls";
+import { ThemeBackdrop } from "./ThemeBackdrop";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
@@ -62,15 +63,10 @@ export function ThemedModal({
   if (size === "full")
     return (
       <Modal visible onRequestClose={close} animationType="none">
+        <ThemeBackdrop />
         <SafeAreaView
           accessibilityViewIsModal
-          style={{
-            flex: 1,
-            backgroundColor: theme.colors.background,
-            backgroundImage: palette.ambient,
-            padding: Platform.isTV ? 20 : 16,
-            gap: 8,
-          }}
+          style={{ flex: 1, padding: Platform.isTV ? 20 : 16, gap: 8 }}
         >
           {header}
           {children}

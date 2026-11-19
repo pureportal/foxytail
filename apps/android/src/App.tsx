@@ -89,7 +89,6 @@ import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 import { BrowsingMemory } from "./browsingMemory";
 import { RemotePlaybackButton } from "./RemotePlayback";
-import { themePalette } from "./palette";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
@@ -1677,8 +1676,6 @@ function useAppStyles() {
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: theme.colors.background,
-          backgroundImage: themePalette(theme).ambient,
           paddingHorizontal: Platform.isTV ? 20 : themeMetrics(theme).padding,
           paddingVertical: Platform.isTV ? 12 : themeMetrics(theme).padding,
         },

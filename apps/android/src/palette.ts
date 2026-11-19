@@ -29,10 +29,8 @@ function createPalette(theme: Theme) {
     scrim: alpha(colors.background, 0.64),
     shade: alpha(colors.background, 0.92),
     clear: alpha(colors.background, 0),
-    ambient: [
-      `radial-gradient(circle at 12% 0%, ${alpha(colors.accent, 0.09)}, ${alpha(colors.accent, 0)} 60%)`,
-      `radial-gradient(circle at 100% 0%, ${alpha(colors.raised, 0.6)}, ${alpha(colors.raised, 0)} 55%)`,
-    ].join(", "),
+    backdropGlow: alpha(colors.accent, 0.09),
+    backdropSheen: alpha(colors.raised, 0.6),
   };
 }
 

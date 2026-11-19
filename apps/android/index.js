@@ -7,12 +7,14 @@ import { AppRegistry } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { App } from "./src/App";
 import { DialogHost } from "./src/ConfirmDialog";
+import { ThemeBackdrop } from "./src/ThemeBackdrop";
 import { ThemeProvider } from "./src/ThemeProvider";
 
 function Root() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
+        <ThemeBackdrop />
         <App />
         <DialogHost />
       </ThemeProvider>
