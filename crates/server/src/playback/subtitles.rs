@@ -17,7 +17,6 @@ use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 const MAX_SUBTITLE_BYTES: u64 = 8 * 1024 * 1024;
-const EXTRACTION_LIMIT: Duration = Duration::from_secs(30 * 60);
 const UNAVAILABLE_TRACK: &[u8] = b"WEBVTT\n";
 
 #[utoipa::path(method(get, head), path = "/api/v1/playback/sessions/{id}/subtitles.vtt", operation_id = "playback_subtitles", tag = "playback", params(("id" = Uuid, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header)), responses((status = 200, body = String, content_type = "text/vtt"), (status = 206, body = String, content_type = "text/vtt"), (status = 503), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
@@ -169,8 +168,6 @@ async fn ffmpeg_output(
         Ok::<_, anyhow::Error>(bytes)
     };
     tokio::pin!(operation);
-    let deadline = tokio::time::sleep(EXTRACTION_LIMIT);
-    tokio::pin!(deadline);
     let verification = async {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -181,7 +178,6 @@ async fn ffmpeg_output(
     };
     tokio::select! {
         output = &mut operation => output,
-        _ = &mut deadline => Err(anyhow::anyhow!("Subtitle extraction timed out")),
         error = verification => Err(error)
     }
 }

@@ -3,7 +3,6 @@ package net.foxytail.media
 import android.app.Application
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.time.Duration
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -14,7 +13,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
@@ -50,21 +48,6 @@ class PlaybackReadinessTest {
             waitForPlaybackAsset(client, url) { stopped }
         }
         assertEquals("playback_stopped", error.message)
-        assertEquals(1, attempts)
-    }
-
-    @Test
-    fun timeoutsStillRespectThePreparationDeadlineAndOmitTransportDetails() {
-        var attempts = 0
-        val client = OkHttpClient.Builder().addInterceptor {
-            attempts++
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(61))
-            throw InterruptedIOException("private transport detail")
-        }.build()
-        val error = assertThrows(PlaybackApiError::class.java) {
-            waitForPlaybackAsset(client, url) { false }
-        }
-        assertEquals("playback_preparation_failed", error.message)
         assertEquals(1, attempts)
     }
 

@@ -4,7 +4,7 @@ import type { Item, PlaybackSession, FileTracks, Track } from "@foxytail/contrac
 import type shaka from "shaka-player";
 import { isWindows, invoke } from "./native";
 import { startWindowsPlayback, type NativeSnapshot } from "./windowsPlayback";
-import { subtitlePreparationLimit, waitForPlaybackAsset } from "./playbackAssets";
+import { waitForPlaybackAsset } from "./playbackAssets";
 import {
   holdFrame,
   openPlaybackSession,
@@ -239,7 +239,7 @@ export function Player({
           : file?.tracks.find((track) => track.index === opened.plan.subtitle_track);
         const subtitleUrl = opened.subtitle_url;
         setSubtitleStatus("preparing");
-        void waitForPlaybackAsset(subtitleUrl, controller.signal, subtitlePreparationLimit)
+        void waitForPlaybackAsset(subtitleUrl, controller.signal)
           .then(() => {
             if (disposed) return;
             text = document.createElement("track");

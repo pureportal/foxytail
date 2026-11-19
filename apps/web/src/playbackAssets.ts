@@ -1,11 +1,4 @@
-export const subtitlePreparationLimit = 30 * 60_000;
-
-export async function waitForPlaybackAsset(
-  url: string,
-  signal: AbortSignal,
-  limit = 60_000,
-): Promise<void> {
-  const deadline = performance.now() + limit;
+export async function waitForPlaybackAsset(url: string, signal: AbortSignal): Promise<void> {
   while (!signal.aborted) {
     let response: Response;
     try {
@@ -13,17 +6,14 @@ export async function waitForPlaybackAsset(
         method: "HEAD",
         cache: "no-store",
         redirect: "error",
-        signal: AbortSignal.any([
-          signal,
-          AbortSignal.timeout(Math.max(1, Math.ceil(deadline - performance.now()))),
-        ]),
+        signal,
       });
     } catch {
       signal.throwIfAborted();
       throw new Error("The stream could not be prepared. Close the player and try again.");
     }
     if (response.ok) return;
-    if (response.status !== 503 || performance.now() >= deadline)
+    if (response.status !== 503)
       throw new Error("Playback preparation failed. Close the player and try again.");
     await new Promise<void>((resolve, reject) => {
       const abort = () => {

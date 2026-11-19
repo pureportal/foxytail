@@ -418,7 +418,6 @@ async fn render(
             }
         }
         error = verification => return Err(error),
-        _ = tokio::time::sleep(Duration::from_secs(4 * 3600)) => anyhow::bail!("Encoding timed out")
     }
     Ok(())
 }

@@ -13,7 +13,6 @@ const PERSIST_INTERVAL: Duration = Duration::from_secs(5);
 const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
 const MANIFEST_LIMIT: usize = 8 * 1024 * 1024;
 const ATTEMPTS: u32 = 4;
-const PREPARING_ATTEMPTS: u32 = 150;
 
 pub(super) enum Failure {
     StorageFull,
@@ -396,14 +395,11 @@ async fn converted(
         let source = url.join(reference).map_err(|_| Failure::Transfer)?;
         validated_url(source.as_str(), download_id).map_err(|_| Failure::Transfer)?;
         let part = directory.join(format!("{name}.part"));
-        let mut waited = 0;
         let response = loop {
             let response = send(client, &source, 0).await?;
-            if response.status() != StatusCode::SERVICE_UNAVAILABLE || waited >= PREPARING_ATTEMPTS
-            {
+            if response.status() != StatusCode::SERVICE_UNAVAILABLE {
                 break response;
             }
-            waited += 1;
             tokio::time::sleep(Duration::from_secs(2)).await;
         };
         if response.status() != StatusCode::OK {
