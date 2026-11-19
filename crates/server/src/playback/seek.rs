@@ -34,10 +34,10 @@ pub(super) async fn start_position(
 }
 
 fn input_seek(keyframe: f64) -> f64 {
-    if keyframe <= 0. {
+    if keyframe <= 0.001 {
         return 0.;
     }
-    ((keyframe * 1000.).ceil() + 1.) / 1000.
+    ((keyframe * 1000.).round() - 1.) / 1000.
 }
 
 async fn previous_keyframe(
@@ -106,11 +106,11 @@ mod tests {
     }
 
     #[test]
-    fn input_seek_never_lands_before_the_keyframe() {
+    fn input_seek_lands_just_before_the_keyframe() {
         for keyframe in [12.345, 12.3450004, 0.041708, 3599.999999, 1.0] {
             let seek = input_seek(keyframe);
-            assert!(seek > keyframe, "{seek} <= {keyframe}");
-            assert!(seek - keyframe <= 0.002, "{seek} drifts from {keyframe}");
+            assert!(seek < keyframe, "{seek} >= {keyframe}");
+            assert!(keyframe - seek <= 0.002, "{seek} drifts from {keyframe}");
         }
         assert_eq!(input_seek(0.), 0.);
     }

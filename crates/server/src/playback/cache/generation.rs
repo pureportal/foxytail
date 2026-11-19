@@ -357,6 +357,9 @@ async fn render(
             command.args(["-bsf:v", "dovi_rpu=strip=1"]);
         }
     }
+    if decision.mode != "video-transcode" && decision.start_position > 0. {
+        command.args(["-copypriorss", "0"]);
+    }
     if decision.audio_conversion {
         command
             .args(["-c:a", &decision.audio_codec, "-b:a"])
