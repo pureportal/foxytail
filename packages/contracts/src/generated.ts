@@ -975,6 +975,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/devices/{id}/viewers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["pairing_update_viewers"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/discover": {
     parameters: {
       query?: never;
@@ -4435,6 +4451,7 @@ export interface components {
       shared: boolean;
       user_agent?: string | null;
       username: string;
+      viewers: string[];
     };
     DeviceCredential: {
       access_expires_at: string;
@@ -4449,6 +4466,9 @@ export interface components {
       refresh_token: string;
       request_id: string;
       server_id: string;
+    };
+    DeviceViewers: {
+      accounts: string[];
     };
     Diagnostic:
       | {
@@ -9143,6 +9163,37 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  pairing_update_viewers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceViewers"];
+      };
+    };
     responses: {
       204: {
         headers: {

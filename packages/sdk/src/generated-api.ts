@@ -2398,6 +2398,21 @@ export function pairing_update_policy(
   >(route, "PUT", body, options);
 }
 
+export function pairing_update_viewers(
+  api: Api,
+  parameters: operations["pairing_update_viewers"]["parameters"]["path"],
+  body: NonNullable<
+    operations["pairing_update_viewers"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/devices/{id}/viewers".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function playback_cache_status(
   api: Api,
   options?: RequestOptions,

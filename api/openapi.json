@@ -4047,6 +4047,56 @@
         ]
       }
     },
+    "/api/v1/devices/{id}/viewers": {
+      "put": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "pairing_update_viewers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceViewers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/discover": {
       "get": {
         "tags": [
@@ -18785,7 +18835,8 @@
           "profile_name",
           "device",
           "administration",
-          "shared"
+          "shared",
+          "viewers"
         ],
         "properties": {
           "administration": {
@@ -18836,6 +18887,13 @@
           },
           "username": {
             "type": "string"
+          },
+          "viewers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -18898,6 +18956,22 @@
           "server_id": {
             "type": "string",
             "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceViewers": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "additionalProperties": false

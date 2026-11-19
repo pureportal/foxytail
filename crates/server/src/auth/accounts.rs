@@ -32,6 +32,10 @@ pub struct AccountInput {
 pub async fn insert_account(state: &AppState, input: AccountInput) -> ApiResult<Uuid> {
     let mut transaction = state.db.begin().await?;
     let account = insert(&mut transaction, input, state.config.password_min_length).await?;
+    sqlx::query("INSERT INTO shared_device_viewers(session_id,account_id) SELECT id,$1 FROM sessions WHERE shared AND NOT revoked AND expires_at>now()")
+        .bind(account)
+        .execute(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(account)
 }

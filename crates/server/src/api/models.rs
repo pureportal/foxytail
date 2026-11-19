@@ -266,6 +266,7 @@ pub struct Device {
     pub device: bool,
     pub administration: bool,
     pub shared: bool,
+    pub viewers: Vec<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingChallenge {
