@@ -1,10 +1,6 @@
 use serde::Serialize;
 use std::path::Path;
 
-const GIGABYTE: u64 = 1_000_000_000;
-const SMALLEST_BUFFER: u64 = 5 * GIGABYTE;
-const LARGEST_BUFFER: u64 = 50 * GIGABYTE;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiskSpace {
     pub available: u64,
@@ -12,12 +8,8 @@ pub struct DiskSpace {
 }
 
 impl DiskSpace {
-    pub fn buffer(self) -> u64 {
-        (self.total / 50).clamp(SMALLEST_BUFFER, LARGEST_BUFFER)
-    }
-
-    pub(crate) fn room(self) -> u64 {
-        self.available.saturating_sub(self.buffer())
+    pub(crate) fn room(self, keep_free: u64) -> u64 {
+        self.available.saturating_sub(keep_free)
     }
 }
 
@@ -47,12 +39,16 @@ impl Demand {
     }
 }
 
-pub(crate) fn forecast(space: DiskSpace, demands: impl IntoIterator<Item = Demand>) -> Forecast {
-    let mut room = space.room();
+pub(crate) fn forecast(
+    space: DiskSpace,
+    keep_free: u64,
+    demands: impl IntoIterator<Item = Demand>,
+) -> Forecast {
+    let mut room = space.room(keep_free);
     let mut forecast = Forecast {
         total: space.total,
         available: space.available,
-        buffer: space.buffer(),
+        buffer: keep_free,
         planned: 0,
         fitting: 0,
         waiting: 0,
@@ -86,6 +82,8 @@ pub(crate) fn stored_bytes(path: &Path) -> u64 {
 mod tests {
     use super::*;
 
+    const GIGABYTE: u64 = 1_000_000_000;
+    const KEEP_FREE: u64 = 20 * GIGABYTE;
     const DISK: DiskSpace = DiskSpace {
         available: 100 * GIGABYTE,
         total: 1000 * GIGABYTE,
@@ -99,23 +97,9 @@ mod tests {
     }
 
     #[test]
-    fn the_buffer_grows_with_the_disk_within_limits() {
-        let buffer = |total| {
-            DiskSpace {
-                available: 0,
-                total,
-            }
-            .buffer()
-        };
-        assert_eq!(buffer(100 * GIGABYTE), SMALLEST_BUFFER);
-        assert_eq!(buffer(1000 * GIGABYTE), 20 * GIGABYTE);
-        assert_eq!(buffer(10_000 * GIGABYTE), LARGEST_BUFFER);
-    }
-
-    #[test]
-    fn downloads_fit_while_their_peak_stays_above_the_buffer() {
-        let forecast = forecast(DISK, [20, 20, 30, 5].map(download));
-        assert_eq!(forecast.buffer, 20 * GIGABYTE);
+    fn downloads_fit_while_their_peak_leaves_the_kept_space_free() {
+        let forecast = forecast(DISK, KEEP_FREE, [20, 20, 30, 5].map(download));
+        assert_eq!(forecast.buffer, KEEP_FREE);
         assert_eq!(forecast.fitting, 3);
         assert_eq!(forecast.waiting, 1);
         assert_eq!(forecast.planned, 45 * GIGABYTE);
@@ -128,7 +112,7 @@ mod tests {
             stored: 20 * GIGABYTE,
         };
         assert_eq!(started.peak(), 70 * GIGABYTE);
-        let forecast = forecast(DISK, [started]);
+        let forecast = forecast(DISK, KEEP_FREE, [started]);
         assert_eq!((forecast.fitting, forecast.planned), (1, 25 * GIGABYTE));
     }
 }

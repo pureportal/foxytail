@@ -12,6 +12,9 @@ use chrono::{DateTime, Utc};
 use foxytail_downloader::wireguard::WireGuard;
 use serde::{Deserialize, Serialize};
 
+const SMALLEST_KEEP_FREE: u64 = 1_000_000_000;
+const LARGEST_KEEP_FREE: u64 = 100_000_000_000_000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Vpn {
@@ -58,6 +61,7 @@ pub struct DownloaderSettings {
     vpn: Vpn,
     vpn_country: Option<String>,
     has_vpn_secret: bool,
+    keep_free: u64,
     state: DownloaderState,
     message: Option<String>,
     public_address: Option<String>,
@@ -78,6 +82,12 @@ pub struct DownloaderUpdate {
     vpn_country: Option<String>,
 }
 
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DownloaderSpaceUpdate {
+    keep_free: u64,
+}
+
 #[derive(sqlx::FromRow)]
 pub(crate) struct Stored {
     pub host: String,
@@ -89,6 +99,7 @@ pub(crate) struct Stored {
     pub vpn: String,
     pub encrypted_vpn_secret: Option<String>,
     pub vpn_country: Option<String>,
+    pub keep_free: i64,
     pub revision: i64,
 }
 
@@ -103,7 +114,7 @@ impl Stored {
 }
 
 pub(crate) async fn load(db: &sqlx::PgPool) -> sqlx::Result<Stored> {
-    sqlx::query_as("SELECT host,port,username,encrypted_password,connections,tls,vpn,encrypted_vpn_secret,vpn_country,revision FROM downloader_settings")
+    sqlx::query_as("SELECT host,port,username,encrypted_password,connections,tls,vpn,encrypted_vpn_secret,vpn_country,keep_free,revision FROM downloader_settings")
         .fetch_one(db)
         .await
 }
@@ -210,6 +221,7 @@ pub async fn view(
         vpn: stored.vpn(),
         vpn_country: stored.vpn_country.clone(),
         has_vpn_secret: stored.encrypted_vpn_secret.is_some(),
+        keep_free: stored.keep_free as u64,
         state: match status.as_str() {
             "connecting" => DownloaderState::Connecting,
             "ready" => DownloaderState::Ready,
@@ -274,6 +286,24 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(put, path = "/api/v1/downloader/space", operation_id = "downloader_space_update", tag = "downloads", request_body = DownloaderSpaceUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+pub async fn update_space(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<DownloaderSpaceUpdate>,
+) -> ApiResult<StatusCode> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_settings()?;
+    if !(SMALLEST_KEEP_FREE..=LARGEST_KEEP_FREE).contains(&input.keep_free) {
+        return Err(invalid("invalid_download_keep_free"));
+    }
+    sqlx::query("UPDATE downloader_settings SET keep_free=$1,updated_at=now()")
+        .bind(input.keep_free as i64)
+        .execute(&state.db)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -9,7 +9,7 @@ use std::{
     collections::HashMap,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -35,6 +35,7 @@ fn config(directory: &std::path::Path, port: u16) -> Config {
         max_unpacked_bytes: 10_000_000,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
+        keep_free: 20_000_000_000,
         disk_space: |_| {
             Ok(foxytail_downloader::space::DiskSpace {
                 available: u64::MAX,
@@ -673,7 +674,7 @@ async fn lost_connections_wait_instead_of_failing_and_resume_after_reconnecting(
 }
 
 #[tokio::test]
-async fn downloads_wait_until_they_fit_above_the_buffer() {
+async fn downloads_wait_until_they_fit_above_the_kept_free_space() {
     let directory = tempfile::tempdir().unwrap();
     let mut config = config(directory.path(), 8119);
     config.disk_space = |_| {
@@ -703,6 +704,8 @@ async fn downloads_wait_until_they_fit_above_the_buffer() {
     let forecast = store.forecast().await.unwrap();
     assert_eq!((forecast.fitting, forecast.waiting), (0, 1));
     assert_eq!(forecast.buffer, 20_000_000_000);
+    store.keep_free(0);
+    assert_eq!(store.forecast().await.unwrap().buffer, 0);
     assert!(
         !directory
             .path()
@@ -711,6 +714,44 @@ async fn downloads_wait_until_they_fit_above_the_buffer() {
             .exists()
     );
     worker.abort();
+}
+
+static AVAILABLE_SPACE: AtomicU64 = AtomicU64::new(u64::MAX);
+
+#[tokio::test]
+async fn running_downloads_pause_when_free_space_drops_below_the_kept_free_space() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let mut silent = Vec::new();
+        loop {
+            silent.push(listener.accept().await.unwrap().0);
+        }
+    });
+    let directory = tempfile::tempdir().unwrap();
+    let mut config = config(directory.path(), port);
+    config.disk_space = |_| {
+        Ok(foxytail_downloader::space::DiskSpace {
+            available: AVAILABLE_SPACE.load(Ordering::SeqCst),
+            total: u64::MAX,
+        })
+    };
+    let store = Store::open(config).await.unwrap();
+    let id = store
+        .submit(&nzb(4), None, String::new(), None, Priority::Normal)
+        .await
+        .unwrap();
+    let worker = tokio::spawn(store.clone().work());
+    wait_for(&store, id, |status, _| status == "Downloading").await;
+    AVAILABLE_SPACE.store(19_000_000_000, Ordering::SeqCst);
+    wait_for(&store, id, |status, error| {
+        status == "Queued" && error == Some("Not enough free disk space")
+    })
+    .await;
+    let snapshot = store.snapshots().await.remove(0);
+    assert_eq!(snapshot.waiting, Some(Wait::DiskSpace));
+    worker.abort();
+    server.abort();
 }
 
 #[tokio::test]

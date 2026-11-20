@@ -18,6 +18,7 @@ fn config(directory: &Path) -> Config {
         max_unpacked_bytes: 10_000_000,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
+        keep_free: 20_000_000_000,
         disk_space: |_| {
             Ok(DiskSpace {
                 available: u64::MAX,

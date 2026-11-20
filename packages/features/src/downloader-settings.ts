@@ -2,6 +2,19 @@ import type { components } from "@foxytail/contracts";
 
 type Vpn = components["schemas"]["Vpn"];
 type DownloaderUpdate = components["schemas"]["DownloaderUpdate"];
+type DownloaderSpaceUpdate = components["schemas"]["DownloaderSpaceUpdate"];
+
+const gigabyte = 1_000_000_000;
+
+export const keepFreeGigabytes = { lowest: 1, highest: 100_000 };
+
+export function gigabytesOf(bytes: number) {
+  return Math.round(bytes / gigabyte);
+}
+
+export function downloaderSpaceUpdate(gigabytes: number): DownloaderSpaceUpdate {
+  return { keep_free: gigabytes * gigabyte };
+}
 
 export type DownloaderDraft = {
   host: string;

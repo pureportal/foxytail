@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { downloader_reconnect, type Api } from "@foxytail/sdk";
+import { downloader_reconnect, downloader_space_update, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
-import { downloaderUpdate, nordvpnCountryOptions, vpnChoices } from "@foxytail/features";
+import {
+  downloaderSpaceUpdate,
+  downloaderUpdate,
+  gigabytesOf,
+  keepFreeGigabytes,
+  nordvpnCountryOptions,
+  vpnChoices,
+} from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { Spinner } from "../Spinner";
 import { Icon } from "../Icon";
@@ -227,6 +234,33 @@ export function DownloadSettings({
             ))}
           </div>
           <VpnFields key={vpn} vpn={vpn} settings={settings} />
+        </fieldset>
+      </ActionForm>
+      <ActionForm
+        label="Save"
+        success="Saved"
+        requireChanges
+        onSaved={() => void load()}
+        action={async (data) => {
+          await downloader_space_update(api, downloaderSpaceUpdate(Number(data.get("keep_free"))));
+        }}
+      >
+        <fieldset>
+          <legend>Disk space</legend>
+          <div className="download-settings-fields">
+            <label>
+              Keep free (GB)
+              <input
+                name="keep_free"
+                type="number"
+                required
+                min={keepFreeGigabytes.lowest}
+                max={keepFreeGigabytes.highest}
+                step={1}
+                defaultValue={gigabytesOf(settings.keep_free)}
+              />
+            </label>
+          </div>
         </fieldset>
       </ActionForm>
     </section>

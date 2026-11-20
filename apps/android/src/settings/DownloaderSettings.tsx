@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { downloader_reconnect, type Api } from "@foxytail/sdk";
+import { downloader_reconnect, downloader_space_update, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
-import { downloaderUpdate, type DownloaderDraft } from "@foxytail/features";
+import {
+  downloaderSpaceUpdate,
+  downloaderUpdate,
+  gigabytesOf,
+  keepFreeGigabytes,
+  type DownloaderDraft,
+} from "@foxytail/features";
 import { Text } from "../ThemedText";
 import { Button, Field, listEndPadding, useStyles } from "../controls";
 import { DownloaderStatus } from "../DownloaderStatus";
@@ -50,6 +56,7 @@ export function DownloaderSettings({
   const styles = useStyles();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [keepFree, setKeepFree] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const value = await api.request<Settings>("/api/v1/downloader");
@@ -57,7 +64,11 @@ export function DownloaderSettings({
     return value;
   }, [api]);
   useEffect(() => {
-    void run(async () => setDraft(draftOf(await load())));
+    void run(async () => {
+      const value = await load();
+      setDraft(draftOf(value));
+      setKeepFree(String(gigabytesOf(value.keep_free)));
+    });
   }, [load, run]);
   useEffect(() => {
     if (settings?.state !== "connecting") return;
@@ -92,6 +103,11 @@ export function DownloaderSettings({
         }),
       );
       setDraft({ ...draft, password: "", vpnSecret: "" });
+      await load();
+    });
+  const saveKeepFree = () =>
+    work(async () => {
+      await downloader_space_update(api, downloaderSpaceUpdate(Number(keepFree)));
       await load();
     });
   const edit = (changes: Partial<Draft>) => setDraft({ ...draft, ...changes });
@@ -174,6 +190,29 @@ export function DownloaderSettings({
       <DownloaderVpn draft={draft} settings={settings} disabled={busy} change={edit} run={run} />
       <View style={styles.row}>
         <Button title="Save" primary disabled={!ready(draft, settings)} busy={busy} action={save} />
+      </View>
+      <Text accessibilityRole="header" style={styles.section}>
+        Disk space
+      </Text>
+      <Field
+        label="Keep free (GB)"
+        value={keepFree}
+        onChangeText={setKeepFree}
+        keyboardType="number-pad"
+        maxLength={6}
+        editable={!busy}
+      />
+      <View style={styles.row}>
+        <Button
+          title="Save"
+          primary
+          disabled={
+            !within(keepFree, keepFreeGigabytes.lowest, keepFreeGigabytes.highest) ||
+            Number(keepFree) === gigabytesOf(settings.keep_free)
+          }
+          busy={busy}
+          action={saveKeepFree}
+        />
       </View>
     </ScrollView>
   );

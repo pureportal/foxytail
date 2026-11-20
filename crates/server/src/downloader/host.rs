@@ -113,6 +113,7 @@ fn config(state: &AppState, stored: &Stored, network: Network) -> Result<Config>
         max_unpacked_bytes: LARGEST_UNPACKED,
         archive_tool: "7zz".into(),
         par2_tool: "par2".into(),
+        keep_free: stored.keep_free as u64,
         disk_space,
     })
 }
@@ -292,7 +293,13 @@ pub(crate) async fn run(state: &AppState) -> Result<()> {
     let mut session: Option<Session> = None;
     let mut unconfigured: Option<i64> = None;
     loop {
-        match settings::load(&state.db).await {
+        let loaded = settings::load(&state.db).await;
+        if let Ok(stored) = &loaded
+            && let Some(store) = state.downloader.store.read().await.as_ref()
+        {
+            store.keep_free(stored.keep_free as u64);
+        }
+        match loaded {
             Ok(stored) if !stored.configured() => {
                 session = None;
                 if unconfigured.replace(stored.revision) != Some(stored.revision) {

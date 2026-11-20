@@ -131,6 +131,9 @@ export {
 export { namingKindLabels, namingProblemText, withNamingToken } from "./naming.ts";
 export {
   downloaderUpdate,
+  downloaderSpaceUpdate,
+  gigabytesOf,
+  keepFreeGigabytes,
   nordvpnCountryOptions,
   vpnChoices,
   type DownloaderDraft,

@@ -16,3 +16,5 @@ pub mod tunnel;
 pub mod vpn;
 pub mod wireguard;
 pub mod yenc;
+
+const WRITE_FLUSH_BYTES: u64 = 64 * 1024 * 1024;

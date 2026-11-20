@@ -4586,6 +4586,45 @@
         ]
       }
     },
+    "/api/v1/downloader/space": {
+      "put": {
+        "tags": [
+          "downloads"
+        ],
+        "operationId": "downloader_space_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloaderSpaceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/downloads": {
       "get": {
         "tags": [
@@ -19824,6 +19863,7 @@
           "tls",
           "vpn",
           "has_vpn_secret",
+          "keep_free",
           "state"
         ],
         "properties": {
@@ -19847,6 +19887,11 @@
           },
           "host": {
             "type": "string"
+          },
+          "keep_free": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           },
           "message": {
             "type": [
@@ -19884,6 +19929,20 @@
             ]
           }
         }
+      },
+      "DownloaderSpaceUpdate": {
+        "type": "object",
+        "required": [
+          "keep_free"
+        ],
+        "properties": {
+          "keep_free": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "DownloaderState": {
         "type": "string",

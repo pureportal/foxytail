@@ -1149,6 +1149,17 @@ export function downloader_settings(
   >(route, "GET", undefined, options);
 }
 
+export function downloader_space_update(
+  api: Api,
+  body: NonNullable<
+    operations["downloader_space_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/downloader/space";
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function downloader_update(
   api: Api,
   body: NonNullable<operations["downloader_update"]["requestBody"]>["content"]["application/json"],

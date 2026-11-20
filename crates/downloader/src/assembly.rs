@@ -20,6 +20,7 @@ pub(crate) struct FileAssembly {
     ranges: BTreeMap<u64, u64>,
     expected: usize,
     settled: usize,
+    unflushed: u64,
     pub first_error: Option<String>,
 }
 
@@ -33,6 +34,7 @@ impl FileAssembly {
             ranges: BTreeMap::new(),
             expected,
             settled: 0,
+            unflushed: 0,
             first_error: None,
         }
     }
@@ -78,6 +80,11 @@ impl FileAssembly {
             .seek(std::io::SeekFrom::Start(part.begin - 1))
             .await?;
         output.write_all(&part.data).await?;
+        self.unflushed += part.data.len() as u64;
+        if self.unflushed >= crate::WRITE_FLUSH_BYTES {
+            output.sync_data().await?;
+            self.unflushed = 0;
+        }
         Ok(())
     }
 

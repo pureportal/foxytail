@@ -5,6 +5,7 @@ const errorText: Record<string, string> = {
   downloader_password_required: "Enter the news server password.",
   downloader_encryption_required: "Remote news servers require TLS.",
   downloader_unavailable: "The downloader is not ready. Check Settings → Downloader.",
+  invalid_download_keep_free: "Enter a value between 1 and 100,000 GB.",
   invalid_vpn_configuration: "Check the VPN configuration file, token and country code.",
   vpn_secret_required: "Enter the VPN access token or configuration file.",
   invalid_decision_profile:

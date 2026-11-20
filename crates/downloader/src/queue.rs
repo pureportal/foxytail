@@ -244,6 +244,22 @@ impl Store {
         Ok(())
     }
 
+    pub fn keep_free(&self, bytes: u64) {
+        let mut config = self
+            .config
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if config.keep_free == bytes {
+            return;
+        }
+        *config = Arc::new(Config {
+            keep_free: bytes,
+            ..Config::clone(&config)
+        });
+        drop(config);
+        self.changed.notify_one();
+    }
+
     pub fn connected(&self) -> bool {
         self.config().network.ready()
     }
@@ -517,7 +533,11 @@ impl Store {
             )
         });
         let (space, demands) = self.measure(&jobs).await?;
-        Ok(crate::space::forecast(space, demands))
+        Ok(crate::space::forecast(
+            space,
+            self.config().keep_free,
+            demands,
+        ))
     }
 
     async fn next(&self) -> Result<Next> {
@@ -550,7 +570,7 @@ impl Store {
             }
         };
         let ready: Vec<Uuid> = ready.iter().map(|job| job.id).collect();
-        let room = space.room();
+        let room = space.room(self.config().keep_free);
         let mut next = None;
         for (id, demand) in ready.into_iter().zip(demands) {
             let fits = demand.peak() <= room;
@@ -612,6 +632,14 @@ impl Store {
             }
         }
         self.save(&state).await
+    }
+
+    async fn short_of_space(&self) -> Result<bool> {
+        let config = self.config();
+        let disk_space = config.disk_space;
+        let data_directory = self.data_directory.clone();
+        let space = tokio::task::spawn_blocking(move || disk_space(&data_directory)).await??;
+        Ok(space.available < config.keep_free)
     }
 
     fn outranked(&self, state: &QueueState, job: &Job) -> bool {
@@ -710,6 +738,11 @@ impl Store {
                 }
                 _ = network_check.tick() => {
                     if !config.network.ready() { break None; }
+                    match self.short_of_space().await {
+                        Ok(true) => break Some(Err(Interrupted { wait: Wait::DiskSpace, message: "Not enough free disk space".into() }.into())),
+                        Ok(false) => {}
+                        Err(error) => tracing::warn!(error_code = "download_space_unknown", cause = %error, "Free download space unknown"),
+                    }
                     let bytes_per_second = speed.sample(updates.borrow().received_bytes, NETWORK_CHECK);
                     if let Some(current) = self.state.lock().await.jobs.get_mut(&job.id)
                         && current.status == "Downloading" {

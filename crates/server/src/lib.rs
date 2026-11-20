@@ -341,6 +341,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/integrations/{id}/test",post(integrations::diagnostics::start))
         .route("/api/v1/indexer-priority",put(integrations::indexer::priority::update))
         .route("/api/v1/downloader",get(downloader::settings::view).put(downloader::settings::update))
+        .route("/api/v1/downloader/space",put(downloader::settings::update_space))
         .route("/api/v1/downloader/reconnect",post(downloader::settings::reconnect))
         .route("/api/v1/downloads",get(integrations::downloads::queue))
         .route("/api/v1/downloads/{download_id}/import-review",get(acquisition_import::review::inspect))

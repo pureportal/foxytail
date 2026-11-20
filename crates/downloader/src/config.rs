@@ -11,6 +11,7 @@ pub struct Config {
     pub max_unpacked_bytes: u64,
     pub archive_tool: String,
     pub par2_tool: String,
+    pub keep_free: u64,
     pub disk_space: fn(&std::path::Path) -> Result<crate::space::DiskSpace>,
 }
 

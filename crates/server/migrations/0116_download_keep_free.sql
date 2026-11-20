@@ -1,0 +1,3 @@
+ALTER TABLE downloader_settings
+    ADD COLUMN keep_free bigint NOT NULL DEFAULT 20000000000
+        CHECK (keep_free BETWEEN 1000000000 AND 100000000000000);

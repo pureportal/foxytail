@@ -1103,6 +1103,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/downloader/space": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["downloader_space_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/downloads": {
     parameters: {
       query?: never;
@@ -4633,6 +4649,7 @@ export interface components {
       has_password: boolean;
       has_vpn_secret: boolean;
       host: string;
+      keep_free: number;
       message?: string | null;
       port: number;
       public_address?: string | null;
@@ -4641,6 +4658,9 @@ export interface components {
       username: string;
       vpn: components["schemas"]["Vpn"];
       vpn_country?: string | null;
+    };
+    DownloaderSpaceUpdate: {
+      keep_free: number;
     };
     DownloaderState: "unconfigured" | "connecting" | "ready" | "failed";
     DownloaderUpdate: {
@@ -9565,6 +9585,35 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  downloader_space_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DownloaderSpaceUpdate"];
+      };
+    };
     responses: {
       204: {
         headers: {

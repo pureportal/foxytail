@@ -65,6 +65,7 @@ for (const width of [1440, 390]) {
       tls: true,
       vpn: "wireguard",
       has_vpn_secret: true,
+      keep_free: 20_000_000_000,
       state: "ready",
       public_address: "203.0.113.7",
     };

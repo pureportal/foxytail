@@ -242,6 +242,7 @@ pub async fn extract(
         let process = async {
             let copy = async {
                 let mut bytes = 0u64;
+                let mut unflushed = 0u64;
                 let mut buffer = vec![0u8; 64 * 1024];
                 loop {
                     let read = stdout.read(&mut buffer).await?;
@@ -251,6 +252,11 @@ pub async fn extract(
                     bytes += read as u64;
                     ensure!(bytes <= entry.size, "Archive entry exceeds declared size");
                     file.write_all(&buffer[..read]).await?;
+                    unflushed += read as u64;
+                    if unflushed >= crate::WRITE_FLUSH_BYTES {
+                        file.sync_data().await?;
+                        unflushed = 0;
+                    }
                 }
                 ensure!(bytes == entry.size, "Archive entry is truncated");
                 file.sync_all().await?;
