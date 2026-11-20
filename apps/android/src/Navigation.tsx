@@ -430,6 +430,7 @@ function createNavigationStyles(theme: Theme) {
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     sidebar: {
       width: Platform.isTV ? 168 : 228,
+      marginBottom: Platform.isTV ? 12 : 0,
       borderRadius: metrics.panelRadius * 1.35,
       borderWidth: 1,
       borderColor: palette.glassBorder,

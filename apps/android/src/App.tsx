@@ -1708,7 +1708,8 @@ function useAppStyles() {
         container: {
           flex: 1,
           paddingHorizontal: Platform.isTV ? 20 : themeMetrics(theme).padding,
-          paddingVertical: Platform.isTV ? 12 : themeMetrics(theme).padding,
+          paddingTop: Platform.isTV ? 12 : themeMetrics(theme).padding,
+          paddingBottom: Platform.isTV ? 0 : themeMetrics(theme).padding,
         },
         heading: { color: theme.colors.accent, fontSize: 30, marginBottom: 20 },
         form: { gap: 16 },
