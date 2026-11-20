@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { auth_accounts, pairing_update_viewers, type Api } from "@foxytail/sdk";
+import { auth_accounts, pairing_configure_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
@@ -39,7 +39,11 @@ export function DeviceViewers({
     setSaving(true);
     setError("");
     try {
-      await pairing_update_viewers(api, { id: device.id }, { accounts: viewers });
+      await pairing_configure_device(
+        api,
+        { id: device.id },
+        { name: device.name, access: { mode: "shared", viewers } },
+      );
       await saved();
       close();
     } catch (failure) {

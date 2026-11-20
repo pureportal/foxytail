@@ -261,6 +261,7 @@ pub struct Device {
     pub current: bool,
     pub created_at: Option<DateTime<Utc>>,
     pub user_agent: Option<String>,
+    pub account_id: Uuid,
     pub username: String,
     pub profile_name: String,
     pub device: bool,

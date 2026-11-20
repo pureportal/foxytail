@@ -31,7 +31,10 @@ export function DeviceSettings({
     setCode(value);
     if (value) setMethod("code");
   }, []);
-  const others = devices.filter((device) => !device.current);
+  const account = devices.find((device) => device.current)?.account_id;
+  const others = devices.filter(
+    (device) => !device.current && !device.shared && device.account_id === account,
+  );
   const refresh = useCallback(async () => {
     const current = generation.current;
     const read = ++reading.current;

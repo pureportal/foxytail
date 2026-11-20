@@ -82,7 +82,7 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
         let client = Client::new();
         let owner = member(&state, "owner", true, false).await;
         let bea = member(&state, "bea", false, false).await;
-        let (owner_browser, _) = auth::new_session(&state, owner.0, owner.1, "Browser", false)
+        let (owner_browser, owner_session) = auth::new_session(&state, owner.0, owner.1, "Browser", false)
             .await
             .unwrap();
         let (bea_browser, _) = auth::new_session(&state, bea.0, bea.1, "Browser", false)
@@ -130,10 +130,11 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
             .unwrap();
         assert_eq!(listed["viewers"].as_array().unwrap().len(), 3);
 
-        let path = format!("/api/v1/devices/{}/viewers", identity.session_id);
-        expect(&client, &origin, &bea_browser, Method::PUT, &path, json!({"accounts": [bea.0]}), 403).await;
-        expect(&client, &origin, &owner_browser, Method::PUT, &path, json!({"accounts": []}), 400).await;
-        expect(&client, &origin, &owner_browser, Method::PUT, &path, json!({"accounts": [owner.0, bea.0]}), 204).await;
+        let path = format!("/api/v1/devices/{}", identity.session_id);
+        let shared = |viewers: Vec<Uuid>| json!({"name": "Living room", "access": {"mode": "shared", "viewers": viewers}});
+        expect(&client, &origin, &bea_browser, Method::PUT, &path, shared(vec![bea.0]), 403).await;
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, shared(vec![]), 400).await;
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, shared(vec![owner.0, bea.0]), 204).await;
         let (account, locked, party): (Uuid, bool, i64) = sqlx::query_as("SELECT account_id,locked,(SELECT count(*) FROM session_party WHERE session_id=s.id) FROM sessions s WHERE id=$1")
             .bind(identity.session_id)
             .fetch_one(&state.db)
@@ -144,6 +145,29 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
         assert_eq!(party, 0);
         let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/auth/session/viewers", Value::Null, 200).await;
         assert_eq!(names(&viewers), ["bea", "owner"]);
+
+        let personal = |account: Uuid, administration: bool| json!({"name": "Bea's TV", "access": {"mode": "personal", "account": account, "administration": administration}});
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(bea.0, true), 400).await;
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(bea.0, false), 204).await;
+        let (account, name, shared, locked, viewers): (Uuid, String, bool, bool, i64) = sqlx::query_as("SELECT account_id,device_name,shared,locked,(SELECT count(*) FROM shared_device_viewers WHERE session_id=s.id) FROM sessions s WHERE id=$1")
+            .bind(identity.session_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        assert_eq!((account, name.as_str(), shared, locked, viewers), (bea.0, "Bea's TV", false, true, 0));
+        let devices = expect(&client, &origin, &owner_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
+        assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string() && device["account_id"] == bea.0.to_string()));
+        let devices = expect(&client, &origin, &bea_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
+        assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string()));
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(owner.0, true), 204).await;
+        let administration: bool = sqlx::query_scalar("SELECT administration FROM sessions WHERE id=$1")
+            .bind(identity.session_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        assert!(administration);
+        let browser = format!("/api/v1/devices/{}", owner_session.session_id);
+        expect(&client, &origin, &owner_browser, Method::PUT, &browser, personal(owner.0, false), 404).await;
     })
     .catch_unwind()
     .await;

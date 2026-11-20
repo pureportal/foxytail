@@ -9,7 +9,7 @@ import { ActionDialog } from "../ActionDialog";
 import { Icon } from "../Icon";
 import { Advanced } from "./advanced";
 import { DeviceRow } from "./DeviceRow";
-import { DeviceViewers } from "./DeviceViewers";
+import { DeviceConfiguration } from "./DeviceConfiguration";
 
 export function DeviceSettings({
   api,
@@ -42,7 +42,10 @@ export function DeviceSettings({
     if (value) setPairingMethod("code");
   }, []);
   const activeDevices = devices.filter((device) => !device.revoked);
-  const otherDevices = activeDevices.filter((device) => !device.current);
+  const own = (device: Device) => !device.shared && device.account_id === identity.account_id;
+  const ownDevices = activeDevices.filter(own);
+  const householdDevices = activeDevices.filter((device) => !own(device));
+  const otherDevices = ownDevices.filter((device) => !device.current);
   async function revokeDevices(targets: Device[]) {
     const message =
       targets.length === 1
@@ -63,6 +66,29 @@ export function DeviceSettings({
       }
     });
   }
+  const deviceList = (entries: Device[]) => (
+    <ul className="device-list">
+      {entries.map((device) => (
+        <DeviceRow
+          key={device.id}
+          device={device}
+          busy={revoking}
+          revoke={() => void revokeDevices([device])}
+          actions={
+            identity.admin &&
+            device.device &&
+            !device.current && (
+              <ActionDialog label="Edit" title={`Edit ${device.name}`}>
+                {(close) => (
+                  <DeviceConfiguration api={api} device={device} close={close} onSaved={refresh} />
+                )}
+              </ActionDialog>
+            )
+          }
+        />
+      ))}
+    </ul>
+  );
   return (
     <>
       <section className="settings-list">
@@ -130,27 +156,14 @@ export function DeviceSettings({
             </button>
           </div>
         )}
-        <ul className="device-list">
-          {activeDevices.map((device) => (
-            <DeviceRow
-              key={device.id}
-              device={device}
-              busy={revoking}
-              revoke={() => void revokeDevices([device])}
-              actions={
-                identity.admin &&
-                device.shared && (
-                  <ActionDialog label="Viewers" title={`Viewers on ${device.name}`}>
-                    {(close) => (
-                      <DeviceViewers api={api} device={device} close={close} onSaved={refresh} />
-                    )}
-                  </ActionDialog>
-                )
-              }
-            />
-          ))}
-        </ul>
+        {deviceList(ownDevices)}
       </section>
+      {householdDevices.length > 0 && (
+        <section className="settings-list">
+          <h2 className="settings-page-title">Household devices</h2>
+          {deviceList(householdDevices)}
+        </section>
+      )}
       {identity.admin && (
         <Advanced>
           <PairingAdministrationPanel api={api} run={run} onBusyChange={setPairingBusy} />

@@ -13,6 +13,7 @@ for (const width of [1280, 390]) {
       device: id === "tv",
       revoked: false,
       administration: id !== "tv",
+      account_id: "layout-account",
       username: "alex",
       profile_name: "Family",
       shared: false,
@@ -66,3 +67,65 @@ for (const width of [1280, 390]) {
     ).toHaveCount(0);
   });
 }
+
+test("administrators reassign a paired device of another account to shared use", async ({
+  page,
+}) => {
+  await layoutFixture(page);
+  const accounts = ["layout-account", "sam"].map((id) => ({
+    id,
+    name: id === "sam" ? "Sam" : "Alex",
+    username: id,
+    admin: id !== "sam",
+    adult: true,
+    child: false,
+    pin: false,
+    rating_offset: 0,
+  }));
+  const tv: Device = {
+    id: "tv",
+    name: "Sam's TV",
+    current: false,
+    device: true,
+    revoked: false,
+    administration: false,
+    account_id: "sam",
+    username: "sam",
+    profile_name: "Sam",
+    shared: false,
+    viewers: [],
+    user_agent: null,
+    created_at: "2026-11-05T10:00:00Z",
+    last_seen: "2026-11-05T11:00:00Z",
+    expires_at: "2026-11-12T10:00:00Z",
+  };
+  const saved: unknown[] = [];
+  await page.route("**/api/v1/accounts", (route) => route.fulfill({ json: accounts }));
+  await page.route("**/api/v1/devices**", async (route) => {
+    if (route.request().method() === "PUT") {
+      saved.push(route.request().postDataJSON());
+      await route.fulfill({ status: 204 });
+    } else await route.fulfill({ json: [tv] });
+  });
+  await page.goto("/");
+  await openScreen(page, "Settings");
+  await openSettingsPage(page, "Devices");
+  const household = page.locator(".settings-list").filter({
+    has: page.getByRole("heading", { name: "Household devices", exact: true }),
+  });
+  await household.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Sam's TV", exact: true });
+  await expect(dialog.getByLabel("Account", { exact: true })).toHaveValue("sam");
+  await expect(dialog.getByLabel("Administration", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Name", { exact: true }).fill("Living room");
+  await dialog.getByLabel("Shared", { exact: true }).check();
+  await dialog.getByLabel("Alex", { exact: true }).check();
+  await expect(
+    dialog.getByText("Playback on this device stops and it asks who is watching."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(saved).toEqual([
+    { name: "Living room", access: { mode: "shared", viewers: ["sam", "layout-account"] } },
+  ]);
+});
