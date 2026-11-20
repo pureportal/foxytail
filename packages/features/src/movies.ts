@@ -85,6 +85,7 @@ export function chapterTime(seconds: number) {
 export class Movies {
   private state = empty();
   private generation = 0;
+  private listGeneration = 0;
   private operation = 0;
   private listeners = new Set<() => void>();
   private api: Api;
@@ -139,6 +140,7 @@ export class Movies {
   }
   clear() {
     this.generation++;
+    this.listGeneration++;
     this.operation++;
     this.state = empty();
     this.listeners.forEach((listener) => listener());
@@ -184,11 +186,14 @@ export class Movies {
   }
   refresh(query = this.state.query, filters = this.state.filters) {
     this.generation++;
+    const list = ++this.listGeneration;
+    const unchanged =
+      query === this.state.query &&
+      movieFilterQuery(filters) === movieFilterQuery(this.state.filters);
     this.publish({
       query,
       filters,
-      movies: [],
-      movieCursor: null,
+      ...(unchanged ? {} : { movies: [], movieCursor: null }),
       selected: null,
       versions: [],
       extras: [],
@@ -196,9 +201,9 @@ export class Movies {
       versionCursor: null,
       extraCursor: null,
     });
-    return this.read(async (generation) => {
+    return this.read(async () => {
       const page = await this.api.request<MoviePage>(this.listPath());
-      if (generation === this.generation)
+      if (list === this.listGeneration)
         this.publish({ movies: page.items, movieCursor: page.next_cursor ?? null });
     });
   }

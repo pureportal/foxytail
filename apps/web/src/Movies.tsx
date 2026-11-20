@@ -128,19 +128,21 @@ export function Movies({
     }
     if (!reload && selected === detail) return;
     void run(async () => {
-      if (reload) {
-        await model.refresh(routeQuery, filters);
-        if (disposed) return;
-        loaded.current = listKey;
+      const list = reload
+        ? model.refresh(routeQuery, filters).then(() => {
+            if (!disposed) loaded.current = listKey;
+          })
+        : null;
+      if (detail && model.getSnapshot().selected?.movie.id !== detail) {
+        opening.current = detail;
+        try {
+          await model.select(detail);
+        } catch (error) {
+          if (!disposed) onRoute({ detail: null, search: route.search }, true);
+          throw error;
+        }
       }
-      if (!detail || model.getSnapshot().selected?.movie.id === detail) return;
-      opening.current = detail;
-      try {
-        await model.select(detail);
-      } catch (error) {
-        if (!disposed) onRoute({ detail: null, search: route.search }, true);
-        throw error;
-      }
+      await list;
     });
     return () => {
       disposed = true;

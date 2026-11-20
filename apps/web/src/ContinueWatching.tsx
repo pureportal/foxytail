@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
-import { catalog_continue_watching, catalog_dismiss_continue_watching } from "@foxytail/sdk";
+import { catalog_dismiss_continue_watching } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
+import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
 import { Icon } from "./Icon";
 import { useContextMenu } from "./ContextMenu";
@@ -91,11 +92,11 @@ export function ContinueWatching({
   onPlay: (item: Item) => void;
   onError: (error: unknown) => void;
 }) {
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      void catalog_continue_watching(api)
+      void loadContinueWatching(api)
         .then((result) => {
           if (current) setItems(result);
         })

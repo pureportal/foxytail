@@ -1,11 +1,11 @@
 import { Text } from "./ThemedText";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage, TelevisionSeries } from "@foxytail/contracts";
 import {
   activeFilterCount,
-  TelevisionLibrary,
+  type TelevisionLibrary,
   defaultSeriesFilters,
   filterValues,
   seriesCardMeta,
@@ -51,6 +51,7 @@ const categoryLabels = { standard: "Series", anime: "Anime" } as const;
 
 export function Television({
   api,
+  model,
   admin,
   run,
   play,
@@ -65,6 +66,7 @@ export function Television({
   browsingMemory,
 }: {
   api: Api;
+  model: TelevisionLibrary;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
@@ -80,7 +82,6 @@ export function Television({
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
-  const model = useMemo(() => new TelevisionLibrary(api, admin), [api, admin]);
   const [editingCatalog, setEditingCatalog] = useState(false);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const playback = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
@@ -100,17 +101,17 @@ export function Television({
     void run(async () => {
       const filters = await browsingMemory.restore("series", defaultSeriesFilters, titleSorts);
       if (disposed) return;
-      await Promise.all([model.refresh("", filters), model.loadFacets()]);
+      const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
+      await Promise.all([list, initialSeries ? model.select(initialSeries) : null]);
       if (disposed) return;
       forget = model.subscribe(() =>
         browsingMemory.remember("series", { ...model.getSnapshot().filters, related: null }),
       );
-      if (initialSeries) await model.select(initialSeries);
     });
     return () => {
       disposed = true;
       forget();
-      model.clear();
+      model.close();
     };
   }, [model, run, initialSeries, browsingMemory]);
   useEffect(() => {
@@ -439,7 +440,6 @@ export function Television({
                     value={state.filters.category}
                     categories={state.facets.categories}
                     labels={categoryLabels}
-                    disabled={state.loading}
                     change={(category) => apply({ category })}
                   />
                 </>
@@ -451,7 +451,6 @@ export function Television({
               unit="episode"
               sorts={titleSorts}
               active={active}
-              disabled={state.loading}
               apply={apply}
               clear={clearFilters}
               search={
@@ -474,7 +473,6 @@ export function Television({
                   <IconButton
                     icon="refresh"
                     label="Refresh series"
-                    disabled={state.loading}
                     action={() => void run(() => model.refresh(query))}
                   />
                   {admin && (

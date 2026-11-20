@@ -50,7 +50,7 @@ export function CategoryTabs({
   value: TitleCategory | "";
   categories: readonly TitleCategory[];
   labels: Record<TitleCategory, string>;
-  disabled: boolean;
+  disabled?: boolean;
   change: (category: TitleCategory | "") => void;
 }) {
   const shown = categoryOrder.filter(
@@ -174,7 +174,7 @@ export function TitleBrowsing<Sort extends string>({
   unit: TitleUnit;
   sorts: Record<Sort, SortChoice>;
   active: number;
-  disabled: boolean;
+  disabled?: boolean;
   apply: (change: Partial<Browsable<Sort>>) => void;
   clear: () => void;
   search: ReactNode;

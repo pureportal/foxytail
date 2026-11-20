@@ -13,6 +13,7 @@ import {
   BackHandler,
   Platform,
   StyleSheet,
+  TVFocusGuideView,
   ToastAndroid,
   View,
   useTVEventHandler,
@@ -62,7 +63,9 @@ import { Home } from "./Home";
 import { Books } from "./Books";
 import { Discover } from "./Discover";
 import {
+  Movies as MovieLibrary,
   MusicQueue,
+  TelevisionLibrary,
   VideoQueue,
   DevicePairing,
   OfflineLibrary,
@@ -76,6 +79,7 @@ import { Offline } from "./Offline";
 import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
 import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
+import { musicPlaybackSnapshot, videoSnapshot } from "./playbackSnapshot";
 import { NowPlaying } from "./NowPlaying";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
@@ -151,6 +155,8 @@ export function App() {
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("home");
+  const [discoverKept, setDiscoverKept] = useState(false);
+  if (tab === "discover" && !discoverKept) setDiscoverKept(true);
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [assistant, setAssistant] = useState(false);
   const [voice, setVoice] = useState(false);
@@ -252,6 +258,7 @@ export function App() {
     setBookTarget(null);
     setFranchiseTarget(null);
     setFranchiseView(false);
+    setDiscoverKept(false);
     setBrowsingSession((session) => session + 1);
   }, []);
   const musicClient = useMemo(
@@ -266,6 +273,13 @@ export function App() {
   const videoQueue = useMemo(
     () => (api && identity ? new VideoQueue(api) : null),
     [api, identity?.profile_id, identity?.unlocked],
+  );
+  const libraries = useMemo(
+    () =>
+      api && identity
+        ? { movies: new MovieLibrary(api), series: new TelevisionLibrary(api, identity.admin) }
+        : null,
+    [api, identity?.session_id, identity?.profile_id, identity?.unlocked, identity?.admin],
   );
   const run = useCallback(async (work: () => Promise<void>) => {
     const generation = scope.current;
@@ -825,21 +839,27 @@ export function App() {
     if (generation === scope.current) setChoosingViewers(true);
   }, [api, clearBrowsing, privateLease]);
   useDeviceEvent("foxytailHome", () => {
-    if (identity?.shared) {
-      void run(returnToViewers);
-      return;
-    }
     setQuery("");
     selectTab("home");
   });
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const playbackActive = Boolean(video?.playback.playing);
   const restartIdle = useCallback(() => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     idleTimer.current = null;
-    if (!identity?.shared || playbackActive) return;
-    idleTimer.current = setTimeout(() => void run(returnToViewers), sharedIdleMillis);
-  }, [identity?.shared, playbackActive, returnToViewers, run]);
+    if (!identity?.shared) return;
+    idleTimer.current = setTimeout(
+      () =>
+        void run(async () => {
+          const [video, music] = await Promise.all([
+            Media.videoSnapshot().then(videoSnapshot),
+            Media.musicPlaybackSnapshot().then(musicPlaybackSnapshot),
+          ]);
+          if ((video && video.playback.state !== "ended") || music?.playback.playing) restartIdle();
+          else await returnToViewers();
+        }),
+      sharedIdleMillis,
+    );
+  }, [identity?.shared, returnToViewers, run]);
   useEffect(() => {
     restartIdle();
     return () => {
@@ -1464,15 +1484,24 @@ export function App() {
                   }
                 />
               )}
-              {tab === "discover" && !identity.child && (
-                <Discover
-                  key={`${identity.profile_id}:${identity.unlocked}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  openRequests={() => selectTab("requests")}
-                  openLibrary={selectTab}
-                />
+              {discoverKept && !identity.child && (
+                <View style={tab === "discover" ? { flex: 1, minHeight: 0 } : { display: "none" }}>
+                  <TVFocusGuideView
+                    autoFocus
+                    focusable={tab === "discover"}
+                    style={{ flex: 1, minHeight: 0 }}
+                  >
+                    <Discover
+                      key={`${identity.profile_id}:${identity.unlocked}`}
+                      api={api!}
+                      identity={identity}
+                      active={tab === "discover"}
+                      run={run}
+                      openRequests={() => selectTab("requests")}
+                      openLibrary={selectTab}
+                    />
+                  </TVFocusGuideView>
+                </View>
               )}
               {tab === "requests" && !identity.child && (
                 <Requests
@@ -1504,6 +1533,7 @@ export function App() {
                 <Movies
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
+                  model={libraries!.movies}
                   admin={identity.admin}
                   run={run}
                   play={playMovie}
@@ -1520,6 +1550,7 @@ export function App() {
                 <Television
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
+                  model={libraries!.series}
                   admin={identity.admin}
                   run={run}
                   play={play}

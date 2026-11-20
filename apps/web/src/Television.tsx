@@ -123,21 +123,23 @@ export function Television({
     }
     if (!reload && selected === detail) return;
     void run(async () => {
-      if (reload) {
+      if (reload) setReview(null);
+      const list = reload
+        ? model.refresh(routeQuery, filters).then(() => {
+            if (!disposed) loaded.current = listKey;
+          })
+        : null;
+      if (detail && model.getSnapshot().selected?.series.id !== detail) {
+        opening.current = detail;
         setReview(null);
-        await model.refresh(routeQuery, filters);
-        if (disposed) return;
-        loaded.current = listKey;
+        try {
+          await model.select(detail);
+        } catch (error) {
+          if (!disposed) onRoute({ detail: null, search: route.search }, true);
+          throw error;
+        }
       }
-      if (!detail || model.getSnapshot().selected?.series.id === detail) return;
-      opening.current = detail;
-      setReview(null);
-      try {
-        await model.select(detail);
-      } catch (error) {
-        if (!disposed) onRoute({ detail: null, search: route.search }, true);
-        throw error;
-      }
+      await list;
     });
     return () => {
       disposed = true;

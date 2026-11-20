@@ -156,19 +156,19 @@ export function DiscoverRow({
   spotlight?: boolean;
   action?: ReactNode;
 }) {
-  const [page, setPage] = useState<DiscoverPage | null>(null);
+  const [loaded, setLoaded] = useState<{ path: string; page: DiscoverPage } | null>(null);
   const path = discoverPagePath(search, 1, list);
   useEffect(() => {
     let active = true;
-    setPage(null);
     void run(async () => {
       const next = await loadPage(api, search, 1, list, (code) => active && onSetup(code));
-      if (active && next) setPage(next);
+      if (active && next) setLoaded({ path, page: next });
     });
     return () => {
       active = false;
     };
   }, [api, path, run, version]);
+  const page = loaded?.path === path ? loaded.page : null;
   const visible = page?.items.filter((item) => !hideOwned || !item.in_library);
   const { strip, edges, page: turn } = useStripPaging(Boolean(visible?.length));
   if (visible && !visible.length) return null;
@@ -255,17 +255,23 @@ export function DiscoverGrid({
   onSetup: (code: string) => void;
   version: number;
 }) {
-  const [pages, setPages] = useState<DiscoverPage[] | null>(null);
+  const [loaded, setLoaded] = useState<{ path: string; pages: DiscoverPage[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const path = discoverPagePath(search, 1, list);
+  const pages = loaded?.path === path ? loaded.pages : null;
+  const loadedCount = pages?.length ?? 1;
   useEffect(() => {
     let active = true;
-    setPages(null);
     setLoading(true);
     void run(async () => {
       try {
-        const page = await loadPage(api, search, 1, list, (code) => active && onSetup(code));
-        if (active && page) setPages([page]);
+        const fresh = await Promise.all(
+          Array.from({ length: loadedCount }, (_, index) =>
+            loadPage(api, search, index + 1, list, (code) => active && onSetup(code)),
+          ),
+        );
+        const complete = fresh.filter((page): page is DiscoverPage => page !== null);
+        if (active && complete.length) setLoaded({ path, pages: complete });
       } finally {
         if (active) setLoading(false);
       }
@@ -291,7 +297,10 @@ export function DiscoverGrid({
     void run(async () => {
       try {
         const next = await loadPage(api, search, last.page + 1, list, onSetup);
-        if (next) setPages((current) => [...(current ?? []), next]);
+        if (next)
+          setLoaded((current) =>
+            current?.path === path ? { path, pages: [...current.pages, next] } : current,
+          );
       } finally {
         setLoading(false);
       }

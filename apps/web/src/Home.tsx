@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, Item } from "@foxytail/contracts";
 import {
+  cachedHome,
   isBookKind,
   itemTitle,
   loadHome,
@@ -110,7 +111,9 @@ export function Home({
   voice: boolean;
   ask: (question: string, spoken: boolean) => void;
 }) {
-  const [content, setContent] = useState<HomeContent | null>(null);
+  const [content, setContent] = useState<HomeContent | null>(() =>
+    cachedHome(api, { requests: !identity.child }),
+  );
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let current = true;

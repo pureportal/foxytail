@@ -59,6 +59,7 @@ const initial = (): TelevisionState => ({
 export class TelevisionLibrary {
   private state = initial();
   private generation = 0;
+  private listGeneration = 0;
   private listeners = new Set<() => void>();
   private api: Api;
   private admin: boolean;
@@ -125,6 +126,7 @@ export class TelevisionLibrary {
   }
   clear() {
     this.generation++;
+    this.listGeneration++;
     this.state = initial();
     this.listeners.forEach((listener) => listener());
   }
@@ -136,12 +138,16 @@ export class TelevisionLibrary {
     this.publish({ facets });
   }
   refresh(query = this.state.query, filters = this.state.filters) {
-    const facets = this.state.facets;
+    const { facets, series, seriesCursor } = this.state;
+    const unchanged =
+      query === this.state.query &&
+      seriesFilterQuery(filters) === seriesFilterQuery(this.state.filters);
     this.clear();
-    this.publish({ query, filters, facets });
-    return this.load(async (generation) => {
+    this.publish({ query, filters, facets, ...(unchanged ? { series, seriesCursor } : {}) });
+    const list = this.listGeneration;
+    return this.load(async () => {
       const series = await this.api.request<TelevisionSeriesPage>(this.seriesPath());
-      if (generation === this.generation)
+      if (list === this.listGeneration)
         this.publish({
           series: series.items,
           seriesCursor: series.next_cursor ?? null,

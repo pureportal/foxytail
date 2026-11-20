@@ -1,6 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
@@ -10,7 +10,7 @@ import {
   extraTypes,
   filterValues,
   titleSorts,
-  Movies as Model,
+  type Movies as Model,
   type MovieFilters,
   type RelatedTitleFilter,
   type TitleTarget,
@@ -38,6 +38,7 @@ type Row = { type: "movie"; movie: Movie } | { type: "review"; review: MovieRevi
 
 export function Movies({
   api,
+  model,
   admin,
   run,
   play,
@@ -50,6 +51,7 @@ export function Movies({
   browsingMemory,
 }: {
   api: Api;
+  model: Model;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
@@ -63,7 +65,6 @@ export function Movies({
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
-  const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [query, setQuery] = useState("");
   const [resultFocus, setResultFocus] = useState(false);
@@ -86,17 +87,17 @@ export function Movies({
     void run(async () => {
       const filters = await browsingMemory.restore("movies", defaultMovieFilters, titleSorts);
       if (disposed) return;
-      await Promise.all([model.refresh("", filters), model.loadFacets()]);
+      const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
+      await Promise.all([list, initialMovie ? model.select(initialMovie) : null]);
       if (disposed) return;
       forget = model.subscribe(() =>
         browsingMemory.remember("movies", { ...model.getSnapshot().filters, related: null }),
       );
-      if (initialMovie) await model.select(initialMovie);
     });
     return () => {
       disposed = true;
       forget();
-      model.clear();
+      model.close();
     };
   }, [model, run, initialMovie, browsingMemory]);
   const closeReview = () => {
@@ -207,7 +208,7 @@ export function Movies({
                       value={state.filters.category}
                       categories={state.facets.categories}
                       labels={categoryLabels}
-                      disabled={disabled}
+                      disabled={state.busy}
                       change={(category) => apply({ category })}
                     />
                   </>
@@ -219,7 +220,7 @@ export function Movies({
                 unit="movie"
                 sorts={titleSorts}
                 active={active}
-                disabled={disabled}
+                disabled={state.busy}
                 apply={apply}
                 clear={clearFilters}
                 search={
@@ -229,7 +230,7 @@ export function Movies({
                     placeholder="Titles or tags"
                     value={query}
                     maxLength={200}
-                    editable={!disabled}
+                    editable={!state.busy}
                     onChangeText={setQuery}
                     returnKeyType="search"
                     onSubmitEditing={() => {
@@ -243,7 +244,7 @@ export function Movies({
                     <IconButton
                       icon="refresh"
                       label="Refresh movies"
-                      disabled={disabled}
+                      disabled={state.busy}
                       action={() => void run(() => model.refresh(query))}
                     />
                     {admin && (

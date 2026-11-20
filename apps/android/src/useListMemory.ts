@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FlatList, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 
 type Memory = { offset: number; focus: string };
@@ -10,6 +10,13 @@ export function useListMemory<Row>(key: string) {
   const offset = useRef(0);
   const [memory, setMemory] = useState<Memory | null>(() => memories.get(key) ?? null);
   const pending = useRef(memory?.offset ?? 0);
+  useEffect(
+    () => () => {
+      if (!memories.has(key) && offset.current > 0)
+        memories.set(key, { offset: offset.current, focus: "" });
+    },
+    [key],
+  );
   return {
     focusProps(id: string) {
       if (id !== memory?.focus) return {};

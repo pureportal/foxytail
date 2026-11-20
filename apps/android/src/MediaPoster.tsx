@@ -39,11 +39,13 @@ export function usePosterWidth(shape: "poster" | "square" = "poster") {
   return Platform.isTV ? shaped : Math.min(shaped, width * 0.42);
 }
 
+let measuredGridWidth: number | null = null;
+
 export function usePosterColumns(shape: "poster" | "square" = "poster") {
   const { width, fontScale } = useWindowDimensions();
   const { theme } = useTheme();
-  const [available, setAvailable] = useState<{ width: number; height: number } | null>(null);
-  const contentWidth = available?.width ?? width - 48;
+  const [available, setAvailable] = useState(measuredGridWidth);
+  const contentWidth = available ?? width - 48;
   const minimumColumns =
     contentWidth >= 280 && contentWidth < 600 && fontScale <= 1.3 && theme.layout.posterWidth < 200
       ? 2
@@ -55,8 +57,10 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
   const columns = Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
   return {
     columns,
-    onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-      setAvailable({ width: layout.width - focusInset * 2, height: layout.height }),
+    onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      measuredGridWidth = layout.width - focusInset * 2;
+      setAvailable(measuredGridWidth);
+    },
     window: {
       initialNumToRender: columns * 3,
       maxToRenderPerBatch: columns * 2,
@@ -296,6 +300,7 @@ export function Hero({
   meta,
   overview,
   shape = "poster",
+  framed = true,
   children,
 }: {
   poster?: ReactNode;
@@ -304,33 +309,42 @@ export function Hero({
   meta?: string;
   overview?: string;
   shape?: "poster" | "square";
+  framed?: boolean;
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const { width } = useWindowDimensions();
   const metrics = themeMetrics(theme);
-  const posterWidth = Platform.isTV ? 116 : width < 600 ? 96 : 140;
+  const posterWidth = Platform.isTV ? (framed ? 116 : 136) : width < 600 ? 96 : 140;
+  const gradients = framed
+    ? [
+        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 50%, ${palette.haze} 80%, ${palette.clear} 100%)`,
+        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 18%, ${palette.haze} 50%, ${palette.clear} 75%)`,
+      ]
+    : [
+        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 38%, ${palette.haze} 62%, ${palette.clear} 80%, ${palette.scrim} 100%)`,
+        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 16%, ${palette.haze} 48%, ${palette.clear} 74%, ${palette.scrim} 100%)`,
+      ];
   return (
     <View
-      style={{
-        borderRadius: metrics.panelRadius,
-        overflow: "hidden",
-        marginVertical: metrics.gap / 2,
-        backgroundColor: palette.surface,
-        borderWidth: 1,
-        borderColor: palette.hairline,
-        minHeight: backdrop ? (Platform.isTV ? 300 : 320) : undefined,
-        justifyContent: "flex-end",
-      }}
+      style={[
+        { overflow: "hidden", marginVertical: metrics.gap / 2, justifyContent: "flex-end" },
+        framed
+          ? {
+              borderRadius: metrics.panelRadius,
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.hairline,
+              minHeight: backdrop ? (Platform.isTV ? 300 : 320) : undefined,
+            }
+          : { minHeight: backdrop ? (Platform.isTV ? 360 : 380) : undefined },
+      ]}
     >
       {backdrop && (
         <>
           {backdrop}
-          {[
-            `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 50%, ${palette.haze} 80%, ${palette.clear} 100%)`,
-            `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 18%, ${palette.haze} 50%, ${palette.clear} 75%)`,
-          ].map((gradient) => (
+          {gradients.map((gradient) => (
             <View
               key={gradient}
               style={{
@@ -349,8 +363,9 @@ export function Hero({
         style={{
           flexDirection: "row",
           alignItems: "flex-end",
-          gap: Platform.isTV ? 20 : 18,
+          gap: Platform.isTV ? (framed ? 20 : 28) : 18,
           padding: Platform.isTV ? 20 : metrics.padding,
+          paddingHorizontal: framed ? undefined : 0,
         }}
       >
         {poster && (
@@ -372,7 +387,11 @@ export function Hero({
           <Text
             accessibilityRole="header"
             numberOfLines={3}
-            style={[textStyles.display, heroTextShadow(palette)]}
+            style={[
+              textStyles.display,
+              !framed && Platform.isTV && { fontSize: 42, lineHeight: 46, letterSpacing: -1.4 },
+              heroTextShadow(palette),
+            ]}
           >
             {title}
           </Text>
@@ -406,6 +425,7 @@ export function MediaHero({
   return (
     <Hero
       {...hero}
+      framed={false}
       poster={
         artwork ? <ArtworkImage api={api} artwork={artwork} style={artworkFill} /> : undefined
       }
