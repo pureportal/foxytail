@@ -2,6 +2,7 @@ import type { MediaRequest } from "@foxytail/contracts";
 import { isBookKind } from "./books.ts";
 import { languageName } from "./playback-tracks.ts";
 import { releaseReasons } from "./release-policy.ts";
+import { requestRelease } from "./request-release.ts";
 
 export const requestStages = ["Search", "Download", "Import", "Ready"] as const;
 
@@ -23,34 +24,80 @@ export type RequestProgress = {
   tone: RequestTone;
 };
 
-const attentionText: Record<string, string> = {
-  provider_unavailable: "The indexer did not respond. Resume to try again.",
-  invalid_indexer_response: "The indexer sent an unreadable answer. Resume to try again.",
-  invalid_indexer_nzb: "The indexer sent an unusable file. Resume to try another release.",
-  indexer_rate_limited: "The indexer limit was reached. Resume later.",
-  download_failed: "The downloader could not finish this download. Resume to try another release.",
-  download_missing: "The download disappeared from the downloader. Resume to try again.",
-  download_submission_failed: "The downloader did not accept the download. Resume to try again.",
-  import_failed: "The files could not be moved to the library. Resume to try again.",
-  import_identity_review: "Confirm these files belong to this title.",
-  import_identity_mismatch: "The files belong to a different title. Resume to try another release.",
-  import_manifest_changed: "The downloaded files changed. Resume to check them again.",
-  import_scope_unresolved: "The episodes could not be matched. Confirm them in Downloads.",
-  catalog_media_unavailable: "The library file is unavailable. Check the storage.",
+type Explanation = { label: string; detail: string | null };
+
+const attentionReasons: Record<string, Explanation> = {
+  provider_unavailable: { label: "Indexer not responding", detail: null },
+  invalid_indexer_response: { label: "Indexer sent an unreadable answer", detail: null },
+  invalid_indexer_nzb: { label: "Release file unusable", detail: null },
+  indexer_rate_limited: { label: "Indexer limit reached", detail: null },
+  download_failed: { label: "Download failed", detail: null },
+  download_missing: { label: "Download disappeared", detail: null },
+  download_submission_failed: { label: "Downloader refused the download", detail: null },
+  download_submission_rejected: { label: "Downloader refused the download", detail: null },
+  submission_expired: { label: "Download did not start", detail: null },
+  automatic_acquisition_failed: { label: "Download did not start", detail: null },
+  automatic_search_incomplete: { label: "Search incomplete", detail: null },
+  import_failed: { label: "Import failed", detail: "The files could not be moved to the library." },
+  import_storage_full: {
+    label: "Library disks full",
+    detail: "Free up space on the library disks.",
+  },
+  import_identity_review: {
+    label: "Check the files",
+    detail: "Confirm these files belong to this title.",
+  },
+  import_identity_mismatch: {
+    label: "Wrong title downloaded",
+    detail: "Search again to try another release.",
+  },
+  import_manifest_changed: {
+    label: "Downloaded files changed",
+    detail: "Retry the import to check them again.",
+  },
+  import_scope_unresolved: { label: "Episodes not matched", detail: "Confirm the episodes." },
+  catalog_media_unavailable: {
+    label: "Media unavailable",
+    detail: "The library file is unavailable. Check the storage.",
+  },
 };
 
-const searchText: Record<string, string> = {
-  automatic_identity_review: "Choose a release: none could be confirmed automatically.",
-  automatic_search_incomplete: "Search incomplete. Retrying.",
-  automatic_release_already_submitted: "Every matching release was already tried.",
-  indexer_rate_limited: "The indexer limit was reached. Retrying later.",
-  indexer_unavailable: "The indexer did not respond. Retrying later.",
-  invalid_indexer_response: "The indexer sent an unreadable answer. Retrying later.",
-  provider_unavailable: "The indexer did not respond. Retrying later.",
-  import_library_unavailable: "The target library is offline.",
-  import_scope_unresolved: "The episode list is not available yet.",
-  automatic_waiting_for_wanted_quality: "Waiting for the wanted quality.",
+type SearchState = Explanation & { tone: RequestTone };
+
+const searchStates: Record<string, SearchState> = {
+  automatic_identity_review: {
+    label: "Choose a release",
+    detail: "None could be confirmed automatically.",
+    tone: "attention",
+  },
+  automatic_search_incomplete: { label: "Search incomplete", detail: null, tone: "blocked" },
+  automatic_release_already_submitted: {
+    label: "Every matching release was tried",
+    detail: null,
+    tone: "idle",
+  },
+  indexer_rate_limited: { label: "Indexer limit reached", detail: null, tone: "blocked" },
+  indexer_unavailable: { label: "Indexer not responding", detail: null, tone: "blocked" },
+  indexer_disabled: { label: "No indexer enabled", detail: null, tone: "blocked" },
+  invalid_indexer_response: {
+    label: "Indexer sent an unreadable answer",
+    detail: null,
+    tone: "blocked",
+  },
+  indexer_pagination_stalled: { label: "Indexer stopped answering", detail: null, tone: "blocked" },
+  provider_unavailable: { label: "Indexer not responding", detail: null, tone: "blocked" },
+  import_library_unavailable: { label: "Library offline", detail: null, tone: "blocked" },
+  import_scope_unresolved: { label: "Episode list not available yet", detail: null, tone: "idle" },
+  automatic_waiting_for_wanted_quality: {
+    label: "Waiting for the wanted quality",
+    detail: null,
+    tone: "idle",
+  },
 };
+
+export function requestAttentionReason(reason: string | null | undefined) {
+  return attentionReasons[reason ?? ""] ?? null;
+}
 
 const minute = 60_000;
 
@@ -87,6 +134,7 @@ function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: st
 }
 
 function waitingLabel(request: MediaRequest) {
+  if (requestRelease(request)?.upcoming) return "Not released yet";
   const held = request.library_languages ?? [];
   const wanted = (request.languages ?? []).filter((language) => !held.includes(language));
   if (held.length && wanted.length)
@@ -142,32 +190,47 @@ function searchProgress(request: MediaRequest): RequestProgress {
             : "Searching",
       tone: "working",
     };
+  const next = when(request.activity?.next_search_at);
   const error = request.activity?.monitor_error;
-  if (error)
-    return { ...progress, label: "Searching", detail: searchText[error] ?? null, tone: "working" };
+  if (error) {
+    const state = searchStates[error] ?? { label: "Search problem", detail: null, tone: "blocked" };
+    return {
+      ...progress,
+      label: state.label,
+      detail: [state.detail, next ? `Next check ${next}` : null].filter(Boolean).join(" ") || null,
+      tone: state.tone,
+    };
+  }
   if (request.activity?.last_search_at)
     return {
       ...progress,
       label: waitingLabel(request),
-      detail: searchSummary(request.activity, when(request.activity.next_search_at)),
+      detail: searchSummary(request.activity, next),
       tone: "idle",
     };
   if (request.automatic_acquisition) return { ...progress, label: "Searching", tone: "working" };
-  return { ...progress, label: "Ready for a release", tone: "idle" };
+  return { ...progress, label: "Waiting to search", tone: "idle" };
 }
 
 function attentionProgress(request: MediaRequest): RequestProgress {
   const step = request.reason?.startsWith("import_") ? 2 : request.download ? 1 : 0;
   if (request.reason === "import_quality_check")
     return { ...base, step: 2, label: "Checking files", tone: "working" };
+  const reason = requestAttentionReason(request.reason);
   const retry = when(request.retry_at);
   if (retry)
-    return { ...base, step, label: "Trying again soon", detail: `Next try ${retry}`, tone: "idle" };
+    return {
+      ...base,
+      step,
+      label: reason?.label ?? "Trying again soon",
+      detail: `Trying again ${retry}`,
+      tone: "blocked",
+    };
   return {
     ...base,
     step,
-    label: "Needs attention",
-    detail: attentionText[request.reason ?? ""] ?? null,
+    label: reason?.label ?? "Needs attention",
+    detail: reason?.detail ?? null,
     tone: "attention",
   };
 }
@@ -183,8 +246,7 @@ export function requestProgress(request: MediaRequest): RequestProgress {
     return {
       ...base,
       step: 2,
-      label: "Media unavailable",
-      detail: attentionText.catalog_media_unavailable ?? null,
+      ...attentionReasons.catalog_media_unavailable!,
       tone: "attention",
     };
   switch (request.status) {
@@ -352,6 +414,5 @@ export function formatBytes(bytes: number | null | undefined) {
 }
 
 export function requestAssistantNote(request: MediaRequest) {
-  const note = request.assistant;
-  return note && ["monitoring", "needs_attention"].includes(request.status) ? note.summary : null;
+  return request.assistant?.summary ?? null;
 }

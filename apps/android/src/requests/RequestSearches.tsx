@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { request_searches, type Api } from "@foxytail/sdk";
-import { formatBytes, message, releaseReasons, type RequestSearch } from "@foxytail/features";
+import {
+  formatBytes,
+  message,
+  releaseReasons,
+  requestAge,
+  requestProgress,
+  type RequestSearch,
+} from "@foxytail/features";
 import type { MediaRequest } from "@foxytail/contracts";
 import { AssistantHistory } from "../AssistantHistory";
 import { Disclosure } from "../Disclosure";
@@ -16,65 +23,100 @@ function reason(code: string) {
   return releaseReasons[code] ?? code.replaceAll("_", " ");
 }
 
+function outcome(search: RequestSearch) {
+  if (search.chosen) return { label: "Downloaded", tone: "success" } as const;
+  if (search.found === 0) return { label: "Nothing found", tone: "muted" } as const;
+  if (search.usable > 0) return { label: `${search.usable} usable`, tone: "accent" } as const;
+  return { label: "Nothing usable", tone: "warning" } as const;
+}
+
+function rejection(release: RequestSearch["releases"][number]) {
+  return reason(
+    release.reasons.find((code) => !code.endsWith("_matched")) ??
+      release.reasons[0] ??
+      "below_minimum_score",
+  );
+}
+
+function Release({ release }: { release: RequestSearch["releases"][number] }) {
+  const palette = usePalette();
+  return (
+    <View style={{ gap: 1, paddingTop: 4 }}>
+      <Text
+        numberOfLines={2}
+        style={[textStyles.small, { color: release.usable ? palette.text : palette.muted }]}
+      >
+        {release.title}
+      </Text>
+      <Text
+        style={[textStyles.small, { color: release.usable ? palette.success : palette.warning }]}
+      >
+        {release.usable ? `Score ${release.score}` : rejection(release)}
+        {release.size ? `  ·  ${formatBytes(release.size)}` : ""}
+      </Text>
+    </View>
+  );
+}
+
 function SearchEntry({ search, open }: { search: RequestSearch; open: boolean }) {
   const palette = usePalette();
-  const time = new Date(search.created_at).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-  const count =
-    search.found === 0 ? "Nothing found" : `${search.found} found, ${search.usable} usable`;
+  const result = outcome(search);
+  const usable = search.releases.filter((release) => release.usable);
+  const skipped = search.releases.filter((release) => !release.usable);
+  const found = `${search.found} ${search.found === 1 ? "result" : "results"}`;
   return (
     <Disclosure
-      label={`${search.indexer}, ${count}`}
+      label={`${search.indexer}, ${result.label}`}
       initiallyOpen={open}
       summary={
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[textStyles.label, { color: palette.text }]}>{search.indexer}</Text>
+          <Text style={[textStyles.label, { color: palette.text }]}>
+            {search.indexer}
+            <Text style={{ color: palette[result.tone] }}>{`  ${result.label}`}</Text>
+          </Text>
           <Text style={[textStyles.small, { color: palette.muted }]}>
-            <Text style={{ color: search.usable > 0 ? palette.success : palette.muted }}>
-              {count}
-            </Text>
-            {` · ${time}`}
+            {`${requestAge(search.created_at)}  ·  ${found}`}
           </Text>
         </View>
       }
     >
+      {search.chosen && (
+        <Text style={[textStyles.small, { color: palette.success }]}>{search.chosen}</Text>
+      )}
       {search.queries.length > 0 && (
         <Text style={[textStyles.small, { color: palette.muted }]}>
-          Searched for {search.queries.join(", ")}
+          {search.queries.join("  ·  ")}
         </Text>
       )}
-      {search.chosen && (
-        <Text style={[textStyles.small, { color: palette.success }]}>
-          Downloaded {search.chosen}
-        </Text>
-      )}
-      {search.reasons.map((entry) => (
-        <Text key={entry.reason} style={[textStyles.small, { color: palette.text }]}>
-          {reason(entry.reason)} <Text style={{ color: palette.muted }}>{entry.count}</Text>
-        </Text>
-      ))}
-      {search.releases.map((release, index) => (
-        <View key={`${release.title}:${index}`} style={{ gap: 1, paddingTop: 4 }}>
-          <Text
-            numberOfLines={2}
-            style={[textStyles.small, { color: release.usable ? palette.text : palette.muted }]}
-          >
-            {release.title}
-          </Text>
-          <Text style={[textStyles.small, { color: palette.muted }]}>
-            {release.usable
-              ? `Score ${release.score}`
-              : reason(
-                  release.reasons.find((code) => !code.endsWith("_matched")) ??
-                    release.reasons[0] ??
-                    "below_minimum_score",
-                )}
-            {release.size ? ` · ${formatBytes(release.size)}` : ""}
-          </Text>
+      {search.reasons.length > 0 && (
+        <View style={{ gap: 2 }}>
+          {search.reasons.map((entry) => (
+            <View key={entry.reason} style={{ flexDirection: "row", gap: 8 }}>
+              <Text style={[textStyles.small, { flex: 1, color: palette.text }]}>
+                {reason(entry.reason)}
+              </Text>
+              <Text style={[textStyles.small, { color: palette.muted }]}>{entry.count}</Text>
+            </View>
+          ))}
         </View>
+      )}
+      {usable.map((release, index) => (
+        <Release key={`${release.title}:${index}`} release={release} />
       ))}
+      {skipped.length > 0 && (
+        <Disclosure
+          label={`${skipped.length} skipped releases`}
+          summary={
+            <Text style={[textStyles.small, { flex: 1, color: palette.muted }]}>
+              {skipped.length} skipped
+            </Text>
+          }
+        >
+          {skipped.map((release, index) => (
+            <Release key={`${release.title}:${index}`} release={release} />
+          ))}
+        </Disclosure>
+      )}
     </Disclosure>
   );
 }
@@ -110,6 +152,8 @@ export function RequestSearches({
       clearInterval(timer);
     };
   }, [api, request.id]);
+  const palette = usePalette();
+  const progress = requestProgress(request);
   return (
     <ScrollView
       {...pageScroll}
@@ -126,6 +170,10 @@ export function RequestSearches({
       </View>
       <Text accessibilityRole="header" style={styles.heading}>
         Search history for {request.title}
+      </Text>
+      <Text style={[textStyles.small, { color: palette.muted }]}>
+        <Text style={{ color: palette.text, fontWeight: "600" }}>{progress.label}</Text>
+        {progress.detail ? `  ·  ${progress.detail}` : ""}
       </Text>
       {error !== "" && searches && <FloatingError message={error} dismiss={() => setError("")} />}
       {error !== "" && !searches && <Text style={styles.error}>{error}</Text>}

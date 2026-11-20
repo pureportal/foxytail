@@ -331,6 +331,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/speech/warmup",post(speech::api::warmup))
         .route("/api/v1/speech/transcriptions",post(speech::api::transcribe))
         .route("/api/v1/requests",get(requests::list).post(requests::create))
+        .route("/api/v1/requests/summary",get(requests::summary))
         .route("/api/v1/requests/quota",get(requests::policy::api::inspect_usage))
         .route("/api/v1/request-policy-profiles",get(requests::policy::profiles::list))
         .route("/api/v1/profiles/{id}/request-policy",get(requests::policy::api::inspect_policy).put(requests::policy::api::update_policy))

@@ -814,7 +814,7 @@ test.describe.serial("Real server workflows", () => {
       has: page.getByRole("heading", { name: "Requested Film", exact: true }),
     });
     await requested.getByRole("button", { name: "Approve", exact: true }).click();
-    await expect(requested.getByText("Ready for a release", { exact: true })).toBeVisible();
+    await expect(requested.getByText("Waiting to search", { exact: true })).toBeVisible();
   });
   test("device-code consent, replay prevention and revocation", async ({ page, request }) => {
     await signIn(page);

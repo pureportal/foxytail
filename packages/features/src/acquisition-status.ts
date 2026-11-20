@@ -10,13 +10,20 @@ export function requestStatus(request: MediaRequest) {
 }
 
 export const requestGroupLabels = {
-  approval: "Awaiting approval",
-  active: "In progress",
   attention: "Needs attention",
+  active: "In progress",
+  approval: "Awaiting approval",
+  waiting: "Waiting",
   available: "Available",
   closed: "Closed",
 } as const;
 export type RequestGroup = keyof typeof requestGroupLabels;
+export const openRequestGroups: readonly RequestGroup[] = [
+  "attention",
+  "active",
+  "approval",
+  "waiting",
+];
 
 export const requestKindLabels: Record<string, string> = {
   movie: "Movies",
@@ -35,7 +42,11 @@ export function requestGroup(request: MediaRequest): RequestGroup {
     case "awaiting_approval":
       return "approval";
     case "needs_attention":
-      return "attention";
+      return request.retry_at || request.reason === "import_quality_check"
+        ? "waiting"
+        : "attention";
+    case "monitoring":
+      return "waiting";
     case "available":
       return "available";
     case "cancelled":

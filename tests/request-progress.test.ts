@@ -26,6 +26,7 @@ function request(overrides: Partial<MediaRequest>): MediaRequest {
     updated_at: "2026-11-01T00:00:00Z",
     scope: { type: "title" },
     automatic_acquisition: true,
+    automatic: false,
     submission_pending: false,
     submission_operation_id: null,
     activity: null,
@@ -215,12 +216,11 @@ test("explains why nothing is downloading yet", () => {
     }),
   );
   assert.equal(empty.detail, "Nothing found");
-  assert.equal(
-    requestProgress(
-      request({ activity: { ...activity, monitor_error: "automatic_identity_review" } }),
-    ).detail,
-    "Choose a release: none could be confirmed automatically.",
+  const unconfirmed = requestProgress(
+    request({ activity: { ...activity, monitor_error: "automatic_identity_review" } }),
   );
+  assert.equal(unconfirmed.label, "Choose a release");
+  assert.equal(unconfirmed.detail, "None could be confirmed automatically.");
 });
 
 test("states the recovery for failures", () => {
@@ -229,7 +229,7 @@ test("states the recovery for failures", () => {
   );
   assert.equal(failed.tone, "attention");
   assert.equal(failed.step, 1);
-  assert.match(failed.detail ?? "", /Resume/);
+  assert.equal(failed.label, "Download failed");
   assert.equal(
     requestProgress(request({ status: "needs_attention", reason: "provider_unavailable" })).step,
     0,
@@ -242,15 +242,15 @@ test("stuck automatic requests say when the next try happens", () => {
   const progress = requestProgress(
     request({ status: "needs_attention", reason: "download_failed", retry_at: soon.toISOString() }),
   );
-  assert.equal(progress.label, "Trying again soon");
-  assert.equal(progress.tone, "idle");
-  assert.match(progress.detail ?? "", /^Next try in (29|30) min$/);
+  assert.equal(progress.label, "Download failed");
+  assert.equal(progress.tone, "blocked");
+  assert.match(progress.detail ?? "", /^Trying again in (29|30) min$/);
   const tryAt = (offset: number) =>
     requestProgress(
       request({ status: "needs_attention", retry_at: new Date(Date.now() + offset).toISOString() }),
     ).detail ?? "";
-  assert.match(tryAt(3 * 86_400_000), /^Next try on \D+.* at \d{1,2}:\d{2}/);
-  assert.match(tryAt(86_400_000), /^Next try (today|tomorrow) at \d{1,2}:\d{2}/);
+  assert.match(tryAt(3 * 86_400_000), /^Trying again on \D+.* at \d{1,2}:\d{2}/);
+  assert.match(tryAt(86_400_000), /^Trying again (today|tomorrow) at \d{1,2}:\d{2}/);
   assert.doesNotMatch(tryAt(60 * 86_400_000), / at \d/);
   assert.equal(
     requestProgress(
@@ -353,7 +353,7 @@ test("describes releases in plain terms", () => {
   assert.equal(scoreLabel("language_dub_only"), "Dub only");
 });
 
-test("the latest AI note shows while a request is still being worked on", () => {
+test("the AI note the server attaches is shown as is", () => {
   const assistant = {
     task: "release_names" as const,
     result: "names_found" as const,
@@ -361,11 +361,6 @@ test("the latest AI note shows while a request is still being worked on", () => 
     created_at: "2026-11-12T00:00:00Z",
   };
   assert.equal(requestAssistantNote(request({ assistant })), "Searching for Shingeki no Kyojin.");
-  assert.equal(
-    requestAssistantNote(request({ status: "needs_attention", assistant })),
-    "Searching for Shingeki no Kyojin.",
-  );
-  assert.equal(requestAssistantNote(request({ status: "available", assistant })), null);
   assert.equal(requestAssistantNote(request({})), null);
 });
 

@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { request_searches, type Api } from "@foxytail/sdk";
-import { formatBytes, message, releaseReasons, type RequestSearch } from "@foxytail/features";
+import type { MediaRequest } from "@foxytail/contracts";
+import {
+  formatBytes,
+  message,
+  releaseReasons,
+  requestAge,
+  requestProgress,
+  type RequestSearch,
+} from "@foxytail/features";
 import { ErrorNotice } from "./ErrorNotice";
 import { Spinner } from "./Spinner";
 import { AssistantHistory } from "./settings/AssistantHistory";
@@ -10,54 +18,98 @@ function reason(code: string) {
   return releaseReasons[code] ?? code.replaceAll("_", " ");
 }
 
+function outcome(search: RequestSearch) {
+  if (search.chosen) return { label: "Downloaded", tone: "done" };
+  if (search.found === 0) return { label: "Nothing found", tone: "idle" };
+  if (search.usable > 0) return { label: `${search.usable} usable`, tone: "usable" };
+  return { label: "Nothing usable", tone: "rejected" };
+}
+
+function rejection(release: RequestSearch["releases"][number]) {
+  return reason(
+    release.reasons.find((code) => !code.endsWith("_matched")) ??
+      release.reasons[0] ??
+      "below_minimum_score",
+  );
+}
+
 function SearchEntry({ search, open }: { search: RequestSearch; open: boolean }) {
-  const time = new Date(search.created_at).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const [rejected, setRejected] = useState(false);
+  const result = outcome(search);
+  const most = Math.max(1, ...search.reasons.map((entry) => entry.count));
+  const releases = search.releases.filter((release) => rejected || release.usable);
+  const hidden =
+    search.releases.length - search.releases.filter((release) => release.usable).length;
   return (
-    <li className="request-search" data-usable={search.usable > 0 || undefined}>
+    <li className="search-entry" data-tone={result.tone}>
       <details open={open}>
         <summary>
-          <span className="request-search-indexer">{search.indexer}</span>
-          <span className="request-search-count">
-            {search.found === 0
-              ? "Nothing found"
-              : `${search.found} found, ${search.usable} usable`}
+          <time dateTime={search.created_at} title={new Date(search.created_at).toLocaleString()}>
+            {requestAge(search.created_at)}
+          </time>
+          <span className="search-entry-indexer">{search.indexer}</span>
+          <span className="search-entry-found">
+            {search.found} {search.found === 1 ? "result" : "results"}
           </span>
-          <time dateTime={search.created_at}>{time}</time>
+          <span className="search-entry-outcome">{result.label}</span>
         </summary>
-        <div className="request-search-details">
-          {search.queries.length > 0 && <p>Searched for {search.queries.join(", ")}</p>}
-          {search.chosen && <p className="request-search-chosen">Downloaded {search.chosen}</p>}
-          {search.reasons.length > 0 && (
-            <ul className="request-search-reasons" aria-label="Rejected because">
-              {search.reasons.map((entry) => (
-                <li key={entry.reason}>
-                  {reason(entry.reason)}
-                  <span>{entry.count}</span>
-                </li>
+        <div className="search-entry-details">
+          {search.chosen && <p className="search-entry-chosen">{search.chosen}</p>}
+          {search.queries.length > 0 && (
+            <ul className="search-entry-queries" aria-label="Searched for">
+              {search.queries.map((query) => (
+                <li key={query}>{query}</li>
               ))}
             </ul>
           )}
+          {search.reasons.length > 0 && (
+            <section aria-label="Why releases were skipped">
+              <h4>Skipped</h4>
+              <ul className="search-entry-reasons">
+                {search.reasons.map((entry) => (
+                  <li key={entry.reason}>
+                    <span>{reason(entry.reason)}</span>
+                    <meter min={0} max={most} value={entry.count} />
+                    <span className="search-entry-count">{entry.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {search.releases.length > 0 && (
-            <ul className="request-search-releases" aria-label="Releases">
-              {search.releases.map((release, index) => (
-                <li key={`${release.title}:${index}`} data-usable={release.usable || undefined}>
-                  <span className="request-search-release-title">{release.title}</span>
-                  <span>
-                    {release.usable
-                      ? `Score ${release.score}`
-                      : reason(
-                          release.reasons.find((code) => !code.endsWith("_matched")) ??
-                            release.reasons[0] ??
-                            "below_minimum_score",
-                        )}
-                    {release.size ? ` · ${formatBytes(release.size)}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <section aria-label="Releases">
+              <div className="search-entry-heading">
+                <h4>Releases</h4>
+                {hidden > 0 && (
+                  <button
+                    type="button"
+                    className="title-filter-toggle"
+                    aria-pressed={rejected}
+                    onClick={() => setRejected((value) => !value)}
+                  >
+                    Show skipped
+                    <span className="request-group-count">{hidden}</span>
+                  </button>
+                )}
+              </div>
+              {releases.length > 0 ? (
+                <ul className="search-entry-releases">
+                  {releases.map((release, index) => (
+                    <li key={`${release.title}:${index}`} data-usable={release.usable || undefined}>
+                      <span className="search-entry-release-title">{release.title}</span>
+                      <span className="search-entry-release-facts">
+                        {release.size ? <span>{formatBytes(release.size)}</span> : null}
+                        <span>
+                          {release.usable ? `Score ${release.score}` : rejection(release)}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="search-entry-empty">No usable releases.</p>
+              )}
+            </section>
           )}
         </div>
       </details>
@@ -65,13 +117,13 @@ function SearchEntry({ search, open }: { search: RequestSearch; open: boolean })
   );
 }
 
-export function RequestSearches({ api, request }: { api: Api; request: string }) {
+export function RequestSearches({ api, request }: { api: Api; request: MediaRequest }) {
   const [searches, setSearches] = useState<RequestSearch[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     const load = () =>
-      request_searches(api, { id: request }).then(
+      request_searches(api, { id: request.id }).then(
         (found) => {
           if (!active) return;
           setSearches(found);
@@ -85,9 +137,14 @@ export function RequestSearches({ api, request }: { api: Api; request: string })
       active = false;
       window.clearInterval(timer);
     };
-  }, [api, request]);
+  }, [api, request.id]);
+  const progress = requestProgress(request);
   return (
     <div className="request-searches">
+      <div className="request-searches-summary" data-tone={progress.tone}>
+        <span className="request-searches-state">{progress.label}</span>
+        {progress.detail && <span>{progress.detail}</span>}
+      </div>
       {error && searches && <ErrorNotice message={error} />}
       {error && !searches && (
         <p className="form-error" role="alert">
@@ -97,13 +154,13 @@ export function RequestSearches({ api, request }: { api: Api; request: string })
       {!searches && !error && <Spinner label="Loading" />}
       {searches && searches.length === 0 && <p className="assistant-empty">No searches yet.</p>}
       {searches && searches.length > 0 && (
-        <ol>
+        <ol className="search-entries">
           {searches.map((search, index) => (
             <SearchEntry key={search.id} search={search} open={index === 0} />
           ))}
         </ol>
       )}
-      <AssistantHistory api={api} request={request} title="AI" />
+      <AssistantHistory api={api} request={request.id} title="AI" />
     </div>
   );
 }

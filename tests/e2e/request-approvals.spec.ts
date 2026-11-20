@@ -73,7 +73,7 @@ test("an account's saved auto-approval policy advances its requests to monitorin
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "Approved by profile policy", exact: true }),
   });
-  await expect(card.getByText("Ready for a release", { exact: true })).toBeVisible();
+  await expect(card.getByText("Waiting to search", { exact: true })).toBeVisible();
   expect((await page.request.get(route)).status()).toBe(403);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

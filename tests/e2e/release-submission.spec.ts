@@ -56,7 +56,6 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       expect(response.status()).toBe(200);
       return (await response.json()).id as string;
     };
-    indexerId = await create("newznab", indexer.url, indexer.secret);
     downloaderId = await create("sabnzbd", downloader.url, downloader.secret, {
       download_path: { remote_root: "/downloads", local_root: incoming },
     });
@@ -73,6 +72,8 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     const row = page
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(row.getByText("Waiting to search", { exact: true })).toBeVisible();
+    indexerId = await create("newznab", indexer.url, indexer.secret);
     await row.getByRole("button", { name: "Find releases", exact: true }).click();
     const requestId = await row.getAttribute("data-request-id");
     expect(requestId).toMatch(/^[a-f0-9-]{36}$/);
@@ -110,7 +111,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       )
       .toBe("cancelled");
     indexer.resumeRetrieval();
-    await expect(row.getByText("Ready for a release", { exact: true })).toBeVisible();
+    await expect(row.getByText("Waiting to search", { exact: true })).toBeVisible();
     expect(downloader.posts()).toBe(0);
     await releaseDialog.getByRole("button", { name: "Close", exact: true }).click();
     await db.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [capacity]);

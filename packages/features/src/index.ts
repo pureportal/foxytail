@@ -43,6 +43,7 @@ export {
   formatBytes,
   releaseFacts,
   requestAssistantNote,
+  requestAttentionReason,
   requestProgress,
   requestStages,
   scoreLabel,
@@ -62,6 +63,7 @@ export {
   requestStatus,
   requestGroup,
   requestGroupLabels,
+  openRequestGroups,
   requestKindLabels,
   downloadStatus,
   downloadDetails,
@@ -78,6 +80,24 @@ export {
   type DownloadTone,
   type RequestGroup,
 } from "./acquisition-status.ts";
+export {
+  requestAge,
+  requestGroupCounts,
+  requestList,
+  requestOrigin,
+  requestSortLabels,
+  type RequestListFilter,
+  type RequestSort,
+} from "./request-list.ts";
+export { requestRelease, type RequestRelease } from "./request-release.ts";
+export {
+  deviceClientLabel,
+  formatBitrate,
+  serverHints,
+  streamHints,
+  streamLabel,
+  type StreamHint,
+} from "./playback-activity.ts";
 export { downloadSpaceForecast, type SpaceForecast } from "./download-space.ts";
 export {
   blankReleaseSearch,
@@ -179,12 +199,13 @@ export {
   type OfflineStore,
 } from "./offline-library.ts";
 export {
+  cachedContinueWatching,
+  cachedHome,
+  loadContinueWatching,
   homeShelfSections,
   loadHome,
-  requestSummary,
   type HomeContent,
   type HomeShelf,
-  type RequestSummary,
 } from "./home.ts";
 export * from "./franchises.ts";
 export { appearanceSaver, loadAppearance } from "./appearance.ts";

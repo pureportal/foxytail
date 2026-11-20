@@ -2,66 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ManualRequestDraft,
   ReleaseSubmission,
-  formatBytes,
-  isBookKind,
-  isVideoKind,
-  itemTitles,
-  languageName,
-  releaseFacts,
-  resolutionLabel,
-  skippedFileText,
-  requestGroup,
+  openRequestGroups,
+  requestGroupCounts,
   requestGroupLabels,
   requestKindLabels,
+  requestList,
   requestQuotaMessage,
+  requestSortLabels,
   type RequestGroup,
+  type RequestSort,
   type TitleTarget,
 } from "@foxytail/features";
-import {
-  requests_detail,
-  requests_quota,
-  request_automatic_acquisition_disable,
-  type Api,
-} from "@foxytail/sdk";
+import { requests_quota, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
-import { ReleaseReview } from "./ReleaseReview";
-import { RequestSearches } from "./RequestSearches";
 import { RequestComposer } from "./RequestComposer";
 import { ActionDialog } from "./ActionDialog";
-import { Modal } from "./Modal";
-import { Icon, type IconName } from "./Icon";
-import { RequestEpisodes } from "./RequestEpisodes";
-import { FilterSelect, TitleFilters } from "./TitleFilters";
-import { DiscoverImageView } from "./DiscoverPoster";
-import { DownloadActivityBar, RequestProgressView } from "./RequestProgress";
+import { Icon } from "./Icon";
+import { FilterToggle, TitleFilters } from "./TitleFilters";
+import { DownloadActivityBar } from "./RequestProgress";
+import { RequestCard } from "./RequestCard";
 import "./requests.css";
 
-function mediaAction(kind: string): { icon: IconName; label: string } {
-  if (isBookKind(kind)) return { icon: "book", label: "Open book" };
-  if (kind === "music") return { icon: "music", label: "Open album" };
-  return { icon: "movies", label: "View media" };
-}
-
-function RequestTitles({ items, open }: { items: Item[]; open: (target: TitleTarget) => void }) {
-  const titles = itemTitles(items);
-  if (!titles.length) return <p>Media unavailable. Ask an administrator to check the library.</p>;
-  return (
-    <ul className="request-media-list" aria-label="Available media">
-      {titles.map(({ target, title }) => (
-        <li key={`${target.type}:${target.id}`}>
-          <span className="request-media-title">{title}</span>
-          <button
-            type="button"
-            className="primary request-play-button"
-            onClick={() => open(target)}
-          >
-            Open
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const groups = Object.keys(requestGroupLabels) as RequestGroup[];
 
 export function Requests({
   api,
@@ -78,17 +40,13 @@ export function Requests({
   openTitle: (target: TitleTarget) => void;
   discover?: () => void;
 }) {
-  const [review, setReview] = useState<string | null>(null);
-  const [searches, setSearches] = useState<MediaRequest | null>(null);
-  const [episodes, setEpisodes] = useState<string | null>(null);
-  const [disabling, setDisabling] = useState<string | null>(null);
   const [requests, setRequests] = useState<MediaRequest[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [quota, setQuota] = useState<RequestQuotaUsage | null>(null);
-  const [selected, setSelected] = useState<{ id: string; items: Item[] | null } | null>(null);
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<RequestGroup | "">("");
-  const [kind, setKind] = useState("");
+  const [selectedGroups, setSelectedGroups] = useState<readonly RequestGroup[]>(openRequestGroups);
+  const [kinds, setKinds] = useState<readonly string[]>([]);
+  const [sort, setSort] = useState<RequestSort>("status");
   const generation = useRef(0);
   const manualDraft = useMemo(() => new ManualRequestDraft(api), [api]);
   const submissions = useMemo(() => new Map<string, ReleaseSubmission>(), [api]);
@@ -137,21 +95,6 @@ export function Requests({
     }
   }, [requests, submission, run, refresh]);
   const watching = requests.some((request) => !["cancelled", "rejected"].includes(request.status));
-  const kinds = [...new Set(requests.map((request) => request.kind))].filter(
-    (value) => value in requestKindLabels,
-  );
-  const search = query.trim().toLocaleLowerCase();
-  const visible = requests.filter(
-    (request) =>
-      (!search || request.title.toLocaleLowerCase().includes(search)) &&
-      (!group || requestGroup(request) === group) &&
-      (!kind || request.kind === kind),
-  );
-  const clearFilters = () => {
-    setQuery("");
-    setGroup("");
-    setKind("");
-  };
   useEffect(() => {
     if (!watching) return;
     let pending = false;
@@ -173,6 +116,20 @@ export function Requests({
       clearInterval(timer);
     };
   }, [watching, api, run]);
+  const counts = requestGroupCounts(requests);
+  const availableKinds = [...new Set(requests.map((request) => request.kind))].filter(
+    (value) => value in requestKindLabels,
+  );
+  const visible = requestList(requests, { query, groups: selectedGroups, kinds }, sort);
+  const toggleGroup = (group: RequestGroup) =>
+    setSelectedGroups((current) =>
+      current.includes(group) ? current.filter((entry) => entry !== group) : [...current, group],
+    );
+  const showEverything = () => {
+    setQuery("");
+    setKinds([]);
+    setSelectedGroups(groups);
+  };
   return (
     <section className="requests-page">
       <div className="requests-heading">
@@ -208,7 +165,7 @@ export function Requests({
         api={api}
         requests={requests}
         reveal={(request) => {
-          clearFilters();
+          showEverything();
           requestAnimationFrame(() =>
             document
               .querySelector(`[data-request-id="${request.id}"]`)
@@ -223,29 +180,41 @@ export function Requests({
           query={query}
           onQuery={setQuery}
           onSearch={() => undefined}
-          active={[group, kind].filter(Boolean).length}
-          onClear={() => {
-            setGroup("");
-            setKind("");
+          sort={{
+            value: sort,
+            options: requestSortLabels,
+            onChange: (value) => setSort(value as RequestSort),
           }}
+          active={kinds.length}
+          onClear={() => setKinds([])}
+          quick={groups
+            .filter((group) => counts[group] > 0 || selectedGroups.includes(group))
+            .map((group) => (
+              <button
+                key={group}
+                type="button"
+                className="title-filter-toggle request-group-toggle"
+                data-group={group}
+                aria-pressed={selectedGroups.includes(group)}
+                onClick={() => toggleGroup(group)}
+              >
+                {requestGroupLabels[group]}
+                <span className="request-group-count">{counts[group]}</span>
+              </button>
+            ))}
         >
-          <FilterSelect
-            label="Status"
-            value={group}
-            options={[["", "Any status"], ...Object.entries(requestGroupLabels)]}
-            onChange={(value) => setGroup(value as RequestGroup | "")}
-          />
-          {kinds.length > 1 && (
-            <FilterSelect
-              label="Type"
-              value={kind}
-              options={[
-                ["", "All types"],
-                ...kinds.map((value) => [value, requestKindLabels[value]!] as const),
-              ]}
-              onChange={setKind}
+          {availableKinds.map((kind) => (
+            <FilterToggle
+              key={kind}
+              label={requestKindLabels[kind]!}
+              pressed={kinds.includes(kind)}
+              onChange={(pressed) =>
+                setKinds((current) =>
+                  pressed ? [...current, kind] : current.filter((entry) => entry !== kind),
+                )
+              }
             />
-          )}
+          ))}
         </TitleFilters>
       )}
       {loaded && !requests.length && (
@@ -262,279 +231,22 @@ export function Requests({
       {requests.length > 0 && !visible.length && (
         <div className="empty-state">
           <h2>No matching requests</h2>
-          <button onClick={clearFilters}>Clear filters</button>
+          <button onClick={showEverything}>Show all requests</button>
         </div>
-      )}
-      {searches && (
-        <Modal
-          title={`Search history for ${searches.title}`}
-          className="release-modal"
-          onClose={() => setSearches(null)}
-        >
-          <RequestSearches api={api} request={searches.id} />
-        </Modal>
       )}
       <ul className="request-list">
         {visible.map((request) => (
-          <li key={request.id} data-request-id={request.id}>
-            <div
-              className="request-card"
-              data-closed={["cancelled", "rejected"].includes(request.status) || undefined}
-            >
-              <DiscoverImageView
-                api={api}
-                file={request.poster}
-                size="w185"
-                className="request-card-poster"
-              />
-              <div className="request-card-body">
-                <div className="request-card-heading">
-                  <h2>
-                    {request.title}
-                    {request.year ? ` (${request.year})` : ""}
-                  </h2>
-                  {request.scope.type === "season" && <span>Season {request.scope.season}</span>}
-                  {request.scope.type === "episode" && (
-                    <span>
-                      Season {request.scope.season}, episode {request.scope.episode}
-                    </span>
-                  )}
-                  {request.scope.type === "absolute_episode" && (
-                    <span>Absolute episode {request.scope.episode}</span>
-                  )}
-                  {request.resolution && <span>{resolutionLabel(request.resolution)}</span>}
-                  {request.upgrade && <span>Upgrade</span>}
-                  {(request.languages ?? []).length > 0 && (
-                    <span>
-                      {request.languages!.map((code) => languageName(code) || code).join(", ")}
-                    </span>
-                  )}
-                </div>
-                <RequestProgressView request={request} />
-                {request.episode_summary && (
-                  <p className="request-episode-summary">
-                    {request.episode_summary.available} of {request.episode_summary.total} episodes
-                  </p>
-                )}
-                {request.download?.release_title && (
-                  <p className="request-release" title={request.download.release_title}>
-                    {request.download.library && <span>{request.download.library}</span>}
-                    {formatBytes(request.download.release_size) && (
-                      <span>{formatBytes(request.download.release_size)}</span>
-                    )}
-                    {releaseFacts(request.download.traits).map((fact) => (
-                      <span key={fact}>{fact}</span>
-                    ))}
-                  </p>
-                )}
-                {(request.download?.skipped ?? []).length > 0 && (
-                  <details className="request-skipped">
-                    <summary>{request.download!.skipped!.length} files skipped</summary>
-                    <ul>
-                      {request.download!.skipped!.map((file) => (
-                        <li key={file.path}>
-                          <span>{file.path}</span>
-                          <span>{skippedFileText[file.reason] ?? file.reason}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            </div>
-            <div className="request-card-actions">
-              {(request.scope.type === "season" || request.episode_summary) && (
-                <button
-                  aria-expanded={episodes === request.id}
-                  onClick={() => setEpisodes((value) => (value === request.id ? null : request.id))}
-                >
-                  {episodes === request.id ? "Close episodes" : "View episodes"}
-                </button>
-              )}
-              {identity.admin &&
-                request.automatic_acquisition &&
-                request.status !== "available" && (
-                  <button
-                    disabled={disabling !== null}
-                    onClick={() =>
-                      void run(async () => {
-                        setDisabling(request.id);
-                        try {
-                          await request_automatic_acquisition_disable(api, { id: request.id });
-                          setReview(null);
-                          await refresh();
-                        } finally {
-                          setDisabling(null);
-                        }
-                      })
-                    }
-                  >
-                    Disable automatic downloads
-                  </button>
-                )}
-              {(request.status === "available" ||
-                ["episodes_pending", "media_pending", "languages_pending"].includes(
-                  request.reason ?? "",
-                )) &&
-                !(
-                  selected?.id === request.id &&
-                  selected.items?.length === 1 &&
-                  (request.kind === "movie" || request.kind === "adult")
-                ) && (
-                  <button
-                    className="button-with-icon"
-                    onClick={() => {
-                      setSelected({ id: request.id, items: null });
-                      void run(async () => {
-                        const detail = await requests_detail(api, { id: request.id });
-                        const titles = itemTitles(detail.items);
-                        if (!isVideoKind(request.kind) && titles.length === 1) {
-                          openTitle(titles[0]!.target);
-                          return;
-                        }
-                        setSelected((selected) =>
-                          selected?.id === request.id
-                            ? { ...selected, items: detail.items }
-                            : selected,
-                        );
-                      });
-                    }}
-                  >
-                    <Icon name={mediaAction(request.kind).icon} />
-                    {mediaAction(request.kind).label}
-                  </button>
-                )}
-              {selected?.id === request.id &&
-                selected.items &&
-                (!isVideoKind(request.kind) ? (
-                  <RequestTitles items={selected.items} open={openTitle} />
-                ) : selected.items.length === 1 &&
-                  (request.kind === "movie" || request.kind === "adult") ? (
-                  <button
-                    type="button"
-                    autoFocus
-                    className="primary button-with-icon request-play-button"
-                    onClick={() => play(selected.items![0]!)}
-                  >
-                    <Icon name="play" filled />
-                    Play
-                  </button>
-                ) : selected.items.length ? (
-                  <ul className="request-media-list" aria-label="Available media">
-                    {selected.items.map((item) => (
-                      <li key={item.id}>
-                        <span className="request-media-title">{item.title}</span>
-                        <button
-                          type="button"
-                          className="primary button-with-icon request-play-button"
-                          onClick={() => play(item)}
-                        >
-                          <Icon name="play" filled />
-                          Play
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>Playback unavailable. Ask an administrator to check the library.</p>
-                ))}
-              {identity.admin && request.activity?.last_search_at && (
-                <button type="button" onClick={() => setSearches(request)}>
-                  Search history
-                </button>
-              )}
-              {identity.admin && request.status === "monitoring" && (
-                <>
-                  <button
-                    disabled={request.submission_pending && !request.submission_operation_id}
-                    onClick={() =>
-                      setReview((selected) => (selected === request.id ? null : request.id))
-                    }
-                  >
-                    {review === request.id ? "Close releases" : "Find releases"}
-                  </button>
-                  {review === request.id && (
-                    <Modal
-                      title={`Releases for ${request.title}`}
-                      className="release-modal"
-                      onClose={() => setReview(null)}
-                    >
-                      <ReleaseReview
-                        api={api}
-                        request={request}
-                        run={run}
-                        updated={refresh}
-                        submission={submission(request.id)}
-                        queue={async (release) => {
-                          if (await submission(request.id).submit(release)) await refresh();
-                        }}
-                        cancel={async () => {
-                          if (await submission(request.id).cancel()) await refresh();
-                        }}
-                      />
-                    </Modal>
-                  )}
-                </>
-              )}
-              {identity.admin && request.status === "awaiting_approval" && (
-                <>
-                  <button
-                    onClick={() =>
-                      void run(async () => {
-                        await api.request(`/api/v1/requests/${request.id}`, "PATCH", {
-                          status: "monitoring",
-                        });
-                        await refresh();
-                      })
-                    }
-                  >
-                    Approve
-                  </button>
-                  <button
-                    onClick={() =>
-                      void run(async () => {
-                        await api.request(`/api/v1/requests/${request.id}`, "PATCH", {
-                          status: "rejected",
-                        });
-                        await refresh();
-                      })
-                    }
-                  >
-                    Reject
-                  </button>
-                </>
-              )}
-              {identity.admin && request.status === "needs_attention" && (
-                <button
-                  onClick={() =>
-                    void run(async () => {
-                      await api.request(`/api/v1/requests/${request.id}`, "PATCH", {
-                        status: "monitoring",
-                      });
-                      await refresh();
-                    })
-                  }
-                >
-                  Resume request
-                </button>
-              )}
-              {["awaiting_approval", "monitoring", "needs_attention"].includes(request.status) && (
-                <button
-                  onClick={() =>
-                    void run(async () => {
-                      await api.request(`/api/v1/requests/${request.id}`, "PATCH", {
-                        status: "cancelled",
-                      });
-                      await refresh();
-                    })
-                  }
-                >
-                  Cancel request
-                </button>
-              )}
-            </div>
-            {episodes === request.id && <RequestEpisodes api={api} id={request.id} run={run} />}
-          </li>
+          <RequestCard
+            key={request.id}
+            api={api}
+            identity={identity}
+            request={request}
+            submission={submission(request.id)}
+            run={run}
+            refresh={refresh}
+            play={play}
+            openTitle={openTitle}
+          />
         ))}
       </ul>
     </section>

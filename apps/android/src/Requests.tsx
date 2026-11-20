@@ -7,19 +7,18 @@ import {
   isBookKind,
   isVideoKind,
   itemTitles,
-  requestGroup,
+  openRequestGroups,
+  requestGroupCounts,
   requestGroupLabels,
   requestKindLabels,
+  requestList,
   requestQuotaMessage,
+  requestSortLabels,
   type RequestGroup,
+  type RequestSort,
   type TitleTarget,
 } from "@foxytail/features";
-import {
-  requests_detail,
-  requests_quota,
-  request_automatic_acquisition_disable,
-  type Api,
-} from "@foxytail/sdk";
+import { requests_detail, requests_quota, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import { Button, Chip, ChipRow, pageScroll, IconButton, SearchField, useStyles } from "./controls";
 import { PageHeading } from "./PageHeading";
@@ -31,9 +30,19 @@ import { usePullToRefresh } from "./usePullToRefresh";
 import { RequestCard } from "./requests/RequestCard";
 import { DownloadActivity } from "./requests/DownloadActivity";
 import { RequestSearches } from "./requests/RequestSearches";
+import { RequestImport } from "./requests/RequestImport";
+import { showDialog } from "./ConfirmDialog";
 import { useListMemory } from "./useListMemory";
 
-type RequestView = "episodes" | "media" | "searches" | "releases";
+type RequestView = "episodes" | "media" | "searches" | "releases" | "files";
+
+const allGroups = Object.keys(requestGroupLabels) as RequestGroup[];
+const reviewReasons = ["import_identity_review", "import_scope_unresolved"];
+const importReasons = ["import_failed", "import_storage_full"];
+
+function toggled<Value>(values: readonly Value[], value: Value) {
+  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
+}
 
 export function Requests({
   api,
@@ -55,13 +64,14 @@ export function Requests({
   const [loaded, setLoaded] = useState(false);
   const [searches, setSearches] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<RequestGroup | "">("");
-  const [kind, setKind] = useState("");
+  const [groups, setGroups] = useState<readonly RequestGroup[]>(openRequestGroups);
+  const [kinds, setKinds] = useState<readonly string[]>([]);
+  const [sort, setSort] = useState<RequestSort>("status");
   const memory = useListMemory<MediaRequest>("requests");
   const list = memory.listProps.ref;
   const [quota, setQuota] = useState<RequestQuotaUsage | null>(null);
   const [review, setReview] = useState<string | null>(null);
-  const [disabling, setDisabling] = useState<string | null>(null);
+  const [files, setFiles] = useState<string | null>(null);
   const [available, setAvailable] = useState<string | null>(null);
   const [episodes, setEpisodes] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
@@ -140,24 +150,30 @@ export function Requests({
     if (titles.length === 1) openTitle(titles[0]!.target);
     else setAvailable(id);
   }
-  const kinds = [...new Set(requests.map((request) => request.kind))].filter(
+  function cancel(request: MediaRequest) {
+    showDialog(`Stop downloading ${request.title}?`, undefined, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel request",
+        style: "destructive",
+        onPress: () => void run(() => transition(request.id, "cancelled")),
+      },
+    ]);
+  }
+  const availableKinds = [...new Set(requests.map((request) => request.kind))].filter(
     (value) => value in requestKindLabels,
   );
-  const search = query.trim().toLocaleLowerCase();
-  const visible = requests.filter(
-    (request) =>
-      (!search || request.title.toLocaleLowerCase().includes(search)) &&
-      (!group || requestGroup(request) === group) &&
-      (!kind || request.kind === kind),
-  );
+  const counts = requestGroupCounts(requests);
+  const visible = requestList(requests, { query, groups, kinds }, sort);
   const clearFilters = () => {
     setQuery("");
-    setGroup("");
-    setKind("");
+    setGroups(allGroups);
+    setKinds([]);
   };
   const reveal = (request: MediaRequest) => {
     clearFilters();
-    const index = requests.findIndex((entry) => entry.id === request.id);
+    const everything = requestList(requests, { query: "", groups: allGroups, kinds: [] }, sort);
+    const index = everything.findIndex((entry) => entry.id === request.id);
     if (index < 0) return;
     requestAnimationFrame(() =>
       list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
@@ -167,7 +183,23 @@ export function Requests({
   const searchRequest = requests.find((request) => request.id === searches);
   const media = requests.find((request) => request.id === available);
   const episodeRequest = requests.find((request) => request.id === episodes);
+  const filesRequest = requests.find((request) => request.id === files);
   const pullRefresh = usePullToRefresh(run, refresh);
+  if (filesRequest?.download?.download_id)
+    return (
+      <RequestImport
+        key={filesRequest.id}
+        api={api}
+        request={filesRequest}
+        download={filesRequest.download.download_id}
+        run={run}
+        close={() => setFiles(null)}
+        changed={async () => {
+          setFiles(null);
+          await refresh();
+        }}
+      />
+    );
   if (searchRequest)
     return (
       <RequestSearches
@@ -281,31 +313,43 @@ export function Requests({
                 onChangeText={setQuery}
               />
               <ChipRow>
-                <Chip title="Any status" selected={!group} action={() => setGroup("")} />
-                {(Object.entries(requestGroupLabels) as [RequestGroup, string][]).map(
-                  ([value, label]) => (
+                {allGroups
+                  .filter((group) => counts[group] > 0 || groups.includes(group))
+                  .map((group) => (
                     <Chip
-                      key={value}
-                      title={label}
-                      selected={group === value}
-                      action={() => setGroup(group === value ? "" : value)}
+                      key={group}
+                      title={`${requestGroupLabels[group]}  ${counts[group]}`}
+                      label={`${requestGroupLabels[group]}, ${counts[group]}`}
+                      selected={groups.includes(group)}
+                      action={() => setGroups((current) => toggled(current, group))}
                     />
-                  ),
-                )}
+                  ))}
               </ChipRow>
-              {kinds.length > 1 && (
+              {availableKinds.length > 1 && (
                 <ChipRow>
-                  <Chip title="All types" selected={!kind} action={() => setKind("")} />
-                  {kinds.map((value) => (
+                  {availableKinds.map((value) => (
                     <Chip
                       key={value}
                       title={requestKindLabels[value]!}
-                      selected={kind === value}
-                      action={() => setKind(kind === value ? "" : value)}
+                      selected={kinds.includes(value)}
+                      action={() => setKinds((current) => toggled(current, value))}
                     />
                   ))}
                 </ChipRow>
               )}
+              <ChipRow>
+                {(Object.entries(requestSortLabels) as [RequestSort, string][]).map(
+                  ([value, label]) => (
+                    <Chip
+                      key={value}
+                      title={label}
+                      label={`Sort by ${label}`}
+                      selected={sort === value}
+                      action={() => setSort(value)}
+                    />
+                  ),
+                )}
+              </ChipRow>
             </View>
           )}
         </View>
@@ -330,8 +374,13 @@ export function Requests({
           if (view === "media") setAvailable(item.id);
           if (view === "searches") setSearches(item.id);
           if (view === "releases") setReview(item.id);
+          if (view === "files") setFiles(item.id);
         };
         const returning = (view: RequestView) => memory.focusProps(`${item.id}:${view}`);
+        const reason = item.reason ?? "";
+        const attention = item.status === "needs_attention";
+        const reviewing =
+          attention && reviewReasons.includes(reason) && Boolean(item.download?.download_id);
         return (
           <RequestCard api={api} request={item}>
             {identity.admin && item.status === "awaiting_approval" && (
@@ -349,9 +398,18 @@ export function Requests({
                 {...returning("releases")}
               />
             )}
-            {identity.admin && item.status === "needs_attention" && (
+            {identity.admin && reviewing && (
               <Button
-                title="Resume request"
+                title="Review files"
+                primary
+                action={opened("files")}
+                {...returning("files")}
+              />
+            )}
+            {identity.admin && attention && !reviewing && (
+              <Button
+                title={importReasons.includes(reason) ? "Retry import" : "Search again"}
+                primary
                 action={() => void run(() => transition(item.id, "monitoring"))}
               />
             )}
@@ -394,26 +452,6 @@ export function Requests({
                 {...returning("searches")}
               />
             )}
-            {identity.admin &&
-              item.automatic_acquisition &&
-              !["available", "cancelled", "rejected"].includes(item.status) && (
-                <Button
-                  title="Disable automatic downloads"
-                  destructive
-                  disabled={disabling !== null}
-                  action={() =>
-                    void run(async () => {
-                      setDisabling(item.id);
-                      try {
-                        await request_automatic_acquisition_disable(api, { id: item.id });
-                        await refresh();
-                      } finally {
-                        setDisabling(null);
-                      }
-                    })
-                  }
-                />
-              )}
             {identity.admin && item.status === "awaiting_approval" && (
               <Button
                 title="Reject"
@@ -422,11 +460,7 @@ export function Requests({
               />
             )}
             {["awaiting_approval", "monitoring", "needs_attention"].includes(item.status) && (
-              <Button
-                title="Cancel request"
-                destructive
-                action={() => void run(() => transition(item.id, "cancelled"))}
-              />
+              <Button title="Cancel request" destructive action={() => cancel(item)} />
             )}
           </RequestCard>
         );

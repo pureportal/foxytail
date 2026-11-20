@@ -67,6 +67,19 @@ fn release_date(value: &Value) -> Option<String> {
     Some(date)
 }
 
+fn home_release_date(value: &Value) -> Option<String> {
+    value["release_dates"]["results"]
+        .as_array()?
+        .iter()
+        .filter_map(|region| region["release_dates"].as_array())
+        .flatten()
+        .filter(|date| matches!(date["type"].as_u64(), Some(4 | 5)))
+        .filter_map(|date| date["release_date"].as_str()?.get(..10))
+        .filter(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").is_ok())
+        .min()
+        .map(str::to_owned)
+}
+
 fn rating(value: &Value) -> (Option<f64>, Option<u32>) {
     let votes = count(&value["vote_count"]);
     let average = value["vote_average"]
@@ -240,6 +253,7 @@ pub(super) fn decode(entity: &str, id: &str, value: &Value) -> Option<TitleDetai
                 "first_air_date"
             }],
         ),
+        home_release_date: movie.then(|| home_release_date(value)).flatten(),
         runtime: if movie {
             count(&value["runtime"])
         } else {
@@ -314,8 +328,8 @@ mod tests {
                 "production_countries": [{"name": "Japan"}],
                 "belongs_to_collection": null,
                 "release_dates": {"results": [
-                    {"iso_3166_1": "DE", "release_dates": [{"certification": "12", "type": 3}]},
-                    {"iso_3166_1": "US", "release_dates": [{"certification": "", "type": 4}, {"certification": "TV-MA", "type": 6}]}
+                    {"iso_3166_1": "DE", "release_dates": [{"certification": "12", "type": 3, "release_date": "2025-12-18T00:00:00.000Z"}, {"certification": "", "type": 5, "release_date": "2026-03-02T00:00:00.000Z"}]},
+                    {"iso_3166_1": "US", "release_dates": [{"certification": "", "type": 4, "release_date": "2026-02-10T00:00:00.000Z"}, {"certification": "TV-MA", "type": 6}]}
                 ]},
                 "videos": {"results": [
                     {"site": "YouTube", "type": "Teaser", "key": "teaser00001", "official": true},
@@ -342,6 +356,7 @@ mod tests {
         assert_eq!(details.genres, ["Drama", "Romance"]);
         assert_eq!(details.keywords, ["dance", "rivalry"]);
         assert_eq!(details.release_date.as_deref(), Some("2025-12-18"));
+        assert_eq!(details.home_release_date.as_deref(), Some("2026-02-10"));
         assert_eq!((details.rating, details.votes), (Some(7.7), Some(210)));
         assert_eq!(details.certification.as_deref(), Some("TV-MA"));
         assert_eq!(details.original_title.as_deref(), Some("10DANCE"));

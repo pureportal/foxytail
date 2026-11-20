@@ -5,6 +5,10 @@ import {
   formatBytes,
   languageName,
   releaseFacts,
+  requestAge,
+  requestKindLabels,
+  requestOrigin,
+  requestRelease,
   resolutionLabel,
   skippedFileText,
 } from "@foxytail/features";
@@ -27,19 +31,20 @@ function scopeLabel(request: MediaRequest) {
   return null;
 }
 
-function Tag({ children }: { children: string }) {
+function Tag({ children, highlighted = false }: { children: string; highlighted?: boolean }) {
   const palette = usePalette();
   return (
     <Text
       style={[
         textStyles.small,
         {
-          color: palette.muted,
+          color: highlighted ? palette.accent : palette.muted,
           paddingHorizontal: 8,
           paddingVertical: 1,
           borderRadius: 999,
           borderWidth: 1,
-          borderColor: palette.hairlineStrong,
+          borderColor: highlighted ? palette.accentBorder : palette.hairlineStrong,
+          backgroundColor: highlighted ? palette.accentTint : undefined,
         },
       ]}
     >
@@ -66,7 +71,6 @@ export function RequestCard({
   const tags = [
     scopeLabel(request),
     request.resolution ? resolutionLabel(request.resolution) : null,
-    request.upgrade ? "Upgrade" : null,
     languages.length ? languages.join(", ") : null,
   ].filter((tag): tag is string => Boolean(tag));
   const release = download?.release_title
@@ -75,6 +79,14 @@ export function RequestCard({
         .join("  ·  ")
     : null;
   const skipped = download?.skipped ?? [];
+  const upcoming = requestRelease(request);
+  const meta = [
+    requestOrigin(request),
+    requestKindLabels[request.kind],
+    `Updated ${requestAge(request.updated_at)}`,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
   const poster = Platform.isTV ? 64 : 76;
   return (
     <View
@@ -111,8 +123,9 @@ export function RequestCard({
             {request.title}
             {request.year ? <Text style={{ color: palette.muted }}> ({request.year})</Text> : null}
           </Text>
-          {tags.length > 0 && (
+          {(tags.length > 0 || upcoming) && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {upcoming && <Tag highlighted>{upcoming.label}</Tag>}
               {tags.map((tag) => (
                 <Tag key={tag}>{tag}</Tag>
               ))}
@@ -129,6 +142,9 @@ export function RequestCard({
               {release}
             </Text>
           )}
+          <Text numberOfLines={2} style={[textStyles.small, { color: palette.muted }]}>
+            {meta}
+          </Text>
         </View>
       </View>
       {skipped.length > 0 && (

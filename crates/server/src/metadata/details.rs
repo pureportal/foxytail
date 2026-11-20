@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 const BATCH: i64 = 25;
 const REFRESH_DAYS: i32 = 30;
+const REQUEST_REFRESH_DAYS: i32 = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct Person {
@@ -30,6 +31,7 @@ pub struct TitleDetails {
     pub genres: Vec<String>,
     pub keywords: Vec<String>,
     pub release_date: Option<String>,
+    pub home_release_date: Option<String>,
     pub runtime: Option<u32>,
     pub certification: Option<String>,
     pub minimum_age: Option<u8>,
@@ -146,6 +148,26 @@ async fn store(
         .execute(&state.db)
         .await?;
     Ok(())
+}
+
+pub(crate) async fn refresh_request(state: &AppState, request: Uuid) -> Result<()> {
+    let stale: Option<(String, String)> = sqlx::query_as(
+        "SELECT split_part(r.provider,':',2),r.external_id FROM requests r WHERE r.id=$1 AND r.provider IN ('tmdb:movie','tmdb:tv') AND r.external_id ~ '^[1-9][0-9]{0,9}$' AND NOT EXISTS(SELECT 1 FROM title_details d WHERE d.provider='tmdb' AND d.entity=split_part(r.provider,':',2) AND d.provider_id=r.external_id AND d.fetched_at>now()-make_interval(days=>$2))",
+    )
+    .bind(request)
+    .bind(REQUEST_REFRESH_DAYS)
+    .fetch_optional(&state.db)
+    .await?;
+    let (Some((entity, id)), Some(integration)) = (stale, integration(state).await?) else {
+        return Ok(());
+    };
+    match fetch(state, &integration, &entity, &id).await {
+        Ok(details) => store(state, &entity, &id, details).await,
+        Err(ApiError(_, "provider_entity_unavailable" | "invalid_provider_response")) => {
+            store(state, &entity, &id, (None, None)).await
+        }
+        Err(error) => anyhow::bail!(error.1),
+    }
 }
 
 pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<Option<Duration>> {

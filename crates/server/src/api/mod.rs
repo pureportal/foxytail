@@ -110,7 +110,7 @@ impl Modify for Security {
         crate::metadata::provider::credits,
         crate::metadata::policy::inspect, crate::metadata::policy::update,
         crate::catalog::watched, crate::requests::list, crate::requests::create,
-        crate::requests::detail, crate::requests::transition, crate::requests::events,
+        crate::requests::detail, crate::requests::summary, crate::requests::transition, crate::requests::events,
         crate::requests::policy::api::inspect_usage, crate::requests::policy::api::inspect_policy, crate::requests::policy::api::update_policy,
         crate::requests::policy::profiles::list,
         crate::integrations::configuration::list, crate::integrations::configuration::create, crate::integrations::diagnostics::start,

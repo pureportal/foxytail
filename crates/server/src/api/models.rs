@@ -160,6 +160,7 @@ pub struct RequestActivity {
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestDownload {
     pub status: String,
+    pub download_id: Option<String>,
     pub percentage: Option<f64>,
     pub downloaded: Option<u64>,
     pub size: Option<u64>,
@@ -192,6 +193,12 @@ pub struct EpisodeSummary {
     pub released: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+pub struct RequestSummary {
+    pub active: i64,
+    pub attention: i64,
+    pub approval: i64,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct MediaRequest {
     #[serde(default)]
     pub activity: Option<RequestActivity>,
@@ -211,6 +218,11 @@ pub struct MediaRequest {
     pub episode_summary: Option<EpisodeSummary>,
     pub retry_at: Option<DateTime<Utc>>,
     pub automatic_acquisition: bool,
+    pub automatic: bool,
+    #[serde(default)]
+    pub requested_by: Vec<String>,
+    #[serde(default)]
+    pub release: Option<RequestRelease>,
     pub submission_pending: bool,
     pub submission_operation_id: Option<Uuid>,
     pub id: Uuid,
@@ -228,6 +240,11 @@ pub struct MediaRequest {
     pub resolution: Option<u16>,
     #[serde(default)]
     pub upgrade: bool,
+}
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct RequestRelease {
+    pub date: Option<chrono::NaiveDate>,
+    pub home_date: Option<chrono::NaiveDate>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestAssistant {

@@ -87,6 +87,7 @@ for (const width of [1440, 390]) {
       scope: { type: "title" },
       protected: false,
       automatic_acquisition: false,
+      automatic: false,
       submission_pending: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
