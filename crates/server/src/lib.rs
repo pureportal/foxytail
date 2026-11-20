@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod collections;
 pub mod config;
 mod database;
+mod delivery;
 pub mod discovery;
 pub mod downloader;
 pub mod error;
@@ -435,7 +436,9 @@ pub fn router(state: AppState) -> Router {
         .layer(middleware::from_fn(error::normalize))
         .layer(middleware::from_fn_with_state(state.clone(),auth::csrf))
         .layer(CorsLayer::new().allow_origin(origins).allow_credentials(true).allow_methods([axum::http::Method::GET,axum::http::Method::HEAD,axum::http::Method::POST,axum::http::Method::PUT,axum::http::Method::PATCH,axum::http::Method::DELETE]).allow_headers([axum::http::header::CONTENT_TYPE,axum::http::header::AUTHORIZATION,axum::http::header::RANGE,axum::http::HeaderName::from_static("x-csrf-token"),axum::http::HeaderName::from_static("x-foxytail-profile"),axum::http::HeaderName::from_static("x-foxytail-permissions")]))
-        .layer(SetResponseHeaderLayer::overriding(axum::http::header::CACHE_CONTROL,HeaderValue::from_static("private, no-store")))
+        .layer(middleware::from_fn(delivery::compression_scope))
+        .layer(delivery::compression())
+        .layer(middleware::from_fn(delivery::cache_policy))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY,HeaderValue::from_static("no-referrer")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff")))
         .layer(SetResponseHeaderLayer::overriding(axum::http::header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob: https://www.youtube.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")))
