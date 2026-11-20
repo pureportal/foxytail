@@ -45,8 +45,9 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
     const asset = `/api/v1/artwork/series/${series.id}`;
     const selection = `${asset}/selection`;
     const original = series.artwork.fingerprint;
+    const current = async () => (await api(selection)).artwork?.fingerprint ?? null;
     await api(selection, "PUT", { mode: "none" });
-    assert.equal(await api(asset), null);
+    assert.equal(await current(), null);
     await api(`/api/v1/libraries/${library}/scan`, "POST");
     await until(
       async () =>
@@ -54,9 +55,9 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
           (job) => job.kind === "scan" && ["queued", "running"].includes(job.state),
         ),
     );
-    assert.equal(await api(asset), null);
+    assert.equal(await current(), null);
     await api(selection, "PUT", { mode: "local" });
-    await until(async () => (await api(asset))?.fingerprint === original);
+    await until(async () => (await current()) === original);
     const integration = (
       await api("/api/v1/integrations", "POST", {
         kind: "anilist",
@@ -80,18 +81,30 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
       integration_id: integration,
       reference: { entity: "media", id: "1", locale: "en" },
     });
-    assert.equal((await api(asset)).fingerprint, original);
+    assert.equal(await current(), original);
     await until(async () => {
       const operation = await api(`/api/v1/provider-operations/${queued.operation_id}`);
       assert(!["failed", "cancelled"].includes(operation.state), JSON.stringify(operation));
       return operation.state === "ready";
     });
-    const selected = await api(asset);
-    assert.notEqual(selected.fingerprint, original);
-    assert.equal(selected.credit.provider, "anilist");
-    assert.match(selected.data_url, /^data:image\/jpeg;base64,/);
-    assert.equal((await request(asset)).headers["cache-control"], "private, no-store");
-    assert.equal((await request(asset, "GET", undefined, { Cookie: "" })).status, 401);
+    const selected = await current();
+    assert.notEqual(selected, original);
+    assert.equal(
+      (
+        await db.query(
+          `SELECT credit->>'provider' AS provider FROM "${schema}".artwork_links WHERE target_kind='series' AND target_id=$1`,
+          [series.id],
+        )
+      ).rows[0].provider,
+      "anilist",
+    );
+    const selectedArtwork = `${asset}?fingerprint=${selected}`;
+    const response = await request(selectedArtwork);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["cache-control"], "private, no-store");
+    assert.equal(response.headers["content-type"], "image/jpeg");
+    assert.deepEqual(response.body.subarray(0, 2), Buffer.from([255, 216]));
+    assert.equal((await request(selectedArtwork, "GET", undefined, { Cookie: "" })).status, 401);
     await api(`/api/v1/libraries/${library}/scan`, "POST");
     await until(
       async () =>
@@ -99,9 +112,9 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
           (job) => job.kind === "scan" && ["queued", "running"].includes(job.state),
         ),
     );
-    assert.equal((await api(asset)).fingerprint, selected.fingerprint);
+    assert.equal(await current(), selected);
     await db.query(`UPDATE "${schema}".libraries SET protected=true WHERE id=$1`, [library]);
-    assert.equal((await request(asset)).status, 404);
+    assert.equal((await request(selectedArtwork)).status, 404);
     assert.equal(
       (
         await db.query(

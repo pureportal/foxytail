@@ -24,11 +24,10 @@ use crate::{
     jobs,
 };
 use axum::{
-    Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
 };
-use base64::Engine;
 use uuid::Uuid;
 
 pub(crate) async fn stored(
@@ -37,20 +36,20 @@ pub(crate) async fn stored(
     kind: &str,
     id: Uuid,
 ) -> anyhow::Result<Option<Vec<u8>>> {
-    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready").bind(kind).bind(id).bind(library).fetch_optional(&state.db).await?;
+    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready").bind(kind).bind(id).bind(library).fetch_optional(&state.db).await?;
     match blob {
         Some(blob) => Ok(Some(storage::read(state, &blob).await?)),
         None => Ok(None),
     }
 }
 
-#[utoipa::path(get, path = "/api/v1/artwork/{kind}/{id}", operation_id = "artwork_get", tag = "catalog", params(("kind" = models::ArtworkKind, Path), ("id" = Uuid, Path), models::ArtworkQuery), responses((status = 200, body = Option<models::Artwork>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(get, path = "/api/v1/artwork/{kind}/{id}", operation_id = "artwork_get", tag = "catalog", params(("kind" = models::ArtworkKind, Path), ("id" = Uuid, Path), models::ArtworkQuery), responses((status = 200, content_type = "image/jpeg", body = Vec<u8>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn get(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((kind, id)): Path<(models::ArtworkKind, Uuid)>,
     Query(query): Query<models::ArtworkQuery>,
-) -> ApiResult<Json<Option<models::Artwork>>> {
+) -> ApiResult<Response> {
     let target = models::Target { kind, id };
     let identity = auth::authenticate(&state, &headers).await?;
     let library = {
@@ -58,10 +57,8 @@ pub async fn get(
         access::authorize(&mut connection, &identity, target).await?
     };
     let backdrop = matches!(query.variant, models::ArtworkVariant::Backdrop);
-    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=CASE WHEN $4 THEN a.backdrop_fingerprint ELSE a.fingerprint END WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND b.ready").bind(kind.value()).bind(id).bind(library).bind(backdrop).fetch_optional(&state.db).await?;
-    let Some(blob) = blob else {
-        return Ok(Json(None));
-    };
+    let blob: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes FROM artwork_links a JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=$5 WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND $5=CASE WHEN $4 THEN a.backdrop_fingerprint ELSE a.fingerprint END AND b.ready").bind(kind.value()).bind(id).bind(library).bind(backdrop).bind(&query.fingerprint).fetch_optional(&state.db).await?;
+    let blob = blob.ok_or(ApiError(StatusCode::NOT_FOUND, "artwork_unavailable"))?;
     let bytes = match storage::read(&state, &blob).await {
         Ok(bytes) => bytes,
         Err(_) => {
@@ -83,26 +80,5 @@ pub async fn get(
             ));
         }
     };
-    let identity = auth::authenticate(&state, &headers).await?;
-    let mut connection = state.db.acquire().await?;
-    if access::authorize(&mut connection, &identity, target).await? != library {
-        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
-    }
-    let credit:Option<Option<serde_json::Value>>=sqlx::query_scalar("SELECT a.credit FROM artwork_links a WHERE a.target_kind=$1 AND a.target_id=$2 AND a.library_id=$3 AND CASE WHEN $5 THEN a.backdrop_fingerprint ELSE a.fingerprint END=$4").bind(kind.value()).bind(id).bind(library).bind(&blob.fingerprint).bind(backdrop).fetch_optional(&mut *connection).await?;
-    let Some(credit) = credit else {
-        return Ok(Json(None));
-    };
-    Ok(Json(Some(models::Artwork {
-        fingerprint: blob.fingerprint,
-        width: blob.width,
-        height: blob.height,
-        data_url: format!(
-            "data:image/jpeg;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        ),
-        credit: credit
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_artwork_credit"))?,
-    })))
+    Ok(([(header::CONTENT_TYPE, "image/jpeg")], bytes).into_response())
 }

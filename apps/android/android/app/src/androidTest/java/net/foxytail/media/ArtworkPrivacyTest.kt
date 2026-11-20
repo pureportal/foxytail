@@ -68,14 +68,17 @@ class ArtworkPrivacyTest {
             }
             val credential = requireNotNull(storedCredential(context, serverId, origin))
             val access = DeviceCredential.parse(credential, serverId).accessToken
-            val imageUrl = "$origin/api/v1/artwork/item/$item"
-            val fingerprint = http.newCall(Request.Builder().url(imageUrl).header("Authorization", "Bearer $access").build()).execute().use {
+            val fingerprint = http.newCall(Request.Builder().url("$origin/api/v1/items/$item").header("Authorization", "Bearer $access").build()).execute().use {
+                assertTrue(it.isSuccessful)
+                JSONObject(requireNotNull(it.body).string()).getJSONObject("artwork").getString("fingerprint")
+            }
+            val imageUrl = "$origin/api/v1/artwork/item/$item?fingerprint=$fingerprint"
+            http.newCall(Request.Builder().url(imageUrl).header("Authorization", "Bearer $access").build()).execute().use {
                 assertTrue(it.isSuccessful)
                 assertTrue(it.header("Cache-Control").orEmpty().contains("no-store"))
-                val artwork = JSONObject(requireNotNull(it.body).string())
-                val value = artwork.getString("data_url")
-                require(value.startsWith("data:image/jpeg;base64,") && value.length <= 720000)
-                artwork.getString("fingerprint")
+                assertEquals("image/jpeg", it.header("Content-Type"))
+                val bytes = requireNotNull(it.body).bytes()
+                assertTrue(bytes.size in 3..540000 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte())
             }
             val cached = File(context.cacheDir, "artwork/sensitive/$fingerprint.jpg")
             val uri = Uri.fromFile(cached)

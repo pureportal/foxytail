@@ -30,7 +30,7 @@ class ArtworkCacheTest {
     private val fingerprint = "a".repeat(64)
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
     private val requests = mutableListOf<String>()
-    private var served = fingerprint
+    private var servedType = "image/jpeg"
     private var failing = false
     private lateinit var root: File
 
@@ -48,18 +48,21 @@ class ArtworkCacheTest {
                         .body("{}".toResponseBody("application/json".toMediaType()))
                         .build()
                 }
-                val type = if (request.url.encodedPath.startsWith("/api/v1/discover/")) "image/png" else "image/jpeg"
                 val body =
-                    JSONObject()
-                        .put("fingerprint", served)
-                        .put("data_url", "data:$type;base64,${Base64.encodeToString(jpeg, Base64.NO_WRAP)}")
-                        .toString()
+                    if (request.url.encodedPath.startsWith("/api/v1/discover/")) {
+                        JSONObject()
+                            .put("data_url", "data:image/png;base64,${Base64.encodeToString(jpeg, Base64.NO_WRAP)}")
+                            .toString()
+                            .toResponseBody("application/json".toMediaType())
+                    } else {
+                        jpeg.toResponseBody(servedType.toMediaType())
+                    }
                 Response.Builder()
                     .request(request)
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")
-                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .body(body)
                     .build()
             }
             .build()
@@ -86,9 +89,12 @@ class ArtworkCacheTest {
         val second = ArtworkCache.file(http, origin, authorization, artwork())
         assertEquals(first, second)
         assertArrayEquals(jpeg, first.readBytes())
-        assertEquals(listOf("/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e"), requests)
+        assertEquals(listOf("/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e?fingerprint=$fingerprint"), requests)
         ArtworkCache.file(http, origin, authorization, artwork(backdrop = true))
-        assertEquals("/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e?variant=backdrop", requests.last())
+        assertEquals(
+            "/api/v1/artwork/item/0f5a2c1e-6f5e-4a53-9c61-1d1a1b2c3d4e?variant=backdrop&fingerprint=$fingerprint",
+            requests.last(),
+        )
     }
 
     @Test
@@ -140,8 +146,8 @@ class ArtworkCacheTest {
     }
 
     @Test
-    fun mismatchedOrInvalidArtworkIsRejected() {
-        served = "b".repeat(64)
+    fun invalidArtworkIsRejected() {
+        servedType = "image/svg+xml"
         assertThrows(IllegalArgumentException::class.java) { ArtworkCache.file(http, origin, authorization, artwork()) }
         assertTrue(root.walkTopDown().none { it.isFile })
         assertThrows(IllegalArgumentException::class.java) { artwork(profile = "../other") }

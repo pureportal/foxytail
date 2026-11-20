@@ -172,9 +172,15 @@ test("AniList artwork search replaces a series poster with an authenticated cred
         image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
       )
       .toBe(true);
-    const result = await page.request.get(`/api/v1/artwork/series/${created.item.id}`);
+    const selection = await (
+      await page.request.get(`/api/v1/artwork/series/${created.item.id}/selection`)
+    ).json();
+    expect(selection.mode).toBe("provider");
+    const result = await page.request.get(
+      `/api/v1/artwork/series/${created.item.id}?fingerprint=${selection.artwork.fingerprint}`,
+    );
     expect(result.headers()["cache-control"]).toBe("private, no-store");
-    expect((await result.json()).credit.provider).toBe("anilist");
+    expect(result.headers()["content-type"]).toBe("image/jpeg");
     await section.screenshot({
       path: testInfo.outputPath("anilist-artwork-source.png"),
       animations: "disabled",

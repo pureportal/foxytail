@@ -47,29 +47,19 @@ async fn verify_local(fixture: &Fixture) {
     fixture
         .api(Method::PUT, &selection, json!({"mode":"none"}))
         .await;
-    assert!(
-        fixture
-            .api(Method::GET, &asset, Value::Null)
-            .await
-            .is_null()
-    );
+    assert!(fixture.api(Method::GET, &selection, Value::Null).await["artwork"].is_null());
     jobs::scan_library(&fixture.state, library).await.unwrap();
     assert_eq!(
         fixture.api(Method::GET, &selection, Value::Null).await["mode"],
         "none"
     );
-    assert!(
-        fixture
-            .api(Method::GET, &asset, Value::Null)
-            .await
-            .is_null()
-    );
+    assert!(fixture.api(Method::GET, &selection, Value::Null).await["artwork"].is_null());
     fixture
         .api(Method::PUT, &selection, json!({"mode":"local"}))
         .await;
     jobs::scan_library(&fixture.state, library).await.unwrap();
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         original
     );
     let provider = integration(fixture).await;
@@ -82,7 +72,7 @@ async fn verify_local(fixture: &Fixture) {
     let mismatch = fixture.request(&fixture.owner, Method::PUT, &selection, json!({"mode":"provider","integration_id":provider,"reference":{"entity":"media","id":"1","locale":"en"}})).await;
     assert_eq!(mismatch.status(), 400);
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         original
     );
     sqlx::query("UPDATE artwork_links SET credit=$2 WHERE target_kind='movie' AND target_id=$1")
@@ -112,7 +102,12 @@ async fn verify_local(fixture: &Fixture) {
     assert_eq!(remote, 0);
     assert_eq!(
         fixture
-            .request(&fixture.owner, Method::GET, &asset, Value::Null)
+            .request(
+                &fixture.owner,
+                Method::GET,
+                &format!("{asset}?fingerprint={}", original.as_str().unwrap()),
+                Value::Null
+            )
             .await
             .status(),
         404
@@ -158,7 +153,7 @@ async fn operation(fixture: &Fixture, id: Uuid) -> Value {
 }
 
 async fn verify_scope(fixture: &Fixture) {
-    let (library, route, asset) = anime_subject(fixture).await;
+    let (library, route, _) = anime_subject(fixture).await;
     let provider = integration(fixture).await;
     let choices = fixture.api(Method::GET, &route, Value::Null).await;
     assert!(
@@ -174,7 +169,8 @@ async fn verify_scope(fixture: &Fixture) {
                     .any(|reference| reference["entity"] == "media" && reference["id"] == "1"))
     );
     let input = json!({"mode":"provider","integration_id":provider,"reference":{"entity":"media","id":"1","locale":"en"}});
-    let original = fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"].clone();
+    let original =
+        fixture.api(Method::GET, &route, Value::Null).await["artwork"]["fingerprint"].clone();
     let start = || async {
         fixture.api(Method::PUT, &route, input.clone()).await["operation_id"]
             .as_str()
@@ -223,7 +219,7 @@ async fn verify_scope(fixture: &Fixture) {
     assert_eq!(result["state"], "failed");
     assert_eq!(result["error_code"], "artwork_selection_changed");
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &route, Value::Null).await["artwork"]["fingerprint"],
         original
     );
     let replaced = start().await;
@@ -268,7 +264,7 @@ async fn verify_live(fixture: &Fixture) {
     let started = fixture.api(Method::PUT, &route, json!({"mode":"provider","integration_id":provider,"reference":{"entity":"media","id":"1","locale":"en"}})).await;
     let id = started["operation_id"].as_str().unwrap().parse().unwrap();
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &route, Value::Null).await["artwork"]["fingerprint"],
         original
     );
     let result = operation(fixture, id).await;
@@ -276,34 +272,42 @@ async fn verify_live(fixture: &Fixture) {
     assert_eq!(result["result"]["type"], "artwork_updated");
     let selected = fixture.api(Method::GET, &route, Value::Null).await;
     assert_eq!(selected["mode"], "provider");
-    let image = fixture.api(Method::GET, &asset, Value::Null).await;
-    assert_ne!(image["fingerprint"], original);
-    assert_eq!(image["credit"]["provider"], "anilist");
-    assert!(
-        image["width"]
-            .as_i64()
-            .is_some_and(|width| (1..=512).contains(&width))
-    );
-    assert!(
-        image["data_url"]
+    let fingerprint = selected["artwork"]["fingerprint"].clone();
+    assert_ne!(fingerprint, original);
+    let credit: Value = sqlx::query_scalar(
+        "SELECT credit FROM artwork_links WHERE target_kind='series' AND target_id=$1",
+    )
+    .bind(
+        selected["artwork"]["id"]
             .as_str()
             .unwrap()
-            .starts_with("data:image/jpeg;base64,")
-    );
+            .parse::<Uuid>()
+            .unwrap(),
+    )
+    .fetch_one(&fixture.state.db)
+    .await
+    .unwrap();
+    assert_eq!(credit["provider"], "anilist");
+    let image = fixture
+        .request(
+            &fixture.owner,
+            Method::GET,
+            &format!("{asset}?fingerprint={}", fingerprint.as_str().unwrap()),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(image.status(), 200);
+    assert_eq!(image.headers()["content-type"], "image/jpeg");
+    assert!(image.bytes().await.unwrap().starts_with(&[0xff, 0xd8]));
     jobs::scan_library(&fixture.state, library).await.unwrap();
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
-        image["fingerprint"]
+        fixture.api(Method::GET, &route, Value::Null).await["artwork"]["fingerprint"],
+        fingerprint
     );
     fixture
         .api(Method::PUT, &route, json!({"mode":"none"}))
         .await;
-    assert!(
-        fixture
-            .api(Method::GET, &asset, Value::Null)
-            .await
-            .is_null()
-    );
+    assert!(fixture.api(Method::GET, &route, Value::Null).await["artwork"].is_null());
 }
 
 #[tokio::test]

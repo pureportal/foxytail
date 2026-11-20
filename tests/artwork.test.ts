@@ -5,130 +5,104 @@ import { Artwork } from "../packages/features/src/artwork.ts";
 import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 
 const fingerprint = "a".repeat(64);
-const reference = (id = "item") => ({ kind: "item" as const, id, fingerprint });
-const image = { fingerprint, width: 512, height: 768, data_url: "data:image/jpeg;base64,/9j/2Q==" };
-const response = (value: unknown) => ({ ok: true, status: 200, json: async () => value });
-
-test("artwork stays in its authenticated server session and rejects late responses after clear", async () => {
-  let resolve!: (value: ReturnType<typeof response>) => void;
-  const api = new Api("https://media.example", "private-token", async (path, options) => {
-    assert.equal(path, "https://media.example/api/v1/artwork/item/item");
-    assert.equal(options.headers?.Authorization, "Bearer private-token");
-    assert.equal(options.cache, "no-store");
-    return new Promise((yes) => {
-      resolve = yes;
-    });
-  });
-  const artwork = new Artwork(api);
-  const loading = artwork.load(reference("item"));
-  artwork.clear();
-  resolve(response(image));
-  await loading;
-  assert.deepEqual(artwork.getSnapshot(), { image: null, status: "idle" });
+const backdrop = "b".repeat(64);
+const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" });
+const reference = (id: string, kind: ArtworkKind = "item"): ArtworkRef => ({
+  kind,
+  id,
+  fingerprint,
+  backdrop_fingerprint: backdrop,
 });
 
-test("artwork accepts bounded JPEG data and removes obsolete images on replacement or rejection", async () => {
-  let value: unknown = image;
-  const artwork = new Artwork(
-    new Api("https://media.example", "token", async () => response(value)),
+function serve(respond: (url: string, init: RequestInit) => Promise<Response> | Response) {
+  const requests: { url: string; init: RequestInit }[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    requests.push({ url, init });
+    return respond(url, init);
+  }) as typeof fetch;
+  return { requests, restore: () => (globalThis.fetch = original) };
+}
+
+test("artwork loads the fingerprinted JPEG with the session token", async (context) => {
+  const server = serve(() => new Response(jpeg()));
+  context.after(server.restore);
+  const artwork = new Artwork(new Api("https://media.example", "private-token"));
+  await artwork.load(reference("token"));
+  assert.equal(
+    server.requests[0]!.url,
+    `https://media.example/api/v1/artwork/item/token?fingerprint=${fingerprint}`,
   );
-  await artwork.load(reference("item"));
-  assert.deepEqual(artwork.getSnapshot().image, image);
-  for (value of [
-    null,
-    { ...image, fingerprint: "b".repeat(64) },
-    { ...image, width: 513 },
-    { ...image, height: -1 },
-    { ...image, data_url: "https://other.example/image" },
-    { ...image, data_url: "data:image/svg+xml;base64,PHN2Zz4=" },
-    { ...image, data_url: "data:image/jpeg;base64," + "A".repeat(2796205) },
-  ]) {
-    await artwork.load(reference("item"));
+  assert.equal(
+    (server.requests[0]!.init.headers as Record<string, string>).Authorization,
+    "Bearer private-token",
+  );
+  const { image, status } = artwork.getSnapshot();
+  assert.equal(status, "ready");
+  assert.equal(image?.fingerprint, fingerprint);
+  assert.match(image!.url, /^blob:/);
+});
+
+test("artwork is fetched once and shared between views of the same title", async (context) => {
+  const server = serve(() => new Response(jpeg()));
+  context.after(server.restore);
+  const api = new Api("https://media.example", "token");
+  const first = new Artwork(api);
+  const second = new Artwork(api);
+  await Promise.all([first.load(reference("shared")), second.load(reference("shared"))]);
+  const third = new Artwork(api);
+  await third.load(reference("shared"));
+  assert.equal(server.requests.length, 1);
+  assert.equal(third.getSnapshot().image?.url, first.getSnapshot().image?.url);
+});
+
+test("anything other than a bounded JPEG is unavailable", async (context) => {
+  let body: Blob = jpeg();
+  const server = serve(() => new Response(body));
+  context.after(server.restore);
+  const artwork = new Artwork(new Api("https://media.example", "token"));
+  for (const [index, invalid] of [
+    new Blob(["<svg/>"], { type: "image/svg+xml" }),
+    new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/jpeg" }),
+    new Blob([new Uint8Array(2 * 1024 * 1024 + 1).fill(0xff)], { type: "image/jpeg" }),
+  ].entries()) {
+    body = invalid;
+    await artwork.load(reference(`invalid-${index}`));
     assert.deepEqual(artwork.getSnapshot(), { image: null, status: "unavailable" });
   }
+  await artwork.load({ kind: "item", id: "invalid", fingerprint: "nope" });
+  assert.equal(artwork.getSnapshot().status, "unavailable");
 });
 
-test("out-of-order artwork and unavailable cache responses cannot restore an old image", async () => {
-  const pending: ((value: ReturnType<typeof response>) => void)[] = [];
-  const artwork = new Artwork(
-    new Api(
-      "https://media.example",
-      "token",
-      async () => new Promise((resolve) => pending.push(resolve)),
-    ),
-  );
+test("late responses after clear or a newer load cannot restore an old image", async (context) => {
+  const pending: ((response: Response) => void)[] = [];
+  const server = serve(() => new Promise<Response>((resolve) => pending.push(resolve)));
+  context.after(server.restore);
+  const artwork = new Artwork(new Api("https://media.example", "token"));
+  const cleared = artwork.load(reference("cleared"));
+  artwork.clear();
+  pending[0]!(new Response(jpeg()));
+  await cleared;
+  assert.deepEqual(artwork.getSnapshot(), { image: null, status: "idle" });
   const old = artwork.load(reference("old"));
   const current = artwork.load(reference("current"));
-  pending[1](response(null));
+  pending[2]!(new Response(JSON.stringify({ error: "artwork_unavailable" }), { status: 404 }));
   await current;
-  pending[0](response(image));
+  pending[1]!(new Response(jpeg()));
   await old;
   assert.deepEqual(artwork.getSnapshot(), { image: null, status: "unavailable" });
-  const failed = new Artwork(
-    new Api("https://media.example", "token", async () => ({
-      ok: false,
-      status: 503,
-      json: async () => ({ error: "artwork_unavailable" }),
-    })),
-  );
-  await failed.load(reference("item"));
-  assert.equal(failed.getSnapshot().status, "unavailable");
 });
 
-test("entity artwork uses its explicit resource and an immutable request descriptor", async () => {
-  for (const kind of ["item", "movie", "series", "release", "artist"] as ArtworkKind[]) {
-    let resolve!: (value: ReturnType<typeof response>) => void;
-    const model = new Artwork(
-      new Api("https://media.example", "token", async (path) => {
-        assert.equal(path, `https://media.example/api/v1/artwork/${kind}/resource`);
-        return new Promise((yes) => {
-          resolve = yes;
-        });
-      }),
-    );
-    const descriptor: ArtworkRef = { kind, id: "resource", fingerprint };
-    const loading = model.load(descriptor);
-    descriptor.id = "changed";
-    descriptor.fingerprint = "b".repeat(64);
-    resolve(response(image));
-    await loading;
-    assert.equal(model.getSnapshot().image?.fingerprint, fingerprint);
-  }
-});
-
-test("backdrops use their own authenticated variant and reject mismatched posters", async () => {
-  const backdrop = "b".repeat(64);
-  let calls = 0;
-  let result = { ...image, fingerprint: backdrop, width: 1920, height: 1080 };
-  const model = new Artwork(
-    new Api("https://media.example", "token", async (path, options) => {
-      calls++;
-      assert.equal(path, "https://media.example/api/v1/artwork/movie/resource?variant=backdrop");
-      assert.equal(options.headers?.Authorization, "Bearer token");
-      return response(result);
-    }),
+test("backdrops request their own variant and fingerprint", async (context) => {
+  const server = serve(() => new Response(jpeg()));
+  context.after(server.restore);
+  const artwork = new Artwork(new Api("https://media.example", "token"));
+  await artwork.load(reference("hero", "movie"), "backdrop");
+  assert.equal(
+    server.requests[0]!.url,
+    `https://media.example/api/v1/artwork/movie/hero?variant=backdrop&fingerprint=${backdrop}`,
   );
-  await model.load(
-    { kind: "movie", id: "resource", fingerprint, backdrop_fingerprint: backdrop },
-    "backdrop",
-  );
-  assert.equal(model.getSnapshot().image?.fingerprint, backdrop);
-  for (const oversized of [{ width: 1921 }, { height: 1081 }]) {
-    result = { ...result, ...oversized };
-    await model.load(
-      { kind: "movie", id: "resource", fingerprint, backdrop_fingerprint: backdrop },
-      "backdrop",
-    );
-    assert.equal(model.getSnapshot().image, null);
-    result = { ...result, width: 1920, height: 1080 };
-  }
-  result = { ...result, fingerprint };
-  await model.load(
-    { kind: "movie", id: "resource", fingerprint, backdrop_fingerprint: backdrop },
-    "backdrop",
-  );
-  assert.equal(model.getSnapshot().status, "unavailable");
-  await model.load({ kind: "movie", id: "resource", fingerprint }, "backdrop");
-  assert.equal(calls, 4);
-  assert.equal(model.getSnapshot().status, "unavailable");
+  assert.equal(artwork.getSnapshot().image?.fingerprint, backdrop);
+  await artwork.load({ kind: "movie", id: "hero", fingerprint }, "backdrop");
+  assert.equal(artwork.getSnapshot().status, "unavailable");
 });

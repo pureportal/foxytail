@@ -1,17 +1,94 @@
-import type { Artwork as ArtworkAsset, ArtworkRef } from "@foxytail/contracts";
-import { artwork_get, type Api } from "@foxytail/sdk";
+import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
+import type { Api } from "@foxytail/sdk";
 import { cachedImage, imageCacheKey } from "./image-cache.ts";
 
-const artworkBounds = {
-  poster: { width: 512, height: 768 },
-  backdrop: { width: 1920, height: 1080 },
-} as const;
-const dataUrlLimit = "data:image/jpeg;base64,".length + Math.ceil((2 * 1024 * 1024) / 3) * 4;
+const imageLimit = 2 * 1024 * 1024;
+const shownLimit = 200;
+const kinds: readonly ArtworkKind[] = ["item", "movie", "series", "release", "artist"];
+const shown = new Map<string, string>();
+const loading = new Map<string, Promise<string>>();
+
+export type ArtworkImageSource = { fingerprint: string; url: string };
 
 type State = {
-  image: ArtworkAsset | null;
+  image: ArtworkImageSource | null;
   status: "idle" | "loading" | "ready" | "unavailable";
 };
+
+function isJpeg(value: unknown): value is Blob {
+  return (
+    value instanceof Blob &&
+    value.type === "image/jpeg" &&
+    value.size > 2 &&
+    value.size <= imageLimit
+  );
+}
+
+async function verifiedJpeg(blob: Blob) {
+  if (!isJpeg(blob)) throw new Error("Artwork is unavailable");
+  const start = new Uint8Array(await new Response(blob.slice(0, 2)).arrayBuffer());
+  if (start[0] !== 0xff || start[1] !== 0xd8) throw new Error("Artwork is unavailable");
+  return blob;
+}
+
+function remember(key: string, url: string) {
+  shown.set(key, url);
+  for (const [oldest, address] of shown) {
+    if (shown.size <= shownLimit) break;
+    shown.delete(oldest);
+    URL.revokeObjectURL(address);
+  }
+}
+
+function artworkKey(api: Api, kind: ArtworkKind, id: string, variant: string, fingerprint: string) {
+  const identity = api.identity;
+  return [
+    api.origin,
+    identity?.profile_id,
+    identity?.permissions_version,
+    identity?.unlocked,
+    kind,
+    id,
+    variant,
+    fingerprint,
+  ].join("|");
+}
+
+function shownUrl(key: string) {
+  const known = shown.get(key);
+  if (known) {
+    shown.delete(key);
+    shown.set(key, known);
+  }
+  return known ?? null;
+}
+
+function artworkUrl(
+  api: Api,
+  key: string,
+  kind: ArtworkKind,
+  id: string,
+  variant: string,
+  fingerprint: string,
+) {
+  const pending = loading.get(key);
+  if (pending) return pending;
+  const path = `/api/v1/artwork/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?${variant === "backdrop" ? "variant=backdrop&" : ""}fingerprint=${fingerprint}`;
+  const request = cachedImage(
+    imageCacheKey(api, "artwork", kind, id, variant, fingerprint),
+    isJpeg,
+    async () => verifiedJpeg(await api.binary(path)),
+  )
+    .then(verifiedJpeg)
+    .then((blob) => {
+      const url = URL.createObjectURL(blob);
+      remember(key, url);
+      return url;
+    })
+    .finally(() => loading.delete(key));
+  loading.set(key, request);
+  return request;
+}
 
 export function withArtwork<T extends { id: string; artwork?: ArtworkRef | null }>(
   entity: T,
@@ -60,47 +137,28 @@ export class Artwork {
     const fingerprint =
       variant === "backdrop" ? reference.backdrop_fingerprint : reference.fingerprint;
     const generation = ++this.generation;
+    if (
+      !kinds.includes(kind) ||
+      typeof id !== "string" ||
+      !id ||
+      id.length > 128 ||
+      typeof fingerprint !== "string" ||
+      !/^[a-f0-9]{64}$/.test(fingerprint)
+    ) {
+      this.publish({ image: null, status: "unavailable" });
+      return;
+    }
+    const key = artworkKey(this.api, kind, id, variant, fingerprint);
+    const known = shownUrl(key);
+    if (known) {
+      this.publish({ image: { fingerprint, url: known }, status: "ready" });
+      return;
+    }
     this.publish({ image: null, status: "loading" });
     try {
-      if (
-        !["item", "movie", "series", "release", "artist"].includes(kind) ||
-        typeof id !== "string" ||
-        !id ||
-        id.length > 128 ||
-        typeof fingerprint !== "string" ||
-        !/^[a-f0-9]{64}$/.test(fingerprint)
-      ) {
-        this.publish({ image: null, status: "unavailable" });
-        return;
-      }
-      const image = await cachedImage(
-        imageCacheKey(this.api, "artwork", kind, id, variant, fingerprint),
-        (value): value is ArtworkAsset =>
-          typeof value === "object" &&
-          value !== null &&
-          (value as ArtworkAsset).fingerprint === fingerprint &&
-          typeof (value as ArtworkAsset).data_url === "string",
-        () => artwork_get(this.api, { kind, id }, variant === "backdrop" ? { variant } : undefined),
-      );
-      if (generation !== this.generation) return;
-      const bounds = artworkBounds[variant];
-      if (
-        !image ||
-        image.fingerprint !== fingerprint ||
-        !/^[a-f0-9]{64}$/.test(image.fingerprint) ||
-        !Number.isInteger(image.width) ||
-        !Number.isInteger(image.height) ||
-        image.width < 1 ||
-        image.width > bounds.width ||
-        image.height < 1 ||
-        image.height > bounds.height ||
-        image.data_url.length > dataUrlLimit ||
-        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image.data_url)
-      ) {
-        this.publish({ image: null, status: "unavailable" });
-        return;
-      }
-      this.publish({ image, status: "ready" });
+      const url = await artworkUrl(this.api, key, kind, id, variant, fingerprint);
+      if (generation === this.generation)
+        this.publish({ image: { fingerprint, url }, status: "ready" });
     } catch {
       if (generation === this.generation) this.publish({ image: null, status: "unavailable" });
     }

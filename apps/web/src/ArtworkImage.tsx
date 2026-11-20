@@ -43,13 +43,7 @@ export function ArtworkImage({
       {image &&
         image.fingerprint ===
           (variant === "backdrop" ? artwork.backdrop_fingerprint : artwork.fingerprint) && (
-          <img
-            src={image.data_url}
-            alt=""
-            width={image.width}
-            height={image.height}
-            decoding="async"
-          />
+          <img src={image.url} alt="" decoding="async" />
         )}
     </div>
   );

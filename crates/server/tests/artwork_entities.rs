@@ -10,9 +10,10 @@ use uuid::Uuid;
 
 fn route(reference: &Value) -> String {
     format!(
-        "/api/v1/artwork/{}/{}",
+        "/api/v1/artwork/{}/{}?fingerprint={}",
         reference["kind"].as_str().unwrap(),
-        reference["id"].as_str().unwrap()
+        reference["id"].as_str().unwrap(),
+        reference["fingerprint"].as_str().unwrap()
     )
 }
 
@@ -121,10 +122,8 @@ async fn verify(fixture: &Fixture) {
             .await;
         assert_eq!(response.status(), 200, "{kind}");
         assert_eq!(response.headers()["cache-control"], "private, no-store");
-        let image: Value = response.json().await.unwrap();
-        assert_eq!(image["fingerprint"], entity["artwork"]["fingerprint"]);
-        assert_eq!(image["width"], 512);
-        assert_eq!(image["height"], 768);
+        assert_eq!(response.headers()["content-type"], "image/jpeg");
+        assert!(response.bytes().await.unwrap().starts_with(&[0xff, 0xd8]));
         assert_eq!(
             fixture
                 .request(
@@ -202,7 +201,11 @@ async fn verify(fixture: &Fixture) {
             .request(
                 &fixture.owner,
                 Method::GET,
-                &format!("/api/v1/artwork/series/{}", movie["id"].as_str().unwrap()),
+                &format!(
+                    "/api/v1/artwork/series/{}?fingerprint={}",
+                    movie["id"].as_str().unwrap(),
+                    movie["artwork"]["fingerprint"].as_str().unwrap()
+                ),
                 Value::Null
             )
             .await
@@ -336,11 +339,17 @@ async fn verify(fixture: &Fixture) {
         )
         .await;
     assert!(removed["artwork"].is_null());
-    assert!(
+    assert_eq!(
         fixture
-            .api(Method::GET, &route(&musician["artwork"]), Value::Null)
+            .request(
+                &fixture.owner,
+                Method::GET,
+                &route(&musician["artwork"]),
+                Value::Null
+            )
             .await
-            .is_null()
+            .status(),
+        404
     );
     assert_eq!(
         jobs::fingerprint(&album.join("Opening.flac"))

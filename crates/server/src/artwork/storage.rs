@@ -17,8 +17,6 @@ pub(super) struct Blob {
     pub library_id: Uuid,
     pub fingerprint: String,
     pub bytes: i64,
-    pub width: i32,
-    pub height: i32,
 }
 
 pub(super) fn directory(state: &AppState, library: Uuid) -> PathBuf {
@@ -59,7 +57,7 @@ pub(super) async fn read(state: &AppState, blob: &Blob) -> Result<Vec<u8>> {
 
 pub(super) async fn store(state: &AppState, library: Uuid, image: Rendered) -> Result<Blob> {
     let fingerprint = hex::encode(Sha256::digest(&image.bytes));
-    let existing: Option<Blob> = sqlx::query_as("SELECT library_id,fingerprint,bytes,width,height FROM artwork_blobs WHERE library_id=$1 AND fingerprint=$2").bind(library).bind(&fingerprint).fetch_optional(&state.db).await?;
+    let existing: Option<Blob> = sqlx::query_as("SELECT library_id,fingerprint,bytes FROM artwork_blobs WHERE library_id=$1 AND fingerprint=$2").bind(library).bind(&fingerprint).fetch_optional(&state.db).await?;
     if let Some(blob) = existing {
         if read(state, &blob).await.is_ok() {
             sqlx::query("UPDATE artwork_blobs SET ready=true WHERE library_id=$1 AND fingerprint=$2 AND NOT ready")
@@ -120,8 +118,6 @@ pub(super) async fn store(state: &AppState, library: Uuid, image: Rendered) -> R
         library_id: library,
         fingerprint,
         bytes,
-        width: image.width,
-        height: image.height,
     })
 }
 

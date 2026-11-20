@@ -80,16 +80,12 @@ make_image orange '/data/music/East Wind/First Light/cover.jpg'
     ]) {
       assert.equal(entity.artwork.kind, kind);
       assert.equal(entity.artwork.id, entity.id);
-      const route = `/api/v1/artwork/${kind}/${entity.id}`;
+      const route = `/api/v1/artwork/${kind}/${entity.id}?fingerprint=${entity.artwork.fingerprint}`;
       const response = await request(route);
       assert.equal(response.status, 200);
       assert.equal(response.headers["cache-control"], "private, no-store");
-      const asset = JSON.parse(response.body);
-      assert.equal(asset.fingerprint, entity.artwork.fingerprint);
-      assert.equal(asset.width, 512);
-      assert.equal(asset.height, 768);
-      assert.match(asset.data_url, /^data:image\/jpeg;base64,/);
-      const bytes = Buffer.from(asset.data_url.split(",")[1], "base64");
+      assert.equal(response.headers["content-type"], "image/jpeg");
+      const bytes = response.body;
       assert(bytes.length <= 512 * 1024);
       assert.deepEqual(bytes.subarray(0, 2), Buffer.from([255, 216]));
       const anonymous = await request(route, "GET", undefined, { Cookie: "" });

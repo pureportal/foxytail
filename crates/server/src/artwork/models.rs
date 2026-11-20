@@ -65,16 +65,8 @@ pub struct ArtworkQuery {
     #[serde(default)]
     #[param(inline)]
     pub variant: ArtworkVariant,
-}
-
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct Artwork {
+    #[param(pattern = "^[a-f0-9]{64}$")]
     pub fingerprint: String,
-    pub width: i32,
-    pub height: i32,
-    pub data_url: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub credit: Option<ArtworkCredit>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]

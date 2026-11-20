@@ -110,10 +110,12 @@ test("catalog artwork decodes real local posters and replaces them after a resca
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalHeight))
       .toBe(768);
     const source = await image.getAttribute("src");
-    expect(source).toMatch(/^data:image\/jpeg;base64,/);
-    const response = await page.request.get(`/api/v1/artwork/item/${item.id}`);
+    expect(source).toMatch(/^blob:/);
+    const response = await page.request.get(
+      `/api/v1/artwork/item/${item.id}?fingerprint=${item.artwork!.fingerprint}`,
+    );
     expect(response.headers()["cache-control"]).toBe("private, no-store");
-    expect((await response.json()).fingerprint).toBe(item.artwork!.fingerprint);
+    expect(response.headers()["content-type"]).toBe("image/jpeg");
     await poster(path.join(created.root, "poster.jpg"), "orange");
     const scanned = await page.request.post(`/api/v1/libraries/${created.id}/scan`, {
       headers: { "X-CSRF-Token": csrf },
@@ -159,8 +161,20 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
     await expect(page.getByRole("searchbox", { name: "Search movies", exact: true })).toHaveValue(
       "",
     );
-    expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
-    expect((await page.request.head(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
+    expect(
+      (
+        await page.request.get(
+          `/api/v1/artwork/item/${item.id}?fingerprint=${item.artwork!.fingerprint}`,
+        )
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await page.request.head(
+          `/api/v1/artwork/item/${item.id}?fingerprint=${item.artwork!.fingerprint}`,
+        )
+      ).status(),
+    ).toBe(404);
   } finally {
     await removeMusicCatalog(schema, created.id);
   }
@@ -193,7 +207,13 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
         await expect(
           page.getByRole("heading", { name: "Connect to server", exact: true }),
         ).toBeVisible();
-        expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
+        expect(
+          (
+            await page.request.get(
+              `/api/v1/artwork/item/${item.id}?fingerprint=${item.artwork!.fingerprint}`,
+            )
+          ).status(),
+        ).toBe(404);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await openScreen(page, "Home");
       }
@@ -202,7 +222,13 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
       await expect(
         page.getByRole("button", { name: "Unlock protected libraries", exact: true }),
       ).toBeVisible();
-      expect((await page.request.get(`/api/v1/artwork/item/${item.id}`)).status()).toBe(404);
+      expect(
+        (
+          await page.request.get(
+            `/api/v1/artwork/item/${item.id}?fingerprint=${item.artwork!.fingerprint}`,
+          )
+        ).status(),
+      ).toBe(404);
       await openScreen(page, "Movies");
       await expect(page).toHaveURL((url) => !url.searchParams.has("q"));
       await expect(page.getByRole("searchbox", { name: "Search movies", exact: true })).toHaveValue(

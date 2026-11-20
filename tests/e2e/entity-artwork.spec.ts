@@ -149,12 +149,13 @@ test("movie, series, album and artist artwork render their own assets in lists a
         { timeout: 45000 },
       )
       .toEqual(["movie", "series", "release", "artist"]);
-    const sources = new Map<string, string>();
     for (const entity of [movie, show, release, musician]) {
       const reference: ArtworkRef = entity.artwork!;
-      const response = await page.request.get(`/api/v1/artwork/${reference.kind}/${reference.id}`);
+      const response = await page.request.get(
+        `/api/v1/artwork/${reference.kind}/${reference.id}?fingerprint=${reference.fingerprint}`,
+      );
       expect(response.status()).toBe(200);
-      sources.set(reference.kind, (await response.json()).data_url);
+      expect(response.headers()["content-type"]).toBe("image/jpeg");
     }
     await page.getByRole("button", { name: "Movies", exact: true }).click();
     const movieSection = page.getByRole("region", { name: "Movie library" });
@@ -162,7 +163,7 @@ test("movie, series, album and artist artwork render their own assets in lists a
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: "Artwork Film (2024)", exact: true }) });
     await decoded(movieRow.locator(".artwork img"));
-    await expect(movieRow.locator(".artwork img")).toHaveAttribute("src", sources.get("movie")!);
+    await expect(movieRow.locator(".artwork img")).toHaveAttribute("src", /^blob:/);
     await movieRow.getByRole("button", { name: "Artwork Film (2024)", exact: true }).click();
     await decoded(movieSection.locator(".entity-hero .artwork img"));
     await movieSection.screenshot({
@@ -175,7 +176,7 @@ test("movie, series, album and artist artwork render their own assets in lists a
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: "Echoes", exact: true }) });
     await decoded(showRow.locator(".artwork img"));
-    await expect(showRow.locator(".artwork img")).toHaveAttribute("src", sources.get("series")!);
+    await expect(showRow.locator(".artwork img")).toHaveAttribute("src", /^blob:/);
     await showRow.getByRole("button", { name: "Echoes", exact: true }).click();
     await decoded(showSection.locator(".entity-hero .artwork img"));
     await openScreen(page, "Music");
@@ -185,12 +186,12 @@ test("movie, series, album and artist artwork render their own assets in lists a
       .filter({ has: page.getByRole("button", { name: "East Wind", exact: true }) })
       .locator(".artwork img");
     await decoded(portrait);
-    await expect(portrait).toHaveAttribute("src", sources.get("artist")!);
+    await expect(portrait).toHaveAttribute("src", /^blob:/);
     const albumCard = musicSection
       .locator("article")
       .filter({ has: page.getByRole("heading", { name: "First Light", exact: true }) });
     await decoded(albumCard.locator(".artwork img"));
-    await expect(albumCard.locator(".artwork img")).toHaveAttribute("src", sources.get("release")!);
+    await expect(albumCard.locator(".artwork img")).toHaveAttribute("src", /^blob:/);
     await albumCard.getByRole("button", { name: /^Open / }).click();
     await decoded(musicSection.locator(".entity-hero .artwork img"));
     await page.setViewportSize({ width: 390, height: 844 });

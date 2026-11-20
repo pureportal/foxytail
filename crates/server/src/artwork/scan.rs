@@ -93,7 +93,7 @@ impl Scan {
             .into_iter()
             .collect();
         cleanup::collect(state, self.library, Some(&stale)).await?;
-        let cached: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes,b.width,b.height FROM artwork_links a JOIN artwork_blobs b USING(library_id,fingerprint) WHERE a.library_id=$1 AND a.source_key=$2 AND a.source_revision=$3 AND b.ready LIMIT 1").bind(self.library).bind(&source.key).bind(&source.revision).fetch_optional(&state.db).await?;
+        let cached: Option<storage::Blob> = sqlx::query_as("SELECT b.library_id,b.fingerprint,b.bytes FROM artwork_links a JOIN artwork_blobs b USING(library_id,fingerprint) WHERE a.library_id=$1 AND a.source_key=$2 AND a.source_revision=$3 AND b.ready LIMIT 1").bind(self.library).bind(&source.key).bind(&source.revision).fetch_optional(&state.db).await?;
         let blob = if let Some(blob) = cached
             && storage::read(state, &blob).await.is_ok()
         {

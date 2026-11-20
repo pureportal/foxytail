@@ -38,7 +38,9 @@ async fn verify(fixture: &Fixture) {
         .clone();
     let id = movie["id"].as_str().unwrap();
     let base = format!("/api/v1/artwork/movie/{id}");
-    let original = fixture.api(Method::GET, &base, Value::Null).await["fingerprint"].clone();
+    let selection = format!("{base}/selection");
+    let original =
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"].clone();
 
     let denied = upload(
         fixture,
@@ -69,13 +71,11 @@ async fn verify(fixture: &Fixture) {
     assert_ne!(poster["fingerprint"], original);
     assert!(poster["backdrop_fingerprint"].is_null());
     assert_eq!(
-        fixture.api(Method::GET, &base, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         poster["fingerprint"]
     );
     assert_eq!(
-        fixture
-            .api(Method::GET, &format!("{base}/selection"), Value::Null)
-            .await["mode"],
+        fixture.api(Method::GET, &selection, Value::Null).await["mode"],
         "custom"
     );
 
@@ -90,18 +90,23 @@ async fn verify(fixture: &Fixture) {
     let backdrop: Value = backdrop.json().await.unwrap();
     assert_eq!(backdrop["fingerprint"], poster["fingerprint"]);
     assert!(backdrop["backdrop_fingerprint"].is_string());
+    assert_eq!(
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["backdrop_fingerprint"],
+        backdrop["backdrop_fingerprint"]
+    );
+    let backdrop_route = format!(
+        "{base}?variant=backdrop&fingerprint={}",
+        backdrop["backdrop_fingerprint"].as_str().unwrap()
+    );
     let image = fixture
-        .api(
-            Method::GET,
-            &format!("{base}?variant=backdrop"),
-            Value::Null,
-        )
+        .request(&fixture.owner, Method::GET, &backdrop_route, Value::Null)
         .await;
-    assert_eq!(image["fingerprint"], backdrop["backdrop_fingerprint"]);
+    assert_eq!(image.status(), 200);
+    assert_eq!(image.headers()["content-type"], "image/jpeg");
 
     jobs::scan_library(&fixture.state, library).await.unwrap();
     assert_eq!(
-        fixture.api(Method::GET, &base, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         poster["fingerprint"]
     );
 
@@ -113,15 +118,12 @@ async fn verify(fixture: &Fixture) {
         )
         .await;
     assert!(removed["backdrop_fingerprint"].is_null());
-    assert!(
+    assert_eq!(
         fixture
-            .api(
-                Method::GET,
-                &format!("{base}?variant=backdrop"),
-                Value::Null
-            )
+            .request(&fixture.owner, Method::GET, &backdrop_route, Value::Null)
             .await
-            .is_null()
+            .status(),
+        404
     );
     let poster_removal = fixture
         .request(
@@ -146,15 +148,11 @@ async fn verify(fixture: &Fixture) {
     assert_eq!(unsupported.status(), 404);
 
     fixture
-        .api(
-            Method::PUT,
-            &format!("{base}/selection"),
-            json!({"mode":"local"}),
-        )
+        .api(Method::PUT, &selection, json!({"mode":"local"}))
         .await;
     jobs::scan_library(&fixture.state, library).await.unwrap();
     assert_eq!(
-        fixture.api(Method::GET, &base, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         original
     );
     let blobs: i64 = sqlx::query_scalar("SELECT count(*) FROM artwork_blobs WHERE library_id=$1")

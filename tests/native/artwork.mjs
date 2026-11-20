@@ -127,10 +127,11 @@ try {
       const deadline = Date.now() + 30000;
       while (true) {
         const selection = await api(`/api/v1/artwork/release/${release.id}/selection`);
-        const image = await api(`/api/v1/artwork/release/${release.id}`);
         if (
           selection.mode === mode &&
-          (mode === "none" ? image === null : image?.fingerprint === original)
+          (mode === "none"
+            ? selection.artwork === null
+            : selection.artwork?.fingerprint === original)
         )
           break;
         assert(

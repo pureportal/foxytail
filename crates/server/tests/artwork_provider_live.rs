@@ -58,8 +58,11 @@ async fn verify_cover_art(fixture: &Fixture) {
     .await
     .unwrap();
     assert_eq!(result["state"], "ready", "{result}");
-    let image = fixture.api(Method::GET, &asset, Value::Null).await;
-    assert_eq!(image["credit"]["provider"], "coverartarchive");
+    let image = fixture.api(Method::GET, &route, Value::Null).await["artwork"].clone();
+    let asset = format!(
+        "{asset}?fingerprint={}",
+        image["fingerprint"].as_str().unwrap()
+    );
     let cache = fixture
         .root
         .path()
@@ -82,10 +85,7 @@ async fn verify_cover_art(fixture: &Fixture) {
                 .request(&fixture.owner, Method::GET, &asset, Value::Null)
                 .await;
             if response.status() == 200 {
-                assert_eq!(
-                    response.json::<Value>().await.unwrap()["fingerprint"],
-                    image["fingerprint"]
-                );
+                assert_eq!(response.headers()["content-type"], "image/jpeg");
                 break;
             }
             assert_eq!(response.status(), 503);
@@ -116,7 +116,7 @@ async fn verify_cover_art(fixture: &Fixture) {
             .any(|credit| credit["provider"] == "coverartarchive")
     );
     assert_eq!(
-        fixture.api(Method::GET, &asset, Value::Null).await["fingerprint"],
+        fixture.api(Method::GET, &route, Value::Null).await["artwork"]["fingerprint"],
         image["fingerprint"]
     );
     assert_eq!(

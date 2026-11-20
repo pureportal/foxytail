@@ -17,7 +17,7 @@ internal sealed interface ImageRequest {
     val unlocked: Boolean
     val responseLimit: Long
 
-    fun decode(response: JSONObject): ByteArray
+    fun decode(body: ByteArray, contentType: String): ByteArray
 }
 
 private fun decodeData(value: String, types: Set<String>): ByteArray {
@@ -45,14 +45,14 @@ internal data class ArtworkRequest(
     }
 
     override val name get() = "$fingerprint${if (backdrop) "-backdrop" else ""}.jpg"
-    override val path get() = "/api/v1/artwork/$kind/$id${if (backdrop) "?variant=backdrop" else ""}"
-    override val responseLimit get() = 1024L * 1024
+    override val path
+        get() = "/api/v1/artwork/$kind/$id?${if (backdrop) "variant=backdrop&" else ""}fingerprint=$fingerprint"
+    override val responseLimit get() = 2L * 1024 * 1024
 
-    override fun decode(response: JSONObject): ByteArray {
-        require(response.getString("fingerprint") == fingerprint) { "image_unavailable" }
-        val bytes = decodeData(response.getString("data_url"), setOf("image/jpeg"))
-        require(bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) { "image_unavailable" }
-        return bytes
+    override fun decode(body: ByteArray, contentType: String): ByteArray {
+        require(contentType.substringBefore(';').trim() == "image/jpeg") { "image_unavailable" }
+        require(body.size > 2 && body[0] == 0xFF.toByte() && body[1] == 0xD8.toByte()) { "image_unavailable" }
+        return body
     }
 
     private companion object {
@@ -78,8 +78,8 @@ internal data class DiscoverImageRequest(
     override val path get() = "/api/v1/discover/images/$size/$file"
     override val responseLimit get() = 12L * 1024 * 1024
 
-    override fun decode(response: JSONObject): ByteArray =
-        decodeData(response.getString("data_url"), setOf("image/jpeg", "image/png", "image/webp"))
+    override fun decode(body: ByteArray, contentType: String): ByteArray =
+        decodeData(JSONObject(body.decodeToString()).getString("data_url"), setOf("image/jpeg", "image/png", "image/webp"))
 
     private companion object {
         val SIZES = setOf("w185", "w342", "w500", "w780", "w1280")
@@ -129,7 +129,7 @@ internal object ArtworkCache {
         if (cached != null && System.currentTimeMillis() - cached.lastModified() < REFRESH_MILLIS) return cached
         val bytes =
             try {
-                request.decode(JSONObject(download(http, origin, authorization, request)))
+                download(http, origin, authorization, request)
             } catch (error: Exception) {
                 if (cached != null) return cached
                 throw error
@@ -165,7 +165,7 @@ internal object ArtworkCache {
         return Triple(File(directory, partition), File(directory, SENSITIVE), generation)
     }
 
-    private fun download(http: OkHttpClient, origin: String, authorization: String, request: ImageRequest): String {
+    private fun download(http: OkHttpClient, origin: String, authorization: String, request: ImageRequest): ByteArray {
         val call =
             Request.Builder()
                 .url(apiAddress("${origin.removeSuffix("/")}${request.path}", origin))
@@ -176,9 +176,10 @@ internal object ArtworkCache {
                 .build()
         return http.newCall(call).execute().use { response ->
             require(response.isSuccessful) { "image_unavailable" }
-            val source = requireNotNull(response.body) { "image_unavailable" }.source()
+            val body = requireNotNull(response.body) { "image_unavailable" }
+            val source = body.source()
             require(!source.request(request.responseLimit + 1)) { "image_unavailable" }
-            source.buffer.readUtf8()
+            request.decode(source.buffer.readByteArray(), body.contentType()?.toString().orEmpty())
         }
     }
 

@@ -98,13 +98,10 @@ export async function designFixture(
     if (path.startsWith("/artwork/")) {
       const backdrop = url.searchParams.get("variant") === "backdrop";
       const index = Number(path.split("-").at(-1));
+      const image = backdrop ? art.backdrop : art.posters[Number.isInteger(index) ? index : 2]!;
       await route.fulfill({
-        json: {
-          data_url: backdrop ? art.backdrop : art.posters[Number.isInteger(index) ? index : 2],
-          width: backdrop ? 780 : 512,
-          height: backdrop ? 440 : 768,
-          fingerprint: (backdrop ? "b" : "a").repeat(64),
-        },
+        contentType: "image/jpeg",
+        body: Buffer.from(image.slice(image.indexOf(",") + 1), "base64"),
       });
     } else if (path === "/movies")
       await route.fulfill({

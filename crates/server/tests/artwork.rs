@@ -29,6 +29,41 @@ async fn value(origin: &str, token: &str, method: Method, route: &str, body: Val
     response.json().await.unwrap()
 }
 
+fn artwork_route(reference: &Value) -> String {
+    format!(
+        "/api/v1/artwork/item/{}?fingerprint={}",
+        reference["id"].as_str().unwrap(),
+        reference["fingerprint"].as_str().unwrap()
+    )
+}
+
+async fn artwork(origin: &str, token: &str, library: Uuid, title: &str) -> Value {
+    let items = value(
+        origin,
+        token,
+        Method::GET,
+        &format!("/api/v1/items?library_id={library}"),
+        Value::Null,
+    )
+    .await;
+    items["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["title"] == title)
+        .unwrap()["artwork"]
+        .clone()
+}
+
+async fn jpeg(response: Response) -> Vec<u8> {
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.headers()["cache-control"], "private, no-store");
+    assert_eq!(response.headers()["content-type"], "image/jpeg");
+    let bytes = response.bytes().await.unwrap().to_vec();
+    assert!(bytes.starts_with(&[0xff, 0xd8]));
+    bytes
+}
+
 async fn image(state: &AppState, path: &Path, color: &str) {
     assert!(
         tokio::process::Command::new(&state.config.ffmpeg)
@@ -188,22 +223,9 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         assert!(item("Embedded")["artwork"]["fingerprint"].is_string());
         assert!(item("Absent")["artwork"].is_null());
         assert!(item("Invalid")["artwork"].is_null());
-        let route = format!(
-            "/api/v1/artwork/item/{}",
-            item("One")["id"].as_str().unwrap()
-        );
-        let response = request(&origin, token, Method::GET, &route, Value::Null).await;
-        assert_eq!(response.status(), 200);
-        assert_eq!(response.headers()["cache-control"], "private, no-store");
-        let first: Value = response.json().await.unwrap();
-        assert_eq!(first["width"], 512);
-        assert_eq!(first["height"], 768);
-        assert!(
-            first["data_url"]
-                .as_str()
-                .unwrap()
-                .starts_with("data:image/jpeg;base64,")
-        );
+        let first = item("One")["artwork"].clone();
+        let route = artwork_route(&first);
+        let first_bytes = jpeg(request(&origin, token, Method::GET, &route, Value::Null).await).await;
         let head = request(&origin, token, Method::HEAD, &route, Value::Null).await;
         assert_eq!(head.status(), 200);
         assert!(head.bytes().await.unwrap().is_empty());
@@ -253,22 +275,29 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             503
         );
         jobs::scan_library(&state, library).await.unwrap();
+        assert_eq!(artwork(&origin, token, library, "One").await, first);
         assert_eq!(
-            value(&origin, token, Method::GET, &route, Value::Null).await,
-            first
+            jpeg(request(&origin, token, Method::GET, &route, Value::Null).await).await,
+            first_bytes
         );
         image(&state, &shared, "yellow").await;
         jobs::scan_library(&state, library).await.unwrap();
-        let changed = value(&origin, token, Method::GET, &route, Value::Null).await;
+        let changed = artwork(&origin, token, library, "One").await;
         assert_ne!(changed["fingerprint"], first["fingerprint"]);
         assert!(!tokio::fs::try_exists(&cached).await.unwrap());
-        let two_route = format!(
-            "/api/v1/artwork/item/{}",
-            item("Two")["id"].as_str().unwrap()
-        );
         assert_eq!(
-            value(&origin, token, Method::GET, &two_route, Value::Null).await,
-            changed
+            request(&origin, token, Method::GET, &route, Value::Null)
+                .await
+                .status(),
+            404
+        );
+        let route = artwork_route(&changed);
+        let changed_bytes = jpeg(request(&origin, token, Method::GET, &route, Value::Null).await).await;
+        let two = artwork(&origin, token, library, "Two").await;
+        assert_eq!(two["fingerprint"], changed["fingerprint"]);
+        assert_eq!(
+            jpeg(request(&origin, token, Method::GET, &artwork_route(&two), Value::Null).await).await,
+            changed_bytes
         );
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
             .bind(library)
@@ -365,22 +394,17 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             .await
             .unwrap();
         image(&state, &music.join("missing/poster.jpg"), "purple").await;
-        let absent_route = format!(
-            "/api/v1/artwork/item/{}",
-            item("Absent")["id"].as_str().unwrap()
-        );
         jobs::scan_library(&state, library).await.unwrap();
-        assert!(
-            value(&origin, token, Method::GET, &absent_route, Value::Null)
-                .await
-                .is_object()
-        );
+        let absent = artwork(&origin, token, library, "Absent").await;
+        jpeg(request(&origin, token, Method::GET, &artwork_route(&absent), Value::Null).await).await;
         tokio::fs::remove_file(&shared).await.unwrap();
         jobs::scan_library(&state, library).await.unwrap();
-        assert!(
-            value(&origin, token, Method::GET, &route, Value::Null)
+        assert!(artwork(&origin, token, library, "One").await.is_null());
+        assert_eq!(
+            request(&origin, token, Method::GET, &route, Value::Null)
                 .await
-                .is_null()
+                .status(),
+            404
         );
         assert_eq!(
             jobs::fingerprint(&music.join("One.flac")).await.unwrap(),
