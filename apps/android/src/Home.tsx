@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Pressable, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { Book, Identity, Item } from "@foxytail/contracts";
+import type { Book, Identity, Item, RequestSummary } from "@foxytail/contracts";
 import {
+  cachedHome,
   itemTitle,
   loadHome,
   readingPercent,
@@ -14,7 +15,6 @@ import {
   volumeLabel,
   type HomeContent,
   type HomeShelf,
-  type RequestSummary,
   type StatefulTitle,
   type TitleStateChoice,
   type TitleTarget,
@@ -28,6 +28,7 @@ import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
 import { useListMemory } from "./useListMemory";
+import { FocusRow, useScrollAnchors, type RowAnchor } from "./FocusRow";
 import { usePalette } from "./palette";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
@@ -164,29 +165,41 @@ function StatusTile({
   );
 }
 
-function RequestStatus({ summary, open }: { summary: RequestSummary; open: () => void }) {
+function RequestStatus({
+  summary,
+  open,
+  anchor,
+}: {
+  summary: RequestSummary;
+  open: () => void;
+  anchor: RowAnchor;
+}) {
   if (summary.active + summary.attention + summary.approval === 0) return null;
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 28 }}>
-      <StatusTile
-        icon="info"
-        attention
-        count={summary.attention}
-        label={requestGroupLabels.attention}
-        open={open}
-      />
-      <StatusTile
-        icon="requests"
-        count={summary.approval}
-        label={requestGroupLabels.approval}
-        open={open}
-      />
-      <StatusTile
-        icon="download"
-        count={summary.active}
-        label={requestGroupLabels.active}
-        open={open}
-      />
+    <View onLayout={anchor.onLayout} style={{ marginBottom: 28 }}>
+      <FocusRow anchor={anchor.anchor}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <StatusTile
+            icon="info"
+            attention
+            count={summary.attention}
+            label={requestGroupLabels.attention}
+            open={open}
+          />
+          <StatusTile
+            icon="requests"
+            count={summary.approval}
+            label={requestGroupLabels.approval}
+            open={open}
+          />
+          <StatusTile
+            icon="download"
+            count={summary.active}
+            label={requestGroupLabels.active}
+            open={open}
+          />
+        </View>
+      </FocusRow>
     </View>
   );
 }
@@ -196,14 +209,16 @@ function Shelf<Entry extends { id: string }>({
   entries,
   more,
   render,
+  anchor,
 }: {
   title: string;
   entries: Entry[];
   more?: { label: string; action: () => void };
   render: (entry: Entry) => ReactElement;
+  anchor: RowAnchor;
 }) {
   return (
-    <View style={{ marginBottom: 24 }}>
+    <View onLayout={anchor.onLayout} style={{ marginBottom: 24 }}>
       <View
         style={{
           flexDirection: "row",
@@ -218,19 +233,21 @@ function Shelf<Entry extends { id: string }>({
         </Text>
         {more && <SeeAll label={more.label} action={more.action} />}
       </View>
-      <FlatList
-        removeClippedSubviews={!Platform.isTV}
-        horizontal
-        data={entries}
-        keyExtractor={(entry) => entry.id}
-        showsHorizontalScrollIndicator={false}
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
-        windowSize={5}
-        style={{ marginHorizontal: -12 }}
-        contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
-        renderItem={({ item }) => render(item)}
-      />
+      <FocusRow anchor={anchor.anchor}>
+        <FlatList
+          removeClippedSubviews={!Platform.isTV}
+          horizontal
+          data={entries}
+          keyExtractor={(entry) => entry.id}
+          showsHorizontalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          style={{ marginHorizontal: -12 }}
+          contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
+          renderItem={({ item }) => render(item)}
+        />
+      </FocusRow>
     </View>
   );
 }
@@ -290,10 +307,13 @@ export function Home({
 }) {
   const posterWidth = usePosterWidth();
   const memory = useListMemory<Item>("home");
+  const anchors = useScrollAnchors();
   const { pinnedApps } = useLauncher();
   const [browsingApps, setBrowsingApps] = useState(false);
   const launcher = Platform.isTV && !identity.child;
-  const [content, setContent] = useState<HomeContent | null>(null);
+  const [content, setContent] = useState<HomeContent | null>(() =>
+    cachedHome(api, { requests: !identity.child }),
+  );
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState<Item | null>(null);
   const [resultFocus, setResultFocus] = useState(false);
@@ -417,12 +437,13 @@ export function Home({
           ask={ask}
         />
       ) : (
-        <ScrollView {...pageScroll} refreshControl={pullRefresh}>
+        <ScrollView ref={anchors.scroll} {...pageScroll} refreshControl={pullRefresh}>
           {launcher && pinnedApps.length > 0 && (
             <Shelf
               title="Apps"
               entries={pinnedApps.map((app) => ({ id: app.package, app }))}
               more={{ label: "All apps", action: () => setBrowsingApps(true) }}
+              anchor={anchors.row("apps")}
               render={({ app }) => (
                 <View style={{ padding: 6 }}>
                   <AppTile
@@ -435,12 +456,17 @@ export function Home({
             />
           )}
           {content?.requests && (
-            <RequestStatus summary={content.requests} open={() => show("requests")} />
+            <RequestStatus
+              summary={content.requests}
+              open={() => show("requests")}
+              anchor={anchors.row("requests")}
+            />
           )}
           <ContinueWatching
             api={api}
             version={version}
             run={run}
+            anchor={anchors.row("continue")}
             play={(item) =>
               void run(() => (item.series_id ? playSeries(item.series_id) : play(item)))
             }
@@ -449,6 +475,7 @@ export function Home({
             <Shelf
               title="Continue reading"
               entries={content.reading}
+              anchor={anchors.row("reading")}
               render={(book) => (
                 <MediaPoster
                   api={api}
@@ -465,6 +492,7 @@ export function Home({
           {content?.shelves.map((shelf) => (
             <Shelf
               key={shelf.section}
+              anchor={anchors.row(shelf.section)}
               title={shelfTitles[shelf.section].title}
               entries={shelf.items}
               more={{

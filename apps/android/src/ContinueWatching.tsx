@@ -1,11 +1,8 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
-import {
-  catalog_continue_watching,
-  catalog_dismiss_continue_watching,
-  type Api,
-} from "@foxytail/sdk";
+import { catalog_dismiss_continue_watching, type Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
+import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { Button } from "./controls";
@@ -15,6 +12,7 @@ import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { ProgressBar } from "./ProgressBar";
 import { textStyles } from "./typography";
+import { FocusRow, type RowAnchor } from "./FocusRow";
 
 function seriesTitle(item: Item) {
   return typeof item.metadata.series_title === "string" ? item.metadata.series_title : null;
@@ -203,21 +201,23 @@ export function ContinueWatching({
   version,
   run,
   play,
+  anchor,
 }: {
   api: Api;
   version: unknown;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
+  anchor?: RowAnchor;
 }) {
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
   useEffect(() => {
     let current = true;
     const timer = setTimeout(
       () =>
         void run(async () => {
-          const result = await catalog_continue_watching(api);
+          const result = await loadContinueWatching(api);
           if (current) setItems(result);
         }),
       150,
@@ -243,25 +243,29 @@ export function ContinueWatching({
   if (items.length === 0) return null;
   const featured = items.find((item) => item.artwork?.backdrop_fingerprint);
   return (
-    <View style={{ marginBottom: metrics.gap }}>
+    <>
       {theme.layout.backdrops && featured && (
         <Feature api={api} item={featured} play={() => play(featured)} />
       )}
-      <Text accessibilityRole="header" style={[textStyles.section, { marginBottom: 12 }]}>
-        Continue watching
-      </Text>
-      <FlatList
-        removeClippedSubviews={!Platform.isTV}
-        horizontal
-        data={items}
-        keyExtractor={(item) => item.id}
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -12 }}
-        contentContainerStyle={{ paddingVertical: 10, paddingHorizontal: 12 }}
-        initialNumToRender={6}
-        windowSize={5}
-        renderItem={({ item }) => <Card api={api} item={item} play={play} dismiss={dismiss} />}
-      />
-    </View>
+      <View onLayout={anchor?.onLayout} style={{ marginBottom: metrics.gap }}>
+        <Text accessibilityRole="header" style={[textStyles.section, { marginBottom: 12 }]}>
+          Continue watching
+        </Text>
+        <FocusRow anchor={anchor?.anchor}>
+          <FlatList
+            removeClippedSubviews={!Platform.isTV}
+            horizontal
+            data={items}
+            keyExtractor={(item) => item.id}
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -12 }}
+            contentContainerStyle={{ paddingVertical: 10, paddingHorizontal: 12 }}
+            initialNumToRender={6}
+            windowSize={5}
+            renderItem={({ item }) => <Card api={api} item={item} play={play} dismiss={dismiss} />}
+          />
+        </FocusRow>
+      </View>
+    </>
   );
 }

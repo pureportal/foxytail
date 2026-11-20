@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { filterValues } from "@foxytail/features";
 import { ActionRow, Button, Chip, SearchField } from "./controls";
 import { Text } from "./ThemedText";
@@ -102,18 +102,19 @@ export function SelectFilter<Value extends string>({
       )
     : options;
   const shown = matches.slice(0, shownChoices);
+  const search = searchable && (
+    <SearchField
+      style={{ maxWidth: 360 }}
+      accessibilityLabel={`Search ${label.toLowerCase()}`}
+      value={query}
+      maxLength={200}
+      onChangeText={setQuery}
+      returnKeyType="search"
+    />
+  );
   return (
     <FilterSection label={label}>
-      {searchable && (
-        <SearchField
-          style={{ maxWidth: 360 }}
-          accessibilityLabel={`Search ${label.toLowerCase()}`}
-          value={query}
-          maxLength={200}
-          onChangeText={setQuery}
-          returnKeyType="search"
-        />
-      )}
+      {!Platform.isTV && search}
       <ChoiceWrap>
         {shown.map(([option, text]) => (
           <Chip
@@ -124,6 +125,7 @@ export function SelectFilter<Value extends string>({
           />
         ))}
       </ChoiceWrap>
+      {Platform.isTV && search}
       {searchable && shown.length <= 1 && (
         <Text style={[textStyles.small, { color: palette.muted }]}>No matches</Text>
       )}
@@ -194,19 +196,20 @@ export function MultiFilter({
     setQuery("");
   };
   if (!all.length && !allowCustom) return null;
+  const search = (allowCustom || all.length > searchThreshold) && (
+    <SearchField
+      style={{ maxWidth: 360 }}
+      accessibilityLabel={`Search ${label.toLowerCase()}`}
+      value={query}
+      maxLength={200}
+      onChangeText={setQuery}
+      returnKeyType={custom ? "done" : "search"}
+      onSubmitEditing={addCustom}
+    />
+  );
   return (
     <FilterSection label={label} count={values.length}>
-      {(allowCustom || all.length > searchThreshold) && (
-        <SearchField
-          style={{ maxWidth: 360 }}
-          accessibilityLabel={`Search ${label.toLowerCase()}`}
-          value={query}
-          maxLength={200}
-          onChangeText={setQuery}
-          returnKeyType={custom ? "done" : "search"}
-          onSubmitEditing={addCustom}
-        />
-      )}
+      {!Platform.isTV && search}
       <ChoiceWrap>
         {choices.map((value) => {
           const on = selected.has(value.toLowerCase());
@@ -225,6 +228,7 @@ export function MultiFilter({
           <Chip icon="plus" title={`Add “${query.trim()}”`} disabled={full} action={addCustom} />
         )}
       </ChoiceWrap>
+      {Platform.isTV && search}
       {!choices.length && !custom && (
         <Text style={[textStyles.small, { color: palette.muted }]}>No matches</Text>
       )}

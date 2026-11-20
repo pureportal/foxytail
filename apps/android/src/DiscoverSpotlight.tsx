@@ -72,9 +72,7 @@ export function DiscoverSpotlight({
         <Button primary icon="info" title="Details" action={() => open(item)} />
         {count > 1 && (
           <>
-            <View style={{ transform: [{ scaleX: -1 }] }}>
-              <IconButton icon="chevronRight" label="Previous" action={() => step(-1)} />
-            </View>
+            <IconButton icon="chevronLeft" label="Previous" action={() => step(-1)} />
             <IconButton icon="chevronRight" label="Next" action={() => step(1)} />
             <View
               accessibilityLabel={`${index + 1} of ${count}`}

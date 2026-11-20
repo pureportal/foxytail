@@ -8,7 +8,6 @@ import {
   StyleSheet,
   TextInput,
   View,
-  Switch,
   Platform,
   ActivityIndicator,
   type TextInputProps,
@@ -39,11 +38,9 @@ export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
 }
 
 const focusScrollMargin = 72;
-const focusScrollEdge = Platform.isTV ? { start: 0, end: focusScrollMargin } : 0;
 export const listEndPadding = Platform.isTV ? focusScrollMargin : 32;
 export const focusInset = Platform.isTV ? 16 : 0;
 export const pageScroll = {
-  fadingEdgeLength: focusScrollEdge,
   style: { marginHorizontal: -focusInset },
   contentContainerStyle: {
     paddingHorizontal: focusInset,
@@ -86,11 +83,13 @@ export function Check({
   value,
   change,
   disabled = false,
+  preferredFocus = false,
 }: {
   label: string;
   value: boolean;
   change: (value: boolean) => void;
   disabled?: boolean;
+  preferredFocus?: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -101,6 +100,7 @@ export function Check({
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled: Platform.isTV ? undefined : disabled }}
       disabled={!Platform.isTV && disabled}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onPress={() => {
@@ -113,14 +113,11 @@ export function Check({
         disabled && styles.disabled,
       ]}
     >
-      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-        <Switch
-          focusable={false}
-          value={value}
-          disabled={disabled}
-          trackColor={{ false: palette.border, true: palette.accent }}
-          thumbColor={value ? palette.text : palette.muted}
-        />
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.switchTrack, value && { backgroundColor: palette.accent }]}
+      >
+        <View style={[styles.switchThumb, value && { alignSelf: "flex-end" }]} />
       </View>
       <Text style={styles.text}>{label}</Text>
     </Pressable>
@@ -257,6 +254,7 @@ export function IconButton({
         styles.iconButton,
         active && { backgroundColor: palette.accentSoft },
         focused && styles.iconFocused,
+        focused && Platform.isTV && styles.iconLabelled,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
@@ -266,6 +264,11 @@ export function IconButton({
         size={20}
         color={active ? palette.accent : focused ? palette.text : palette.muted}
       />
+      {focused && Platform.isTV && (
+        <Text numberOfLines={1} style={[styles.label, { color: palette.text }]}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -424,6 +427,7 @@ function createStyles(theme: Theme) {
       justifyContent: "center",
     },
     iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
+    iconLabelled: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 10 },
     chip: {
       flexDirection: "row",
       alignItems: "center",
@@ -439,10 +443,25 @@ function createStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
-      gap: 8,
+      gap: 10,
       minHeight: Platform.isTV ? controlHeight : minimumTouchTarget,
+      paddingLeft: 4,
       paddingRight: 12,
       borderRadius: metrics.radius,
+    },
+    switchTrack: {
+      width: Platform.isTV ? 36 : 40,
+      height: Platform.isTV ? 20 : 22,
+      padding: 2,
+      borderRadius: 999,
+      justifyContent: "center",
+      backgroundColor: `${palette.text}33`,
+    },
+    switchThumb: {
+      width: Platform.isTV ? 16 : 18,
+      height: Platform.isTV ? 16 : 18,
+      borderRadius: 999,
+      backgroundColor: "#ffffff",
     },
     pressed: { transform: [{ scale: 0.97 }] },
     disabled: { opacity: 0.45 },

@@ -110,9 +110,7 @@ export function AppTile({
         )}
         {moving && (
           <View style={[styles.moving, { backgroundColor: palette.scrim }]}>
-            <View style={styles.flipped}>
-              <Icon name="chevronRight" size={28} color={palette.text} />
-            </View>
+            <Icon name="chevronLeft" size={28} color={palette.text} />
             <Icon name="chevronRight" size={28} color={palette.text} />
           </View>
         )}
@@ -158,5 +156,4 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 4,
   },
-  flipped: { transform: [{ rotate: "180deg" }] },
 });

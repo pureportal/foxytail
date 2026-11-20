@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactElement } from "react";
-import { FlatList, Platform, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { FlatList, Platform, ScrollView, TVFocusGuideView, View } from "react-native";
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { DiscoverGenre, DiscoverItem, DiscoverPage, Identity } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
@@ -39,8 +39,10 @@ import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { useBack } from "./useBack";
+import { FocusRow, rowAnchorMargin } from "./FocusRow";
 
 type Open = (item: DiscoverItem, integration: string) => void;
+type DiscoverListEntry = ReturnType<typeof discoverListsFor>[number];
 type Run = (work: () => Promise<void>) => Promise<void>;
 
 const sortOptions = discoverSorts.map(([id, label]) => ({ id, label }));
@@ -95,6 +97,7 @@ function DiscoverRow({
   seeAllFocus,
   onSetup,
   action,
+  anchor,
 }: {
   api: Api;
   search: DiscoverSearch;
@@ -109,24 +112,26 @@ function DiscoverRow({
   seeAllFocus: { preferredFocus?: boolean; onFocused?: () => void };
   onSetup: (code: string) => void;
   action?: ReactElement;
+  anchor: (railTop: number | null) => void;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const metrics = themeMetrics(theme);
   const width = useRailCardWidth(search.kind === "music" ? "square" : "poster");
-  const [page, setPage] = useState<DiscoverPage | null>(null);
+  const railTop = useRef(0);
+  const [loaded, setLoaded] = useState<{ path: string; page: DiscoverPage } | null>(null);
   const path = discoverPagePath(search, 1, list);
   useEffect(() => {
     let active = true;
-    setPage(null);
     void run(async () => {
       const next = await loadPage(api, search, 1, list, (code) => active && onSetup(code));
-      if (active && next) setPage(next);
+      if (active && next) setLoaded({ path, page: next });
     });
     return () => {
       active = false;
     };
   }, [api, path, run, version]);
+  const page = loaded?.path === path ? loaded.page : null;
   const items = page?.items.filter((item) => !hideOwned || !item.in_library) ?? null;
   if (items && !items.length) return null;
   const choose = (item: DiscoverItem) => open(item, page!.integration_id);
@@ -134,7 +139,9 @@ function DiscoverRow({
   return (
     <View style={{ marginBottom: metrics.gap }}>
       {featured && items && (
-        <DiscoverSpotlight api={api} kind={search.kind} items={items} open={choose} />
+        <FocusRow anchor={() => anchor(null)}>
+          <DiscoverSpotlight api={api} kind={search.kind} items={items} open={choose} />
+        </FocusRow>
       )}
       {featured && !items && (
         <View
@@ -148,51 +155,58 @@ function DiscoverRow({
           }}
         />
       )}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text accessibilityRole="header" style={textStyles.section}>
-          {label}
-        </Text>
-        <Button
-          title="See all"
-          label={`See all ${label.toLowerCase()}`}
-          action={seeAll}
-          {...seeAllFocus}
-        />
-        {action}
-      </View>
-      {items ? (
-        <FlatList
-          removeClippedSubviews={!Platform.isTV}
-          horizontal
-          data={items}
-          keyExtractor={(item) => `${item.entity}:${item.id}`}
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -10 }}
-          contentContainerStyle={{ paddingVertical: 6 }}
-          renderItem={({ item }) => (
-            <DiscoverCard
-              api={api}
-              kind={search.kind}
-              item={item}
-              width={width}
-              open={() => choose(item)}
-            />
-          )}
-        />
-      ) : (
-        <View
-          style={{
-            flexDirection: "row",
-            marginHorizontal: -10,
-            paddingVertical: 6,
-            overflow: "hidden",
-          }}
+      <View onLayout={(event) => (railTop.current = event.nativeEvent.layout.y)}>
+        <TVFocusGuideView
+          trapFocusRight={Platform.isTV}
+          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
         >
-          {Array.from({ length: 8 }, (_, index) => (
-            <DiscoverCardPlaceholder key={index} kind={search.kind} width={width} />
-          ))}
-        </View>
-      )}
+          <Text accessibilityRole="header" style={textStyles.section}>
+            {label}
+          </Text>
+          <Button
+            title="See all"
+            label={`See all ${label.toLowerCase()}`}
+            action={seeAll}
+            {...seeAllFocus}
+          />
+          {action}
+        </TVFocusGuideView>
+        {items ? (
+          <FocusRow anchor={() => anchor(railTop.current)}>
+            <FlatList
+              removeClippedSubviews={!Platform.isTV}
+              horizontal
+              data={items}
+              keyExtractor={(item) => `${item.entity}:${item.id}`}
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -10 }}
+              contentContainerStyle={{ paddingVertical: 6 }}
+              renderItem={({ item }) => (
+                <DiscoverCard
+                  api={api}
+                  kind={search.kind}
+                  item={item}
+                  width={width}
+                  open={() => choose(item)}
+                />
+              )}
+            />
+          </FocusRow>
+        ) : (
+          <View
+            style={{
+              flexDirection: "row",
+              marginHorizontal: -10,
+              paddingVertical: 6,
+              overflow: "hidden",
+            }}
+          >
+            {Array.from({ length: 8 }, (_, index) => (
+              <DiscoverCardPlaceholder key={index} kind={search.kind} width={width} />
+            ))}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -220,17 +234,23 @@ function DiscoverGrid({
 }) {
   const styles = useStyles();
   const grid = usePosterColumns(search.kind === "music" ? "square" : "poster");
-  const [pages, setPages] = useState<DiscoverPage[] | null>(null);
+  const [loaded, setLoaded] = useState<{ path: string; pages: DiscoverPage[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const path = discoverPagePath(search, 1, list);
+  const pages = loaded?.path === path ? loaded.pages : null;
+  const loadedCount = pages?.length ?? 1;
   useEffect(() => {
     let active = true;
-    setPages(null);
     setLoading(true);
     void run(async () => {
       try {
-        const page = await loadPage(api, search, 1, list, (code) => active && onSetup(code));
-        if (active && page) setPages([page]);
+        const fresh = await Promise.all(
+          Array.from({ length: loadedCount }, (_, index) =>
+            loadPage(api, search, index + 1, list, (code) => active && onSetup(code)),
+          ),
+        );
+        const complete = fresh.filter((page): page is DiscoverPage => page !== null);
+        if (active && complete.length) setLoaded({ path, pages: complete });
       } finally {
         if (active) setLoading(false);
       }
@@ -254,7 +274,10 @@ function DiscoverGrid({
     void run(async () => {
       try {
         const next = await loadPage(api, search, last.page + 1, list, onSetup);
-        if (next) setPages((current) => [...(current ?? []), next]);
+        if (next)
+          setLoaded((current) =>
+            current?.path === path ? { path, pages: [...current.pages, next] } : current,
+          );
       } finally {
         setLoading(false);
       }
@@ -308,17 +331,20 @@ function DiscoverGrid({
 export function Discover({
   api,
   identity,
+  active,
   run,
   openRequests,
   openLibrary,
 }: {
   api: Api;
   identity: Identity;
+  active: boolean;
   run: Run;
   openRequests: () => void;
   openLibrary: (tab: "books" | "music") => void;
 }) {
   const styles = useStyles();
+  const rows = useRef<FlatList<DiscoverListEntry>>(null);
   const [search, setSearch] = useState(browse);
   const [list, setList] = useState<DiscoverList | null>(null);
   const [returnList, setReturnList] = useState<DiscoverList | null>(null);
@@ -392,7 +418,7 @@ export function Discover({
     setQuery("");
     setSearch((value) => ({ ...browse, kind: value.kind, category: value.category }));
   };
-  useBack(reset, !browsing);
+  useBack(reset, active && !browsing);
   const choose = (next: DiscoverKind) => {
     setList((value) =>
       value && discoverListsFor(next, current.category).some(([entry]) => entry === value)
@@ -531,6 +557,7 @@ export function Discover({
         <ScrollView>{header}</ScrollView>
       ) : browsing ? (
         <FlatList
+          ref={rows}
           removeClippedSubviews={!Platform.isTV}
           {...pageScroll}
           data={lists}
@@ -558,6 +585,16 @@ export function Discover({
               }
               onSetup={setSetup}
               action={autoRequest(value, label)}
+              anchor={(railTop) =>
+                railTop === null
+                  ? rows.current?.scrollToOffset({ offset: 0, animated: true })
+                  : rows.current?.scrollToIndex({
+                      index,
+                      viewPosition: 0,
+                      viewOffset: rowAnchorMargin - railTop,
+                      animated: true,
+                    })
+              }
             />
           )}
         />

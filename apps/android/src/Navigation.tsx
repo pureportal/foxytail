@@ -313,6 +313,7 @@ export function Navigation({
       <TVFocusGuideView
         accessibilityRole="tablist"
         destinations={entry}
+        trapFocusUp={Platform.isTV}
         trapFocusDown={Platform.isTV}
         trapFocusLeft={Platform.isTV}
         style={styles.sidebar}
@@ -429,13 +430,10 @@ function createNavigationStyles(theme: Theme) {
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     sidebar: {
       width: Platform.isTV ? 168 : 228,
-      overflow: "hidden",
       borderRadius: metrics.panelRadius * 1.35,
       borderWidth: 1,
       borderColor: palette.glassBorder,
       backgroundColor: palette.glass,
-      backgroundImage: `linear-gradient(160deg, ${palette.accentTint} 0%, ${palette.clear} 40%)`,
-      boxShadow: "0 10px 24px -12px #0000008c",
     },
     sidebarContent: { flexGrow: 1, padding: 8, gap: 2 },
     tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
@@ -462,7 +460,6 @@ function createNavigationStyles(theme: Theme) {
     },
     selected: {
       backgroundColor: palette.hairline,
-      backgroundImage: `linear-gradient(90deg, ${palette.accentTint}, ${palette.clear} 85%)`,
       borderColor: palette.accentTint,
     },
     focused: {
