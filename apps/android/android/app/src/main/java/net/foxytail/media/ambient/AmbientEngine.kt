@@ -50,6 +50,7 @@ private class AmbientRun {
     private var renderedAt = 0L
     private var lastSent = 0L
     private var lastActive = 0L
+    private var idle = false
 
     fun update(next: AmbientConfig) {
         handler.post {
@@ -94,20 +95,25 @@ private class AmbientRun {
         val current = config ?: return
         val started = SystemClock.elapsedRealtime()
         if (current.screen) receive(current, ScreenFrames.latest())
-        else AppFrames.request(handler) { captured -> if (config === current) receive(current, captured) }
-        val idle = render(current, started)
+        else
+            AppFrames.request(handler) { captured ->
+                if (config !== current) return@request
+                receive(current, captured)
+                render(current, SystemClock.elapsedRealtime())
+            }
+        if (started - renderedAt >= FRAME_MS) render(current, started)
         handler.postDelayed(tick, if (idle) IDLE_MS else (FRAME_MS - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(1))
     }
 
     private fun receive(current: AmbientConfig, captured: AmbientFrame?) {
         if (captured != null && captured === frame) return
         frame = captured
-        if (!current.blackBars) bounds.reset() else if (captured != null) bounds.update(captured)
+        if (!current.blackBars) bounds.reset() else if (captured != null) bounds.update(captured, SystemClock.elapsedRealtime())
         outputs.forEach { it.mixer.aim(captured, bounds) }
     }
 
-    private fun render(current: AmbientConfig, now: Long): Boolean {
-        val out = socket ?: return true
+    private fun render(current: AmbientConfig, now: Long) {
+        val out = socket ?: return
         val seconds = ((now - renderedAt).coerceIn(0, MAX_STEP_MS)) / 1000f
         renderedAt = now
         val marked = highlight?.takeIf { now < it.until }
@@ -116,7 +122,7 @@ private class AmbientRun {
                 if (marked?.controller == output.target.id) output.mixer.highlight(marked.start, marked.count)
                 else output.mixer.step(seconds, current)
             }
-        val idle = frame == null && marked == null && outputs.all { it.mixer.dark }
+        idle = frame == null && marked == null && outputs.all { it.mixer.dark }
         if (!idle) lastActive = now
         val released = idle && now - lastActive >= RELEASE_MS
         if (released) outputs.forEach { it.power.release() }
@@ -127,7 +133,6 @@ private class AmbientRun {
             }
             lastSent = now
         }
-        return idle
     }
 
     private companion object {

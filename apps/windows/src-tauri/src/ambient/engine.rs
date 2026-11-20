@@ -189,7 +189,7 @@ fn run(shared: &Mutex<Shared>, window: &Window) {
         if !config.black_bars {
             bounds.reset();
         } else if let Some(frame) = &frame {
-            bounds.update(frame);
+            bounds.update(frame, Instant::now());
         }
         for (output, target) in outputs.iter_mut().zip(&config.targets) {
             output.mixer.aim(target, frame.as_ref(), &bounds);

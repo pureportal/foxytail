@@ -8,14 +8,14 @@ pub struct Frame {
 
 const SAMPLES: usize = 16;
 const DARK: u32 = 24;
-const STABLE_FRAMES: u32 = 15;
+const STABLE: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Default)]
 pub struct ContentBounds {
     pub top: usize,
     pub left: usize,
     candidate: (usize, usize),
-    stable: u32,
+    since: Option<std::time::Instant>,
 }
 
 fn luma(color: u32) -> u32 {
@@ -33,7 +33,7 @@ impl ContentBounds {
         *self = Self::default();
     }
 
-    pub fn update(&mut self, frame: &Frame) {
+    pub fn update(&mut self, frame: &Frame, now: std::time::Instant) {
         let (width, height) = (frame.width, frame.height);
         let rows = dark_lines(height / 3, |line, step| {
             frame.pixels[line * width + step * width / SAMPLES]
@@ -44,24 +44,33 @@ impl ContentBounds {
         if rows == height / 3 && columns == width / 3 {
             return;
         }
-        if (rows, columns) != self.candidate {
+        self.top = self.top.min(rows);
+        self.left = self.left.min(columns);
+        if (rows, columns) != self.candidate || self.since.is_none() {
             self.candidate = (rows, columns);
-            self.stable = 0;
-            return;
-        }
-        self.stable += 1;
-        if self.stable >= STABLE_FRAMES {
+            self.since = Some(now);
+        } else if self.since.is_some_and(|since| now - since >= STABLE) {
             (self.top, self.left) = (rows, columns);
         }
     }
 }
 
 const SCENE_CHANGE: f32 = 48.;
+const HOLD: f32 = 0.6;
+const GAMMA: f32 = 2.2;
+
+fn linear(level: f32) -> f32 {
+    255. * (level / 255.).powf(GAMMA)
+}
+
+fn encoded(light: f32) -> f32 {
+    255. * (light / 255.).powf(GAMMA.recip())
+}
 
 pub struct Mixer {
     goal: Vec<f32>,
     smoothed: Vec<f32>,
-    residual: Vec<f32>,
+    shown: Vec<u8>,
     output: Vec<u8>,
     channels: usize,
 }
@@ -72,7 +81,7 @@ impl Mixer {
         Self {
             goal: vec![0.; target.led_count() * 3],
             smoothed: vec![0.; target.led_count() * 3],
-            residual: vec![0.; target.led_count() * 3],
+            shown: vec![0; target.led_count() * 3],
             output: vec![0; target.led_count() * channels],
             channels,
         }
@@ -143,11 +152,7 @@ impl Mixer {
 
     fn encode(&mut self, brightness: f32) -> &[u8] {
         for (led, color) in self.smoothed.as_chunks::<3>().0.iter().enumerate() {
-            let mut scaled = [
-                color[0] * brightness,
-                color[1] * brightness,
-                color[2] * brightness,
-            ];
+            let mut scaled = color.map(|level| linear(level) * brightness);
             let slot = &mut self.output[led * self.channels..(led + 1) * self.channels];
             if self.channels == 4 {
                 let white = scaled[0].min(scaled[1]).min(scaled[2]);
@@ -155,11 +160,11 @@ impl Mixer {
                 slot[3] = white.round().clamp(0., 255.) as u8;
             }
             for channel in 0..3 {
-                let residual = &mut self.residual[led * 3 + channel];
-                let wanted = scaled[channel] + *residual;
-                let shown = wanted.round().clamp(0., 255.);
-                *residual = (wanted - shown).clamp(-1., 1.);
-                slot[channel] = shown as u8;
+                let shown = &mut self.shown[led * 3 + channel];
+                if (scaled[channel] - *shown as f32).abs() > HOLD {
+                    *shown = scaled[channel].round().clamp(0., 255.) as u8;
+                }
+                slot[channel] = *shown;
             }
         }
         &self.output
@@ -175,21 +180,21 @@ fn average(frame: &Frame, zone: &[f32], bounds: &ContentBounds) -> [f32; 3] {
         .clamp(x0 + 1, bounds.left + width);
     let y1 = (bounds.top + ((zone[1] + zone[3]) * height as f32) as usize)
         .clamp(y0 + 1, bounds.top + height);
-    let mut sum = [0u32; 3];
+    let light = &*LINEAR;
+    let mut sum = [0f32; 3];
     for y in y0..y1 {
         for &color in &frame.pixels[y * frame.width + x0..y * frame.width + x1] {
-            sum[0] += color >> 16 & 0xFF;
-            sum[1] += color >> 8 & 0xFF;
-            sum[2] += color & 0xFF;
+            sum[0] += light[(color >> 16 & 0xFF) as usize];
+            sum[1] += light[(color >> 8 & 0xFF) as usize];
+            sum[2] += light[(color & 0xFF) as usize];
         }
     }
     let area = ((x1 - x0) * (y1 - y0)) as f32;
-    [
-        sum[0] as f32 / area,
-        sum[1] as f32 / area,
-        sum[2] as f32 / area,
-    ]
+    sum.map(|total| encoded(total / area))
 }
+
+static LINEAR: std::sync::LazyLock<[f32; 256]> =
+    std::sync::LazyLock::new(|| std::array::from_fn(|level| linear(level as f32)));
 
 #[cfg(test)]
 mod tests {
@@ -235,17 +240,43 @@ mod tests {
         let mut mixer = Mixer::new(&target);
         settle(&mut mixer, &target, &config, 100);
         mixer.aim(&target, Some(&frame(124)), &ContentBounds::default());
-        let mut previous = 100;
+        let start = linear(100.).round() as i32;
+        let end = linear(124.).round() as i32;
+        let mut previous = start;
         let mut reached = None;
         for tick in 1..=30 {
             let shown = mixer.step(TICK, &config)[0] as i32;
-            assert!(shown >= previous - 1 && shown - previous <= 8);
-            if reached.is_none() && shown >= 120 {
+            assert!(shown >= previous - 1 && shown - previous <= 6);
+            if reached.is_none() && shown >= end - 2 {
                 reached = Some(tick);
             }
             previous = shown;
         }
         assert!(reached.is_some_and(|tick| tick <= 9));
+    }
+
+    #[test]
+    fn dark_content_stays_dark() {
+        let (target, config) = setup();
+        let mut mixer = Mixer::new(&target);
+        settle(&mut mixer, &target, &config, 44);
+        assert!(mixer.step(TICK, &config)[0] <= 6);
+    }
+
+    #[test]
+    fn zones_mix_in_linear_light() {
+        let (target, config) = setup();
+        let mut mixer = Mixer::new(&target);
+        let split = Frame {
+            width: 2,
+            height: 1,
+            pixels: vec![0xFF_FF_FF, 0],
+        };
+        mixer.aim(&target, Some(&split), &ContentBounds::default());
+        for _ in 0..120 {
+            mixer.step(TICK, &config);
+        }
+        assert!((126..=129).contains(&mixer.step(TICK, &config)[0]));
     }
 
     #[test]
@@ -259,12 +290,75 @@ mod tests {
     }
 
     #[test]
-    fn dithering_keeps_fractional_levels() {
+    fn static_images_hold_a_steady_level() {
         let (target, mut config) = setup();
         config.brightness = 0.1;
         let mut mixer = Mixer::new(&target);
         settle(&mut mixer, &target, &config, 104);
-        let total: u32 = (0..100).map(|_| mixer.step(TICK, &config)[0] as u32).sum();
-        assert_eq!(total, 1040);
+        let shown: Vec<u8> = (0..100).map(|_| mixer.step(TICK, &config)[0]).collect();
+        assert!(shown.iter().all(|level| *level == shown[0]));
+        assert!((shown[0] as f32 - linear(104.) * 0.1).abs() <= 0.6);
+    }
+
+    #[test]
+    fn black_turns_the_light_off() {
+        let (target, config) = setup();
+        let mut mixer = Mixer::new(&target);
+        settle(&mut mixer, &target, &config, 60);
+        settle(&mut mixer, &target, &config, 0);
+        assert_eq!(mixer.step(TICK, &config)[0], 0);
+    }
+
+    fn letterboxed(bars: usize, content: u32) -> Frame {
+        let (width, height) = (64, 36);
+        let pixels = (0..width * height)
+            .map(|index| {
+                let row = index / width;
+                if row < bars || row >= height - bars {
+                    0
+                } else {
+                    content
+                }
+            })
+            .collect();
+        Frame {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    #[test]
+    fn bars_grow_only_after_holding_steady() {
+        let start = std::time::Instant::now();
+        let mut bounds = ContentBounds::default();
+        bounds.update(&letterboxed(4, 0x80_80_80), start);
+        bounds.update(
+            &letterboxed(4, 0x80_80_80),
+            start + std::time::Duration::from_millis(500),
+        );
+        assert_eq!(bounds.top, 0);
+        bounds.update(
+            &letterboxed(4, 0x80_80_80),
+            start + std::time::Duration::from_millis(1000),
+        );
+        assert_eq!(bounds.top, 4);
+    }
+
+    #[test]
+    fn content_inside_bars_is_used_at_once() {
+        let start = std::time::Instant::now();
+        let mut bounds = ContentBounds::default();
+        bounds.update(&letterboxed(8, 0x80_80_80), start);
+        bounds.update(
+            &letterboxed(8, 0x80_80_80),
+            start + std::time::Duration::from_secs(1),
+        );
+        assert_eq!(bounds.top, 8);
+        bounds.update(
+            &letterboxed(2, 0x80_80_80),
+            start + std::time::Duration::from_millis(1033),
+        );
+        assert_eq!(bounds.top, 2);
     }
 }
