@@ -7,6 +7,7 @@ pub(super) struct Request {
     pub kind: String,
     pub protected: bool,
     pub fingerprint: String,
+    pub automatic: bool,
     owner: Uuid,
 }
 
@@ -18,13 +19,14 @@ impl Request {
 }
 
 pub(super) async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Request> {
-    let (status,kind,protected,owner,snapshot):(String,String,bool,Uuid,Value)=sqlx::query_as("SELECT status,kind,protected,profile_id,jsonb_build_array(title,kind,protected,scope,source_metadata) FROM requests WHERE id=$1 FOR UPDATE")
+    let (status,kind,protected,owner,snapshot,automatic):(String,String,bool,Uuid,Value,bool)=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT status,kind,protected,profile_id,jsonb_build_array(title,kind,protected,scope,source_metadata),{} FROM requests r WHERE id=$1 FOR UPDATE", crate::requests::automatic_sql("r"))))
         .bind(id).fetch_one(connection).await?;
     Ok(Request {
         status,
         kind,
         protected,
         owner,
+        automatic,
         fingerprint: security::digest(&snapshot.to_string()),
     })
 }

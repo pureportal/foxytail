@@ -190,15 +190,6 @@ await withCacheContainers(
       const media = await request(route(playback.media_url));
       assert.equal(media.status, 200);
       assert.equal(createHash("sha256").update(media.body).digest("hex"), original);
-      assert.equal(
-        (await request(`/api/v1/requests/${mediaRequest.id}/automatic-acquisition`, "DELETE"))
-          .status,
-        204,
-      );
-      assert.equal(
-        (await api(`/api/v1/requests/${mediaRequest.id}`)).request.automatic_acquisition,
-        false,
-      );
       const selection = await db.query(
         `SELECT state FROM "${schema}".automatic_acquisitions WHERE request_id=$1`,
         [mediaRequest.id],
@@ -220,7 +211,6 @@ await withCacheContainers(
             verifiedNfoImport: true,
             originalBytesPreserved: true,
             originalPlayback: true,
-            disableAutomaticPolicy: true,
             counts: await state(),
           },
           null,

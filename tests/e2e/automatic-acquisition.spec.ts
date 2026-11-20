@@ -159,15 +159,6 @@ for (const unconfirmed of [false, true])
             .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
             .getByRole("button", { name: "Close", exact: true })
             .click();
-          await row
-            .getByRole("button", { name: "Disable automatic downloads", exact: true })
-            .click();
-          await expect.poll(async () => (await detail()).automatic_acquisition).toBe(false);
-          const monitor = await (
-            await page.request.get(`/api/v1/requests/${request}/search-monitor`)
-          ).json();
-          expect(monitor.enabled).toBe(true);
-          expect(monitor.automatic).toBeNull();
           expect(fixture.stats().submissions).toBe(0);
         } else {
           await expect

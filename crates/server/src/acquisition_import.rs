@@ -138,6 +138,50 @@ pub(crate) async fn schedule(
     Ok(id)
 }
 
+type StalledImport = (Uuid, String, Option<String>, Option<Uuid>, Value);
+
+pub(crate) async fn requeue(tx: &mut Transaction<'_, Postgres>, request: Uuid) -> ApiResult<bool> {
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status,kind FROM requests WHERE id=$1 FOR UPDATE")
+            .bind(request)
+            .fetch_optional(&mut **tx)
+            .await?;
+    let Some((request_status, kind)) = row else {
+        return Ok(false);
+    };
+    let latest: Option<StalledImport> = sqlx::query_as("SELECT id,status,source_directory,library_id,details FROM acquisitions WHERE request_id=$1 AND status='needs_attention' AND source_directory IS NOT NULL ORDER BY submitted_at DESC NULLS LAST,id DESC LIMIT 1 FOR UPDATE")
+        .bind(request)
+        .fetch_optional(&mut **tx)
+        .await?;
+    let Some((id, status, source, previous, details)) = latest else {
+        return Ok(false);
+    };
+    if ready_for_import(&status, &request_status, source.as_ref()).is_err() {
+        return Ok(false);
+    }
+    let library = match previous {
+        Some(library) => library,
+        None => {
+            crate::catalog::destinations::for_request(tx, request)
+                .await?
+                .library
+        }
+    };
+    accepts(&target(tx, library, &kind).await?)?;
+    let pending = Pending {
+        id,
+        request,
+        kind,
+        library: previous,
+        details,
+    };
+    match queue(tx, pending, library, None, None).await {
+        Ok(()) => Ok(true),
+        Err(ApiError(_, "import_not_ready" | "import_destination_locked")) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 pub(crate) async fn confirm_identity(
     state: &AppState,
     id: Uuid,
@@ -251,20 +295,46 @@ async fn run_mode(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> 
                 &mut tx,
                 request,
                 "needs_attention",
-                Some(
-                    outcome
-                        .as_ref()
-                        .err()
-                        .and_then(|error| error.downcast_ref::<identity::IdentityIssue>())
-                        .map(|issue| issue.0)
-                        .unwrap_or("import_failed"),
-                ),
+                outcome.as_ref().err().map(failure_reason),
             )
             .await?;
         }
         tx.commit().await?;
     }
     outcome
+}
+
+async fn source_bytes(source: &Path) -> Result<u64> {
+    let mut total = 0;
+    let mut pending = vec![source.to_path_buf()];
+    while let Some(path) = pending.pop() {
+        let metadata = tokio::fs::symlink_metadata(&path).await?;
+        if metadata.is_dir() {
+            let mut entries = tokio::fs::read_dir(&path).await?;
+            while let Some(entry) = entries.next_entry().await? {
+                pending.push(entry.path());
+            }
+        } else if metadata.is_file() {
+            total += metadata.len();
+        }
+    }
+    Ok(total)
+}
+
+fn failure_reason(error: &anyhow::Error) -> &'static str {
+    if let Some(issue) = error.downcast_ref::<identity::IdentityIssue>() {
+        return issue.0;
+    }
+    let storage_full = error.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|io| io.kind() == std::io::ErrorKind::StorageFull)
+    });
+    if storage_full {
+        "import_storage_full"
+    } else {
+        "import_failed"
+    }
 }
 
 async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
@@ -349,22 +419,47 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
                 }
             }
         };
-        crate::catalog::folders::destination(
-            &mut connection,
-            acquisition.library_id,
-            &kind,
-            section,
-            preferred,
-        )
-        .await
-        .map_err(|error| anyhow::anyhow!(error.1))?
+        let landed: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM import_journal WHERE acquisition_id=$1 AND state IN ('copied','published'))")
+            .bind(id)
+            .fetch_one(&mut *connection)
+            .await?;
+        let chosen = if landed {
+            crate::catalog::folders::destination(
+                &mut connection,
+                acquisition.library_id,
+                &kind,
+                section,
+                preferred,
+            )
+            .await
+        } else {
+            crate::catalog::folders::with_room(
+                &mut connection,
+                acquisition.library_id,
+                &kind,
+                section,
+                preferred,
+                source_bytes(&source).await?,
+            )
+            .await
+        };
+        chosen.map_err(|error| match error.1 {
+            "import_storage_full" => identity::reject("import_storage_full"),
+            code => anyhow::anyhow!(code),
+        })?
     };
-    if folder.is_none() {
-        sqlx::query("UPDATE acquisitions SET folder_id=$2 WHERE id=$1 AND folder_id IS NULL")
+    if folder != Some(destination.id) {
+        let mut tx = state.db.begin().await?;
+        sqlx::query("UPDATE acquisitions SET folder_id=$2 WHERE id=$1")
             .bind(id)
             .bind(destination.id)
-            .execute(&state.db)
+            .execute(&mut *tx)
             .await?;
+        sqlx::query("DELETE FROM import_journal WHERE acquisition_id=$1 AND state NOT IN ('copied','published')")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
     }
     let root = jobs::safe_path(Path::new(&destination.path), Path::new(&destination.path)).await?;
     if crate::books::is_book_kind(&kind) {

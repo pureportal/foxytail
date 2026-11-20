@@ -92,7 +92,7 @@ pub(crate) async fn create_in(
             "unavailable",
         ));
     }
-    store(
+    let created = store(
         connection,
         &policy,
         current.profile_id,
@@ -100,7 +100,9 @@ pub(crate) async fn create_in(
         Some(current.session_id),
         input,
     )
-    .await
+    .await?;
+    crate::integrations::indexer::monitor::automate(connection, created.id).await?;
+    Ok(created)
 }
 
 pub(crate) async fn create_automatic(

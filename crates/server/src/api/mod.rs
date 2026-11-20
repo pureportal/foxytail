@@ -120,7 +120,6 @@ impl Modify for Security {
         crate::integrations::indexer::search::pages::next,
         crate::integrations::indexer::browse::list, crate::integrations::indexer::submit,
         crate::integrations::indexer::monitor::inspect, crate::integrations::indexer::monitor::update,
-        crate::integrations::indexer::automatic::disable,
         crate::wanted::inspect, crate::wanted::update,
         crate::naming::inspect, crate::naming::update, crate::naming::preview,
         crate::acquisition_import::review::inspect,

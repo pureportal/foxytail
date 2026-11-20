@@ -354,6 +354,9 @@ pub(crate) async fn run(state: &AppState, request_id: Uuid) -> anyhow::Result<Op
                 .max(Duration::from_secs(1)),
         ));
     }
+    if let Err(error) = crate::metadata::details::refresh_request(state, request_id).await {
+        tracing::warn!(error_code = "request_release_dates_unavailable", cause = %error, "Release dates not refreshed");
+    }
     let order = priority::ordered(&mut *state.db.acquire().await?)
         .await
         .map_err(|error| anyhow::anyhow!(error.1))?;
@@ -470,6 +473,66 @@ pub(crate) async fn search_now(
         .await?
         .rows_affected()
         > 0)
+}
+
+const AUTOMATIC_INTERVAL_SECONDS: i32 = 3600;
+
+pub(crate) async fn automate(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+) -> ApiResult<bool> {
+    let authority: Option<Uuid> = sqlx::query_scalar("SELECT p.id FROM requests r JOIN profiles p ON p.id=r.profile_id OR NOT r.protected JOIN accounts a ON a.id=p.account_id WHERE r.id=$1 AND r.status='monitoring' AND a.admin AND a.adult AND NOT EXISTS(SELECT 1 FROM request_search_monitors m WHERE m.request_id=r.id AND m.enabled AND m.automatic_library_id IS NOT NULL) ORDER BY p.id=r.profile_id DESC,a.created_at,p.id LIMIT 1")
+        .bind(request)
+        .fetch_optional(&mut *connection)
+        .await?;
+    let Some(profile) = authority else {
+        return Ok(false);
+    };
+    if priority::current(&priority::ordered(connection).await?, None).is_none() {
+        return Ok(false);
+    }
+    let now: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&mut *connection)
+        .await?;
+    let schedule = Schedule {
+        enabled: true,
+        interval_seconds: AUTOMATIC_INTERVAL_SECONDS,
+        next_search_at: now,
+        automatic: true,
+        language: None,
+        format: ReleaseFormat::default(),
+    };
+    match store(connection, request, profile, schedule).await {
+        Ok(()) => Ok(true),
+        Err(ApiError(
+            _,
+            "library_folder_unavailable"
+            | "read_only_library"
+            | "import_library_mismatch"
+            | "import_library_unavailable"
+            | "unavailable",
+        )) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn automate_unmonitored(state: &AppState) -> ApiResult<()> {
+    let pending: Vec<Uuid> = sqlx::query_scalar("SELECT r.id FROM requests r WHERE r.status='monitoring' AND NOT EXISTS(SELECT 1 FROM request_search_monitors m WHERE m.request_id=r.id) ORDER BY r.created_at,r.id LIMIT 50")
+        .fetch_all(&state.db)
+        .await?;
+    for request in pending {
+        let mut tx = state.db.begin().await?;
+        let ready: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM requests WHERE id=$1 AND status='monitoring' FOR UPDATE)",
+        )
+        .bind(request)
+        .fetch_one(&mut *tx)
+        .await?;
+        if ready && automate(&mut tx, request).await? {
+            tx.commit().await?;
+        }
+    }
+    Ok(())
 }
 
 async fn pause_unauthorized(state: &AppState, request: Uuid, generation: Uuid) -> ApiResult<()> {

@@ -312,34 +312,44 @@ pub(crate) async fn copy_file(state: &AppState, id: Uuid) -> Result<Uuid> {
         if tokio::fs::try_exists(&temp).await? {
             tokio::fs::remove_file(&temp).await?;
         }
-        let source_size = tokio::fs::metadata(&source).await?.len();
-        let mut reader = tokio::io::BufReader::with_capacity(
-            COPY_BUFFER_BYTES,
-            tokio::fs::File::open(&source).await?.take(
-                source_size
-                    .checked_add(1)
-                    .ok_or_else(|| anyhow::anyhow!("Import size exceeds limit"))?,
-            ),
-        );
-        let mut writer = tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)
-            .await?;
-        writer.set_max_buf_size(COPY_BUFFER_BYTES);
-        let copied = tokio::io::copy_buf(&mut reader, &mut writer).await?;
-        ensure!(copied == source_size, "Source changed during import");
-        writer.flush().await?;
-        writer.sync_all().await?;
-        drop(writer);
-        ensure!(
-            jobs::fingerprint(&temp).await? == fingerprint
-                && jobs::fingerprint(&source).await? == fingerprint,
-            "Source changed during import"
-        );
-        assets::validate(state, &temp, &kind, asset).await?;
-        tokio::fs::hard_link(&temp, destination).await?;
-        tokio::fs::remove_file(&temp).await?;
+        let copied = async {
+            let source_size = tokio::fs::metadata(&source).await?.len();
+            let mut reader = tokio::io::BufReader::with_capacity(
+                COPY_BUFFER_BYTES,
+                tokio::fs::File::open(&source).await?.take(
+                    source_size
+                        .checked_add(1)
+                        .ok_or_else(|| anyhow::anyhow!("Import size exceeds limit"))?,
+                ),
+            );
+            let mut writer = tokio::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp)
+                .await?;
+            writer.set_max_buf_size(COPY_BUFFER_BYTES);
+            let copied = tokio::io::copy_buf(&mut reader, &mut writer).await?;
+            ensure!(copied == source_size, "Source changed during import");
+            writer.flush().await?;
+            writer.sync_all().await?;
+            drop(writer);
+            ensure!(
+                jobs::fingerprint(&temp).await? == fingerprint
+                    && jobs::fingerprint(&source).await? == fingerprint,
+                "Source changed during import"
+            );
+            assets::validate(state, &temp, &kind, asset).await?;
+            tokio::fs::hard_link(&temp, destination).await?;
+            Ok::<_, anyhow::Error>(())
+        }
+        .await;
+        let removed = tokio::fs::remove_file(&temp).await;
+        copied?;
+        if let Err(error) = removed
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(error.into());
+        }
     }
     sqlx::query("UPDATE import_journal SET state='copied',updated_at=now() WHERE id=$1")
         .bind(id)

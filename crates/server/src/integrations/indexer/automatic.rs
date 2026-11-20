@@ -13,10 +13,7 @@ use crate::{
     error::{ApiError, ApiResult},
     jobs, requests, security,
 };
-use axum::{
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode},
-};
+use axum::http::StatusCode;
 use serde_json::json;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -129,57 +126,6 @@ pub(crate) async fn queue(
     .await?;
     tx.commit().await?;
     Ok(Outcome::Settled(None))
-}
-
-#[utoipa::path(delete,path="/api/v1/requests/{id}/automatic-acquisition",operation_id="request_automatic_acquisition_disable",tag="acquisition",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
-pub async fn disable(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> ApiResult<StatusCode> {
-    let identity = crate::auth::authenticate(&state, &headers).await?;
-    identity.require_admin()?;
-    let mut tx = state.db.begin().await?;
-    let (old, protected, owner): (String, bool, Uuid) =
-        sqlx::query_as("SELECT status,protected,profile_id FROM requests WHERE id=$1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    let identity =
-        crate::auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    identity.require_admin()?;
-    identity.require_private_access(protected, owner)?;
-    sqlx::query("UPDATE request_search_monitors SET automatic_library_id=NULL,automatic_folder_id=NULL,active_search_id=NULL,generation=$2,updated_at=now() WHERE request_id=$1").bind(id).bind(Uuid::new_v4()).execute(&mut *tx).await?;
-    let cancelled = cancel_pending(&mut tx, id, "automatic_acquisition_disabled").await?;
-    if old == "selected" && cancelled {
-        requests::record_change(
-            &mut tx,
-            id,
-            "monitoring",
-            Some("automatic_acquisition_disabled"),
-        )
-        .await?;
-    }
-    let next:Option<chrono::DateTime<chrono::Utc>>=sqlx::query_scalar("SELECT m.next_search_at FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.request_id=$1 AND m.enabled AND r.status='monitoring'").bind(id).fetch_optional(&mut *tx).await?;
-    if let Some(next) = next {
-        let job = jobs::enqueue_in(
-            &mut tx,
-            "release_search",
-            json!({"request_id":id}),
-            format!("release_search:{id}"),
-        )
-        .await?;
-        sqlx::query(
-            "UPDATE jobs SET available_at=GREATEST($2,now()) WHERE id=$1 AND state='queued'",
-        )
-        .bind(job)
-        .bind(next)
-        .execute(&mut *tx)
-        .await?;
-    }
-    tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) async fn cancel_pending(

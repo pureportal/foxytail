@@ -98,7 +98,7 @@ pub(super) async fn request(
             );
             bytes.extend_from_slice(&chunk);
         }
-        Ok::<_, anyhow::Error>(String::from_utf8(bytes)?)
+        Ok::<_, anyhow::Error>(String::from_utf8_lossy(&bytes).into_owned())
     }
     .await;
     match result {
@@ -131,7 +131,12 @@ pub(super) async fn request(
             }
             Ok(value)
         }
-        Err(_) => {
+        Err(error) => {
+            let cause = match error.downcast::<reqwest::Error>() {
+                Ok(error) => error.without_url().to_string(),
+                Err(error) => error.to_string(),
+            };
+            tracing::warn!(error_code = "invalid_indexer_response", indexer_id = %integration.id, cause = %cause, "Indexer response unreadable");
             transport::failure(state, integration, None).await?;
             Err(ApiError(
                 StatusCode::BAD_GATEWAY,

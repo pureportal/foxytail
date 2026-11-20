@@ -99,6 +99,41 @@ pub async fn destination(
         .ok_or(ApiError(StatusCode::CONFLICT, "library_folder_unavailable"))
 }
 
+const IMPORT_RESERVE_BYTES: u64 = 1 << 30;
+
+pub async fn with_room(
+    connection: &mut PgConnection,
+    library: Uuid,
+    kind: &str,
+    section: Option<Section>,
+    preferred: Option<Uuid>,
+    needed: u64,
+) -> ApiResult<Folder> {
+    let folders: Vec<Folder> = of_library(connection, library)
+        .await?
+        .into_iter()
+        .filter(|folder| folder.available && folder.accepts(kind, section))
+        .collect();
+    let required = needed.saturating_add(IMPORT_RESERVE_BYTES);
+    let mut roomiest: Option<(u64, Folder)> = None;
+    for folder in folders {
+        let Ok(available) = crate::media::disk::available(Path::new(&folder.path)).await else {
+            continue;
+        };
+        if Some(folder.id) == preferred && available >= required {
+            return Ok(folder);
+        }
+        if roomiest.as_ref().is_none_or(|(most, _)| available > *most) {
+            roomiest = Some((available, folder));
+        }
+    }
+    match roomiest {
+        Some((available, folder)) if available >= required => Ok(folder),
+        Some(_) => Err(ApiError(StatusCode::CONFLICT, "import_storage_full")),
+        None => Err(ApiError(StatusCode::CONFLICT, "library_folder_unavailable")),
+    }
+}
+
 pub async fn holding(
     connection: &mut PgConnection,
     library: Uuid,

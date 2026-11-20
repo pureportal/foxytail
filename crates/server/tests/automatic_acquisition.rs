@@ -174,7 +174,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         jobs::scan_library(&state,catalog_library).await.unwrap();
         sqlx::query("UPDATE media_files SET available=false").execute(&state.db).await.unwrap();
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
-        for mode in ["late-best","late-tie","changing-total","overlap","repeated-page","role-before-search","role-during-search","coverage-before-get","coverage-during-get","coverage-before-post","future-tv","tie","missing","mismatch","truncated","disable-queued","revoke-during-get","disable-staged","generation","role","target","configuration","expired-lease","lost-response","normal"] {
+        for mode in ["late-best","late-tie","changing-total","overlap","repeated-page","role-before-search","role-during-search","coverage-before-get","coverage-during-get","coverage-before-post","future-tv","tie","missing","mismatch","truncated","generation","role","target","configuration","expired-lease","lost-response","normal"] {
             eprintln!("Automatic acquisition case: {mode}");
             *provider.mode.write().await=mode.into();
             let before=provider.posts.load(Ordering::SeqCst);let grabs=provider.grabs.load(Ordering::SeqCst);
@@ -228,20 +228,16 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
                     run_kind(&state,"automatic_acquire").await;
                     assert_eq!(provider.grabs.load(Ordering::SeqCst),grabs);
                     assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"available");
-                } else if mode=="disable-queued" {
-                    assert_eq!(call(Method::DELETE,format!("/requests/{request}/automatic-acquisition"),Value::Null).await.unwrap().status(),204);
-                    run_kind(&state,"automatic_acquire").await;
-                    assert_eq!(provider.grabs.load(Ordering::SeqCst),grabs);
-                } else if matches!(mode,"revoke-during-get"|"coverage-during-get") {
+                } else if mode=="coverage-during-get" {
                     *provider.mode.write().await="paused".into();
                     sqlx::query("UPDATE jobs SET available_at=CASE WHEN kind='automatic_acquire' THEN now() ELSE now()+interval '1 day' END WHERE state='queued'").execute(&state.db).await.unwrap();
                     let worker_state=state.clone();let worker=tokio::spawn(async move{job_dispatch::run_next(&worker_state).await.unwrap()});
                     tokio::time::timeout(Duration::from_secs(15),provider.entered.notified()).await.unwrap();
-                    if mode=="coverage-during-get" {sqlx::query("UPDATE media_files SET available=true").execute(&state.db).await.unwrap();} else {assert_eq!(call(Method::DELETE,format!("/requests/{request}/automatic-acquisition"),Value::Null).await.unwrap().status(),204);}
+                    sqlx::query("UPDATE media_files SET available=true").execute(&state.db).await.unwrap();
                     provider.resume.notify_one();assert!(worker.await.unwrap());
                     assert_eq!(provider.posts.load(Ordering::SeqCst),before);
                     assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),0);
-                    if mode=="coverage-during-get" {assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"available");}
+                    assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"available");
                 } else {
                     if mode=="expired-lease" {
                         sqlx::query("UPDATE jobs SET state='running',lease_owner=$2,lease_until=now()-interval '1 second',attempts=5,reschedule_requested=true WHERE idempotency_key=$1").bind(format!("release_search:{request}")).bind(Uuid::new_v4()).execute(&state.db).await.unwrap();
@@ -254,7 +250,6 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
                     let (session,automatic):(Option<Uuid>,Option<Uuid>)=sqlx::query_as("SELECT s.session_id,s.automatic_id FROM download_submissions s JOIN acquisitions a ON a.id=s.acquisition_id WHERE a.request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();assert!(session.is_none()&&automatic.is_some());
                     match mode {
                         "coverage-before-post"=>{sqlx::query("UPDATE media_files SET available=true").execute(&state.db).await.unwrap();},
-                        "disable-staged"=>{assert_eq!(call(Method::DELETE,format!("/requests/{request}/automatic-acquisition"),Value::Null).await.unwrap().status(),204);},
                         "generation"=>{sqlx::query("UPDATE request_search_monitors SET generation=$2 WHERE request_id=$1").bind(request).bind(Uuid::new_v4()).execute(&state.db).await.unwrap();},
                         "role"=>{sqlx::query("UPDATE accounts SET admin=false WHERE id=$1").bind(account).execute(&state.db).await.unwrap();},
                         "target"=>{sqlx::query("UPDATE libraries SET available=false WHERE id=$1").bind(library["id"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();},

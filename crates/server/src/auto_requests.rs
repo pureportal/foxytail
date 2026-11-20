@@ -1,7 +1,7 @@
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    integrations::indexer::{self, models::ReleaseFormat, monitor},
+    integrations::indexer::monitor,
     jobs,
     metadata::{
         discover,
@@ -226,39 +226,9 @@ async fn apply(
             .bind(created.id)
             .execute(&mut *tx)
             .await?;
-        if created.status == "monitoring" {
-            automate(&mut tx, created.id, profile).await?;
-        }
+        monitor::automate(&mut tx, created.id).await?;
         tx.commit().await?;
         requested += 1;
     }
     Ok(requested)
-}
-
-async fn automate(
-    connection: &mut sqlx::PgConnection,
-    request: Uuid,
-    profile: Uuid,
-) -> ApiResult<()> {
-    let order = indexer::priority::ordered(connection).await?;
-    if indexer::priority::current(&order, None).is_none() {
-        return Ok(());
-    }
-    let now: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
-        .fetch_one(&mut *connection)
-        .await?;
-    monitor::store(
-        connection,
-        request,
-        profile,
-        monitor::Schedule {
-            enabled: true,
-            interval_seconds: 3600,
-            next_search_at: now,
-            automatic: true,
-            language: None,
-            format: ReleaseFormat::default(),
-        },
-    )
-    .await
 }

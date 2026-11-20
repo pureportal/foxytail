@@ -24,14 +24,29 @@ const RETRYABLE_REASONS: [&str; 7] = [
     "automatic_search_incomplete",
 ];
 
-fn eligible() -> String {
-    let reasons = RETRYABLE_REASONS
+const IMPORT_REASONS: [&str; 2] = ["import_failed", "import_storage_full"];
+const IMPORT_ATTEMPTS: i32 = 2;
+
+fn quoted(reasons: &[&str]) -> String {
+    reasons
         .iter()
         .map(|reason| format!("'{reason}'"))
         .collect::<Vec<_>>()
-        .join(",");
+        .join(",")
+}
+
+fn searchable() -> String {
     format!(
-        "r.status='needs_attention' AND r.reason IN ({reasons}) AND EXISTS(SELECT 1 FROM request_search_monitors m WHERE m.request_id=r.id AND m.enabled AND m.automatic_library_id IS NOT NULL)"
+        "r.reason IN ({}) AND EXISTS(SELECT 1 FROM request_search_monitors m WHERE m.request_id=r.id AND m.enabled AND m.automatic_library_id IS NOT NULL)",
+        quoted(&RETRYABLE_REASONS)
+    )
+}
+
+fn eligible() -> String {
+    format!(
+        "r.status='needs_attention' AND (({}) OR r.reason IN ({}))",
+        searchable(),
+        quoted(&IMPORT_REASONS)
     )
 }
 
@@ -59,6 +74,9 @@ pub(crate) async fn schedule(state: &AppState) -> Result<()> {
 }
 
 pub(crate) async fn sweep(state: &AppState) -> Result<Option<Duration>> {
+    monitor::automate_unmonitored(state)
+        .await
+        .map_err(|error| anyhow::anyhow!(error.1))?;
     let mut connection = state.db.acquire().await?;
     sqlx::query("DELETE FROM request_recoveries x USING requests r WHERE r.id=x.request_id AND r.status IN ('available','cancelled','rejected')")
         .execute(&mut *connection)
@@ -70,16 +88,20 @@ pub(crate) async fn sweep(state: &AppState) -> Result<Option<Duration>> {
     .bind(wait_hours(0) as i32)
     .execute(&mut *connection)
     .await?;
-    let due: Vec<(Uuid, i32)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT r.id,x.attempts FROM request_recoveries x JOIN requests r ON r.id=x.request_id WHERE x.next_attempt_at<=now() AND {} ORDER BY x.next_attempt_at,r.id LIMIT $1",
+    let due: Vec<(Uuid, i32, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT r.id,x.attempts,r.reason FROM request_recoveries x JOIN requests r ON r.id=x.request_id WHERE x.next_attempt_at<=now() AND {} ORDER BY x.next_attempt_at,r.id LIMIT $1",
         eligible()
     )))
     .bind(SWEEP_BATCH)
     .fetch_all(&mut *connection)
     .await?;
     let deliberate = !due.is_empty() && ai::autopilot_active(&mut connection).await?;
-    for (request, attempts) in due {
-        if deliberate && attempts > 0 {
+    for (request, attempts, reason) in due {
+        if IMPORT_REASONS.contains(&reason.as_str())
+            && (reason == "import_storage_full" || attempts < IMPORT_ATTEMPTS)
+        {
+            retry_import(&mut connection, request, attempts).await?;
+        } else if deliberate && attempts > 0 {
             let mut tx = connection.begin().await?;
             jobs::enqueue_in(
                 &mut tx,
@@ -90,8 +112,8 @@ pub(crate) async fn sweep(state: &AppState) -> Result<Option<Duration>> {
             .await?;
             wait(&mut tx, request, AI_GUARD_HOURS).await?;
             tx.commit().await?;
-        } else {
-            retry(&mut connection, request).await?;
+        } else if !retry(&mut connection, request).await? {
+            wait(&mut connection, request, LONGEST_WAIT_HOURS).await?;
         }
     }
     Ok(Some(SWEEP_INTERVAL))
@@ -106,11 +128,32 @@ pub(crate) async fn wait(connection: &mut PgConnection, request: Uuid, hours: i6
     Ok(())
 }
 
+async fn retry_import(connection: &mut PgConnection, request: Uuid, attempts: i32) -> Result<()> {
+    let mut tx = connection.begin().await?;
+    let queued = crate::acquisition_import::requeue(&mut tx, request)
+        .await
+        .map_err(|error| anyhow::anyhow!(error.1))?;
+    let attempts = attempts.saturating_add(1);
+    let hours = if queued {
+        wait_hours(attempts)
+    } else {
+        LONGEST_WAIT_HOURS
+    };
+    sqlx::query("UPDATE request_recoveries SET attempts=$2,next_attempt_at=now()+make_interval(hours=>$3),updated_at=now() WHERE request_id=$1")
+        .bind(request)
+        .bind(attempts)
+        .bind(hours as i32)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 pub(crate) async fn retry(connection: &mut PgConnection, request: Uuid) -> Result<bool> {
     let mut tx = connection.begin().await?;
     let eligible: Option<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT x.attempts FROM requests r JOIN request_recoveries x ON x.request_id=r.id WHERE r.id=$1 AND {} FOR UPDATE OF r,x",
-        eligible()
+        "SELECT x.attempts FROM requests r JOIN request_recoveries x ON x.request_id=r.id WHERE r.id=$1 AND r.status='needs_attention' AND {} FOR UPDATE OF r,x",
+        searchable()
     )))
     .bind(request)
     .fetch_optional(&mut *tx)

@@ -352,7 +352,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/naming/{kind}/preview",post(naming::preview))
         .route("/api/v1/requests/{id}/search-monitor",get(integrations::indexer::monitor::inspect).put(integrations::indexer::monitor::update))
         .route("/api/v1/requests/{id}/searches",get(integrations::indexer::searches::list))
-        .route("/api/v1/requests/{id}/automatic-acquisition",axum::routing::delete(integrations::indexer::automatic::disable))
         .route("/api/v1/requests/{id}/release-search",post(integrations::indexer::search))
         .route("/api/v1/requests/{id}/release-search/{search_id}/next",post(integrations::indexer::search::pages::next))
         .route("/api/v1/requests/{id}/releases",get(integrations::indexer::browse::list))

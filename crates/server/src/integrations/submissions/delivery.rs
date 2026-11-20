@@ -233,6 +233,11 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
     let request = binding::read(&mut tx, pending.request_id).await?;
     authorize(&mut tx, pending, &request).await?;
     tx.commit().await?;
+    let priority = if request.automatic {
+        foxytail_downloader::queue::Priority::Low
+    } else {
+        foxytail_downloader::queue::Priority::Normal
+    };
     let nzb = security::decrypt(&pending.encrypted_nzb, &state.config.master_key)
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "decryption_failed"))?;
     if security::digest(&nzb) != pending.fingerprint {
@@ -250,6 +255,7 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
             Some(format!("foxytail-{}", pending.acquisition_id)),
             String::new(),
             None,
+            priority,
         )
         .await;
     outcome::record(state, pending.acquisition_id, pending.request_id, result).await

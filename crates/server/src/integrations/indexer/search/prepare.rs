@@ -133,7 +133,8 @@ pub(super) async fn fetch(
             metadata::transport::success(state, integration).await?;
             Ok(page)
         }
-        Err(_) => {
+        Err(error) => {
+            tracing::warn!(error_code = "invalid_indexer_response", indexer_id = %integration.id, cause = %error, "Indexer results unreadable");
             metadata::transport::failure(state, integration, None).await?;
             Err(ApiError(
                 StatusCode::BAD_GATEWAY,
