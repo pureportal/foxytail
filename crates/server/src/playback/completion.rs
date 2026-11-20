@@ -3,13 +3,17 @@ use uuid::Uuid;
 
 const WATCHED_SHARE: f64 = 0.92;
 
+pub(super) fn finished(position: f64, duration: f64) -> bool {
+    duration > 0. && position >= duration * WATCHED_SHARE
+}
+
 pub(super) async fn movie_completed(
     connection: &mut PgConnection,
     item_id: Uuid,
     position: f64,
     duration: f64,
 ) -> sqlx::Result<bool> {
-    if duration <= 0. || position < duration * WATCHED_SHARE {
+    if !finished(position, duration) {
         return Ok(false);
     }
     sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM movie_items WHERE item_id=$1)")

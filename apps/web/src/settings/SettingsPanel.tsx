@@ -7,6 +7,7 @@ import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
 import { AccountSettings } from "./Account";
+import { ActivitySettings } from "./Activity";
 import { AmbientSettings } from "./ambient/AmbientSettings";
 import { AssistantSettings } from "./Assistant";
 import { YoutubeSettings } from "./YouTube";
@@ -29,6 +30,7 @@ import type { SettingsPageName } from "./pages";
 
 export function SettingsPanel({
   page,
+  visible,
   api,
   identity,
   run,
@@ -44,6 +46,7 @@ export function SettingsPanel({
   onBusy,
 }: {
   page: SettingsPageName;
+  visible: boolean;
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -148,6 +151,8 @@ export function SettingsPanel({
       return <AssistantSettings api={api} run={run} />;
     case "YouTube":
       return <YoutubeSettings api={api} run={run} />;
+    case "Activity":
+      return <ActivitySettings api={api} accounts={accounts} visible={visible} />;
     case "Monitoring":
       return <MimoriiSettings api={api} />;
     case "About":

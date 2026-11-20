@@ -61,6 +61,7 @@ internal class VideoController(
     private var seekCompletion: SettableFuture<Void>? = null
     private var queuedSeekMs: Long? = null
     val sleepTimer = SleepTimer { player.pause() }
+    private val telemetry = VideoTelemetry(player)
     private val stallWatch =
         object : Runnable {
             override fun run() {
@@ -164,6 +165,7 @@ internal class VideoController(
                 )
                 .build()
         player.setMediaItem(next.item, millis(resume.position - next.startPosition).coerceAtLeast(0))
+        telemetry.restart()
         changedSession(next.sessionId)
         player.prepare()
         player.playWhenReady = resume.playing
@@ -280,6 +282,7 @@ internal class VideoController(
         if (closed || busy || reporting || source.revoked) return
         val current = source
         val snapshot = position()
+        val stats = telemetry.report()
         lastPosition = snapshot
         reporting = true
         val renew = ++reportsSinceRenewal >= 18
@@ -287,7 +290,7 @@ internal class VideoController(
         work.execute {
             try {
                 sessions.api.verify()
-                sessions.progress(current, snapshot)
+                sessions.progress(current, snapshot, stats)
                 if (renew) sessions.renew(current)
             } catch (error: Exception) {
                 main.post {
@@ -462,6 +465,8 @@ internal class VideoController(
         if (closed) return completion
         val current = source
         val snapshot = position()
+        val stats = telemetry.report()
+        telemetry.release()
         closed = true
         generation++
         sessions.halt()
@@ -474,7 +479,7 @@ internal class VideoController(
         seekCompletion = null
         work.execute {
             try {
-                sessions.progress(current, snapshot)
+                sessions.progress(current, snapshot, stats)
                 sessions.close()
                 completion.complete(null)
             } catch (error: Exception) {

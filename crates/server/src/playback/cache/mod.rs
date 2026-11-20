@@ -3,6 +3,7 @@ mod delivery;
 mod engine;
 mod generation;
 mod maintenance;
+mod progress;
 pub mod settings;
 mod storage;
 

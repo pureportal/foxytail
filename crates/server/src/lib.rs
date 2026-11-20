@@ -380,6 +380,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/offline/downloads/{id}/subtitles/{subtitle}",get(playback::offline::delivery::subtitle))
         .route("/api/v1/offline/downloads/{id}/artwork",get(playback::offline::delivery::artwork))
         .route("/api/v1/offline/sync",post(playback::offline::sync::sync))
+        .route("/api/v1/activity/streams",get(playback::activity::api::streams))
+        .route("/api/v1/activity/history",get(playback::activity::api::history))
         .route("/api/v1/playback/sessions",post(playback::create))
         .route("/api/v1/playback/sessions/{id}",delete(playback::cancel))
         .route("/api/v1/playback/sessions/{id}/progress",post(playback::progress))

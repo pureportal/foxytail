@@ -1,0 +1,181 @@
+.activity-section > h2,
+.activity-heading h2 {
+  margin-bottom: 1rem;
+}
+.activity-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.activity-heading select {
+  width: auto;
+}
+.activity-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.activity-server strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--warning);
+}
+.activity-streams,
+.activity-history,
+.activity-hints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.activity-streams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+}
+.activity-stream {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+.activity-stream[data-problem] {
+  border-color: color-mix(in oklab, var(--warning) 55%, var(--hairline));
+}
+.activity-stream header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.activity-stream h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.activity-stream header p {
+  margin: 0.125rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.activity-state,
+.activity-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.activity-state {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.activity-who {
+  margin: 0;
+}
+.activity-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.activity-progress progress {
+  width: 100%;
+  height: 0.375rem;
+  accent-color: var(--color-accent);
+}
+.activity-hints {
+  display: grid;
+  gap: 0.375rem;
+}
+.activity-hints li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.activity-hints li > svg {
+  grid-row: span 2;
+  margin-top: 0.125rem;
+  color: var(--warning);
+}
+.activity-hints span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.activity-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.activity-facts dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.activity-facts dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.activity-history {
+  display: grid;
+  margin-bottom: 1rem;
+}
+.activity-record {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.875rem;
+}
+.activity-record > div:first-child {
+  display: grid;
+  min-width: 0;
+}
+.activity-record > div:first-child span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.activity-record[data-live] strong {
+  color: var(--color-accent);
+}
+.activity-outcome {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+}
+.activity-outcome[data-finished] {
+  color: var(--success);
+}
+.activity-outcome span {
+  color: var(--warning);
+  font-size: 0.8125rem;
+}
+@media (max-width: 52rem) {
+  .activity-record {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .activity-outcome {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}

@@ -1,6 +1,6 @@
 use super::{
-    ARTIFACT_COLUMNS, Artifact, ArtifactKind, Generation, admission, consumer, engine, storage,
-    verify,
+    ARTIFACT_COLUMNS, Artifact, ArtifactKind, Generation, admission, consumer, engine, progress,
+    storage, verify,
 };
 use crate::{
     AppState,
@@ -284,6 +284,7 @@ async fn render(
         .current_dir(dir)
         .kill_on_drop(true)
         .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
+        .args(["-progress", "pipe:1", "-stats_period", "2"])
         .args(crate::media::input::ARGUMENTS)
         .args(if decision.mode == "video-transcode" && !software_filters {
             crate::hardware::decode_arguments(
@@ -387,9 +388,17 @@ async fn render(
         ])
         .arg("segment_%06d.m4s")
         .arg("index.m3u8")
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child = command.spawn()?;
+    if let Some(output) = child.stdout.take() {
+        tokio::spawn(progress::follow(
+            state.clone(),
+            artifact.id,
+            generation.generation,
+            output,
+        ));
+    }
     let encoder_errors = child
         .stderr
         .take()

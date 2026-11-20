@@ -268,7 +268,7 @@ internal class VideoSessions(
         }
     }
 
-    fun progress(source: VideoSource, position: VideoPosition) {
+    fun progress(source: VideoSource, position: VideoPosition, telemetry: JSONObject? = null) {
         if (source.revoked || position.duration <= 0) return
         if (
             api.request("/api/v1/items/${source.itemId}").getBoolean("protected") !=
@@ -286,7 +286,8 @@ internal class VideoSessions(
                     .put("position", position.position.coerceAtMost(position.duration))
                     .put("duration", position.duration)
                     .put("sequence", ++source.sequence)
-                    .put("revision", source.revision),
+                    .put("revision", source.revision)
+                    .apply { telemetry?.let { put("telemetry", it) } },
             )
         source.revision = result.getLong("revision")
     }

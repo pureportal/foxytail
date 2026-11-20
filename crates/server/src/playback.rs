@@ -18,6 +18,7 @@ use std::path::Path;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use uuid::Uuid;
 
+pub mod activity;
 pub mod cache;
 mod completion;
 pub mod lyrics;
@@ -267,6 +268,16 @@ pub(crate) async fn open(
     }
     let expiry:DateTime<Utc>=sqlx::query_scalar("INSERT INTO playback_sessions(id,session_id,file_id,ticket_hash,plan,expires_at,music_only,profile_id,subtitle_file_id,subtitle_fingerprint,source_fingerprint,artifact_id,subtitle_artifact_id) VALUES($1,$2,$3,$4,$5,now()+interval '30 minutes',$6,$7,$8,$9,$10,$11,$12) RETURNING expires_at").bind(id).bind(identity.session_id).bind(source.id).bind(security::digest(&ticket)).bind(json!(decision)).bind(input.music_only).bind(identity.profile_id).bind(decision.subtitle_file_id).bind(subtitle_hash).bind(&source.fingerprint).bind(artifacts.media).bind(artifacts.subtitles).fetch_one(&mut *tx).await?;
     if matches!(purpose, SessionPurpose::Playback) {
+        activity::started(
+            &mut tx,
+            id,
+            identity,
+            input.item_id,
+            &decision.mode,
+            decision.start_position,
+            decision.duration,
+        )
+        .await?;
         sqlx::query(
             "DELETE FROM continue_watching_dismissed_items WHERE profile_id=$1 AND item_id=$2",
         )
@@ -345,6 +356,7 @@ pub async fn cancel(
     AxumPath(id): AxumPath<Uuid>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
+    activity::ended(&state.db, id, identity.session_id).await?;
     sqlx::query("UPDATE playback_sessions SET cancelled=true WHERE id=$1 AND session_id=$2")
         .bind(id)
         .bind(identity.session_id)
@@ -374,6 +386,8 @@ pub struct ProgressInput {
     duration: f64,
     sequence: i64,
     revision: i64,
+    #[serde(default)]
+    telemetry: Option<activity::ClientTelemetry>,
 }
 #[utoipa::path(post, path = "/api/v1/playback/sessions/{id}/progress", operation_id = "playback_progress", tag = "playback", request_body = ProgressInput, params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::Revision), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn progress(
@@ -390,6 +404,9 @@ pub async fn progress(
         || input.sequence < 1
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_progress"));
+    }
+    if let Some(telemetry) = &input.telemetry {
+        telemetry.validate()?;
     }
     authorized_source(&state, id, None).await?;
     let mut tx = state.db.begin().await?;
@@ -419,6 +436,15 @@ pub async fn progress(
     if completed {
         completion::mark_party_watched(&mut tx, identity.session_id, item_id).await?;
     }
+    activity::progressed(
+        &mut tx,
+        id,
+        input.position,
+        input.duration,
+        completion::finished(input.position, input.duration),
+        input.telemetry.as_ref(),
+    )
+    .await?;
     sqlx::query("UPDATE playback_sessions SET event_seq=$1,progress_revision=$3 WHERE id=$2")
         .bind(input.sequence)
         .bind(id)

@@ -5,6 +5,7 @@ import type shaka from "shaka-player";
 import { isWindows, invoke } from "./native";
 import { startWindowsPlayback, type NativeSnapshot } from "./windowsPlayback";
 import { waitForPlaybackAsset } from "./playbackAssets";
+import { PlaybackTelemetry } from "./playbackTelemetry";
 import {
   holdFrame,
   openPlaybackSession,
@@ -124,6 +125,7 @@ export function Player({
   const filesRef = useRef<FileTracks[]>([]);
   const [switching, setSwitching] = useState(false);
   const activeSession = useRef<string | null>(null);
+  const telemetry = useRef<PlaybackTelemetry | null>(null);
   const seekTarget = useRef<number | null>(null);
   const [seekingTo, setSeekingTo] = useState<number | null>(null);
   const seekSwitch = useRef(false);
@@ -146,6 +148,7 @@ export function Player({
     let disposed = false;
     const playbackApi = api.sessionClient();
     let adaptive: shaka.Player | null = null;
+    let collector: PlaybackTelemetry | null = null;
     let text: HTMLTrackElement | null = null;
     const controller = new AbortController();
     const video = element.current!;
@@ -232,6 +235,8 @@ export function Player({
         video.src = opened.media_url;
         video.currentTime = startAt;
       }
+      collector = new PlaybackTelemetry(video, adaptive, opened.session_id);
+      telemetry.current = collector;
       if (opened.subtitle_url) {
         const file = available.find((file) => file.file_id === opened.file_id);
         const selected = opened.plan.subtitle_file_id
@@ -309,6 +314,8 @@ export function Player({
         void invoke("control_player", { action: "stop", sessionId: active.session_id }).catch(
           onError,
         );
+      if (telemetry.current === collector) telemetry.current = null;
+      collector?.dispose();
       if (adaptivePlayer.current === adaptive) adaptivePlayer.current = null;
       if (adaptive) void adaptive.destroy();
       if (active) discardSession(playbackApi, active.session_id);
@@ -533,6 +540,7 @@ export function Player({
         duration: state.duration,
         sequence: ++sequence.current,
         revision: revision.current,
+        telemetry: engine === "html" ? telemetry.current?.report() : undefined,
       },
     );
     revision.current = result.revision;

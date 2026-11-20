@@ -132,6 +132,7 @@ export function Settings({
               >
                 <SettingsPanel
                   page={name}
+                  visible={name === page}
                   api={api}
                   identity={identity}
                   run={run}
