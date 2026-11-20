@@ -3,8 +3,10 @@ use super::{
     config::EngineConfig,
     ddp::DdpOutput,
     mixer::{ContentBounds, Frame, Mixer},
+    power::WledPower,
 };
 use std::{
+    collections::HashMap,
     net::UdpSocket,
     sync::{Arc, Mutex},
     thread::{self, JoinHandle},
@@ -16,10 +18,12 @@ use windows::Win32::{
 };
 
 const FRAME: Duration = Duration::from_millis(33);
+const MAX_STEP: Duration = Duration::from_millis(100);
 const IDLE: Duration = Duration::from_millis(250);
 const KEEPALIVE: Duration = Duration::from_secs(1);
 const REOPEN: Duration = Duration::from_secs(2);
 const HIGHLIGHT: Duration = Duration::from_secs(30);
+const RELEASE: Duration = Duration::from_secs(3);
 
 pub struct Highlight {
     pub controller: String,
@@ -101,8 +105,12 @@ impl Drop for Engine {
 }
 
 struct Output {
+    host: String,
+    rgbw: bool,
+    zones: Vec<f32>,
     ddp: DdpOutput,
     mixer: Mixer,
+    power: WledPower,
 }
 
 fn run(shared: &Mutex<Shared>, window: &Window) {
@@ -116,6 +124,8 @@ fn run(shared: &Mutex<Shared>, window: &Window) {
     let mut reopen_at = Instant::now();
     let mut bounds = ContentBounds::default();
     let mut last_sent = Instant::now() - KEEPALIVE;
+    let mut last_active = Instant::now() - RELEASE;
+    let mut rendered_at = Instant::now();
     loop {
         let started = Instant::now();
         let (config, highlight) = {
@@ -142,15 +152,31 @@ fn run(shared: &Mutex<Shared>, window: &Window) {
             .as_ref()
             .is_some_and(|active| Arc::ptr_eq(active, &config))
         {
+            let mut previous: HashMap<String, Output> = outputs
+                .drain(..)
+                .map(|output| (output.host.clone(), output))
+                .collect();
             outputs = config
                 .targets
                 .iter()
-                .map(|target| Output {
-                    ddp: DdpOutput::new(target.host.clone()),
-                    mixer: Mixer::new(target),
+                .map(|target| match previous.remove(&target.host) {
+                    Some(kept) if kept.rgbw == target.rgbw && kept.zones == target.zones => kept,
+                    Some(kept) => Output {
+                        mixer: Mixer::new(target),
+                        rgbw: target.rgbw,
+                        zones: target.zones.clone(),
+                        ..kept
+                    },
+                    None => Output {
+                        host: target.host.clone(),
+                        rgbw: target.rgbw,
+                        zones: target.zones.clone(),
+                        ddp: DdpOutput::new(target.host.clone()),
+                        mixer: Mixer::new(target),
+                        power: WledPower::new(target.host.clone()),
+                    },
                 })
                 .collect();
-            bounds.reset();
             current = Some(config.clone());
         }
         let frame = if config.screen {
@@ -165,17 +191,29 @@ fn run(shared: &Mutex<Shared>, window: &Window) {
         } else if let Some(frame) = &frame {
             bounds.update(frame);
         }
+        for (output, target) in outputs.iter_mut().zip(&config.targets) {
+            output.mixer.aim(target, frame.as_ref(), &bounds);
+        }
+        let seconds = rendered_at.elapsed().min(MAX_STEP).as_secs_f32();
+        rendered_at = Instant::now();
         let marked = highlight.is_some();
         let idle = frame.is_none() && !marked && outputs.iter().all(|output| output.mixer.dark());
-        let send = !idle || last_sent.elapsed() >= KEEPALIVE;
+        if !idle {
+            last_active = Instant::now();
+        }
+        let released = idle && last_active.elapsed() >= RELEASE;
+        let send = !released && (!idle || last_sent.elapsed() >= KEEPALIVE);
         for (output, target) in outputs.iter_mut().zip(&config.targets) {
             let colors = match &highlight {
                 Some((controller, start, count)) if *controller == target.id => {
                     output.mixer.highlight(*start, *count)
                 }
-                _ => output.mixer.mix(target, frame.as_ref(), &bounds, &config),
+                _ => output.mixer.step(seconds, &config),
             };
-            if send {
+            if released {
+                output.power.release();
+            } else if send {
+                output.power.hold();
                 output.ddp.send(&socket, colors, target.rgbw);
             }
         }

@@ -78,9 +78,9 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
           <label>
             Smoothing
             <select
-              value={settings.smoothing}
+              value={settings.smoothingMs}
               disabled={!settings.enabled}
-              onChange={(event) => change({ ...settings, smoothing: Number(event.target.value) })}
+              onChange={(event) => change({ ...settings, smoothingMs: Number(event.target.value) })}
             >
               {ambientSmoothingLevels.map((level) => (
                 <option key={level.value} value={level.value}>

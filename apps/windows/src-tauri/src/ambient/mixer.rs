@@ -56,8 +56,12 @@ impl ContentBounds {
     }
 }
 
+const SCENE_CHANGE: f32 = 48.;
+
 pub struct Mixer {
+    goal: Vec<f32>,
     smoothed: Vec<f32>,
+    residual: Vec<f32>,
     output: Vec<u8>,
     channels: usize,
 }
@@ -66,31 +70,55 @@ impl Mixer {
     pub fn new(target: &Target) -> Self {
         let channels = if target.rgbw { 4 } else { 3 };
         Self {
+            goal: vec![0.; target.led_count() * 3],
             smoothed: vec![0.; target.led_count() * 3],
+            residual: vec![0.; target.led_count() * 3],
             output: vec![0; target.led_count() * channels],
             channels,
         }
     }
 
     pub fn dark(&self) -> bool {
-        self.smoothed.iter().all(|value| *value < 0.5)
+        self.smoothed
+            .iter()
+            .chain(&self.goal)
+            .all(|value| *value < 0.5)
     }
 
-    pub fn mix(
-        &mut self,
-        target: &Target,
-        frame: Option<&Frame>,
-        bounds: &ContentBounds,
-        config: &EngineConfig,
-    ) -> &[u8] {
-        let keep = config.smoothing;
-        for (led, zone) in target.zones.as_chunks::<4>().0.iter().enumerate() {
-            let color = frame
+    pub fn aim(&mut self, target: &Target, frame: Option<&Frame>, bounds: &ContentBounds) {
+        for (goal, zone) in self
+            .goal
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(target.zones.as_chunks::<4>().0)
+        {
+            *goal = frame
                 .filter(|_| zone[2] > 0.)
                 .map(|frame| average(frame, zone, bounds))
                 .unwrap_or([0.; 3]);
-            for (value, target) in self.smoothed[led * 3..led * 3 + 3].iter_mut().zip(color) {
-                *value = *value * keep + target * (1. - keep);
+        }
+    }
+
+    pub fn step(&mut self, seconds: f32, config: &EngineConfig) -> &[u8] {
+        for (smoothed, goal) in self
+            .smoothed
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(self.goal.as_chunks::<3>().0)
+        {
+            if config.smoothing <= 0. {
+                *smoothed = *goal;
+                continue;
+            }
+            let change = (0..3)
+                .map(|channel| (goal[channel] - smoothed[channel]).abs())
+                .fold(0., f32::max);
+            let follow =
+                1. - (-seconds * (1. + (change / SCENE_CHANGE).powi(2)) / config.smoothing).exp();
+            for channel in 0..3 {
+                smoothed[channel] += (goal[channel] - smoothed[channel]) * follow;
             }
         }
         self.encode(config.brightness)
@@ -124,10 +152,14 @@ impl Mixer {
             if self.channels == 4 {
                 let white = scaled[0].min(scaled[1]).min(scaled[2]);
                 scaled.iter_mut().for_each(|value| *value -= white);
-                slot[3] = white.clamp(0., 255.) as u8;
+                slot[3] = white.round().clamp(0., 255.) as u8;
             }
             for channel in 0..3 {
-                slot[channel] = scaled[channel].clamp(0., 255.) as u8;
+                let residual = &mut self.residual[led * 3 + channel];
+                let wanted = scaled[channel] + *residual;
+                let shown = wanted.round().clamp(0., 255.);
+                *residual = (wanted - shown).clamp(-1., 1.);
+                slot[channel] = shown as u8;
             }
         }
         &self.output
@@ -157,4 +189,82 @@ fn average(frame: &Frame, zone: &[f32], bounds: &ContentBounds) -> [f32; 3] {
         sum[1] as f32 / area,
         sum[2] as f32 / area,
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::config::EngineConfig, *};
+
+    const TICK: f32 = 1. / 30.;
+
+    fn setup() -> (Target, EngineConfig) {
+        let target = Target {
+            id: "strip".into(),
+            host: "strip".into(),
+            rgbw: false,
+            zones: vec![0., 0., 1., 1.],
+        };
+        let config = EngineConfig {
+            screen: false,
+            brightness: 1.,
+            smoothing: 0.12,
+            black_bars: false,
+            targets: Vec::new(),
+        };
+        (target, config)
+    }
+
+    fn frame(level: u32) -> Frame {
+        Frame {
+            width: 1,
+            height: 1,
+            pixels: vec![level << 16 | level << 8 | level],
+        }
+    }
+
+    fn settle(mixer: &mut Mixer, target: &Target, config: &EngineConfig, level: u32) {
+        mixer.aim(target, Some(&frame(level)), &ContentBounds::default());
+        for _ in 0..120 {
+            mixer.step(TICK, config);
+        }
+    }
+
+    #[test]
+    fn small_changes_glide_without_steps() {
+        let (target, config) = setup();
+        let mut mixer = Mixer::new(&target);
+        settle(&mut mixer, &target, &config, 100);
+        mixer.aim(&target, Some(&frame(124)), &ContentBounds::default());
+        let mut previous = 100;
+        let mut reached = None;
+        for tick in 1..=30 {
+            let shown = mixer.step(TICK, &config)[0] as i32;
+            assert!(shown >= previous - 1 && shown - previous <= 8);
+            if reached.is_none() && shown >= 120 {
+                reached = Some(tick);
+            }
+            previous = shown;
+        }
+        assert!(reached.is_some_and(|tick| tick <= 9));
+    }
+
+    #[test]
+    fn scene_cuts_follow_quickly() {
+        let (target, config) = setup();
+        let mut mixer = Mixer::new(&target);
+        settle(&mut mixer, &target, &config, 0);
+        mixer.aim(&target, Some(&frame(255)), &ContentBounds::default());
+        let shown: Vec<u8> = (0..3).map(|_| mixer.step(TICK, &config)[0]).collect();
+        assert!(shown[2] >= 240);
+    }
+
+    #[test]
+    fn dithering_keeps_fractional_levels() {
+        let (target, mut config) = setup();
+        config.brightness = 0.1;
+        let mut mixer = Mixer::new(&target);
+        settle(&mut mixer, &target, &config, 104);
+        let total: u32 = (0..100).map(|_| mixer.step(TICK, &config)[0] as u32).sum();
+        assert_eq!(total, 1040);
+    }
 }

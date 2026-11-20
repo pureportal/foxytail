@@ -7,10 +7,9 @@ import {
   type AmbientController,
   type AmbientFrame,
 } from "@foxytail/features";
-import { Choice } from "../../Choice";
 import { Button, Check, useStyles } from "../../controls";
 import { ThemedModal } from "../../ThemedModal";
-import { NumberField, PercentStepper } from "./NumberInputs";
+import { OptionStepper, Stepper } from "../../Stepper";
 
 const sides = [
   ["top", "Top"],
@@ -34,37 +33,35 @@ export function FrameSetup({
   return (
     <ThemedModal title="Frame" close={close}>
       <View style={styles.form}>
-        <View style={[styles.row, { gap: 12 }]}>
-          {sides.map(([side, label]) => (
-            <NumberField
-              key={side}
-              label={label}
-              value={frame[side]}
-              minimum={0}
-              maximum={controller.ledCount}
-              change={(count) => setFrame({ ...frame, [side]: count })}
-            />
-          ))}
-        </View>
-        <View style={styles.row}>
-          <Choice
-            label="First LED"
-            value={frame.corner}
-            options={ambientCorners}
-            change={(corner) => setFrame({ ...frame, corner })}
+        {sides.map(([side, label], index) => (
+          <Stepper
+            key={side}
+            label={`${label} LEDs`}
+            value={frame[side]}
+            minimum={0}
+            maximum={controller.ledCount}
+            change={(count) => setFrame((current) => ({ ...current, [side]: count }))}
+            preferredFocus={index === 0}
           />
-          <Check
-            label="Clockwise"
-            value={frame.clockwise}
-            change={(clockwise) => setFrame({ ...frame, clockwise })}
-          />
-        </View>
-        <PercentStepper
+        ))}
+        <OptionStepper
+          label="First LED"
+          value={frame.corner}
+          options={ambientCorners}
+          change={(corner) => setFrame((current) => ({ ...current, corner }))}
+        />
+        <Stepper
           label="Depth"
           value={frame.depth}
           minimum={1}
           maximum={50}
-          change={(depth) => setFrame({ ...frame, depth })}
+          format={(value) => `${value}%`}
+          change={(depth) => setFrame((current) => ({ ...current, depth }))}
+        />
+        <Check
+          label="Clockwise"
+          value={frame.clockwise}
+          change={(clockwise) => setFrame((current) => ({ ...current, clockwise }))}
         />
         <View style={styles.row}>
           <Button

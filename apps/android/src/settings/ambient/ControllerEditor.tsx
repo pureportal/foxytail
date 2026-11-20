@@ -7,13 +7,15 @@ import {
   type AmbientSegment,
 } from "@foxytail/features";
 import { showDialog } from "../../ConfirmDialog";
-import { Button, Chip, ChipRow, useStyles } from "../../controls";
+import { Button, Chip, ChipRow, pageScroll, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { ThemedModal } from "../../ThemedModal";
 import { FrameSetup } from "./FrameSetup";
 import { LayoutPreview } from "./LayoutPreview";
 import { SegmentFields } from "./SegmentFields";
 import { highlightLeds } from "./ambientBridge";
+
+const segmentLimit = 32;
 
 export function ControllerEditor({
   controller,
@@ -43,8 +45,8 @@ export function ControllerEditor({
     });
   return (
     <ThemedModal title={controller.name} size="full" close={close}>
-      <View style={{ flex: 1, flexDirection: Platform.isTV ? "row" : "column", gap: 24 }}>
-        <View style={{ flex: Platform.isTV ? 1 : undefined, gap: 8 }}>
+      <View style={{ flex: 1, flexDirection: Platform.isTV ? "row" : "column", gap: 32 }}>
+        <View style={{ flex: Platform.isTV ? 1.1 : undefined, gap: 8 }}>
           <LayoutPreview controller={controller} selected={selected} />
           <Text style={styles.muted}>
             {[
@@ -54,34 +56,11 @@ export function ControllerEditor({
             ].join(" · ")}
           </Text>
         </View>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.form}>
-          <View style={styles.row}>
-            <Button title="Frame" icon="edit" action={() => setFraming(true)} />
-            <Button
-              title="Add segment"
-              icon="plus"
-              disabled={controller.segments.length >= 32}
-              action={() => {
-                change({
-                  ...controller,
-                  segments: [...controller.segments, newSegment(controller)],
-                });
-                setSelected(controller.segments.length);
-              }}
-            />
-            <Button
-              title="Remove controller"
-              icon="trash"
-              destructive
-              action={() =>
-                showDialog(`Remove ${controller.name}?`, undefined, [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Remove", style: "destructive", onPress: remove },
-                ])
-              }
-            />
-          </View>
-          {controller.segments.length > 1 && (
+        <ScrollView
+          style={[{ flex: 1 }, pageScroll.style]}
+          contentContainerStyle={[pageScroll.contentContainerStyle, styles.form]}
+        >
+          {controller.segments.length > 0 && (
             <ChipRow>
               {controller.segments.map((entry, index) => (
                 <Chip
@@ -95,18 +74,55 @@ export function ControllerEditor({
           )}
           {segment && (
             <SegmentFields
+              key={selected}
               controller={controller}
               segment={segment}
               change={changeSegment}
-              remove={() => {
-                change({
-                  ...controller,
-                  segments: controller.segments.filter((_, index) => index !== selected),
-                });
-                setSelected(Math.max(0, selected - 1));
-              }}
+              preferredFocus={!framing}
             />
           )}
+          <View style={styles.row}>
+            <Button title="Frame" icon="edit" action={() => setFraming(true)} />
+            <Button
+              title="Add segment"
+              icon="plus"
+              disabled={controller.segments.length >= segmentLimit}
+              action={() => {
+                change({
+                  ...controller,
+                  segments: [...controller.segments, newSegment(controller)],
+                });
+                setSelected(controller.segments.length);
+              }}
+            />
+            {segment && (
+              <Button
+                title="Remove segment"
+                icon="trash"
+                destructive
+                action={() => {
+                  change({
+                    ...controller,
+                    segments: controller.segments.filter((_, index) => index !== selected),
+                  });
+                  setSelected(Math.max(0, selected - 1));
+                }}
+              />
+            )}
+          </View>
+          <View style={styles.row}>
+            <Button
+              title="Remove controller"
+              icon="trash"
+              destructive
+              action={() =>
+                showDialog(`Remove ${controller.name}?`, undefined, [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Remove", style: "destructive", onPress: remove },
+                ])
+              }
+            />
+          </View>
         </ScrollView>
       </View>
       {framing && (

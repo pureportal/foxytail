@@ -23,8 +23,8 @@ internal object AppFrames : Application.ActivityLifecycleCallbacks {
 
     fun install(application: Application) = application.registerActivityLifecycleCallbacks(this)
 
-    fun request(handler: Handler, deliver: (AmbientFrame?) -> Unit): Boolean {
-        if (pending) return false
+    fun request(handler: Handler, deliver: (AmbientFrame?) -> Unit) {
+        if (pending) return
         pending = true
         main.post {
             val activity = resumed?.get()
@@ -35,13 +35,11 @@ internal object AppFrames : Application.ActivityLifecycleCallbacks {
             }
             val copied =
                 PixelCopy.OnPixelCopyFinishedListener { result ->
-                    val frame =
-                        if (result == PixelCopy.SUCCESS) {
-                            bitmap.getPixels(pixels, 0, FRAME_WIDTH, 0, 0, FRAME_WIDTH, FRAME_HEIGHT)
-                            AmbientFrame(FRAME_WIDTH, FRAME_HEIGHT, pixels)
-                        } else null
                     pending = false
-                    deliver(frame)
+                    if (result == PixelCopy.SUCCESS) {
+                        bitmap.getPixels(pixels, 0, FRAME_WIDTH, 0, 0, FRAME_WIDTH, FRAME_HEIGHT)
+                        deliver(AmbientFrame(FRAME_WIDTH, FRAME_HEIGHT, pixels))
+                    }
                 }
             try {
                 val video = if (activity is PlaybackActivity) videoSurface(activity.window.decorView) else null
@@ -52,7 +50,6 @@ internal object AppFrames : Application.ActivityLifecycleCallbacks {
                 handler.post { deliver(null) }
             }
         }
-        return true
     }
 
     private fun videoSurface(view: View): SurfaceView? {

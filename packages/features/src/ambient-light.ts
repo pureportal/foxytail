@@ -42,7 +42,7 @@ export type AmbientSettings = {
   enabled: boolean;
   mode: AmbientMode;
   brightness: number;
-  smoothing: number;
+  smoothingMs: number;
   blackBars: boolean;
   controllers: AmbientController[];
 };
@@ -72,9 +72,9 @@ export const ambientBrightnessSteps = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 export const ambientSmoothingLevels = [
   { value: 0, label: "Off" },
-  { value: 40, label: "Low" },
-  { value: 70, label: "Medium" },
-  { value: 85, label: "High" },
+  { value: 60, label: "Low" },
+  { value: 120, label: "Medium" },
+  { value: 250, label: "High" },
 ];
 
 export const ambientLedLimit = 4096;
@@ -83,7 +83,7 @@ export const defaultAmbientSettings: AmbientSettings = {
   enabled: true,
   mode: "foxytail",
   brightness: 100,
-  smoothing: 70,
+  smoothingMs: 120,
   blackBars: true,
   controllers: [],
 };
@@ -164,7 +164,7 @@ export function parseAmbientSettings(value: string | null): AmbientSettings {
     enabled: settings.enabled !== false,
     mode: settings.mode === "screen" ? "screen" : "foxytail",
     brightness: bounded(settings.brightness, 10, 100, defaultAmbientSettings.brightness),
-    smoothing: bounded(settings.smoothing, 0, 95, defaultAmbientSettings.smoothing),
+    smoothingMs: bounded(settings.smoothingMs, 0, 1000, defaultAmbientSettings.smoothingMs),
     blackBars: settings.blackBars !== false,
     controllers: Array.isArray(settings.controllers)
       ? settings.controllers.flatMap((entry) => parseController(entry) ?? [])

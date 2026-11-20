@@ -3,6 +3,7 @@ mod config;
 mod ddp;
 mod engine;
 mod mixer;
+mod power;
 mod wled;
 
 use engine::{Engine, Highlight};

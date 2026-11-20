@@ -71,7 +71,7 @@ internal object AmbientStore {
             enabled = settings.optBoolean("enabled", true),
             screen = settings.optString("mode") == "screen",
             brightness = settings.optInt("brightness", 100).coerceIn(10, 100) / 100f,
-            smoothing = settings.optInt("smoothing", 70).coerceIn(0, 95) / 100f,
+            smoothing = settings.optInt("smoothingMs", 120).coerceIn(0, 1000) / 1000f,
             blackBars = settings.optBoolean("blackBars", true),
             targets = targets,
         )

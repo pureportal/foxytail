@@ -19,8 +19,8 @@ struct StoredSettings {
     mode: String,
     #[serde(default = "full")]
     brightness: u32,
-    #[serde(default)]
-    smoothing: u32,
+    #[serde(default = "medium")]
+    smoothing_ms: u32,
     #[serde(default = "enabled")]
     black_bars: bool,
     #[serde(default)]
@@ -29,6 +29,10 @@ struct StoredSettings {
 
 fn enabled() -> bool {
     true
+}
+
+fn medium() -> u32 {
+    120
 }
 
 fn full() -> u32 {
@@ -80,7 +84,7 @@ pub fn parse(
     Ok(Some(EngineConfig {
         screen: stored.mode == "screen",
         brightness: stored.brightness.clamp(10, 100) as f32 / 100.,
-        smoothing: stored.smoothing.min(95) as f32 / 100.,
+        smoothing: stored.smoothing_ms.min(1000) as f32 / 1000.,
         black_bars: stored.black_bars,
         targets,
     }))

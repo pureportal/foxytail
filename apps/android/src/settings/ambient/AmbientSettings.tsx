@@ -8,13 +8,13 @@ import {
   type AmbientController,
   type AmbientSettings as Settings,
 } from "@foxytail/features";
-import { Choice } from "../../Choice";
-import { Button, Check, listEndPadding, useStyles } from "../../controls";
+import { Button, Check, pageScroll, useStyles } from "../../controls";
 import { Icon } from "../../Icon";
 import { Text } from "../../ThemedText";
 import { useTheme } from "../../ThemeProvider";
 import { usePalette } from "../../palette";
 import { textStyles } from "../../typography";
+import { OptionStepper } from "../../Stepper";
 import { AddController } from "./AddController";
 import { ControllerEditor } from "./ControllerEditor";
 import {
@@ -23,6 +23,12 @@ import {
   saveAmbientSettings,
   screenCapturing,
 } from "./ambientBridge";
+
+const brightnessOptions = ambientBrightnessSteps.map((step) => ({ id: step, label: `${step}%` }));
+const smoothingOptions = ambientSmoothingLevels.map((level) => ({
+  id: level.value,
+  label: level.label,
+}));
 
 function ControllerRow({ controller, open }: { controller: AmbientController; open: () => void }) {
   const { theme } = useTheme();
@@ -95,43 +101,42 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
     });
   const edited = settings.controllers.find((controller) => controller.id === editing);
   return (
-    <ScrollView contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}>
+    <ScrollView
+      style={pageScroll.style}
+      contentContainerStyle={[pageScroll.contentContainerStyle, styles.form, { maxWidth: 760 }]}
+    >
       <Check
         label="Ambient light"
         value={settings.enabled}
         change={(enabled) => change({ ...settings, enabled })}
+        preferredFocus
       />
-      <View style={styles.row}>
-        <Choice
-          label="Source"
-          value={settings.mode}
-          options={ambientModes}
-          change={(mode) => {
-            change({ ...settings, mode });
-            if (mode === "screen" && !capturing) askCapture();
-          }}
-        />
-        <Choice
-          label="Brightness"
-          value={String(settings.brightness)}
-          options={ambientBrightnessSteps.map((step) => ({ id: String(step), label: `${step}%` }))}
-          change={(brightness) => change({ ...settings, brightness: Number(brightness) })}
-        />
-        <Choice
-          label="Smoothing"
-          value={String(settings.smoothing)}
-          options={ambientSmoothingLevels.map((level) => ({
-            id: String(level.value),
-            label: level.label,
-          }))}
-          change={(smoothing) => change({ ...settings, smoothing: Number(smoothing) })}
-        />
-      </View>
+      <OptionStepper
+        label="Source"
+        value={settings.mode}
+        options={ambientModes}
+        change={(mode) => {
+          change({ ...settings, mode });
+          if (mode === "screen" && !capturing) askCapture();
+        }}
+      />
       {settings.enabled && settings.mode === "screen" && !capturing && (
         <View style={styles.row}>
           <Button title="Allow screen capture" primary action={askCapture} />
         </View>
       )}
+      <OptionStepper
+        label="Brightness"
+        value={settings.brightness}
+        options={brightnessOptions}
+        change={(brightness) => change({ ...settings, brightness })}
+      />
+      <OptionStepper
+        label="Smoothing"
+        value={settings.smoothingMs}
+        options={smoothingOptions}
+        change={(smoothingMs) => change({ ...settings, smoothingMs })}
+      />
       <Check
         label="Ignore black bars"
         value={settings.blackBars}
