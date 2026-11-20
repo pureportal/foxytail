@@ -35,6 +35,7 @@ const FRESH_HANDSHAKE: Duration = Duration::from_secs(180);
 const DNS_TIMEOUT: Duration = Duration::from_secs(5);
 const LONGEST_WAIT: Duration = Duration::from_millis(250);
 const UDP_BUFFER: usize = 8 * 1024 * 1024;
+const RECEIVE_BATCH: usize = 256;
 const TCP_TIMEOUT: smoltcp::time::Duration = smoltcp::time::Duration::from_secs(60);
 const TCP_KEEP_ALIVE: smoltcp::time::Duration = smoltcp::time::Duration::from_secs(20);
 
@@ -335,6 +336,12 @@ impl Driver {
                 received = self.socket.recv_from(&mut datagram) => {
                     if let Ok((count, source)) = received {
                         self.receive(&datagram[..count], source);
+                        for _ in 1..RECEIVE_BATCH {
+                            let Ok((count, source)) = self.socket.try_recv_from(&mut datagram) else {
+                                break;
+                            };
+                            self.receive(&datagram[..count], source);
+                        }
                     }
                 }
                 command = commands.recv() => match command {

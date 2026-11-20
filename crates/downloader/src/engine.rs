@@ -1,15 +1,17 @@
-use crate::damage::{Damage, Role};
+use crate::{
+    assembly::FileAssembly,
+    damage::{Damage, Role},
+    manifest::{NzbFile, Segment},
+    yenc::Part,
+};
 use anyhow::{Result, ensure};
-use futures_util::{StreamExt, TryStreamExt, stream};
+use futures_util::future::try_join_all;
 use std::{
-    collections::{BTreeMap, HashSet},
-    path::Path,
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
 };
-use tokio::{
-    fs::File,
-    io::{AsyncSeekExt, AsyncWriteExt},
-    sync::mpsc,
-};
+use tokio::sync::mpsc;
 
 #[derive(Clone)]
 pub struct Progress {
@@ -25,6 +27,81 @@ struct MissingFile {
     reason: String,
 }
 
+struct Planned<'a> {
+    index: usize,
+    file: &'a NzbFile,
+    cache: PathBuf,
+    encoded_size: u64,
+    subject_name: Option<String>,
+    role: Option<Role>,
+}
+
+enum Delivery {
+    Part(usize, Part),
+    Failed(usize, String),
+}
+
+struct Assembler<'a> {
+    directory: &'a Path,
+    names: HashSet<String>,
+    missing: Vec<MissingFile>,
+}
+
+impl Assembler<'_> {
+    async fn finish(&mut self, planned: &Planned<'_>, assembly: FileAssembly) -> Result<()> {
+        let reason = assembly
+            .first_error
+            .clone()
+            .unwrap_or_else(|| "Incomplete article ranges".into());
+        let partial = self
+            .directory
+            .join(format!(".file-{}.partial", planned.index));
+        let Some(assembled) = assembly.finish(planned.subject_name.clone()).await? else {
+            self.missing.push(MissingFile {
+                name: planned.subject_name.clone(),
+                size: None,
+                reason,
+            });
+            return Ok(());
+        };
+        ensure!(
+            self.names.insert(assembled.name.to_lowercase()),
+            "Duplicate output filename"
+        );
+        if !assembled.complete {
+            self.missing.push(MissingFile {
+                name: Some(assembled.name),
+                size: Some(assembled.total),
+                reason,
+            });
+            return Ok(());
+        }
+        tokio::fs::rename(&partial, self.directory.join(&assembled.name)).await?;
+        tokio::fs::write(planned.cache.with_extension("done"), &assembled.name).await?;
+        match tokio::fs::remove_dir_all(&planned.cache).await {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+async fn finished_earlier(
+    directory: &Path,
+    planned: &Planned<'_>,
+) -> Result<Option<(String, u64)>> {
+    let name = match tokio::fs::read_to_string(planned.cache.with_extension("done")).await {
+        Ok(name) => name,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    crate::manifest::safe_filename(&name)?;
+    match tokio::fs::metadata(directory.join(&name)).await {
+        Ok(metadata) => Ok(Some((name, metadata.len()))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
 pub async fn download(
     manifest: &crate::manifest::Manifest,
     config: &crate::config::Config,
@@ -33,153 +110,139 @@ pub async fn download(
     password: Option<&str>,
 ) -> Result<()> {
     tokio::fs::create_dir_all(directory).await?;
-    let mut names = HashSet::new();
-    let mut connections = Vec::<crate::nntp::Connection>::new();
     let mut current = progress.borrow().clone();
-    let mut missing = Vec::new();
     let damage = Damage::new(manifest);
     damage.check()?;
-    for (index, file) in manifest.files.iter().enumerate() {
-        let cache = directory.with_extension("articles").join(index.to_string());
-        tokio::fs::create_dir_all(&cache).await?;
-        let encoded_size: u64 = file.segments.iter().map(|segment| segment.bytes).sum();
-        let subject_name = crate::manifest::subject_filename(&file.subject);
-        let role = subject_name.as_deref().map(Role::of);
-        let damage = &damage;
-        let chunk_size = file.segments.len().div_ceil(config.server.connections);
-        let (sender, mut receiver) = mpsc::channel(config.server.connections);
-        let workers = stream::iter(
-            file.segments
-                .chunks(chunk_size)
-                .map(|segments| {
-                    let sender = sender.clone();
-                    let cache = cache.clone();
-                    let initial = connections.pop();
-                    async move {
-                        let mut connection = initial;
-                        let mut first_error = None;
-                        for segment in segments {
-                            let path = cache.join(format!("{}.article", segment.number));
-                            let part = crate::transfer::part(
-                                &config.server,
-                                &config.network,
-                                segment,
-                                &path,
-                                config.max_file_bytes,
-                                encoded_size,
-                                &mut connection,
-                            )
-                            .await;
-                            let part = match part {
-                                Ok(part) => part,
-                                Err(error) if error.is::<crate::transfer::Interrupted>() => {
-                                    return Err(error);
-                                }
-                                Err(error) => {
-                                    damage.record(role, segment.bytes)?;
-                                    first_error.get_or_insert_with(|| error.to_string());
-                                    continue;
-                                }
-                            };
-                            sender
-                                .send(part)
-                                .await
-                                .map_err(|_| anyhow::anyhow!("Download writer stopped"))?;
-                        }
-                        Ok::<_, anyhow::Error>((connection, first_error))
-                    }
-                })
-                .collect::<Vec<_>>(),
-        )
-        .buffer_unordered(config.server.connections)
-        .try_collect::<Vec<_>>();
-        drop(sender);
-        let partial = directory.join(format!(".file-{index}.partial"));
-        let writer = async {
-            let mut output = File::create(&partial).await?;
-            let mut total = None;
-            let mut first_article: Option<(u64, String)> = None;
-            let mut ranges = BTreeMap::new();
-            while let Some(part) = receiver.recv().await {
-                match total {
-                    Some(total) => ensure!(total == part.total, "Article file sizes disagree"),
-                    None => {
-                        output.set_len(part.total).await?;
-                        total = Some(part.total);
-                    }
-                }
-                if first_article
-                    .as_ref()
-                    .is_none_or(|(begin, _)| part.begin < *begin)
-                {
-                    first_article = Some((part.begin, part.name));
-                }
-                ensure!(
-                    ranges.insert(part.begin, part.end).is_none(),
-                    "Overlapping article ranges"
-                );
-                output
-                    .seek(std::io::SeekFrom::Start(part.begin - 1))
-                    .await?;
-                output.write_all(&part.data).await?;
-                current.downloaded_bytes += part.data.len() as u64;
-                current.received_bytes += part.received_bytes;
-                progress.send_replace(current.clone());
+    let articles = directory.with_extension("articles");
+    let planned: Vec<Planned> = manifest
+        .files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| {
+            let subject_name = crate::manifest::subject_filename(&file.subject);
+            Planned {
+                index,
+                file,
+                cache: articles.join(index.to_string()),
+                encoded_size: file.segments.iter().map(|segment| segment.bytes).sum(),
+                role: subject_name.as_deref().map(Role::of),
+                subject_name,
             }
-            let (Some(total), Some((_, article_name))) = (total, first_article) else {
-                return Ok::<_, anyhow::Error>(None);
-            };
-            let name = subject_name.clone().unwrap_or(article_name);
-            crate::manifest::safe_filename(&name)?;
-            let mut complete = ranges.len() == file.segments.len();
-            let mut next = 1;
-            for (begin, end) in ranges {
-                ensure!(begin >= next, "Overlapping file ranges");
-                complete &= begin == next;
-                next = end + 1;
-            }
-            complete &= next == total + 1;
-            output.sync_all().await?;
-            drop(output);
-            Ok::<_, anyhow::Error>(Some((name, complete, total)))
-        };
-        let (reusable, result) = tokio::try_join!(workers, writer)?;
-        let reason = reusable
-            .iter()
-            .find_map(|(_, error)| error.clone())
-            .unwrap_or_else(|| "Incomplete article ranges".into());
-        connections.extend(
-            reusable
-                .into_iter()
-                .filter_map(|(connection, _)| connection),
-        );
-        let Some((name, complete, total)) = result else {
-            missing.push(MissingFile {
-                name: subject_name,
-                size: None,
-                reason,
-            });
+        })
+        .collect();
+    let mut assembler = Assembler {
+        directory,
+        names: HashSet::new(),
+        missing: Vec::new(),
+    };
+    let mut assemblies: Vec<Option<FileAssembly>> = Vec::with_capacity(planned.len());
+    for entry in &planned {
+        if let Some((name, size)) = finished_earlier(directory, entry).await? {
+            ensure!(
+                assembler.names.insert(name.to_lowercase()),
+                "Duplicate output filename"
+            );
+            current.downloaded_bytes += size;
+            current.received_bytes += entry.encoded_size;
+            assemblies.push(None);
             continue;
-        };
-        ensure!(
-            names.insert(name.to_lowercase()),
-            "Duplicate output filename"
-        );
-        if complete {
-            tokio::fs::rename(&partial, directory.join(&name)).await?;
-        } else {
-            missing.push(MissingFile {
-                name: Some(name),
-                size: Some(total),
-                reason,
-            });
         }
+        tokio::fs::create_dir_all(&entry.cache).await?;
+        assemblies.push(Some(FileAssembly::new(
+            directory.join(format!(".file-{}.partial", entry.index)),
+            entry.file.segments.len(),
+        )));
     }
+    progress.send_replace(current.clone());
+    let jobs: Vec<(&Planned, &Segment)> = planned
+        .iter()
+        .filter(|entry| assemblies[entry.index].is_some())
+        .flat_map(|entry| {
+            entry
+                .file
+                .segments
+                .iter()
+                .map(move |segment| (entry, segment))
+        })
+        .collect();
+    let cursor = AtomicUsize::new(0);
+    let connections = config.server.connections.max(1);
+    let (sender, mut receiver) = mpsc::channel(connections * 2);
+    let workers = try_join_all((0..connections).map(|_| {
+        let sender = sender.clone();
+        let (jobs, cursor, damage) = (&jobs, &cursor, &damage);
+        async move {
+            let mut connection = None;
+            while let Some((entry, segment)) = jobs.get(cursor.fetch_add(1, Ordering::Relaxed)) {
+                let path = entry.cache.join(format!("{}.article", segment.number));
+                let delivery = match crate::transfer::part(
+                    &config.server,
+                    &config.network,
+                    segment,
+                    &path,
+                    config.max_file_bytes,
+                    entry.encoded_size,
+                    &mut connection,
+                )
+                .await
+                {
+                    Ok(part) => Delivery::Part(entry.index, part),
+                    Err(error) if error.is::<crate::transfer::Interrupted>() => return Err(error),
+                    Err(error) => {
+                        damage.record(entry.role, segment.bytes)?;
+                        Delivery::Failed(entry.index, error.to_string())
+                    }
+                };
+                sender
+                    .send(delivery)
+                    .await
+                    .map_err(|_| anyhow::anyhow!("Download writer stopped"))?;
+            }
+            Ok::<_, anyhow::Error>(())
+        }
+    }));
+    drop(sender);
+    let writer = async {
+        while let Some(delivery) = receiver.recv().await {
+            let index = match delivery {
+                Delivery::Part(index, part) => {
+                    let assembly = assemblies[index]
+                        .as_mut()
+                        .ok_or_else(|| anyhow::anyhow!("Article for a finished file"))?;
+                    assembly.write(&part).await?;
+                    current.downloaded_bytes += part.data.len() as u64;
+                    current.received_bytes += part.received_bytes;
+                    progress.send_replace(current.clone());
+                    index
+                }
+                Delivery::Failed(index, error) => {
+                    if let Some(assembly) = assemblies[index].as_mut() {
+                        assembly.fail(error);
+                    }
+                    index
+                }
+            };
+            if assemblies[index]
+                .as_ref()
+                .is_some_and(FileAssembly::settled)
+                && let Some(assembly) = assemblies[index].take()
+            {
+                assembler.finish(&planned[index], assembly).await?;
+            }
+        }
+        for (entry, assembly) in planned.iter().zip(assemblies.iter_mut()) {
+            if let Some(assembly) = assembly.take() {
+                assembler.finish(entry, assembly).await?;
+            }
+        }
+        Ok::<_, anyhow::Error>(())
+    };
+    tokio::try_join!(workers, writer)?;
     current.stage = "Repairing";
     progress.send_replace(current.clone());
     let recovery =
         crate::parity::repair(directory, &config.par2_tool, config.max_unpacked_bytes).await?;
-    for missing in missing {
+    for missing in assembler.missing {
         let name = missing.name.ok_or_else(|| {
             anyhow::anyhow!(
                 "{}; missing articles could not be matched to repair data",
@@ -198,7 +261,7 @@ pub async fn download(
     current.stage = "Extracting";
     progress.send_replace(current);
     crate::postprocess::process(directory, config, password).await?;
-    match tokio::fs::remove_dir_all(directory.with_extension("articles")).await {
+    match tokio::fs::remove_dir_all(articles).await {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
         _ => Ok(()),
     }

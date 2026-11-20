@@ -1,3 +1,4 @@
+mod assembly;
 pub mod config;
 mod damage;
 mod dns;

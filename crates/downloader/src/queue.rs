@@ -49,6 +49,14 @@ async fn remove_paths(paths: Vec<PathBuf>) {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    #[default]
+    Normal,
+    Low,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Job {
     pub id: Uuid,
@@ -61,6 +69,8 @@ pub struct Job {
     pub sealed_password: Option<String>,
     pub downloaded_bytes: u64,
     pub speed: f64,
+    #[serde(default)]
+    pub priority: Priority,
     #[serde(skip)]
     pub waiting: Option<Wait>,
 }
@@ -328,6 +338,7 @@ impl Store {
         title: Option<String>,
         category: String,
         password: Option<String>,
+        priority: Priority,
     ) -> Result<Uuid> {
         let mut manifest = crate::manifest::parse(nzb)?;
         let password = password.or(manifest.password.take());
@@ -372,6 +383,7 @@ impl Store {
                 sealed_password,
                 downloaded_bytes: 0,
                 speed: 0.0,
+                priority,
                 waiting: None,
             },
         );
@@ -499,6 +511,7 @@ impl Store {
         jobs.sort_by_key(|job| {
             (
                 !ACTIVE.contains(&job.status.as_str()),
+                job.priority,
                 job.created_at,
                 job.id,
             )
@@ -528,7 +541,7 @@ impl Store {
                 }
             }
         }
-        ready.sort_by_key(|job| (job.created_at, job.id));
+        ready.sort_by_key(|job| (job.priority, job.created_at, job.id));
         let (space, demands) = match self.measure(&ready).await {
             Ok(measured) => measured,
             Err(error) => {
@@ -599,6 +612,18 @@ impl Store {
             }
         }
         self.save(&state).await
+    }
+
+    fn outranked(&self, state: &QueueState, job: &Job) -> bool {
+        let now = Instant::now();
+        let retries = self.retries();
+        state.jobs.values().any(|other| {
+            other.status == "Queued"
+                && other.priority < job.priority
+                && retries
+                    .get(&other.id)
+                    .is_none_or(|retry| retry.after <= now)
+        })
     }
 
     pub async fn work(self: Arc<Self>) {
@@ -679,7 +704,8 @@ impl Store {
                     let state = self.state.lock().await;
                     let stopped = state.paused
                         || self.generation.load(Ordering::Acquire) != generation
-                        || state.jobs.get(&job.id).is_none_or(|job| !ACTIVE.contains(&job.status.as_str()));
+                        || state.jobs.get(&job.id).is_none_or(|job| !ACTIVE.contains(&job.status.as_str()))
+                        || (updates.borrow().stage == "Downloading" && self.outranked(&state, &job));
                     if stopped { break None; }
                 }
                 _ = network_check.tick() => {
@@ -702,3 +728,6 @@ impl Store {
         self.finish(&job, downloaded, result).await
     }
 }
+
+#[cfg(test)]
+mod tests;

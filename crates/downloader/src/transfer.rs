@@ -49,7 +49,6 @@ async fn cache(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = path.with_extension("next");
     let mut file = File::create(&temporary).await?;
     file.write_all(bytes).await?;
-    file.sync_all().await?;
     drop(file);
     tokio::fs::rename(temporary, path).await?;
     Ok(())

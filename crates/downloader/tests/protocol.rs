@@ -2,7 +2,7 @@ use foxytail_downloader::{
     config::{Config, NewsServer},
     manifest,
     network::Network,
-    queue::{Control, Store, Wait},
+    queue::{Control, Priority, Store, Wait},
     yenc,
 };
 use std::{
@@ -408,7 +408,7 @@ async fn sab_upload_download_pause_history_and_restart() {
     let store = Store::open(config.clone()).await.unwrap();
     assert!(Store::open(config.clone()).await.is_err());
     let id = store
-        .submit(&nzb(4), None, String::new(), None)
+        .submit(&nzb(4), None, String::new(), None, Priority::Normal)
         .await
         .unwrap()
         .to_string();
@@ -493,11 +493,23 @@ async fn tracked_jobs_keep_import_identity_and_isolate_duplicate_titles() {
     let store = Store::open(config(directory.path(), 8119)).await.unwrap();
     let title = format!("foxytail-{}", uuid::Uuid::new_v4());
     let first = store
-        .submit(&nzb(1), Some(title.clone()), String::new(), None)
+        .submit(
+            &nzb(1),
+            Some(title.clone()),
+            String::new(),
+            None,
+            Priority::Normal,
+        )
         .await
         .unwrap();
     let second = store
-        .submit(&nzb(1), Some(title.clone()), String::new(), None)
+        .submit(
+            &nzb(1),
+            Some(title.clone()),
+            String::new(),
+            None,
+            Priority::Normal,
+        )
         .await
         .unwrap();
     let mut state = store.state.lock().await;
@@ -521,7 +533,7 @@ async fn failed_downloads_can_be_retried_once_and_survive_restarts() {
     let config = config(directory.path(), 8119);
     let store = Store::open(config.clone()).await.unwrap();
     let id = store
-        .submit(&nzb(1), None, String::new(), None)
+        .submit(&nzb(1), None, String::new(), None, Priority::Normal)
         .await
         .unwrap();
     {
@@ -596,7 +608,7 @@ async fn missing_articles_fail_fast_and_leave_no_files_behind() {
         .await
         .unwrap();
     let id = store
-        .submit(&nzb(4), None, String::new(), None)
+        .submit(&nzb(4), None, String::new(), None, Priority::Normal)
         .await
         .unwrap();
     let worker = tokio::spawn(store.clone().work());
@@ -642,7 +654,7 @@ async fn lost_connections_wait_instead_of_failing_and_resume_after_reconnecting(
     let config = config(directory.path(), fixture.port);
     let store = Store::open(config.clone()).await.unwrap();
     let id = store
-        .submit(&nzb(4), None, String::new(), None)
+        .submit(&nzb(4), None, String::new(), None, Priority::Normal)
         .await
         .unwrap();
     let worker = tokio::spawn(store.clone().work());
@@ -672,7 +684,7 @@ async fn downloads_wait_until_they_fit_above_the_buffer() {
     };
     let store = Store::open(config).await.unwrap();
     let id = store
-        .submit(&nzb(4), None, String::new(), None)
+        .submit(&nzb(4), None, String::new(), None, Priority::Normal)
         .await
         .unwrap();
     let worker = tokio::spawn(store.clone().work());
@@ -706,7 +718,7 @@ async fn cancelling_removes_downloaded_files() {
     let directory = tempfile::tempdir().unwrap();
     let store = Store::open(config(directory.path(), 8119)).await.unwrap();
     let id = store
-        .submit(&nzb(1), None, String::new(), None)
+        .submit(&nzb(1), None, String::new(), None, Priority::Normal)
         .await
         .unwrap();
     let folder = directory.path().join("complete").join(id.to_string());
@@ -735,7 +747,7 @@ async fn sweeping_removes_leftovers_and_keeps_live_downloads() {
     let mut ids = Vec::new();
     for status in ["Queued", "Completed", "Failed"] {
         let id = store
-            .submit(&nzb(1), None, String::new(), None)
+            .submit(&nzb(1), None, String::new(), None, Priority::Normal)
             .await
             .unwrap();
         let folder = complete.join(id.to_string());
