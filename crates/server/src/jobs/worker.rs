@@ -1,10 +1,15 @@
 use crate::AppState;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
-use std::{future::Future, time::Duration};
+use std::{
+    future::Future,
+    time::{Duration, Instant},
+};
 use uuid::Uuid;
 
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(5);
+const LEASE: Duration = Duration::from_secs(60);
+const HEARTBEAT: Duration = Duration::from_secs(15);
 
 async fn control_query<T>(query: impl Future<Output = Result<T, sqlx::Error>>) -> Result<T> {
     tokio::time::timeout(CONTROL_TIMEOUT, query)
@@ -77,6 +82,7 @@ struct ClaimedJob {
     payload: Value,
     attempts: i32,
     owner: Uuid,
+    lease_until: Instant,
 }
 
 async fn run_with_capacity(
@@ -99,14 +105,16 @@ async fn claim(
     capacity: &mut sqlx::PgConnection,
 ) -> Result<Option<ClaimedJob>> {
     let owner = Uuid::new_v4();
+    let claimed_at = Instant::now();
     let claim = format!(
-        "UPDATE jobs SET state='running',lease_owner=$1,lease_until=now()+interval '60 seconds',attempts=LEAST(attempts+1,10),reschedule_requested=false WHERE id=(SELECT id FROM jobs WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND (attempts<5 OR kind NOT IN ({})) AND workload=$2 ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,kind,payload,attempts",
+        "UPDATE jobs SET state='running',lease_owner=$1,lease_until=now()+make_interval(secs=>$3),attempts=LEAST(attempts+1,10),reschedule_requested=false WHERE id=(SELECT id FROM jobs WHERE ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<now())) AND (attempts<5 OR kind NOT IN ({})) AND workload=$2 ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id,kind,payload,attempts",
         retry::terminal_list()
     );
     let job: Option<(Uuid, String, Value, i32)> = control_query(
         sqlx::query_as(sqlx::AssertSqlSafe(claim))
             .bind(owner)
             .bind(workload.value())
+            .bind(LEASE.as_secs_f64())
             .fetch_optional(&mut *capacity),
     )
     .await?;
@@ -116,6 +124,7 @@ async fn claim(
         payload,
         attempts,
         owner,
+        lease_until: claimed_at + LEASE,
     }))
 }
 
@@ -130,20 +139,29 @@ async fn execute_claimed(
         payload,
         attempts,
         owner,
+        mut lease_until,
     } = job;
     let outcome = {
         let operation = execution::execute(state, &kind, &payload, owner);
         tokio::pin!(operation);
-        let mut heartbeat = tokio::time::interval(Duration::from_secs(15));
+        let mut heartbeat = tokio::time::interval(HEARTBEAT);
         heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tokio::select! {
                 result = &mut operation => break result,
                 _ = heartbeat.tick() => {
-                    let renewed = control_query(sqlx::query("UPDATE jobs SET lease_until=now()+interval '60 seconds' WHERE id=$1 AND lease_owner=$2 AND state='running' AND lease_until>now()")
-                        .bind(id).bind(owner).execute(&mut *capacity)).await;
-                    if !renewed.is_ok_and(|result| result.rows_affected() == 1) {
-                        break Err(anyhow::anyhow!("Job lease lost"));
+                    let renewal_started = Instant::now();
+                    let renewed = control_query(sqlx::query("UPDATE jobs SET lease_until=now()+make_interval(secs=>$3) WHERE id=$1 AND lease_owner=$2 AND state='running' AND lease_until>now()")
+                        .bind(id).bind(owner).bind(LEASE.as_secs_f64()).execute(&mut *capacity)).await;
+                    match renewed {
+                        Ok(result) if result.rows_affected() == 1 => lease_until = renewal_started + LEASE,
+                        Ok(_) => break Err(anyhow::anyhow!("Job lease lost")),
+                        Err(error) if Instant::now() + HEARTBEAT + CONTROL_TIMEOUT >= lease_until => {
+                            break Err(error.context("Job lease could not be renewed"));
+                        }
+                        Err(_) => {
+                            tracing::warn!(job_id=%id,kind=%kind,error_code="job_lease_renewal_delayed","Worker job lease renewal delayed");
+                        }
                     }
                 }
             }
