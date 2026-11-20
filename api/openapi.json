@@ -497,6 +497,101 @@
         ]
       }
     },
+    "/api/v1/activity/history": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "operationId": "activity_history",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaybackRecord"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/activity/streams": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "operationId": "activity_streams",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOverview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/ai": {
       "get": {
         "tags": [
@@ -1073,21 +1168,28 @@
                 "backdrop"
               ]
             }
+          },
+          {
+            "name": "fingerprint",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "image/jpeg": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Artwork"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
                 }
               }
             }
@@ -4008,11 +4110,11 @@
       }
     },
     "/api/v1/devices/{id}": {
-      "delete": {
+      "put": {
         "tags": [
           "pairing"
         ],
-        "operationId": "pairing_revoke",
+        "operationId": "pairing_configure_device",
         "parameters": [
           {
             "name": "id",
@@ -4024,6 +4126,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceConfiguration"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {},
           "default": {
@@ -4045,14 +4157,12 @@
             "csrf": []
           }
         ]
-      }
-    },
-    "/api/v1/devices/{id}/viewers": {
-      "put": {
+      },
+      "delete": {
         "tags": [
           "pairing"
         ],
-        "operationId": "pairing_update_viewers",
+        "operationId": "pairing_revoke",
         "parameters": [
           {
             "name": "id",
@@ -4064,16 +4174,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeviceViewers"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "204": {},
           "default": {
@@ -11424,6 +11524,42 @@
         ]
       }
     },
+    "/api/v1/requests/summary": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "requests_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/requests/{id}": {
       "get": {
         "tags": [
@@ -11496,46 +11632,6 @@
           },
           "required": true
         },
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/requests/{id}/automatic-acquisition": {
-      "delete": {
-        "tags": [
-          "acquisition"
-        ],
-        "operationId": "request_automatic_acquisition_disable",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
         "responses": {
           "204": {},
           "default": {
@@ -16208,6 +16304,66 @@
         },
         "additionalProperties": false
       },
+      "ActiveStream": {
+        "type": "object",
+        "required": [
+          "record",
+          "output"
+        ],
+        "properties": {
+          "encoding": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StreamEncoding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output": {
+            "$ref": "#/components/schemas/StreamOutput"
+          },
+          "record": {
+            "$ref": "#/components/schemas/PlaybackRecord"
+          },
+          "telemetry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClientTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "telemetry_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ActivityOverview": {
+        "type": "object",
+        "required": [
+          "server",
+          "streams"
+        ],
+        "properties": {
+          "server": {
+            "$ref": "#/components/schemas/ServerLoad"
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveStream"
+            }
+          }
+        }
+      },
       "AndroidUpdate": {
         "type": "object",
         "required": [
@@ -16289,41 +16445,6 @@
           }
         }
       },
-      "Artwork": {
-        "type": "object",
-        "required": [
-          "fingerprint",
-          "width",
-          "height",
-          "data_url"
-        ],
-        "properties": {
-          "credit": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ArtworkCredit"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "data_url": {
-            "type": "string"
-          },
-          "fingerprint": {
-            "type": "string"
-          },
-          "height": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "width": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "ArtworkCandidate": {
         "type": "object",
         "required": [
@@ -16376,29 +16497,6 @@
             "items": {
               "$ref": "#/components/schemas/ArtworkCandidate"
             }
-          }
-        }
-      },
-      "ArtworkCredit": {
-        "type": "object",
-        "required": [
-          "provider",
-          "attribution",
-          "source_url",
-          "terms_url"
-        ],
-        "properties": {
-          "attribution": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "source_url": {
-            "type": "string"
-          },
-          "terms_url": {
-            "type": "string"
           }
         }
       },
@@ -18252,6 +18350,104 @@
         },
         "additionalProperties": false
       },
+      "ClientTelemetry": {
+        "type": "object",
+        "properties": {
+          "bandwidth": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "bitrate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "buffer_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "cpu": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "decoder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dropped_frames": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "frames": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "latency_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "player": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stall_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "stalls": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "startup_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "Collection": {
         "type": "object",
         "required": [
@@ -18831,6 +19027,7 @@
           "last_seen",
           "revoked",
           "current",
+          "account_id",
           "username",
           "profile_name",
           "device",
@@ -18839,6 +19036,10 @@
           "viewers"
         ],
         "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "administration": {
             "type": "boolean"
           },
@@ -18896,6 +19097,71 @@
             }
           }
         }
+      },
+      "DeviceAccess": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "account",
+              "administration",
+              "mode"
+            ],
+            "properties": {
+              "account": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "administration": {
+                "type": "boolean"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "personal"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "viewers",
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "shared"
+                ]
+              },
+              "viewers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DeviceConfiguration": {
+        "type": "object",
+        "required": [
+          "name",
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/DeviceAccess"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "DeviceCredential": {
         "type": "object",
@@ -18956,22 +19222,6 @@
           "server_id": {
             "type": "string",
             "format": "uuid"
-          }
-        },
-        "additionalProperties": false
-      },
-      "DeviceViewers": {
-        "type": "object",
-        "required": [
-          "accounts"
-        ],
-        "properties": {
-          "accounts": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
         },
         "additionalProperties": false
@@ -21526,6 +21776,7 @@
         "type": "object",
         "required": [
           "automatic_acquisition",
+          "automatic",
           "submission_pending",
           "id",
           "title",
@@ -21556,6 +21807,9 @@
                 "type": "null"
               }
             ]
+          },
+          "automatic": {
+            "type": "boolean"
           },
           "automatic_acquisition": {
             "type": "boolean"
@@ -21629,6 +21883,22 @@
               "string",
               "null"
             ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "resolution": {
             "type": [
@@ -24478,6 +24748,122 @@
           }
         }
       },
+      "PlaybackRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "device_name",
+          "viewers",
+          "mode",
+          "started_at",
+          "updated_at",
+          "live",
+          "start_position",
+          "position",
+          "completed",
+          "stalls",
+          "stall_seconds",
+          "frames",
+          "dropped_frames"
+        ],
+        "properties": {
+          "completed": {
+            "type": "boolean"
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_name": {
+            "type": "string"
+          },
+          "dropped_frames": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duration": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "frames": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "format": "double"
+          },
+          "stall_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "stalls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "start_position": {
+            "type": "number",
+            "format": "double"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "viewers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PlaybackSession": {
         "type": "object",
         "required": [
@@ -24919,6 +25305,16 @@
           "sequence": {
             "type": "integer",
             "format": "int64"
+          },
+          "telemetry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClientTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -26457,6 +26853,12 @@
             ],
             "format": "int64"
           },
+          "download_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "downloaded": {
             "type": [
               "integer",
@@ -26744,6 +27146,25 @@
           }
         }
       },
+      "RequestRelease": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "home_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "RequestScope": {
         "oneOf": [
           {
@@ -26904,6 +27325,28 @@
             ]
           },
           "rejected": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RequestSummary": {
+        "type": "object",
+        "required": [
+          "active",
+          "attention",
+          "approval"
+        ],
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approval": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "attention": {
             "type": "integer",
             "format": "int64"
           }
@@ -27458,6 +27901,49 @@
           }
         }
       },
+      "ServerLoad": {
+        "type": "object",
+        "required": [
+          "cores"
+        ],
+        "properties": {
+          "cores": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cpu": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "load": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "memory_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "memory_used": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "SettingsApproval": {
         "type": "object",
         "properties": {
@@ -27793,6 +28279,89 @@
             "type": "string"
           },
           "total_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "StreamEncoding": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "encoded_until": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "fps": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "StreamOutput": {
+        "type": "object",
+        "required": [
+          "delivery",
+          "reason_codes",
+          "video_codec",
+          "audio_codec",
+          "width",
+          "height",
+          "video_bitrate"
+        ],
+        "properties": {
+          "audio_codec": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "video_bitrate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "video_codec": {
+            "type": "string"
+          },
+          "width": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -28443,6 +29012,13 @@
               "type": "string"
             },
             "default": []
+          },
+          "home_release_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
           },
           "keywords": {
             "type": "array",

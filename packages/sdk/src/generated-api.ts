@@ -17,6 +17,31 @@ export function acquisition_import_review(
   >(route, "GET", undefined, options);
 }
 
+export function activity_history(
+  api: Api,
+  query?: operations["activity_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["activity_history"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/activity/history";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["activity_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function activity_streams(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["activity_streams"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/activity/streams";
+  return api.request<
+    operations["activity_streams"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
 export function ai_activate(
   api: Api,
   body: NonNullable<operations["ai_activate"]["requestBody"]>["content"]["application/json"],
@@ -152,27 +177,6 @@ export function artwork_choose_image(
   return api.request<
     operations["artwork_choose_image"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
-}
-
-export function artwork_get(
-  api: Api,
-  parameters: operations["artwork_get"]["parameters"]["path"],
-  query?: operations["artwork_get"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["artwork_get"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["artwork_get"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
 }
 
 export function artwork_refresh_all(
@@ -2241,6 +2245,21 @@ export function pairing_challenge(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function pairing_configure_device(
+  api: Api,
+  parameters: operations["pairing_configure_device"]["parameters"]["path"],
+  body: NonNullable<
+    operations["pairing_configure_device"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/devices/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function pairing_devices(
   api: Api,
   options?: RequestOptions,
@@ -2396,21 +2415,6 @@ export function pairing_update_policy(
   return api.request<
     operations["pairing_update_policy"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
-}
-
-export function pairing_update_viewers(
-  api: Api,
-  parameters: operations["pairing_update_viewers"]["parameters"]["path"],
-  body: NonNullable<
-    operations["pairing_update_viewers"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/devices/{id}/viewers".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
 }
 
 export function playback_cache_status(
@@ -2630,18 +2634,6 @@ export function remote_send(
   return api.request<void>(route, "POST", body, options);
 }
 
-export function request_automatic_acquisition_disable(
-  api: Api,
-  parameters: operations["request_automatic_acquisition_disable"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/requests/{id}/automatic-acquisition".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
 export function request_from_provider(
   api: Api,
   body: NonNullable<
@@ -2859,6 +2851,16 @@ export function requests_quota(
     undefined,
     options,
   );
+}
+
+export function requests_summary(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["requests_summary"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/summary";
+  return api.request<
+    operations["requests_summary"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function requests_transition(

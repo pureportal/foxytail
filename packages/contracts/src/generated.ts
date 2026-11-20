@@ -111,6 +111,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/activity/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["activity_history"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/activity/streams": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["activity_streams"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/ai": {
     parameters: {
       query?: never;
@@ -967,25 +999,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put?: never;
+    put: operations["pairing_configure_device"];
     post?: never;
     delete: operations["pairing_revoke"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/devices/{id}/viewers": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["pairing_update_viewers"];
-    post?: never;
-    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -2703,6 +2719,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/requests/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["requests_summary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/requests/{id}": {
     parameters: {
       query?: never;
@@ -2717,22 +2749,6 @@ export interface paths {
     options?: never;
     head?: never;
     patch: operations["requests_transition"];
-    trace?: never;
-  };
-  "/api/v1/requests/{id}/automatic-acquisition": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations["request_automatic_acquisition_disable"];
-    options?: never;
-    head?: never;
-    patch?: never;
     trace?: never;
   };
   "/api/v1/requests/{id}/release-search": {
@@ -3903,6 +3919,17 @@ export interface components {
       connection: string;
       model?: string | null;
     };
+    ActiveStream: {
+      encoding?: components["schemas"]["StreamEncoding"] | null;
+      output: components["schemas"]["StreamOutput"];
+      record: components["schemas"]["PlaybackRecord"];
+      telemetry?: components["schemas"]["ClientTelemetry"] | null;
+      telemetry_at?: string | null;
+    };
+    ActivityOverview: {
+      server: components["schemas"]["ServerLoad"];
+      streams: components["schemas"]["ActiveStream"][];
+    };
     AndroidUpdate: {
       download_path: string;
       sha256: string;
@@ -3922,13 +3949,6 @@ export interface components {
       user_code: string;
       viewers?: string[] | null;
     };
-    Artwork: {
-      credit?: components["schemas"]["ArtworkCredit"] | null;
-      data_url: string;
-      fingerprint: string;
-      height: number;
-      width: number;
-    };
     ArtworkCandidate: {
       file: string;
       height: number;
@@ -3939,12 +3959,6 @@ export interface components {
     ArtworkCandidates: {
       backdrops: components["schemas"]["ArtworkCandidate"][];
       posters: components["schemas"]["ArtworkCandidate"][];
-    };
-    ArtworkCredit: {
-      attribution: string;
-      provider: string;
-      source_url: string;
-      terms_url: string;
     };
     ArtworkImageInput: {
       file: string;
@@ -4316,6 +4330,23 @@ export interface components {
       invitation_code: string;
       server_id: string;
     };
+    ClientTelemetry: {
+      bandwidth?: number | null;
+      bitrate?: number | null;
+      buffer_seconds?: number | null;
+      cpu?: number | null;
+      decoder?: string | null;
+      dropped_frames?: number;
+      frames?: number;
+      height?: number | null;
+      latency_ms?: number | null;
+      paused?: boolean;
+      player?: string | null;
+      stall_seconds?: number;
+      stalls?: number;
+      startup_ms?: number | null;
+      width?: number | null;
+    };
     Collection: {
       entry_count: number;
       id: string;
@@ -4438,6 +4469,7 @@ export interface components {
       video_track?: number | null;
     };
     Device: {
+      account_id: string;
       administration: boolean;
       created_at?: string | null;
       current: boolean;
@@ -4453,6 +4485,20 @@ export interface components {
       username: string;
       viewers: string[];
     };
+    DeviceAccess:
+      | {
+          account: string;
+          administration: boolean;
+          mode: "personal";
+        }
+      | {
+          mode: "shared";
+          viewers: string[];
+        };
+    DeviceConfiguration: {
+      access: components["schemas"]["DeviceAccess"];
+      name: string;
+    };
     DeviceCredential: {
       access_expires_at: string;
       access_token: string;
@@ -4466,9 +4512,6 @@ export interface components {
       refresh_token: string;
       request_id: string;
       server_id: string;
-    };
-    DeviceViewers: {
-      accounts: string[];
     };
     Diagnostic:
       | {
@@ -4994,6 +5037,7 @@ export interface components {
     MediaRequest: {
       activity?: components["schemas"]["RequestActivity"] | null;
       assistant?: components["schemas"]["RequestAssistant"] | null;
+      automatic: boolean;
       automatic_acquisition: boolean;
       created_at: string;
       download?: components["schemas"]["RequestDownload"] | null;
@@ -5007,6 +5051,8 @@ export interface components {
       protected: boolean;
       provider?: string | null;
       reason?: string | null;
+      release?: components["schemas"]["RequestRelease"] | null;
+      requested_by?: string[];
       resolution?: number | null;
       retry_at?: string | null;
       scope: components["schemas"]["RequestScope"];
@@ -5606,6 +5652,29 @@ export interface components {
       name: string;
       source: string;
     };
+    PlaybackRecord: {
+      completed: boolean;
+      context?: string | null;
+      device_name: string;
+      dropped_frames: number;
+      duration?: number | null;
+      ended_at?: string | null;
+      frames: number;
+      id: string;
+      item_id?: string | null;
+      kind: string;
+      live: boolean;
+      mode: string;
+      position: number;
+      stall_seconds: number;
+      stalls: number;
+      start_position: number;
+      started_at: string;
+      title: string;
+      updated_at: string;
+      user_agent?: string | null;
+      viewers: string[];
+    };
     PlaybackSession: {
       expires_at: string;
       file_id: string;
@@ -5697,6 +5766,7 @@ export interface components {
       position: number;
       revision: number;
       sequence: number;
+      telemetry?: components["schemas"]["ClientTelemetry"] | null;
     };
     Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot" | "openrouter";
     ProviderOperation: {
@@ -6023,6 +6093,7 @@ export interface components {
     };
     RequestDownload: {
       ahead?: number | null;
+      download_id?: string | null;
       downloaded?: number | null;
       library?: string | null;
       percentage?: number | null;
@@ -6079,6 +6150,10 @@ export interface components {
       server_time: string;
       used: number;
     };
+    RequestRelease: {
+      date?: string | null;
+      home_date?: string | null;
+    };
     RequestScope:
       | {
           type: "title";
@@ -6111,6 +6186,11 @@ export interface components {
       found: number;
       reason?: string | null;
       rejected: number;
+    };
+    RequestSummary: {
+      active: number;
+      approval: number;
+      attention: number;
     };
     Resume: {
       pin?: string | null;
@@ -6252,6 +6332,13 @@ export interface components {
       speech: boolean;
       video_transcoding: boolean;
     };
+    ServerLoad: {
+      cores: number;
+      cpu?: number | null;
+      load?: number | null;
+      memory_total?: number | null;
+      memory_used?: number | null;
+    };
     SettingsApproval: {
       password?: string | null;
       pin?: string | null;
@@ -6323,6 +6410,22 @@ export interface components {
       name: string;
       path: string;
       total_bytes: number;
+    };
+    StreamEncoding: {
+      encoded_until?: number | null;
+      fps?: number | null;
+      speed?: number | null;
+      state: string;
+      updated_at?: string | null;
+    };
+    StreamOutput: {
+      audio_codec: string;
+      delivery: string;
+      height: number;
+      reason_codes: string[];
+      video_bitrate: number;
+      video_codec: string;
+      width: number;
     };
     SubmissionStarted: {
       acquisition_id: string;
@@ -6448,6 +6551,7 @@ export interface components {
       crew: components["schemas"]["Person"][];
       episodes: number | null;
       genres: string[];
+      home_release_date: string | null;
       keywords: string[];
       minimum_age: number | null;
       networks: string[];
@@ -7120,6 +7224,63 @@ export interface operations {
       };
     };
   };
+  activity_history: {
+    parameters: {
+      query?: {
+        before?: string;
+        account?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlaybackRecord"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  activity_streams: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActivityOverview"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   ai_overview: {
     parameters: {
       query?: never;
@@ -7452,8 +7613,9 @@ export interface operations {
   };
   artwork_get: {
     parameters: {
-      query?: {
+      query: {
         variant?: "poster" | "backdrop";
+        fingerprint: string;
       };
       header?: never;
       path: {
@@ -7469,7 +7631,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Artwork"] | null;
+          "image/jpeg": number[];
         };
       };
       default: {
@@ -9153,7 +9315,7 @@ export interface operations {
       };
     };
   };
-  pairing_revoke: {
+  pairing_configure_device: {
     parameters: {
       query?: never;
       header?: never;
@@ -9162,7 +9324,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceConfiguration"];
+      };
+    };
     responses: {
       204: {
         headers: {
@@ -9180,7 +9346,7 @@ export interface operations {
       };
     };
   };
-  pairing_update_viewers: {
+  pairing_revoke: {
     parameters: {
       query?: never;
       header?: never;
@@ -9189,11 +9355,7 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["DeviceViewers"];
-      };
-    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {
@@ -13521,6 +13683,33 @@ export interface operations {
       };
     };
   };
+  requests_summary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RequestSummary"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   requests_detail: {
     parameters: {
       query?: never;
@@ -13564,33 +13753,6 @@ export interface operations {
         "application/json": components["schemas"]["Transition"];
       };
     };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  request_automatic_acquisition_disable: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
     responses: {
       204: {
         headers: {

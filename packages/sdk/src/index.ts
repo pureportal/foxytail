@@ -398,6 +398,7 @@ export class Api {
       current.profile_id !== expected.profile_id ||
       current.permissions_version !== expected.permissions_version ||
       current.admin !== expected.admin ||
+      current.shared !== expected.shared ||
       current.adult !== expected.adult ||
       current.child !== expected.child ||
       (expected.unlocked && !current.unlocked)
