@@ -13,7 +13,7 @@ pub(super) use admission::{Admission, claim, prepared_start, request};
 use axum::http::StatusCode;
 pub(super) use delivery::{Asset, asset, open, prepared_seconds, read_manifest};
 pub(crate) use engine::EncoderIdentity;
-pub(crate) use generation::generate;
+pub(crate) use generation::{fail_exhausted, generate};
 pub use maintenance::maintain;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

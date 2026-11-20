@@ -22,6 +22,13 @@ pub(crate) async fn generate(state: &AppState, id: Uuid) -> Result<()> {
     outcome
 }
 
+pub(crate) async fn fail_exhausted(connection: &mut sqlx::PgConnection) -> Result<()> {
+    sqlx::query("UPDATE playback_artifacts a SET state='failed',error_code='media_preparation_failed' FROM jobs j WHERE a.state IN ('queued','building') AND j.idempotency_key='artifact:'||a.id::text AND j.state='failed'")
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 async fn prepare_and_build(
     state: &AppState,
     id: Uuid,

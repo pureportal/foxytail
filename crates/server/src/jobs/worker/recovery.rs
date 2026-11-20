@@ -38,8 +38,14 @@ pub(super) async fn run(connection: &mut sqlx::PgConnection) -> Result<bool> {
         crate::integrations::indexer::automatic::fail_exhausted(connection),
     )
     .await;
+    let playback = recover(
+        "playback",
+        crate::playback::cache::fail_exhausted(connection),
+    )
+    .await;
     provider?;
     submissions?;
     automatic?;
+    playback?;
     Ok(false)
 }
