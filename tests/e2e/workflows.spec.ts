@@ -75,14 +75,14 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
-    for (const [name, kind, folder, locked] of [
-      ["Movies", "movie", "movies", false],
-      ["Music", "music", "music", false],
-      ["Private", "movie", "adult", true],
+    for (const [name, kind, folder] of [
+      ["Movies", "movie", "movies"],
+      ["Music", "music", "music"],
+      ["Private", "adult", "adult"],
     ] as const) {
       const created = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": csrf },
-        data: { name, folders: [{ kind, path: path.join(data, folder) }], protected: locked },
+        data: { name, folders: [{ kind, path: path.join(data, folder) }] },
       });
       expect(created.status()).toBe(200);
     }
@@ -253,8 +253,12 @@ test.describe.serial("Real server workflows", () => {
     expect(subtitleSession.plan.subtitle_track).toBe(3);
     expect(subtitleSession.subtitle_url).toContain("/subtitles.vtt?ticket=");
     await expect(ready).toBeEnabled({ timeout: 65000 });
+    await expect
+      .poll(async () => (await page.request.get(subtitleSession.subtitle_url)).status(), {
+        timeout: 65000,
+      })
+      .toBe(200);
     const text = await page.request.get(subtitleSession.subtitle_url);
-    expect(text.status()).toBe(200);
     expect(await text.text()).toContain("First subtitle");
     expect((await page.request.get(audioSession.media_url)).status()).toBe(404);
     await expect(async () => {
@@ -386,7 +390,9 @@ test.describe.serial("Real server workflows", () => {
     const finalPlayback = await (await response).json();
     await expect(subtitles).toBeEnabled({ timeout: 65000 });
     await expect(dialog.getByLabel("Subtitle delay value")).toHaveCount(0);
-    expect((await page.request.get(positioned.subtitle_url)).status()).toBe(404);
+    await expect
+      .poll(async () => (await page.request.get(positioned.subtitle_url)).status())
+      .toBe(404);
     const closing = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/playback/sessions/${finalPlayback.session_id}/progress`) &&

@@ -72,7 +72,7 @@ export default async function teardown() {
       const queries = [
         [
           "acquisitions",
-          `SELECT a.id,a.status,r.status AS request_status,r.reason,a.source_directory,a.details->'import_manifest' AS manifest,i.options->'download_path' AS mapping FROM ${schema}.acquisitions a JOIN ${schema}.requests r ON r.id=a.request_id JOIN ${schema}.integrations i ON i.id=a.integration_id WHERE NOT r.protected AND a.library_id IS NOT NULL`,
+          `SELECT a.id,a.status,r.status AS request_status,r.reason,a.source_directory,a.details->'import_manifest' AS manifest FROM ${schema}.acquisitions a JOIN ${schema}.requests r ON r.id=a.request_id WHERE NOT r.protected AND a.library_id IS NOT NULL`,
         ],
         [
           "playback",

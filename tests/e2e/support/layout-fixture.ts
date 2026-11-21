@@ -99,6 +99,7 @@ export async function layoutFixture(
   const emptyPage = { items: [], next_cursor: null };
   const responses: Record<string, unknown> = {
     "/auth/me": identity,
+    "/auth/me/avatar": { data_url: null },
     "/setup": { required: false, password_min_length: 12 },
     "/libraries": libraries,
     "/storage/disks": [
@@ -110,8 +111,24 @@ export async function layoutFixture(
       },
     ],
     "/devices": [],
+    "/requests/summary": { active: 0, approval: 0, attention: 0 },
+    "/discover": { integration_id: "layout-tmdb", items: [], page: 1, total_pages: 1 },
     "/accounts": [],
     "/integrations": [],
+    "/auto-requests": [],
+    "/downloader": {
+      state: "ready",
+      host: "news.example.test",
+      port: 563,
+      tls: true,
+      username: "layout",
+      has_password: true,
+      connections: 20,
+      keep_free: 0,
+      vpn: "none",
+      has_vpn_secret: false,
+    },
+    "/downloads": { queue: [], history: [], submissions: [] },
     "/server/connection-options": { public_url: "" },
     "/server/artwork-refresh": {
       policy: { interval_days: 30, revision: 1 },

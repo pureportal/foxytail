@@ -173,6 +173,8 @@ export async function uiFlowFixture(page: Page) {
       } else await route.fulfill({ json: { items: playlists, next_cursor: null } });
     } else if (path.startsWith("/music/playlists/"))
       await route.fulfill({ json: playlists.find((entry) => path.endsWith(entry.id)) });
+    else if (/^\/movies\/[^/]+\/metadata-links$/.test(path))
+      await route.fulfill({ json: { manual: false, imdb_id: null, tmdb_id: null } });
     else if (/^\/artwork\/[^/]+\/[^/]+\/selection$/.test(path))
       await route.fulfill({ json: { mode: "local", providers: [] } });
     else if (path === "/music/metadata/release/design-album")

@@ -6,10 +6,18 @@ async function bookText(page: Page, text: string) {
   await expect
     .poll(
       async () => {
-        for (const frame of page.frames())
-          if (frame.url().startsWith("blob:") && (await frame.getByText(text).count()) > 0)
-            return true;
-        return false;
+        const frames = page
+          .frames()
+          .filter((frame) => !frame.isDetached() && frame.url().startsWith("blob:"));
+        const counts = await Promise.all(
+          frames.map((frame) =>
+            frame
+              .getByText(text)
+              .count()
+              .catch(() => 0),
+          ),
+        );
+        return counts.some((count) => count > 0);
       },
       { timeout: 20000 },
     )
@@ -91,10 +99,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await shot(page, "detail");
   await page.getByRole("button", { name: "Chilton Books", exact: true }).click();
   await expect(grid.getByRole("listitem")).toHaveCount(1);
-  await page
-    .getByRole("group", { name: "Active filters" })
-    .getByRole("button", { name: /Chilton Books/ })
-    .click();
+  await page.getByRole("button", { name: "Remove publisher Chilton Books", exact: true }).click();
   await grid.getByRole("button", { name: "Dune by Frank Herbert" }).click();
   await expect(page.getByRole("heading", { name: "Dune", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Read", exact: true }).click();
@@ -119,6 +124,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await shot(page, "epub-settings");
   await page.keyboard.press("Escape");
   await expect(reader.getByRole("complementary", { name: "Reading settings" })).toBeHidden();
+  await expect(reader.getByRole("button", { name: "Reading settings", exact: true })).toBeFocused();
   const reading = await percent();
   await reader.getByRole("combobox", { name: "Language" }).selectOption("de");
   await expect(page).toHaveURL(/read=/);
@@ -145,6 +151,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await page.keyboard.press("ArrowRight");
   await expect(pdf.locator(".reader-position")).toHaveText("Page 2 of 3");
   await shot(page, "pdf-reader");
+  await pdf.locator(".reader-stage").hover();
   await pdf.getByRole("button", { name: "Close book", exact: true }).click();
   await page.getByRole("button", { name: "Back to books", exact: true }).click();
 
@@ -167,9 +174,11 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await expect(comic.locator(".reader-position")).toHaveText("Pages 2–3 of 5");
   await expect(comic.getByRole("img", { name: "Page 3" })).toBeVisible();
   await shot(page, "manga-spread");
+  await comic.locator(".reader-stage").hover();
   await comic.getByRole("button", { name: "Pages", exact: true }).click();
   await comic.getByRole("button", { name: "Page 5", exact: true }).click();
   await expect(comic.locator(".reader-position")).toHaveText("Page 5 of 5");
+  await expect(comic.getByRole("button", { name: "Pages", exact: true })).toBeFocused();
   await comic.getByRole("button", { name: "Close book", exact: true }).click();
   await expect(page.getByRole("button", { name: "Read again", exact: true })).toBeVisible();
 

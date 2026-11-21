@@ -149,7 +149,7 @@ for (const width of [1440, 390, 320]) {
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
-    for (const tab of ["Downloaders", "Metadata", "Requests", "Appearance", "About"]) {
+    for (const tab of ["Downloader", "Metadata", "Requests", "Appearance", "About"]) {
       await openSettingsPage(page, tab);
       await fits(page);
     }

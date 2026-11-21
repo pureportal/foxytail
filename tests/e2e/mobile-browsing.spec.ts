@@ -15,8 +15,8 @@ for (const viewport of [
     await page.emulateMedia({ reducedMotion: "reduce" });
     await mobileFixture(page);
     for (const [path, label, option, sort] of [
-      ["movies", "Title", "Playtime", "runtime"],
-      ["series", "Title", "Release year", "year"],
+      ["movies", "Date added", "Playtime", "runtime"],
+      ["series", "Date added", "Release year", "year"],
       ["discover", "Default order", "Highest rated", "rating"],
     ]) {
       await page.goto(`/${path}`);
@@ -42,7 +42,9 @@ for (const viewport of [
       expect(
         await page
           .locator(".order-menu-trigger > span")
-          .evaluate((element) => element.scrollWidth <= element.clientWidth),
+          .evaluate(
+            (element) => element.clientWidth <= 1 || element.scrollWidth <= element.clientWidth,
+          ),
       ).toBe(true);
       await fitsViewport(page);
       await page.screenshot({

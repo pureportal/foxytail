@@ -38,25 +38,6 @@ export async function mobileFixture(page: Page) {
           ],
         },
       });
-    if (path === "/integrations")
-      return route.fulfill({
-        json: [
-          {
-            id: "downloader",
-            kind: "sabnzbd",
-            name: "Home downloader",
-            enabled: true,
-            can_import: true,
-          },
-          {
-            id: "second-downloader",
-            kind: "sabnzbd",
-            name: "Second downloader",
-            enabled: true,
-            can_import: true,
-          },
-        ],
-      });
     if (path === "/requests")
       return route.fulfill({
         json: [
@@ -69,19 +50,25 @@ export async function mobileFixture(page: Page) {
             protected: false,
             profile_id: "layout-profile",
             created_at: "2026-11-05T10:00:00Z",
+            updated_at: "2026-11-05T10:00:00Z",
           },
         ],
       });
-    if (path.endsWith("/queue") && path.startsWith("/integrations/"))
+    if (path === "/downloads")
       return route.fulfill({
         json: {
           queue: [
             {
-              nzo_id: "mobile-download",
+              acquisition_id: "mobile-acquisition",
+              download_id: "mobile-download",
               request_id: "mobile-request",
               title: "The.Long.Journey.Home.2026.2160p.WEB-DL.DDP5.1.HEVC-ExampleReleaseGroup",
               status: "Downloading",
               percentage: 42,
+              downloaded: 4_200_000_000,
+              size: 10_000_000_000,
+              speed: 12_000_000,
+              stale: false,
             },
           ],
           history: [],

@@ -67,6 +67,10 @@ test("library scans fulfill existing requests, recover missing media and play or
     await expect
       .poll(async () => (await detail()).request.status, { timeout: 60000 })
       .toBe("available");
+    await page
+      .getByRole("group", { name: "Quick filters", exact: true })
+      .getByRole("button", { name: /^Available/ })
+      .click();
     await expect(row.getByRole("button", { name: "View media", exact: true })).toBeVisible();
     expect((await detail()).items).toHaveLength(1);
     await rename(file, file + ".hidden");
