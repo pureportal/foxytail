@@ -55,7 +55,7 @@ function readFilters(search: string, unlocked: boolean) {
     kind,
     category,
     list: listsFor(kind, category).find(([value]) => value === params.get("list"))?.[0] ?? null,
-    query: params.get("q") ?? "",
+    query: params.get("q")?.trim() ?? "",
     genre: supported.genre ? (params.get("genre") ?? "") : "",
     year: supported.year ? (params.get("year") ?? "") : "",
     sort: supported.sort ? (sorts.find(([value]) => value === params.get("sort"))?.[0] ?? "") : "",
@@ -148,10 +148,10 @@ export function Discover({
     [filters, onRoute],
   );
   useEffect(() => {
-    setQuery(filters.query);
+    setQuery((current) => (current.trim() === filters.query ? current : filters.query));
   }, [filters.query]);
   useEffect(() => {
-    if (query === filters.query) return;
+    if (query.trim() === filters.query) return;
     const timer = setTimeout(() => update({ query }, true), 350);
     return () => clearTimeout(timer);
   }, [query, filters.query, update]);
@@ -172,8 +172,8 @@ export function Discover({
   }, [api, run, filters.kind, filters.category, supported.genre]);
   const search: DiscoverSearch = filters;
   const activeFilters = [filters.genre, filters.year, filters.language].filter(Boolean).length;
-  const browsing = !filters.list && !filters.query.trim() && !activeFilters && !filters.sort;
-  const heading = filters.query.trim()
+  const browsing = !filters.list && !filters.query && !activeFilters && !filters.sort;
+  const heading = filters.query
     ? "Search results"
     : (lists.find(([value]) => value === filters.list)?.[1] ?? (browsing ? null : "Results"));
   const provider = discoverProviderSetup(setup, filters.category);
