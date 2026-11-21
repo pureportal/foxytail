@@ -2,6 +2,7 @@ package net.foxytail.media
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -58,6 +59,7 @@ internal class VideoController(
     private var reportsSinceRenewal = 0
     private val completion = CompletableFuture<Void>()
     private var stalledChecks = 0
+    private val reconnects = ArrayDeque<Long>()
     private var seekCompletion: SettableFuture<Void>? = null
     private var queuedSeekMs: Long? = null
     val sleepTimer = SleepTimer { player.pause() }
@@ -190,6 +192,20 @@ internal class VideoController(
 
     private fun convertVideo() {
         if (source.mode != VIDEO_TRANSCODE) switchTo(source.selection, VIDEO_TRANSCODE_REQUEST)
+    }
+
+    private fun reconnect(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        while (reconnects.isNotEmpty() && now - reconnects.first() > RECONNECT_WINDOW_MS)
+            reconnects.removeFirst()
+        if (busy || reconnects.size >= RECONNECT_ATTEMPTS) return false
+        reconnects.addLast(now)
+        val operation = generation
+        main.postDelayed(
+            { if (!closed && generation == operation) player.prepare() },
+            RECONNECT_DELAY_MS,
+        )
+        return true
     }
 
     private fun watchStall() {
@@ -450,6 +466,7 @@ internal class VideoController(
             convertVideo()
             return
         }
+        if (error.errorCode / 1000 == IO_ERRORS && reconnect()) return
         errorCode = error.errorCodeName
         PlayerStore.stopVideo(this)
         changed?.invoke()
@@ -500,6 +517,10 @@ internal class VideoController(
         const val AUDIO_CONVERSION_REQUEST = "audio"
         const val DECODING_ERRORS = 4
         const val AUDIO_TRACK_ERRORS = 5
+        const val IO_ERRORS = 2
+        const val RECONNECT_ATTEMPTS = 3
+        const val RECONNECT_WINDOW_MS = 120_000L
+        const val RECONNECT_DELAY_MS = 2000L
         const val STALL_CHECK_MS = 2000L
         const val STALL_CHECKS = 3
         const val STALL_BUFFER_MS = 5000L

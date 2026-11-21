@@ -38,6 +38,9 @@ import {
 } from "./playerPreferences";
 import "./player.css";
 
+const RECONNECT_ATTEMPTS = 3;
+const RECONNECT_WINDOW_MS = 120_000;
+
 export function Player({
   api,
   item,
@@ -118,6 +121,7 @@ export function Player({
   const sequence = useRef(0);
   const saving = useRef<Promise<void> | null>(null);
   const transitioning = useRef(false);
+  const reconnects = useRef<number[]>([]);
   const completed = useRef(false);
   const resumePosition = useRef(item.position ?? 0);
   const preparedSession = useRef<PreparedSession | null>(null);
@@ -136,6 +140,7 @@ export function Player({
     onClose();
   });
   const recoverStream = useEffectEvent((failure: Error) => recover(failure));
+  const reconnectStream = useEffectEvent((failure: Error) => reconnect(failure));
   const videoPlayback = item.kind !== "music";
   usePlayerAudio(
     element,
@@ -209,10 +214,12 @@ export function Player({
         adaptive.configure(bufferConfiguration(preferencesRef.current));
         adaptive.addEventListener("error", (event: Event) => {
           const detail = (event as Event & { detail: shaka.util.Error }).detail;
-          if (!disposed && detail.severity === shaka.util.Error.Severity.CRITICAL)
-            recoverStream(
-              new Error(`Streaming failed (${detail.code}). Close the player and try again.`),
-            );
+          if (disposed || detail.severity !== shaka.util.Error.Severity.CRITICAL) return;
+          const failure = new Error(
+            `Streaming failed (${detail.code}). Close the player and try again.`,
+          );
+          if (detail.category === shaka.util.Error.Category.NETWORK) reconnectStream(failure);
+          else recoverStream(failure);
         });
         await adaptive.attach(video);
         if (disposed) {
@@ -224,7 +231,13 @@ export function Player({
         } catch (error) {
           if (disposed) return;
           const code = error instanceof shaka.util.Error ? error.code : "unknown";
-          recoverStream(new Error(`Streaming failed (${code}). Close the player and try again.`));
+          const failure = new Error(`Streaming failed (${code}). Close the player and try again.`);
+          if (
+            error instanceof shaka.util.Error &&
+            error.category === shaka.util.Error.Category.NETWORK
+          )
+            reconnectStream(failure);
+          else recoverStream(failure);
           return;
         }
         if (disposed) {
@@ -416,6 +429,19 @@ export function Player({
         else void seek(queued).catch(onError);
       }
     }
+  }
+  function reconnect(failure: Error) {
+    const now = Date.now();
+    const recent = reconnects.current.filter((at) => now - at < RECONNECT_WINDOW_MS);
+    if (!session || transitioning.current) return;
+    if (recent.length >= RECONNECT_ATTEMPTS) {
+      reconnects.current = recent;
+      onError(failure);
+      return;
+    }
+    reconnects.current = [...recent, now];
+    onDismissError();
+    void switchSession({});
   }
   function recover(failure: Error) {
     const mode = session?.plan.mode;
@@ -754,6 +780,7 @@ export function Player({
     const failure = new Error("Playback failed. Close the player and try again.");
     if (code === MediaError.MEDIA_ERR_DECODE || code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)
       recover(failure);
+    else if (code === MediaError.MEDIA_ERR_NETWORK) reconnect(failure);
     else if (code !== MediaError.MEDIA_ERR_ABORTED) onError(failure);
   };
   if (item.kind === "music")
