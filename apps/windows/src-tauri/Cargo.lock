@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-discovery"
-version = "0.33.0"
+version = "0.34.0"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -1144,7 +1144,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-windows"
-version = "0.33.0"
+version = "0.34.0"
 dependencies = [
  "axum",
  "chrono",
