@@ -387,6 +387,9 @@ main {
     width: 1.875rem;
     height: 1.875rem;
   }
+  .app-connected .app-header .brand-wordmark {
+    display: none;
+  }
   .app-action-label {
     display: none;
   }

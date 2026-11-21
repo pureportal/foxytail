@@ -66,6 +66,9 @@
   justify-self: start;
   margin-top: -0.75rem;
 }
+.discover-page > .discover-categories {
+  margin-bottom: 0;
+}
 .discover-spotlight {
   position: relative;
   display: grid;
@@ -312,10 +315,16 @@
 .discover-row-steps button:disabled {
   opacity: 0.35;
 }
-@media (hover: none) {
+@media (hover: none), (max-width: 600px) {
   .discover-row-steps {
     display: none;
   }
+}
+.discover-row header h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .discover-row h2,
 .discover-grid-heading h2 {

@@ -470,7 +470,13 @@
     gap: 0.1rem;
   }
   .download-title h3 {
+    display: -webkit-box;
     max-width: 100%;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .download-actions .icon-button {
     width: 2.75rem;
