@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef } from "@foxytail/contracts";
+import type { ArtworkRef, DiscoverItem, DiscoverPage } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
+  discoverPagePath,
   emptyCatalogSearch,
   searchCatalog,
   type CatalogSearchResults,
@@ -27,6 +28,34 @@ export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
 type Results = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
 
+type Unowned = { query: string; integration: string; movies: DiscoverItem[] };
+
+const MIXED_UNOWNED_LIMIT = 5;
+const SCOPED_UNOWNED_LIMIT = 20;
+
+async function searchUnownedMovies(api: Api, query: string): Promise<Omit<Unowned, "query">> {
+  const page = await api.request<DiscoverPage>(
+    discoverPagePath(
+      {
+        kind: "movie",
+        category: "book",
+        query,
+        genre: "",
+        year: "",
+        sort: "",
+        language: "",
+        locales: navigator.languages,
+      },
+      1,
+      null,
+    ),
+  );
+  return {
+    integration: page.integration_id,
+    movies: page.items.filter((item) => !item.in_library),
+  };
+}
+
 type Entry = {
   key: string;
   title: string;
@@ -46,6 +75,7 @@ export function CommandPalette({
   onOpenChange,
   onNavigate,
   onOpenTitle,
+  onOpenDiscover,
   onAsk,
 }: {
   api: Api;
@@ -56,6 +86,7 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
   onNavigate: (screen: Screen, detail?: string) => void;
   onOpenTitle: (target: TitleTarget) => void;
+  onOpenDiscover?: (item: DiscoverItem, integration: string) => void;
   onAsk?: (question: string) => void;
 }) {
   const [search, setSearch] = useState("");
@@ -65,7 +96,9 @@ export function CommandPalette({
     query: "",
     scope: "all",
   });
+  const [unowned, setUnowned] = useState<Unowned | null>(null);
   const query = search.trim();
+  const discovering = Boolean(onOpenDiscover) && (scope === "all" || scope === "movies");
   const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
     if (open) return;
@@ -99,6 +132,21 @@ export function CommandPalette({
       window.clearTimeout(timer);
     };
   }, [api, query, scope]);
+  useEffect(() => {
+    if (!discovering || query.length < 2) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void searchUnownedMovies(api, query)
+        .catch(() => ({ integration: "", movies: [] }))
+        .then((found) => {
+          if (current) setUnowned({ ...found, query });
+        });
+    }, 160);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [api, query, discovering]);
   const close = () => onOpenChange(false);
   const go = (screen: Screen, detail?: string) => {
     close();
@@ -107,6 +155,10 @@ export function CommandPalette({
   const advanced = localStorage.getItem("foxytail.settings.advanced") === "true";
   const titles =
     results.query === query && results.scope === scope && query.length >= 2 ? results : null;
+  const unownedMovies =
+    discovering && unowned?.query === query && query.length >= 2
+      ? unowned.movies.slice(0, scope === "all" ? MIXED_UNOWNED_LIMIT : SCOPED_UNOWNED_LIMIT)
+      : [];
   const scopeLabel = catalogSearchScopes.find(([value]) => value === scope)?.[1] ?? "";
   const groups: [string, Entry[]][] = titles
     ? [
@@ -170,6 +222,21 @@ export function CommandPalette({
         ],
       ]
     : [];
+  if (onOpenDiscover && unowned)
+    groups.push([
+      "Not in library",
+      unownedMovies.map((movie) => ({
+        key: `discover:${movie.id}`,
+        title: movie.title,
+        detail: ["Movie", movie.year].filter(Boolean).join(" · "),
+        icon: "movies",
+        poster: movie.poster,
+        open: () => {
+          close();
+          onOpenDiscover(movie, unowned.integration);
+        },
+      })),
+    ]);
   return (
     <Command.Dialog
       open={open}

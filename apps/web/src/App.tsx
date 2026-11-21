@@ -1,5 +1,6 @@
 import {
   lazy,
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -23,6 +24,7 @@ import {
   type ServerConnection,
 } from "@foxytail/sdk";
 import type {
+  DiscoverItem,
   Identity,
   Item,
   PairingChallenge,
@@ -91,6 +93,9 @@ import { useOfflineSync } from "./offline/useOfflineSync";
 const Settings = lazy(() => import("./Settings").then(({ Settings }) => ({ default: Settings })));
 const Requests = lazy(() => import("./Requests").then(({ Requests }) => ({ default: Requests })));
 const Discover = lazy(() => import("./Discover").then(({ Discover }) => ({ default: Discover })));
+const DiscoverDetails = lazy(() =>
+  import("./DiscoverDetails").then(({ DiscoverDetails }) => ({ default: DiscoverDetails })),
+);
 const Downloads = lazy(() =>
   import("./Downloads").then(({ Downloads }) => ({ default: Downloads })),
 );
@@ -206,6 +211,10 @@ export function App() {
   const pinInput = useRef<HTMLInputElement>(null);
   const [serverChooser, setServerChooser] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [paletteDiscover, setPaletteDiscover] = useState<{
+    item: DiscoverItem;
+    integration: string;
+  } | null>(null);
   const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
@@ -1016,6 +1025,11 @@ export function App() {
               onOpenChange={setSearching}
               onNavigate={leaveTo}
               onOpenTitle={openTitle}
+              onOpenDiscover={
+                identity.child
+                  ? undefined
+                  : (item, integration) => setPaletteDiscover({ item, integration })
+              }
               onAsk={assistant ? askAi : undefined}
               actions={[
                 ...(identity.adult
@@ -1047,6 +1061,27 @@ export function App() {
                     ]),
               ]}
             />
+          )}
+          {browsing && identity && paletteDiscover && (
+            <Suspense fallback={null}>
+              <DiscoverDetails
+                api={api}
+                identity={identity}
+                item={paletteDiscover.item}
+                integration={paletteDiscover.integration}
+                kind="movie"
+                run={run}
+                onClose={() => setPaletteDiscover(null)}
+                openRequests={() => {
+                  setPaletteDiscover(null);
+                  navigate({ screen: "Requests", detail: null, search: "" });
+                }}
+                openSettings={() => {
+                  setPaletteDiscover(null);
+                  navigate({ screen: "Settings", detail: null, search: "" });
+                }}
+              />
+            </Suspense>
           )}
           {browsing && identity && partyOpen && (
             <Modal title="Watch party" onClose={() => setPartyOpen(false)}>

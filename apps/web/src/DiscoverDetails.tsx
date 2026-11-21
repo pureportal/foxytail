@@ -109,7 +109,7 @@ export function DiscoverDetails({
   kind: DiscoverKind;
   run: (work: () => Promise<void>) => Promise<void>;
   onClose: () => void;
-  onRequested: () => void;
+  onRequested?: () => void;
   openRequests: () => void;
   openSettings: () => void;
   openLibrary?: () => void;
@@ -179,7 +179,7 @@ export function DiscoverDetails({
         if (identity.admin && !provider)
           localStorage.setItem(lastChoiceKey, JSON.stringify({ audio } satisfies LastChoice));
         setSent(true);
-        onRequested();
+        onRequested?.();
       } catch (error) {
         setProblem(message(error));
       } finally {
@@ -202,7 +202,7 @@ export function DiscoverDetails({
           resolution,
         });
         setVersions((current) => [...current, { resolution, held: false, request: null }]);
-        onRequested();
+        onRequested?.();
       } catch (error) {
         setProblem(message(error));
       } finally {
