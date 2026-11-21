@@ -19,7 +19,7 @@ pub(super) async fn collect(
         ""
     };
     let sql = format!(
-        "SELECT library_id,fingerprint,bytes FROM artwork_blobs b WHERE b.library_id=$1 AND (NOT ready OR NOT EXISTS(SELECT 1 FROM artwork_links a WHERE a.library_id=b.library_id AND (a.fingerprint=b.fingerprint OR a.backdrop_fingerprint=b.fingerprint))) {subset}"
+        "SELECT library_id,fingerprint,bytes FROM artwork_blobs b WHERE b.library_id=$1 AND (NOT ready OR (NOT EXISTS(SELECT 1 FROM artwork_links a WHERE a.library_id=b.library_id AND a.fingerprint=b.fingerprint) AND NOT EXISTS(SELECT 1 FROM artwork_links a WHERE a.library_id=b.library_id AND a.backdrop_fingerprint=b.fingerprint))) {subset}"
     );
     let query = sqlx::query_as::<_, Blob>(sqlx::AssertSqlSafe(sql)).bind(library);
     let stale = if let Some(candidates) = candidates {
