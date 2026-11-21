@@ -63,6 +63,7 @@ const browse: DiscoverSearch = {
   year: "",
   sort: "",
   language: "",
+  locales: [Intl.DateTimeFormat().resolvedOptions().locale],
 };
 
 async function loadPage(

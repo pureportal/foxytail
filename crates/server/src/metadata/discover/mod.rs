@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+const MAX_SEARCH_LOCALES: usize = 3;
+
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct DiscoverQuery {
@@ -28,6 +30,7 @@ pub struct DiscoverQuery {
     pub year: Option<u16>,
     pub sort: Option<String>,
     pub language: Option<String>,
+    pub locales: Option<String>,
     pub page: Option<u32>,
 }
 
@@ -95,6 +98,33 @@ impl DiscoverQuery {
             }
             Some(_) => Err("invalid_discover_language"),
         }
+    }
+
+    pub(crate) fn search_locales(&self) -> Result<Vec<&str>, &'static str> {
+        let mut languages = vec!["en".to_owned()];
+        let mut locales = Vec::new();
+        for locale in self
+            .locales
+            .as_deref()
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|locale| !locale.is_empty())
+        {
+            if crate::metadata::providers::validate_locale(locale).is_err() {
+                return Err("invalid_discover_locale");
+            }
+            let language = locale
+                .split('-')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if !languages.contains(&language) && locales.len() < MAX_SEARCH_LOCALES {
+                languages.push(language);
+                locales.push(locale);
+            }
+        }
+        Ok(locales)
     }
 
     pub(crate) fn page(&self) -> u32 {
@@ -381,6 +411,11 @@ mod tests {
         assert!(input.language().is_err());
         input.language = Some("de".into());
         assert_eq!(input.language(), Ok(Some("de")));
+        assert_eq!(input.search_locales(), Ok(Vec::new()));
+        input.locales = Some("de-DE, de,en-US,en,fr,es,it,pt".into());
+        assert_eq!(input.search_locales(), Ok(vec!["de-DE", "fr", "es"]));
+        input.locales = Some("de DE".into());
+        assert!(input.search_locales().is_err());
         assert_eq!(total_pages(3, true), 4);
         assert_eq!(total_pages(3, false), 3);
     }

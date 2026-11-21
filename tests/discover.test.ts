@@ -48,6 +48,7 @@ test("discover pages search before listing and keep filters", () => {
     year: "",
     sort: "rating",
     language: "",
+    locales: ["de-DE", "en-US"],
   } as const;
   assert.equal(
     discoverPagePath(search, 2, "trending"),
@@ -55,7 +56,7 @@ test("discover pages search before listing and keep filters", () => {
   );
   assert.equal(
     discoverPagePath({ ...search, query: " dune " }, 1, "trending"),
-    "/api/v1/discover?kind=series&page=1&query=dune&genre=18&sort=rating",
+    "/api/v1/discover?kind=series&page=1&query=dune&locales=de-DE%2Cen-US&genre=18&sort=rating",
   );
   assert.equal(
     discoverPagePath({ ...search, kind: "books", category: "manga", language: "ja" }, 1, "new"),
@@ -64,6 +65,10 @@ test("discover pages search before listing and keep filters", () => {
   assert.equal(
     discoverPagePath({ ...search, kind: "music" }, 3, "upcoming"),
     "/api/v1/discover?kind=music&page=3&list=upcoming",
+  );
+  assert.equal(
+    discoverPagePath({ ...search, kind: "music", query: "dune" }, 1, null),
+    "/api/v1/discover?kind=music&page=1&query=dune",
   );
   assert.equal(
     discoverDetailsPath("books", { ...title, id: "30664", entity: "manga", kind: "manga" }),

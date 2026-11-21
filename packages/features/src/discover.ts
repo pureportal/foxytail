@@ -154,6 +154,7 @@ export type DiscoverSearch = {
   year: string;
   sort: string;
   language: string;
+  locales: readonly string[];
 };
 
 function scoped(kind: DiscoverKind, category: BookCategory) {
@@ -165,8 +166,11 @@ function scoped(kind: DiscoverKind, category: BookCategory) {
 export function discoverPagePath(search: DiscoverSearch, page: number, list: DiscoverList | null) {
   const values = scoped(search.kind, search.category);
   values.set("page", String(page));
-  if (search.query.trim()) values.set("query", search.query.trim());
-  else if (list) values.set("list", list);
+  if (search.query.trim()) {
+    values.set("query", search.query.trim());
+    if (search.locales.length && !isProviderDiscoverKind(search.kind))
+      values.set("locales", search.locales.join(","));
+  } else if (list) values.set("list", list);
   const supported = discoverFiltersFor(search.kind, search.category);
   for (const name of ["genre", "year", "sort", "language"] as const)
     if (search[name] && supported[name]) values.set(name, search[name]);

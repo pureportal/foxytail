@@ -170,7 +170,7 @@ export function Discover({
       active = false;
     };
   }, [api, run, filters.kind, filters.category, supported.genre]);
-  const search: DiscoverSearch = filters;
+  const search: DiscoverSearch = { ...filters, locales: navigator.languages };
   const activeFilters = [filters.genre, filters.year, filters.language].filter(Boolean).length;
   const browsing = !filters.list && !filters.query && !activeFilters && !filters.sort;
   const heading = filters.query

@@ -9404,6 +9404,7 @@ export interface operations {
         year?: number;
         sort?: string;
         language?: string;
+        locales?: string;
         page?: number;
       };
       header?: never;

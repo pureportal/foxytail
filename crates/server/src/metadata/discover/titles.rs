@@ -11,6 +11,7 @@ use crate::{
 };
 use axum::http::StatusCode;
 use chrono::{Days, NaiveDate, Utc};
+use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
 use uuid::Uuid;
@@ -240,6 +241,56 @@ fn lookup(
         path: format!("/3/discover/{entity}"),
         parameters,
     })
+}
+
+fn localized(parameters: &[(&'static str, String)], locale: &str) -> Vec<(&'static str, String)> {
+    parameters
+        .iter()
+        .map(|(name, value)| {
+            let value = if *name == "language" {
+                locale.to_owned()
+            } else {
+                value.clone()
+            };
+            (*name, value)
+        })
+        .collect()
+}
+
+fn merge_results(primary: &mut Value, translated: Vec<Value>) {
+    if translated.is_empty() {
+        return;
+    }
+    let total_pages = translated
+        .iter()
+        .chain(std::iter::once(&*primary))
+        .filter_map(|value| value["total_pages"].as_u64())
+        .max();
+    let lists: Vec<Vec<Value>> = std::iter::once(primary["results"].take())
+        .chain(
+            translated
+                .into_iter()
+                .map(|mut value| value["results"].take()),
+        )
+        .map(|results| match results {
+            Value::Array(results) => results,
+            _ => Vec::new(),
+        })
+        .collect();
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let mut seen = HashSet::new();
+    let mut merged = Vec::new();
+    for rank in 0..longest {
+        for result in lists.iter().filter_map(|list| list.get(rank)) {
+            if seen.insert(result["id"].as_u64()) {
+                merged.push(result.clone());
+            }
+        }
+    }
+    primary["results"] = Value::Array(merged);
+    if let Some(total_pages) = total_pages {
+        primary["total_pages"] = total_pages.into();
+    }
 }
 
 fn image_file(value: &Value) -> Option<String> {
@@ -478,10 +529,22 @@ pub(super) async fn browse(
     let restricted = restricted(&input.kind);
     let refinement = refinement(input).map_err(bad_request)?;
     let lookup = lookup(input, &refinement, Utc::now().date_naive()).map_err(bad_request)?;
+    let search = lookup.path.starts_with("/3/search");
+    let locales = if search {
+        input.search_locales().map_err(bad_request)?
+    } else {
+        Vec::new()
+    };
     let integration = tmdb_integration(state).await?;
     let mut value = fetch_cached(state, &integration, &lookup.path, &lookup.parameters).await?;
-    let search = lookup.path.starts_with("/3/search");
     if search {
+        let translated = try_join_all(locales.into_iter().map(|locale| {
+            let parameters = localized(&lookup.parameters, locale);
+            let (integration, path) = (&integration, &lookup.path);
+            async move { fetch_cached(state, integration, path, &parameters).await }
+        }))
+        .await?;
+        merge_results(&mut value, translated);
         refine_search(&mut value, &refinement, &input.kind);
     }
     let adult = match (restricted, search) {
@@ -771,6 +834,27 @@ mod tests {
             titles(Some("popular")),
             ["Undated drama", "Old drama", "New drama"]
         );
+    }
+
+    #[test]
+    fn translated_searches_add_titles_in_rank_order() {
+        let mut primary = json!({"page":1,"total_pages":2,"results":[{"id":1,"title":"Perfect"},{"id":2,"title":"Perfect Day"}]});
+        let german = json!({"page":1,"total_pages":3,"results":[{"id":3,"title":"Perfekte Lügner"},{"id":1,"title":"Perfekt"}]});
+        merge_results(&mut primary, vec![german]);
+        let ids: Vec<u64> = primary["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|result| result["id"].as_u64().unwrap())
+            .collect();
+        assert_eq!(ids, [1, 3, 2]);
+        assert_eq!(primary["total_pages"], 3);
+        assert_eq!(primary["results"][0]["title"], "Perfect");
+        let mut search = query("movie", "trending");
+        search.query = Some("Perfekte Lügner".into());
+        let german = localized(&resolve(&search).unwrap().parameters, "de-DE");
+        assert!(german.contains(&("language", "de-DE".to_owned())));
+        assert!(german.contains(&("query", "Perfekte Lügner".to_owned())));
     }
 
     #[test]
