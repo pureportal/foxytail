@@ -274,8 +274,63 @@ pub(crate) async fn inspect(state: &AppState, id: Uuid) -> Result<()> {
     run_mode(state, id, true).await
 }
 
+#[derive(Debug, Clone, Copy)]
+enum UnusableDownload {
+    Missing,
+    Damaged,
+}
+
+impl UnusableDownload {
+    fn status(self) -> &'static str {
+        match self {
+            Self::Missing => "missing",
+            Self::Damaged => "needs_attention",
+        }
+    }
+
+    fn reason(self) -> &'static str {
+        match self {
+            Self::Missing => "download_missing",
+            Self::Damaged => "download_failed",
+        }
+    }
+}
+
+impl std::fmt::Display for UnusableDownload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Missing => "Completed download no longer exists",
+            Self::Damaged => "Downloaded media is incomplete or of the wrong kind",
+        })
+    }
+}
+
+impl std::error::Error for UnusableDownload {}
+
+async fn discard_download(state: &AppState, id: Uuid, unusable: UnusableDownload) -> Result<()> {
+    tracing::warn!(error_code = unusable.reason(), cause = %unusable, "Download replaced by a new search");
+    let mut tx = state.db.begin().await?;
+    let request: Uuid = sqlx::query_scalar("SELECT r.id FROM requests r JOIN acquisitions a ON a.request_id=r.id WHERE a.id=$1 FOR UPDATE OF r").bind(id).fetch_one(&mut *tx).await?;
+    let changed = sqlx::query("UPDATE acquisitions SET status=$2,details=details-'import_reinspection' WHERE id=$1 AND status NOT IN ('imported','cancelled')").bind(id).bind(unusable.status()).execute(&mut *tx).await?.rows_affected();
+    sqlx::query("UPDATE import_journal SET state='failed',error_code='import_failed',updated_at=now() WHERE acquisition_id=$1 AND state<>'published'")
+        .bind(id).execute(&mut *tx).await?;
+    if changed > 0 {
+        requests::record_change(&mut tx, request, "needs_attention", Some(unusable.reason()))
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 async fn run_mode(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
     let outcome = copy(state, id, inspect_only).await;
+    if let Some(unusable) = outcome
+        .as_ref()
+        .err()
+        .and_then(|error| error.downcast_ref::<UnusableDownload>())
+    {
+        return discard_download(state, id, *unusable).await;
+    }
     if let Err(error) = &outcome {
         tracing::warn!(error_code = "import_failed", cause = %error, "Download import stopped");
     }
@@ -361,16 +416,18 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         "Acquisition not ready for import"
     );
     let local_root = std::path::absolute(state.config.downloads_directory())?;
-    let source = jobs::safe_path(
-        &local_root,
-        Path::new(
-            acquisition
-                .source_directory
-                .as_deref()
-                .ok_or_else(|| anyhow::anyhow!("Download directory unavailable"))?,
-        ),
-    )
-    .await?;
+    let source_directory = Path::new(
+        acquisition
+            .source_directory
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("Download directory unavailable"))?,
+    );
+    if tokio::fs::metadata(&local_root).await?.is_dir()
+        && !tokio::fs::try_exists(source_directory).await?
+    {
+        return Err(UnusableDownload::Missing.into());
+    }
+    let source = jobs::safe_path(&local_root, source_directory).await?;
     ensure!(
         source.is_dir() || source.is_file(),
         "Completed download file or directory required"

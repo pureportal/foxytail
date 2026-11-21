@@ -144,10 +144,9 @@ pub(super) async fn media_files(
             metadata_bytes <= 8 * 1024 * 1024,
             "Download NFO metadata size exceeded"
         );
-        ensure!(
-            imports::matches_kind(&probe, kind),
-            "Download media kind mismatch"
-        );
+        if !imports::matches_kind(&probe, kind) {
+            return Err(super::UnusableDownload::Damaged.into());
+        }
         ensure!(adjacent.len() <= 32, "Too many acquired subtitles");
         let mut captions = Vec::new();
         for caption in adjacent {
