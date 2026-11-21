@@ -723,6 +723,21 @@ html[data-reading] body {
     background-position: -100% 0;
   }
 }
+@media (max-width: 30rem) {
+  .reader-bottom {
+    flex-wrap: wrap;
+    row-gap: 0.125rem;
+    padding-block: 0.375rem;
+  }
+  .reader-progress {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .reader-position {
+    flex: 1;
+    min-width: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .reader-assistant-thinking span {
     animation: none;

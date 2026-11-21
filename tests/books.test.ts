@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Api } from "@foxytail/sdk";
+import { ApiError } from "../packages/sdk/src/index.ts";
 import type { Book, BookDetail } from "@foxytail/contracts";
 import {
   Books,
@@ -16,6 +17,8 @@ import {
   resumeLocator,
   volumeLabel,
 } from "../packages/features/src/books.ts";
+import { BookProgressSaver } from "../packages/features/src/book-progress.ts";
+import { ReadingPace, readingTimeLeft } from "../packages/features/src/reading-pace.ts";
 import { isVideoKind } from "../packages/features/src/release-policy.ts";
 import { bookFilters, bookSearch, readerFile } from "../apps/web/src/routes.ts";
 
@@ -211,4 +214,68 @@ test("book overviews drop provider markdown", () => {
     "Refactoring und Testen • Kommentare, Formatierung • Fehler-Handling Aber wenn der Code nicht sauber ist, hilft C# nicht.",
   );
   assert.equal(plainOverview("A well-known - classic\n\nstory."), "A well-known - classic story.");
+});
+
+test("reading progress saves one at a time and retries until the server is reachable", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+  const sent: unknown[] = [];
+  const replies: (() => Promise<unknown>)[] = [];
+  const saved: unknown[] = [];
+  const failed: unknown[] = [];
+  const saver = new BookProgressSaver(
+    api((_path, _method, body) => {
+      sent.push(body);
+      return replies.shift()!();
+    }),
+    "book",
+    (progress) => saved.push(progress),
+    (error) => failed.push(error),
+  );
+  const position = (locator: string) => ({ locator, fraction: 0.5, finished: false });
+
+  let release!: () => void;
+  replies.push(() => new Promise((resolve) => (release = () => resolve({ locator: "a" }))));
+  saver.queue(position("a"));
+  context.mock.timers.tick(1500);
+  saver.queue(position("b"));
+  saver.flush();
+  assert.equal(sent.length, 1);
+  replies.push(() => Promise.reject(new TypeError("offline")));
+  release();
+  await settle();
+  assert.deepEqual(sent, [position("a"), position("b")]);
+  assert.deepEqual(saved, [{ locator: "a" }]);
+
+  replies.push(() => Promise.resolve({ locator: "b" }));
+  context.mock.timers.tick(10_000);
+  await settle();
+  assert.deepEqual(sent.at(-1), position("b"));
+  assert.deepEqual(saved, [{ locator: "a" }, { locator: "b" }]);
+
+  replies.push(() => Promise.reject(new ApiError("not_found", 404)));
+  saver.queue(position("c"));
+  saver.close();
+  await settle();
+  assert.equal(failed.length, 1);
+  context.mock.timers.tick(10_000);
+  assert.equal(sent.length, 4);
+});
+
+test("reading pace estimates the time left from steady page turns only", () => {
+  const pace = new ReadingPace();
+  const minute = 60_000;
+  pace.record(0.1, 0);
+  assert.equal(pace.minutesLeft(0.1), null);
+  pace.record(0.11, minute);
+  pace.record(0.5, 2 * minute);
+  pace.record(0.12, 3 * minute);
+  pace.record(0.13, 30 * minute);
+  assert.equal(pace.minutesLeft(0.13), 87);
+  pace.record(0.14, 31 * minute);
+  assert.equal(pace.minutesLeft(0.14), 86);
+  assert.equal(pace.minutesLeft(1), null);
+  assert.equal(readingTimeLeft(43), "43 min left");
+  assert.equal(readingTimeLeft(60), "1 h left");
+  assert.equal(readingTimeLeft(135), "2 h 15 min left");
 });

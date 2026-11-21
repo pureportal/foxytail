@@ -10,7 +10,14 @@ import {
 } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Book, BookFile, BookProgress } from "@foxytail/contracts";
-import { languageName, resumeLocator, saveBookProgress, volumeLabel } from "@foxytail/features";
+import {
+  BookProgressSaver,
+  ReadingPace,
+  languageName,
+  readingTimeLeft,
+  resumeLocator,
+  volumeLabel,
+} from "@foxytail/features";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import type { ContentsEntry, ReaderEngine, ReaderLocation, ReaderSelection } from "./engine";
@@ -42,6 +49,7 @@ export function Reader({
   editions,
   rightToLeft,
   onProgress,
+  onProgressError,
   onEdition,
   onClose,
 }: {
@@ -51,6 +59,7 @@ export function Reader({
   editions: readonly { language: string; file: BookFile }[];
   rightToLeft: boolean;
   onProgress: (progress: BookProgress) => void;
+  onProgressError: (error: unknown) => void;
   onEdition: (file: string) => void;
   onClose: () => void;
 }) {
@@ -62,6 +71,7 @@ export function Reader({
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [chrome, setChrome] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
   const [selection, setSelection] = useState<ReaderSelection | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -71,8 +81,6 @@ export function Reader({
   const readingAnswer = useBookAssistant(api, book, file);
   const root = useRef<HTMLDivElement>(null);
   const hide = useRef<number | undefined>(undefined);
-  const pending = useRef<ReaderLocation | null>(null);
-  const timer = useRef<number | undefined>(undefined);
   const initial = useRef(resumeLocator(book.progress, file));
   const closeAnswer = useCallback(() => {
     selectionAnswer.clear();
@@ -83,22 +91,38 @@ export function Reader({
     setSelection(null);
     latest.current.engine?.deselect?.();
   }, []);
-  const latest = useRef({ onProgress, engine, panel, onClose, asked, closeAnswer, selection });
-  latest.current = { onProgress, engine, panel, onClose, asked, closeAnswer, selection };
-  const flush = useCallback(() => {
-    window.clearTimeout(timer.current);
-    const next = pending.current;
-    pending.current = null;
-    if (!next) return;
-    void saveBookProgress(api, book.id, {
-      file_id: file.id,
-      locator: next.locator,
-      fraction: next.atEnd ? 1 : next.fraction,
-      finished: next.atEnd,
-    })
-      .then((progress) => latest.current.onProgress(progress))
-      .catch(() => undefined);
-  }, [api, book.id, file.id]);
+  const latest = useRef({
+    onProgress,
+    onProgressError,
+    engine,
+    panel,
+    onClose,
+    asked,
+    closeAnswer,
+    selection,
+  });
+  latest.current = {
+    onProgress,
+    onProgressError,
+    engine,
+    panel,
+    onClose,
+    asked,
+    closeAnswer,
+    selection,
+  };
+  const saver = useMemo(
+    () =>
+      new BookProgressSaver(
+        api,
+        book.id,
+        (progress) => latest.current.onProgress(progress),
+        (error) => latest.current.onProgressError(error),
+      ),
+    [api, book.id],
+  );
+  const flush = useCallback(() => saver.flush(), [saver]);
+  const pace = useMemo(() => new ReadingPace(), []);
   const showChrome = useCallback(() => {
     setChrome(true);
     window.clearTimeout(hide.current);
@@ -112,6 +136,16 @@ export function Reader({
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     latest.current.onClose();
   }, [flush]);
+  const opener = useRef<HTMLElement | null>(null);
+  const togglePanel = (next: Exclude<Panel, null>, button: HTMLElement) => {
+    opener.current = button;
+    setPanel(panel === next ? null : next);
+  };
+  useEffect(() => {
+    if (panel || !opener.current) return;
+    if (opener.current.isConnected) opener.current.focus();
+    opener.current = null;
+  }, [panel]);
   const switchEdition = (language: string) => {
     const target = editions.find((edition) => edition.language === language)?.file;
     if (!target) return;
@@ -171,6 +205,11 @@ export function Reader({
     };
   }, [showChrome]);
   useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === root.current);
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  useEffect(() => {
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [key]);
@@ -181,20 +220,24 @@ export function Reader({
     return () => {
       window.removeEventListener("pagehide", save);
       document.removeEventListener("visibilitychange", save);
-      flush();
+      saver.close();
     };
-  }, [flush]);
+  }, [flush, saver]);
   const located = useCallback(
     (next: ReaderLocation) => {
+      pace.record(next.fraction, Date.now());
       setLocation(next);
       setSelection(null);
       if (initial.current !== null && next.locator === initial.current) return;
       initial.current = null;
-      pending.current = next;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, 1500);
+      saver.queue({
+        file_id: file.id,
+        locator: next.locator,
+        fraction: next.atEnd ? 1 : next.fraction,
+        finished: next.atEnd,
+      });
     },
-    [flush],
+    [file.id, pace, saver],
   );
   const engineProps = {
     api,
@@ -235,6 +278,7 @@ export function Reader({
     });
   const theme = readerThemes[preferences.theme];
   const fraction = scrub ?? location?.fraction ?? 0;
+  const minutesLeft = scrub === null && location ? pace.minutesLeft(location.fraction) : null;
   const subtitle = book.series
     ? [book.series, volumeLabel(book.volume)].filter(Boolean).join(" · ")
     : book.authors.join(", ");
@@ -259,6 +303,9 @@ export function Reader({
       data-reader={file.reader}
       style={style}
       onMouseMove={showChrome}
+      onFocus={(event) => {
+        if (event.target.closest(".reader-chrome")) showChrome();
+      }}
     >
       <header className="reader-chrome reader-top">
         <button type="button" className="reader-icon" aria-label="Close book" onClick={close}>
@@ -288,7 +335,7 @@ export function Reader({
             className="reader-icon"
             aria-label={file.reader === "pages" ? "Pages" : "Contents"}
             aria-pressed={panel === "contents"}
-            onClick={() => setPanel(panel === "contents" ? null : "contents")}
+            onClick={(event) => togglePanel("contents", event.currentTarget)}
           >
             <Icon name="contents" />
           </button>
@@ -299,7 +346,7 @@ export function Reader({
             className="reader-icon"
             aria-label="AI"
             aria-pressed={panel === "assistant"}
-            onClick={() => setPanel(panel === "assistant" ? null : "assistant")}
+            onClick={(event) => togglePanel("assistant", event.currentTarget)}
           >
             <Icon name="sparkles" />
           </button>
@@ -309,7 +356,7 @@ export function Reader({
           className="reader-icon"
           aria-label="Reading settings"
           aria-pressed={panel === "settings"}
-          onClick={() => setPanel(panel === "settings" ? null : "settings")}
+          onClick={(event) => togglePanel("settings", event.currentTarget)}
         >
           <Icon name="typography" />
         </button>
@@ -317,7 +364,7 @@ export function Reader({
           <button
             type="button"
             className="reader-icon"
-            aria-label="Full screen"
+            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
             onClick={() =>
               void (
                 document.fullscreenElement
@@ -326,7 +373,7 @@ export function Reader({
               )?.catch(() => undefined)
             }
           >
-            <Icon name="fullscreen" />
+            <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} />
           </button>
         )}
       </header>
@@ -402,7 +449,10 @@ export function Reader({
             setScrub(null);
           }}
         />
-        <span className="reader-percent">{Math.round(fraction * 100)}%</span>
+        <span className="reader-percent">
+          {Math.round(fraction * 100)}%
+          {minutesLeft !== null && ` · ${readingTimeLeft(minutesLeft)}`}
+        </span>
       </footer>
       {panel === "contents" && (
         <ReaderContents

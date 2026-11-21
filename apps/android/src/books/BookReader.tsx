@@ -3,7 +3,14 @@ import { ActivityIndicator, Modal, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Api } from "@foxytail/sdk";
 import type { Book, BookFile, BookProgress, BookText } from "@foxytail/contracts";
-import { bookFileUrl, languageName, message, resumeLocator } from "@foxytail/features";
+import {
+  ReadingPace,
+  bookFileUrl,
+  languageName,
+  message,
+  readingTimeLeft,
+  resumeLocator,
+} from "@foxytail/features";
 import { Button, IconButton } from "../controls";
 import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
@@ -76,6 +83,7 @@ export function BookReader({
   const insets = useSafeAreaInsets();
   const [preferences, update] = useReaderPreferences();
   const progress = useBookProgress(api, book, file, onProgress);
+  const pace = useMemo(() => new ReadingPace(), []);
   const textual = file.reader !== "pages" && file.reader !== "pdf";
   const { text, problem: textProblem } = useTextBook(api, book, file, textual);
   const scope = useReaderAssistant(api, file);
@@ -97,10 +105,11 @@ export function BookReader({
   }, [progress, onClose]);
   const located = useCallback(
     (next: ReaderLocation) => {
+      pace.record(next.fraction, Date.now());
       setLocation(next);
       progress.record(next);
     },
-    [progress],
+    [pace, progress],
   );
   const toggle = useCallback(() => setChrome((value) => !value), []);
   const chooseEdition = (edition: string) => {
@@ -125,6 +134,7 @@ export function BookReader({
     (preferences?.direction === "auto" ? rightToLeft : preferences?.direction === "rtl");
   const theme = preferences && textual ? readerThemes[preferences.theme] : null;
   const failure = problem || textProblem;
+  const minutesLeft = location ? pace.minutesLeft(location.fraction) : null;
   const active = !chrome && !panel;
   const displayable = textual || pagesDirection || editionOptions.length > 1;
   const chapters = text?.chapters ?? [];
@@ -258,6 +268,7 @@ export function BookReader({
             <ReaderScrubber
               fraction={location.fraction}
               position={location.position}
+              timeLeft={minutesLeft === null ? null : readingTimeLeft(minutesLeft)}
               step={engine.current?.step ?? 0.01}
               seek={(value) => engine.current?.seek(value)}
             />

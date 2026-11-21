@@ -227,6 +227,7 @@ export function Books({
                 editions={bookEditions(state.selected)}
                 rightToLeft={state.selected.right_to_left}
                 onProgress={(progress) => model.updateProgress(state.selected!.book.id, progress)}
+                onProgressError={(error) => void run(() => Promise.reject(error))}
                 onEdition={switchReader}
                 onClose={closeReader}
               />

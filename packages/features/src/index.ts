@@ -30,6 +30,8 @@ export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes }
 export { TelevisionLibrary, seriesCardMeta, seriesOverview } from "./television-library.ts";
 export * from "./assistant.ts";
 export * from "./books.ts";
+export * from "./book-progress.ts";
+export * from "./reading-pace.ts";
 export * from "./title-state.ts";
 export * from "./uploads.ts";
 export * from "./discover.ts";

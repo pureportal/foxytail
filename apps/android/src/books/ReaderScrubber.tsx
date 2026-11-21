@@ -7,11 +7,13 @@ import { textStyles } from "../typography";
 export function ReaderScrubber({
   fraction,
   position,
+  timeLeft,
   step,
   seek,
 }: {
   fraction: number;
   position: string;
+  timeLeft: string | null;
   step: number;
   seek: (fraction: number) => void;
 }) {
@@ -107,7 +109,9 @@ export function ReaderScrubber({
         </View>
       )}
       <Text style={[textStyles.small, { color: palette.muted, minWidth: 44, textAlign: "right" }]}>
-        {`${Math.round(shown * 100)}%`}
+        {pending === null && timeLeft
+          ? `${Math.round(shown * 100)}% · ${timeLeft}`
+          : `${Math.round(shown * 100)}%`}
       </Text>
     </View>
   );
