@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef, DiscoverItem, DiscoverPage } from "@foxytail/contracts";
+import type { ArtworkRef, DiscoverItem } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
-  discoverPagePath,
   emptyCatalogSearch,
   searchCatalog,
+  searchUnownedMovies,
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
+  type UnownedMovies,
 } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
 import { DiscoverImageView } from "./DiscoverPoster";
@@ -28,33 +29,10 @@ export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
 type Results = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
 
-type Unowned = { query: string; integration: string; movies: DiscoverItem[] };
+type Unowned = UnownedMovies & { query: string };
 
 const MIXED_UNOWNED_LIMIT = 5;
 const SCOPED_UNOWNED_LIMIT = 20;
-
-async function searchUnownedMovies(api: Api, query: string): Promise<Omit<Unowned, "query">> {
-  const page = await api.request<DiscoverPage>(
-    discoverPagePath(
-      {
-        kind: "movie",
-        category: "book",
-        query,
-        genre: "",
-        year: "",
-        sort: "",
-        language: "",
-        locales: navigator.languages,
-      },
-      1,
-      null,
-    ),
-  );
-  return {
-    integration: page.integration_id,
-    movies: page.items.filter((item) => !item.in_library),
-  };
-}
 
 type Entry = {
   key: string;
@@ -136,7 +114,7 @@ export function CommandPalette({
     if (!discovering || query.length < 2) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      void searchUnownedMovies(api, query)
+      void searchUnownedMovies(api, query, navigator.languages)
         .catch(() => ({ integration: "", movies: [] }))
         .then((found) => {
           if (current) setUnowned({ ...found, query });

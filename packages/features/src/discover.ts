@@ -3,6 +3,7 @@ import type {
   DiscoverDetails,
   DiscoverImage,
   DiscoverItem,
+  DiscoverPage,
   Integration,
   Library,
   RequestCreated,
@@ -175,6 +176,35 @@ export function discoverPagePath(search: DiscoverSearch, page: number, list: Dis
   for (const name of ["genre", "year", "sort", "language"] as const)
     if (search[name] && supported[name]) values.set(name, search[name]);
   return `/api/v1/discover?${values}`;
+}
+
+export type UnownedMovies = { integration: string; movies: DiscoverItem[] };
+
+export async function searchUnownedMovies(
+  api: Api,
+  query: string,
+  locales: readonly string[],
+): Promise<UnownedMovies> {
+  const page = await api.request<DiscoverPage>(
+    discoverPagePath(
+      {
+        kind: "movie",
+        category: "book",
+        query,
+        genre: "",
+        year: "",
+        sort: "",
+        language: "",
+        locales,
+      },
+      1,
+      null,
+    ),
+  );
+  return {
+    integration: page.integration_id,
+    movies: page.items.filter((item) => !item.in_library),
+  };
 }
 
 export function discoverGenresPath(kind: DiscoverKind, category: BookCategory = "book") {

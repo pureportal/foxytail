@@ -1,15 +1,19 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Platform, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef } from "@foxytail/contracts";
+import type { ArtworkRef, DiscoverItem, Identity } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
   searchCatalog,
+  searchUnownedMovies,
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
+  type UnownedMovies,
 } from "@foxytail/features";
 import { Button, Chip, ChipRow, pageScroll, useStyles } from "./controls";
+import { DiscoverCard, useRailCardWidth } from "./DiscoverCard";
+import { DiscoverTitle } from "./DiscoverTitle";
 import { FranchiseCard, franchiseCardWidth } from "./Franchises";
 import { MediaPoster, usePosterWidth } from "./MediaPoster";
 import { Text } from "./ThemedText";
@@ -17,6 +21,8 @@ import { textStyles } from "./typography";
 
 const minimumQuery = 2;
 const askMinimum = 3;
+const mixedUnownedLimit = 10;
+const deviceLocales = [Intl.DateTimeFormat().resolvedOptions().locale];
 
 type Entry = {
   key: string;
@@ -28,6 +34,39 @@ type Entry = {
 };
 
 type Found = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
+
+type Unowned = UnownedMovies & { query: string };
+
+function UnownedRail({
+  api,
+  movies,
+  open,
+}: {
+  api: Api;
+  movies: DiscoverItem[];
+  open: (movie: DiscoverItem) => void;
+}) {
+  const width = useRailCardWidth();
+  return (
+    <View style={{ marginBottom: 20 }}>
+      <Text accessibilityRole="header" style={textStyles.section}>
+        Not in library
+      </Text>
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        horizontal
+        data={movies}
+        keyExtractor={(movie) => movie.id}
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -12 }}
+        contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
+        renderItem={({ item }) => (
+          <DiscoverCard api={api} kind="movie" item={item} width={width} open={() => open(item)} />
+        )}
+      />
+    </View>
+  );
+}
 
 function groups(found: CatalogSearchResults): [string, Entry[], boolean][] {
   return [
@@ -137,6 +176,7 @@ export function CatalogSearch({
   open,
   openFranchise,
   ask,
+  discover,
 }: {
   api: Api;
   query: string;
@@ -146,11 +186,38 @@ export function CatalogSearch({
   open: (target: TitleTarget) => void;
   openFranchise: (id: string) => void;
   ask?: (question: string) => void;
+  discover?: { identity: Identity; openRequests: () => void };
 }) {
   const styles = useStyles();
   const [scope, setScope] = useState<CatalogSearchScope>("all");
   const [found, setFound] = useState<Found | null>(null);
   const text = query.trim();
+  const [unowned, setUnowned] = useState<Unowned | null>(null);
+  const [requesting, setRequesting] = useState<{ item: DiscoverItem; integration: string } | null>(
+    null,
+  );
+  const discovering = Boolean(discover) && (scope === "all" || scope === "movies");
+  useEffect(() => {
+    if (!discovering || text.length < minimumQuery) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      void searchUnownedMovies(api, text, deviceLocales)
+        .catch(() => ({ integration: "", movies: [] }))
+        .then((next) => {
+          if (current) setUnowned({ ...next, query: text });
+        });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [api, text, discovering]);
+  const unownedMovies =
+    discovering && unowned?.query === text
+      ? scope === "all"
+        ? unowned.movies.slice(0, mixedUnownedLimit)
+        : unowned.movies
+      : [];
   useEffect(() => {
     if (text.length < minimumQuery) return;
     let current = true;
@@ -169,7 +236,11 @@ export function CatalogSearch({
   }, [api, run, text, scope]);
   const results = found?.query === text && found.scope === scope ? found : null;
   const rails = results ? groups(results).filter(([, entries]) => entries.length > 0) : [];
-  const empty = results !== null && rails.length === 0 && results.franchises.length === 0;
+  const empty =
+    results !== null &&
+    rails.length === 0 &&
+    results.franchises.length === 0 &&
+    unownedMovies.length === 0;
   const firstRail = rails[0]?.[0];
   return (
     <ScrollView {...pageScroll} keyboardShouldPersistTaps="handled">
@@ -230,7 +301,29 @@ export function CatalogSearch({
               open={open}
             />
           ))}
+          {unowned && unownedMovies.length > 0 && (
+            <UnownedRail
+              api={api}
+              movies={unownedMovies}
+              open={(item) => setRequesting({ item, integration: unowned.integration })}
+            />
+          )}
         </View>
+      )}
+      {discover && requesting && (
+        <DiscoverTitle
+          api={api}
+          identity={discover.identity}
+          item={requesting.item}
+          integration={requesting.integration}
+          kind="movie"
+          run={run}
+          close={() => setRequesting(null)}
+          openRequests={() => {
+            setRequesting(null);
+            discover.openRequests();
+          }}
+        />
       )}
     </ScrollView>
   );

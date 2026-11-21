@@ -435,6 +435,7 @@ export function Home({
           open={open}
           openFranchise={openFranchise}
           ask={ask}
+          discover={identity.child ? undefined : { identity, openRequests: () => show("requests") }}
         />
       ) : (
         <ScrollView ref={anchors.scroll} {...pageScroll} refreshControl={pullRefresh}>

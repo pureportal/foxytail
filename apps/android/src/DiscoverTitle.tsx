@@ -89,7 +89,7 @@ export function DiscoverTitle({
   kind: DiscoverKind;
   run: (work: () => Promise<void>) => Promise<void>;
   close: () => void;
-  requested: () => void;
+  requested?: () => void;
   openRequests: () => void;
   openLibrary?: () => void;
 }) {
@@ -160,7 +160,7 @@ export function DiscoverTitle({
           automatic: automatic ? { language: provider ? "" : audio } : null,
         });
         setSent(true);
-        requested();
+        requested?.();
       } catch (error) {
         setProblem(message(error));
       } finally {
@@ -183,7 +183,7 @@ export function DiscoverTitle({
           resolution,
         });
         setVersions((current) => [...current, { resolution, held: false, request: null }]);
-        requested();
+        requested?.();
       } catch (error) {
         setProblem(message(error));
       } finally {
