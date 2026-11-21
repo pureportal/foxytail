@@ -163,7 +163,12 @@ export function ViewerChoices({
           title={submitLabel}
           primary
           busy={busy}
-          disabled={!viewers || busy || (!allowEmpty && selected.length === 0)}
+          disabled={
+            !viewers ||
+            busy ||
+            (selected.length === initial.length && selected.every((id) => initial.includes(id))) ||
+            (!allowEmpty && selected.length === 0)
+          }
           action={() => {
             setBusy(true);
             setError("");

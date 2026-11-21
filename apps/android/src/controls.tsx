@@ -228,12 +228,14 @@ export function IconButton({
   action,
   disabled = false,
   active = false,
+  count = 0,
 }: {
   icon: IconName;
   label: string;
   action: () => void;
   disabled?: boolean;
   active?: boolean;
+  count?: number;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -267,6 +269,11 @@ export function IconButton({
       {focused && Platform.isTV && (
         <Text numberOfLines={1} style={[styles.label, { color: palette.text }]}>
           {label}
+        </Text>
+      )}
+      {count > 0 && (
+        <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.iconCount}>
+          {count}
         </Text>
       )}
     </Pressable>
@@ -428,6 +435,22 @@ function createStyles(theme: Theme) {
     },
     iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
     iconLabelled: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 10 },
+    iconCount: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      minWidth: 16,
+      height: 16,
+      paddingHorizontal: 4,
+      borderRadius: 8,
+      overflow: "hidden",
+      backgroundColor: palette.accent,
+      color: palette.onAccent,
+      fontSize: 10,
+      fontWeight: "700",
+      lineHeight: 16,
+      textAlign: "center",
+    },
     chip: {
       flexDirection: "row",
       alignItems: "center",

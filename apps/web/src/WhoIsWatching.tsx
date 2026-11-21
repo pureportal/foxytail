@@ -13,6 +13,7 @@ export function ViewerChoices({
   api,
   initial,
   submitLabel,
+  busyLabel,
   allowEmpty,
   hint,
   empty,
@@ -22,6 +23,7 @@ export function ViewerChoices({
   api: Api;
   initial: string[];
   submitLabel: string;
+  busyLabel: string;
   allowEmpty: boolean;
   hint?: string;
   ordered?: boolean;
@@ -42,6 +44,8 @@ export function ViewerChoices({
       active = false;
     };
   }, [api]);
+  const unchanged =
+    selected.length === initial.length && selected.every((id) => initial.includes(id));
   if (!viewers) return error ? <p role="alert">{error}</p> : <Spinner label="Loading" />;
   if (!viewers.length && empty) return empty;
   return (
@@ -90,8 +94,11 @@ export function ViewerChoices({
         })}
       </ul>
       {error && <p role="alert">{error}</p>}
-      <button className="primary" disabled={busy || (!allowEmpty && selected.length === 0)}>
-        {busy ? <Spinner label="Starting" /> : submitLabel}
+      <button
+        className="primary"
+        disabled={busy || unchanged || (!allowEmpty && selected.length === 0)}
+      >
+        {busy ? <Spinner label={busyLabel} /> : submitLabel}
       </button>
     </form>
   );
@@ -112,6 +119,7 @@ export function WhoIsWatching({
           api={api}
           initial={[]}
           submitLabel="Start"
+          busyLabel="Starting"
           allowEmpty={false}
           ordered
           onChosen={onChosen}

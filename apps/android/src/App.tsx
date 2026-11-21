@@ -1358,6 +1358,7 @@ export function App() {
                   icon="users"
                   label={identity.shared ? "Who’s watching" : "Watch party"}
                   active={identity.party.length > 0}
+                  count={identity.party.length}
                   action={() => (identity.shared ? void run(returnToViewers) : setPartyOpen(true))}
                 />
               )}

@@ -972,12 +972,17 @@ export function App() {
             {browsing && identity?.admin && <UploadButton api={api} identity={identity} />}
             {browsing && identity && (identity.shared || !identity.child) && (
               <button
-                className="icon-button"
+                className="icon-button party-button"
                 aria-label={identity.shared ? "Who’s watching" : "Watch party"}
                 aria-pressed={identity.party.length > 0}
                 onClick={() => (identity.shared ? void run(returnToViewers) : setPartyOpen(true))}
               >
                 <Icon name="users" />
+                {identity.party.length > 0 && (
+                  <span className="party-count" aria-hidden="true">
+                    {identity.party.length}
+                  </span>
+                )}
               </button>
             )}
             {browsing && identity?.adult && identity.age_limit == null && (
@@ -1089,6 +1094,7 @@ export function App() {
                 api={api}
                 initial={identity.party}
                 submitLabel="Save"
+                busyLabel="Saving"
                 allowEmpty
                 hint="Children watching with you limit titles to their age rating."
                 empty={

@@ -591,3 +591,26 @@ main {
     );
   }
 }
+.party-button {
+  position: relative;
+}
+.party-button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--color-accent);
+}
+.party-count {
+  position: absolute;
+  top: 0.05rem;
+  right: 0.05rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding-inline: 0.2rem;
+  border-radius: var(--pill);
+  background: var(--color-accent);
+  color: var(--on-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
