@@ -55,6 +55,14 @@ fn dash_numbered(stem: &str) -> Option<u32> {
     })
 }
 
+fn bracket_numbered(stem: &str) -> Option<u32> {
+    stem.split('[')
+        .skip(1)
+        .filter_map(|part| small_number(part.split_once(']')?.0))
+        .filter(|number| !year_like(*number))
+        .last()
+}
+
 fn scene_number(stem: &str, season: u32) -> Option<u32> {
     words(stem).iter().find_map(|word| {
         if !(3..=4).contains(&word.len()) || !word.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -98,6 +106,7 @@ pub(super) fn from_path(
     let episode = word_numbered(stem)
         .or_else(|| scene_number(stem, season))
         .or_else(|| dash_numbered(stem))
+        .or_else(|| bracket_numbered(stem))
         .or_else(|| leading_number(stem))
         .filter(|episode| *episode > 0)?;
     Some(Numbering {
@@ -138,6 +147,12 @@ mod tests {
             ("Ep03.mkv", Some(1), 1, 3),
             ("07. A Title.mkv", Some(2), 2, 7),
             ("[Group] Show - 11 [1080p].mkv", Some(1), 1, 11),
+            (
+                "[LinRip] Tate no Yuusha no Nariagari S4 [BDRip 1080p HEVC-10bit FLAC][07].mkv",
+                Some(4),
+                4,
+                7,
+            ),
             ("one.step.beyond.103.dvdrip.xvid-ositv.avi", Some(1), 1, 3),
             ("show.1204.hdtv.x264-grp.mkv", Some(12), 12, 4),
         ] {
@@ -159,6 +174,8 @@ mod tests {
         assert_eq!(read("1080p.mkv", Some(1)), None);
         assert_eq!(read("Epic Finale.mkv", Some(1)), None);
         assert_eq!(read("Ep00.mkv", Some(1)), None);
+        assert_eq!(read("[Group] Show [2019].mkv", Some(1)), None);
+        assert_eq!(read("[Group] Show [1080p].mkv", Some(1)), None);
     }
 
     #[test]
