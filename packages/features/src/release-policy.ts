@@ -46,6 +46,15 @@ export const releaseReasons: Record<string, string> = {
   disc_image: "Disc image",
   three_dimensional: "3D version",
   hardcoded_subtitles: "Burned-in subtitles",
+  upgrade_drops_language: "Drops a language you keep",
+  upgrade_lower_resolution: "Lower resolution than your copy",
+  upgrade_gain_too_small: "Not clearly better than your copy",
+};
+
+export const upgradeGains: Record<string, string> = {
+  resolution: "Higher resolution",
+  quality: "Better quality",
+  efficiency: "Same quality, less space",
 };
 
 export type ReleaseSearchDraft = {

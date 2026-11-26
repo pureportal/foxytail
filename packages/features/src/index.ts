@@ -106,6 +106,7 @@ export {
   isVideoKind,
   musicFormats,
   releaseReasons,
+  upgradeGains,
   releaseSearchInput,
   type ReleaseSearchDraft,
 } from "./release-policy.ts";

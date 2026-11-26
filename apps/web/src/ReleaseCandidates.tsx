@@ -6,6 +6,7 @@ import {
   releaseFacts,
   releaseReasons,
   scoreLabel,
+  upgradeGains,
 } from "@foxytail/features";
 
 const hidden = new Set([
@@ -22,6 +23,10 @@ const hidden = new Set([
 
 function reasonText(code: string) {
   return releaseReasons[code] ?? code.replaceAll("_", " ");
+}
+
+function signed(points: number) {
+  return points > 0 ? `+${points}` : String(points);
 }
 
 export function ReleaseCandidates({
@@ -83,6 +88,7 @@ export function ReleaseCandidates({
           const problems = candidate.assessment.reasons.filter((code) => !hidden.has(code));
           const pack = packLabel(candidate.assessment.traits);
           const coverage = candidate.assessment.coverage;
+          const upgrade = candidate.assessment.upgrade;
           return (
             <li
               key={candidate.id}
@@ -110,6 +116,9 @@ export function ReleaseCandidates({
                     {coverage ? ` · ${coverage.missing} of ${coverage.episodes} missing` : ""}
                   </span>
                 )}
+                {upgrade?.gain && (
+                  <span className="release-candidate-upgrade">{upgradeGains[upgrade.gain]}</span>
+                )}
                 <span>{formatBytes(candidate.release.size)}</span>
                 {releaseFacts(candidate.assessment.traits).map((fact) => (
                   <span key={fact}>{fact}</span>
@@ -133,9 +142,28 @@ export function ReleaseCandidates({
                     {(candidate.assessment.breakdown ?? []).map((line, index) => (
                       <li key={`${line.code}:${index}`}>
                         <span>{line.label ?? scoreLabel(line.code)}</span>
-                        <span>{line.points > 0 ? `+${line.points}` : line.points}</span>
+                        <span>{signed(line.points)}</span>
                       </li>
                     ))}
+                  </ul>
+                </details>
+              )}
+              {upgrade && (upgrade.changes.length > 0 || upgrade.bitrate_percent != null) && (
+                <details>
+                  <summary>Compared with your copy</summary>
+                  <ul className="release-score">
+                    {upgrade.changes.map((line) => (
+                      <li key={line.code}>
+                        <span>{scoreLabel(line.code)}</span>
+                        <span>{signed(line.points)}</span>
+                      </li>
+                    ))}
+                    {upgrade.bitrate_percent != null && (
+                      <li>
+                        <span>Bitrate</span>
+                        <span>{upgrade.bitrate_percent}%</span>
+                      </li>
+                    )}
                   </ul>
                 </details>
               )}

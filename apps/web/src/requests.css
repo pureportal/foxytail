@@ -181,7 +181,8 @@
   background: var(--accent-soft);
   color: var(--color-accent);
 }
-.release-candidate-pack {
+.release-candidate-pack,
+.release-candidate-upgrade {
   color: var(--color-accent);
   font-weight: 600;
 }
