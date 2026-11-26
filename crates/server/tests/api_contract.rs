@@ -33,6 +33,7 @@ fn operations_use_unique_ids_and_scoped_security() {
                     "/api/v1/auth/device/cancel",
                     "/api/v1/auth/device/invitations/claim",
                     "/api/v1/auth/device/refresh",
+                    "/api/v1/auth/refresh",
                     "/api/v1/openapi.json",
                 ]
                 .contains(&path.as_str())
