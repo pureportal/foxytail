@@ -7,7 +7,7 @@ export function Brand() {
         src="/brand/foxytail-wordmark.svg"
         alt=""
         width="140"
-        height="36"
+        height="39"
       />
     </span>
   );

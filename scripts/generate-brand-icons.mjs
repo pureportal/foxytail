@@ -46,8 +46,17 @@ try {
     await render(mark, 256, 256),
   );
 
-  const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">${place(mark, 0, 8, 64, 64)}${place(wordmark, 80, 10, 224, 58)}</svg>`;
-  await save("../apps/android/src/assets/foxytail.png", await render(lockup, 640, 160));
+  const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 702.7 200">${place(mark, 0, 0, 200, 200)}${place(wordmark, 236, 46.9, 466.7, 128.6)}</svg>`;
+  const headerLockup = await render(
+    lockup.replace("<svg ", '<svg preserveAspectRatio="xMinYMid meet" '),
+    640,
+    160,
+  );
+  await save("../apps/android/src/assets/foxytail.png", headerLockup);
+  await save(
+    "../apps/android/android/app/src/main/res/drawable-mdpi/src_assets_foxytail.png",
+    headerLockup,
+  );
   await save("../apps/android/src/assets/foxytail-mark.png", await render(mark, 128, 128));
   const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
     <defs>
