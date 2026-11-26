@@ -1,5 +1,6 @@
 import type { Identity, PairingChallenge } from "@foxytail/contracts";
 import { ApiError } from "./errors.ts";
+import { BrowserSession } from "./browser-session.ts";
 import { DeviceCredentials, type DeviceCredentialVault } from "./device-credentials.ts";
 import { validateOrigin, serverDescriptor } from "./server-origin.ts";
 export { validateOrigin } from "./server-origin.ts";
@@ -40,6 +41,11 @@ export type Transport = (
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 const browserTransport: Transport = (url, options) => fetch(url, options);
 const monotonicClock = (globalThis as unknown as { performance: { now(): number } }).performance;
+const expiredAccess = (value: unknown) =>
+  !!value &&
+  typeof value === "object" &&
+  "error" in value &&
+  (value.error === "access_token_expired" || value.error === "sign_in_required");
 export type SessionInvalidation = "expired" | "changed";
 export class Api {
   identity: Identity | null = null;
@@ -48,6 +54,7 @@ export class Api {
   readonly origin: string;
   private token: string | null;
   private deviceSession: DeviceCredentials | null = null;
+  private browserSession: BrowserSession;
   private ownsDeviceSession = true;
   private transport: Transport;
   private invalidationListeners = new Set<(reason: SessionInvalidation) => void>();
@@ -61,6 +68,7 @@ export class Api {
     this.origin = origin;
     this.token = token;
     this.transport = transport;
+    this.browserSession = new BrowserSession(origin, transport);
   }
   async request<T>(
     path: string,
@@ -85,59 +93,26 @@ export class Api {
       headers["X-Foxytail-Profile"] = this.identity.profile_id;
       headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
     }
-    const deviceSession = this.deviceSession;
-    let token = this.token;
-    try {
-      if (deviceSession) token = await deviceSession.authorization();
-    } catch (error) {
-      if (generation === this.generation) this.deviceCredentialFailure(error);
-      throw error;
-    }
-    if (generation !== this.generation) throw new ApiError("session_changed", 409);
-    if (token) headers.Authorization = `Bearer ${token}`;
     const options: FetchOptions = {
       method,
       headers,
-      credentials: token ? "omit" : "include",
       redirect: "error",
       cache: "no-store",
       keepalive: requestOptions.keepalive,
     };
     if (body !== undefined && method !== "GET" && method !== "HEAD")
       options.body = JSON.stringify(body);
-    let response: Awaited<ReturnType<Transport>>;
-    let value: unknown;
-    try {
-      response = await this.transport(`${this.origin}${path}`, options);
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      value =
-        response.status === 204
-          ? undefined
-          : response.ok
-            ? await response.json()
-            : await response.json().catch(() => null);
-      if (
-        deviceSession &&
-        response.status === 401 &&
-        value &&
-        typeof value === "object" &&
-        "error" in value &&
-        (value.error === "access_token_expired" || value.error === "sign_in_required")
-      ) {
-        token = await deviceSession.authorization(token ?? undefined);
-        if (generation !== this.generation) throw new ApiError("session_changed", 409);
-        headers.Authorization = `Bearer ${token}`;
-        response = await this.transport(`${this.origin}${path}`, options);
-        value = response.status === 204 ? undefined : await response.json().catch(() => null);
-      }
-    } catch (error) {
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      if (deviceSession) this.deviceCredentialFailure(error);
-      throw error;
-    }
-    if (generation !== this.generation) throw new ApiError("session_changed", 409);
-    if (!response.ok) this.rejected(response.status, value);
-    return value as T;
+    return (await this.authorized(
+      generation,
+      (token) => {
+        if (token) headers.Authorization = `Bearer ${token}`;
+        return this.transport(`${this.origin}${path}`, {
+          ...options,
+          credentials: token ? "omit" : "include",
+        });
+      },
+      async (response) => (response.status === 204 ? undefined : response.json()),
+    )) as T;
   }
   async binary(path: string, signal?: AbortSignal): Promise<Blob> {
     const generation = this.generation;
@@ -147,34 +122,20 @@ export class Api {
       headers["X-Foxytail-Profile"] = this.identity.profile_id;
       headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
     }
-    const send = async (token: string | null) => {
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const options: FetchOptions = {
-        headers,
-        credentials: token ? "omit" : "include",
-        redirect: "error",
-        signal,
-      };
-      return fetch(`${this.origin}${path}`, options);
-    };
-    const deviceSession = this.deviceSession;
-    let response: Response;
-    try {
-      let token = deviceSession ? await deviceSession.authorization() : this.token;
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      response = await send(token);
-      if (deviceSession && response.status === 401) {
-        token = await deviceSession.authorization(token ?? undefined);
-        response = await send(token);
-      }
-    } catch (error) {
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      if (deviceSession) this.deviceCredentialFailure(error);
-      throw error;
-    }
-    if (generation !== this.generation) throw new ApiError("session_changed", 409);
-    if (!response.ok) this.rejected(response.status, await response.json().catch(() => null));
-    return response.blob();
+    return this.authorized(
+      generation,
+      (token) => {
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const options: FetchOptions = {
+          headers,
+          credentials: token ? "omit" : "include",
+          redirect: "error",
+          signal,
+        };
+        return fetch(`${this.origin}${path}`, options);
+      },
+      (response) => response.blob(),
+    );
   }
   async sendBytes<T>(
     path: string,
@@ -190,37 +151,68 @@ export class Api {
       headers["X-Foxytail-Profile"] = this.identity.profile_id;
       headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
     }
-    const send = async (token: string | null) => {
-      if (token) headers.Authorization = `Bearer ${token}`;
-      return this.transport(`${this.origin}${path}`, {
-        method,
-        headers,
-        body,
-        credentials: token ? "omit" : "include",
-        redirect: "error",
-        cache: "no-store",
-        signal,
-      });
-    };
+    return (await this.authorized(
+      generation,
+      (token) => {
+        if (token) headers.Authorization = `Bearer ${token}`;
+        return this.transport(`${this.origin}${path}`, {
+          method,
+          headers,
+          body,
+          credentials: token ? "omit" : "include",
+          redirect: "error",
+          cache: "no-store",
+          signal,
+        });
+      },
+      (response) => response.json().catch(() => null),
+    )) as T;
+  }
+  private async authorized<R extends { ok: boolean; status: number; json(): Promise<unknown> }, V>(
+    generation: number,
+    send: (token: string | null) => Promise<R>,
+    read: (response: R) => Promise<V>,
+  ): Promise<V> {
     const deviceSession = this.deviceSession;
-    let response: Awaited<ReturnType<Transport>>;
+    const browserSession = deviceSession || this.token ? null : this.browserSession;
+    const current = () => {
+      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+    };
+    let response: R;
+    let failure: unknown;
     try {
       let token = deviceSession ? await deviceSession.authorization() : this.token;
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
+      const pending = browserSession?.pending();
+      if (pending) await pending;
+      const epoch = browserSession?.epoch ?? 0;
+      current();
       response = await send(token);
-      if (deviceSession && response.status === 401) {
-        token = await deviceSession.authorization(token ?? undefined);
+      current();
+      failure = response.ok ? undefined : await response.json().catch(() => null);
+      current();
+      if (response.status === 401 && (deviceSession || browserSession) && expiredAccess(failure)) {
+        if (deviceSession) token = await deviceSession.authorization(token ?? undefined);
+        else await browserSession?.refresh(epoch);
+        current();
         response = await send(token);
+        current();
+        failure = response.ok ? undefined : await response.json().catch(() => null);
+        current();
       }
     } catch (error) {
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      if (deviceSession) this.deviceCredentialFailure(error);
+      current();
+      this.credentialFailure(error);
       throw error;
     }
-    if (generation !== this.generation) throw new ApiError("session_changed", 409);
-    const value = await response.json().catch(() => null);
-    if (!response.ok) this.rejected(response.status, value);
-    return value as T;
+    if (!response.ok) this.rejected(response.status, failure);
+    try {
+      const value = await read(response);
+      current();
+      return value;
+    } catch (error) {
+      current();
+      throw error;
+    }
   }
   private rejected(status: number, value: unknown): never {
     const code =
@@ -427,7 +419,7 @@ export class Api {
     this.invalidateParent?.(reason);
     this.invalidationListeners.forEach((listener) => listener(reason));
   }
-  private deviceCredentialFailure(error: unknown) {
+  private credentialFailure(error: unknown) {
     if (!(error instanceof ApiError)) return;
     if (error.status === 401) this.invalidateSession();
     if (
@@ -458,6 +450,7 @@ export class Api {
     const generation = this.generation;
     const client = new Api(this.origin, this.token, this.transport);
     client.deviceSession = this.deviceSession;
+    client.browserSession = this.browserSession;
     client.ownsDeviceSession = false;
     client.identity = this.identity;
     client.unlockDeadline = this.unlockDeadline;
@@ -474,7 +467,7 @@ export class Api {
       if (!this.identity || !token) throw new ApiError("sign_in_required", 401);
       return `Bearer ${token}`;
     } catch (error) {
-      if (generation === this.generation) this.deviceCredentialFailure(error);
+      if (generation === this.generation) this.credentialFailure(error);
       throw error;
     }
   }

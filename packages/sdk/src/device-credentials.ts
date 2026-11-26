@@ -110,7 +110,7 @@ export class DeviceCredentials {
     this.serialized = value;
     this.credential = credential;
     const duration = Math.min(
-      900_000,
+      86_400_000,
       Date.parse(credential.access_expires_at) - Date.parse(credential.server_time),
       received ? Infinity : Date.parse(credential.access_expires_at) - Date.now(),
     );

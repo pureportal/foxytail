@@ -124,7 +124,7 @@ internal class DeviceCredentialSession(
         serialized = value
         credential = next
         val duration = minOf(
-            900000L,
+            86_400_000L,
             next.accessExpiresAt.toEpochMilli() - next.serverTime.toEpochMilli(),
             if (received) Long.MAX_VALUE else next.accessExpiresAt.toEpochMilli() - Instant.now().toEpochMilli(),
         )
