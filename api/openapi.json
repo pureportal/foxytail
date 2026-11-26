@@ -2407,6 +2407,29 @@
         ]
       }
     },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_refresh",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/api/v1/auth/session/lock": {
       "post": {
         "tags": [
@@ -25962,6 +25985,16 @@
           },
           "traits": {
             "$ref": "#/components/schemas/ReleaseTraits"
+          },
+          "upgrade": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpgradeComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -29400,9 +29433,39 @@
         "type": "object",
         "required": [
           "resolution",
-          "score"
+          "score",
+          "languages",
+          "codec",
+          "hdr",
+          "breakdown"
         ],
         "properties": {
+          "bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreLine"
+            }
+          },
+          "codec": {
+            "$ref": "#/components/schemas/ReleaseCodec"
+          },
+          "hdr": {
+            "$ref": "#/components/schemas/ReleaseHdr"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "resolution": {
             "type": "integer",
             "format": "int32",
@@ -29413,6 +29476,51 @@
             "format": "int32"
           }
         }
+      },
+      "UpgradeComparison": {
+        "type": "object",
+        "required": [
+          "points",
+          "changes"
+        ],
+        "properties": {
+          "bitrate_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreLine"
+            }
+          },
+          "gain": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpgradeGain"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UpgradeGain": {
+        "type": "string",
+        "enum": [
+          "resolution",
+          "quality",
+          "efficiency"
+        ]
       },
       "Upload": {
         "type": "object",

@@ -639,6 +639,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["auth_refresh"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/session/lock": {
     parameters: {
       query?: never;
@@ -5908,6 +5924,7 @@ export interface components {
       review_required: boolean;
       score: number;
       traits?: components["schemas"]["ReleaseTraits"];
+      upgrade?: components["schemas"]["UpgradeComparison"] | null;
     };
     ReleaseAudio:
       | "unknown"
@@ -6628,9 +6645,21 @@ export interface components {
       status: string;
     };
     UpgradeBaseline: {
+      bitrate_kbps?: number | null;
+      breakdown: components["schemas"]["ScoreLine"][];
+      codec: components["schemas"]["ReleaseCodec"];
+      hdr: components["schemas"]["ReleaseHdr"];
+      languages: string[];
       resolution: number;
       score: number;
     };
+    UpgradeComparison: {
+      bitrate_percent?: number | null;
+      changes: components["schemas"]["ScoreLine"][];
+      gain?: components["schemas"]["UpgradeGain"] | null;
+      points: number;
+    };
+    UpgradeGain: "resolution" | "quality" | "efficiency";
     Upload: {
       chunk_bytes: number;
       created_at: string;
@@ -8406,6 +8435,31 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Avatar"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_refresh: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {

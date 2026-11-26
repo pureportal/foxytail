@@ -398,6 +398,11 @@ export function auth_me(
   );
 }
 
+export function auth_refresh(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/auth/refresh";
+  return api.request<void>(route, "POST", undefined, options);
+}
+
 export function auth_remove_account_avatar(
   api: Api,
   parameters: operations["auth_remove_account_avatar"]["parameters"]["path"],
