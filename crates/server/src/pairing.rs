@@ -265,13 +265,13 @@ pub async fn poll(
     .await?;
     let token = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,shared,locked,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,true,$7,$8,$8,clock_timestamp()+interval '90 days',clock_timestamp()+interval '15 minutes')").bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(administration && !shared).bind(shared).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,shared,locked,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,true,$7,$8,$8,clock_timestamp()+make_interval(days=>$9),clock_timestamp()+make_interval(hours=>$10))").bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(administration && !shared).bind(shared).bind(crate::auth::refresh::REFRESH_DAYS).bind(crate::auth::refresh::ACCESS_HOURS).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO shared_device_viewers(session_id,account_id) SELECT $1,account_id FROM pairing_viewers WHERE pairing_id=$2")
         .bind(session)
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    let credential = credentials::issue(&mut tx, state.server_id, session, token).await?;
+    let credential = crate::auth::refresh::issue(&mut tx, state.server_id, session, token).await?;
     let consumed = sqlx::query(
         "UPDATE pairing SET status='consumed',session_id=$2,actor_profile_id=NULL WHERE id=$1 AND status='approved' AND expires_at>clock_timestamp()",
     )
@@ -295,7 +295,7 @@ pub async fn devices(
 ) -> ApiResult<Json<Vec<crate::api::models::Device>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',LEAST(r.expires_at,s.expires_at),'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() AND (NOT s.device OR r.expires_at>clock_timestamp()) ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',s.expires_at,'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id WHERE (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))
 }
 #[utoipa::path(delete, path = "/api/v1/devices/{id}", operation_id = "pairing_revoke", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn revoke(

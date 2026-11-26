@@ -117,7 +117,7 @@ async fn login(fixture: &Fixture, username: &str, password: &str, cookie: &str) 
         .await
         .unwrap();
     assert_eq!(response.status(), 200);
-    assert_eq!(response.headers().get_all("set-cookie").iter().count(), 2);
+    assert_eq!(response.headers().get_all("set-cookie").iter().count(), 3);
     let cookies = response
         .headers()
         .get_all("set-cookie")
@@ -290,12 +290,93 @@ async fn device_listing_excludes_unusable_sessions_and_tracks_real_activity() {
         let updated: bool = sqlx::query_scalar("SELECT last_seen>clock_timestamp()-interval '10 seconds' FROM sessions WHERE id=$1")
             .bind(owner.session).fetch_one(&fixture.state.db).await.unwrap();
         assert!(updated);
-        sqlx::query("UPDATE device_refresh_credentials SET expires_at=clock_timestamp()-interval '1 second' WHERE session_id=$1")
+        sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(paired).execute(&fixture.state.db).await.unwrap();
         let devices = response_json(fixture.request(Method::GET, "/api/v1/devices", Some(&owner.token), Value::Null).await, 200).await;
         assert_eq!(devices.as_array().unwrap().len(), 1);
         fixture.request(Method::DELETE, &format!("/api/v1/devices/{}", foreign.session), Some(&owner.token), Value::Null).await;
         assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", Some(&foreign.token), Value::Null).await.status(), 200);
     }).catch_unwind().await;
+    fixture.finish(outcome).await;
+}
+
+fn cookie_value<'a>(cookies: &'a str, name: &str) -> &'a str {
+    cookies
+        .split("; ")
+        .find_map(|value| value.strip_prefix(name)?.strip_prefix('='))
+        .unwrap()
+}
+
+async fn refresh(fixture: &Fixture, refresh_token: &str) -> reqwest::Response {
+    fixture
+        .client
+        .post(format!("{}/api/v1/auth/refresh", fixture.origin))
+        .header("cookie", format!("media_refresh={refresh_token}"))
+        .send()
+        .await
+        .unwrap()
+}
+
+fn issued(response: &reqwest::Response) -> (String, String) {
+    let cookies = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|value| {
+            value
+                .to_str()
+                .unwrap()
+                .split(';')
+                .next()
+                .unwrap()
+                .to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    (
+        cookie_value(&cookies, "media_session").to_owned(),
+        cookie_value(&cookies, "media_refresh").to_owned(),
+    )
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
+async fn browser_refresh_rotates_credentials_and_revokes_reused_tokens() {
+    let fixture = Fixture::new().await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        let password = security::token();
+        create_account(&fixture, "refresh-owner", &password).await;
+        let (cookie, identity) = login(&fixture, "refresh-owner", &password, "").await;
+        let access = cookie_value(&cookie, "media_session").to_owned();
+        let first_refresh = cookie_value(&cookie, "media_refresh").to_owned();
+        let session = identity["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
+        let lifetimes: bool = sqlx::query_scalar("SELECT s.access_expires_at BETWEEN clock_timestamp()+interval '23 hours' AND clock_timestamp()+interval '24 hours' AND s.expires_at BETWEEN clock_timestamp()+interval '27 days' AND clock_timestamp()+interval '28 days' AND r.expires_at=s.expires_at FROM sessions s JOIN refresh_credentials r ON r.session_id=s.id AND r.used_at IS NULL WHERE s.id=$1")
+            .bind(session).fetch_one(&fixture.state.db).await.unwrap();
+        assert!(lifetimes);
+        sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp() WHERE id=$1")
+            .bind(session).execute(&fixture.state.db).await.unwrap();
+        let expired = fixture.request(Method::GET, "/api/v1/auth/me", Some(&access), Value::Null).await;
+        assert_eq!(response_json(expired, 401).await["error"], "access_token_expired");
+        let rotated = refresh(&fixture, &first_refresh).await;
+        assert_eq!(rotated.status(), 204);
+        let (next_access, next_refresh) = issued(&rotated);
+        assert_ne!(next_access, access);
+        assert_ne!(next_refresh, first_refresh);
+        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", Some(&access), Value::Null).await.status(), 401);
+        let current = response_json(fixture.request(Method::GET, "/api/v1/auth/me", Some(&next_access), Value::Null).await, 200).await;
+        assert_eq!(current["session_id"], identity["session_id"]);
+        assert_eq!(current["csrf"], identity["csrf"]);
+        let replay = refresh(&fixture, &first_refresh).await;
+        assert_eq!(replay.status(), 204);
+        assert_eq!(issued(&replay), (next_access.clone(), next_refresh.clone()));
+        sqlx::query("UPDATE refresh_credentials SET retry_until=clock_timestamp() WHERE token_hash=$1")
+            .bind(security::digest(&first_refresh)).execute(&fixture.state.db).await.unwrap();
+        let reused = refresh(&fixture, &first_refresh).await;
+        assert_eq!(response_json(reused, 401).await["error"], "refresh_credential_reused");
+        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", Some(&next_access), Value::Null).await.status(), 401);
+        assert_eq!(refresh(&fixture, &next_refresh).await.status(), 401);
+    })
+    .catch_unwind()
+    .await;
     fixture.finish(outcome).await;
 }

@@ -31,12 +31,12 @@ async fn invitation_expiry_is_checked_after_authorization_and_session_insertion_
             let mut hold=fixture.state.db.begin().await.unwrap();
             if phase=="issuer" {sqlx::query("SELECT id FROM sessions WHERE id=$1 FOR UPDATE").bind(owner.session).fetch_one(&mut *hold).await.unwrap();}
             else if phase=="insert" {sqlx::query("LOCK TABLE sessions IN SHARE MODE").execute(&mut *hold).await.unwrap();}
-            else {sqlx::query("LOCK TABLE device_refresh_credentials IN SHARE MODE").execute(&mut *hold).await.unwrap();}
+            else {sqlx::query("LOCK TABLE refresh_credentials IN SHARE MODE").execute(&mut *hold).await.unwrap();}
             let client=fixture.client.clone();
             let url=format!("{}/api/v1/auth/device/poll",fixture.origin);
             let code=challenge["device_code"].clone();
             let pending=tokio::spawn(async move {client.post(url).json(&json!({"device_code":code})).send().await.unwrap()});
-            wait_for_query(&fixture.state,match phase {"issuer"=>"WITH locked_identity","insert"=>"INSERT INTO sessions",_=>"INSERT INTO device_refresh_credentials"}).await;
+            wait_for_query(&fixture.state,match phase {"issuer"=>"WITH locked_identity","insert"=>"INSERT INTO sessions",_=>"INSERT INTO refresh_credentials"}).await;
             loop {
                 let expired:bool=sqlx::query_scalar("SELECT clock_timestamp()>$1").bind(expiry).fetch_one(&fixture.state.db).await.unwrap();
                 if expired {break;}
@@ -47,7 +47,7 @@ async fn invitation_expiry_is_checked_after_authorization_and_session_insertion_
             assert!(matches!(rejected.status().as_u16(),400|404),"{phase}");
             let devices:i64=sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device").fetch_one(&fixture.state.db).await.unwrap();
             assert_eq!(devices,0,"{phase}");
-            let credentials:i64=sqlx::query_scalar("SELECT count(*) FROM device_refresh_credentials").fetch_one(&fixture.state.db).await.unwrap();
+            let credentials:i64=sqlx::query_scalar("SELECT count(*) FROM refresh_credentials").fetch_one(&fixture.state.db).await.unwrap();
             assert_eq!(credentials,0,"{phase}");
         }
     }).catch_unwind().await;

@@ -19,7 +19,7 @@ async fn accepted_device_submissions_survive_access_expiry_and_reject_expired_gr
                 .bind(session).execute(&fixture.state.db).await.unwrap();
             assert_eq!(device.call(Method::GET,"/api/v1/auth/me",Value::Null,&device.token).await.status(),401);
             if expire_grant {
-                sqlx::query("UPDATE device_refresh_credentials SET expires_at=clock_timestamp()-interval '1 second' WHERE session_id=$1 AND used_at IS NULL")
+                sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
                     .bind(session).execute(&fixture.state.db).await.unwrap();
             }
             device.dispatch(acquisition).await;

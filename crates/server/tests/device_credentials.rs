@@ -60,7 +60,7 @@ async fn rotation_renews_expired_access_without_extending_privileges_and_retries
         for field in ["session_id","account_id","profile_id","permissions_version","admin","adult","unlocked"] { assert_eq!(current[field],original[field]); }
         let retry = response_json(refresh(&fixture,&credential,request).await,200).await;
         for field in ["access_token","refresh_token","session_id","access_expires_at","refresh_expires_at"] {assert_eq!(retry[field],rotated[field]);}
-        let stored: Vec<(String,Option<String>)> = sqlx::query_as("SELECT token_hash,response FROM device_refresh_credentials WHERE session_id=$1").bind(session).fetch_all(&fixture.state.db).await.unwrap();
+        let stored: Vec<(String,Option<String>)> = sqlx::query_as("SELECT token_hash,response FROM refresh_credentials WHERE session_id=$1").bind(session).fetch_all(&fixture.state.db).await.unwrap();
         assert_eq!(stored.len(),2);
         assert!(stored.iter().any(|(hash,_)|hash==&security::digest(secret)));
         for (hash,response) in stored {
@@ -69,16 +69,17 @@ async fn rotation_renews_expired_access_without_extending_privileges_and_retries
                 assert!(!response.as_deref().unwrap_or_default().contains(raw));
             }
         }
-        let timing:bool=sqlx::query_scalar("SELECT access_expires_at BETWEEN clock_timestamp()+interval '14 minutes' AND clock_timestamp()+interval '15 minutes' AND expires_at>clock_timestamp()+interval '89 days' FROM sessions WHERE id=$1").bind(session).fetch_one(&fixture.state.db).await.unwrap();
+        let timing:bool=sqlx::query_scalar("SELECT access_expires_at BETWEEN clock_timestamp()+interval '23 hours' AND clock_timestamp()+interval '24 hours' AND expires_at BETWEEN clock_timestamp()+interval '27 days' AND clock_timestamp()+interval '28 days' FROM sessions WHERE id=$1").bind(session).fetch_one(&fixture.state.db).await.unwrap();
         assert!(timing);
         sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()+interval '1 minute' WHERE id=$1").bind(session).execute(&fixture.state.db).await.unwrap();
-        let capped = response_json(refresh(&fixture, &rotated, Uuid::new_v4()).await, 200).await;
-        assert_eq!(capped["access_expires_at"], capped["refresh_expires_at"]);
+        let renewed = response_json(refresh(&fixture, &rotated, Uuid::new_v4()).await, 200).await;
+        let renewal:bool=sqlx::query_scalar("SELECT expires_at>clock_timestamp()+interval '27 days' FROM sessions WHERE id=$1").bind(session).fetch_one(&fixture.state.db).await.unwrap();
+        assert!(renewal);
         assert_eq!(refresh(&fixture, &credential, request).await.status(), 409);
-        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", capped["access_token"].as_str(), Value::Null).await.status(), 200);
+        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", renewed["access_token"].as_str(), Value::Null).await.status(), 200);
         let devices = response_json(fixture.request(Method::GET, "/api/v1/devices", Some(&owner.token), Value::Null).await, 200).await;
-        let device = devices.as_array().unwrap().iter().find(|device| device["id"] == capped["session_id"]).unwrap();
-        assert_eq!(chrono::DateTime::parse_from_rfc3339(device["expires_at"].as_str().unwrap()).unwrap(), chrono::DateTime::parse_from_rfc3339(capped["refresh_expires_at"].as_str().unwrap()).unwrap());
+        let device = devices.as_array().unwrap().iter().find(|device| device["id"] == renewed["session_id"]).unwrap();
+        assert_eq!(chrono::DateTime::parse_from_rfc3339(device["expires_at"].as_str().unwrap()).unwrap(), chrono::DateTime::parse_from_rfc3339(renewed["refresh_expires_at"].as_str().unwrap()).unwrap());
     }).catch_unwind().await;
     fixture.finish(outcome).await;
 }
@@ -100,7 +101,7 @@ async fn concurrent_idempotent_rotation_and_reuse_revoke_the_whole_device_family
         assert_eq!(first["refresh_token"], second["refresh_token"]);
         let reused = response_json(refresh(&fixture, &credential, Uuid::new_v4()).await, 401).await;
         assert_eq!(reused["error"], "refresh_credential_reused");
-        let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action='device_refresh_reused' AND object_id=$1").bind(first["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
+        let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action='refresh_credential_reused' AND object_id=$1").bind(first["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
         assert_eq!(audited, 1);
         assert_eq!(
             fixture

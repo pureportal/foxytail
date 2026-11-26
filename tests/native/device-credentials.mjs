@@ -83,7 +83,7 @@ async function verify(record) {
   assert.equal(rows[0].unlocked_until, null);
   const tokens = (
     await database.query(
-      `SELECT token_hash FROM ${schema}.device_refresh_credentials WHERE session_id=$1 AND used_at IS NULL`,
+      `SELECT token_hash FROM ${schema}.refresh_credentials WHERE session_id=$1 AND used_at IS NULL`,
       [record.sessionId],
     )
   ).rows;

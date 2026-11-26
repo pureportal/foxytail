@@ -22,6 +22,7 @@ pub mod appearance;
 pub mod avatar;
 mod browser;
 pub mod recovery;
+pub mod refresh;
 mod session_scope;
 pub mod setup;
 pub mod viewers;
@@ -89,15 +90,14 @@ impl Identity {
         }
     }
 }
-const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.device,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND NOT s.shared) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child)) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child) THEN s.unlocked_until END unlocked_until,(s.settings_until>now() AND NOT s.shared) IS TRUE settings_approved,CASE WHEN s.settings_until>now() AND NOT s.shared THEN s.settings_until END settings_until,s.shared,(SELECT min(allowed_rating(v.birth_year,v.rating_offset)) FROM accounts v WHERE v.child AND (v.id=a.id OR v.id IN (SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id))) age_limit,ARRAY(SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id ORDER BY sp.account_id) party,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
+const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND NOT s.shared) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child)) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child) THEN s.unlocked_until END unlocked_until,(s.settings_until>now() AND NOT s.shared) IS TRUE settings_approved,CASE WHEN s.settings_until>now() AND NOT s.shared THEN s.settings_until END settings_until,s.shared,(SELECT min(allowed_rating(v.birth_year,v.rating_offset)) FROM accounts v WHERE v.child AND (v.id=a.id OR v.id IN (SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id))) age_limit,ARRAY(SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id ORDER BY sp.account_id) party,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
 
 #[derive(FromRow)]
 struct AuthenticatedSession {
     #[sqlx(flatten)]
     identity: Identity,
-    device: bool,
     locked: bool,
-    access_expires_at: Option<DateTime<Utc>>,
+    access_expires_at: DateTime<Utc>,
 }
 
 fn session_token(headers: &HeaderMap) -> Option<&str> {
@@ -136,11 +136,7 @@ async fn authenticate_session(
     if session.locked && !allow_locked {
         return Err(ApiError(StatusCode::FORBIDDEN, "session_locked"));
     }
-    if session.device
-        && session
-            .access_expires_at
-            .is_none_or(|expiry| expiry <= identity.server_time)
-    {
+    if session.access_expires_at <= identity.server_time {
         return Err(ApiError(StatusCode::UNAUTHORIZED, "access_token_expired"));
     }
     if let Some(expected) = headers.get("x-foxytail-profile") {
@@ -180,8 +176,10 @@ pub async fn csrf(State(state): State<AppState>, request: Request, next: Next) -
         {
             return ApiError(StatusCode::FORBIDDEN, "origin_rejected").into_response();
         }
-        if !matches!(request.uri().path(), "/api/v1/auth/login" | "/api/v1/setup")
-            && session_token(headers).is_some()
+        if !matches!(
+            request.uri().path(),
+            "/api/v1/auth/login" | "/api/v1/auth/refresh" | "/api/v1/setup"
+        ) && session_token(headers).is_some()
             && !headers.contains_key(header::AUTHORIZATION)
         {
             match authenticate(&state, headers).await {
@@ -225,15 +223,7 @@ pub async fn new_session(
 ) -> ApiResult<(String, Identity)> {
     let mut transaction = state.db.begin().await?;
     let (token, session) = insert_session(&mut transaction, account, profile, name, device).await?;
-    if device {
-        crate::pairing::credentials::issue(
-            &mut transaction,
-            state.server_id,
-            session,
-            token.clone(),
-        )
-        .await?;
-    }
+    refresh::issue(&mut transaction, state.server_id, session, token.clone()).await?;
     transaction.commit().await?;
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -253,8 +243,8 @@ async fn insert_session(
     let token = security::token();
     let csrf = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at,settings_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()+CASE WHEN $7 THEN interval '90 days' ELSE interval '7 days' END,CASE WHEN $7 THEN clock_timestamp()+interval '15 minutes' END,CASE WHEN $7 THEN NULL ELSE clock_timestamp()+interval '15 minutes' END)")
-        .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(csrf).bind(name).bind(device).bind(!device).execute(connection).await?;
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at,settings_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()+make_interval(days=>$9),clock_timestamp()+make_interval(hours=>$10),CASE WHEN $7 THEN NULL ELSE clock_timestamp()+interval '15 minutes' END)")
+        .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(csrf).bind(name).bind(device).bind(!device).bind(refresh::REFRESH_DAYS).bind(refresh::ACCESS_HOURS).execute(connection).await?;
     Ok((token, session))
 }
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -313,14 +303,21 @@ pub async fn login(
         .fetch_one(&mut *tx)
         .await?;
     let browser_key = browser::browser_key(&headers);
-    let (token, session) =
-        browser::insert_browser_session(&mut tx, account, profile, &headers, &browser_key).await?;
-    let identity = session_identity(&mut tx, session, profile).await?;
+    let credential = browser::insert_browser_session(
+        &mut tx,
+        state.server_id,
+        account,
+        profile,
+        &headers,
+        &browser_key,
+    )
+    .await?;
+    let identity = session_identity(&mut tx, credential.session_id, profile).await?;
     tx.commit().await?;
     Ok(login_response(
         &state,
         &headers,
-        token,
+        &credential,
         identity,
         browser_key,
     ))
@@ -329,7 +326,7 @@ pub async fn login(
 pub(crate) fn login_response(
     state: &AppState,
     headers: &HeaderMap,
-    token: String,
+    credential: &refresh::DeviceCredential,
     identity: Identity,
     browser_key: String,
 ) -> Response {
@@ -338,17 +335,23 @@ pub(crate) fn login_response(
     } else {
         ""
     };
-    let mut response = Json(identity).into_response();
-    for cookie in [
-        format!("media_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800{secure}"),
+    let mut response = refresh::with_cookies(
+        Json(identity).into_response(),
+        refresh::session_cookies(
+            state,
+            headers,
+            &credential.access_token,
+            &credential.refresh_token,
+        ),
+    );
+    response.headers_mut().append(
+        header::SET_COOKIE,
         format!(
             "media_browser={browser_key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000{secure}"
-        ),
-    ] {
-        response
-            .headers_mut()
-            .append(header::SET_COOKIE, cookie.parse().unwrap());
-    }
+        )
+        .parse()
+        .unwrap(),
+    );
     response
 }
 #[utoipa::path(get, path = "/api/v1/auth/me", operation_id = "auth_me", tag = "auth", responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -362,14 +365,10 @@ pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
         .bind(identity.session_id)
         .execute(&state.db)
         .await?;
-    Ok((
-        [(
-            header::SET_COOKIE,
-            "media_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0",
-        )],
-        StatusCode::NO_CONTENT,
-    )
-        .into_response())
+    Ok(refresh::with_cookies(
+        StatusCode::NO_CONTENT.into_response(),
+        refresh::cleared_cookies(),
+    ))
 }
 #[utoipa::path(post, path = "/api/v1/accounts", operation_id = "auth_create_account", tag = "auth", request_body = AccountInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn create_account(

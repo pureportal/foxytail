@@ -27,7 +27,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
                 .bind(session).execute(&fixture.state.db).await.unwrap();
             assert_eq!(fixture.call(Method::GET,"/api/v1/auth/me",Value::Null,&fixture.token).await.status(),401);
             if phase.ends_with("grant") {
-                sqlx::query("UPDATE device_refresh_credentials SET expires_at=clock_timestamp()-interval '1 second' WHERE session_id=$1 AND used_at IS NULL")
+                sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
                     .bind(session).execute(&fixture.state.db).await.unwrap();
             } else if let Some(transaction) = hold.take() {
                 transaction.commit().await.unwrap();

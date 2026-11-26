@@ -40,7 +40,7 @@ async fn expiration_after_session_locks_and_credential_writes_rolls_back_rotatio
                 sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()+interval '2 seconds' WHERE id=$1").bind(session).execute(&mut *hold).await.unwrap();
                 hold.commit().await.unwrap();
                 hold=fixture.state.db.begin().await.unwrap();
-                sqlx::query("LOCK TABLE device_refresh_credentials IN SHARE MODE").execute(&mut *hold).await.unwrap();
+                sqlx::query("LOCK TABLE refresh_credentials IN SHARE MODE").execute(&mut *hold).await.unwrap();
             }
             let client=fixture.client.clone();let origin=fixture.origin.clone();let body=json!({"server_id":credential["server_id"],"refresh_token":credential["refresh_token"],"request_id":Uuid::new_v4()});
             let pending=tokio::spawn(async move{client.post(format!("{origin}/api/v1/auth/device/refresh")).json(&body).send().await.unwrap()});
@@ -59,7 +59,7 @@ async fn expiration_after_session_locks_and_credential_writes_rolls_back_rotatio
             }
             hold.commit().await.unwrap();
             assert_eq!(response_json(pending.await.unwrap(),401).await["error"],"sign_in_required");
-            let unchanged:bool=sqlx::query_scalar("SELECT token_hash=$2 AND (SELECT count(*)=1 AND bool_and(used_at IS NULL) FROM device_refresh_credentials WHERE session_id=$1) FROM sessions WHERE id=$1").bind(session).bind(media_server::security::digest(credential["access_token"].as_str().unwrap())).fetch_one(&fixture.state.db).await.unwrap();
+            let unchanged:bool=sqlx::query_scalar("SELECT token_hash=$2 AND (SELECT count(*)=1 AND bool_and(used_at IS NULL) FROM refresh_credentials WHERE session_id=$1) FROM sessions WHERE id=$1").bind(session).bind(media_server::security::digest(credential["access_token"].as_str().unwrap())).fetch_one(&fixture.state.db).await.unwrap();
             assert!(unchanged);
         }
     }).catch_unwind().await;

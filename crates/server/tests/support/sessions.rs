@@ -16,7 +16,7 @@ pub async fn seed_session(
 ) -> (String, SessionScope) {
     let token = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at) VALUES($1,$2,$3,$4,$5,$6,false,true,now()+interval '7 days')")
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,$6,false,true,now()+interval '28 days',now()+interval '24 hours')")
         .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).execute(database).await.unwrap();
     (
         token,

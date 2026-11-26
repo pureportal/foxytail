@@ -84,15 +84,21 @@ pub async fn create(
         .fetch_one(&mut *transaction)
         .await?;
     let browser_key = browser::browser_key(&headers);
-    let (token, session) =
-        browser::insert_browser_session(&mut transaction, account, profile, &headers, &browser_key)
-            .await?;
-    let identity = session_identity(&mut transaction, session, profile).await?;
+    let credential = browser::insert_browser_session(
+        &mut transaction,
+        state.server_id,
+        account,
+        profile,
+        &headers,
+        &browser_key,
+    )
+    .await?;
+    let identity = session_identity(&mut transaction, credential.session_id, profile).await?;
     transaction.commit().await?;
     Ok(login_response(
         &state,
         &headers,
-        token,
+        &credential,
         identity,
         browser_key,
     ))

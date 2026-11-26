@@ -31,7 +31,7 @@ async fn device_invitations_keep_the_issuing_grant_across_rotation_and_expire_wi
         assert_eq!(identity["admin"],false);
         assert_eq!(identity["unlocked"],false);
         let next = fixture.invite(&issuer).await;
-        sqlx::query("UPDATE device_refresh_credentials SET expires_at=clock_timestamp()-interval '1 second' WHERE session_id=$1 AND used_at IS NULL")
+        sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(session).execute(&fixture.state.db).await.unwrap();
         assert_eq!(fixture.claim(&next).await.status(),404);
     }).catch_unwind().await;

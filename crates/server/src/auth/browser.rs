@@ -1,4 +1,4 @@
-use super::{Identity, insert_session, session_token};
+use super::{Identity, insert_session, refresh, session_token};
 use crate::{AppState, error::ApiResult, security};
 use axum::http::{HeaderMap, header};
 use sqlx::PgConnection;
@@ -31,11 +31,12 @@ fn user_agent(headers: &HeaderMap) -> Option<&str> {
 
 pub(super) async fn insert_browser_session(
     connection: &mut PgConnection,
+    server_id: Uuid,
     account: Uuid,
     profile: Uuid,
     headers: &HeaderMap,
     browser_key: &str,
-) -> ApiResult<(String, Uuid)> {
+) -> ApiResult<refresh::DeviceCredential> {
     let key_hash = security::digest(browser_key);
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
         .bind(format!("browser:{account}:{key_hash}"))
@@ -52,9 +53,9 @@ pub(super) async fn insert_browser_session(
         .bind(session)
         .bind(key_hash)
         .bind(user_agent(headers))
-        .execute(connection)
+        .execute(&mut *connection)
         .await?;
-    Ok((token, session))
+    refresh::issue(connection, server_id, session, token).await
 }
 
 pub(super) async fn record_activity(

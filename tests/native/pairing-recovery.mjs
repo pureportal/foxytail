@@ -213,7 +213,7 @@ try {
     assert.equal(challenges.length, 1);
     assert.equal(challenges[0].status, "consumed");
     const rotations = await database.query(
-      `SELECT count(*)::int AS count FROM "${schema}".device_refresh_credentials WHERE used_at IS NOT NULL`,
+      `SELECT count(*)::int AS count FROM "${schema}".refresh_credentials WHERE used_at IS NOT NULL`,
     );
     assert.equal(rotations.rows[0].count, 1);
     results.push({
