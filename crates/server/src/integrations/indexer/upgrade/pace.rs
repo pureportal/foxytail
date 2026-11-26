@@ -67,7 +67,7 @@ pub(super) fn split(budget: i64, movies: i64, seasons: i64) -> (usize, usize) {
 }
 
 pub(super) async fn open_checks(connection: &mut sqlx::PgConnection) -> ApiResult<i64> {
-    Ok(sqlx::query_scalar("SELECT count(*) FROM requests WHERE upgrade AND status IN ('monitoring','needs_attention','awaiting_approval')")
+    Ok(sqlx::query_scalar("SELECT count(*) FROM requests WHERE upgrade AND status NOT IN ('available','cancelled','rejected')")
         .fetch_one(connection)
         .await?)
 }

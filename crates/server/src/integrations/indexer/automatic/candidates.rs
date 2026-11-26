@@ -59,7 +59,7 @@ pub(super) async fn ranked(
         .bind(search).bind(request).bind(super::RELEASES_CONSIDERED).fetch_one(&mut *connection).await?;
     let mut matching = Vec::new();
     if complete {
-        let mut rows=sqlx::query_as::<_,(Value,bool)>("SELECT jsonb_build_object('id',c.id,'search_id',s.id,'indexer_id',s.indexer_id,'release',c.release,'assessment',c.assessment,'created_at',s.created_at),EXISTS(SELECT 1 FROM automatic_acquisitions previous WHERE previous.request_id=$2 AND previous.indexer_id=s.indexer_id AND previous.guid_hash=encode(sha256(convert_to(c.guid,'UTF8')),'hex') AND previous.state='dispatched') OR EXISTS(SELECT 1 FROM acquisitions a JOIN release_candidates old ON old.id=a.release_id JOIN release_searches old_search ON old_search.id=old.search_id WHERE a.request_id=$2 AND old_search.indexer_id=s.indexer_id AND old.guid=c.guid AND a.status NOT IN ('cancelled','needs_attention','missing')) FROM release_candidates c JOIN release_searches s ON s.id=c.search_id WHERE s.id=$1 AND (c.assessment->>'eligible')::boolean ORDER BY (c.assessment->>'score')::integer DESC,c.id")
+        let mut rows=sqlx::query_as::<_,(Value,bool)>("SELECT jsonb_build_object('id',c.id,'search_id',s.id,'indexer_id',s.indexer_id,'release',c.release,'assessment',c.assessment,'created_at',s.created_at),EXISTS(SELECT 1 FROM automatic_acquisitions previous WHERE previous.request_id=$2 AND previous.indexer_id=s.indexer_id AND previous.guid_hash=encode(sha256(convert_to(c.guid,'UTF8')),'hex') AND previous.state='dispatched') OR EXISTS(SELECT 1 FROM acquisitions a JOIN release_candidates old ON old.id=a.release_id JOIN release_searches old_search ON old_search.id=old.search_id WHERE a.request_id=$2 AND old_search.indexer_id=s.indexer_id AND old.guid=c.guid AND a.status NOT IN ('cancelled','needs_attention','missing')) FROM release_candidates c JOIN release_searches s ON s.id=c.search_id WHERE s.id=$1 AND (c.assessment->>'eligible')::boolean AND NOT EXISTS(SELECT 1 FROM request_upgrade_files u JOIN media_files f ON f.id=u.file_id JOIN import_journal j ON j.destination=f.path AND j.asset_kind='media' JOIN acquisitions owner ON owner.id=j.acquisition_id JOIN release_candidates owned ON owned.id=owner.release_id WHERE u.request_id=$2 AND lower(owned.release->>'title')=lower(c.release->>'title')) ORDER BY (c.assessment->>'score')::integer DESC,c.id")
             .bind(search).bind(request).fetch(&mut *connection);
         while let Some((value, previous)) = rows.try_next().await? {
             let candidate: ReleaseCandidate = serde_json::from_value(value).map_err(|_| {
@@ -149,6 +149,7 @@ mod tests {
                 traits: Default::default(),
                 breakdown: vec![],
                 coverage: None,
+                upgrade: None,
             },
         }
     }

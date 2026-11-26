@@ -1,4 +1,4 @@
-use super::release_name::ReleaseTraits;
+use super::release_name::{ReleaseCodec, ReleaseHdr, ReleaseTraits};
 use crate::wanted::models::ReleasePreferences;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -65,13 +65,34 @@ pub struct ReleasePolicy {
     pub upgrade: Option<UpgradeBaseline>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct UpgradeBaseline {
     pub resolution: u16,
     pub score: i32,
+    pub languages: Vec<String>,
+    pub codec: ReleaseCodec,
+    pub hdr: ReleaseHdr,
+    pub bitrate_kbps: Option<u32>,
+    pub breakdown: Vec<ScoreLine>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UpgradeGain {
+    Resolution,
+    Quality,
+    Efficiency,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct UpgradeComparison {
+    pub gain: Option<UpgradeGain>,
+    pub points: i32,
+    pub bitrate_percent: Option<u32>,
+    pub changes: Vec<ScoreLine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct ScoreLine {
     pub code: String,
     pub points: i32,
@@ -98,6 +119,8 @@ pub struct ReleaseAssessment {
     pub breakdown: Vec<ScoreLine>,
     #[serde(default)]
     pub coverage: Option<ReleaseCoverage>,
+    #[serde(default)]
+    pub upgrade: Option<UpgradeComparison>,
 }
 
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]

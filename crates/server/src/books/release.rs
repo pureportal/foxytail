@@ -324,6 +324,7 @@ mod tests {
             traits: Default::default(),
             breakdown: Vec::new(),
             coverage: None,
+            upgrade: None,
         }
     }
 

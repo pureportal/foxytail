@@ -31,6 +31,7 @@ fn candidate(score: i32) -> ReleaseCandidate {
             traits: Default::default(),
             breakdown: Vec::new(),
             coverage: None,
+            upgrade: None,
         },
     }
 }

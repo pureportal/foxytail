@@ -1,8 +1,11 @@
 use super::{
-    models::{IndexedRelease, ReleaseAssessment, ReleasePolicy, ScoreLine, UpgradeBaseline},
+    models::{IndexedRelease, ReleaseAssessment, ReleasePolicy, ScoreLine},
     release_name::{ReleaseAudio, ReleaseCodec, ReleaseHdr, ReleaseSource, ReleaseTraits},
 };
 use crate::wanted::models::{ReleaseFeature, resolution_class};
+
+mod comparison;
+pub(super) use comparison::baseline;
 
 const LOW_QUALITY_GROUPS: &[&str] = &["yify", "yts", "evo", "mkvcage", "ganool", "rarbgx"];
 const TRUSTED_GROUPS: &[&str] = &[
@@ -41,7 +44,7 @@ pub(super) struct Context<'a> {
 
 const LAST_YEAR_WITHOUT_HD_RELEASES: u64 = 2005;
 const UNTAGGED_LANGUAGE: &str = "en";
-const UPGRADE_MARGIN: i32 = 100;
+const POSTED_PAYLOAD_SHARE: f64 = 0.88;
 const PREFERRED_LANGUAGE_POINTS: i32 = 60;
 const STRONGEST_FEATURE_POINTS: i32 = 200;
 const WEAKEST_FEATURE_POINTS: i32 = 10;
@@ -254,7 +257,11 @@ fn has_surround(traits: &ReleaseTraits) -> bool {
     match traits.channels.as_deref() {
         Some("5.1" | "7.1") => true,
         Some(_) => false,
-        None => has_lossless_audio(traits.audio) || has_immersive_audio(traits.audio),
+        None => {
+            has_lossless_audio(traits.audio)
+                || has_immersive_audio(traits.audio)
+                || matches!(traits.audio, ReleaseAudio::Dts | ReleaseAudio::DtsHd)
+        }
     }
 }
 
@@ -338,7 +345,7 @@ fn expected_bitrate(traits: &ReleaseTraits) -> Option<(f64, f64)> {
 }
 
 fn size_points(
-    release: &IndexedRelease,
+    payload_bytes: u64,
     traits: &ReleaseTraits,
     runtime: Option<u32>,
     weights: &Weights,
@@ -351,7 +358,7 @@ fn size_points(
         return;
     };
     let taste = BitrateTaste::of(weights);
-    let mbps = (release.size as f64 * 8.0) / (f64::from(minutes) * 60.0) / 1_000_000.0;
+    let mbps = (payload_bytes as f64 * 8.0) / (f64::from(minutes) * 60.0) / 1_000_000.0;
     if mbps < low * 0.4 && !traits.is_pack() {
         verdict.rejections.push("bitrate_too_low");
     } else if mbps < low {
@@ -486,8 +493,7 @@ fn merged(traits: &ReleaseTraits, language: Option<&str>, context: &Context<'_>)
             traits.languages.push(code);
         }
     }
-    if traits.includes_original
-        && let Some(original) = context.original_language
+    if let Some(original) = super::release_name::marked_original(&traits, context.original_language)
         && !traits.languages.iter().any(|code| code == original)
     {
         traits.languages.push(original.to_owned());
@@ -498,55 +504,11 @@ fn merged(traits: &ReleaseTraits, language: Option<&str>, context: &Context<'_>)
     traits
 }
 
-fn is_upgrade(traits: &ReleaseTraits, score: i32, baseline: UpgradeBaseline) -> bool {
-    let resolution = traits.resolution.map_or(0, resolution_class);
-    resolution > baseline.resolution
-        || (resolution == baseline.resolution && score >= baseline.score + UPGRADE_MARGIN)
-}
-
-fn upgrade_score(release: &IndexedRelease, traits: &ReleaseTraits, context: &Context<'_>) -> i32 {
-    let single = Context {
-        pack_fit: PackFit::NotApplicable,
-        ..*context
-    };
-    assess(release, traits, &single).score()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum FileCondition {
     Poor,
     Fair,
     Good,
-}
-
-fn owned_file(size: u64) -> IndexedRelease {
-    IndexedRelease {
-        title: String::new(),
-        size,
-        published_at: None,
-        categories: Vec::new(),
-        passworded: false,
-        inner_archive: false,
-        language: None,
-        release_group: None,
-        imdb_id: None,
-        tmdb_id: None,
-        season: None,
-        episode: None,
-        subtitles: None,
-    }
-}
-
-pub(super) fn baseline(
-    traits: &ReleaseTraits,
-    size: u64,
-    context: &Context<'_>,
-) -> UpgradeBaseline {
-    let traits = merged(traits, None, context);
-    UpgradeBaseline {
-        resolution: traits.resolution.map_or(0, resolution_class),
-        score: assess(&owned_file(size), &traits, context).score(),
-    }
 }
 
 fn shown_by_files(feature: ReleaseFeature) -> bool {
@@ -562,7 +524,7 @@ fn shown_by_files(feature: ReleaseFeature) -> bool {
 
 pub(super) fn condition(traits: &ReleaseTraits, size: u64, context: &Context<'_>) -> FileCondition {
     let traits = merged(traits, None, context);
-    let verdict = assess(&owned_file(size), &traits, context);
+    let verdict = verdict(None, size, &traits, context);
     let has = |code: &str| verdict.lines.iter().any(|line| line.code == code);
     let below = match (
         traits.resolution.map(resolution_class),
@@ -605,11 +567,13 @@ pub(super) fn apply(
 ) {
     let traits = merged(&assessment.traits, release.language.as_deref(), context);
     let verdict = assess(release, &traits, context);
-    if let Some(baseline) = context.policy.upgrade
-        && !is_upgrade(&traits, upgrade_score(release, &traits, context), baseline)
-    {
-        assessment.eligible = false;
-        assessment.reasons.push("not_an_upgrade".to_owned());
+    if let Some(baseline) = &context.policy.upgrade {
+        let (comparison, shortfall) = comparison::compare(release, &traits, context, baseline);
+        if let Some(shortfall) = shortfall {
+            assessment.eligible = false;
+            assessment.reasons.push(shortfall.to_owned());
+        }
+        assessment.upgrade = Some(comparison);
     }
     assessment.score += verdict.score();
     for rejection in &verdict.rejections {
@@ -620,10 +584,28 @@ pub(super) fn apply(
     assessment.traits = traits;
 }
 
+fn posted_payload(listed_size: u64) -> u64 {
+    (listed_size as f64 * POSTED_PAYLOAD_SHARE) as u64
+}
+
 fn assess(release: &IndexedRelease, traits: &ReleaseTraits, context: &Context<'_>) -> Verdict {
+    verdict(
+        release.release_group.as_deref(),
+        posted_payload(release.size),
+        traits,
+        context,
+    )
+}
+
+fn verdict(
+    release_group: Option<&str>,
+    payload_bytes: u64,
+    traits: &ReleaseTraits,
+    context: &Context<'_>,
+) -> Verdict {
     let policy = context.policy;
     let weights = Weights::new(policy);
-    let group = release.release_group.as_deref().or(traits.group.as_deref());
+    let group = release_group.or(traits.group.as_deref());
     let mut verdict = Verdict {
         rejections: Vec::new(),
         lines: Vec::new(),
@@ -635,7 +617,7 @@ fn assess(release: &IndexedRelease, traits: &ReleaseTraits, context: &Context<'_
     verdict.add("audio", audio_points(traits));
     feature_points(traits, group, &weights, &mut verdict);
     size_points(
-        release,
+        payload_bytes,
         traits,
         context.runtime_minutes,
         &weights,
@@ -983,6 +965,7 @@ mod tests {
                 traits: parse(title),
                 breakdown: vec![],
                 coverage: None,
+                upgrade: None,
             };
             apply(
                 &mut assessment,
@@ -1012,48 +995,6 @@ mod tests {
             dual.score,
             german.score
         );
-    }
-
-    #[test]
-    fn upgrades_need_a_higher_resolution_or_a_clearly_better_release() {
-        let context = |policy| Context {
-            policy,
-            original_language: Some("en"),
-            runtime_minutes: Some(100),
-            title_year: Some(2020),
-            pack_fit: PackFit::NotApplicable,
-        };
-        let plain = wanted(1080, 720);
-        let owned = baseline(
-            &parse("Movie.2020.720p.WEB-DL.x264-GRP"),
-            gigabytes(3.0),
-            &context(&plain),
-        );
-        assert_eq!(owned.resolution, 720);
-        let mut upgrading = wanted(1080, 720);
-        upgrading.upgrade = Some(owned);
-        let judge = |title: &str, size: f64| {
-            let item = release(title, size, "English");
-            let mut assessment = ReleaseAssessment {
-                eligible: true,
-                review_required: false,
-                score: 0,
-                reasons: vec![],
-                format: Default::default(),
-                traits: parse(title),
-                breakdown: vec![],
-                coverage: None,
-            };
-            apply(&mut assessment, &item, &context(&upgrading));
-            assessment
-        };
-        assert!(judge("Movie.2020.1080p.WEB-DL.x264-GRP", 6.0).eligible);
-        let same = judge("Movie.2020.720p.WEB-DL.x264-OTHER", 3.0);
-        assert!(same.reasons.contains(&"not_an_upgrade".to_owned()));
-        let better = judge("Movie.2020.720p.BluRay.DDP5.1.HDR.x265-GRP", 3.0);
-        assert!(better.eligible, "{:?}", better.reasons);
-        let lower = judge("Movie.2020.480p.WEB-DL.x264-GRP", 1.0);
-        assert!(!lower.eligible);
     }
 
     #[test]
@@ -1100,48 +1041,6 @@ mod tests {
     }
 
     #[test]
-    fn season_pack_points_do_not_count_towards_an_upgrade() {
-        let context = |policy, pack_fit, runtime_minutes| Context {
-            policy,
-            original_language: Some("en"),
-            runtime_minutes: Some(runtime_minutes),
-            title_year: Some(2020),
-            pack_fit,
-        };
-        let mut plain = wanted(1080, 720);
-        plain.preferences = ReleasePreferences::only(&[ReleaseFeature::SeasonPacks]);
-        let owned = baseline(
-            &parse("Show.S01E01.720p.WEB-DL.x264-GRP"),
-            gigabytes(0.8),
-            &context(&plain, PackFit::NotApplicable, 45),
-        );
-        let mut upgrading = plain.clone();
-        upgrading.upgrade = Some(owned);
-        let judge = |title: &str, size: f64| {
-            let item = release(title, size, "English");
-            let mut assessment = ReleaseAssessment {
-                eligible: true,
-                review_required: false,
-                score: 0,
-                reasons: vec![],
-                format: Default::default(),
-                traits: parse(title),
-                breakdown: vec![],
-                coverage: None,
-            };
-            apply(
-                &mut assessment,
-                &item,
-                &context(&upgrading, PackFit::Wanted, 450),
-            );
-            assessment
-        };
-        let same = judge("Show.S01.720p.WEB-DL.x264-OTHER", 8.0);
-        assert!(same.reasons.contains(&"not_an_upgrade".to_owned()));
-        assert!(judge("Show.S01.1080p.WEB-DL.x264-GRP", 16.0).eligible);
-    }
-
-    #[test]
     fn untagged_releases_count_as_english_for_english_originals() {
         let policy = wanted(1080, 720);
         let judge = |title: &str, original: &str| {
@@ -1156,6 +1055,7 @@ mod tests {
                 traits: parse(title),
                 breakdown: vec![],
                 coverage: None,
+                upgrade: None,
             };
             apply(
                 &mut assessment,

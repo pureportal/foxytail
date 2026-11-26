@@ -122,7 +122,8 @@ fn absolute_numbering(
 pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> ReleaseAssessment {
     let original_language = subject
         .source
-        .and_then(|source| source.fields["original_language"].as_str());
+        .and_then(|source| source.fields["original_language"].as_str())
+        .and_then(release_name::language_code);
     let mut assessment = policy::assess(
         release,
         subject.policy,

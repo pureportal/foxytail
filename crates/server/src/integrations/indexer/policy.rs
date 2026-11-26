@@ -63,7 +63,7 @@ fn language_matches(
     wanted.iter().all(|code| {
         offered.contains(code)
             || traits.languages.contains(code)
-            || (traits.includes_original && original_language == Some(code.as_str()))
+            || release_name::marked_original(traits, original_language) == Some(code.as_str())
     })
 }
 
@@ -94,6 +94,7 @@ pub(super) fn assess(
         traits: traits.clone(),
         breakdown: Vec::new(),
         coverage: None,
+        upgrade: None,
     };
     let group = release.release_group.as_deref().or(traits.group.as_deref());
     let mut reject = |reason: &str| {

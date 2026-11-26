@@ -297,13 +297,22 @@ const LANGUAGES: &[(&str, &[&str])] = &[
     ("ko", &["ko", "kor", "korean"]),
     (
         "zh",
-        &["zh", "chi", "zho", "chinese", "mandarin", "cantonese"],
+        &[
+            "zh",
+            "chi",
+            "zho",
+            "cn",
+            "yue",
+            "chinese",
+            "mandarin",
+            "cantonese",
+        ],
     ),
     ("nl", &["nl", "nld", "dut", "dutch"]),
     ("pl", &["pl", "pol", "polish"]),
     ("sv", &["sv", "swe", "swedish"]),
     ("da", &["da", "dan", "danish"]),
-    ("no", &["no", "nor", "norwegian"]),
+    ("no", &["no", "nor", "nob", "nno", "norwegian"]),
     ("fi", &["fi", "fin", "finnish"]),
     ("tr", &["tr", "tur", "turkish"]),
     ("hi", &["hi", "hin", "hindi"]),
@@ -311,7 +320,29 @@ const LANGUAGES: &[(&str, &[&str])] = &[
     ("cs", &["cs", "cze", "ces", "czech"]),
     ("sk", &["sk", "slk", "slovak"]),
     ("hu", &["hu", "hun", "hungarian"]),
+    ("ro", &["ro", "rum", "ron", "romanian"]),
+    ("el", &["el", "gre", "ell", "greek"]),
+    ("he", &["he", "heb", "hebrew"]),
+    ("fa", &["fa", "per", "fas", "persian", "farsi"]),
+    ("uk", &["uk", "ukr", "ukrainian"]),
+    ("th", &["th", "tha", "thai"]),
+    ("vi", &["vi", "vie", "vietnamese"]),
+    ("id", &["id", "ind", "indonesian"]),
+    ("ta", &["ta", "tam", "tamil"]),
+    ("te", &["te", "tel", "telugu"]),
+    ("ml", &["ml", "mal", "malayalam"]),
+    ("kn", &["kn", "kan", "kannada"]),
 ];
+
+const DUAL_AUDIO_ORIGINAL: &str = "en";
+
+pub(crate) fn marked_original<'a>(
+    traits: &ReleaseTraits,
+    original_language: Option<&'a str>,
+) -> Option<&'a str> {
+    original_language
+        .filter(|original| traits.includes_original && *original == DUAL_AUDIO_ORIGINAL)
+}
 
 pub(crate) fn language_code(value: &str) -> Option<&'static str> {
     let value = value.trim().to_ascii_lowercase();
@@ -1183,6 +1214,31 @@ mod tests {
         assert!(parse("Movie.2020.MULTi.1080p.BluRay.x264-GRP").includes_original);
         assert!(!parse("Movie.2020.1080p.WEB-DL.DDP5.1.H.264-GRP").includes_original);
         assert!(!parse("Movie.2020.German.1080p.WEB-DL.H.264-GRP").includes_original);
+    }
+
+    #[test]
+    fn dual_language_markers_imply_only_an_english_original() {
+        let dual = parse("Movie.2020.German.DL.1080p.BluRay.x264-GRP");
+        assert_eq!(marked_original(&dual, Some("en")), Some("en"));
+        assert_eq!(marked_original(&dual, Some("fr")), None);
+        let german = parse("Movie.2020.German.1080p.BluRay.x264-GRP");
+        assert_eq!(marked_original(&german, Some("en")), None);
+    }
+
+    #[test]
+    fn file_tags_and_provider_codes_share_one_language_code() {
+        for (tag, code) in [
+            ("nob", "no"),
+            ("tha", "th"),
+            ("ind", "id"),
+            ("mal", "ml"),
+            ("rum", "ro"),
+            ("per", "fa"),
+            ("cn", "zh"),
+            ("yue", "zh"),
+        ] {
+            assert_eq!(language_code(tag), Some(code), "{tag}");
+        }
     }
 
     #[test]

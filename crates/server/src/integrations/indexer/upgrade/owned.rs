@@ -1,7 +1,7 @@
 use super::super::{
     models::{ReleasePolicy, UpgradeBaseline},
     quality::{self, FileCondition, PackFit},
-    release_name::ReleaseTraits,
+    release_name::{self, ReleaseTraits},
 };
 use crate::{
     acquisition_import::naming,
@@ -14,13 +14,15 @@ use serde_json::Value;
 use std::path::Path;
 use uuid::Uuid;
 
+type OwnedFile = (String, Option<String>, Value, i64, Option<i16>);
+
 pub(super) struct Owned {
     files: Vec<(ReleaseTraits, u64)>,
     source: Option<Patch>,
 }
 
 pub(super) async fn load(connection: &mut sqlx::PgConnection, request: Uuid) -> ApiResult<Owned> {
-    let rows: Vec<(String, Value, i64, Option<i16>)> = sqlx::query_as("SELECT f.path,f.probe,f.size,f.video_resolution FROM request_upgrade_files s JOIN media_files f ON f.id=s.file_id WHERE s.request_id=$1")
+    let rows: Vec<OwnedFile> = sqlx::query_as("SELECT f.path,(SELECT c.release->>'title' FROM import_journal j JOIN acquisitions a ON a.id=j.acquisition_id JOIN release_candidates c ON c.id=a.release_id WHERE j.destination=f.path AND j.asset_kind='media'),f.probe,f.size,f.video_resolution FROM request_upgrade_files s JOIN media_files f ON f.id=s.file_id WHERE s.request_id=$1")
         .bind(request)
         .fetch_all(&mut *connection)
         .await?;
@@ -35,11 +37,15 @@ pub(super) async fn load(connection: &mut sqlx::PgConnection, request: Uuid) -> 
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_request_source"))?;
     let files = rows
         .into_iter()
-        .map(|(path, probe, size, resolution)| {
-            let name = Path::new(&path)
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default();
+        .map(|(path, release, probe, size, resolution)| {
+            let name = release
+                .filter(|title| !release_name::parse(title).is_pack())
+                .unwrap_or_else(|| {
+                    Path::new(&path)
+                        .file_stem()
+                        .map(|stem| stem.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                });
             let traits = naming::file_traits(
                 &name,
                 &probe,
@@ -56,7 +62,9 @@ impl Owned {
         let field = |name: &str| self.source.as_ref().map(|source| &source.fields[name]);
         quality::Context {
             policy,
-            original_language: field("original_language").and_then(Value::as_str),
+            original_language: field("original_language")
+                .and_then(Value::as_str)
+                .and_then(release_name::language_code),
             runtime_minutes: field("runtime")
                 .and_then(Value::as_u64)
                 .map(|minutes| minutes as u32),
