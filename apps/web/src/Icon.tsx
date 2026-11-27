@@ -56,6 +56,7 @@ import {
   Minimize,
   Minus,
   MonitorSmartphone,
+  MousePointer2,
   Music2,
   Palette,
   PanelLeft,
@@ -206,6 +207,7 @@ const drawings = {
   microphone: Mic,
   stop: Square,
   lightbulb: Lightbulb,
+  pointer: MousePointer2,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof drawings;

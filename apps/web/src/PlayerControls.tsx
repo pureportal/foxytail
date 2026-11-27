@@ -17,13 +17,15 @@ import { PlayerStats } from "./PlayerStats";
 import { PlayerTimeline } from "./PlayerTimeline";
 import { PlayerTrackMenu, type SubtitleChoice } from "./PlayerTrackMenu";
 import { PlayerTranscript } from "./PlayerTranscript";
+import { PointerFollowSettings } from "./PointerFollowSettings";
 import { subtitleLines } from "./subtitleLines";
 import { usePlayerGestures } from "./usePlayerGestures";
 import { usePlayerShortcuts } from "./usePlayerShortcuts";
 import { savePlaybackRate, type PlayerPreferences } from "./playerPreferences";
 import type { PointerFollow } from "./pointerFollow";
 
-type Panel = "tracks" | "lines" | "chapters" | "settings" | "shortcuts" | null;
+const panelFocusable = "button, input, select, textarea, [tabindex='0']";
+type Panel = "tracks" | "lines" | "chapters" | "follow" | "settings" | "shortcuts" | null;
 
 const heldRate = 2;
 
@@ -70,6 +72,7 @@ function ControlButton({
   disabled,
   filled,
   expanded,
+  pressed,
   onClick,
 }: {
   icon: IconName;
@@ -78,6 +81,7 @@ function ControlButton({
   disabled?: boolean;
   filled?: boolean;
   expanded?: boolean;
+  pressed?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -86,6 +90,7 @@ function ControlButton({
       aria-label={label}
       title={label}
       aria-expanded={expanded}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
     >
@@ -165,6 +170,30 @@ export function PlayerControls({
   const [bandwidth, setBandwidth] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const panelElement = useRef<HTMLElement>(null);
+  const panelOrigin = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const section = panelElement.current;
+    if (panel && section) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !section.contains(active))
+        panelOrigin.current ??= active;
+      const controls = [...section.querySelectorAll<HTMLElement>(panelFocusable)].filter(
+        (control) => !control.closest(".player-panel > header") && !control.matches(":disabled"),
+      );
+      (controls.find((control) => control.ariaCurrent === "true") ?? controls[0])?.focus({
+        preventScroll: true,
+      });
+      return;
+    }
+    const origin = panelOrigin.current;
+    panelOrigin.current = null;
+    if (
+      origin?.isConnected &&
+      (!document.activeElement || document.activeElement === document.body)
+    )
+      origin.focus({ preventScroll: true });
+  }, [panel]);
   const [goingToTime, setGoingToTime] = useState(false);
   const [stats, setStats] = useState(false);
   const [flash, setFlash] = useState("");
@@ -513,13 +542,11 @@ export function PlayerControls({
           preferences={preferences}
           queued={Boolean(onNext)}
           sleepTimer={sleepTimer}
-          follow={follow}
           onRate={setRate}
           onQuality={onQuality}
           onVideo={onVideo}
           onVersion={onVersion}
           onPreferences={onPreferences}
-          onFollow={onFollow}
           onSaveFrame={saveFrame}
           onStats={() => {
             setStats(!stats);
@@ -529,6 +556,10 @@ export function PlayerControls({
           onError={onError}
         />
       ),
+    },
+    follow: {
+      title: "Follow pointer",
+      content: follow && <PointerFollowSettings value={follow} onChange={onFollow} />,
     },
     shortcuts: { title: "Keyboard shortcuts", content: <PlayerShortcuts /> },
   };
@@ -584,6 +615,7 @@ export function PlayerControls({
       <div className="playback-console">
         {panel && (
           <section
+            ref={panelElement}
             className="player-panel"
             data-panel={panel}
             aria-label={panelContents[panel].title}
@@ -684,6 +716,15 @@ export function PlayerControls({
           <div className="player-tools">
             {panelButton("tracks", "captions", "Audio and subtitles")}
             {chapters.length > 1 && panelButton("chapters", "chapters", "Chapters")}
+            {follow && (
+              <ControlButton
+                icon="pointer"
+                label="Follow pointer"
+                pressed={follow.video || follow.subtitles}
+                expanded={panel === "follow"}
+                onClick={() => setPanel(panel === "follow" ? null : "follow")}
+              />
+            )}
             {panelButton("settings", "settings", "Settings")}
             {document.pictureInPictureEnabled && (
               <ControlButton

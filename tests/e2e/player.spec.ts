@@ -768,7 +768,14 @@ test.describe("Player", () => {
     await player.locator(".player-scrubber").hover();
     await expect(player.locator(".player-preview img")).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: "test-results/player-desktop-preview.png" });
-    await player.getByRole("button", { name: "Settings", exact: true }).click();
+    const settings = player.getByRole("button", { name: "Settings", exact: true });
+    await settings.click();
+    const settingsPanel = player.getByRole("region", { name: "Settings" });
+    await expect(settingsPanel.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(settingsPanel).toHaveCount(0);
+    await expect(settings).toBeFocused();
+    await settings.click();
     await player.getByRole("button", { name: "Adjust picture", exact: true }).click();
     await player.getByRole("slider", { name: "Brightness" }).fill("120");
     await expect(page.locator("video")).toHaveCSS("filter", /brightness\(1\.2\)/);
