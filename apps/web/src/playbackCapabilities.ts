@@ -9,6 +9,8 @@ export type MoviePlaybackResolver = (
   request: () => Promise<MoviePlaybackInput>,
 ) => Promise<MoviePlayback | null>;
 
+const transcodeOutputCodec = "h264";
+
 export async function capabilities(
   media: HTMLMediaElement,
   source?: FileTracks,
@@ -40,7 +42,7 @@ export async function capabilities(
         type: "media-source",
         video,
       });
-      if (!result.supported || !result.smooth) continue;
+      if (!result.supported || (!result.smooth && name !== transcodeOutputCodec)) continue;
     }
     supported.push(name);
     if (
