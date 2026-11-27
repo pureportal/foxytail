@@ -43,6 +43,7 @@ export interface Spec extends TurboModule {
   canPickDocuments(): Promise<boolean>;
   pickTextDocument(): Promise<string | null>;
   pickImage(): Promise<string | null>;
+  pickUploadFiles(kind: string): Promise<string | null>;
   copyText(text: string): Promise<void>;
   canScanServerCode(): Promise<boolean>;
   scanServerCode(): Promise<string | null>;

@@ -7,7 +7,15 @@ import {
   uploads_inspect,
   uploads_list,
   type Api,
+  type DocumentRange,
 } from "@foxytail/sdk";
+
+export type UploadFile = {
+  name: string;
+  size: number;
+  lastModified: number;
+  slice(start: number, end: number): Blob | DocumentRange;
+};
 
 export type UploadState =
   | "sending"
@@ -64,7 +72,7 @@ export class UploadQueue {
   private api: Api;
   private storage: UploadMemory | null;
   private entries: UploadEntry[] = [];
-  private files = new Map<string, File>();
+  private files = new Map<string, UploadFile>();
   private titles = new Map<string, string>();
   private listeners = new Set<() => void>();
   private importedListeners = new Set<(entry: UploadEntry) => void>();
@@ -159,7 +167,7 @@ export class UploadQueue {
     this.watch();
   }
 
-  async add(file: File, target: UploadTarget, title: string) {
+  async add(file: UploadFile, target: UploadTarget, title: string) {
     const upload = await uploads_create(this.api, { name: file.name, size: file.size, target });
     this.files.set(upload.id, file);
     this.titles.set(upload.id, title);
@@ -169,7 +177,7 @@ export class UploadQueue {
     void this.pump();
   }
 
-  attach(id: string, file: File) {
+  attach(id: string, file: UploadFile) {
     const entry = this.entries.find((candidate) => candidate.id === id);
     if (!entry || entry.state !== "paused") return false;
     if (file.name !== entry.name || file.size !== entry.size) return false;

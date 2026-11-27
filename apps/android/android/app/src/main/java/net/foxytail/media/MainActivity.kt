@@ -49,6 +49,13 @@ class MainActivity : ReactActivity() {
     internal fun chooseDocument(types: Array<String>) {
         document.launch(types)
     }
+    private val uploadDocuments = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        (application as MainApplication).reactHost.currentReactContext
+            ?.getNativeModule(MediaModule::class.java)?.selectedUploads(uris)
+    }
+    internal fun chooseUploads(types: Array<String>) {
+        uploadDocuments.launch(types)
+    }
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val direction = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP

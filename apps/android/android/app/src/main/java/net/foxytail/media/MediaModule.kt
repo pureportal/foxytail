@@ -44,6 +44,9 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
     override fun pickTextDocument(promise: Promise) { documents.chooseText(promise) }
     override fun pickImage(promise: Promise) { documents.chooseImage(promise) }
     internal fun selectedDocument(uri: Uri?) { documents.selected(uri) }
+    private val uploadDocuments = UploadDocuments(context)
+    override fun pickUploadFiles(kind: String, promise: Promise) { uploadDocuments.choose(kind, promise) }
+    internal fun selectedUploads(uris: List<Uri>) { uploadDocuments.selected(uris) }
     override fun copyText(text: String, promise: Promise) {
         context.runOnUiQueueThread {
             try {
@@ -420,8 +423,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                     sessionAuthorization = authorization
                 }
                 val blob = values.optJSONObject("blob")
+                val document = values.optJSONObject("document")
                 val body =
                     if (method == "GET" || method == "HEAD") null
+                    else if (document != null) uploadDocuments.body(document)
                     else if (blob != null)
                         requireNotNull(
                             context.getNativeModule(BlobModule::class.java)
@@ -429,7 +434,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                         ).toRequestBody("application/octet-stream".toMediaType())
                     else
                         values.optString("body", "").toRequestBody("application/json".toMediaType())
-                (if (blob == null) http else uploads).newCall(request.method(method, body).build()).execute().use { response ->
+                (if (blob == null && document == null) http else uploads).newCall(request.method(method, body).build()).execute().use { response ->
                     require(response.code !in 300..399)
                     val buffer = Buffer()
                     response.body?.source()?.let { source ->
@@ -1051,6 +1056,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         serverDiscovery.close()
         nzbPicker.close()
         documents.close()
+        uploadDocuments.close()
         serverCodes.close()
         nextPlayback()
         context.runOnUiQueueThread {

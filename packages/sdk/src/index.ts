@@ -22,10 +22,11 @@ import {
 } from "./generated-api.ts";
 export * from "./generated-api.ts";
 
+export type DocumentRange = { document: string; offset: number; size: number };
 export interface FetchOptions {
   method?: string;
   headers?: Record<string, string>;
-  body?: string | Blob;
+  body?: string | Blob | DocumentRange;
   credentials?: "omit" | "include";
   redirect?: "error";
   cache?: "no-store";
@@ -39,7 +40,11 @@ export type Transport = (
   url: string,
   options: FetchOptions,
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
-const browserTransport: Transport = (url, options) => fetch(url, options);
+const browserTransport: Transport = (url, { body, ...options }) => {
+  if (typeof body === "object" && !(body instanceof Blob))
+    throw new Error("Document uploads need the native app");
+  return fetch(url, { ...options, body });
+};
 const monotonicClock = (globalThis as unknown as { performance: { now(): number } }).performance;
 const expiredAccess = (value: unknown) =>
   !!value &&
@@ -126,7 +131,7 @@ export class Api {
       generation,
       (token) => {
         if (token) headers.Authorization = `Bearer ${token}`;
-        const options: FetchOptions = {
+        const options: Omit<FetchOptions, "body"> = {
           headers,
           credentials: token ? "omit" : "include",
           redirect: "error",
@@ -139,7 +144,7 @@ export class Api {
   }
   async sendBytes<T>(
     path: string,
-    body: Blob,
+    body: Blob | DocumentRange,
     signal?: AbortSignal,
     method: "PUT" | "POST" = "PUT",
   ): Promise<T> {

@@ -93,6 +93,7 @@ import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 import { BrowsingMemory } from "./browsingMemory";
 import { RemotePlaybackButton } from "./RemotePlayback";
+import { Uploads } from "./uploads/Uploads";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
@@ -1349,6 +1350,18 @@ export function App() {
                   choose={setRemoteTarget}
                   stop={() => {
                     if (remoteTarget) void run(() => playRemotely(remoteTarget, { type: "stop" }));
+                  }}
+                />
+              )}
+              {!Platform.isTV && identity.admin && (
+                <Uploads
+                  key={`${identity.session_id}:${identity.profile_id}`}
+                  api={api!}
+                  identity={identity}
+                  run={run}
+                  approve={async (secret) => {
+                    const generation = scope.current;
+                    await acceptIdentity(await api!.approveSettings(secret), generation, api!);
                   }}
                 />
               )}

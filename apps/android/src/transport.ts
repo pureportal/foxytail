@@ -4,6 +4,10 @@ import Media from "./specs/NativeMedia";
 type NativeBlob = Blob & { data: { blobId: string; offset: number; size: number } };
 
 function nativeOptions({ body, ...options }: FetchOptions) {
+  if (typeof body === "object" && !(body instanceof Blob)) {
+    const { document: uri, offset, size } = body;
+    return JSON.stringify({ ...options, document: { uri, offset, size } });
+  }
   if (!(body instanceof Blob)) return JSON.stringify({ ...options, body });
   const { blobId, offset, size } = (body as NativeBlob).data;
   return JSON.stringify({ ...options, blob: { blobId, offset, size } });

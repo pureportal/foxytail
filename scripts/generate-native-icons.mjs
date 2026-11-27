@@ -61,6 +61,7 @@ const icons = {
   lightbulb: "Lightbulb",
   history: "History",
   warning: "TriangleAlert",
+  upload: "Upload",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop"]);
 const size = 72;

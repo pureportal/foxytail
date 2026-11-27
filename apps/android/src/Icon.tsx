@@ -55,6 +55,7 @@ const drawings = {
   stop: require("./assets/icons/stop.png"),
   history: require("./assets/icons/history.png"),
   warning: require("./assets/icons/warning.png"),
+  upload: require("./assets/icons/upload.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;
