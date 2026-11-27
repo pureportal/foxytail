@@ -1,5 +1,6 @@
 package net.foxytail.media
 
+import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,9 +39,18 @@ internal data class VideoPosition(val position: Double, val duration: Double, va
 internal class VideoSessions(
     val api: PlaybackApi,
     private val capabilities: JSONObject,
-    val preferences: PlaybackPreferences,
+    preferences: PlaybackPreferences,
 ) {
+    @Volatile
+    var preferences = preferences
+        private set
+
     @Volatile var quality: VideoQuality? = qualitySteps.find { it.height == preferences.maxQuality }
+
+    fun changePreferences(context: Context, next: PlaybackPreferences) {
+        PlaybackPreferences.save(context, next.json().toString())
+        preferences = next
+    }
 
     var queue: VideoQueueSession? = null
         private set

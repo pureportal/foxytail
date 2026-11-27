@@ -1,0 +1,126 @@
+package net.foxytail.media
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.widget.Toast
+import java.io.IOException
+
+internal class VideoOptionsDialog(private val activity: Activity) {
+    private var dialog: AlertDialog? = null
+
+    fun close() {
+        dialog?.dismiss()
+        dialog = null
+    }
+
+    fun sound() {
+        val current = PlayerStore.sound ?: return
+        close()
+        val boostEntry =
+            "${activity.getString(R.string.playback_volume_boost)} · ${boostLabel(current.boost)}" to
+                { boost(current) }
+        val nightEntry =
+            "${activity.getString(R.string.playback_night_mode)} · ${if (current.night) "On" else "Off"}" to
+                {
+                    save { current.changeNight(!current.night) }
+                    sound()
+                }
+        val entries = if (current.nightAvailable) listOf(boostEntry, nightEntry) else listOf(boostEntry)
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.playback_sound)
+                .setItems(entries.map { it.first }.toTypedArray()) { _, which ->
+                    dialog = null
+                    entries[which].second()
+                }
+                .setNegativeButton("Close", null)
+                .create()
+                .also { shown ->
+                    shown.show()
+                    shown.listView.requestFocus()
+                }
+    }
+
+    private fun boost(player: PlayerSound) {
+        val current = volumeBoosts.indexOf(player.boost)
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.playback_volume_boost)
+                .setSingleChoiceItems(
+                    volumeBoosts.map(::boostLabel).toTypedArray(),
+                    current,
+                ) { _, which ->
+                    save { player.changeBoost(volumeBoosts[which]) }
+                    sound()
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+                .also { shown ->
+                    shown.show()
+                    shown.listView.setSelection(current)
+                    shown.listView.requestFocus()
+                }
+    }
+
+    fun playback(video: VideoController) {
+        close()
+        val options = playbackOptions(video)
+        if (options.isEmpty()) return
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.playback_options)
+                .setMultiChoiceItems(
+                    options.map { it.label }.toTypedArray(),
+                    options.map { it.enabled(video.preferences) }.toBooleanArray(),
+                ) { _, which, checked ->
+                    if (!video.closed)
+                        save {
+                            video.changePreferences(
+                                activity,
+                                options[which].change(video.preferences, checked),
+                            )
+                        }
+                }
+                .setPositiveButton("Done", null)
+                .create()
+                .also { shown ->
+                    shown.show()
+                    shown.listView.requestFocus()
+                }
+    }
+
+    fun hasPlaybackOptions(video: VideoController) = playbackOptions(video).isNotEmpty()
+
+    private fun playbackOptions(video: VideoController) =
+        listOfNotNull(
+            PlaybackOption(
+                    activity.getString(R.string.playback_autoplay_next),
+                    { it.autoplayNext },
+                    { preferences, value -> preferences.copy(autoplayNext = value) },
+                )
+                .takeIf { video.queued },
+            PlaybackOption(
+                    activity.getString(R.string.playback_skip_intros),
+                    { it.skipIntros },
+                    { preferences, value -> preferences.copy(skipIntros = value) },
+                )
+                .takeIf { video.source.chapters.any { it.intro } },
+        )
+
+    private fun boostLabel(value: Int) = if (value == 100) "Off" else "$value%"
+
+    private fun save(change: () -> Unit) {
+        try {
+            change()
+        } catch (error: IOException) {
+            Toast.makeText(activity, "Settings could not be saved. Try again.", Toast.LENGTH_LONG)
+                .show()
+        }
+    }
+
+    private class PlaybackOption(
+        val label: String,
+        val enabled: (PlaybackPreferences) -> Boolean,
+        val change: (PlaybackPreferences, Boolean) -> PlaybackPreferences,
+    )
+}

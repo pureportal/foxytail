@@ -10,6 +10,14 @@
   <string name="playback_picture">Picture</string>
   <string name="ambient_light">Ambient light</string>
   <string name="playback_stream">Stream info</string>
+  <string name="playback_sound">Sound</string>
+  <string name="playback_volume_boost">Volume boost</string>
+  <string name="playback_night_mode">Night mode</string>
+  <string name="playback_options">Playback</string>
+  <string name="playback_autoplay_next">Autoplay next</string>
+  <string name="playback_skip_intros">Skip intros</string>
+  <string name="playback_transcript">Transcript</string>
+  <string name="playback_save_frame">Save frame</string>
   <string name="offline_channel">Offline downloads</string>
   <string name="reader_translate">Translate</string>
   <string name="reader_explain">Explain</string>

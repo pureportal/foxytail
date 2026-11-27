@@ -3,6 +3,7 @@ package net.foxytail.media
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
@@ -15,10 +16,11 @@ import androidx.media3.ui.PlayerView
 internal class VideoSkipButton(context: Context, private val view: PlayerView) {
     private val handler = Handler(Looper.getMainLooper())
     private var video: VideoController? = null
-    private var target: VideoChapter? = null
-    private var offered: VideoChapter? = null
-    private var dismissed: VideoChapter? = null
+    private var target: Offer? = null
+    private var offered: Offer? = null
+    private var dismissed: Offer? = null
     private var skippedItem: String? = null
+    private var restartUntil: Long? = null
     private val skipped = mutableSetOf<Int>()
     private val tick =
         object : Runnable {
@@ -71,6 +73,7 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
         if (video?.source?.itemId != skippedItem) {
             skippedItem = video?.source?.itemId
             skipped.clear()
+            restartUntil = if ((video?.source?.resumePosition ?: 0.0) > 0) 0L else null
         }
         if (current != null && chapter != null && skipsAutomatically(current, chapter)) {
             skipped.add(chapter.index)
@@ -85,19 +88,36 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
             hide()
             return
         }
-        val label = chapter?.skipLabel(current.source.duration)
-        if (chapter != dismissed) dismissed = null
-        if (chapter == null || label == null || chapter == dismissed) {
+        val offer = current?.let { offer(it, chapter, position) }
+        if (offer != dismissed) dismissed = null
+        if (offer == null || offer == dismissed) {
             target = null
             hide()
             return
         }
-        target = chapter
-        button.text = label
+        target = offer
+        button.text = offer.label
         button.visibility = View.VISIBLE
-        if (offered != chapter) {
-            offered = chapter
+        if (offered != offer) {
+            offered = offer
             if (!view.isControllerFullyVisible) button.requestFocus()
+        }
+    }
+
+    private fun offer(current: VideoController, chapter: VideoChapter?, position: Double): Offer? {
+        val duration = current.source.duration
+        val now = SystemClock.elapsedRealtime()
+        if (restartUntil == 0L && current.controls.playbackState == Player.STATE_READY)
+            restartUntil = now + RESTART_OFFER_MS
+        val creditsRoll =
+            current.queued &&
+                (chapter?.credits == true ||
+                    duration > 60 && duration - position < 30 && position > 0)
+        return when {
+            restartUntil?.let { now < it } == true -> Offer.Restart
+            creditsRoll -> Offer.Next
+            chapter != null -> chapter.skipLabel(duration)?.let { Offer.Skip(chapter, it) }
+            else -> null
         }
     }
 
@@ -116,15 +136,29 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
 
     private fun skip() {
         val current = video ?: return
-        val chapter = target ?: return
-        current.controls.seekTo((chapter.end * 1000).toLong())
-        dismissed = chapter
+        val offer = target ?: return
+        when (offer) {
+            Offer.Restart -> current.controls.seekTo(0)
+            Offer.Next -> current.advance(1)
+            is Offer.Skip -> current.controls.seekTo((offer.chapter.end * 1000).toLong())
+        }
+        if (offer == Offer.Restart) restartUntil = null
+        dismissed = offer
         target = null
         hide()
     }
 
+    private sealed class Offer(val label: String) {
+        object Restart : Offer("Start over")
+
+        object Next : Offer("Up next")
+
+        data class Skip(val chapter: VideoChapter, val text: String) : Offer(text)
+    }
+
     private companion object {
         const val POLL_MS = 500L
+        const val RESTART_OFFER_MS = 10_000L
         val selectKeys =
             setOf(
                 KeyEvent.KEYCODE_DPAD_CENTER,

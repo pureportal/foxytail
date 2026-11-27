@@ -41,6 +41,9 @@ internal val VideoChapter.recap: Boolean
 internal val VideoChapter.intro: Boolean
     get() = title?.let(introTitle::matches) == true
 
+internal val VideoChapter.credits: Boolean
+    get() = title?.let(creditsTitle::matches) == true
+
 internal fun VideoChapter.skipLabel(duration: Double): String? {
     val name = title ?: return null
     return when {

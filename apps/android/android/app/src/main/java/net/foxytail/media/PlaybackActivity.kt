@@ -39,17 +39,24 @@ class PlaybackActivity : Activity() {
     private lateinit var picture: ImageButton
     private lateinit var stream: ImageButton
     private lateinit var ambient: ImageButton
+    private lateinit var sound: ImageButton
+    private lateinit var options: ImageButton
+    private lateinit var transcript: ImageButton
+    private lateinit var frame: ImageButton
     private lateinit var title: TextView
     private lateinit var remote: PlaybackRemote
     private lateinit var pictureDialog: VideoPictureDialog
     private lateinit var streamDialog: VideoStreamDialog
     private lateinit var ambientDialog: AmbientPlayerDialog
+    private lateinit var optionsDialog: VideoOptionsDialog
+    private lateinit var frameCapture: VideoFrameCapture
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
     private var engine: Player? = null
     private var video: VideoController? = null
     private var trackDialog: VideoTrackDialog? = null
     private var chapterDialog: VideoChapterDialog? = null
+    private var transcriptDialog: VideoTranscriptDialog? = null
     private var errorDialog: AlertDialog? = null
     private var lastError: String? = null
     private val changed: () -> Unit = { refresh() }
@@ -105,6 +112,8 @@ class PlaybackActivity : Activity() {
         pictureDialog = VideoPictureDialog(this, view)
         streamDialog = VideoStreamDialog(this)
         ambientDialog = AmbientPlayerDialog(this)
+        optionsDialog = VideoOptionsDialog(this)
+        frameCapture = VideoFrameCapture(this, view)
         remote =
             PlaybackRemote(
                 view,
@@ -159,14 +168,34 @@ class PlaybackActivity : Activity() {
             controlButton(R.string.ambient_light, R.drawable.playback_ambient) {
                 ambientDialog.open()
             }
+        sound =
+            controlButton(R.string.playback_sound, R.drawable.playback_sound) {
+                optionsDialog.sound()
+            }
+        options =
+            controlButton(R.string.playback_options, R.drawable.playback_options) {
+                video?.let(optionsDialog::playback)
+            }
+        transcript =
+            controlButton(R.string.playback_transcript, R.drawable.playback_transcript) {
+                transcriptDialog?.open()
+            }
+        frame =
+            controlButton(R.string.playback_save_frame, R.drawable.playback_frame) {
+                video?.let(frameCapture::capture)
+            }
         view.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls).apply {
             listOf(
                     stream,
+                    frame,
                     ambient,
+                    options,
                     sleep,
+                    sound,
                     picture,
                     quality,
                     chapters,
+                    transcript,
                     delay,
                     subtitles,
                     videoTrack,
@@ -252,9 +281,11 @@ class PlaybackActivity : Activity() {
         if (video?.changed === changed) video?.changed = null
         trackDialog?.close()
         chapterDialog?.close()
+        transcriptDialog?.release()
         pictureDialog.close()
         streamDialog.close()
         ambientDialog.close()
+        optionsDialog.close()
         show(ambient, ambientDialog.available)
         engine?.removeListener(screen)
         engine = PlayerStore.player
@@ -265,6 +296,7 @@ class PlaybackActivity : Activity() {
         video?.changed = changed
         trackDialog = video?.let { VideoTrackDialog(this, it) }
         chapterDialog = video?.let { VideoChapterDialog(this, it) }
+        transcriptDialog = video?.let { VideoTranscriptDialog(this, it) }
         skip.attach(video)
         view.player = PlayerStore.music?.controls ?: video?.controls ?: engine
         view.setShowSubtitleButton(PlayerStore.offline != null)
@@ -279,6 +311,7 @@ class PlaybackActivity : Activity() {
         if (current?.closed == true || engine == null || engine !== PlayerStore.player) {
             trackDialog?.close()
             chapterDialog?.close()
+            transcriptDialog?.close()
             errorDialog?.dismiss()
             view.player = null
             if (current?.errorCode != null)
@@ -303,6 +336,8 @@ class PlaybackActivity : Activity() {
         show(videoTrack, source != null && source.tracks.videos.size > 1)
         show(version, source != null && source.versions.size > 1)
         show(sleep, source != null)
+        show(sound, PlayerStore.sound != null)
+        show(options, current?.let(optionsDialog::hasPlaybackOptions) == true)
         show(picture, source != null)
         show(stream, engine != null && PlayerStore.music == null)
         show(quality, source != null && source.tracks.qualities.isNotEmpty())
@@ -316,7 +351,21 @@ class PlaybackActivity : Activity() {
             subtitle && source?.subtitleBurnIn == false && !source.subtitleEmbedded,
         )
         show(chapters, source != null && source.chapters.size > 1)
-        listOf(audio, videoTrack, subtitles, delay, chapters, version, sleep, quality, picture)
+        show(transcript, transcriptDialog?.available == true)
+        show(frame, frameCapture.available(source))
+        listOf(
+                audio,
+                videoTrack,
+                subtitles,
+                delay,
+                chapters,
+                transcript,
+                options,
+                version,
+                sleep,
+                quality,
+                picture,
+            )
             .forEach { it.isEnabled = current?.busy == false }
         view.setShowPreviousButton(current?.queued == true)
         view.setShowNextButton(current?.queued == true)
@@ -326,6 +375,7 @@ class PlaybackActivity : Activity() {
         preparing.visibility = if (current?.busy == true) View.VISIBLE else View.GONE
         if (current?.busy == true) trackDialog?.close()
         if (current?.busy == true) chapterDialog?.close()
+        if (current?.busy == true) transcriptDialog?.close()
         if (current?.errorCode != null && current.errorCode != lastError) {
             errorDialog?.dismiss()
             errorDialog =
@@ -404,9 +454,12 @@ class PlaybackActivity : Activity() {
         trackDialog?.close()
         errorDialog?.dismiss()
         chapterDialog?.close()
+        transcriptDialog?.release()
         if (::pictureDialog.isInitialized) pictureDialog.close()
         if (::streamDialog.isInitialized) streamDialog.close()
         if (::ambientDialog.isInitialized) ambientDialog.close()
+        if (::optionsDialog.isInitialized) optionsDialog.close()
+        if (::frameCapture.isInitialized) frameCapture.release()
         super.onDestroy()
     }
 }

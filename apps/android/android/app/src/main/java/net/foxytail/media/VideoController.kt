@@ -1,5 +1,6 @@
 package net.foxytail.media
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -90,6 +91,9 @@ internal class VideoController(
         )
     val queued: Boolean
         get() = sessions.queue != null
+
+    val http
+        get() = sessions.http
 
     init {
         player.addListener(this)
@@ -184,6 +188,10 @@ internal class VideoController(
 
     val preferences: PlaybackPreferences
         get() = sessions.preferences
+
+    fun changePreferences(context: Context, next: PlaybackPreferences) {
+        sessions.changePreferences(context, next)
+    }
 
     fun changeQuality(value: VideoQuality?) {
         if (closed || busy || value == quality) return

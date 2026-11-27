@@ -32,6 +32,9 @@ object PlayerStore {
     internal var offline: OfflineController? = null
         private set
 
+    internal var sound: PlayerSound? = null
+        private set
+
     var sensitive = false
         private set
 
@@ -96,6 +99,7 @@ object PlayerStore {
         foreground = true
         val next = create(context, sessions.http, movieAudio)
         player = next
+        sound = PlayerSound(context, next)
         video = VideoController(next, sessions, first) { sessionId = it }
     }
 
@@ -130,6 +134,7 @@ object PlayerStore {
             }
         player = next
         foreground = !items[start].music
+        if (!items[start].music) sound = PlayerSound(context, next)
         offline = OfflineController(downloads, next)
         sessionId = offline?.id
     }
@@ -149,6 +154,8 @@ object PlayerStore {
                 *listOfNotNull(pending, previousVideo?.close(), musicCompletion).toTypedArray()
             )
         stopping = completion
+        sound?.release()
+        sound = null
         player?.stop()
         player?.clearMediaItems()
         player?.release()
