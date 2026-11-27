@@ -4,6 +4,7 @@ import { FlatList, ScrollView, View, Platform } from "react-native";
 import {
   albumDuration,
   allMusic,
+  creditNames,
   musicRoleLabels,
   releaseCredits,
   trackDuration,
@@ -11,6 +12,7 @@ import {
   type MusicBrowse,
   type MusicLibrary as Library,
 } from "@foxytail/features";
+import type { MusicTrack } from "@foxytail/contracts";
 import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles } from "./controls";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { textStyles } from "./typography";
@@ -20,6 +22,27 @@ import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./Medi
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { useBack, type ReturnTo } from "./useBack";
 import { usePullToRefresh } from "./usePullToRefresh";
+
+const creditRoles = ["composer", "performer", "conductor", "producer"] as const;
+
+function TrackCredits({ track, albumArtists }: { track: MusicTrack; albumArtists: string }) {
+  const styles = useStyles();
+  const performers = track.credits.filter((credit) => credit.role === "artist");
+  const featured = performers.length > 0 && creditNames(performers) !== albumArtists;
+  return (
+    <>
+      {featured && <Text style={styles.muted}>{creditNames(performers)}</Text>}
+      {creditRoles.map((role) => {
+        const credits = track.credits.filter((credit) => credit.role === role);
+        return credits.length > 0 ? (
+          <Text key={role} style={styles.muted}>
+            {musicRoleLabels[role]}: {creditNames(credits)}
+          </Text>
+        ) : null;
+      })}
+    </>
+  );
+}
 
 export function MusicLibrary({
   api,
@@ -149,13 +172,7 @@ export function MusicLibrary({
                   ? ` · ${trackDuration(trackSeconds(track.item))}`
                   : ""}
               </Text>
-              {track.credits.map((credit) => (
-                <Text key={`${credit.role}:${credit.position}`} style={styles.text}>
-                  {credit.role !== "artist" && `${musicRoleLabels[credit.role]}: `}
-                  {credit.name}
-                  {credit.joinphrase}
-                </Text>
-              ))}
+              <TrackCredits track={track} albumArtists={creditNames(albumCredits)} />
               <Button
                 title="Play track"
                 disabled={state.loading}
@@ -282,7 +299,15 @@ export function MusicLibrary({
           api={api}
           artwork={release.artwork}
           title={release.title}
-          meta={[release.edition, release.year].filter(Boolean).join(" · ") || undefined}
+          meta={
+            [
+              state.artist ? null : creditNames(releaseCredits(release.artists)),
+              release.edition,
+              release.year,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
           shape="square"
           accessibilityLabel="Open album"
           columns={grid.columns}
