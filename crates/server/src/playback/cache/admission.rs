@@ -1,5 +1,6 @@
 use super::{
-    ARTIFACT_COLUMNS, Artifact, ArtifactKind, active_consumers, delivery, engine, storage,
+    ARTIFACT_COLUMNS, Artifact, ArtifactKind, active_consumers, delivery, engine, generation,
+    storage,
 };
 use crate::{
     AppState, auth,
@@ -124,6 +125,7 @@ fn media_key(source: &Source, plan: &Decision, signature: &str, encoder: Option<
     security::digest(
         &json!([
             "media",
+            generation::SEGMENT_OPTIONS,
             source.library_id,
             source.protected,
             source.fingerprint,

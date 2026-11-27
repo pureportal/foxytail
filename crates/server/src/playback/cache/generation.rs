@@ -11,6 +11,8 @@ use std::{path::Path, time::Duration};
 use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
+pub(super) const SEGMENT_OPTIONS: &str = "use_editlist=0";
+
 pub(crate) async fn generate(state: &AppState, id: Uuid) -> Result<()> {
     let mut owned_generation = None;
     let outcome = prepare_and_build(state, id, &mut owned_generation).await;
@@ -389,6 +391,8 @@ async fn render(
             "fmp4",
             "-hls_flags",
             "temp_file",
+            "-hls_segment_options",
+            SEGMENT_OPTIONS,
             "-hls_fmp4_init_filename",
             "init.mp4",
             "-hls_segment_filename",
