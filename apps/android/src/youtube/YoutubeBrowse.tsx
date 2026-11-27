@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
+  youtube_dismiss_progress,
   youtube_feed,
   youtube_history,
   youtube_home,
@@ -45,12 +46,23 @@ export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run:
     void run(async () => setHome(await youtube_home(api, { region: deviceRegion() })));
     void run(async () => setFeed(await youtube_feed(api)));
   }, [api, run]);
+  const dismiss = (video: YoutubeVideo) =>
+    void run(async () => {
+      await youtube_dismiss_progress(api, { id: video.id });
+      setHome(
+        (current) =>
+          current && {
+            ...current,
+            continue_watching: current.continue_watching.filter((item) => item.id !== video.id),
+          },
+      );
+    });
   if (!home && !feed) return <Loading />;
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       {home && home.continue_watching.length > 0 && (
         <Shelf title="Continue watching">
-          <VideoRow videos={home.continue_watching} open={open} />
+          <VideoRow videos={home.continue_watching} open={open} dismiss={dismiss} />
         </Shelf>
       )}
       {feed && feed.length > 0 && (

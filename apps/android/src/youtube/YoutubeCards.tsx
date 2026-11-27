@@ -18,7 +18,9 @@ import {
   youtubeVideoCount,
   type YoutubeView,
 } from "@foxytail/features";
+import { Button } from "../controls";
 import { Icon } from "../Icon";
+import { ThemedModal } from "../ThemedModal";
 import { Text } from "../ThemedText";
 import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
@@ -39,11 +41,13 @@ function FocusCard({
   label,
   width,
   action,
+  menu,
   children,
 }: {
   label: string;
   width: number;
   action: () => void;
+  menu?: () => void;
   children: (focused: boolean) => ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
@@ -51,7 +55,12 @@ function FocusCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityActions={menu ? [{ name: "longpress", label: "More actions" }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "longpress") menu?.();
+      }}
       onPress={action}
+      onLongPress={menu}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
@@ -132,13 +141,17 @@ export const VideoCard = memo(function VideoCard({
   video,
   open,
   width = cardWidth,
+  dismiss,
 }: {
   video: YoutubeVideo;
   open: OpenView;
   width?: number;
+  dismiss?: (video: YoutubeVideo) => void;
 }) {
   const palette = usePalette();
+  const [menu, setMenu] = useState(false);
   const progress = youtubeProgress(video);
+  const watch = () => open({ kind: "watch", video: video.id, list: null, start: null });
   const badge =
     video.live === "live"
       ? "LIVE"
@@ -146,49 +159,73 @@ export const VideoCard = memo(function VideoCard({
         ? youtubeDuration(video.duration_seconds)
         : null;
   return (
-    <FocusCard
-      label={`${video.title}, ${video.channel_title}`}
-      width={width}
-      action={() => open({ kind: "watch", video: video.id, list: null, start: null })}
-    >
-      {(focused) => (
-        <>
-          <Thumbnail uri={video.thumbnail} width={width - 8} focused={focused}>
-            {badge && <Badge text={badge} live={video.live === "live"} />}
-            {progress !== null && (
-              <View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 4,
-                  backgroundColor: "rgba(255,255,255,0.3)",
-                }}
-              >
+    <>
+      <FocusCard
+        label={`${video.title}, ${video.channel_title}`}
+        width={width}
+        action={watch}
+        menu={dismiss ? () => setMenu(true) : undefined}
+      >
+        {(focused) => (
+          <>
+            <Thumbnail uri={video.thumbnail} width={width - 8} focused={focused}>
+              {badge && <Badge text={badge} live={video.live === "live"} />}
+              {progress !== null && (
                 <View
-                  style={{ width: `${progress}%`, height: "100%", backgroundColor: "#ff0033" }}
-                />
-              </View>
-            )}
-          </Thumbnail>
-          <View style={{ gap: 2 }}>
-            <Text
-              numberOfLines={2}
-              style={[textStyles.label, { color: focused ? palette.accent : palette.text }]}
-            >
-              {video.title}
-            </Text>
-            <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-              {video.channel_title}
-            </Text>
-            <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-              {youtubeMeta(video)}
-            </Text>
-          </View>
-        </>
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 4,
+                    backgroundColor: "rgba(255,255,255,0.3)",
+                  }}
+                >
+                  <View
+                    style={{ width: `${progress}%`, height: "100%", backgroundColor: "#ff0033" }}
+                  />
+                </View>
+              )}
+            </Thumbnail>
+            <View style={{ gap: 2 }}>
+              <Text
+                numberOfLines={2}
+                style={[textStyles.label, { color: focused ? palette.accent : palette.text }]}
+              >
+                {video.title}
+              </Text>
+              <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
+                {video.channel_title}
+              </Text>
+              <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
+                {youtubeMeta(video)}
+              </Text>
+            </View>
+          </>
+        )}
+      </FocusCard>
+      {menu && dismiss && (
+        <ThemedModal title={video.title} close={() => setMenu(false)}>
+          <Button
+            title="Resume"
+            icon="play"
+            action={() => {
+              setMenu(false);
+              watch();
+            }}
+          />
+          <Button
+            destructive
+            title="Remove from Continue watching"
+            icon="close"
+            action={() => {
+              setMenu(false);
+              dismiss(video);
+            }}
+          />
+        </ThemedModal>
       )}
-    </FocusCard>
+    </>
   );
 });
 
@@ -314,7 +351,15 @@ export function Shelf({
   );
 }
 
-export function VideoRow({ videos, open }: { videos: YoutubeVideo[]; open: OpenView }) {
+export function VideoRow({
+  videos,
+  open,
+  dismiss,
+}: {
+  videos: YoutubeVideo[];
+  open: OpenView;
+  dismiss?: (video: YoutubeVideo) => void;
+}) {
   return (
     <FlatList
       horizontal
@@ -324,7 +369,7 @@ export function VideoRow({ videos, open }: { videos: YoutubeVideo[]; open: OpenV
       initialNumToRender={tv ? 5 : 3}
       windowSize={5}
       removeClippedSubviews={!Platform.isTV}
-      renderItem={({ item }) => <VideoCard video={item} open={open} />}
+      renderItem={({ item }) => <VideoCard video={item} open={open} dismiss={dismiss} />}
     />
   );
 }
