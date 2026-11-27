@@ -1,0 +1,562 @@
+{
+  "recordedAt": "2026-11-27T18:39:47.171Z",
+  "scope": "Pointer follower in the Windows app: video and subtitles following the pointer, the Follow pointer toolbar panel, follower CPU against the previous canvas frame copy, and hardware video decoding",
+  "wholeSpecificationComplete": true,
+  "apps": {
+    "release": {
+      "version": "0.37.0",
+      "installer": {
+        "file": "foxytail-0.37.0-windows-x64.msi",
+        "sha256": "6ead8386e8eda9ca866ad58134a90c40a93fcd6312068e786ab7edbf8a64cce4",
+        "matchesPublishedSha256Sums": true
+      },
+      "executableSha256": "530b89df818496441adbb806e88314b80d20c65b472057b5080173627a6a0f26",
+      "usedFor": [
+        "screenshots 01-07",
+        "follower, panel and settings checks",
+        "CPU round in cpu-0.37.0-round1.jsonl"
+      ]
+    },
+    "fixBuild": {
+      "commit": "8c6b149dc28e05c677ec3078b1b907094a68fc8c",
+      "build": "pnpm --filter @foxytail/windows exec tauri build --no-bundle (release profile, updater public key from the repository variable)",
+      "executableSha256": "8c2f80bf807bdcc97348c70f42d878cf749fa749700698b6297072a69b45088e",
+      "usedFor": [
+        "screenshot 08",
+        "playback while H.264 is learned as not smooth",
+        "ambient light command access",
+        "CPU table",
+        "decoder probe"
+      ]
+    }
+  },
+  "environment": {
+    "os": "Windows 11 Home 10.0.26300",
+    "cpu": "AMD Ryzen Z2 Go, 8 logical processors",
+    "gpus": [
+      "AMD Radeon RX 9070 (driver 32.0.32029.2010)",
+      "AMD Radeon(TM) Graphics (driver 32.0.21041.2001)"
+    ],
+    "webView2": "158.0.4370.45",
+    "instance": "Separate WebView2 profile with remote debugging, driven through Playwright connectOverCDP; HTTPS proxy in front of a local media server with an e2e schema",
+    "media": "Follow Check (2024).mp4, 1920x1080 30 fps H.264, 900 kbps, 300 s, English SRT with a numbered line every 3 s"
+  },
+  "sources": {
+    "apps/web/src/PointerFollower.tsx": "51e5d1db2ba12417bde489e56f926879d9be03704bf7b67e46e4bd79ab08a550",
+    "apps/windows/src-tauri/src/follow.rs": "fcc72d22c3d5f44d8f936409dd81f69c6c2cc0ac4473accd468d9a6220bf8b58",
+    "apps/web/src/playbackCapabilities.ts": "566e3d76795d89f0f3b02a9a198a77c21cd75c7e4863e43cc97107596b300f2c",
+    "apps/windows/src-tauri/capabilities/main.json": "9a94db000037da9806a8a32b14295a0f48154a2771c4e5962334ce4b25e68cdd",
+    "apps/windows/src-tauri/permissions/ambient.toml": "2dff4764c79a01db670cf1056a962b83472138a56aa00994673c47a83ca88868",
+    "tests/windows-permissions.test.mjs": "6d5c72e77b01e1c545ad22b4afd955c28e9af96add1152cfee54f6a3b2d66880",
+    "tests/playback-capabilities.test.ts": "dd01b440ed556b5cefa8ed18eb214f5355bac83c2121830788b048a738ce8476"
+  },
+  "archive": "test-results/qualification/pointer-follower-20261127",
+  "screenshots": {
+    "01-follow-pointer-panel-open.png": "a29ee5bd378c12d35b9405900d9394388105fbc6f170b8868c3f311bd93101c7",
+    "02-follow-pointer-button-active.png": "e544e15f20cac9c599cee614c87c24177b7b57739aecc20a9219bf558f248232",
+    "03-player-settings-without-follow-option.png": "526efb0d526985340f9394a90911489153d09ab8d5e14e3117feabecc6ffa2e2",
+    "04-follower-video-and-subtitle-at-1900x500.png": "3cf5e8382881b3952d0f27b9c339123e70bc542781360b670146fa38cca87e60",
+    "05-follower-tracked-to-2250x900.png": "8cae99038e57d37a2629978476d1bb6681495fe08558d6399f05ed785c730d80",
+    "06-pointer-over-player-follower-hidden.png": "a1e2217accb4ecd47f7fff854175d18a976f595838d28fb02523c1e53f4247fd",
+    "07-0.37.0-playback-refused-after-h264-marked-not-smooth.png": "9c68347fbe5125f7a7c8aa1f8ca7f58ba58955656338aadcbebbfbed37a9bb5f",
+    "08-fix-build-settings-without-request-error.png": "2e8adb5e55aa8e461aa3ea0d18bccb5f6e069ea241742eeb9cae0b83764ab95e"
+  },
+  "logs": {
+    "app-log.jsonl": "d22e31e1de25c3fd1c4031aea184aac16e2738ec1a9ed7343cf44bd6c2970dd3",
+    "cpu.jsonl": "5a620fd8be66000f4715d6cfdc6f45188094e2821918886ff352ce45d708654e",
+    "cpu-0.37.0-round1.jsonl": "2386201051b5b90557ac7bb69f6bc466212b440e8d74d837f2501d928f8a5e6d"
+  },
+  "checks": {
+    "followPointerPanel": {
+      "result": "passed",
+      "evidence": [
+        "01-follow-pointer-panel-open.png",
+        "02-follow-pointer-button-active.png"
+      ],
+      "log": [
+        {
+          "at": "2026-11-27T15:10:12.351Z",
+          "step": "panel-open",
+          "result": "Follow pointer panel opened from the player toolbar",
+          "pressedBefore": "true",
+          "focus": {
+            "insidePanel": true,
+            "element": "<input type=\"checkbox\" checked=\"\">"
+          },
+          "options": [
+            {
+              "label": "Video follows pointer",
+              "checked": true
+            },
+            {
+              "label": "Subtitles follow pointer",
+              "checked": true
+            }
+          ],
+          "expanded": "true",
+          "pressedAfter": "true"
+        },
+        {
+          "at": "2026-11-27T15:10:16.307Z",
+          "step": "panel-close",
+          "result": "Escape closed the panel",
+          "focusReturnedToButton": true,
+          "focusReturnMillis": 45,
+          "activeElement": "Follow pointer",
+          "pressed": "true",
+          "follower": {
+            "opacity": "0",
+            "text": "",
+            "videoWidth": 1920,
+            "videoTime": 41.72,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              0,
+              485,
+              572,
+              309
+            ]
+          }
+        },
+        {
+          "at": "2026-11-27T15:13:28.903Z",
+          "step": "panel-close",
+          "result": "Escape closed the panel",
+          "focusReturnedToButton": true,
+          "focusReturnMillis": 122,
+          "activeElement": "Follow pointer",
+          "pressed": "true",
+          "follower": {
+            "opacity": "0",
+            "text": "Follow line 21",
+            "videoWidth": 1920,
+            "videoTime": 62.08,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              0,
+              485,
+              572,
+              309
+            ]
+          }
+        }
+      ],
+      "observed": "The toolbar button opens the panel with focus on its first option and both options checked; Escape closes it and focus returns to the Follow pointer button (45 ms and 122 ms in two runs)."
+    },
+    "settingsWithoutFollowOption": {
+      "result": "passed",
+      "evidence": [
+        "03-player-settings-without-follow-option.png",
+        "08-fix-build-settings-without-request-error.png"
+      ],
+      "log": [
+        {
+          "at": "2026-11-27T15:07:20.205Z",
+          "step": "settings-open",
+          "result": "Player settings panel opened",
+          "containsFollowOption": false,
+          "controls": [
+            "Close settings",
+            "Speed",
+            "Quality",
+            "Picture",
+            "Adjust picture",
+            "Volume boost",
+            "Night mode",
+            "Sleep timerOff1 minute5 minutes15 minutes30 minutes60 minutes90 minutes120 minutes180 minutes",
+            "Save frame",
+            "Stream info",
+            "Keyboard shortcuts"
+          ]
+        }
+      ]
+    },
+    "videoAndSubtitleFollowPointer": {
+      "result": "passed",
+      "evidence": [
+        "04-follower-video-and-subtitle-at-1900x500.png",
+        "05-follower-tracked-to-2250x900.png",
+        "06-pointer-over-player-follower-hidden.png"
+      ],
+      "log": [
+        {
+          "at": "2026-11-27T15:20:05.189Z",
+          "step": "state",
+          "label": "pointer outside player at 1900,500",
+          "main": {
+            "time": 166.19,
+            "paused": false,
+            "videoWidth": 1920,
+            "dropped": 6,
+            "frames": 4990,
+            "captions": "Follow line 56",
+            "coveredEvents": [
+              [
+                561117,
+                true
+              ],
+              [
+                665560,
+                true
+              ],
+              [
+                853157,
+                true
+              ],
+              [
+                959061,
+                false
+              ]
+            ]
+          },
+          "follower": {
+            "opacity": "1",
+            "text": "Follow line 56",
+            "videoWidth": 1920,
+            "videoTime": 166.26,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              1614,
+              528,
+              572,
+              309
+            ]
+          }
+        },
+        {
+          "at": "2026-11-27T15:20:21.577Z",
+          "step": "state",
+          "label": "pointer outside player at 2250,900",
+          "main": {
+            "time": 182.58,
+            "paused": false,
+            "videoWidth": 1920,
+            "dropped": 6,
+            "frames": 5481,
+            "captions": "",
+            "coveredEvents": [
+              [
+                561117,
+                true
+              ],
+              [
+                665560,
+                true
+              ],
+              [
+                853157,
+                true
+              ],
+              [
+                959061,
+                false
+              ]
+            ]
+          },
+          "follower": {
+            "opacity": "1",
+            "text": "",
+            "videoWidth": 1920,
+            "videoTime": 182.65,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              1964,
+              928,
+              572,
+              309
+            ]
+          }
+        },
+        {
+          "at": "2026-11-27T15:20:36.886Z",
+          "step": "state",
+          "label": "pointer over player at 700,450",
+          "main": {
+            "time": 197.88,
+            "paused": false,
+            "videoWidth": 1920,
+            "dropped": 8,
+            "frames": 5941,
+            "captions": "",
+            "coveredEvents": [
+              [
+                665560,
+                true
+              ],
+              [
+                853157,
+                true
+              ],
+              [
+                959061,
+                false
+              ],
+              [
+                1041038,
+                true
+              ]
+            ]
+          },
+          "follower": {
+            "opacity": "0",
+            "text": "",
+            "videoWidth": 1920,
+            "videoTime": 197.96,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              414,
+              478,
+              572,
+              309
+            ]
+          }
+        },
+        {
+          "at": "2026-11-27T15:20:51.816Z",
+          "step": "state",
+          "label": "pointer left player again at 1700,700",
+          "main": {
+            "time": 212.82,
+            "paused": false,
+            "videoWidth": 1920,
+            "dropped": 8,
+            "frames": 6389,
+            "captions": "",
+            "coveredEvents": [
+              [
+                853157,
+                true
+              ],
+              [
+                959061,
+                false
+              ],
+              [
+                1041038,
+                true
+              ],
+              [
+                1055979,
+                false
+              ]
+            ]
+          },
+          "follower": {
+            "opacity": "1",
+            "text": "",
+            "videoWidth": 1920,
+            "videoTime": 212.89,
+            "streamTracks": [
+              "audio:live",
+              "video:live"
+            ],
+            "canvas": false,
+            "screen": [
+              1414,
+              728,
+              572,
+              309
+            ]
+          }
+        }
+      ],
+      "observed": "With the pointer outside the player the follower is visible, plays the live captured stream (video and audio tracks live, 1920 wide) and shows the current subtitle line; it moves with the pointer (1614,528 at 1900,500 and 1964,928 at 2250,900). With the pointer over the player the native covered event is true and the follower is hidden; leaving the player shows it again."
+    }
+  },
+  "cpu": {
+    "method": "Kernel plus user CPU time of the app process and its WebView2 processes over 15 s while playing the 1080p clip, as percent of one logical core. Each sample reopens the player. A sample counts only when the main video plays past 5 s, the follower state matches the variant, no native covered event fired during the sample, and the sampler returned a value.",
+    "variants": {
+      "off": "Follow pointer off",
+      "stream": "Follower visible, current implementation (captured media stream)",
+      "hidden": "Follower enabled, pointer over the player so the follower is hidden",
+      "canvas": "Follower visible, previous implementation from 6d6867c~1 (canvas drawImage frame copy) injected into the follower window"
+    },
+    "fixBuild": {
+      "off": {
+        "samples": [
+          19.1,
+          16.5,
+          20
+        ],
+        "median": 19.1
+      },
+      "stream": {
+        "samples": [
+          35.7,
+          41.5,
+          34.9
+        ],
+        "median": 35.7
+      },
+      "hidden": {
+        "samples": [
+          34.4,
+          30.4,
+          30
+        ],
+        "median": 30.4
+      },
+      "canvas": {
+        "samples": [
+          47.2,
+          48.3,
+          47.4
+        ],
+        "median": 47.4
+      }
+    },
+    "release037Round1": {
+      "off": {
+        "samples": [
+          19.2
+        ],
+        "median": 19.2
+      },
+      "stream": {
+        "samples": [
+          37.4
+        ],
+        "median": 37.4
+      },
+      "hidden": {
+        "samples": [
+          37.7
+        ],
+        "median": 37.7
+      },
+      "canvas": {
+        "samples": [
+          49.7
+        ],
+        "median": 49.7
+      }
+    },
+    "comparison": {
+      "followerCostStream": 16.6,
+      "followerCostCanvas": 28.3,
+      "streamSavingAgainstCanvasPercent": 41.3
+    }
+  },
+  "hardwareDecoding": {
+    "playback": [
+      {
+        "videoDecoder": "D3D11VideoDecoder",
+        "platformVideoDecoder": "true",
+        "audioDecoder": "FFmpegAudioDecoder",
+        "resolution": "1920x1080",
+        "frameUrl": "http://tauri.localhost/movies/0df10ce3-a5a4-472b-b166-a0338f4dd696"
+      }
+    ],
+    "probe": [
+      {
+        "clip": "1080p H.264",
+        "smooth": true,
+        "powerEfficient": true,
+        "videoDecoder": "D3D11VideoDecoder",
+        "platformVideoDecoder": "true",
+        "width": 1920,
+        "height": 1080,
+        "played": 4.03,
+        "frames": 126,
+        "dropped": 0,
+        "error": null
+      },
+      {
+        "clip": "2160p HEVC",
+        "smooth": true,
+        "powerEfficient": true,
+        "videoDecoder": "VDAVideoDecoder",
+        "platformVideoDecoder": "true",
+        "width": 3840,
+        "height": 2160,
+        "played": 4.05,
+        "frames": 126,
+        "dropped": 0,
+        "error": null
+      },
+      {
+        "clip": "2160p AV1",
+        "smooth": true,
+        "powerEfficient": true,
+        "videoDecoder": "D3D11VideoDecoder",
+        "platformVideoDecoder": "true",
+        "width": 3840,
+        "height": 2160,
+        "played": 4.06,
+        "frames": 127,
+        "dropped": 0,
+        "error": null
+      }
+    ]
+  },
+  "defectsFoundAndFixed": [
+    {
+      "commit": "a976af6",
+      "defect": "Opening the player Settings panel in the Windows app showed \"Request failed. Try again.\" because the ambient light commands were not granted to the main window.",
+      "evidence": [
+        "01-follow-pointer-panel-open.png (alert visible in 0.37.0)",
+        "08-fix-build-settings-without-request-error.png"
+      ],
+      "log": [
+        {
+          "at": "2026-11-27T17:55:05.567Z",
+          "app": "fix build",
+          "result": "ok: \"\""
+        },
+        {
+          "at": "2026-11-27T17:58:44.731Z",
+          "app": "fix build",
+          "result": "invoke ambient_settings resolved (ok); player Settings panel shows no Request failed alert"
+        }
+      ],
+      "test": "tests/windows-permissions.test.mjs fails before the fix and passes after it"
+    },
+    {
+      "commit": "8c6b149",
+      "defect": "After runs with dropped frames, Chromium reported H.264 1920x1080 30 fps as not smooth; the client left H.264 out of the session request and the server refused the session with output_codec_unsupported, so the title could not play in that profile.",
+      "evidence": [
+        "07-0.37.0-playback-refused-after-h264-marked-not-smooth.png"
+      ],
+      "log": [
+        {
+          "at": "2026-11-27T17:30:51.071Z",
+          "app": "0.37.0 release",
+          "result": "playback refused: H.264 1080p30 reported not smooth after repeated old-canvas runs, so it was left out of the session request and the server rejected transcoding"
+        },
+        {
+          "at": "2026-11-27T17:54:24.892Z",
+          "app": "fix build (target/release, sha256 8c2f80bf…)",
+          "result": "same profile still reports H.264 1080p30 not smooth; H.264 stays in the session request and the title plays with D3D11VideoDecoder"
+        }
+      ],
+      "test": "tests/playback-capabilities.test.ts fails before the fix and passes after it"
+    }
+  ],
+  "limitations": [
+    "One machine and one 2560x1440 monitor; the follower was checked on the right half of the screen over a plain backdrop window.",
+    "The clip is synthetic; the decoder probe clips (H.264 1080p, HEVC and AV1 2160p) were generated locally.",
+    "CPU samples ran while other applications were active, so absolute values carry noise of several points; three valid samples per variant.",
+    "The canvas variant replays the previous follower loop inside the current follower window rather than running the previous release.",
+    "Pointer over the player in the CPU samples was produced by emitting the covered event; the native hit test itself was confirmed separately (WindowFromPoint root belongs to the app)."
+  ]
+}
