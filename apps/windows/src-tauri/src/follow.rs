@@ -7,10 +7,15 @@ use tauri::{
     WebviewWindowBuilder,
     webview::{NewWindowFeatures, NewWindowResponse},
 };
+use windows::Win32::{
+    Foundation::{HWND, POINT},
+    UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint},
+};
 
 const LABEL: &str = "follow";
 const ADDRESS: &str = "about:blank#foxytail-follow";
 const SIDE: &str = "follow://side";
+const COVERED: &str = "follow://covered";
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -134,6 +139,7 @@ async fn track(app: AppHandle, layout: Arc<Mutex<Option<Layout>>>) {
     let mut placed = None;
     let mut sized = None;
     let mut announced = None;
+    let mut covering = None;
     loop {
         ticks.tick().await;
         let Some(window) = app.get_webview_window(LABEL) else {
@@ -145,6 +151,10 @@ async fn track(app: AppHandle, layout: Arc<Mutex<Option<Layout>>>) {
         let Ok(cursor) = app.cursor_position() else {
             continue;
         };
+        let over_player = pointer_over_player(&app, cursor);
+        if covering != Some(over_player) && app.emit_to("main", COVERED, over_player).is_ok() {
+            covering = Some(over_player);
+        }
         if placed == Some((current, cursor)) {
             continue;
         }
@@ -185,6 +195,21 @@ async fn track(app: AppHandle, layout: Arc<Mutex<Option<Layout>>>) {
         }
         placed = Some((current, cursor));
     }
+}
+
+fn pointer_over_player(app: &AppHandle, cursor: PhysicalPosition<f64>) -> bool {
+    let Some(handle) = app
+        .get_webview_window("main")
+        .and_then(|main| main.hwnd().ok())
+    else {
+        return false;
+    };
+    let point = POINT {
+        x: cursor.x.round() as i32,
+        y: cursor.y.round() as i32,
+    };
+    let under = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+    !under.is_invalid() && under == HWND(handle.0)
 }
 
 fn place(

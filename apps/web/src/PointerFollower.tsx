@@ -66,24 +66,24 @@ export function PointerFollower({
   const [popup, setPopup] = useState<Window | null>(null);
   const [aspect, setAspect] = useState(16 / 9);
   const [side, setSide] = useState<FollowPlacement>(settings.placement);
-  const [overPlayer, setOverPlayer] = useState(() => document.documentElement.matches(":hover"));
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const [overPlayer, setOverPlayer] = useState(true);
+  const picture = useRef<HTMLVideoElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const report = useEffectEvent(onError);
   const layout = followLayout(settings, aspect);
   useEffect(() => {
     let disposed = false;
-    let stop: (() => void) | null = null;
-    void listen<FollowPlacement>("follow://side", (event) => setSide(event.payload)).then(
-      (unlisten) => {
+    const stops: (() => void)[] = [];
+    const subscribe = (subscription: Promise<() => void>) =>
+      void subscription.then((unlisten) => {
         if (disposed) unlisten();
-        else stop = unlisten;
-      },
-      report,
-    );
+        else stops.push(unlisten);
+      }, report);
+    subscribe(listen<FollowPlacement>("follow://side", (event) => setSide(event.payload)));
+    subscribe(listen<boolean>("follow://covered", (event) => setOverPlayer(event.payload)));
     return () => {
       disposed = true;
-      stop?.();
+      for (const stop of stops) stop();
     };
   }, []);
   useEffect(() => {
@@ -113,17 +113,6 @@ export function PointerFollower({
     }).catch(report);
   }, [popup, layout.width, layout.height, layout.placement, layout.distance]);
   useEffect(() => {
-    const root = document.documentElement;
-    const enter = () => setOverPlayer(true);
-    const leave = () => setOverPlayer(false);
-    root.addEventListener("mouseenter", enter);
-    root.addEventListener("mouseleave", leave);
-    return () => {
-      root.removeEventListener("mouseenter", enter);
-      root.removeEventListener("mouseleave", leave);
-    };
-  }, []);
-  useEffect(() => {
     const video = element.current;
     if (!(video instanceof HTMLVideoElement)) return;
     const measure = () => {
@@ -139,28 +128,28 @@ export function PointerFollower({
   }, [element]);
   useEffect(() => {
     const video = element.current;
-    const surface = canvas.current;
-    const context = surface?.getContext("2d");
-    if (!popup || !settings.video || !(video instanceof HTMLVideoElement) || !surface || !context)
-      return;
-    let drawn = -1;
-    let frame = 0;
-    const draw = () => {
-      const width = Math.round(surface.clientWidth * popup.devicePixelRatio);
-      const height = Math.round(surface.clientHeight * popup.devicePixelRatio);
-      if (surface.width !== width || surface.height !== height) {
-        surface.width = width;
-        surface.height = height;
-        drawn = -1;
-      }
-      if (video.readyState >= 2 && video.videoWidth > 0 && video.currentTime !== drawn) {
-        context.drawImage(video, 0, 0, width, height);
-        drawn = video.currentTime;
-      }
-      frame = popup.requestAnimationFrame(draw);
+    const target = picture.current;
+    if (!popup || !settings.video || !(video instanceof HTMLVideoElement) || !target) return;
+    let stream: MediaStream | null = null;
+    const release = () => {
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      stream = null;
     };
-    frame = popup.requestAnimationFrame(draw);
-    return () => popup.cancelAnimationFrame(frame);
+    const capture = () => {
+      release();
+      stream = video.captureStream();
+      target.srcObject = stream;
+      void target.play().catch((error) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) report(error);
+      });
+    };
+    video.addEventListener("loadeddata", capture);
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) capture();
+    return () => {
+      video.removeEventListener("loadeddata", capture);
+      release();
+      target.srcObject = null;
+    };
   }, [popup, settings.video, element]);
   useEffect(() => {
     const video = element.current;
@@ -186,8 +175,10 @@ export function PointerFollower({
     >
       <style>{followerStyle}</style>
       {settings.video && (
-        <canvas
-          ref={canvas}
+        <video
+          ref={picture}
+          muted
+          playsInline
           style={{
             display: "block",
             width: settings.videoWidth,

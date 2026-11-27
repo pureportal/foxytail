@@ -12,6 +12,8 @@ mod server_url;
 mod theme_export;
 use tauri::{Manager, State};
 
+const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-background-media-suspend";
+
 #[tauri::command]
 async fn load_player(
     origin: String,
@@ -99,6 +101,11 @@ fn main() {
                 None
             };
             let handle = app.handle().clone();
+            let browser_arguments = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+                .map_or_else(
+                    |_| BROWSER_ARGUMENTS.to_owned(),
+                    |extra| format!("{BROWSER_ARGUMENTS} {extra}"),
+                );
             let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -109,6 +116,7 @@ fn main() {
             .min_inner_size(480., 320.)
             .decorations(false)
             .shadow(false)
+            .additional_browser_args(&browser_arguments)
             .disable_drag_drop_handler()
             .on_navigation(move |url| {
                 url.username().is_empty()
