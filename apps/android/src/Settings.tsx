@@ -26,6 +26,7 @@ import { UserSettings } from "./settings/Users";
 import { ServerSettings } from "./settings/Server";
 import { YoutubeSettings } from "./settings/YouTubeSetup";
 import { MimoriiSettings } from "./settings/Mimorii";
+import { ActivitySettings } from "./settings/Activity";
 import { PlaybackSettings } from "./settings/Playback";
 import { AmbientSettings } from "./settings/ambient/AmbientSettings";
 import { Icon, type IconName } from "./Icon";
@@ -54,6 +55,7 @@ const titles = {
   users: "Users",
   server: "Server",
   youtube: "YouTube",
+  activity: "Activity",
   monitoring: "Monitoring",
 };
 export type SettingsPage = keyof typeof titles;
@@ -108,6 +110,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
       ["server", "server"],
       ["assistant", "sparkles"],
       ["youtube", "youtube"],
+      ["activity", "history"],
       ["monitoring", "heart"],
     ],
   },
@@ -300,6 +303,7 @@ export function Settings({
           )}
           {page === "server" && identity.admin && <ServerSettings api={api} run={run} />}
           {page === "youtube" && identity.admin && <YoutubeSettings api={api} run={run} />}
+          {page === "activity" && identity.admin && <ActivitySettings api={api} run={run} />}
           {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
           {page === "updates" && <AppUpdateSettings />}
           {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}

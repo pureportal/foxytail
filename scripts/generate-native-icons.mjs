@@ -59,6 +59,8 @@ const icons = {
   microphone: "Mic",
   stop: "Square",
   lightbulb: "Lightbulb",
+  history: "History",
+  warning: "TriangleAlert",
 };
 const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop"]);
 const size = 72;

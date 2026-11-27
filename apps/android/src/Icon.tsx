@@ -53,6 +53,8 @@ const drawings = {
   system: require("./assets/icons/system.png"),
   microphone: require("./assets/icons/microphone.png"),
   stop: require("./assets/icons/stop.png"),
+  history: require("./assets/icons/history.png"),
+  warning: require("./assets/icons/warning.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;
