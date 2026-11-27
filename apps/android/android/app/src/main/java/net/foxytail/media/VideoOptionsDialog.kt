@@ -25,7 +25,12 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                     save { current.changeNight(!current.night) }
                     sound()
                 }
-        val entries = if (current.nightAvailable) listOf(boostEntry, nightEntry) else listOf(boostEntry)
+        val entries =
+            listOfNotNull(
+                boostEntry.takeIf { current.boostAvailable },
+                nightEntry.takeIf { current.nightAvailable },
+            )
+        if (entries.isEmpty()) return
         dialog =
             AlertDialog.Builder(activity)
                 .setTitle(R.string.playback_sound)
@@ -37,6 +42,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 .create()
                 .also { shown ->
                     shown.show()
+                    shown.listView.setSelection(0)
                     shown.listView.requestFocus()
                 }
     }
@@ -85,6 +91,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 .create()
                 .also { shown ->
                     shown.show()
+                    shown.listView.setSelection(0)
                     shown.listView.requestFocus()
                 }
     }
@@ -112,9 +119,11 @@ internal class VideoOptionsDialog(private val activity: Activity) {
     private fun save(change: () -> Unit) {
         try {
             change()
-        } catch (error: IOException) {
+        } catch (_: IOException) {
             Toast.makeText(activity, "Settings could not be saved. Try again.", Toast.LENGTH_LONG)
                 .show()
+        } catch (_: SoundUnavailable) {
+            Toast.makeText(activity, "Not available on this device.", Toast.LENGTH_LONG).show()
         }
     }
 

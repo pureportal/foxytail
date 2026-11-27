@@ -13,9 +13,12 @@ import kotlin.math.roundToInt
 
 internal val volumeBoosts = listOf(100, 150, 200)
 
+internal class SoundUnavailable : IllegalStateException()
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PlayerSound(context: Context, private val player: ExoPlayer) : Player.Listener {
     private val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+    private var session = C.AUDIO_SESSION_ID_UNSET
     private var loudness: LoudnessEnhancer? = null
     private var dynamics: AudioEffect? = null
 
@@ -25,8 +28,11 @@ internal class PlayerSound(context: Context, private val player: ExoPlayer) : Pl
     var night = store.getBoolean(NIGHT, false)
         private set
 
-    @get:androidx.annotation.ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
-    val nightAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+    var boostAvailable = true
+        private set
+
+    var nightAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        private set
 
     init {
         player.addListener(this)
@@ -39,16 +45,20 @@ internal class PlayerSound(context: Context, private val player: ExoPlayer) : Pl
 
     fun changeBoost(value: Int) {
         require(value in volumeBoosts)
-        store.commitOrRestore(store.edit().putInt(BOOST, value))
         boost = value
         apply()
+        if (!boostAvailable) boost = 100
+        store.commitOrRestore(store.edit().putInt(BOOST, boost))
+        if (value != boost) throw SoundUnavailable()
     }
 
     fun changeNight(value: Boolean) {
         require(!value || nightAvailable)
-        store.commitOrRestore(store.edit().putBoolean(NIGHT, value))
         night = value
         apply()
+        if (!nightAvailable) night = false
+        store.commitOrRestore(store.edit().putBoolean(NIGHT, night))
+        if (value != night) throw SoundUnavailable()
     }
 
     fun release() {
@@ -56,21 +66,37 @@ internal class PlayerSound(context: Context, private val player: ExoPlayer) : Pl
         detach()
     }
 
-    private fun attach(session: Int) {
+    private fun attach(id: Int) {
         detach()
-        if (session == C.AUDIO_SESSION_ID_UNSET) return
-        loudness = LoudnessEnhancer(session)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) dynamics = compressor(session)
+        session = id
         apply()
     }
 
     private fun apply() {
+        if (session == C.AUDIO_SESSION_ID_UNSET) return
+        if (boost > 100 && boostAvailable && loudness == null)
+            loudness = effect { LoudnessEnhancer(session) }.also { boostAvailable = it != null }
         loudness?.apply {
             setTargetGain((2000 * log10(boost / 100.0)).roundToInt())
             enabled = boost > 100
         }
+        if (
+            night &&
+                nightAvailable &&
+                dynamics == null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        )
+            dynamics = effect { compressor(session) }.also { nightAvailable = it != null }
         dynamics?.enabled = night
     }
+
+    private fun <T : AudioEffect> effect(create: () -> T): T? =
+        try {
+            create()
+        } catch (error: RuntimeException) {
+            android.util.Log.w("FoxytailMedia", "Audio effect is unavailable", error)
+            null
+        }
 
     private fun detach() {
         loudness?.release()
@@ -83,14 +109,14 @@ internal class PlayerSound(context: Context, private val player: ExoPlayer) : Pl
     private fun compressor(session: Int): DynamicsProcessing {
         val config =
             DynamicsProcessing.Config.Builder(
-                    DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
                     CHANNELS,
                     false,
-                    0,
+                    1,
                     true,
                     1,
                     false,
-                    0,
+                    1,
                     false,
                 )
                 .build()
@@ -118,7 +144,7 @@ internal class PlayerSound(context: Context, private val player: ExoPlayer) : Pl
         const val STORE = "player_sound"
         const val BOOST = "volumeBoost"
         const val NIGHT = "nightMode"
-        const val CHANNELS = 8
+        const val CHANNELS = 2
         const val MAX_FREQUENCY_HZ = 20_000f
         const val ATTACK_MS = 3f
         const val RELEASE_MS = 250f
