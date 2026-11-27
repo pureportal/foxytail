@@ -12,8 +12,10 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.extractor.text.webvtt.WebvttParser
 import java.util.Locale
 import java.util.concurrent.Executors
 import okhttp3.Request
@@ -36,6 +38,19 @@ internal class TranscriptLine(val startMs: Long, val text: String) {
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun transcriptLines(bytes: ByteArray, mimeType: String, offsetMs: Long): List<TranscriptLine> {
+    val format = Format.Builder().setSampleMimeType(mimeType).build()
+    val lines = mutableListOf<TranscriptLine>()
+    val parser = DefaultSubtitleParserFactory().create(format)
+    parser.parse(bytes, SubtitleParser.OutputOptions.allCues()) { cues ->
+        val text = cues.cues.joinToString(" ") { it.text?.toString().orEmpty() }.trim()
+        if (text.isNotEmpty())
+            lines.add(TranscriptLine(offsetMs + cues.startTimeUs / 1000, text.replace('\n', ' ')))
+    }
+    return lines.sortedBy { it.startMs }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class VideoTranscriptDialog(
     private val activity: Activity,
     private val controller: VideoController,
@@ -46,17 +61,21 @@ internal class VideoTranscriptDialog(
     private var request = 0
 
     val available: Boolean
-        get() = subtitleUrl() != null
+        get() = controller.loadedSubtitle != null || subtitleUrl() != null
 
     fun open() {
         close()
-        val url = subtitleUrl() ?: return
+        val local = controller.loadedSubtitle
+        val url = subtitleUrl()
+        if (local == null && url == null) return
         val source = controller.source
         val scope = ++request
+        val offsetMs = (source.startPosition * 1000).toLong()
         work.execute {
             val lines =
                 try {
-                    load(url, source.startPosition)
+                    if (local != null) transcriptLines(local.read(), local.mimeType, offsetMs)
+                    else transcriptLines(download(requireNotNull(url)), MimeTypes.TEXT_VTT, offsetMs)
                 } catch (_: Exception) {
                     null
                 }
@@ -89,23 +108,11 @@ internal class VideoTranscriptDialog(
             ?.uri
             ?.toString()
 
-    private fun load(url: String, startPosition: Double): List<TranscriptLine> {
-        val bytes =
-            controller.http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) throw PlaybackApiError("playback_unavailable")
-                response.body?.bytes() ?: throw PlaybackApiError("playback_unavailable")
-            }
-        val offsetMs = (startPosition * 1000).toLong()
-        val lines = mutableListOf<TranscriptLine>()
-        WebvttParser().parse(bytes, SubtitleParser.OutputOptions.allCues()) { cues ->
-            val text = cues.cues.joinToString(" ") { it.text?.toString().orEmpty() }.trim()
-            if (text.isNotEmpty())
-                lines.add(
-                    TranscriptLine(offsetMs + cues.startTimeUs / 1000, text.replace('\n', ' '))
-                )
+    private fun download(url: String) =
+        controller.http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw PlaybackApiError("playback_unavailable")
+            response.body?.bytes() ?: throw PlaybackApiError("playback_unavailable")
         }
-        return lines.sortedBy { it.startMs }
-    }
 
     private fun show(lines: List<TranscriptLine>) {
         val density = activity.resources.displayMetrics.density

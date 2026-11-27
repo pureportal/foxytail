@@ -279,7 +279,7 @@ class PlaybackActivity : Activity() {
 
     private fun bind() {
         if (video?.changed === changed) video?.changed = null
-        trackDialog?.close()
+        trackDialog?.release()
         chapterDialog?.close()
         transcriptDialog?.release()
         pictureDialog.close()
@@ -331,17 +331,22 @@ class PlaybackActivity : Activity() {
             return
         }
         val source = current?.source
-        val subtitle = source?.tracks?.selected(source.selection) != null
+        val subtitle =
+            source?.tracks?.selected(source.selection) != null || current?.loadedSubtitle != null
         show(audio, source != null && source.tracks.audio.size > 1)
         show(videoTrack, source != null && source.tracks.videos.size > 1)
         show(version, source != null && source.versions.size > 1)
         show(sleep, source != null)
-        show(sound, PlayerStore.sound != null)
+        show(sound, PlayerStore.sound?.let { it.boostAvailable || it.nightAvailable } == true)
         show(options, current?.let(optionsDialog::hasPlaybackOptions) == true)
         show(picture, source != null)
         show(stream, engine != null && PlayerStore.music == null)
         show(quality, source != null && source.tracks.qualities.isNotEmpty())
-        show(subtitles, source != null && source.tracks.subtitles.isNotEmpty())
+        show(
+            subtitles,
+            source != null &&
+                (source.tracks.subtitles.isNotEmpty() || trackDialog?.canLoadFiles == true),
+        )
         subtitles.setImageResource(
             if (subtitle) Media3Drawables.exo_styled_controls_subtitle_on
             else Media3Drawables.exo_styled_controls_subtitle_off
@@ -403,6 +408,14 @@ class PlaybackActivity : Activity() {
                 player.playbackState in listOf(Player.STATE_BUFFERING, Player.STATE_READY)
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == SUBTITLE_FILE_REQUEST && resultCode == RESULT_OK && uri != null)
+            trackDialog?.subtitleFileChosen(uri)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (::remote.isInitialized && remote.handle(event)) return true
         return super.dispatchKeyEvent(event)
@@ -451,7 +464,7 @@ class PlaybackActivity : Activity() {
         engine?.removeListener(screen)
         if (::view.isInitialized) view.player = null
         if (video?.changed === changed) video?.changed = null
-        trackDialog?.close()
+        trackDialog?.release()
         errorDialog?.dismiss()
         chapterDialog?.close()
         transcriptDialog?.release()

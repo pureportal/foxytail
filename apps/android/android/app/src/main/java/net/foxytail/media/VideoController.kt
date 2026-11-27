@@ -159,6 +159,17 @@ internal class VideoController(
     private fun install(next: VideoSource, resume: VideoPosition) {
         source = next
         lastPosition = resume
+        val local = localSubtitle?.takeIf { it.itemId == next.itemId }
+        val item =
+            if (local == null) next.item
+            else
+                next.item
+                    .buildUpon()
+                    .setSubtitleConfigurations(
+                        next.item.localConfiguration?.subtitleConfigurations.orEmpty() +
+                            local.configuration
+                    )
+                    .build()
         val audio = next.tracks.audio.find { it.index == next.selection.audio }
         player.trackSelectionParameters =
             player.trackSelectionParameters
@@ -168,10 +179,10 @@ internal class VideoController(
                 .setTrackTypeDisabled(
                     C.TRACK_TYPE_TEXT,
                     !next.subtitleEmbedded &&
-                        next.item.localConfiguration?.subtitleConfigurations.isNullOrEmpty(),
+                        item.localConfiguration?.subtitleConfigurations.isNullOrEmpty(),
                 )
                 .build()
-        player.setMediaItem(next.item, millis(resume.position - next.startPosition).coerceAtLeast(0))
+        player.setMediaItem(item, millis(resume.position - next.startPosition).coerceAtLeast(0))
         telemetry.restart()
         changedSession(next.sessionId)
         player.prepare()
@@ -181,6 +192,33 @@ internal class VideoController(
 
     fun select(selection: VideoSelection) {
         if (selection != source.selection) switchTo(selection, null)
+    }
+
+    private var localSubtitle: LocalSubtitle? = null
+
+    val loadedSubtitle: LocalSubtitle?
+        get() = localSubtitle?.takeIf { it.itemId == source.itemId }
+
+    fun selectSubtitle(selection: VideoSelection) {
+        if (closed || busy) return
+        val hadLocal = loadedSubtitle != null
+        localSubtitle = null
+        if (selection != source.selection) switchTo(selection, null)
+        else if (hadLocal) reload()
+    }
+
+    fun loadSubtitle(subtitle: LocalSubtitle) {
+        if (closed || busy || subtitle.itemId != source.itemId) return
+        localSubtitle = subtitle
+        val serverSubtitle = source.selection.subtitle != null || source.selection.sidecar != null
+        if (serverSubtitle)
+            switchTo(source.selection.copy(subtitle = null, sidecar = null, offsetMillis = 0), null)
+        else reload()
+        changed?.invoke()
+    }
+
+    fun reload() {
+        if (!closed && !busy) install(source, position())
     }
 
     val quality: VideoQuality?
@@ -408,7 +446,8 @@ internal class VideoController(
     }
 
     private fun captionOverride(tracks: Tracks): TrackSelectionOverride? {
-        val caption = "foxytail-caption-${source.sessionId}"
+        val caption =
+            if (loadedSubtitle != null) LocalSubtitle.ID else "foxytail-caption-${source.sessionId}"
         for (group in tracks.groups) {
             if (group.type != C.TRACK_TYPE_TEXT) continue
             val index =

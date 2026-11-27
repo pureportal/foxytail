@@ -35,6 +35,9 @@ object PlayerStore {
     internal var sound: PlayerSound? = null
         private set
 
+    internal var picture: PlayerPicture? = null
+        private set
+
     var sensitive = false
         private set
 
@@ -47,7 +50,11 @@ object PlayerStore {
     private var stopping = CompletableFuture.completedFuture<Void>(null)
 
     private fun create(context: Context, http: OkHttpClient, audio: AudioAttributes): ExoPlayer =
-        create(context, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)), audio)
+        create(
+            context,
+            DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http))),
+            audio,
+        )
 
     private fun create(
         context: Context,
@@ -100,6 +107,7 @@ object PlayerStore {
         val next = create(context, sessions.http, movieAudio)
         player = next
         sound = PlayerSound(context, next)
+        picture = PlayerPicture(context, next)
         video = VideoController(next, sessions, first) { sessionId = it }
     }
 
@@ -128,6 +136,7 @@ object PlayerStore {
                 if (items[start].music) musicAudio else movieAudio,
             ).apply {
                 if (items[start].music) setWakeMode(C.WAKE_MODE_LOCAL)
+                else picture = PlayerPicture(context, this)
                 setMediaItems(items.map { it.mediaItem }, start, items[start].startMs)
                 prepare()
                 playWhenReady = true
@@ -156,6 +165,7 @@ object PlayerStore {
         stopping = completion
         sound?.release()
         sound = null
+        picture = null
         player?.stop()
         player?.clearMediaItems()
         player?.release()

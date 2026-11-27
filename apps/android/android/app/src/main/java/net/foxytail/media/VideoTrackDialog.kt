@@ -2,13 +2,19 @@ package net.foxytail.media
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Locale
+import java.util.concurrent.Executors
+
+internal const val SUBTITLE_FILE_REQUEST = 4107
 
 private val sleepMinutes = listOf(1, 5, 15, 30, 60, 90, 120, 180)
 
@@ -17,6 +23,7 @@ internal class VideoTrackDialog(
     private val video: VideoController,
 ) {
     private var dialog: AlertDialog? = null
+    private val copier = Executors.newSingleThreadExecutor()
 
     fun close() {
         dialog?.dismiss()
@@ -144,17 +151,68 @@ internal class VideoTrackDialog(
         if (!available()) return
         val source = video.source
         val options = listOf(VideoTrack(null, null, "Off", null, true)) + source.tracks.subtitles
+        val local = video.loadedSubtitle
+        val files = canLoadFiles
+        val labels =
+            options.map { it.label + if (it.selectable) "" else " — unavailable" } +
+                listOfNotNull(local?.name) +
+                listOfNotNull("Load subtitle file".takeIf { files })
         choose(
             "Subtitles",
-            options,
-            options.indexOfFirst {
-                it.index == source.selection.subtitle && it.sidecar == source.selection.sidecar
-            },
-        ) {
-            video.select(
-                source.selection.copy(subtitle = it.index, sidecar = it.sidecar, offsetMillis = 0)
-            )
+            labels,
+            labels.indices.map { it >= options.size || options[it].selectable },
+            if (local != null) options.size
+            else
+                options.indexOfFirst {
+                    it.index == source.selection.subtitle && it.sidecar == source.selection.sidecar
+                },
+        ) { which ->
+            when {
+                which < options.size ->
+                    video.selectSubtitle(
+                        source.selection.copy(
+                            subtitle = options[which].index,
+                            sidecar = options[which].sidecar,
+                            offsetMillis = 0,
+                        )
+                    )
+                files && which == labels.lastIndex ->
+                    activity.startActivityForResult(fileChooser(), SUBTITLE_FILE_REQUEST)
+            }
         }
+    }
+
+    val canLoadFiles: Boolean
+        get() = fileChooser().resolveActivity(activity.packageManager) != null
+
+    private fun fileChooser() =
+        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+
+    fun subtitleFileChosen(uri: Uri) {
+        val itemId = video.source.itemId
+        copier.execute {
+            val subtitle =
+                try {
+                    LocalSubtitle.copy(activity, uri, itemId)
+                } catch (_: Exception) {
+                    null
+                }
+            activity.runOnUiThread {
+                if (subtitle == null)
+                    Toast.makeText(
+                            activity,
+                            "Choose an SRT, VTT, ASS or SSA file up to 10 MB.",
+                            Toast.LENGTH_LONG,
+                        )
+                        .show()
+                else if (available()) video.loadSubtitle(subtitle)
+            }
+        }
+    }
+
+    fun release() {
+        close()
+        copier.shutdownNow()
     }
 
     fun delay() {
