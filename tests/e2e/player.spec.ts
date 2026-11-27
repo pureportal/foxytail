@@ -363,8 +363,9 @@ test.describe("Player", () => {
     expect(captions.plan.subtitle_track).toBe(4);
     expect(captions.plan.subtitle_burn_in).toBe(false);
     await expect(subtitlesOff).toBeEnabled({ timeout: 65000 });
-    const vtt = await (await page.request.get(captions.subtitle_url)).text();
-    expect(vtt).toContain("Styled <i>caption</i>");
+    await expect
+      .poll(async () => (await page.request.get(captions.subtitle_url)).text(), { timeout: 60000 })
+      .toContain("Styled <i>caption</i>");
     await expect(page.locator(".player-captions")).toContainText("Later styled caption", {
       timeout: 15000,
     });
