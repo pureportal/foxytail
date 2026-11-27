@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.google.common.util.concurrent.Futures
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -35,7 +36,14 @@ class VideoControlsTest {
             )
         var enabled = true
         val jumps = mutableListOf<Int>()
-        val controls = VideoControls(player, { enabled }, { queue }, { jumps.add(it) })
+        val controls = VideoControls(
+                player,
+                { enabled },
+                { queue },
+                { jumps.add(it) },
+                { null },
+                { Futures.immediateVoidFuture() },
+            )
         try {
             assertTrue(controls.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
             assertFalse(controls.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
@@ -66,6 +74,8 @@ class VideoControlsTest {
                 { true },
                 { null },
                 { fail("Non-queue video cannot skip episodes") },
+                { null },
+                { Futures.immediateVoidFuture() },
             )
         try {
             assertTrue(controls.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
@@ -93,6 +103,8 @@ class VideoControlsTest {
                 { enabled },
                 { null },
                 { fail("Non-queue video cannot skip episodes") },
+                { null },
+                { Futures.immediateVoidFuture() },
             )
         val notifications = mutableListOf<Player.Commands>()
         controls.addListener(
