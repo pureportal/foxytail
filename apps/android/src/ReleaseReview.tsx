@@ -6,7 +6,8 @@ import {
   ReleaseCatalog,
   AcquisitionSchedule,
   ReleaseSubmission,
-  releaseReasons,
+  rankReleaseCandidates,
+  rejectionSummary,
   releaseSearchInput,
 } from "@foxytail/features";
 import {
@@ -22,6 +23,7 @@ import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseTarget } from "./ReleaseTarget";
 import { useBack } from "./useBack";
 import { ReleaseSchedule } from "./ReleaseSchedule";
+import { RejectionFilter, ReleaseCandidateRow } from "./ReleaseCandidates";
 
 export function ReleaseReview({
   api,
@@ -58,7 +60,14 @@ export function ReleaseReview({
   const [services, setServices] = useState<Integration[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [selected, setSelected] = useState<ReleaseCandidate | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string | null>(null);
+  const ranked = useMemo(() => rankReleaseCandidates(releases.items), [releases.items]);
+  const summary = useMemo(() => rejectionSummary(ranked), [ranked]);
+  const best = ranked.find((candidate) => candidate.assessment.eligible);
+  const activeFilter = summary.some(([code]) => code === filter) ? filter : null;
+  const visible = activeFilter
+    ? ranked.filter((candidate) => candidate.assessment.reasons.includes(activeFilter))
+    : ranked;
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -75,7 +84,6 @@ export function ReleaseReview({
     const current = ++generation.current;
     setLoading(true);
     setSelected(null);
-    setExpanded(null);
     void run(async () => {
       try {
         const [integrations, libraries, , monitor] = await Promise.all([
@@ -112,7 +120,6 @@ export function ReleaseReview({
   async function acceptSearch(result: Awaited<ReturnType<ReleaseSearch["search"]>>) {
     if (scope === generation.current && result) {
       setSelected(null);
-      setExpanded(null);
       await catalog.refresh(result.id);
     }
   }
@@ -159,7 +166,7 @@ export function ReleaseReview({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      data={releases.items}
+      data={visible}
       keyExtractor={(candidate) => candidate.id}
       ListHeaderComponent={
         <View style={styles.form}>
@@ -233,6 +240,12 @@ export function ReleaseReview({
                 action={() => setEditingSchedule(true)}
               />
               {progress}
+              <RejectionFilter
+                eligible={ranked.filter((candidate) => candidate.assessment.eligible).length}
+                summary={summary}
+                value={activeFilter}
+                change={setFilter}
+              />
               {(releases.canPrevious || releases.nextCursor) && (
                 <View style={styles.form}>
                   <Button
@@ -255,25 +268,12 @@ export function ReleaseReview({
         loaded && !searching.running ? <Text style={styles.text}>No releases.</Text> : undefined
       }
       renderItem={({ item }) => (
-        <View style={styles.item}>
-          <Text style={styles.text}>{item.release.title}</Text>
-          <Text style={styles.text}>{(item.release.size / (1024 * 1024)).toFixed(1)} MiB</Text>
-          <Button
-            title={expanded === item.id ? "Hide selection reasons" : "Selection reasons"}
-            action={() => setExpanded(expanded === item.id ? null : item.id)}
-          />
-          {expanded === item.id &&
-            item.assessment.reasons.map((code) => (
-              <Text key={code} style={styles.text}>
-                {releaseReasons[code] ?? code.replaceAll("_", " ")}
-              </Text>
-            ))}
-          <Button
-            title="Select release"
-            disabled={busy || !item.assessment.eligible}
-            action={() => setSelected(item)}
-          />
-        </View>
+        <ReleaseCandidateRow
+          candidate={item}
+          best={item === best}
+          busy={busy}
+          select={() => setSelected(item)}
+        />
       )}
     />
   );

@@ -110,6 +110,13 @@ export {
   releaseSearchInput,
   type ReleaseSearchDraft,
 } from "./release-policy.ts";
+export {
+  rankReleaseCandidates,
+  rejectionSummary,
+  releaseProblems,
+  releaseReasonText,
+  signedPoints,
+} from "./release-candidates.ts";
 export { message } from "./api-errors.ts";
 export {
   extraResolutions,

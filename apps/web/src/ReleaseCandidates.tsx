@@ -3,31 +3,15 @@ import type { ReleaseCandidate } from "@foxytail/contracts";
 import {
   formatBytes,
   packLabel,
+  rankReleaseCandidates,
+  rejectionSummary,
   releaseFacts,
-  releaseReasons,
+  releaseProblems,
+  releaseReasonText,
   scoreLabel,
+  signedPoints,
   upgradeGains,
 } from "@foxytail/features";
-
-const hidden = new Set([
-  "identity_requires_review",
-  "provider_identity_matched",
-  "title_year_matched",
-  "title_author_matched",
-  "title_matched",
-  "preferred_book_format",
-  "preferred_format",
-  "preferred_language",
-  "preferred_group",
-]);
-
-function reasonText(code: string) {
-  return releaseReasons[code] ?? code.replaceAll("_", " ");
-}
-
-function signed(points: number) {
-  return points > 0 ? `+${points}` : String(points);
-}
 
 export function ReleaseCandidates({
   candidates,
@@ -39,26 +23,9 @@ export function ReleaseCandidates({
   select: (candidate: ReleaseCandidate) => void;
 }) {
   const [filter, setFilter] = useState<string | null>(null);
-  const ranked = useMemo(
-    () =>
-      [...candidates].sort(
-        (a, b) =>
-          Number(b.assessment.eligible) - Number(a.assessment.eligible) ||
-          b.assessment.score - a.assessment.score,
-      ),
-    [candidates],
-  );
+  const ranked = useMemo(() => rankReleaseCandidates(candidates), [candidates]);
   const best = ranked.find((candidate) => candidate.assessment.eligible);
-  const summary = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const candidate of ranked) {
-      if (candidate.assessment.eligible) continue;
-      for (const code of candidate.assessment.reasons) {
-        if (!hidden.has(code)) counts.set(code, (counts.get(code) ?? 0) + 1);
-      }
-    }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [ranked]);
+  const summary = useMemo(() => rejectionSummary(ranked), [ranked]);
   const eligible = ranked.filter((candidate) => candidate.assessment.eligible).length;
   const activeFilter = summary.some(([code]) => code === filter) ? filter : null;
   const visible = activeFilter
@@ -78,14 +45,14 @@ export function ReleaseCandidates({
               aria-pressed={activeFilter === code}
               onClick={() => setFilter(activeFilter === code ? null : code)}
             >
-              {count} {reasonText(code).toLowerCase()}
+              {count} {releaseReasonText(code).toLowerCase()}
             </button>
           ))}
         </div>
       )}
       <ul className="release-candidates">
         {visible.map((candidate) => {
-          const problems = candidate.assessment.reasons.filter((code) => !hidden.has(code));
+          const problems = releaseProblems(candidate);
           const pack = packLabel(candidate.assessment.traits);
           const coverage = candidate.assessment.coverage;
           const upgrade = candidate.assessment.upgrade;
@@ -128,12 +95,16 @@ export function ReleaseCandidates({
                 )}
               </div>
               {!candidate.assessment.eligible && problems.length > 0 && (
-                <p className="release-candidate-rejected">{problems.map(reasonText).join(" · ")}</p>
+                <p className="release-candidate-rejected">
+                  {problems.map(releaseReasonText).join(" · ")}
+                </p>
               )}
               {candidate.assessment.eligible &&
                 candidate.assessment.review_required &&
                 problems.length > 0 && (
-                  <p className="release-candidate-review">{problems.map(reasonText).join(" · ")}</p>
+                  <p className="release-candidate-review">
+                    {problems.map(releaseReasonText).join(" · ")}
+                  </p>
                 )}
               {(candidate.assessment.breakdown ?? []).length > 0 && (
                 <details>
@@ -142,7 +113,7 @@ export function ReleaseCandidates({
                     {(candidate.assessment.breakdown ?? []).map((line, index) => (
                       <li key={`${line.code}:${index}`}>
                         <span>{line.label ?? scoreLabel(line.code)}</span>
-                        <span>{signed(line.points)}</span>
+                        <span>{signedPoints(line.points)}</span>
                       </li>
                     ))}
                   </ul>
@@ -155,7 +126,7 @@ export function ReleaseCandidates({
                     {upgrade.changes.map((line) => (
                       <li key={line.code}>
                         <span>{scoreLabel(line.code)}</span>
-                        <span>{signed(line.points)}</span>
+                        <span>{signedPoints(line.points)}</span>
                       </li>
                     ))}
                     {upgrade.bitrate_percent != null && (
