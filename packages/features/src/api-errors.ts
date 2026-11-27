@@ -357,6 +357,8 @@ const errorText: Record<string, string> = {
 export function message(error: unknown) {
   if (error instanceof Error && error.name === "AbortError")
     return "Server did not respond. Try again.";
+  if (error instanceof ApiError && error.code === "request_failed" && error.status >= 500)
+    return "The server is not responding. Try again in a moment.";
   return error instanceof ApiError
     ? (errorText[error.code] ?? "Request failed. Try again.")
     : error instanceof Error

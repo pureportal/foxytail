@@ -1200,7 +1200,7 @@ export function App() {
               (identity || challenge) &&
               (!challenge || pairingState.error === null) &&
               !serverChooser &&
-              !playing &&
+              (!playing || playing.kind === "music") &&
               !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
             <Toasts />
             <PageTransition
@@ -1636,9 +1636,7 @@ export function App() {
                 setHomeVersion((value) => value + 1);
               }}
               onError={playbackError}
-              onDismissError={() => setError("")}
               onHide={() => void run(hide)}
-              error={error}
               lyrics={lyrics}
               sleepTimer={sleepTimer}
               upNext={

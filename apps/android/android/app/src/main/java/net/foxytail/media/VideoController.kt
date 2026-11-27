@@ -18,6 +18,7 @@ import com.google.common.util.concurrent.SettableFuture
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import org.json.JSONObject
 
 internal enum class VideoFailure {
@@ -299,6 +300,7 @@ internal class VideoController(
         val current = source
         val snapshot = position()
         val stats = telemetry.report()
+        val watchedHere = abs(snapshot.position - lastPosition.position) >= WATCHED_SECONDS
         lastPosition = snapshot
         reporting = true
         val renew = ++reportsSinceRenewal >= 18
@@ -306,13 +308,16 @@ internal class VideoController(
         work.execute {
             try {
                 sessions.api.verify()
-                sessions.progress(current, snapshot, stats)
+                sessions.progress(current, snapshot, stats, watchedHere)
                 if (renew) sessions.renew(current)
             } catch (error: Exception) {
+                if (error !is PlaybackApiError || error.code in PlaybackApiError.transientProgress) {
+                    android.util.Log.w("FoxytailMedia", "Playback progress save failed", error)
+                    return@execute
+                }
                 main.post {
                     if (closed) return@post
-                    errorCode =
-                        if (error is PlaybackApiError) error.code else "video_progress_failed"
+                    errorCode = error.code
                     PlayerStore.stopVideo(this)
                     changed?.invoke()
                 }
@@ -511,6 +516,7 @@ internal class VideoController(
     }
 
     private companion object {
+        const val WATCHED_SECONDS = 0.5
         const val DIRECT = "direct"
         const val VIDEO_TRANSCODE = "video-transcode"
         const val VIDEO_TRANSCODE_REQUEST = "video"

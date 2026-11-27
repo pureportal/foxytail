@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { Item, PlaybackSession, FileTracks, Track } from "@foxytail/contracts";
 import type shaka from "shaka-player";
@@ -13,7 +13,8 @@ import {
   type PreparedSession,
   type Selection,
 } from "./playbackSession";
-import type { LyricsView, SleepTimer } from "@foxytail/features";
+import { message, type LyricsView, type SleepTimer } from "@foxytail/features";
+import { usePlaybackProgress } from "./usePlaybackProgress";
 import { MusicDock } from "./MusicDock";
 import { Spinner } from "./Spinner";
 import { PlayerSurface } from "./PlayerSurface";
@@ -46,9 +47,7 @@ export function Player({
   item,
   onClose,
   onError,
-  onDismissError,
   onHide,
-  error,
   onEnded,
   onNext,
   onPrevious,
@@ -62,9 +61,7 @@ export function Player({
   item: Item;
   onClose: () => void;
   onError: (error: unknown) => void;
-  onDismissError: () => void;
   onHide: () => void;
-  error: string;
   onEnded?: () => Promise<void>;
   onNext?: () => Promise<void>;
   onPrevious?: () => Promise<void>;
@@ -75,6 +72,13 @@ export function Player({
   upNext?: string;
 }) {
   const element = useRef<HTMLMediaElement | null>(null);
+  const [failure, setFailure] = useState<{ text: string; background: boolean } | null>(null);
+  const fail = useCallback(
+    (error: unknown) => setFailure({ text: message(error), background: false }),
+    [],
+  );
+  const dismissFailure = () => setFailure(null);
+  const progressFailed = (error: unknown) => setFailure({ text: message(error), background: true });
   const adaptivePlayer = useRef<shaka.Player | null>(null);
   const [preferences, setPreferences] = useState(readPlayerPreferences);
   const preferencesRef = useRef(preferences);
@@ -91,7 +95,7 @@ export function Player({
     try {
       savePlayerPreferences(next);
     } catch {
-      onError(new Error("Player settings could not be saved on this device."));
+      fail(new Error("Player settings could not be saved on this device."));
     }
   }
   const [follow, setFollow] = useState(readPointerFollow);
@@ -100,7 +104,7 @@ export function Player({
     try {
       savePointerFollow(next);
     } catch {
-      onError(new Error("Player settings could not be saved on this device."));
+      fail(new Error("Player settings could not be saved on this device."));
     }
   }
   const [session, setSession] = useState<PlaybackSession | null>(null);
@@ -117,9 +121,6 @@ export function Player({
   );
   const [engineReason, setEngineReason] = useState("");
   const [subtitleStatus, setSubtitleStatus] = useState<"preparing" | "unavailable" | null>(null);
-  const revision = useRef(item.revision ?? 0);
-  const sequence = useRef(0);
-  const saving = useRef<Promise<void> | null>(null);
   const transitioning = useRef(false);
   const reconnects = useRef<number[]>([]);
   const completed = useRef(false);
@@ -146,7 +147,7 @@ export function Player({
     element,
     videoPlayback && preferences.nightMode,
     videoPlayback ? preferences.volumeBoost : 100,
-    onError,
+    fail,
   );
   const titleKey = item.series_id ?? item.movie_id ?? item.id;
   useEffect(() => {
@@ -313,7 +314,7 @@ export function Player({
       if (!disposed) setReady(true);
     }
     void load().catch((error) => {
-      if (!disposed) onError(error);
+      if (!disposed) fail(error);
     });
     return () => {
       disposed = true;
@@ -334,7 +335,7 @@ export function Player({
       if (active) discardSession(playbackApi, active.session_id);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
     };
-  }, [api, item, onError, onSession, selection, file]);
+  }, [api, item, fail, onSession, selection, file]);
   function currentPosition() {
     return (element.current?.currentTime ?? 0) + (session?.plan.start_position ?? 0);
   }
@@ -342,7 +343,7 @@ export function Player({
     void client
       .request(`/api/v1/playback/sessions/${id}`, "DELETE", undefined, { keepalive: true })
       .catch((error) => {
-        if (!(error instanceof ApiError) || error.status !== 401) onError(error);
+        if (!(error instanceof ApiError) || ![401, 404].includes(error.status)) fail(error);
       });
   }
   async function switchSession(change: Selection, position?: number, resume?: boolean) {
@@ -389,7 +390,7 @@ export function Player({
         signal: controller.signal,
         discard: (id) => discardSession(client, id),
       });
-      await save().catch(onError);
+      await save().catch(progressFailed);
       if (controller.signal.aborted) {
         discardSession(client, prepared.active.session_id);
         return;
@@ -403,7 +404,6 @@ export function Player({
         };
       resumePosition.current = seeking || !ready || engine === "native" ? from : currentPosition();
       holdFrame(media);
-      sequence.current = 0;
       completed.current = false;
       preparedSession.current = prepared;
       setReady(false);
@@ -415,9 +415,9 @@ export function Player({
       if (controller.signal.aborted) return;
       if (seeking) {
         clearSeek();
-        if (resumePlaying) void media.play().catch(onError);
+        if (resumePlaying) void media.play().catch(fail);
       }
-      onError(error);
+      fail(error);
     } finally {
       if (pendingSwitch.current === controller) pendingSwitch.current = null;
       transitioning.current = false;
@@ -426,7 +426,7 @@ export function Player({
       const queued = seekTarget.current;
       if (!switched && queued !== null && !closed.current) {
         if (seeking && controller.signal.aborted) void switchSession({}, queued, resumePlaying);
-        else void seek(queued).catch(onError);
+        else void seek(queued).catch(fail);
       }
     }
   }
@@ -436,27 +436,27 @@ export function Player({
     if (!session || transitioning.current) return;
     if (recent.length >= RECONNECT_ATTEMPTS) {
       reconnects.current = recent;
-      onError(failure);
+      fail(failure);
       return;
     }
     reconnects.current = [...recent, now];
-    onDismissError();
+    dismissFailure();
     void switchSession({});
   }
   function recover(failure: Error) {
     const mode = session?.plan.mode;
     if (!session || transitioning.current) return;
-    onDismissError();
+    dismissFailure();
     if (mode === "direct" || mode === "remux") void switchSession({ conversion: "audio" });
     else if (mode === "audio-transcode") void switchSession({ conversion: "video" });
-    else onError(failure);
+    else fail(failure);
   }
   function rememberTracks(choice: TitleTracks) {
     if (item.protected) return;
     try {
       rememberTitleTracks(titleKey, choice);
     } catch (error) {
-      onError(error);
+      fail(error);
     }
   }
   function rememberSubtitleDelay(milliseconds: number) {
@@ -464,7 +464,7 @@ export function Player({
     try {
       rememberTitleTracks(item.id, { subtitleDelay: milliseconds });
     } catch (error) {
-      onError(error);
+      fail(error);
     }
   }
   function changeSubtitleDelay(milliseconds: number) {
@@ -531,7 +531,7 @@ export function Player({
     });
   }
   function retry() {
-    onDismissError();
+    dismissFailure();
     filesRef.current = [];
     setReady(false);
     setSession(null);
@@ -544,40 +544,30 @@ export function Player({
       pendingSwitch.current?.abort();
     };
   }, []);
-  async function persistProgress() {
-    const video = element.current;
-    if (!ready || !session || !video || activeSession.current !== session.session_id) return;
-    const state =
-      engine === "native"
-        ? await invoke<NativeSnapshot>("player_snapshot", { sessionId: session.session_id })
-        : { position: currentPosition(), duration: session.plan.duration };
-    if (
-      state.position === null ||
-      state.duration === null ||
-      !Number.isFinite(state.duration) ||
-      state.duration <= 0
-    )
-      return;
-    const result = await api.request<{ revision: number }>(
-      `/api/v1/playback/sessions/${session.session_id}/progress`,
-      "POST",
-      {
-        position: state.position,
-        duration: state.duration,
-        sequence: ++sequence.current,
-        revision: revision.current,
-        telemetry: engine === "html" ? telemetry.current?.report() : undefined,
-      },
-    );
-    revision.current = result.revision;
-  }
-  function save() {
-    if (!saving.current)
-      saving.current = persistProgress().finally(() => {
-        saving.current = null;
-      });
-    return saving.current;
-  }
+  const progress = usePlaybackProgress({
+    api,
+    item,
+    snapshot: async () => {
+      const video = element.current;
+      if (!ready || !session || !video || activeSession.current !== session.session_id) return null;
+      if (engine === "native") {
+        const state = await invoke<NativeSnapshot>("player_snapshot", {
+          sessionId: session.session_id,
+        });
+        return { session: session.session_id, position: state.position, duration: state.duration };
+      }
+      return {
+        session: session.session_id,
+        position: currentPosition(),
+        duration: session.plan.duration,
+        telemetry: telemetry.current?.report(),
+      };
+    },
+    onFailure: progressFailed,
+    onRecovered: () => setFailure((current) => (current?.background ? null : current)),
+  });
+  const save = () => progress.save();
+  const saveNow = () => void save().catch(progressFailed);
   useEffect(() => {
     if (!sleepTimer || !ready || !session) return;
     let disposed = false;
@@ -588,10 +578,10 @@ export function Player({
           : Promise.resolve(element.current?.pause());
       void pause
         .then(() => {
-          if (!disposed) return save();
+          if (!disposed) saveNow();
         })
         .catch((error) => {
-          if (!disposed) onError(error);
+          if (!disposed) fail(error);
         });
       return !transitioning.current;
     });
@@ -604,7 +594,7 @@ export function Player({
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("pageshow", check);
     };
-  }, [sleepTimer, ready, session, engine, onError]);
+  }, [sleepTimer, ready, session, engine, fail]);
   function clearSeek() {
     seekTarget.current = null;
     setSeekingTo(null);
@@ -651,7 +641,7 @@ export function Player({
     const target = seekTarget.current;
     if (target === null) return;
     if (target === resumePosition.current) clearSeek();
-    else void seek(target).catch(onError);
+    else void seek(target).catch(fail);
   });
   useEffect(() => {
     if (ready) settleSeek();
@@ -660,17 +650,17 @@ export function Player({
     if (transitioning.current) return;
     transitioning.current = true;
     try {
-      if (saving.current) await saving.current;
-      await save();
+      await progress.idle();
+      await save().catch(progressFailed);
       await action?.();
     } catch (error) {
-      onError(error);
+      fail(error);
     } finally {
       transitioning.current = false;
     }
   }
   useEffect(() => {
-    const timer = setInterval(() => void save().catch(onError), 10000);
+    const timer = setInterval(() => progress.saveInBackground(), 10000);
     return () => clearInterval(timer);
   });
   useEffect(() => {
@@ -684,13 +674,13 @@ export function Player({
       else media.pause();
     };
     const actions: Partial<Record<MediaSessionAction, MediaSessionActionHandler>> = {
-      play: () => void control("play").catch(onError),
-      pause: () => void control("pause").then(save).catch(onError),
+      play: () => void control("play").catch(fail),
+      pause: () => void control("pause").then(saveNow, fail),
       seekto: (details) => {
-        if (details.seekTime != null) void seek(details.seekTime).catch(onError);
+        if (details.seekTime != null) void seek(details.seekTime).catch(fail);
       },
-      seekbackward: (details) => void seekBy(-(details.seekOffset ?? 10)).catch(onError),
-      seekforward: (details) => void seekBy(details.seekOffset ?? 10).catch(onError),
+      seekbackward: (details) => void seekBy(-(details.seekOffset ?? 10)).catch(fail),
+      seekforward: (details) => void seekBy(details.seekOffset ?? 10).catch(fail),
       stop: () => void save().catch(onError).finally(onClose),
       ...(onPrevious ? { previoustrack: () => void finish(onPrevious) } : {}),
       ...(onNext ? { nexttrack: () => void finish(onNext) } : {}),
@@ -701,7 +691,7 @@ export function Player({
         navigator.mediaSession.setActionHandler(action as MediaSessionAction, handler);
         installed.push(action as MediaSessionAction);
       } catch (error) {
-        if (!(error instanceof DOMException) || error.name !== "NotSupportedError") onError(error);
+        if (!(error instanceof DOMException) || error.name !== "NotSupportedError") fail(error);
       }
     }
     return () => {
@@ -716,7 +706,7 @@ export function Player({
     onNext,
     onPrevious,
     onClose,
-    onError,
+    fail,
     sleepTimer,
   ]);
   useEffect(() => {
@@ -762,7 +752,7 @@ export function Player({
           }
         })
         .catch((error) => {
-          if (!disposed) onError(error);
+          if (!disposed) fail(error);
         })
         .finally(() => {
           querying = false;
@@ -772,7 +762,7 @@ export function Player({
       disposed = true;
       clearInterval(timer);
     };
-  }, [engine, ready, session, onError]);
+  }, [engine, ready, session, fail]);
   const source = files.find((candidate) => candidate.file_id === session?.file_id);
   const close = () => void save().catch(onError).finally(onClose);
   const mediaFailed = (media: HTMLMediaElement) => {
@@ -781,7 +771,7 @@ export function Player({
     if (code === MediaError.MEDIA_ERR_DECODE || code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)
       recover(failure);
     else if (code === MediaError.MEDIA_ERR_NETWORK) reconnect(failure);
-    else if (code !== MediaError.MEDIA_ERR_ABORTED) onError(failure);
+    else if (code !== MediaError.MEDIA_ERR_ABORTED) fail(failure);
   };
   if (item.kind === "music")
     return (
@@ -794,14 +784,14 @@ export function Player({
         engine={engine}
         engineReason={engineReason}
         nativeState={nativeState}
-        error={error}
+        error={failure?.text ?? ""}
         lyrics={lyrics}
         sleepTimer={sleepTimer}
         onSeek={seek}
         onClose={close}
-        onError={onError}
+        onError={fail}
         onHide={onHide}
-        onSave={() => void save().catch(onError)}
+        onSave={saveNow}
         onMediaFailed={mediaFailed}
         onEnded={() => void finish(onEnded)}
         onNext={onNext && (() => void finish(onNext))}
@@ -813,7 +803,7 @@ export function Player({
     <PlayerSurface
       title={item.title}
       element={element}
-      keepControlsVisible={!ready || switching || Boolean(error)}
+      keepControlsVisible={!ready || switching || Boolean(failure)}
       onClose={close}
     >
       <div className={`player-viewport player-fit-${preferences.fit}`}>
@@ -829,7 +819,7 @@ export function Player({
             sleepTimer?.check();
           }}
           onPause={() => {
-            if (!transitioning.current) void save().catch(onError);
+            if (!transitioning.current) saveNow();
           }}
           onVolumeChange={(event) => {
             const { volume, muted } = event.currentTarget;
@@ -839,7 +829,7 @@ export function Player({
           }}
           onEnded={() => {
             if (preferences.autoplayNext || !onNext) void finish(onEnded);
-            else void save().catch(onError);
+            else saveNow();
           }}
           onError={(event) => mediaFailed(event.currentTarget)}
         />
@@ -854,7 +844,7 @@ export function Player({
           element={element}
           settings={follow}
           preferences={preferences}
-          onError={onError}
+          onError={fail}
         />
       )}
       <div className="player-feedback">
@@ -866,13 +856,13 @@ export function Player({
           </p>
         )}
         {item.protected && <button onClick={onHide}>Hide protected libraries</button>}
-        {error && (
+        {failure && (
           <div className="player-error" role="alert">
-            <p>{error}</p>
-            <button onClick={retry}>Try again</button>
+            <p>{failure.text}</p>
+            {!failure.background && <button onClick={retry}>Try again</button>}
           </div>
         )}
-        {(!ready || switching) && !error && <Spinner label="Loading playback" />}
+        {(!ready || switching) && !failure && <Spinner label="Loading playback" />}
       </div>
       {engine === "html" && (
         <PlayerControls
@@ -898,7 +888,7 @@ export function Player({
           seekingTo={seekingTo}
           onSeek={seek}
           onSeekBy={seekBy}
-          onError={onError}
+          onError={fail}
           onAudio={chooseAudio}
           onSubtitle={chooseSubtitle}
           onLoadSubtitle={loadSubtitle}

@@ -108,7 +108,10 @@ export class PlaybackTelemetry {
 
   report(): ClientTelemetry {
     const now = performance.now();
-    const ongoing = this.stallStartedAt === null ? 0 : now - this.stallStartedAt;
+    if (this.stallStartedAt !== null) {
+      this.stallMs += now - this.stallStartedAt;
+      this.stallStartedAt = now;
+    }
     const quality = playbackQuality(this.media);
     const frames = quality ? Math.max(0, quality.frames - this.frames) : 0;
     const dropped = quality ? Math.max(0, quality.dropped - this.dropped) : 0;
@@ -124,7 +127,7 @@ export class PlaybackTelemetry {
     const report: ClientTelemetry = {
       paused: this.media.paused,
       stalls: this.stalls,
-      stall_seconds: (this.stallMs + ongoing) / 1000,
+      stall_seconds: this.stallMs / 1000,
       frames,
       dropped_frames: dropped,
       buffer_seconds: bufferedAhead(this.media),
@@ -144,7 +147,7 @@ export class PlaybackTelemetry {
     };
     if (this.startup !== null) this.startupReported = true;
     this.stalls = 0;
-    this.stallMs = -ongoing;
+    this.stallMs = 0;
     this.latencies = [];
     return report;
   }

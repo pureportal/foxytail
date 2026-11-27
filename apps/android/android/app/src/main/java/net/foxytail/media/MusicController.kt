@@ -146,8 +146,15 @@ internal class MusicController(
         track.duration = duration
         val position = player.currentPosition.toDouble() / 1000
         submit {
-            api.verify(requests)
-            sessions.progress(track, position, duration, requests)
+            try {
+                api.verify(requests)
+                sessions.progress(track, position, duration, requests)
+            } catch (error: PlaybackApiError) {
+                if (error.code !in PlaybackApiError.transientProgress) throw error
+                android.util.Log.w("FoxytailMedia", "Music progress save failed: ${error.code}")
+            } catch (error: java.io.IOException) {
+                android.util.Log.w("FoxytailMedia", "Music progress save failed", error)
+            }
         }
     }
 

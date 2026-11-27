@@ -6,6 +6,16 @@ import org.json.JSONObject
 
 internal class PlaybackApiError(val code: String) : IOException(code) {
     companion object {
+        const val STALE_REVISION = "stale_revision"
+
+        val transientProgress =
+            setOf(
+                STALE_REVISION,
+                "playback_conflict",
+                "playback_request_failed",
+                "playback_response_invalid",
+            )
+
         private val queueConflicts =
             setOf(
                 "video_queue_changed",
@@ -18,14 +28,15 @@ internal class PlaybackApiError(val code: String) : IOException(code) {
             )
 
         fun response(status: Int, text: String, queueAction: Boolean): PlaybackApiError {
-            if (status == 409 && queueAction) {
+            if (status == 409) {
                 val code =
                     try {
                         JSONObject(text).optString("error")
                     } catch (_: JSONException) {
                         return PlaybackApiError("playback_response_invalid")
                     }
-                if (code in queueConflicts) return PlaybackApiError(code)
+                if (code == STALE_REVISION || queueAction && code in queueConflicts)
+                    return PlaybackApiError(code)
             }
             return PlaybackApiError(
                 when (status) {

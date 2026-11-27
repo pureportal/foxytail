@@ -268,17 +268,20 @@ internal class VideoSessions(
         }
     }
 
-    fun progress(source: VideoSource, position: VideoPosition, telemetry: JSONObject? = null) {
+    fun progress(
+        source: VideoSource,
+        position: VideoPosition,
+        telemetry: JSONObject? = null,
+        watchedHere: Boolean = true,
+    ) {
         if (source.revoked || position.duration <= 0) return
-        if (
-            api.request("/api/v1/items/${source.itemId}").getBoolean("protected") !=
-                source.protectedContent
-        )
+        val item = api.request("/api/v1/items/${source.itemId}")
+        if (item.getBoolean("protected") != source.protectedContent)
             throw PlaybackApiError("playback_unavailable")
         require(
             position.position.isFinite() && position.position >= 0 && position.duration.isFinite()
         )
-        val result =
+        val post = {
             api.request(
                 "/api/v1/playback/sessions/${source.sessionId}/progress",
                 "POST",
@@ -289,6 +292,15 @@ internal class VideoSessions(
                     .put("revision", source.revision)
                     .apply { telemetry?.let { put("telemetry", it) } },
             )
+        }
+        val result =
+            try {
+                post()
+            } catch (error: PlaybackApiError) {
+                if (error.code != PlaybackApiError.STALE_REVISION || !watchedHere) throw error
+                source.revision = item.optLong("revision", 0)
+                post()
+            }
         source.revision = result.getLong("revision")
     }
 

@@ -112,7 +112,10 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
 
     fun report(): JSONObject {
         val now = SystemClock.elapsedRealtime()
-        val ongoing = stallStartedAt?.let { now - it } ?: 0
+        stallStartedAt?.let {
+            stallMs += now - it
+            stallStartedAt = now
+        }
         val rendered = player.videoDecoderCounters?.renderedOutputBufferCount?.toLong() ?: 0
         val frames = (rendered - renderedBefore).coerceAtLeast(0) + dropped
         renderedBefore = rendered
@@ -123,7 +126,7 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
             JSONObject()
                 .put("paused", !player.playWhenReady)
                 .put("stalls", stalls)
-                .put("stall_seconds", (stallMs + ongoing) / 1000.0)
+                .put("stall_seconds", stallMs / 1000.0)
                 .put("frames", frames)
                 .put("dropped_frames", dropped)
                 .put(
@@ -146,7 +149,7 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
         cpuAt = cpu
         wallAt = now
         stalls = 0
-        stallMs = -ongoing
+        stallMs = 0
         dropped = 0
         return report
     }
