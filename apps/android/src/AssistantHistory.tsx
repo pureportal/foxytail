@@ -3,49 +3,40 @@ import { View } from "react-native";
 import { ai_history, type Api } from "@foxytail/sdk";
 import {
   assistantAttemptLabels,
+  assistantDayLabel,
+  assistantDays,
   assistantProviderNames,
   assistantRunOutcome,
+  assistantRunSeconds,
   assistantTaskLabels,
   formatAssistantSeconds,
   message,
   type AssistantRun,
+  type AssistantTask,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
+import { Choice } from "./Choice";
 import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { Disclosure } from "./Disclosure";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 
-function RunEntry({ run }: { run: AssistantRun }) {
+const taskOptions = [
+  { id: "" as const, label: "All tasks" },
+  ...(Object.keys(assistantTaskLabels) as AssistantTask[]).map((id) => ({
+    id,
+    label: assistantTaskLabels[id],
+  })),
+];
+
+function clock(value: string) {
+  return new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function RunDetails({ run }: { run: AssistantRun }) {
   const palette = usePalette();
-  const outcome = assistantRunOutcome(run);
-  const time = new Date(run.created_at).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-  const color =
-    outcome.status === "failed"
-      ? palette.danger
-      : outcome.status === "done"
-        ? palette.success
-        : outcome.status === "running" || outcome.status === "waiting"
-          ? palette.warning
-          : palette.muted;
   return (
-    <Disclosure
-      label={`${assistantTaskLabels[run.task]}, ${run.title}`}
-      summary={
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={1} style={[textStyles.label, { color: palette.text }]}>
-            {run.title}
-          </Text>
-          <Text style={[textStyles.small, { color: palette.muted }]}>
-            {assistantTaskLabels[run.task]} · <Text style={{ color }}>{outcome.label}</Text> ·{" "}
-            {time}
-          </Text>
-        </View>
-      }
-    >
+    <>
       {run.summary && (
         <Text style={[textStyles.small, { color: palette.text }]}>{run.summary}</Text>
       )}
@@ -66,6 +57,53 @@ function RunEntry({ run }: { run: AssistantRun }) {
           {source.title}
         </Text>
       ))}
+    </>
+  );
+}
+
+function RunEntry({ runs }: { runs: AssistantRun[] }) {
+  const palette = usePalette();
+  const [run] = runs;
+  const outcome = assistantRunOutcome(run);
+  const seconds = assistantRunSeconds(run);
+  const repeated = runs.length > 1;
+  const color =
+    outcome.status === "failed"
+      ? palette.danger
+      : outcome.status === "done"
+        ? palette.success
+        : outcome.status === "running" || outcome.status === "waiting"
+          ? palette.warning
+          : palette.muted;
+  return (
+    <Disclosure
+      label={`${assistantTaskLabels[run.task]}, ${run.title}`}
+      summary={
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text numberOfLines={1} style={[textStyles.label, { color: palette.text }]}>
+            {run.title}
+          </Text>
+          <Text style={[textStyles.small, { color: palette.muted }]}>
+            {assistantTaskLabels[run.task]}
+            {seconds !== null && ` · ${formatAssistantSeconds(seconds)}`} ·{" "}
+            <Text style={{ color }}>{outcome.label}</Text> · {repeated && `${runs.length}× · `}
+            {clock(run.created_at)}
+          </Text>
+        </View>
+      }
+    >
+      {repeated ? (
+        runs.map((entry) => (
+          <View key={entry.id} style={{ gap: 2 }}>
+            <Text style={[textStyles.label, { color: palette.text }]}>
+              {clock(entry.created_at)}
+            </Text>
+            <RunDetails run={entry} />
+          </View>
+        ))
+      ) : (
+        <RunDetails run={run} />
+      )}
     </Disclosure>
   );
 }
@@ -83,11 +121,13 @@ export function AssistantHistory({
   const [runs, setRuns] = useState<AssistantRun[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [task, setTask] = useState<AssistantTask | "">("");
   const [error, setError] = useState("");
   const load = useCallback(
     async (before: string | null, refreshing = false) => {
       const page = await ai_history(api, {
         failed,
+        ...(task ? { task } : {}),
         ...(before ? { before } : {}),
         ...(request ? { request } : {}),
       });
@@ -100,8 +140,9 @@ export function AssistantHistory({
       });
       if (!refreshing) setNext(page.next ?? null);
     },
-    [api, failed, request],
+    [api, failed, task, request],
   );
+  const filtered = failed || task !== "";
   useEffect(() => {
     setRuns(null);
     load(null).catch((failure: unknown) => setError(message(failure)));
@@ -117,13 +158,34 @@ export function AssistantHistory({
         <ChipRow>
           <Chip title="All" selected={!failed} action={() => setFailed(false)} />
           <Chip title="Failed" selected={failed} action={() => setFailed(true)} />
+          <Choice label="Task" chip options={taskOptions} value={task} change={setTask} />
         </ChipRow>
       )}
       {error !== "" && <Text style={styles.error}>{error}</Text>}
-      {runs && runs.length === 0 && <Text style={styles.muted}>Nothing yet.</Text>}
-      {runs?.map((run) => (
-        <RunEntry key={run.id} run={run} />
-      ))}
+      {runs && runs.length === 0 && !filtered && <Text style={styles.muted}>Nothing yet.</Text>}
+      {runs && runs.length === 0 && filtered && (
+        <View style={{ gap: 8, alignItems: "flex-start" }}>
+          <Text style={styles.muted}>Nothing matches.</Text>
+          <Button
+            title="Show all"
+            action={() => {
+              setFailed(false);
+              setTask("");
+            }}
+          />
+        </View>
+      )}
+      {runs &&
+        assistantDays(runs).map(({ day, groups }) => (
+          <View key={day} style={{ gap: 8 }}>
+            <Text accessibilityRole="header" style={styles.label}>
+              {assistantDayLabel(day)}
+            </Text>
+            {groups.map((group) => (
+              <RunEntry key={group.key} runs={group.runs} />
+            ))}
+          </View>
+        ))}
       {next && (
         <Button
           title="Show older"
