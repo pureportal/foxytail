@@ -26,14 +26,25 @@ import org.junit.runner.RunWith
 class PlaybackRemoteTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val store = PlayerStore::class.java.getDeclaredField("player").apply { isAccessible = true }
+    private val soundStore =
+        PlayerStore::class.java.getDeclaredField("sound").apply { isAccessible = true }
+    private val pictureStore =
+        PlayerStore::class.java.getDeclaredField("picture").apply { isAccessible = true }
     private var engine: ExoPlayer? = null
 
     @After
     fun release() {
         instrumentation.runOnMainSync {
             playback()?.finish()
+            (soundStore.get(PlayerStore) as PlayerSound?)?.apply {
+                changeBoost(100)
+                release()
+            }
+            (pictureStore.get(PlayerStore) as PlayerPicture?)?.reset()
             engine?.release()
             store.set(PlayerStore, null)
+            soundStore.set(PlayerStore, null)
+            pictureStore.set(PlayerStore, null)
         }
     }
 
@@ -82,6 +93,10 @@ class PlaybackRemoteTest {
                 "Quality",
                 "Picture",
                 "Stream info",
+                "Sound",
+                "Playback",
+                "Transcript",
+                "Save frame",
             )
         val buttons = onMain { labels.map { control(view, it) } }
         fun focused() = onMain {
@@ -115,11 +130,14 @@ class PlaybackRemoteTest {
 
         onMain { control(view, "Picture").performClick() }
         waitFor("Picture choices did not open") { onMain { !activity.hasWindowFocus() } }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Picture choice did not change the frame") {
             onMain { view.resizeMode } == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
         }
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("Back did not close the picture choices") { onMain { activity.hasWindowFocus() } }
 
         onMain { view.showController() }
         press(KeyEvent.KEYCODE_BACK)
@@ -127,6 +145,57 @@ class PlaybackRemoteTest {
         press(KeyEvent.KEYCODE_BACK)
         waitFor("Back did not leave playback") { activity.isFinishing || activity.isDestroyed }
         assertEquals(null, onMain { playback() })
+    }
+
+    @Test
+    fun pictureAndSoundOptionsWorkFromTheRemote() {
+        val activity = start()
+        val view = onMain { playerView(activity) }
+        onMain { view.showController() }
+        assertEquals(View.VISIBLE, onMain { control(view, "Sound").visibility })
+        val picture = onMain { pictureStore.get(PlayerStore) as PlayerPicture }
+        onMain { control(view, "Picture").performClick() }
+        waitForText("Brightness · 100%")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForText("105%")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("Brightness did not change from the remote") {
+            onMain { picture.level(PictureAdjustment.Brightness) } == 105
+        }
+        waitForText("Reset picture")
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("Back did not close the picture choices") { onMain { activity.hasWindowFocus() } }
+
+        val sound = onMain { soundStore.get(PlayerStore) as PlayerSound }
+        onMain { control(view, "Sound").performClick() }
+        waitForText("Volume boost · Off")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForText("150%")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("Volume boost did not change from the remote") { onMain { sound.boost } == 150 }
+        waitForText("Night mode · Off")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("Night mode did not turn on from the remote") { onMain { sound.night } }
+        waitForText("Night mode · On")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("Night mode did not turn off from the remote") { onMain { !sound.night } }
+        waitForText("Night mode · Off")
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("Back did not close the sound choices") { onMain { activity.hasWindowFocus() } }
+    }
+
+    private fun waitForText(text: String) {
+        waitFor("\"$text\" did not appear in the focused window") {
+            instrumentation.uiAutomation.rootInActiveWindow
+                ?.findAccessibilityNodeInfosByText(text)
+                ?.isNotEmpty() == true
+        }
+        instrumentation.waitForIdleSync()
     }
 
     private fun start(): PlaybackActivity {
@@ -140,6 +209,8 @@ class PlaybackRemoteTest {
                         playWhenReady = true
                     }
             store.set(PlayerStore, engine)
+            soundStore.set(PlayerStore, PlayerSound(instrumentation.targetContext, engine!!))
+            pictureStore.set(PlayerStore, PlayerPicture(instrumentation.targetContext, engine!!))
         }
         instrumentation.targetContext.startActivity(
             Intent(instrumentation.targetContext, PlaybackActivity::class.java)
