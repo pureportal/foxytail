@@ -24,6 +24,7 @@
     "allow-open-activation",
     "allow-discover-servers",
     "allow-cancel-server-discovery",
-    "allow-offline-library"
+    "allow-offline-library",
+    "allow-ambient-light"
   ]
 }

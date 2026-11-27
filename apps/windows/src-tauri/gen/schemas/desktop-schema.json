@@ -345,6 +345,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Configure ambient light and find WLED controllers on the local network",
+          "type": "string",
+          "const": "allow-ambient-light",
+          "markdownDescription": "Configure ambient light and find WLED controllers on the local network"
+        },
+        {
           "description": "Check, download, and install signed Foxytail updates",
           "type": "string",
           "const": "allow-app-updates",
