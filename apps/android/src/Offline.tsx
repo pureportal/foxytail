@@ -1,5 +1,5 @@
 import { showDialog } from "./ConfirmDialog";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FlatList, Image, Platform, StyleSheet, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import {
@@ -21,6 +21,7 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { Button, Check, pageScroll, useStyles } from "./controls";
 import { Choice } from "./Choice";
+import { ThemedModal } from "./ThemedModal";
 import { useOfflineSnapshot } from "./offline/OfflineContext";
 import Media from "./specs/NativeMedia";
 
@@ -228,6 +229,7 @@ export function Offline({
   const groups = offlineGroups(entries);
   const watched = entries.filter((entry) => entry.progress?.watched);
   const { settings, storage } = snapshot;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const change = (next: Partial<typeof settings>) =>
     void run(() => library.updateSettings({ ...settings, ...next }));
   return (
@@ -243,6 +245,33 @@ export function Offline({
           <Text accessibilityRole="header" style={styles.heading}>
             Offline
           </Text>
+          <View style={styles.row}>
+            <Button
+              icon="settings"
+              title="Download settings"
+              action={() => setSettingsOpen(true)}
+            />
+          </View>
+          {settingsOpen && (
+            <ThemedModal title="Download settings" close={() => setSettingsOpen(false)}>
+              <Choice
+                label="Video quality"
+                options={Object.entries(offlineQualityLabels).map(([id, label]) => ({ id, label }))}
+                value={settings.quality}
+                change={(quality) => change({ quality: quality as OfflineQuality })}
+              />
+              <Check
+                label="Download on Wi-Fi only"
+                value={settings.wifi_only}
+                change={(wifi_only) => change({ wifi_only })}
+              />
+              <Check
+                label="Replace watched episodes with the next one"
+                value={settings.smart_downloads}
+                change={(smart_downloads) => change({ smart_downloads })}
+              />
+            </ThemedModal>
+          )}
           <Text style={[styles.text, local.muted]}>
             {`${formatBytes(storage.used) ?? "0 MB"} used`}
             {storage.free !== null ? ` · ${formatBytes(storage.free)} free` : ""}
@@ -301,27 +330,6 @@ export function Offline({
               />
             </View>
           )}
-          <Text accessibilityRole="header" style={[styles.text, local.title]}>
-            Download settings
-          </Text>
-          <View style={styles.row}>
-            <Choice
-              label="Video quality"
-              options={Object.entries(offlineQualityLabels).map(([id, label]) => ({ id, label }))}
-              value={settings.quality}
-              change={(quality) => change({ quality: quality as OfflineQuality })}
-            />
-          </View>
-          <Check
-            label="Download on Wi-Fi only"
-            value={settings.wifi_only}
-            change={(wifi_only) => change({ wifi_only })}
-          />
-          <Check
-            label="Replace watched episodes with the next one"
-            value={settings.smart_downloads}
-            change={(smart_downloads) => change({ smart_downloads })}
-          />
         </View>
       }
     />
