@@ -11,7 +11,7 @@ import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
-import { ProgressBar } from "./ProgressBar";
+import { ArtworkProgress, ProgressBar } from "./ProgressBar";
 import { textStyles } from "./typography";
 import { FocusRow, type RowAnchor } from "./FocusRow";
 
@@ -115,7 +115,7 @@ const Card = memo(function Card({
               <Icon name="play" size={20} color="#ffffff" />
             </View>
           )}
-          {started && <ProgressBar value={progress(item)} />}
+          {started && <ArtworkProgress value={progress(item)} />}
         </View>
         <Text
           numberOfLines={1}
@@ -216,7 +216,7 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
         )}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginTop: 6 }}>
           <Button primary icon="play" title={started ? "Resume" : "Play next"} action={play} />
-          {started && <ProgressBar value={progress(item)} width={140} />}
+          {started && <ProgressBar value={progress(item)} width={140} overlay />}
         </View>
       </View>
     </View>

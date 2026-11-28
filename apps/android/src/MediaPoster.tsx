@@ -23,6 +23,7 @@ import { useTheme } from "./ThemeProvider";
 import { ThemedModal } from "./ThemedModal";
 import { Button, focusInset } from "./controls";
 import { Icon } from "./Icon";
+import { ArtworkProgress } from "./ProgressBar";
 import { usePalette, type Palette } from "./palette";
 import { textStyles } from "./typography";
 
@@ -218,29 +219,7 @@ export const MediaPoster = memo(function MediaPoster({
               </Text>
             </View>
           )}
-          {progress !== undefined && progress > 0 && (
-            <View
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 3,
-                borderBottomLeftRadius: metrics.radius,
-                borderBottomRightRadius: metrics.radius,
-                overflow: "hidden",
-                backgroundColor: palette.scrim,
-              }}
-            >
-              <View
-                style={{
-                  width: `${Math.min(100, progress * 100)}%`,
-                  height: "100%",
-                  backgroundColor: palette.accent,
-                }}
-              />
-            </View>
-          )}
+          {progress !== undefined && progress > 0 && <ArtworkProgress value={progress} />}
         </View>
         <Text
           numberOfLines={1}
