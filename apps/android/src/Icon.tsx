@@ -32,6 +32,8 @@ const drawings = {
   check: require("./assets/icons/check.png"),
   sort: require("./assets/icons/sort.png"),
   heart: require("./assets/icons/heart.png"),
+  favorite: require("./assets/icons/favorite.png"),
+  favoriteFilled: require("./assets/icons/favoriteFilled.png"),
   chevronLeft: require("./assets/icons/chevronLeft.png"),
   chevronRight: require("./assets/icons/chevronRight.png"),
   more: require("./assets/icons/more.png"),

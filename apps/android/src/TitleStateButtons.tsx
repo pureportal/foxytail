@@ -27,7 +27,7 @@ export function TitleStateButtons({
       <Button
         key={choice.label}
         label={choice.label}
-        icon="heart"
+        icon={favorite ? "favoriteFilled" : "favorite"}
         selected={favorite}
         disabled={disabled}
         action={() => onFavorite(choice.value)}

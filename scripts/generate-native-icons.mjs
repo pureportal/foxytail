@@ -34,6 +34,8 @@ const icons = {
   check: "Check",
   sort: "ArrowUpDown",
   heart: "Heart",
+  favorite: "Star",
+  favoriteFilled: "Star",
   chevronRight: "ChevronRight",
   more: "LayoutGrid",
   devices: "MonitorSmartphone",
@@ -63,7 +65,7 @@ const icons = {
   warning: "TriangleAlert",
   upload: "Upload",
 };
-const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop"]);
+const filled = new Set(["play", "pause", "skipBack", "skipForward", "stop", "favoriteFilled"]);
 const size = 72;
 const target = new URL("../apps/android/src/assets/icons/", import.meta.url);
 

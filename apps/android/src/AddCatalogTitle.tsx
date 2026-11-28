@@ -37,7 +37,7 @@ export function AddCatalogTitle({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon="plus" title="Add title" action={() => setOpen(true)} />
+      <Button icon="plus" title="Add title" primary action={() => setOpen(true)} />
       {open && (
         <CatalogImport api={api} kind={kind} onAdded={onAdded} close={() => setOpen(false)} />
       )}
