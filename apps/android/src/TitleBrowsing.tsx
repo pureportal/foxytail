@@ -224,7 +224,7 @@ export function TitleBrowsing<Sort extends string>({
   ];
   return (
     <View style={{ gap: 4, marginBottom: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
         {search}
         <Choice
           icon="sort"

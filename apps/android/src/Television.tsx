@@ -456,7 +456,7 @@ export function Television({
               clear={clearFilters}
               search={
                 <SearchField
-                  style={{ flex: 1, maxWidth: 480 }}
+                  style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
                   accessibilityLabel="Search series"
                   placeholder="Titles or tags"
                   value={query}
