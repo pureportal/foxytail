@@ -49,6 +49,8 @@ for (const [name, bytes] of [
 }
 Object.assign(process.env, {
   MEDIA_DB_SCHEMA: schema,
+  MEDIA_LIBRARY_ROOTS: path.resolve("data", schema),
+  MEDIA_ARTWORK_ROOT: "artwork",
   E2E_PORT: process.env.NATIVE_TEST_BACKEND_PORT ?? "18097",
   E2E_ADMIN_PASSWORD: password,
   E2E_PUBLIC_BASE_URL: origin.origin,
@@ -275,7 +277,6 @@ try {
       await api("/api/v1/libraries", "POST", {
         name,
         managed: false,
-        protected: kind === "adult",
         folders: [{ kind, path: path.resolve("data", schema, folder) }],
       });
     await api("/api/v1/protected/pin", "PUT", { password, pin });
