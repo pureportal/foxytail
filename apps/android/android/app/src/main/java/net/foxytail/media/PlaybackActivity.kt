@@ -107,6 +107,7 @@ class PlaybackActivity : Activity() {
                     if (visibility == View.VISIBLE) CONTROLS_SUBTITLE_PADDING
                     else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
                 )
+                if (visibility != View.VISIBLE) skip.controlsHidden()
             }
         )
         pictureDialog = VideoPictureDialog(this, view)

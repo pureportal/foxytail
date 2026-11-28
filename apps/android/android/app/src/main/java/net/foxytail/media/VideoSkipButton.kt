@@ -66,6 +66,10 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
         handler.removeCallbacks(tick)
     }
 
+    fun controlsHidden() {
+        if (button.visibility == View.VISIBLE) button.requestFocus()
+    }
+
     private fun update() {
         val current = video?.takeIf { !it.closed && !it.busy }
         val position = (current?.controls?.currentPosition ?: 0) / 1000.0
