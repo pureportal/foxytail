@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { languageOptions, languageTag } from "@foxytail/features";
 import { Choice } from "../Choice";
-import { Button, Check, useStyles } from "../controls";
+import { Check, useStyles } from "../controls";
 import { Text } from "../ThemedText";
+import { SubtitleAppearance } from "./SubtitleAppearance";
 import {
+  bufferAheadChoices,
+  bufferBehindChoices,
   languageCategories,
   maxQualityChoices,
   readPlaybackPreferences,
@@ -125,15 +128,37 @@ export function PlaybackSettings({ run }: { run: (work: () => Promise<void>) => 
             value={preferences.skipIntros}
             change={(skipIntros) => change({ ...preferences, skipIntros })}
           />
+          <Choice
+            label="Buffer ahead"
+            value={String(preferences.bufferAhead)}
+            options={bufferAheadChoices.map((seconds) => ({
+              id: String(seconds),
+              label: `${seconds} seconds`,
+            }))}
+            change={(value) =>
+              change({
+                ...preferences,
+                bufferAhead: Number(value) as PlaybackPreferences["bufferAhead"],
+              })
+            }
+          />
+          <Choice
+            label="Keep behind"
+            value={String(preferences.bufferBehind)}
+            options={bufferBehindChoices.map((seconds) => ({
+              id: String(seconds),
+              label: `${seconds} seconds`,
+            }))}
+            change={(value) =>
+              change({
+                ...preferences,
+                bufferBehind: Number(value) as PlaybackPreferences["bufferBehind"],
+              })
+            }
+          />
+          <SubtitleAppearance preferences={preferences} change={change} run={run} />
         </>
       )}
-      <View style={styles.row}>
-        <Button
-          title="Subtitle style"
-          icon="chevronRight"
-          action={() => void run(() => Linking.sendIntent("android.settings.CAPTIONING_SETTINGS"))}
-        />
-      </View>
     </ScrollView>
   );
 }

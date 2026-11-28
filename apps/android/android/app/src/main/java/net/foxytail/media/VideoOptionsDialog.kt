@@ -3,7 +3,10 @@ package net.foxytail.media
 import android.app.Activity
 import android.app.AlertDialog
 import android.widget.Toast
+import androidx.media3.common.Player
 import java.io.IOException
+
+private val playbackSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 internal class VideoOptionsDialog(private val activity: Activity) {
     private var dialog: AlertDialog? = null
@@ -64,6 +67,28 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 .also { shown ->
                     shown.show()
                     shown.listView.setSelection(current)
+                    shown.listView.requestFocus()
+                }
+    }
+
+    fun speed(player: Player) {
+        close()
+        val current = playbackSpeeds.indexOf(player.playbackParameters.speed)
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.playback_speed)
+                .setSingleChoiceItems(
+                    playbackSpeeds.map { "${if (it % 1f == 0f) it.toInt() else it}×" }.toTypedArray(),
+                    current,
+                ) { _, which ->
+                    PlayerStore.changeSpeed(playbackSpeeds[which])
+                    close()
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+                .also { shown ->
+                    shown.show()
+                    shown.listView.setSelection(current.coerceAtLeast(0))
                     shown.listView.requestFocus()
                 }
     }

@@ -20,6 +20,7 @@ private val sleepMinutes = listOf(1, 5, 15, 30, 60, 90, 120, 180)
 internal class VideoTrackDialog(
     private val activity: Activity,
     private val video: VideoController,
+    private val style: () -> Unit,
 ) {
     private var dialog: AlertDialog? = null
     private val copier = Executors.newSingleThreadExecutor()
@@ -152,10 +153,12 @@ internal class VideoTrackDialog(
         val options = listOf(VideoTrack(null, null, "Off", null, true)) + source.tracks.subtitles
         val local = video.loadedSubtitle
         val files = canLoadFiles
+        val load = options.size + if (local != null) 1 else 0
         val labels =
             options.map { it.label + if (it.selectable) "" else " — unavailable" } +
                 listOfNotNull(local?.name) +
-                listOfNotNull("Load subtitle file".takeIf { files })
+                listOfNotNull("Load subtitle file".takeIf { files }) +
+                activity.getString(R.string.playback_subtitle_style)
         choose(
             "Subtitles",
             labels,
@@ -175,7 +178,8 @@ internal class VideoTrackDialog(
                             offsetMillis = 0,
                         )
                     )
-                files && which == labels.lastIndex ->
+                which == labels.lastIndex -> style()
+                files && which == load ->
                     activity.startActivityForResult(DocumentProviders.openIntent(), SUBTITLE_FILE_REQUEST)
             }
         }

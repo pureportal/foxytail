@@ -21,7 +21,6 @@ import android.widget.Toast
 import androidx.media3.common.Player
 import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R.drawable as Media3Drawables
 import net.foxytail.media.ambient.AmbientPlayerDialog
 
@@ -41,6 +40,7 @@ class PlaybackActivity : Activity() {
     private lateinit var ambient: ImageButton
     private lateinit var sound: ImageButton
     private lateinit var options: ImageButton
+    private lateinit var speed: ImageButton
     private lateinit var transcript: ImageButton
     private lateinit var frame: ImageButton
     private lateinit var title: TextView
@@ -49,6 +49,9 @@ class PlaybackActivity : Activity() {
     private lateinit var streamDialog: VideoStreamDialog
     private lateinit var ambientDialog: AmbientPlayerDialog
     private lateinit var optionsDialog: VideoOptionsDialog
+    private lateinit var styleDialog: SubtitleStyleDialog
+    private lateinit var captions: PlaybackPreferences
+    private var controlsVisible = false
     private lateinit var frameCapture: VideoFrameCapture
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
@@ -103,17 +106,32 @@ class PlaybackActivity : Activity() {
         view.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 showTitle(title.text, visibility == View.VISIBLE)
-                view.subtitleView?.setBottomPaddingFraction(
-                    if (visibility == View.VISIBLE) CONTROLS_SUBTITLE_PADDING
-                    else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
-                )
+                controlsVisible = visibility == View.VISIBLE
+                styleSubtitles()
                 if (visibility != View.VISIBLE) skip.controlsHidden()
             }
         )
+        view.subtitleView?.addOnLayoutChangeListener {
+            subtitles,
+            _,
+            top,
+            _,
+            bottom,
+            _,
+            oldTop,
+            _,
+            oldBottom ->
+            if (bottom - top != oldBottom - oldTop) subtitles.post { styleSubtitles() }
+        }
         pictureDialog = VideoPictureDialog(this, view)
         streamDialog = VideoStreamDialog(this)
         ambientDialog = AmbientPlayerDialog(this)
         optionsDialog = VideoOptionsDialog(this)
+        styleDialog =
+            SubtitleStyleDialog(this) {
+                captions = it
+                styleSubtitles()
+            }
         frameCapture = VideoFrameCapture(this, view)
         remote =
             PlaybackRemote(
@@ -177,6 +195,10 @@ class PlaybackActivity : Activity() {
             controlButton(R.string.playback_options, R.drawable.playback_options) {
                 video?.let(optionsDialog::playback)
             }
+        speed =
+            controlButton(R.string.playback_speed, Media3Drawables.exo_styled_controls_speed) {
+                PlayerStore.player?.let(optionsDialog::speed)
+            }
         transcript =
             controlButton(R.string.playback_transcript, R.drawable.playback_transcript) {
                 transcriptDialog?.open()
@@ -191,6 +213,7 @@ class PlaybackActivity : Activity() {
                     frame,
                     ambient,
                     options,
+                    speed,
                     sleep,
                     sound,
                     picture,
@@ -287,6 +310,7 @@ class PlaybackActivity : Activity() {
         streamDialog.close()
         ambientDialog.close()
         optionsDialog.close()
+        styleDialog.close()
         show(ambient, ambientDialog.available)
         engine?.removeListener(screen)
         engine = PlayerStore.player
@@ -295,7 +319,10 @@ class PlaybackActivity : Activity() {
         showTitle(engine?.mediaMetadata?.title, view.isControllerFullyVisible)
         video = PlayerStore.video
         video?.changed = changed
-        trackDialog = video?.let { VideoTrackDialog(this, it) }
+        trackDialog =
+            video?.let { current -> VideoTrackDialog(this, current) { styleDialog.show(current) } }
+        captions = video?.preferences ?: PlaybackPreferences.read(this)
+        styleSubtitles()
         chapterDialog = video?.let { VideoChapterDialog(this, it) }
         transcriptDialog = video?.let { VideoTranscriptDialog(this, it) }
         skip.attach(video)
@@ -340,6 +367,7 @@ class PlaybackActivity : Activity() {
         show(sleep, source != null)
         show(sound, PlayerStore.sound?.let { it.boostAvailable || it.nightAvailable } == true)
         show(options, current?.let(optionsDialog::hasPlaybackOptions) == true)
+        show(speed, PlayerStore.picture != null)
         show(picture, source != null)
         show(stream, engine != null && PlayerStore.music == null)
         show(quality, source != null && source.tracks.qualities.isNotEmpty())
@@ -380,6 +408,7 @@ class PlaybackActivity : Activity() {
         view.setExtraAdGroupMarkers(markers.toLongArray(), BooleanArray(markers.size))
         preparing.visibility = if (current?.busy == true) View.VISIBLE else View.GONE
         if (current?.busy == true) trackDialog?.close()
+        if (current?.busy == true) styleDialog.close()
         if (current?.busy == true) chapterDialog?.close()
         if (current?.busy == true) transcriptDialog?.close()
         if (current?.errorCode != null && current.errorCode != lastError) {
@@ -396,6 +425,10 @@ class PlaybackActivity : Activity() {
                     .also { it.show() }
         }
         lastError = current?.errorCode
+    }
+
+    private fun styleSubtitles() {
+        view.subtitleView?.let { SubtitleStyle.apply(it, captions, controlsVisible) }
     }
 
     private fun showTitle(text: CharSequence?, controls: Boolean) {
@@ -424,7 +457,6 @@ class PlaybackActivity : Activity() {
 
     private companion object {
         const val CHAPTER_MARKER_COLOR = 0xCCFFFFFF.toInt()
-        const val CONTROLS_SUBTITLE_PADDING = 0.22f
     }
 
     private fun show(button: ImageButton, visible: Boolean) {
@@ -473,6 +505,7 @@ class PlaybackActivity : Activity() {
         if (::streamDialog.isInitialized) streamDialog.close()
         if (::ambientDialog.isInitialized) ambientDialog.close()
         if (::optionsDialog.isInitialized) optionsDialog.close()
+        if (::styleDialog.isInitialized) styleDialog.close()
         if (::frameCapture.isInitialized) frameCapture.release()
         super.onDestroy()
     }

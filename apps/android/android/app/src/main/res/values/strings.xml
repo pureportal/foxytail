@@ -6,6 +6,8 @@
   <string name="playback_quality">Quality</string>
   <string name="playback_subtitles">Subtitles</string>
   <string name="playback_subtitle_delay">Subtitle delay</string>
+  <string name="playback_subtitle_style">Subtitle style</string>
+  <string name="playback_speed">Speed</string>
   <string name="playback_chapters">Chapters</string>
   <string name="playback_picture">Picture</string>
   <string name="ambient_light">Ambient light</string>
