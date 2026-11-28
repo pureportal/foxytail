@@ -1,6 +1,5 @@
 package net.foxytail.media
 
-import android.content.Intent
 import android.net.Uri
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -18,11 +17,7 @@ internal class DocumentPicker(private val context: ReactApplicationContext) {
     private var pending: Selection? = null
     private var closed = false
 
-    fun available(): Boolean =
-        Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-            .resolveActivity(context.packageManager) != null
+    fun available() = DocumentProviders.available(context.packageManager)
 
     fun chooseText(promise: Promise) = choose(Kind.Text, promise)
 

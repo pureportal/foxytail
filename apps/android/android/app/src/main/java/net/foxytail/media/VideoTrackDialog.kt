@@ -2,7 +2,6 @@ package net.foxytail.media
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent
 import android.net.Uri
 import android.util.TypedValue
 import android.view.Gravity
@@ -177,16 +176,13 @@ internal class VideoTrackDialog(
                         )
                     )
                 files && which == labels.lastIndex ->
-                    activity.startActivityForResult(fileChooser(), SUBTITLE_FILE_REQUEST)
+                    activity.startActivityForResult(DocumentProviders.openIntent(), SUBTITLE_FILE_REQUEST)
             }
         }
     }
 
     val canLoadFiles: Boolean
-        get() = fileChooser().resolveActivity(activity.packageManager) != null
-
-    private fun fileChooser() =
-        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        get() = DocumentProviders.available(activity.packageManager)
 
     fun subtitleFileChosen(uri: Uri) {
         val itemId = video.source.itemId
