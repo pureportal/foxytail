@@ -7,6 +7,7 @@ import android.view.accessibility.CaptioningManager
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal object SubtitleStyle {
     private const val CONTROLS_PADDING = 0.22f
     private const val MIDDLE_PADDING = 0.45f
