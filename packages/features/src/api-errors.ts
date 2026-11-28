@@ -355,6 +355,7 @@ const errorText: Record<string, string> = {
   integration_unavailable: "The download service is unavailable. Try again later.",
 };
 export function message(error: unknown) {
+  if (typeof error === "string") return errorText[error] ?? "Request failed. Try again.";
   if (error instanceof Error && error.name === "AbortError")
     return "Server did not respond. Try again.";
   if (error instanceof ApiError && error.code === "request_failed" && error.status >= 500)

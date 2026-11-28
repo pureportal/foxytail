@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
 import { UploadQueue, type UploadEntry } from "../packages/features/src/uploads.ts";
+import { message } from "../packages/features/src/api-errors.ts";
 
 type Stored = { received: number; state: string };
 
@@ -90,4 +91,12 @@ test("a resumed upload only accepts the same file", async () => {
   assert.equal(queue.attach("paused", new File([new Uint8Array(9)], "Film.mkv")), false);
   assert.equal(queue.attach("paused", new File([new Uint8Array(10)], "Other.mkv")), false);
   queue.stop();
+});
+
+test("stored upload error codes read as their messages", () => {
+  assert.equal(
+    message("library_folder_unavailable"),
+    "No library folder is available for this title. Check Settings → Libraries.",
+  );
+  assert.equal(message("unknown_code"), "Request failed. Try again.");
 });
