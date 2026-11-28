@@ -3,7 +3,7 @@ import { Image, Platform, View } from "react-native";
 import { ApiError, youtube_account, youtube_sign_out, type Api } from "@foxytail/sdk";
 import type { Identity, YoutubeAccount } from "@foxytail/contracts";
 import { parseYoutubeLink, type YoutubeView } from "@foxytail/features";
-import { IconButton, SearchField, useStyles } from "../controls";
+import { Button, IconButton, SearchField, useStyles } from "../controls";
 import { Tabs } from "../PageHeading";
 import { Icon } from "../Icon";
 import { Text } from "../ThemedText";
@@ -39,7 +39,17 @@ function activeTab(view: YoutubeView): Tab | null {
   return view.kind === "history" ? "library" : null;
 }
 
-export function YouTube({ api, identity, run }: { api: Api; identity: Identity; run: Run }) {
+export function YouTube({
+  api,
+  identity,
+  run,
+  openSettings,
+}: {
+  api: Api;
+  identity: Identity;
+  run: Run;
+  openSettings: () => void;
+}) {
   const styles = useStyles();
   const palette = usePalette();
   const [account, setAccount] = useState<YoutubeAccount | null>(null);
@@ -76,11 +86,11 @@ export function YouTube({ api, identity, run }: { api: Api; identity: Identity; 
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Icon name="youtube" size={40} color={palette.muted} />
         <Text style={textStyles.section}>YouTube is not set up</Text>
-        <Text style={styles.muted}>
-          {identity.admin
-            ? "Set it up in Settings → YouTube in the web app."
-            : "An administrator can set it up in Settings."}
-        </Text>
+        {identity.admin ? (
+          <Button primary icon="settings" title="Set up YouTube" action={openSettings} />
+        ) : (
+          <Text style={styles.muted}>An administrator can set it up in Settings.</Text>
+        )}
       </View>
     );
   if (!account.profile) return <YoutubeSignIn api={api} account={account} onChange={setAccount} />;

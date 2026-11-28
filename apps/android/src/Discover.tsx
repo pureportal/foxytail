@@ -336,6 +336,7 @@ export function Discover({
   run,
   openRequests,
   openLibrary,
+  initialKind,
 }: {
   api: Api;
   identity: Identity;
@@ -343,10 +344,11 @@ export function Discover({
   run: Run;
   openRequests: () => void;
   openLibrary: (tab: "books" | "music") => void;
+  initialKind: DiscoverKind;
 }) {
   const styles = useStyles();
   const rows = useRef<FlatList<DiscoverListEntry>>(null);
-  const [search, setSearch] = useState(browse);
+  const [search, setSearch] = useState<DiscoverSearch>(() => ({ ...browse, kind: initialKind }));
   const [list, setList] = useState<DiscoverList | null>(null);
   const [returnList, setReturnList] = useState<DiscoverList | null>(null);
   const [query, setQuery] = useState("");

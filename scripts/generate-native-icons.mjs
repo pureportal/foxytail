@@ -14,6 +14,7 @@ const icons = {
   music: "Music2",
   book: "BookOpen",
   collections: "Layers",
+  library: "LibraryBig",
   offline: "ArrowDownToLine",
   requests: "ClipboardList",
   download: "Download",

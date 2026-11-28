@@ -23,6 +23,7 @@ import {
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
+import { ManageLibraries } from "./ManageLibraries";
 import { BookBrowsing } from "./BookBrowsing";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { PageHeading, Tabs } from "./PageHeading";
@@ -79,6 +80,8 @@ function BookShelf({
   );
 }
 
+const bookKinds = ["book", "children", "comic", "manga"] as const;
+
 export function Books({
   api,
   run,
@@ -87,6 +90,9 @@ export function Books({
   readRemotely,
   returnTo,
   browsingMemory,
+  admin,
+  findBooks,
+  manageLibraries,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -95,6 +101,9 @@ export function Books({
   readRemotely: ((book: string) => Promise<void>) | null;
   returnTo?: ReturnTo;
   browsingMemory: BrowsingMemory;
+  admin: boolean;
+  findBooks: (() => void) | null;
+  manageLibraries: () => void;
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
@@ -427,7 +436,18 @@ export function Books({
                 />
               )
             }
-          />
+          >
+            {findBooks && <Button icon="discover" title="Find books" action={findBooks} />}
+            {admin && (
+              <ManageLibraries
+                api={api}
+                kinds={bookKinds}
+                library=""
+                run={run}
+                manage={manageLibraries}
+              />
+            )}
+          </PageHeading>
           {!filtered && state.reading.length > 0 && (
             <>
               <Text accessibilityRole="header" style={[styles.section, { marginBottom: 8 }]}>
@@ -482,7 +502,15 @@ export function Books({
                   }
                 : undefined
             }
-          />
+          >
+            {!filtered && !showSeries && (
+              <Text style={styles.text}>
+                {admin
+                  ? "Add a folder of type Books, Comics or Manga to a library in Settings."
+                  : "Ask an administrator for library access."}
+              </Text>
+            )}
+          </EmptyCatalog>
         )
       }
       renderItem={({ item: row }) =>

@@ -41,10 +41,12 @@ export function Downloads({
   api,
   run,
   selection,
+  configure,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   selection: NzbSelection;
+  configure: () => void;
 }) {
   const styles = useStyles();
   const [libraries, setLibraries] = useState<Library[]>([]);
@@ -221,6 +223,11 @@ export function Downloads({
               reconnect={() => change(() => downloader_reconnect(api))}
             />
           )}
+          {settings?.state === "unconfigured" && (
+            <View style={styles.row}>
+              <Button primary icon="settings" title="Set up downloader" action={configure} />
+            </View>
+          )}
           {downloads.space && <DownloadSpace space={downloads.space} />}
           {uploading && (
             <NzbUpload
@@ -235,7 +242,11 @@ export function Downloads({
           )}
         </View>
       }
-      ListEmptyComponent={queueLoaded ? <Text style={styles.text}>No downloads.</Text> : undefined}
+      ListEmptyComponent={
+        queueLoaded && settings?.state !== "unconfigured" ? (
+          <Text style={styles.text}>No downloads.</Text>
+        ) : undefined
+      }
       renderItem={({ item }) =>
         item.type === "heading" ? (
           <Text accessibilityRole="header" style={[styles.section, { marginTop: 12 }]}>

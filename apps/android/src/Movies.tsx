@@ -24,6 +24,7 @@ import { PageHeading } from "./PageHeading";
 import { LibraryViewTabs } from "./LibraryViewTabs";
 import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
+import { ManageLibraries } from "./ManageLibraries";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { movieActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
@@ -258,6 +259,15 @@ export function Movies({
                             setReviewing(true);
                           })
                         }
+                      />
+                    )}
+                    {admin && (
+                      <ManageLibraries
+                        api={api}
+                        kinds={movieKinds}
+                        library={state.filters.library}
+                        run={run}
+                        manage={manageLibraries}
                       />
                     )}
                     {admin && (

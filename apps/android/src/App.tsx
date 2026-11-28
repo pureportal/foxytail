@@ -72,6 +72,7 @@ import {
   message,
   offlineOwner,
   receiveRemoteCommands,
+  type DiscoverKind,
   type TitleTarget,
   type VideoQueueStart,
 } from "@foxytail/features";
@@ -157,6 +158,10 @@ export function App() {
   const playIntent = useRef(0);
   const [tab, setTab] = useState<NativeTab>("home");
   const [discoverKept, setDiscoverKept] = useState(false);
+  const [discoverStart, setDiscoverStart] = useState<{
+    kind: DiscoverKind;
+    request: number;
+  } | null>(null);
   if (tab === "discover" && !discoverKept) setDiscoverKept(true);
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [assistant, setAssistant] = useState(false);
@@ -1150,9 +1155,13 @@ export function App() {
       setTab("music");
     }
   }
-  function manageLibraries() {
+  function openSettings(page: SettingsPage) {
     selectTab("settings");
-    setSettingsPage("libraries");
+    setSettingsPage(page);
+  }
+  function findBooks() {
+    setDiscoverStart((current) => ({ kind: "books", request: (current?.request ?? 0) + 1 }));
+    selectTab("discover");
   }
   function openFranchise(id: string, from?: TitleTarget) {
     setReturnTab(tab);
@@ -1506,7 +1515,8 @@ export function App() {
                     style={{ flex: 1, minHeight: 0 }}
                   >
                     <Discover
-                      key={`${identity.profile_id}:${identity.unlocked}`}
+                      key={`${identity.profile_id}:${identity.unlocked}:${discoverStart?.request ?? 0}`}
+                      initialKind={discoverStart?.kind ?? "movie"}
                       api={api!}
                       identity={identity}
                       active={tab === "discover"}
@@ -1533,6 +1543,7 @@ export function App() {
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
                   run={run}
+                  configure={() => openSettings("downloader")}
                   selection={{
                     file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
                     pendingUnlock: pendingNzbUnlock,
@@ -1556,7 +1567,7 @@ export function App() {
                   openFranchise={openFranchise}
                   openFranchises={openFranchises}
                   focusViewTabs={viewSwitched}
-                  manageLibraries={manageLibraries}
+                  manageLibraries={() => openSettings("libraries")}
                   browsingMemory={browsingMemory}
                 />
               )}
@@ -1575,7 +1586,7 @@ export function App() {
                   openFranchise={openFranchise}
                   openFranchises={openFranchises}
                   focusViewTabs={viewSwitched}
-                  manageLibraries={manageLibraries}
+                  manageLibraries={() => openSettings("libraries")}
                   browsingMemory={browsingMemory}
                 />
               )}
@@ -1585,6 +1596,7 @@ export function App() {
                   api={api!}
                   identity={identity}
                   run={run}
+                  openSettings={() => openSettings("youtube")}
                 />
               )}
               {tab === "ask" && (
@@ -1648,6 +1660,9 @@ export function App() {
                   }
                   returnTo={returnTo}
                   browsingMemory={browsingMemory}
+                  admin={identity.admin}
+                  findBooks={identity.child ? null : findBooks}
+                  manageLibraries={() => openSettings("libraries")}
                 />
               )}
               {tab === "offline" && owner && (

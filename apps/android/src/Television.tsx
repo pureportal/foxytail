@@ -22,6 +22,7 @@ import { seriesActions } from "./catalogActions";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
+import { ManageLibraries } from "./ManageLibraries";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { EpisodeRow } from "./EpisodeRow";
 import { DownloadAction } from "./offline/DownloadAction";
@@ -484,6 +485,15 @@ export function Television({
                         setFilesOpen(true);
                         void run(() => model.reviews());
                       }}
+                    />
+                  )}
+                  {admin && (
+                    <ManageLibraries
+                      api={api}
+                      kinds={seriesKinds}
+                      library={state.filters.library}
+                      run={run}
+                      manage={manageLibraries}
                     />
                   )}
                   {admin && (
