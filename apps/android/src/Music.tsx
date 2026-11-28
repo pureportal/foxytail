@@ -59,10 +59,10 @@ export function Music({
           <Tabs
             options={[
               ["albums", "Albums"],
-              ["artists", "Artists"],
-              ["queue", "Queue"],
               ["playlists", "Playlists"],
               ["tracks", "Tracks"],
+              ["queue", "Queue"],
+              ["artists", "Artists"],
             ]}
             value={view}
             change={setView}
