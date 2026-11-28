@@ -343,6 +343,7 @@ export function Books({
                   render={(other) => (
                     <MediaPoster
                       api={api}
+                      icon="book"
                       artwork={other.artwork}
                       title={other.title}
                       meta={meta(other)}
@@ -359,6 +360,7 @@ export function Books({
         renderItem={({ item }) => (
           <MediaPoster
             api={api}
+            icon="book"
             artwork={item.artwork}
             title={item.title}
             meta={meta(item)}
@@ -436,6 +438,7 @@ export function Books({
                 render={(book) => (
                   <MediaPoster
                     api={api}
+                    icon="book"
                     artwork={book.artwork}
                     title={book.title}
                     meta={meta(book)}
@@ -486,6 +489,7 @@ export function Books({
         row.type === "book" ? (
           <MediaPoster
             api={api}
+            icon="book"
             artwork={row.book.artwork}
             title={row.book.title}
             meta={meta(row.book)}
@@ -500,6 +504,7 @@ export function Books({
         ) : (
           <MediaPoster
             api={api}
+            icon="book"
             artwork={row.series.artwork}
             title={row.series.name}
             meta={seriesMeta(row.series)}

@@ -6,6 +6,7 @@ import {
   catalogSearchScopes,
   searchCatalog,
   searchUnownedMovies,
+  titlePosterIcons,
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
@@ -152,6 +153,7 @@ function Rail({
         renderItem={({ item, index }): ReactElement => (
           <MediaPoster
             api={api}
+            icon={titlePosterIcons[item.target.type]}
             artwork={item.artwork}
             title={item.title}
             meta={item.meta}

@@ -2,6 +2,7 @@ import {
   ratingBadge,
   ratingGroupLabels,
   ratingSourceLabel,
+  type PosterIcon,
   type RatingGroup,
   type TitleRating,
 } from "@foxytail/features";
@@ -72,6 +73,7 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
 export const MediaPoster = memo(function MediaPoster({
   api,
   artwork,
+  icon = "movies",
   title,
   meta,
   progress,
@@ -91,6 +93,7 @@ export const MediaPoster = memo(function MediaPoster({
 }: {
   api: Api;
   artwork?: ArtworkRef | null;
+  icon?: PosterIcon;
   title: string;
   meta?: string;
   progress?: number;
@@ -173,12 +176,9 @@ export const MediaPoster = memo(function MediaPoster({
               ]}
             />
           ) : (
-            <Text
-              style={[textStyles.small, { color: palette.muted, textAlign: "center", padding: 12 }]}
-              numberOfLines={4}
-            >
-              {title}
-            </Text>
+            <View style={{ alignItems: "center", opacity: 0.7 }}>
+              <Icon name={icon} size={40} color={palette.muted} />
+            </View>
           )}
           {watched && (
             <View

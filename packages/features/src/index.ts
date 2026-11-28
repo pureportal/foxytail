@@ -4,10 +4,13 @@ export {
   Catalog,
   itemTitle,
   itemTitles,
+  itemPosterIcon,
+  titlePosterIcons,
   catalogSectionLabels,
   catalogSortLabels,
   titleTargetLabels,
   type CatalogFilter,
+  type PosterIcon,
   type TitleTarget,
 } from "./catalog.ts";
 export { LyricsView, activeLyrics, type LyricsSession } from "./lyrics.ts";

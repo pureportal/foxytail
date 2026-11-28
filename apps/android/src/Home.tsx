@@ -4,6 +4,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Book, Identity, Item, RequestSummary } from "@foxytail/contracts";
 import {
   cachedHome,
+  itemPosterIcon,
   itemTitle,
   loadHome,
   readingPercent,
@@ -376,6 +377,7 @@ export function Home({
       <MediaPoster
         api={api}
         artwork={item.artwork}
+        icon={itemPosterIcon(item)}
         title={item.parent_title ?? item.title}
         meta={itemMeta(item)}
         watched={target?.type === "movie" && item.watched === true}
@@ -480,6 +482,7 @@ export function Home({
               render={(book) => (
                 <MediaPoster
                   api={api}
+                  icon="book"
                   artwork={book.artwork}
                   title={book.title}
                   meta={bookMeta(book)}

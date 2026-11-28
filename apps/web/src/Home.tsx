@@ -3,7 +3,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Identity, Item } from "@foxytail/contracts";
 import {
   cachedHome,
-  isBookKind,
+  itemPosterIcon,
   itemTitle,
   loadHome,
   requestGroupLabels,
@@ -38,13 +38,6 @@ const shelves: Record<HomeShelf["section"], { title: string; screen: Screen }> =
   music: { title: "Recently added music", screen: "Music" },
   books: { title: "Recently added books", screen: "Books" },
 };
-
-const posterIcons = {
-  movie: "movies",
-  series: "series",
-  release: "music",
-  book: "book",
-} as const satisfies Record<TitleTarget["type"], IconName>;
 
 function shelfMeta(item: Item) {
   const year = typeof item.metadata.year === "number" ? item.metadata.year : null;
@@ -292,9 +285,7 @@ export function Home({
                   id={item.id}
                   title={title}
                   artwork={item.artwork}
-                  icon={
-                    target ? posterIcons[target.type] : isBookKind(item.kind) ? "book" : "music"
-                  }
+                  icon={itemPosterIcon(item)}
                   square={item.kind === "music"}
                   watched={target?.type === "movie" && item.watched === true}
                   progress={

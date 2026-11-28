@@ -521,6 +521,7 @@ export function Television({
       renderItem={({ item, index }) => (
         <MediaPoster
           api={api}
+          icon="series"
           artwork={item.artwork}
           ratings={item.ratings}
           title={item.title}

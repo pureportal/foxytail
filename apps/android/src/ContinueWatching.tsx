@@ -6,6 +6,7 @@ import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features
 import { themeMetrics } from "@foxytail/design";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { Button } from "./controls";
+import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import { useTheme } from "./ThemeProvider";
@@ -80,6 +81,11 @@ const Card = memo(function Card({
             outlineOffset: 3,
           }}
         >
+          {!focused && (
+            <View style={[artworkFill, { alignItems: "center", justifyContent: "center" }]}>
+              <Icon name={series ? "series" : "movies"} size={24} color={palette.muted} />
+            </View>
+          )}
           {item.artwork && (
             <ArtworkImage
               api={api}
@@ -87,6 +93,27 @@ const Card = memo(function Card({
               variant={item.artwork.backdrop_fingerprint ? "backdrop" : "poster"}
               style={artworkFill}
             />
+          )}
+          {focused && (
+            <View
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                width: 52,
+                height: 52,
+                marginTop: -26,
+                marginLeft: -26,
+                borderRadius: 26,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.25)",
+                backgroundColor: "rgba(255,255,255,0.16)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon name="play" size={20} color="#ffffff" />
+            </View>
           )}
           {started && <ProgressBar value={progress(item)} />}
         </View>

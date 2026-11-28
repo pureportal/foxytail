@@ -199,6 +199,7 @@ export function MusicLibrary({
                       <MediaPoster
                         key={release.id}
                         api={api}
+                        icon="music"
                         artwork={release.artwork}
                         title={release.title}
                         meta={release.year ? String(release.year) : undefined}
@@ -297,6 +298,7 @@ export function MusicLibrary({
       renderItem={({ item: release }) => (
         <MediaPoster
           api={api}
+          icon="music"
           artwork={release.artwork}
           title={release.title}
           meta={

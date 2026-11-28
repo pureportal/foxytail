@@ -26,6 +26,21 @@ export function itemTitle(item: Item): TitleTarget | null {
   return null;
 }
 
+export type PosterIcon = "movies" | "series" | "music" | "book";
+
+export const titlePosterIcons: Record<TitleTarget["type"], PosterIcon> = {
+  movie: "movies",
+  series: "series",
+  release: "music",
+  book: "book",
+};
+
+export function itemPosterIcon(item: Item): PosterIcon {
+  const target = itemTitle(item);
+  if (target) return titlePosterIcons[target.type];
+  return item.kind === "series" || item.kind === "music" ? item.kind : "movies";
+}
+
 export function itemTitles(items: Item[]) {
   const titles = new Map<string, { target: TitleTarget; title: string }>();
   for (const item of items) {
