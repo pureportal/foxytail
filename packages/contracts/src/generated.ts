@@ -415,6 +415,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/api-tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["auth_create_api_token"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/approve": {
     parameters: {
       query?: never;
@@ -3969,6 +3985,9 @@ export interface components {
       version: string;
       version_code: number;
     };
+    ApiTokenInput: {
+      name: string;
+    };
     Appearance: {
       theme?: Record<string, never> | null;
     };
@@ -4482,6 +4501,11 @@ export interface components {
       report_problems: boolean;
     };
     Conversion: "auto" | "audio" | "video";
+    CreatedApiToken: {
+      id: string;
+      name: string;
+      token: string;
+    };
     Decision: {
       audio_codec: string;
       audio_conversion: boolean;
@@ -4503,6 +4527,7 @@ export interface components {
     Device: {
       account_id: string;
       administration: boolean;
+      api_token: boolean;
       created_at?: string | null;
       current: boolean;
       device: boolean;
@@ -7908,6 +7933,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ArtworkSelectionChanged"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  auth_create_api_token: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApiTokenInput"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedApiToken"];
         };
       };
       default: {

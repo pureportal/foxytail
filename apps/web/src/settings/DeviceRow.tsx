@@ -25,7 +25,13 @@ export function DeviceRow({
       <Icon name="devices" />
       <div className="device-name">
         <strong>{name}</strong>
-        <span>{device.current ? "This device" : `Last active ${dateTime(device.last_seen)}`}</span>
+        <span>
+          {device.current
+            ? "This device"
+            : device.api_token && device.last_seen === device.created_at
+              ? "Never used"
+              : `Last active ${dateTime(device.last_seen)}`}
+        </span>
         <span>
           {device.username}
           {device.profile_name !== device.username && ` · ${device.profile_name}`}
@@ -54,7 +60,15 @@ export function DeviceRow({
             <dt>Access</dt>
             <dd>{device.administration ? "Administrator" : "Standard"}</dd>
             <dt>Connection</dt>
-            <dd>{device.shared ? "Shared device" : device.device ? "Paired device" : "Browser"}</dd>
+            <dd>
+              {device.api_token
+                ? "API token"
+                : device.shared
+                  ? "Shared device"
+                  : device.device
+                    ? "Paired device"
+                    : "Browser"}
+            </dd>
             {device.created_at && (
               <>
                 <dt>Signed in</dt>
@@ -68,7 +82,7 @@ export function DeviceRow({
               </>
             )}
             <dt>Expires</dt>
-            <dd>{dateTime(device.expires_at)}</dd>
+            <dd>{device.api_token ? "Never" : dateTime(device.expires_at)}</dd>
             {device.user_agent && (
               <>
                 <dt>User agent</dt>
@@ -81,7 +95,7 @@ export function DeviceRow({
       {actions}
       {!device.current && (
         <button className="danger" disabled={busy} onClick={revoke}>
-          Revoke device
+          {device.api_token ? "Revoke token" : "Revoke device"}
         </button>
       )}
     </li>

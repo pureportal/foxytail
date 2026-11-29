@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 pub mod access;
 pub mod accounts;
+pub mod api_tokens;
 pub mod appearance;
 pub mod avatar;
 mod browser;

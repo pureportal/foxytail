@@ -284,6 +284,7 @@ pub struct Device {
     pub device: bool,
     pub administration: bool,
     pub shared: bool,
+    pub api_token: bool,
     pub viewers: Vec<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]

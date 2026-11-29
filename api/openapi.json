@@ -1676,6 +1676,53 @@
         ]
       }
     },
+    "/api/v1/auth/api-tokens": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_create_api_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiTokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiToken"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/approve": {
       "post": {
         "tags": [
@@ -16465,6 +16512,17 @@
           }
         }
       },
+      "ApiTokenInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Appearance": {
         "type": "object",
         "properties": {
@@ -18998,6 +19056,26 @@
           "video"
         ]
       },
+      "CreatedApiToken": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
       "Decision": {
         "type": "object",
         "required": [
@@ -19103,6 +19181,7 @@
           "device",
           "administration",
           "shared",
+          "api_token",
           "viewers"
         ],
         "properties": {
@@ -19111,6 +19190,9 @@
             "format": "uuid"
           },
           "administration": {
+            "type": "boolean"
+          },
+          "api_token": {
             "type": "boolean"
           },
           "created_at": {

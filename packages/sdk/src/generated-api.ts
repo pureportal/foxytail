@@ -344,6 +344,19 @@ export function auth_create_account(
   >(route, "POST", body, options);
 }
 
+export function auth_create_api_token(
+  api: Api,
+  body: NonNullable<
+    operations["auth_create_api_token"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["auth_create_api_token"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/auth/api-tokens";
+  return api.request<
+    operations["auth_create_api_token"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
 export function auth_delete_account(
   api: Api,
   parameters: operations["auth_delete_account"]["parameters"]["path"],

@@ -6,6 +6,24 @@ for (const width of [1280, 390]) {
   test(`device details and revocation keep the current browser at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await layoutFixture(page);
+    const token: Device = {
+      id: "hearth",
+      name: "Hearth",
+      current: false,
+      device: false,
+      revoked: false,
+      administration: true,
+      account_id: "layout-account",
+      username: "alex",
+      profile_name: "Family",
+      shared: false,
+      api_token: true,
+      viewers: [],
+      user_agent: null,
+      created_at: "2026-11-05T10:00:00Z",
+      last_seen: "2026-11-05T10:00:00Z",
+      expires_at: "9999-12-31T00:00:00Z",
+    };
     let devices: Device[] = ["current", "other", "tv"].map((id) => ({
       id,
       name: id === "tv" ? "Living room TV" : "Browser",
@@ -17,6 +35,7 @@ for (const width of [1280, 390]) {
       username: "alex",
       profile_name: "Family",
       shared: false,
+      api_token: false,
       viewers: [],
       user_agent:
         id === "tv"
@@ -26,6 +45,7 @@ for (const width of [1280, 390]) {
       last_seen: "2026-11-05T11:00:00Z",
       expires_at: "2026-11-12T10:00:00Z",
     }));
+    devices.push(token);
     const revoked: string[] = [];
     await page.route("**/api/v1/devices**", async (route) => {
       if (route.request().method() === "DELETE") {
@@ -39,7 +59,13 @@ for (const width of [1280, 390]) {
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Devices");
     const rows = page.locator(".device-list > li");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
+    const tokenRow = rows.filter({ hasText: "Hearth" });
+    await expect(tokenRow).toContainText("Never used");
+    await expect(tokenRow.getByRole("button", { name: "Revoke token", exact: true })).toBeVisible();
+    await tokenRow.locator("summary").click();
+    await expect(tokenRow.locator("dl")).toContainText("API token");
+    await expect(tokenRow.locator("dl")).toContainText("Never");
     const current = rows.filter({ hasText: "This device" });
     await expect(current).toContainText("Chrome on Windows");
     await expect(current).toContainText("alex · Family");
@@ -59,8 +85,9 @@ for (const width of [1280, 390]) {
     expect(revoked).toEqual([]);
     await page.getByRole("button", { name: "Revoke other devices", exact: true }).click();
     await respondToConfirmation(page, true);
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
     await expect(current).toBeVisible();
+    await expect(tokenRow).toBeVisible();
     expect(revoked).toEqual(["other", "tv"]);
     await expect(
       page.getByRole("button", { name: "Revoke other devices", exact: true }),
@@ -93,6 +120,7 @@ test("administrators reassign a paired device of another account to shared use",
     username: "sam",
     profile_name: "Sam",
     shared: false,
+    api_token: false,
     viewers: [],
     user_agent: null,
     created_at: "2026-11-05T10:00:00Z",
@@ -115,7 +143,7 @@ test("administrators reassign a paired device of another account to shared use",
   });
   await household.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Sam's TV", exact: true });
-  await expect(dialog.getByLabel("Account", { exact: true })).toHaveValue("sam");
+  await expect(dialog.getByRole("combobox", { name: "Account", exact: true })).toHaveValue("sam");
   await expect(dialog.getByLabel("Administration", { exact: true })).toHaveCount(0);
   await dialog.getByLabel("Name", { exact: true }).fill("Living room");
   await dialog.getByLabel("Shared", { exact: true }).check();
