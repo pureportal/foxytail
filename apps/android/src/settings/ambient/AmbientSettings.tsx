@@ -17,6 +17,7 @@ import { textStyles } from "../../typography";
 import { OptionStepper } from "../../Stepper";
 import { AddController } from "./AddController";
 import { ControllerEditor } from "./ControllerEditor";
+import { useDeviceSettings } from "../../deviceSettingsContext";
 import {
   readAmbientSettings,
   requestScreenCapture,
@@ -70,41 +71,15 @@ function ControllerRow({ controller, open }: { controller: AmbientController; op
   );
 }
 
-export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => Promise<void> }) {
-  const styles = useStyles();
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [capturing, setCapturing] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const refreshCapture = useCallback(
-    () => void run(async () => setCapturing(await screenCapturing())),
-    [run],
-  );
-  const askCapture = () => void run(async () => setCapturing(await requestScreenCapture()));
-  useEffect(() => {
-    void run(async () => setSettings(await readAmbientSettings()));
-    refreshCapture();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refreshCapture();
-    });
-    return () => subscription.remove();
-  }, [run, refreshCapture]);
-  if (!settings) return null;
-  const change = (next: Settings) => {
-    setSettings(next);
-    void run(() => saveAmbientSettings(next));
-  };
-  const changeController = (next: AmbientController) =>
-    change({
-      ...settings,
-      controllers: settings.controllers.map((entry) => (entry.id === next.id ? next : entry)),
-    });
-  const edited = settings.controllers.find((controller) => controller.id === editing);
+export function AmbientFields({
+  settings,
+  change,
+}: {
+  settings: Settings;
+  change: (settings: Settings) => void;
+}) {
   return (
-    <ScrollView
-      style={pageScroll.style}
-      contentContainerStyle={[pageScroll.contentContainerStyle, styles.form, { maxWidth: 760 }]}
-    >
+    <>
       <Check
         label="Ambient light"
         value={settings.enabled}
@@ -115,16 +90,8 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
         label="Source"
         value={settings.mode}
         options={ambientModes}
-        change={(mode) => {
-          change({ ...settings, mode });
-          if (mode === "screen" && !capturing) askCapture();
-        }}
+        change={(mode) => change({ ...settings, mode })}
       />
-      {settings.enabled && settings.mode === "screen" && !capturing && (
-        <View style={styles.row}>
-          <Button title="Allow screen capture" primary action={askCapture} />
-        </View>
-      )}
       <OptionStepper
         label="Brightness"
         value={settings.brightness}
@@ -142,6 +109,65 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
         value={settings.blackBars}
         change={(blackBars) => change({ ...settings, blackBars })}
       />
+    </>
+  );
+}
+
+export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => Promise<void> }) {
+  const styles = useStyles();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [capturing, setCapturing] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const refreshCapture = useCallback(
+    () => void run(async () => setCapturing(await screenCapturing())),
+    [run],
+  );
+  const askCapture = () => void run(async () => setCapturing(await requestScreenCapture()));
+  const sync = useDeviceSettings();
+  useEffect(
+    () => sync?.subscribe(() => void run(async () => setSettings(await readAmbientSettings()))),
+    [run, sync],
+  );
+  useEffect(() => {
+    void run(async () => setSettings(await readAmbientSettings()));
+    refreshCapture();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshCapture();
+    });
+    return () => subscription.remove();
+  }, [run, refreshCapture]);
+  if (!settings) return null;
+  const change = (next: Settings) => {
+    setSettings(next);
+    void run(async () => {
+      await saveAmbientSettings(next);
+      await sync?.sync();
+    });
+  };
+  const changeController = (next: AmbientController) =>
+    change({
+      ...settings,
+      controllers: settings.controllers.map((entry) => (entry.id === next.id ? next : entry)),
+    });
+  const edited = settings.controllers.find((controller) => controller.id === editing);
+  return (
+    <ScrollView
+      style={pageScroll.style}
+      contentContainerStyle={[pageScroll.contentContainerStyle, styles.form, { maxWidth: 760 }]}
+    >
+      <AmbientFields
+        settings={settings}
+        change={(next) => {
+          change(next);
+          if (next.mode === "screen" && settings.mode !== "screen" && !capturing) askCapture();
+        }}
+      />
+      {settings.enabled && settings.mode === "screen" && !capturing && (
+        <View style={styles.row}>
+          <Button title="Allow screen capture" primary action={askCapture} />
+        </View>
+      )}
       <Text accessibilityRole="header" style={[styles.section, { marginTop: 12 }]}>
         Controllers
       </Text>

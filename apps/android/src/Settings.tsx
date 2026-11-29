@@ -164,13 +164,17 @@ function SettingsLink({
   );
 }
 
+const devicePages = new Set<Page>(["playback", "updates", "ambient"]);
+
 function SettingsIndex({
   admin,
+  shared,
   open,
   returnTo,
   returned,
 }: {
   admin: boolean;
+  shared: boolean;
   open: (page: Page) => void;
   returnTo: Page | null;
   returned: () => void;
@@ -184,6 +188,11 @@ function SettingsIndex({
     >
       {groups
         .filter((group) => admin || !group.admin)
+        .map((group) => ({
+          ...group,
+          pages: group.pages.filter(([page]) => !shared || devicePages.has(page)),
+        }))
+        .filter((group) => group.pages.length > 0)
         .map((group) => (
           <View key={group.name} style={{ gap: 8 }}>
             <Text
@@ -254,7 +263,9 @@ export function Settings({
     setOpened(next);
     setPage(next);
   };
-  const approved = identity.settings_approved;
+  const approved = identity.shared
+    ? identity.device_settings === "open"
+    : identity.settings_approved;
   useBack(back, approved && page !== null);
   useEffect(() => {
     if (!identity.settings_until) return;
@@ -287,6 +298,7 @@ export function Settings({
           {page === null && (
             <SettingsIndex
               admin={identity.admin}
+              shared={identity.shared}
               open={open}
               returnTo={opened}
               returned={() => setOpened(null)}

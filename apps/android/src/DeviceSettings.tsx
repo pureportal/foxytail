@@ -8,6 +8,7 @@ import { DeviceApproval } from "./DeviceApproval";
 import { DeviceInvitation } from "./DeviceInvitation";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceViewers } from "./DeviceViewers";
+import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
 
 export function DeviceSettings({
   api,
@@ -25,6 +26,7 @@ export function DeviceSettings({
   const [devices, setDevices] = useState<Device[]>([]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Device | null>(null);
+  const [configuring, setConfiguring] = useState<Device | null>(null);
   const [method, setMethod] = useState<"code" | "invitation">("code");
   const [code, setCode] = useState<string>();
   const invitationCode = useCallback((value: string | undefined) => {
@@ -137,9 +139,23 @@ export function DeviceSettings({
             busy={busy}
             revoke={() => revoke([item])}
             editViewers={admin && item.shared ? () => setEditing(item) : undefined}
+            openSettings={
+              admin && item.settings && !item.current ? () => setConfiguring(item) : undefined
+            }
           />
         )}
       />
+      {configuring && (
+        <RemoteDeviceSettings
+          api={api}
+          device={configuring}
+          run={run}
+          close={() => {
+            setConfiguring(null);
+            void run(refresh);
+          }}
+        />
+      )}
       {editing && (
         <DeviceViewers api={api} device={editing} close={() => setEditing(null)} saved={refresh} />
       )}

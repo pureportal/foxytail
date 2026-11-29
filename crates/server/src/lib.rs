@@ -245,6 +245,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/server/pairing-history",get(pairing::history::list))
         .route("/api/v1/devices",get(pairing::devices))
         .route("/api/v1/devices/{id}",put(pairing::configuration::update).delete(pairing::revoke))
+        .route("/api/v1/devices/{id}/settings",get(pairing::settings::inspect).put(pairing::settings::update))
+        .route("/api/v1/device/settings",get(pairing::settings::current).put(pairing::settings::report))
         .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
         .route("/api/v1/libraries/{id}",patch(catalog::libraries::update).delete(catalog::deletion::delete))
         .route("/api/v1/storage/disks",get(catalog::disks::inspect))

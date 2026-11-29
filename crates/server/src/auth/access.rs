@@ -1,4 +1,6 @@
-use super::{Identity, authenticate, authenticate_session, throttle, valid_pin};
+use super::{
+    DeviceSettingsAccess, Identity, authenticate, authenticate_session, throttle, valid_pin,
+};
 use crate::{
     AppState,
     error::{ApiError, ApiResult},
@@ -61,7 +63,9 @@ pub async fn approve(
     Json(input): Json<SettingsApproval>,
 ) -> ApiResult<Json<crate::api::models::Expiry>> {
     let identity = authenticate(&state, &headers).await?;
-    identity.require_personal()?;
+    if identity.device_settings == DeviceSettingsAccess::Unavailable {
+        return Err(ApiError(StatusCode::FORBIDDEN, "shared_device"));
+    }
     throttle(&state, &format!("approve:{}", identity.account_id), 5).await?;
     verify_secret(&state, identity.account_id, input.pin, input.password).await?;
     let expiry: DateTime<Utc> = sqlx::query_scalar(

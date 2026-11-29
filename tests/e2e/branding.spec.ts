@@ -21,6 +21,7 @@ async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.r
         pin: true,
         settings_approved: true,
         settings_until: new Date(Date.now() + 3_600_000).toISOString(),
+        device_settings: "open",
         temporary: false,
         unlock_minutes: 15,
         unlocked: false,

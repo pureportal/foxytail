@@ -286,6 +286,8 @@ pub struct Device {
     pub shared: bool,
     pub api_token: bool,
     pub viewers: Vec<Uuid>,
+    pub settings: Option<crate::pairing::settings::sections::DevicePlatform>,
+    pub buffer_limited: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingChallenge {

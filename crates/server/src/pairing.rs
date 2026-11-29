@@ -18,6 +18,7 @@ pub mod credentials;
 pub mod history;
 pub mod invitations;
 pub mod policy;
+pub mod settings;
 
 #[derive(Deserialize, utoipa::ToSchema, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -295,7 +296,7 @@ pub async fn devices(
 ) -> ApiResult<Json<Vec<crate::api::models::Device>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',s.expires_at,'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'api_token',s.api_token,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id WHERE (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))
+    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',s.expires_at,'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'username',a.username,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'api_token',s.api_token,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END,'settings',CASE WHEN $3 THEN ds.platform END,'buffer_limited',$3 AND ds.buffer_limited_at IS NOT NULL) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_settings ds ON ds.session_id=s.id WHERE (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))
 }
 #[utoipa::path(delete, path = "/api/v1/devices/{id}", operation_id = "pairing_revoke", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn revoke(

@@ -62,6 +62,7 @@ class PlaybackActivity : Activity() {
     private var transcriptDialog: VideoTranscriptDialog? = null
     private var errorDialog: AlertDialog? = null
     private var lastError: String? = null
+    private var bufferNotice: VideoController? = null
     private val changed: () -> Unit = { refresh() }
     private val screen =
         object : Player.Listener {
@@ -357,6 +358,15 @@ class PlaybackActivity : Activity() {
                     .show()
             finish()
             return
+        }
+        if (current?.bufferLimited == true && bufferNotice !== current) {
+            bufferNotice = current
+            Toast.makeText(
+                    this,
+                    "Playback keeps pausing to buffer. Set Keep behind to 0 seconds in Settings → Playback.",
+                    Toast.LENGTH_LONG,
+                )
+                .show()
         }
         val source = current?.source
         val subtitle =

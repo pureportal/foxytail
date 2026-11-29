@@ -35,7 +35,7 @@ async fn locked_identity(
         SessionUse::Background => "",
     };
     let query = format!(
-        "WITH locked_identity AS MATERIALIZED ({IDENTITY_SELECT} WHERE s.id=$1 AND p.id=$2 AND NOT s.revoked FOR SHARE OF s,p,a) SELECT session_id,account_id,profile_id,permissions_version,username,profile_name,admin,adult,child,pin,(adult AND unlocked_until>clock_timestamp()) IS TRUE unlocked,CASE WHEN adult AND unlocked_until>clock_timestamp() THEN unlocked_until END unlocked_until,settings_approved,settings_until,shared,age_limit,party,unlock_minutes,clock_timestamp() server_time,csrf FROM locked_identity WHERE expires_at>clock_timestamp() AND NOT locked{authorization}"
+        "WITH locked_identity AS MATERIALIZED ({IDENTITY_SELECT} WHERE s.id=$1 AND p.id=$2 AND NOT s.revoked FOR SHARE OF s,p,a) SELECT session_id,account_id,profile_id,permissions_version,username,profile_name,admin,adult,child,pin,(adult AND unlocked_until>clock_timestamp()) IS TRUE unlocked,CASE WHEN adult AND unlocked_until>clock_timestamp() THEN unlocked_until END unlocked_until,settings_approved,settings_until,device_settings,shared,age_limit,party,unlock_minutes,clock_timestamp() server_time,csrf FROM locked_identity WHERE expires_at>clock_timestamp() AND NOT locked{authorization}"
     );
     sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(session)

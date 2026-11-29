@@ -445,6 +445,13 @@ pub async fn progress(
         input.telemetry.as_ref(),
     )
     .await?;
+    if input
+        .telemetry
+        .as_ref()
+        .is_some_and(|telemetry| telemetry.buffer_limited_stalls > 0)
+    {
+        crate::pairing::settings::buffer_limited(&mut tx, identity.session_id).await?;
+    }
     sqlx::query("UPDATE playback_sessions SET event_seq=$1,progress_revision=$3 WHERE id=$2")
         .bind(input.sequence)
         .bind(id)

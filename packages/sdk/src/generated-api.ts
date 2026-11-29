@@ -1065,6 +1065,60 @@ export function connectionOptions(
   >(route, "GET", undefined, options);
 }
 
+export function device_settings_current(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["device_settings_current"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device/settings";
+  return api.request<
+    operations["device_settings_current"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function device_settings_inspect(
+  api: Api,
+  parameters: operations["device_settings_inspect"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["device_settings_inspect"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices/{id}/settings".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["device_settings_inspect"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function device_settings_report(
+  api: Api,
+  body: NonNullable<
+    operations["device_settings_report"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["device_settings_report"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device/settings";
+  return api.request<
+    operations["device_settings_report"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function device_settings_update(
+  api: Api,
+  parameters: operations["device_settings_update"]["parameters"]["path"],
+  body: NonNullable<
+    operations["device_settings_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["device_settings_update"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices/{id}/settings".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["device_settings_update"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function discover_browse(
   api: Api,
   query: operations["discover_browse"]["parameters"]["query"],

@@ -15,6 +15,7 @@ const identity: Identity = {
   pin: false,
   settings_approved: true,
   settings_until: new Date(Date.now() + 3_600_000).toISOString(),
+  device_settings: "open",
   shared: false,
   age_limit: null,
   party: [],

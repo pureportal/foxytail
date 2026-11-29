@@ -78,6 +78,8 @@ import {
 } from "@foxytail/features";
 import { Offline } from "./Offline";
 import { nativeCapabilities, nativeOfflineStore } from "./offline/nativeStore";
+import { useDeviceSettingsSync } from "./deviceSettingsSync";
+import { DeviceSettingsProvider } from "./deviceSettingsContext";
 import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { musicPlaybackSnapshot, videoSnapshot } from "./playbackSnapshot";
@@ -302,6 +304,19 @@ export function App() {
       setError(message(error));
     }
   }, []);
+  const reportBackground = useCallback(
+    (failure: unknown) =>
+      void run(async () => {
+        throw failure;
+      }),
+    [run],
+  );
+  const deviceSettings = useDeviceSettingsSync(
+    identity ? api : null,
+    identity?.session_id ?? null,
+    offlineLibrary,
+    reportBackground,
+  );
   useEffect(() => {
     if (!identity || !serverId) return;
     const owner = offlineOwner(serverId, identity.account_id);
@@ -1334,7 +1349,11 @@ export function App() {
       >
         <AppUpdates connected={api !== null && identity !== null} />
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
-        {ambient && <AmbientDialog run={run} close={() => setAmbient(false)} />}
+        {ambient && (
+          <DeviceSettingsProvider value={deviceSettings}>
+            <AmbientDialog run={run} close={() => setAmbient(false)} />
+          </DeviceSettingsProvider>
+        )}
         <AppHeader>
           {identity ? (
             <>
@@ -1433,6 +1452,7 @@ export function App() {
             api={null}
             run={run}
             connect={() => setOfflineMode(false)}
+            editableSettings
           />
         ) : !identity && choosingViewers && api && !challenge ? (
           <WhoIsWatching
@@ -1478,7 +1498,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
-                settings={!identity.shared}
+                settings={identity.device_settings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
               />
@@ -1666,7 +1686,15 @@ export function App() {
                 />
               )}
               {tab === "offline" && owner && (
-                <Offline library={offlineLibrary} owner={owner} api={api} run={run} />
+                <DeviceSettingsProvider value={deviceSettings}>
+                  <Offline
+                    library={offlineLibrary}
+                    owner={owner}
+                    api={api}
+                    run={run}
+                    editableSettings={identity.device_settings === "open"}
+                  />
+                </DeviceSettingsProvider>
               )}
               {tab === "collections" && (
                 <Collections
@@ -1676,31 +1704,33 @@ export function App() {
                   open={openSaved}
                 />
               )}
-              {tab === "settings" && !identity.shared && (
-                <Settings
-                  key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}:${settingsPage}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  initialPage={settingsPage}
-                  approve={async (secret) => {
-                    const generation = scope.current;
-                    await acceptIdentity(await api!.approveSettings(secret), generation, api!);
-                  }}
-                  expire={refreshIdentity}
-                  updateAccount={(changes) =>
-                    updateSession((client) => client.updateAccount(changes))
-                  }
-                  savePin={(pin, password) =>
-                    updateSession(async (client) => {
-                      await client.request("/api/v1/protected/pin", "PUT", {
-                        pin,
-                        password,
-                      });
-                      return client.restore();
-                    })
-                  }
-                />
+              {tab === "settings" && identity.device_settings !== "unavailable" && (
+                <DeviceSettingsProvider value={deviceSettings}>
+                  <Settings
+                    key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}:${settingsPage}`}
+                    api={api!}
+                    identity={identity}
+                    run={run}
+                    initialPage={settingsPage}
+                    approve={async (secret) => {
+                      const generation = scope.current;
+                      await acceptIdentity(await api!.approveSettings(secret), generation, api!);
+                    }}
+                    expire={refreshIdentity}
+                    updateAccount={(changes) =>
+                      updateSession((client) => client.updateAccount(changes))
+                    }
+                    savePin={(pin, password) =>
+                      updateSession(async (client) => {
+                        await client.request("/api/v1/protected/pin", "PUT", {
+                          pin,
+                          password,
+                        });
+                        return client.restore();
+                      })
+                    }
+                  />
+                </DeviceSettingsProvider>
               )}
               <NowPlaying
                 api={api!}
@@ -1718,7 +1748,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
-                settings={!identity.shared}
+                settings={identity.device_settings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
               />

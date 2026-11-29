@@ -87,6 +87,7 @@ import {
 } from "@foxytail/features";
 import { capabilities, type MoviePlaybackResolver } from "./playbackCapabilities";
 import { desktopOfflineStore } from "./offline/desktopStore";
+import { DeviceSettingsProvider, useDeviceSettingsSync } from "./deviceSettings";
 import { OfflineProvider } from "./offline/OfflineContext";
 import { useOfflineSync } from "./offline/useOfflineSync";
 
@@ -271,6 +272,19 @@ export function App() {
     if (owner) localStorage.setItem(offlineOwnerKey, owner);
   }, [owner]);
   const offlineSyncError = useOfflineSync(offlineLibrary, identity ? api : null, owner);
+  const reportBackground = useCallback(
+    (failure: unknown) =>
+      void run(async () => {
+        throw failure;
+      }),
+    [run],
+  );
+  const deviceSettings = useDeviceSettingsSync(
+    api,
+    identity?.session_id ?? null,
+    offlineLibrary,
+    reportBackground,
+  );
   const [offlineMode, setOfflineMode] = useState(false);
   useEffect(() => {
     document.querySelector(".app")?.scrollTo(0, 0);
@@ -390,7 +404,8 @@ export function App() {
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
     if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
       show("Home", null, true);
-    if (identity?.shared && screen === "Settings") show("Home", null, true);
+    if (identity?.device_settings === "unavailable" && screen === "Settings")
+      show("Home", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
     document.title = screen === "Home" ? "Foxytail" : `${screen} · Foxytail`;
@@ -953,7 +968,7 @@ export function App() {
             connected={browsing}
             admin={Boolean(identity?.admin)}
             child={Boolean(identity?.child)}
-            settings={!identity?.shared}
+            settings={identity?.device_settings !== "unavailable"}
             offline={Boolean(owner)}
             assistant={assistant}
             navigate={(name) => leaveTo(name)}
@@ -1026,7 +1041,8 @@ export function App() {
               api={api}
               open={searching}
               admin={identity.admin}
-              settings={!identity.shared}
+              settings={identity.device_settings !== "unavailable"}
+              shared={identity.shared}
               onOpenChange={setSearching}
               onNavigate={leaveTo}
               onOpenTitle={openTitle}
@@ -1236,6 +1252,7 @@ export function App() {
                       api={null}
                       syncError=""
                       wifiSetting={false}
+                      editableSettings
                       run={run}
                       onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
                     />
@@ -1553,15 +1570,18 @@ export function App() {
                       />
                     )}
                     {screen === "Offline" && offlineLibrary && owner && (
-                      <OfflineScreen
-                        library={offlineLibrary}
-                        owner={owner}
-                        api={api}
-                        syncError={offlineSyncError}
-                        wifiSetting={false}
-                        run={run}
-                        onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
-                      />
+                      <DeviceSettingsProvider value={deviceSettings}>
+                        <OfflineScreen
+                          library={offlineLibrary}
+                          owner={owner}
+                          api={api}
+                          syncError={offlineSyncError}
+                          wifiSetting={false}
+                          editableSettings={identity.device_settings === "open"}
+                          run={run}
+                          onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
+                        />
+                      </DeviceSettingsProvider>
                     )}
                     {screen === "Collections" && (
                       <Collections
@@ -1572,33 +1592,35 @@ export function App() {
                       />
                     )}
                     {screen === "Settings" && (
-                      <Settings
-                        changeServer={() =>
-                          void run(async () => {
-                            if (!(await mayLeave())) return;
-                            const session = activeSession.current;
-                            if (identity.unlocked) await hide();
-                            if (session === activeSession.current) setServerChooser(true);
-                          })
-                        }
-                        signOut={() =>
-                          void run(async () => {
-                            if (await mayLeave()) await signOut();
-                          })
-                        }
-                        page={route.detail}
-                        onPage={(page) =>
-                          navigate(
-                            { screen: "Settings", detail: page, search: "" },
-                            { replace: true },
-                          )
-                        }
-                        key={`${identity.profile_id}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        onIdentity={setIdentity}
-                      />
+                      <DeviceSettingsProvider value={deviceSettings}>
+                        <Settings
+                          changeServer={() =>
+                            void run(async () => {
+                              if (!(await mayLeave())) return;
+                              const session = activeSession.current;
+                              if (identity.unlocked) await hide();
+                              if (session === activeSession.current) setServerChooser(true);
+                            })
+                          }
+                          signOut={() =>
+                            void run(async () => {
+                              if (await mayLeave()) await signOut();
+                            })
+                          }
+                          page={route.detail}
+                          onPage={(page) =>
+                            navigate(
+                              { screen: "Settings", detail: page, search: "" },
+                              { replace: true },
+                            )
+                          }
+                          key={`${identity.profile_id}:${identity.unlocked}`}
+                          api={api}
+                          identity={identity}
+                          run={run}
+                          onIdentity={setIdentity}
+                        />
+                      </DeviceSettingsProvider>
                     )}
                   </ScreenLoader>
                 </main>

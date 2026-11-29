@@ -32,6 +32,7 @@ internal class VideoController(
     val player: ExoPlayer,
     private val sessions: VideoSessions,
     first: VideoSource,
+    budget: BufferBudget,
     private val changedSession: (String) -> Unit,
 ) : Player.Listener {
     val id = UUID.randomUUID().toString()
@@ -65,7 +66,16 @@ internal class VideoController(
     private var seekCompletion: SettableFuture<Void>? = null
     private var queuedSeekMs: Long? = null
     val sleepTimer = SleepTimer { player.pause() }
-    private val telemetry = VideoTelemetry(player)
+    var bufferLimited = false
+        private set
+
+    private val telemetry =
+        VideoTelemetry(player, budget) {
+            if (!bufferLimited) {
+                bufferLimited = true
+                changed?.invoke()
+            }
+        }
     private val stallWatch =
         object : Runnable {
             override fun run() {

@@ -10,12 +10,17 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import org.json.JSONObject
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener {
+internal class VideoTelemetry(
+    private val player: ExoPlayer,
+    private val budget: BufferBudget,
+    private val bufferLimited: () -> Unit,
+) : AnalyticsListener {
     private var startedAt = SystemClock.elapsedRealtime()
     private var startupMs: Long? = null
     private var startupReported = false
     private var stalls = 0
     private var stallMs = 0L
+    private var bufferLimitedStalls = 0
     private var stallStartedAt: Long? = null
     private var readyOnce = false
     private var dropped = 0L
@@ -63,6 +68,10 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
                 if (readyOnce && player.playWhenReady && stallStartedAt == null) {
                     stalls++
                     stallStartedAt = now
+                    if (budget.exhausted()) {
+                        bufferLimitedStalls++
+                        bufferLimited()
+                    }
                 }
         }
     }
@@ -127,6 +136,7 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
                 .put("paused", !player.playWhenReady)
                 .put("stalls", stalls)
                 .put("stall_seconds", stallMs / 1000.0)
+                .put("buffer_limited_stalls", bufferLimitedStalls)
                 .put("frames", frames)
                 .put("dropped_frames", dropped)
                 .put(
@@ -149,6 +159,7 @@ internal class VideoTelemetry(private val player: ExoPlayer) : AnalyticsListener
         cpuAt = cpu
         wallAt = now
         stalls = 0
+        bufferLimitedStalls = 0
         stallMs = 0
         dropped = 0
         return report

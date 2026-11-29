@@ -1,4 +1,15 @@
-import type { PlayerPreferences } from "./playerPreferences";
+import type { LocalPlayback } from "@foxytail/features";
+
+export type SubtitleValues = Pick<
+  LocalPlayback,
+  "subtitleSize" | "subtitlePosition" | "subtitleStyle" | "subtitleColor" | "subtitleFont"
+>;
+
+const styles: [SubtitleValues["subtitleStyle"], string][] = [
+  ["outline", "Outline"],
+  ["shadow", "Shadow"],
+  ["box", "Background"],
+];
 
 function Field<Value extends string | number>({
   label,
@@ -33,12 +44,14 @@ function Field<Value extends string | number>({
   );
 }
 
-export function SubtitleAppearance({
+export function SubtitleAppearance<Preferences extends SubtitleValues>({
   preferences,
   onChange,
+  systemStyle = false,
 }: {
-  preferences: PlayerPreferences;
-  onChange: (preferences: PlayerPreferences) => void;
+  preferences: Preferences;
+  onChange: (preferences: Preferences) => void;
+  systemStyle?: boolean;
 }) {
   return (
     <div className="player-fields">
@@ -64,15 +77,11 @@ export function SubtitleAppearance({
         ]}
         onChange={(subtitlePosition) => onChange({ ...preferences, subtitlePosition })}
       />
-      <Field
+      <Field<SubtitleValues["subtitleStyle"]>
         label="Style"
         value={preferences.subtitleStyle}
-        options={[
-          ["outline", "Outline"],
-          ["shadow", "Shadow"],
-          ["box", "Background"],
-        ]}
-        onChange={(subtitleStyle) => onChange({ ...preferences, subtitleStyle })}
+        options={systemStyle ? [...styles, ["system", "System"]] : styles}
+        onChange={(subtitleStyle) => onChange({ ...preferences, subtitleStyle } as Preferences)}
       />
       <Field
         label="Color"

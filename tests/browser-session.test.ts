@@ -15,6 +15,7 @@ const identity: Identity = {
   pin: false,
   settings_approved: false,
   settings_until: null,
+  device_settings: "open",
   shared: false,
   age_limit: null,
   party: [],

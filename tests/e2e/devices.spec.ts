@@ -19,6 +19,8 @@ for (const width of [1280, 390]) {
       shared: false,
       api_token: true,
       viewers: [],
+      settings: null,
+      buffer_limited: false,
       user_agent: null,
       created_at: "2026-11-05T10:00:00Z",
       last_seen: "2026-11-05T10:00:00Z",
@@ -37,6 +39,8 @@ for (const width of [1280, 390]) {
       shared: false,
       api_token: false,
       viewers: [],
+      settings: null,
+      buffer_limited: false,
       user_agent:
         id === "tv"
           ? null
@@ -122,6 +126,8 @@ test("administrators reassign a paired device of another account to shared use",
     shared: false,
     api_token: false,
     viewers: [],
+    settings: null,
+    buffer_limited: false,
     user_agent: null,
     created_at: "2026-11-05T10:00:00Z",
     last_seen: "2026-11-05T11:00:00Z",
@@ -156,4 +162,86 @@ test("administrators reassign a paired device of another account to shared use",
   expect(saved).toEqual([
     { name: "Living room", access: { mode: "shared", viewers: ["sam", "layout-account"] } },
   ]);
+});
+
+test("administrators fix buffering on a paired TV from its remote settings", async ({ page }) => {
+  await layoutFixture(page);
+  const tv: Device = {
+    id: "tv",
+    name: "Living room",
+    current: false,
+    device: true,
+    revoked: false,
+    administration: false,
+    account_id: "sam",
+    username: "sam",
+    profile_name: "Sam",
+    shared: true,
+    api_token: false,
+    viewers: ["sam"],
+    settings: "android_tv",
+    buffer_limited: true,
+    user_agent: null,
+    created_at: "2026-11-05T10:00:00Z",
+    last_seen: "2026-11-05T11:00:00Z",
+    expires_at: "2026-11-12T10:00:00Z",
+  };
+  const language = {
+    audio_language: "en",
+    subtitle_language: "",
+    forced_subtitles: false,
+  };
+  const playback = {
+    languages: { movies: language, series: language, anime: language },
+    autoplay_next: true,
+    skip_intros: false,
+    max_quality: 0,
+    subtitle_size: 100,
+    subtitle_position: "bottom",
+    subtitle_style: "system",
+    subtitle_color: "white",
+    subtitle_font: "sans-serif",
+    buffer_ahead: 30,
+    buffer_behind: 30,
+  };
+  let settings = {
+    platform: "android_tv",
+    revision: 3,
+    settings: { playback, updates: { automatic: true } },
+    buffer_limited: true,
+  };
+  const saved: unknown[] = [];
+  await page.route("**/api/v1/devices**", async (route) => {
+    const request = route.request();
+    if (!request.url().endsWith("/settings")) return route.fulfill({ json: [tv] });
+    if (request.method() === "PUT") {
+      const changes = request.postDataJSON();
+      saved.push(changes);
+      settings = {
+        ...settings,
+        revision: settings.revision + 1,
+        settings: { ...settings.settings, ...changes },
+        buffer_limited: false,
+      };
+    }
+    await route.fulfill({ json: settings });
+  });
+  await page.goto("/");
+  await openScreen(page, "Settings");
+  await openSettingsPage(page, "Devices");
+  await expect(page.getByText("Playback keeps pausing to buffer", { exact: true })).toBeVisible();
+  await page
+    .getByRole("tabpanel", { name: "Devices" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Living room settings",
+    exact: true,
+  });
+  await expect(dialog.getByRole("combobox", { name: "Style", exact: true })).toHaveValue("system");
+  await expect(dialog.getByLabel("Automatic updates", { exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "Set Keep behind to 0 seconds", exact: true }).click();
+  await expect(dialog.getByRole("combobox", { name: "Keep behind", exact: true })).toHaveValue("0");
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  expect(saved).toEqual([{ playback: { ...playback, buffer_behind: 0 } }]);
 });

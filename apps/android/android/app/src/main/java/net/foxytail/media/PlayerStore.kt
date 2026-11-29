@@ -1,12 +1,10 @@
 package net.foxytail.media
 
-import android.app.ActivityManager
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -54,20 +52,20 @@ object PlayerStore {
         context: Context,
         http: OkHttpClient,
         audio: AudioAttributes,
-        buffer: PlaybackPreferences? = null,
+        budget: BufferBudget = BufferBudget.create(context, null),
     ): ExoPlayer =
         create(
             context,
             DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http))),
             audio,
-            buffer,
+            budget,
         )
 
     private fun create(
         context: Context,
         sources: MediaSource.Factory,
         audio: AudioAttributes,
-        buffer: PlaybackPreferences? = null,
+        budget: BufferBudget = BufferBudget.create(context, null),
     ): ExoPlayer {
         val renderers =
             DefaultRenderersFactory(context)
@@ -79,7 +77,7 @@ object PlayerStore {
                 }
         return ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(sources)
-            .setLoadControl(loadControl(context, buffer))
+            .setLoadControl(budget.control)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
@@ -87,29 +85,6 @@ object PlayerStore {
                 setAudioAttributes(audio, true)
                 setHandleAudioBecomingNoisy(true)
             }
-    }
-
-    private fun loadControl(context: Context, buffer: PlaybackPreferences?): DefaultLoadControl {
-        val heapBytes =
-            context.getSystemService(ActivityManager::class.java).memoryClass * 1024 * 1024
-        val defaultBytes =
-            DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE +
-                DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE +
-                DefaultLoadControl.DEFAULT_TEXT_BUFFER_SIZE
-        val builder =
-            DefaultLoadControl.Builder().setTargetBufferBytes(minOf(defaultBytes, heapBytes / 3))
-        if (buffer != null) {
-            val aheadMs = buffer.bufferAhead * 1000
-            builder
-                .setBufferDurationsMs(
-                    aheadMs,
-                    aheadMs,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-                )
-                .setBackBuffer(buffer.bufferBehind * 1000, false)
-        }
-        return builder.build()
     }
 
     internal fun changeSpeed(speed: Float) {
@@ -128,14 +103,15 @@ object PlayerStore {
         sensitive = first.protectedContent
         sensitiveExit = if (sensitive) onSensitiveExit else null
         foreground = true
+        val budget = BufferBudget.create(context, sessions.preferences)
         val next =
-            create(context, sessions.http, movieAudio, sessions.preferences).apply {
+            create(context, sessions.http, movieAudio, budget).apply {
                 setPlaybackSpeed(videoSpeed)
             }
         player = next
         sound = PlayerSound(context, next)
         picture = PlayerPicture(context, next)
-        video = VideoController(next, sessions, first) { sessionId = it }
+        video = VideoController(next, sessions, first, budget) { sessionId = it }
     }
 
     internal fun loadMusic(

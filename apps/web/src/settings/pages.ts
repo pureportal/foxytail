@@ -30,6 +30,7 @@ type SettingsPage = {
   icon: IconName;
   audience: Audience;
   windowsOnly?: boolean;
+  device?: boolean;
 };
 
 const groups: { name: string; pages: SettingsPage[] }[] = [
@@ -38,8 +39,14 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
     pages: [
       { name: "Account", icon: "user", audience: "everyone" },
       { name: "Appearance", icon: "palette", audience: "everyone" },
-      { name: "Playback", icon: "play", audience: "everyone" },
-      { name: "Ambient light", icon: "lightbulb", audience: "everyone", windowsOnly: true },
+      { name: "Playback", icon: "play", audience: "everyone", device: true },
+      {
+        name: "Ambient light",
+        icon: "lightbulb",
+        audience: "everyone",
+        windowsOnly: true,
+        device: true,
+      },
     ],
   },
   {
@@ -75,13 +82,14 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
   },
 ];
 
-export function settingsGroups(admin: boolean, advanced: boolean) {
+export function settingsGroups(admin: boolean, advanced: boolean, shared: boolean) {
   return groups
     .map((group) => ({
       name: group.name,
       pages: group.pages.filter(
         (page) =>
           (!page.windowsOnly || isWindows()) &&
+          (!shared || page.device) &&
           (page.audience === "everyone" || (admin && (page.audience === "admin" || advanced))),
       ),
     }))

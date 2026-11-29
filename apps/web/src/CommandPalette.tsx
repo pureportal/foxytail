@@ -49,6 +49,7 @@ export function CommandPalette({
   open,
   admin,
   settings,
+  shared,
   actions,
   onOpenChange,
   onNavigate,
@@ -60,6 +61,7 @@ export function CommandPalette({
   open: boolean;
   admin: boolean;
   settings: boolean;
+  shared: boolean;
   actions: PaletteAction[];
   onOpenChange: (open: boolean) => void;
   onNavigate: (screen: Screen, detail?: string) => void;
@@ -316,7 +318,7 @@ export function CommandPalette({
                 ))}
             </Command.Group>
             <Command.Group heading="Settings">
-              {(settings ? settingsGroups(admin, advanced) : []).flatMap((group) =>
+              {(settings ? settingsGroups(admin, advanced, shared) : []).flatMap((group) =>
                 group.pages.map((page) => (
                   <Command.Item
                     key={page.name}

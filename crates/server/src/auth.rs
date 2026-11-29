@@ -30,6 +30,15 @@ pub mod viewers;
 pub use accounts::{AccountInput, insert_account};
 pub(crate) use session_scope::{background_session_identity, session_identity};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, utoipa::ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum DeviceSettingsAccess {
+    Open,
+    Locked,
+    Unavailable,
+}
+
 #[derive(Clone, FromRow, Serialize, utoipa::ToSchema)]
 pub struct Identity {
     pub session_id: Uuid,
@@ -46,6 +55,7 @@ pub struct Identity {
     pub unlocked_until: Option<DateTime<Utc>>,
     pub settings_approved: bool,
     pub settings_until: Option<DateTime<Utc>>,
+    pub device_settings: DeviceSettingsAccess,
     pub shared: bool,
     pub age_limit: Option<i32>,
     pub party: Vec<Uuid>,
@@ -91,7 +101,7 @@ impl Identity {
         }
     }
 }
-const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND NOT s.shared) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child)) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child) THEN s.unlocked_until END unlocked_until,(s.settings_until>now() AND NOT s.shared) IS TRUE settings_approved,CASE WHEN s.settings_until>now() AND NOT s.shared THEN s.settings_until END settings_until,s.shared,(SELECT min(allowed_rating(v.birth_year,v.rating_offset)) FROM accounts v WHERE v.child AND (v.id=a.id OR v.id IN (SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id))) age_limit,ARRAY(SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id ORDER BY sp.account_id) party,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
+const IDENTITY_SELECT: &str = "SELECT s.id session_id,s.expires_at,s.access_expires_at,s.locked,a.id account_id,p.id profile_id,p.permissions_version,a.username,p.name profile_name,(s.administration AND a.admin AND NOT s.shared) admin,a.adult,a.child,a.pin_hash IS NOT NULL pin,(a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child)) IS TRUE unlocked,CASE WHEN a.adult AND s.unlocked_until>now() AND NOT EXISTS(SELECT 1 FROM session_party sp JOIN accounts v ON v.id=sp.account_id WHERE sp.session_id=s.id AND v.child) THEN s.unlocked_until END unlocked_until,(s.settings_until>now() AND NOT s.shared) IS TRUE settings_approved,CASE WHEN s.settings_until>now() AND (NOT s.shared OR a.admin) THEN s.settings_until END settings_until,CASE WHEN NOT s.shared OR (a.admin AND s.settings_until>now()) THEN 'open' WHEN a.admin THEN 'locked' ELSE 'unavailable' END device_settings,s.shared,(SELECT min(allowed_rating(v.birth_year,v.rating_offset)) FROM accounts v WHERE v.child AND (v.id=a.id OR v.id IN (SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id))) age_limit,ARRAY(SELECT sp.account_id FROM session_party sp WHERE sp.session_id=s.id ORDER BY sp.account_id) party,a.unlock_minutes,clock_timestamp() server_time,s.csrf FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id";
 
 #[derive(FromRow)]
 struct AuthenticatedSession {

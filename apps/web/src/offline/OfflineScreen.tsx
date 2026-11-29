@@ -1,23 +1,23 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   formatBytes,
   offlineEntryDetail,
   offlineEntryLabel,
   offlineError,
   offlineGroups,
-  offlineQualityLabels,
   offlineStateLabels,
   offlineTransfer,
   type OfflineEntry,
   type OfflineGroup,
   type OfflineLibrary,
-  type OfflineQuality,
 } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import { Icon, type IconName } from "../Icon";
 import { Modal } from "../Modal";
 import { useConfirm } from "../Confirmation";
 import { useOfflineSnapshot } from "./OfflineContext";
+import { OfflineSettingsFields } from "./OfflineSettingsFields";
+import { useDeviceSettings } from "../deviceSettings";
 import "./offline.css";
 
 const groupIcons: Record<OfflineGroup["kind"], IconName> = {
@@ -78,44 +78,20 @@ function Settings({
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const { settings } = useOfflineSnapshot(library);
-  const id = useId();
-  const change = (next: Partial<typeof settings>) =>
-    void run(() => library.updateSettings({ ...settings, ...next }));
+  const sync = useDeviceSettings();
   return (
     <Modal title="Download settings" onClose={onClose}>
       <form className="offline-settings" onSubmit={(event) => event.preventDefault()}>
-        <label htmlFor={`${id}-quality`}>
-          Video quality
-          <select
-            id={`${id}-quality`}
-            value={settings.quality}
-            onChange={(event) => change({ quality: event.target.value as OfflineQuality })}
-          >
-            {Object.entries(offlineQualityLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.smart_downloads}
-            onChange={(event) => change({ smart_downloads: event.target.checked })}
-          />
-          Replace watched episodes with the next one
-        </label>
-        {wifiSetting && (
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.wifi_only}
-              onChange={(event) => change({ wifi_only: event.target.checked })}
-            />
-            Download on Wi-Fi only
-          </label>
-        )}
+        <OfflineSettingsFields
+          settings={settings}
+          wifiSetting={wifiSetting}
+          change={(next) =>
+            void run(async () => {
+              await library.updateSettings(next);
+              await sync?.sync();
+            })
+          }
+        />
       </form>
     </Modal>
   );
@@ -231,6 +207,7 @@ export function OfflineScreen({
   api,
   syncError,
   wifiSetting,
+  editableSettings,
   run,
   onPlay,
 }: {
@@ -239,6 +216,7 @@ export function OfflineScreen({
   api: Api | null;
   syncError: string;
   wifiSetting: boolean;
+  editableSettings: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   onPlay: (entry: OfflineEntry, queue: OfflineEntry[]) => void;
 }) {
@@ -262,12 +240,14 @@ export function OfflineScreen({
     >
       <div className="page-heading">
         <h1 id="offline-heading">Offline</h1>
-        <div className="actions">
-          <button type="button" className="button-with-icon" onClick={() => setSettings(true)}>
-            <Icon name="settings" />
-            Download settings
-          </button>
-        </div>
+        {editableSettings && (
+          <div className="actions">
+            <button type="button" className="button-with-icon" onClick={() => setSettings(true)}>
+              <Icon name="settings" />
+              Download settings
+            </button>
+          </div>
+        )}
       </div>
       {(snapshot.error || syncError) && <p className="form-error">{snapshot.error || syncError}</p>}
       <div className="offline-storage">
@@ -397,7 +377,7 @@ export function OfflineScreen({
           </button>
         </div>
       )}
-      {settings && (
+      {settings && editableSettings && (
         <Settings
           library={library}
           wifiSetting={wifiSetting}

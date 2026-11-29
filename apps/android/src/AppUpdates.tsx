@@ -3,6 +3,7 @@ import { AppState, View } from "react-native";
 import Media from "./specs/NativeMedia";
 import { Button, Check, useStyles } from "./controls";
 import { Text } from "./ThemedText";
+import { useDeviceSettings } from "./deviceSettingsContext";
 
 type UpdateState = {
   version: string;
@@ -40,7 +41,7 @@ const subscribe = (listener: () => void) => {
 };
 const snapshot = () => state;
 
-async function refresh() {
+export async function refreshAppUpdates() {
   try {
     state = JSON.parse(await Media.appUpdateState()) as UpdateState;
     listeners.forEach((listener) => listener());
@@ -60,7 +61,7 @@ function report(error: unknown) {
 async function run(action: () => Promise<void>) {
   try {
     await action();
-    await refresh();
+    await refreshAppUpdates();
   } catch (error) {
     report(error);
   }
@@ -73,7 +74,7 @@ export function AppUpdates({ connected }: { connected: boolean }) {
       if (connected && AppState.currentState === "active")
         void run(() => Media.checkAppUpdate(true));
     };
-    void refresh();
+    void refreshAppUpdates();
     check();
     const foreground = AppState.addEventListener("change", (next) => {
       if (next === "active") check();
@@ -84,7 +85,7 @@ export function AppUpdates({ connected }: { connected: boolean }) {
         AppState.currentState === "active" &&
         ["checking", "downloading", "installing", "ready", "confirmation"].includes(state.status)
       )
-        void refresh();
+        void refreshAppUpdates();
     }, 2_000);
     return () => {
       foreground.remove();
@@ -110,6 +111,7 @@ export function AppUpdates({ connected }: { connected: boolean }) {
 
 export function AppUpdateSettings() {
   const styles = useStyles();
+  const sync = useDeviceSettings();
   const update = useSyncExternalStore(subscribe, snapshot);
   const busy = ["checking", "downloading", "installing"].includes(update.status);
   return (
@@ -118,7 +120,12 @@ export function AppUpdateSettings() {
       <Check
         label="Automatic updates"
         value={update.automatic}
-        change={(enabled) => void run(() => Media.setAutomaticAppUpdates(enabled))}
+        change={(enabled) =>
+          void run(async () => {
+            await Media.setAutomaticAppUpdates(enabled);
+            await sync?.sync();
+          })
+        }
       />
       <Button
         title="Check for updates"

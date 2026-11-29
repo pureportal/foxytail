@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { languageOptions, languageTag } from "@foxytail/features";
+import { useEffect, useState } from "react";
+import { languageOptions, languageTag, type LocalPlayback } from "@foxytail/features";
 import { SubtitleAppearance } from "../SubtitleAppearance";
+import { useDeviceSettings, useDeviceSettingsState } from "../deviceSettings";
 import {
   captionStyle,
   languageCategories,
@@ -9,7 +10,6 @@ import {
   savePlayerPreferences,
   type LanguageCategory,
   type LanguagePreference,
-  type PlayerPreferences,
 } from "../playerPreferences";
 
 const forcedOnly = "forced";
@@ -75,20 +75,24 @@ function LanguageFields({
   );
 }
 
-export function PlaybackSettings({ onError }: { onError: (error: unknown) => void }) {
-  const [preferences, setPreferences] = useState(readPlayerPreferences);
-  const change = (next: PlayerPreferences) => {
-    setPreferences(next);
-    try {
-      savePlayerPreferences(next);
-    } catch (error) {
-      onError(error);
-    }
-  };
+const bufferAheadChoices = [15, 30, 60, 120];
+const bufferBehindChoices = [0, 30, 60, 120];
+
+export function PlaybackFields<Preferences extends LocalPlayback>({
+  preferences,
+  onChange,
+  bufferLimited,
+  systemSubtitles = false,
+}: {
+  preferences: Preferences;
+  onChange: (preferences: Preferences) => void;
+  bufferLimited: boolean;
+  systemSubtitles?: boolean;
+}) {
   return (
     <>
       <section className="settings-section">
-        <h2>Playback on this device</h2>
+        <h2>Playback</h2>
         <div className="playback-settings-fields">
           {languageCategories.map((category) => (
             <LanguageFields
@@ -96,7 +100,7 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
               category={category}
               languages={preferences.languages[category]}
               onChange={(languages) =>
-                change({
+                onChange({
                   ...preferences,
                   languages: { ...preferences.languages, [category]: languages },
                 })
@@ -110,7 +114,7 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
             <select
               value={preferences.maxQuality}
               onChange={(event) =>
-                change({ ...preferences, maxQuality: Number(event.target.value) })
+                onChange({ ...preferences, maxQuality: Number(event.target.value) })
               }
             >
               {maxQualityChoices.map((height) => (
@@ -120,12 +124,50 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
               ))}
             </select>
           </label>
+          <label>
+            Buffer ahead
+            <select
+              value={preferences.bufferAhead}
+              onChange={(event) =>
+                onChange({ ...preferences, bufferAhead: Number(event.target.value) })
+              }
+            >
+              {bufferAheadChoices.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds} seconds
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Keep behind
+            <select
+              value={preferences.bufferBehind}
+              onChange={(event) =>
+                onChange({ ...preferences, bufferBehind: Number(event.target.value) })
+              }
+            >
+              {bufferBehindChoices.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds} seconds
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+        {bufferLimited && preferences.bufferBehind > 0 && (
+          <div className="buffer-recommendation" role="status">
+            <p>Playback keeps pausing to buffer because Keep behind uses this device's memory.</p>
+            <button type="button" onClick={() => onChange({ ...preferences, bufferBehind: 0 })}>
+              Set Keep behind to 0 seconds
+            </button>
+          </div>
+        )}
         <label className="playback-settings-toggle">
           <input
             type="checkbox"
             checked={preferences.autoplayNext}
-            onChange={(event) => change({ ...preferences, autoplayNext: event.target.checked })}
+            onChange={(event) => onChange({ ...preferences, autoplayNext: event.target.checked })}
           />
           Autoplay next episode
         </label>
@@ -133,7 +175,7 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
           <input
             type="checkbox"
             checked={preferences.skipIntros}
-            onChange={(event) => change({ ...preferences, skipIntros: event.target.checked })}
+            onChange={(event) => onChange({ ...preferences, skipIntros: event.target.checked })}
           />
           Skip intros and recaps
         </label>
@@ -150,8 +192,35 @@ export function PlaybackSettings({ onError }: { onError: (error: unknown) => voi
             <span>The quick brown fox</span>
           </div>
         </div>
-        <SubtitleAppearance preferences={preferences} onChange={change} />
+        <SubtitleAppearance
+          preferences={preferences}
+          onChange={onChange}
+          systemStyle={systemSubtitles}
+        />
       </section>
     </>
+  );
+}
+
+export function PlaybackSettings({ onError }: { onError: (error: unknown) => void }) {
+  const [preferences, setPreferences] = useState(readPlayerPreferences);
+  const sync = useDeviceSettings();
+  const state = useDeviceSettingsState(sync);
+  useEffect(() => sync?.subscribe(() => setPreferences(readPlayerPreferences())), [sync]);
+  return (
+    <PlaybackFields
+      preferences={preferences}
+      bufferLimited={Boolean(state?.bufferLimited)}
+      onChange={(next) => {
+        setPreferences(next);
+        try {
+          savePlayerPreferences(next);
+        } catch (error) {
+          onError(error);
+          return;
+        }
+        sync?.sync().catch(onError);
+      }}
+    />
   );
 }

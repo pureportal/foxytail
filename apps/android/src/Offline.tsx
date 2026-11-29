@@ -8,21 +8,20 @@ import {
   offlineEntryLabel,
   offlineError,
   offlineGroups,
-  offlineQualityLabels,
   offlineStateLabels,
   offlineTransfer,
   type OfflineEntry,
   type OfflineGroup,
   type OfflineLibrary,
-  type OfflineQuality,
 } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { Button, Check, pageScroll, useStyles } from "./controls";
-import { Choice } from "./Choice";
+import { Button, pageScroll, useStyles } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 import { useOfflineSnapshot } from "./offline/OfflineContext";
+import { OfflineSettingsFields } from "./offline/OfflineSettingsFields";
+import { useDeviceSettings } from "./deviceSettingsContext";
 import Media from "./specs/NativeMedia";
 
 const transferring = new Set(["preparing", "waiting", "downloading"]);
@@ -215,12 +214,14 @@ export function Offline({
   api,
   run,
   connect,
+  editableSettings,
 }: {
   library: OfflineLibrary;
   owner: string;
   api: Api | null;
   run: (work: () => Promise<void>) => Promise<void>;
   connect?: () => void;
+  editableSettings: boolean;
 }) {
   const styles = useStyles();
   const local = useLocalStyles();
@@ -230,8 +231,12 @@ export function Offline({
   const watched = entries.filter((entry) => entry.progress?.watched);
   const { settings, storage } = snapshot;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const change = (next: Partial<typeof settings>) =>
-    void run(() => library.updateSettings({ ...settings, ...next }));
+  const sync = useDeviceSettings();
+  const change = (next: typeof settings) =>
+    void run(async () => {
+      await library.updateSettings(next);
+      await sync?.sync();
+    });
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
@@ -245,31 +250,18 @@ export function Offline({
           <Text accessibilityRole="header" style={styles.heading}>
             Offline
           </Text>
-          <View style={styles.row}>
-            <Button
-              icon="settings"
-              title="Download settings"
-              action={() => setSettingsOpen(true)}
-            />
-          </View>
-          {settingsOpen && (
+          {editableSettings && (
+            <View style={styles.row}>
+              <Button
+                icon="settings"
+                title="Download settings"
+                action={() => setSettingsOpen(true)}
+              />
+            </View>
+          )}
+          {settingsOpen && editableSettings && (
             <ThemedModal title="Download settings" close={() => setSettingsOpen(false)}>
-              <Choice
-                label="Video quality"
-                options={Object.entries(offlineQualityLabels).map(([id, label]) => ({ id, label }))}
-                value={settings.quality}
-                change={(quality) => change({ quality: quality as OfflineQuality })}
-              />
-              <Check
-                label="Download on Wi-Fi only"
-                value={settings.wifi_only}
-                change={(wifi_only) => change({ wifi_only })}
-              />
-              <Check
-                label="Replace watched episodes with the next one"
-                value={settings.smart_downloads}
-                change={(smart_downloads) => change({ smart_downloads })}
-              />
+              <OfflineSettingsFields settings={settings} change={change} />
             </ThemedModal>
           )}
           <Text style={[styles.text, local.muted]}>

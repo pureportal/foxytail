@@ -11,6 +11,7 @@ import { Advanced } from "./advanced";
 import { ApiTokenCreation } from "./ApiTokenCreation";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceConfiguration } from "./DeviceConfiguration";
+import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
 
 export function DeviceSettings({
   api,
@@ -88,11 +89,23 @@ export function DeviceSettings({
             identity.admin &&
             device.device &&
             !device.current && (
-              <ActionDialog label="Edit" title={`Edit ${device.name}`}>
-                {(close) => (
-                  <DeviceConfiguration api={api} device={device} close={close} onSaved={refresh} />
+              <>
+                {device.settings && (
+                  <ActionDialog label="Settings" title={`${device.name} settings`}>
+                    {() => <RemoteDeviceSettings api={api} device={device} />}
+                  </ActionDialog>
                 )}
-              </ActionDialog>
+                <ActionDialog label="Edit" title={`Edit ${device.name}`}>
+                  {(close) => (
+                    <DeviceConfiguration
+                      api={api}
+                      device={device}
+                      close={close}
+                      onSaved={refresh}
+                    />
+                  )}
+                </ActionDialog>
+              </>
             )
           }
         />

@@ -1007,6 +1007,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/device/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["device_settings_current"];
+    put: operations["device_settings_report"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/devices": {
     parameters: {
       query?: never;
@@ -1034,6 +1050,22 @@ export interface paths {
     put: operations["pairing_configure_device"];
     post?: never;
     delete: operations["pairing_revoke"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/devices/{id}/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["device_settings_inspect"];
+    put: operations["device_settings_update"];
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3978,6 +4010,48 @@ export interface components {
       server: components["schemas"]["ServerLoad"];
       streams: components["schemas"]["ActiveStream"][];
     };
+    AmbientArea:
+      | {
+          depth: number;
+          from: number;
+          kind: "edge";
+          side: components["schemas"]["AmbientSide"];
+          to: number;
+        }
+      | {
+          columns: number;
+          height: number;
+          kind: "grid";
+          rows: number;
+          serpentine: boolean;
+          width: number;
+          x: number;
+          y: number;
+        };
+    AmbientController: {
+      host: string;
+      id: string;
+      led_count: number;
+      name: string;
+      rgbw: boolean;
+      segments: components["schemas"]["AmbientSegment"][];
+    };
+    AmbientMode: "foxytail" | "screen";
+    AmbientSegment: {
+      area: components["schemas"]["AmbientArea"];
+      count: number;
+      reversed: boolean;
+      start: number;
+    };
+    AmbientSettings: {
+      black_bars: boolean;
+      brightness: number;
+      controllers: components["schemas"]["AmbientController"][];
+      enabled: boolean;
+      mode: components["schemas"]["AmbientMode"];
+      smoothing_ms: number;
+    };
+    AmbientSide: "top" | "right" | "bottom" | "left";
     AndroidUpdate: {
       download_path: string;
       sha256: string;
@@ -4384,6 +4458,7 @@ export interface components {
     ClientTelemetry: {
       bandwidth?: number | null;
       bitrate?: number | null;
+      buffer_limited_stalls?: number;
       buffer_seconds?: number | null;
       cpu?: number | null;
       decoder?: string | null;
@@ -4528,6 +4603,7 @@ export interface components {
       account_id: string;
       administration: boolean;
       api_token: boolean;
+      buffer_limited: boolean;
       created_at?: string | null;
       current: boolean;
       device: boolean;
@@ -4537,6 +4613,7 @@ export interface components {
       name: string;
       profile_name: string;
       revoked: boolean;
+      settings?: components["schemas"]["DevicePlatform"] | null;
       shared: boolean;
       user_agent?: string | null;
       username: string;
@@ -4565,10 +4642,28 @@ export interface components {
       server_time: string;
       session_id: string;
     };
+    DevicePlatform: "android" | "android_tv" | "windows";
     DeviceRefresh: {
       refresh_token: string;
       request_id: string;
       server_id: string;
+    };
+    DeviceSettings: {
+      buffer_limited: boolean;
+      platform: components["schemas"]["DevicePlatform"];
+      revision: number;
+      settings: components["schemas"]["DeviceSettingsSections"];
+    };
+    DeviceSettingsAccess: "open" | "locked" | "unavailable";
+    DeviceSettingsReport: {
+      platform: components["schemas"]["DevicePlatform"];
+      settings: components["schemas"]["DeviceSettingsSections"];
+    };
+    DeviceSettingsSections: {
+      ambient?: components["schemas"]["AmbientSettings"] | null;
+      offline?: components["schemas"]["OfflineSettings"] | null;
+      playback?: components["schemas"]["PlaybackSettings"] | null;
+      updates?: components["schemas"]["UpdateSettings"] | null;
     };
     Diagnostic:
       | {
@@ -4879,6 +4974,7 @@ export interface components {
       age_limit?: number | null;
       child: boolean;
       csrf: string;
+      device_settings: components["schemas"]["DeviceSettingsAccess"];
       party: string[];
       permissions_version: string;
       pin: boolean;
@@ -5031,6 +5127,11 @@ export interface components {
     };
     JobId: {
       job_id: string;
+    };
+    LanguagePreference: {
+      audio_language: string;
+      forced_subtitles: boolean;
+      subtitle_language: string;
     };
     Library: {
       available: boolean;
@@ -5519,9 +5620,15 @@ export interface components {
       updated_at: string;
       watched: boolean;
     };
+    OfflineQuality: "original" | "1080p" | "720p";
     OfflineReference: {
       id: string;
       title: string;
+    };
+    OfflineSettings: {
+      quality: components["schemas"]["OfflineQuality"];
+      smart_downloads: boolean;
+      wifi_only: boolean;
     };
     OfflineState: "preparing" | "ready" | "failed";
     OfflineSubtitle: {
@@ -5713,6 +5820,11 @@ export interface components {
       name: string;
       source: string;
     };
+    PlaybackLanguages: {
+      anime: components["schemas"]["LanguagePreference"];
+      movies: components["schemas"]["LanguagePreference"];
+      series: components["schemas"]["LanguagePreference"];
+    };
     PlaybackRecord: {
       completed: boolean;
       context?: string | null;
@@ -5745,6 +5857,19 @@ export interface components {
       session_id: string;
       source_fingerprint: string;
       subtitle_url?: string | null;
+    };
+    PlaybackSettings: {
+      autoplay_next: boolean;
+      buffer_ahead: number;
+      buffer_behind: number;
+      languages: components["schemas"]["PlaybackLanguages"];
+      max_quality: number;
+      skip_intros: boolean;
+      subtitle_color: components["schemas"]["SubtitleColor"];
+      subtitle_font: components["schemas"]["SubtitleFont"];
+      subtitle_position: components["schemas"]["SubtitlePosition"];
+      subtitle_size: number;
+      subtitle_style: components["schemas"]["SubtitleStyle"];
     };
     Playlist: {
       has_more: boolean;
@@ -6500,6 +6625,10 @@ export interface components {
       status: string;
       title: string;
     };
+    SubtitleColor: "white" | "yellow" | "cyan" | "green";
+    SubtitleFont: "sans-serif" | "serif" | "monospace";
+    SubtitlePosition: "bottom" | "middle" | "top";
+    SubtitleStyle: "outline" | "shadow" | "box" | "system";
     TelevisionEpisode: {
       absolute_number?: number | null;
       air_date?: string | null;
@@ -6668,6 +6797,9 @@ export interface components {
     Transition: {
       reason?: string | null;
       status: string;
+    };
+    UpdateSettings: {
+      automatic: boolean;
     };
     UpgradeBaseline: {
       bitrate_kbps?: number | null;
@@ -9418,6 +9550,64 @@ export interface operations {
       };
     };
   };
+  device_settings_current: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceSettings"] | null;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  device_settings_report: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceSettingsReport"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceSettings"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   pairing_devices: {
     parameters: {
       query?: never;
@@ -9492,6 +9682,68 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  device_settings_inspect: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceSettings"] | null;
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  device_settings_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceSettingsSections"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceSettings"];
+        };
       };
       default: {
         headers: {

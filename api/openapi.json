@@ -4140,6 +4140,94 @@
         ]
       }
     },
+    "/api/v1/device/settings": {
+      "get": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_settings_current",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DeviceSettings"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_settings_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSettingsReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "tags": [
@@ -4246,6 +4334,116 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/devices/{id}/settings": {
+      "get": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_settings_inspect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DeviceSettings"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_settings_update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSettingsSections"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSettings"
+                }
+              }
+            }
+          },
           "default": {
             "content": {
               "application/json": {
@@ -16481,6 +16679,220 @@
           }
         }
       },
+      "AmbientArea": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "side",
+              "from",
+              "to",
+              "depth",
+              "kind"
+            ],
+            "properties": {
+              "depth": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "from": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "edge"
+                ]
+              },
+              "side": {
+                "$ref": "#/components/schemas/AmbientSide"
+              },
+              "to": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height",
+              "columns",
+              "rows",
+              "serpentine",
+              "kind"
+            ],
+            "properties": {
+              "columns": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "height": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "grid"
+                ]
+              },
+              "rows": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "serpentine": {
+                "type": "boolean"
+              },
+              "width": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "x": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "AmbientController": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "host",
+          "led_count",
+          "rgbw",
+          "segments"
+        ],
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "led_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "rgbw": {
+            "type": "boolean"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmbientSegment"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmbientMode": {
+        "type": "string",
+        "enum": [
+          "foxytail",
+          "screen"
+        ]
+      },
+      "AmbientSegment": {
+        "type": "object",
+        "required": [
+          "start",
+          "count",
+          "reversed",
+          "area"
+        ],
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/AmbientArea"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reversed": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmbientSettings": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "mode",
+          "brightness",
+          "smoothing_ms",
+          "black_bars",
+          "controllers"
+        ],
+        "properties": {
+          "black_bars": {
+            "type": "boolean"
+          },
+          "brightness": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "controllers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmbientController"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AmbientMode"
+          },
+          "smoothing_ms": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "AmbientSide": {
+        "type": "string",
+        "enum": [
+          "top",
+          "right",
+          "bottom",
+          "left"
+        ]
+      },
       "AndroidUpdate": {
         "type": "object",
         "required": [
@@ -18495,6 +18907,11 @@
             ],
             "format": "double"
           },
+          "buffer_limited_stalls": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "buffer_seconds": {
             "type": [
               "number",
@@ -19182,7 +19599,8 @@
           "administration",
           "shared",
           "api_token",
-          "viewers"
+          "viewers",
+          "buffer_limited"
         ],
         "properties": {
           "account_id": {
@@ -19193,6 +19611,9 @@
             "type": "boolean"
           },
           "api_token": {
+            "type": "boolean"
+          },
+          "buffer_limited": {
             "type": "boolean"
           },
           "created_at": {
@@ -19228,6 +19649,16 @@
           },
           "revoked": {
             "type": "boolean"
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DevicePlatform"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shared": {
             "type": "boolean"
@@ -19356,6 +19787,14 @@
         },
         "additionalProperties": false
       },
+      "DevicePlatform": {
+        "type": "string",
+        "enum": [
+          "android",
+          "android_tv",
+          "windows"
+        ]
+      },
       "DeviceRefresh": {
         "type": "object",
         "required": [
@@ -19374,6 +19813,100 @@
           "server_id": {
             "type": "string",
             "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceSettings": {
+        "type": "object",
+        "required": [
+          "platform",
+          "revision",
+          "settings",
+          "buffer_limited"
+        ],
+        "properties": {
+          "buffer_limited": {
+            "type": "boolean"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/DevicePlatform"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/DeviceSettingsSections"
+          }
+        }
+      },
+      "DeviceSettingsAccess": {
+        "type": "string",
+        "enum": [
+          "open",
+          "locked",
+          "unavailable"
+        ]
+      },
+      "DeviceSettingsReport": {
+        "type": "object",
+        "required": [
+          "platform",
+          "settings"
+        ],
+        "properties": {
+          "platform": {
+            "$ref": "#/components/schemas/DevicePlatform"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/DeviceSettingsSections"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceSettingsSections": {
+        "type": "object",
+        "properties": {
+          "ambient": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AmbientSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offline": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OfflineSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "playback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlaybackSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updates": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -20903,6 +21436,7 @@
           "pin",
           "unlocked",
           "settings_approved",
+          "device_settings",
           "shared",
           "party",
           "unlock_minutes",
@@ -20932,6 +21466,9 @@
           },
           "csrf": {
             "type": "string"
+          },
+          "device_settings": {
+            "$ref": "#/components/schemas/DeviceSettingsAccess"
           },
           "party": {
             "type": "array",
@@ -21647,6 +22184,26 @@
             "format": "uuid"
           }
         }
+      },
+      "LanguagePreference": {
+        "type": "object",
+        "required": [
+          "audio_language",
+          "subtitle_language",
+          "forced_subtitles"
+        ],
+        "properties": {
+          "audio_language": {
+            "type": "string"
+          },
+          "forced_subtitles": {
+            "type": "boolean"
+          },
+          "subtitle_language": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "Library": {
         "type": "object",
@@ -23995,6 +24552,14 @@
           }
         }
       },
+      "OfflineQuality": {
+        "type": "string",
+        "enum": [
+          "original",
+          "1080p",
+          "720p"
+        ]
+      },
       "OfflineReference": {
         "type": "object",
         "required": [
@@ -24010,6 +24575,26 @@
             "type": "string"
           }
         }
+      },
+      "OfflineSettings": {
+        "type": "object",
+        "required": [
+          "quality",
+          "wifi_only",
+          "smart_downloads"
+        ],
+        "properties": {
+          "quality": {
+            "$ref": "#/components/schemas/OfflineQuality"
+          },
+          "smart_downloads": {
+            "type": "boolean"
+          },
+          "wifi_only": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "OfflineState": {
         "type": "string",
@@ -24920,6 +25505,26 @@
           }
         }
       },
+      "PlaybackLanguages": {
+        "type": "object",
+        "required": [
+          "movies",
+          "series",
+          "anime"
+        ],
+        "properties": {
+          "anime": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "movies": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "series": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlaybackRecord": {
         "type": "object",
         "required": [
@@ -25081,6 +25686,66 @@
             ]
           }
         }
+      },
+      "PlaybackSettings": {
+        "type": "object",
+        "required": [
+          "languages",
+          "autoplay_next",
+          "skip_intros",
+          "max_quality",
+          "subtitle_size",
+          "subtitle_position",
+          "subtitle_style",
+          "subtitle_color",
+          "subtitle_font",
+          "buffer_ahead",
+          "buffer_behind"
+        ],
+        "properties": {
+          "autoplay_next": {
+            "type": "boolean"
+          },
+          "buffer_ahead": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "buffer_behind": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "languages": {
+            "$ref": "#/components/schemas/PlaybackLanguages"
+          },
+          "max_quality": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skip_intros": {
+            "type": "boolean"
+          },
+          "subtitle_color": {
+            "$ref": "#/components/schemas/SubtitleColor"
+          },
+          "subtitle_font": {
+            "$ref": "#/components/schemas/SubtitleFont"
+          },
+          "subtitle_position": {
+            "$ref": "#/components/schemas/SubtitlePosition"
+          },
+          "subtitle_size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "subtitle_style": {
+            "$ref": "#/components/schemas/SubtitleStyle"
+          }
+        },
+        "additionalProperties": false
       },
       "Playlist": {
         "type": "object",
@@ -28599,6 +29264,40 @@
           }
         }
       },
+      "SubtitleColor": {
+        "type": "string",
+        "enum": [
+          "white",
+          "yellow",
+          "cyan",
+          "green"
+        ]
+      },
+      "SubtitleFont": {
+        "type": "string",
+        "enum": [
+          "sans-serif",
+          "serif",
+          "monospace"
+        ]
+      },
+      "SubtitlePosition": {
+        "type": "string",
+        "enum": [
+          "bottom",
+          "middle",
+          "top"
+        ]
+      },
+      "SubtitleStyle": {
+        "type": "string",
+        "enum": [
+          "outline",
+          "shadow",
+          "box",
+          "system"
+        ]
+      },
       "TelevisionEpisode": {
         "type": "object",
         "required": [
@@ -29510,6 +30209,18 @@
             "type": "string"
           }
         }
+      },
+      "UpdateSettings": {
+        "type": "object",
+        "required": [
+          "automatic"
+        ],
+        "properties": {
+          "automatic": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "UpgradeBaseline": {
         "type": "object",

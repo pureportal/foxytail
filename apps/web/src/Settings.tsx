@@ -31,7 +31,7 @@ export function Settings({
 }) {
   const [advanced, setAdvanced] = useAdvancedPreference();
   const compact = useMediaQuery("(max-width: 760px)");
-  const groups = settingsGroups(identity.admin, advanced);
+  const groups = settingsGroups(identity.admin, advanced, identity.shared);
   const pages = groups.flatMap((group) => group.pages.map((entry) => entry.name));
   const page = pages.find((name) => settingsSlug(name) === slug) ?? (compact ? null : pages[0]!);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -47,6 +47,10 @@ export function Settings({
   const open = (name: SettingsPageName) =>
     onPage(!compact && name === pages[0] ? null : settingsSlug(name));
   const refresh = useCallback(async () => {
+    if (identity.shared) {
+      setLoaded(true);
+      return;
+    }
     const [devices, libraries] = await Promise.all([
       api.request<Device[]>("/api/v1/devices"),
       api.request<Library[]>("/api/v1/libraries"),
@@ -64,8 +68,10 @@ export function Settings({
       setAccounts(accounts);
     }
     setLoaded(true);
-  }, [api, identity.admin]);
-  const approved = identity.settings_approved;
+  }, [api, identity.admin, identity.shared]);
+  const approved = identity.shared
+    ? identity.device_settings === "open"
+    : identity.settings_approved;
   useEffect(() => {
     if (approved) void run(refresh);
   }, [run, refresh, approved]);

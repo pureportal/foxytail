@@ -36,6 +36,9 @@ export function DeviceRow({
           {device.username}
           {device.profile_name !== device.username && ` · ${device.profile_name}`}
         </span>
+        {device.buffer_limited && (
+          <span className="device-warning">Playback keeps pausing to buffer</span>
+        )}
         <details className="device-details">
           <summary>Details</summary>
           <dl>

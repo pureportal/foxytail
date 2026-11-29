@@ -85,10 +85,14 @@ export function SubtitleAppearance({
   preferences,
   change,
   run,
+  local = true,
+  systemStyle = true,
 }: {
   preferences: PlaybackPreferences;
   change: (preferences: PlaybackPreferences) => void;
   run: (work: () => Promise<void>) => Promise<void>;
+  local?: boolean;
+  systemStyle?: boolean;
 }) {
   const styles = useStyles();
   const system = preferences.subtitleStyle === "system";
@@ -123,7 +127,9 @@ export function SubtitleAppearance({
       <Choice
         label="Style"
         value={preferences.subtitleStyle}
-        options={styleOptions}
+        options={
+          systemStyle ? styleOptions : styleOptions.filter((option) => option.id !== "system")
+        }
         change={(subtitleStyle) => change({ ...preferences, subtitleStyle })}
       />
       {!system && (
@@ -142,7 +148,7 @@ export function SubtitleAppearance({
           change={(subtitleFont) => change({ ...preferences, subtitleFont })}
         />
       )}
-      {system && (
+      {system && local && (
         <View style={styles.row}>
           <Button
             title="System caption settings"

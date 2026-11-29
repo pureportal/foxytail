@@ -25,6 +25,8 @@ pub struct ClientTelemetry {
     pub frames: u64,
     #[serde(default)]
     pub dropped_frames: u64,
+    #[serde(default)]
+    pub buffer_limited_stalls: u32,
     pub buffer_seconds: Option<f64>,
     pub bandwidth: Option<f64>,
     pub bitrate: Option<f64>,

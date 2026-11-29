@@ -13,11 +13,13 @@ export function DeviceRow({
   busy,
   revoke,
   editViewers,
+  openSettings,
 }: {
   device: Device;
   busy: boolean;
   revoke: () => void;
   editViewers?: () => void;
+  openSettings?: () => void;
 }) {
   const styles = useStyles();
   const { browser, version, os } = deviceClient(device.user_agent);
@@ -45,6 +47,7 @@ export function DeviceRow({
         {device.username}
         {device.profile_name !== device.username && ` · ${device.profile_name}`}
       </Text>
+      {device.buffer_limited && <Text style={styles.text}>Playback keeps pausing to buffer</Text>}
       <Disclosure
         label={`Details for ${name}`}
         summary={<Text style={[styles.text, { flex: 1 }]}>Details</Text>}
@@ -57,8 +60,16 @@ export function DeviceRow({
             </Text>
           ))}
       </Disclosure>
-      {(editViewers || !device.current) && (
+      {(editViewers || openSettings || !device.current) && (
         <View style={styles.row}>
+          {openSettings && (
+            <Button
+              title="Settings"
+              label={`Settings for ${name}`}
+              disabled={busy}
+              action={openSettings}
+            />
+          )}
           {editViewers && (
             <Button
               title="Viewers"

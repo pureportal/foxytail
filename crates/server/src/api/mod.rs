@@ -82,7 +82,7 @@ impl Modify for Security {
         crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,
         crate::auth::access::approve, crate::auth::access::lock, crate::auth::access::resume, crate::auth::viewers::list, crate::auth::viewers::choose, crate::auth::avatar::inspect, crate::auth::avatar::update, crate::auth::avatar::remove, crate::auth::avatar::update_account, crate::auth::avatar::remove_account, crate::auth::appearance::inspect, crate::auth::appearance::update, crate::auto_requests::inspect, crate::auto_requests::update, crate::auth::access::update,
         crate::pairing::start, crate::pairing::poll, crate::pairing::challenge, crate::pairing::cancel,
-        crate::playback::activity::api::streams, crate::playback::activity::api::history, crate::pairing::approve, crate::pairing::devices, crate::pairing::revoke, crate::pairing::configuration::update, crate::pairing::credentials::refresh,
+        crate::playback::activity::api::streams, crate::playback::activity::api::history, crate::pairing::approve, crate::pairing::devices, crate::pairing::revoke, crate::pairing::configuration::update, crate::pairing::settings::current, crate::pairing::settings::report, crate::pairing::settings::inspect, crate::pairing::settings::update, crate::pairing::credentials::refresh,
         crate::pairing::invitations::create, crate::pairing::invitations::inspect,
         crate::pairing::invitations::cancel, crate::pairing::invitations::claim,
         crate::pairing::policy::inspect, crate::pairing::policy::update, crate::pairing::history::list,

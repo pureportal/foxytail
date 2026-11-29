@@ -85,7 +85,9 @@ export const captionColors: Record<PlayerPreferences["subtitleColor"], string> =
   green: "#9dff9d",
 };
 
-export function captionStyle(preferences: PlayerPreferences) {
+export function captionStyle(
+  preferences: Pick<PlayerPreferences, "subtitleSize" | "subtitleFont" | "subtitleColor">,
+) {
   const scale = preferences.subtitleSize / 100;
   return {
     fontSize: `clamp(${14 * scale}px, ${2.8 * scale}cqw, ${42 * scale}px)`,
