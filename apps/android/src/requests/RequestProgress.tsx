@@ -143,8 +143,10 @@ function Steps({
               />
             </View>
             <Text
+              numberOfLines={1}
               style={[
                 textStyles.small,
+                !Platform.isTV && { fontSize: 12, lineHeight: 16 },
                 {
                   color: current ? palette.text : palette.muted,
                   fontWeight: current ? "700" : "400",
