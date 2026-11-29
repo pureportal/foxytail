@@ -551,10 +551,9 @@ test.describe("Player", () => {
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Playback");
     const settings = page.getByRole("tabpanel", { name: "Playback", exact: true });
-    await settings
-      .getByRole("combobox", { name: "Audio language", exact: true })
-      .selectOption("de");
-    await settings.getByRole("combobox", { name: "Subtitles", exact: true }).selectOption("ja");
+    const movies = settings.getByRole("group", { name: "Movies", exact: true });
+    await movies.getByRole("combobox", { name: "Audio", exact: true }).selectOption("de");
+    await movies.getByRole("combobox", { name: "Subtitles", exact: true }).selectOption("ja");
     await settings
       .getByRole("combobox", { name: "Maximum quality", exact: true })
       .selectOption("360");
