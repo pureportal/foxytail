@@ -19,6 +19,13 @@ internal val fileDefaultTracks =
         autoplayNext = true,
         skipIntros = false,
         maxQuality = 0,
+        subtitleSize = 100,
+        subtitlePosition = "bottom",
+        subtitleStyle = "outline",
+        subtitleColor = "white",
+        subtitleFont = "sans-serif",
+        bufferAhead = 30,
+        bufferBehind = 0,
     )
 
 @RunWith(RobolectricTestRunner::class)
