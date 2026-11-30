@@ -97,6 +97,9 @@
 .desktop-window .modal-heading:has(.window-titlebar) {
   padding: 0;
 }
+.desktop-window .modal-heading:has(.window-titlebar) .icon-button {
+  margin-inline-end: 0;
+}
 @media (min-width: 861px) {
   [data-navigation="sidebar"] .desktop-window .app-navigation {
     height: calc(100dvh - var(--window-titlebar-height) - var(--header-height));
