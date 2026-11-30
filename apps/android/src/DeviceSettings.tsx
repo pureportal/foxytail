@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
+import { ApiTokenCreation } from "./ApiTokenCreation";
 import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { DeviceApproval } from "./DeviceApproval";
 import { DeviceInvitation } from "./DeviceInvitation";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceViewers } from "./DeviceViewers";
 import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
+import { Text } from "./ThemedText";
 
 export function DeviceSettings({
   api,
@@ -27,6 +29,7 @@ export function DeviceSettings({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Device | null>(null);
   const [configuring, setConfiguring] = useState<Device | null>(null);
+  const [creatingToken, setCreatingToken] = useState(false);
   const [method, setMethod] = useState<"code" | "invitation">("code");
   const [code, setCode] = useState<string>();
   const invitationCode = useCallback((value: string | undefined) => {
@@ -34,7 +37,9 @@ export function DeviceSettings({
     if (value) setMethod("code");
   }, []);
   const account = devices.find((device) => device.current)?.account_id;
-  const others = devices.filter(
+  const apiTokens = devices.filter((device) => device.api_token);
+  const signedIn = devices.filter((device) => !device.api_token);
+  const others = signedIn.filter(
     (device) => !device.current && !device.shared && device.account_id === account,
   );
   const refresh = useCallback(async () => {
@@ -54,17 +59,20 @@ export function DeviceSettings({
     if (inFlight.current) return;
     const current = generation.current;
     const single = targets.length === 1;
+    const token = single && targets[0]!.api_token;
     inFlight.current = true;
     setBusy(true);
     showDialog(
-      single ? "Revoke device" : "Revoke other devices",
-      single
-        ? `Sign out ${targets[0]!.name}?`
-        : `Sign out ${targets.length} other devices? This device stays signed in.`,
+      token ? "Revoke token" : single ? "Revoke device" : "Revoke other devices",
+      token
+        ? `Apps using ${targets[0]!.name} lose access immediately.`
+        : single
+          ? `Sign out ${targets[0]!.name}?`
+          : `Sign out ${targets.length} other devices? This device stays signed in.`,
       [
         { text: "Cancel", style: "cancel", onPress: finish },
         {
-          text: single ? "Revoke device" : "Revoke devices",
+          text: token ? "Revoke token" : single ? "Revoke device" : "Revoke devices",
           style: "destructive",
           onPress: () => {
             if (current !== generation.current) return;
@@ -94,7 +102,7 @@ export function DeviceSettings({
     <>
       <FlatList
         removeClippedSubviews={!Platform.isTV}
-        data={devices}
+        data={signedIn}
         keyExtractor={(device) => device.id}
         ListHeaderComponent={
           <View style={styles.form}>
@@ -144,7 +152,28 @@ export function DeviceSettings({
             }
           />
         )}
+        ListFooterComponent={
+          <View style={styles.form}>
+            <Text accessibilityRole="header" style={styles.section}>
+              API tokens
+            </Text>
+            <View style={styles.row}>
+              <Button
+                icon="plus"
+                title="Create token"
+                disabled={busy}
+                action={() => setCreatingToken(true)}
+              />
+            </View>
+            {apiTokens.map((token) => (
+              <DeviceRow key={token.id} device={token} busy={busy} revoke={() => revoke([token])} />
+            ))}
+          </View>
+        }
       />
+      {creatingToken && (
+        <ApiTokenCreation api={api} created={refresh} close={() => setCreatingToken(false)} />
+      )}
       {configuring && (
         <RemoteDeviceSettings
           api={api}

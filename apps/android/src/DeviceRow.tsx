@@ -31,17 +31,30 @@ export function DeviceRow({
     ["Account", device.username],
     ["Profile", device.profile_name],
     ["Access", device.administration ? "Administrator" : "Standard"],
-    ["Connection", device.shared ? "Shared device" : device.device ? "Paired device" : "Browser"],
+    [
+      "Connection",
+      device.api_token
+        ? "API token"
+        : device.shared
+          ? "Shared device"
+          : device.device
+            ? "Paired device"
+            : "Browser",
+    ],
     ["Signed in", device.created_at && dateTime(device.created_at)],
     ["Last active", device.current ? dateTime(device.last_seen) : null],
-    ["Expires", dateTime(device.expires_at)],
+    ["Expires", device.api_token ? "Never" : dateTime(device.expires_at)],
     ["User agent", device.user_agent],
   ];
   return (
     <View style={styles.item}>
       <Text style={styles.text}>{name}</Text>
       <Text style={styles.muted}>
-        {device.current ? "This device" : `Last active ${dateTime(device.last_seen)}`}
+        {device.current
+          ? "This device"
+          : device.api_token && device.last_seen === device.created_at
+            ? "Never used"
+            : `Last active ${dateTime(device.last_seen)}`}
       </Text>
       <Text style={styles.muted}>
         {device.username}
@@ -81,7 +94,7 @@ export function DeviceRow({
           {!device.current && (
             <Button
               destructive
-              title="Revoke device"
+              title={device.api_token ? "Revoke token" : "Revoke device"}
               label={`Revoke ${name}`}
               disabled={busy}
               action={revoke}
