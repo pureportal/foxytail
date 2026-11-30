@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ai_overview, type Api } from "@foxytail/sdk";
 import {
+  assistantConnectOptions,
   type AssistantConnection as Connection,
   type AssistantOverview as Overview,
 } from "@foxytail/features";
@@ -13,16 +14,6 @@ import { AssistantProviders } from "./AssistantProviders";
 import "./assistant.css";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
-
-function connectable(overview: Overview) {
-  return overview.providers.some(
-    (provider) =>
-      provider.available &&
-      !overview.connections.some(
-        (connection) => connection.provider === provider.provider && connection.state === "ready",
-      ),
-  );
-}
 
 export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -51,7 +42,7 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     <section className="settings-list assistant-settings" aria-busy={!overview}>
       <div className="section-heading">
         <h2 className="settings-page-title">AI</h2>
-        {connected && connectable(overview) && (
+        {connected && assistantConnectOptions(overview).length > 0 && (
           <button type="button" className="primary button-with-icon" onClick={() => connect(null)}>
             <Icon name="plus" />
             Connect AI

@@ -224,19 +224,15 @@ export function assistantConnectionStatus(connection: AssistantConnection | unde
     : ("checking" as const);
 }
 
-export function assistantVendors(overview: AssistantOverview) {
-  const available = overview.providers.filter((provider) => provider.available);
-  return [...new Set(available.map((provider) => provider.vendor))].map((vendor) => ({
-    vendor,
-    methods: available
-      .filter((provider) => provider.vendor === vendor)
-      .map((provider) => ({
-        provider,
-        connection: overview.connections.find(
-          (connection) => connection.provider === provider.provider,
-        ),
-      })),
-  }));
+export function assistantConnectOptions(overview: AssistantOverview) {
+  const ready = new Set(
+    overview.connections
+      .filter((connection) => connection.state === "ready")
+      .map((connection) => connection.provider),
+  );
+  return overview.providers
+    .filter((provider) => provider.available && !ready.has(provider.provider))
+    .sort((left, right) => Number(left.access === "api_key") - Number(right.access === "api_key"));
 }
 
 export function assistantActive(overview: AssistantOverview) {

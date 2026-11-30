@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ai_connect, ai_sign_in_code, type Api } from "@foxytail/sdk";
 import {
+  assistantConnectOptions,
   assistantConnectionError,
   assistantProviderNames,
   assistantSignInLabel,
@@ -183,12 +184,7 @@ export function AssistantConnect({
     popup.current = null;
   }, [connection?.state]);
   useEffect(() => () => popup.current?.close(), []);
-  const ready = new Set(
-    overview.connections.filter((entry) => entry.state === "ready").map((entry) => entry.provider),
-  );
-  const options = overview.providers
-    .filter((provider) => provider.available && !ready.has(provider.provider))
-    .sort((left, right) => Number(left.access === "api_key") - Number(right.access === "api_key"));
+  const options = assistantConnectOptions(overview);
   const start = (provider: ProviderOption) => {
     setChosen(provider);
     setError("");

@@ -5,13 +5,13 @@ import type { BookFile } from "@foxytail/contracts";
 import {
   askBookAssistant,
   assistantActive,
+  assistantConnectOptions,
   assistantConnectionLabel,
   assistantConnectionStatus,
   assistantDayLabel,
   assistantDays,
   assistantRunOutcome,
   assistantRunSeconds,
-  assistantVendors,
   bookAssistantScope,
   formatAssistantSeconds,
   preferredTranslationLanguage,
@@ -85,19 +85,15 @@ const overview: AssistantOverview = {
   ],
 };
 
-test("providers are grouped by vendor with their connections and unavailable ones hidden", () => {
-  const vendors = assistantVendors(overview);
+test("connect options hide unavailable and ready providers and list sign-in first", () => {
   assert.deepEqual(
-    vendors.map(({ vendor, methods }) => [
-      vendor,
-      methods.map(({ provider }) => provider.provider),
-    ]),
-    [
-      ["OpenAI", ["codex", "openai"]],
-      ["Anthropic", ["claude_code"]],
-    ],
+    assistantConnectOptions(overview).map((provider) => provider.provider),
+    ["openai"],
   );
-  assert.equal(vendors[0]!.methods[1]!.connection?.id, "key-id");
+  assert.deepEqual(
+    assistantConnectOptions({ ...overview, connections: [] }).map((provider) => provider.provider),
+    ["codex", "claude_code", "openai"],
+  );
 });
 
 test("the active connection is the chosen ready one and falls back to the first ready one", () => {
