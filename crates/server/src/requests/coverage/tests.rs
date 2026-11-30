@@ -56,6 +56,13 @@ async fn canonical_catalog_fulfills_requests_and_recovers_without_downloading() 
         header::AUTHORIZATION,
         format!("Bearer {token}").parse().unwrap(),
     );
+    let integrations = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM integrations")
+            .fetch_one(&state.db)
+            .await
+            .unwrap()
+    };
+    let bundled = integrations().await;
     let outcome = std::panic::AssertUnwindSafe(async {
         verify_movies(&state, &identity, &headers, root.path()).await;
         let identity = auth::session_identity(
@@ -75,13 +82,7 @@ async fn canonical_catalog_fulfills_requests_and_recovers_without_downloading() 
                 .unwrap(),
             0
         );
-        assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM integrations")
-                .fetch_one(&state.db)
-                .await
-                .unwrap(),
-            0
-        );
+        assert_eq!(integrations().await, bundled);
     })
     .catch_unwind()
     .await;

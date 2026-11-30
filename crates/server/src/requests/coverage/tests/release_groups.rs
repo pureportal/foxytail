@@ -182,12 +182,13 @@ async fn verify_receipts(state: &AppState, request: Uuid, root: &FilePath) {
         .bind(acquisition).bind(request).bind(library)
         .bind(json!({"import_selection":[{"file_index":0},{"file_index":1}],"import_confirmation":{"identity_confirmed":true}})).execute(&state.db).await.unwrap();
     for file in [&first, &second] {
-        let (path, fingerprint): (String, String) = sqlx::query_as("SELECT f.path,f.fingerprint FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1 AND f.path LIKE $2")
+        let path: String = sqlx::query_scalar("SELECT f.path FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1 AND f.path LIKE $2")
             .bind(library).bind(format!("%{}",file.file_name().unwrap().to_str().unwrap())).fetch_one(&state.db).await.unwrap();
+        let fingerprint = jobs::fingerprint(FilePath::new(&path)).await.unwrap();
         sqlx::query("INSERT INTO import_journal(id,acquisition_id,library_id,source,destination,fingerprint,state) VALUES($1,$2,$3,$4,$4,$5,'published')")
             .bind(Uuid::new_v4()).bind(acquisition).bind(library).bind(path).bind(fingerprint).execute(&state.db).await.unwrap();
     }
-    super::super::library(state, library).await.unwrap();
+    scan(state, library).await;
     assert_eq!(fixtures::status(state, request).await.0, "available");
     tokio::fs::rename(&first, first.with_extension("hidden"))
         .await

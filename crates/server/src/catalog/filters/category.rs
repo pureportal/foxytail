@@ -35,7 +35,6 @@ pub fn present(anime: &[bool]) -> Vec<TitleCategory> {
 mod tests {
     use super::*;
     use serde_json::json;
-    use sqlx::Connection;
 
     #[test]
     fn present_categories_keep_a_stable_order() {
@@ -48,19 +47,14 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "Uses configured PostgreSQL with transaction-local fixtures; starts no servers"]
+    #[ignore = "Uses supplied PostgreSQL/Redis with transaction-local fixtures; starts no servers"]
     async fn anime_requires_japanese_animation() {
         dotenvy::dotenv().ok();
-        let config = crate::config::Config::load().unwrap();
-        let mut connection = sqlx::PgConnection::connect_with(&config.database)
-            .await
-            .unwrap();
-        let mut transaction = connection.begin().await.unwrap();
-        sqlx::query("SELECT set_config('search_path',$1,true)")
-            .bind(format!("{}, public", config.schema))
-            .execute(&mut *transaction)
-            .await
-            .unwrap();
+        let mut config = crate::config::Config::load().unwrap();
+        config.schema = format!("title_category_{}", uuid::Uuid::new_v4().simple());
+        let schema = config.schema.clone();
+        let state = crate::connect(config, true).await.unwrap();
+        let mut transaction = state.db.begin().await.unwrap();
         sqlx::query("CREATE TEMP TABLE title_details(provider text,entity text,provider_id text,details jsonb) ON COMMIT DROP")
             .execute(&mut *transaction).await.unwrap();
         for (id, genres, language) in [
@@ -85,18 +79,25 @@ mod tests {
             (5,'{{}}'::jsonb,false))
             SELECT l.id FROM l WHERE {condition} ORDER BY l.id"
         );
-        for (category, expected) in [
-            (None, vec![1, 2, 3, 4, 5]),
-            (Some(TitleCategory::Anime), vec![1, 4]),
-            (Some(TitleCategory::Standard), vec![2, 3, 5]),
+        let mut results = Vec::new();
+        for category in [
+            None,
+            Some(TitleCategory::Anime),
+            Some(TitleCategory::Standard),
         ] {
             let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
                 .bind(category.map(TitleCategory::value))
                 .fetch_all(&mut *transaction)
                 .await
                 .unwrap();
-            assert_eq!(ids, expected, "{category:?}");
+            results.push(ids);
         }
         transaction.rollback().await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&state.db)
+            .await
+            .unwrap();
+        state.db.close().await;
+        assert_eq!(results, [vec![1, 2, 3, 4, 5], vec![1, 4], vec![2, 3, 5]]);
     }
 }
