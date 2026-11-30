@@ -167,6 +167,7 @@ export class DeviceSettingsSync {
   private async run() {
     const remote = await device_settings_current(this.api);
     if (remote && remote.revision !== this.revision) await this.adopt(remote);
+    else if (remote && remote.buffer_limited !== this.state?.bufferLimited) this.publish(remote);
     const local = await this.store.read();
     const changed = Object.fromEntries(
       sections.flatMap((section) => {
@@ -201,6 +202,10 @@ export class DeviceSettingsSync {
         return value ? [[section, canonical(value)] as const] : [];
       }),
     );
+    this.publish(saved);
+  }
+
+  private publish(saved: DeviceSettings) {
     this.state = {
       settings: saved.settings,
       bufferLimited: saved.buffer_limited,

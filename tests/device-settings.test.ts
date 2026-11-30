@@ -138,6 +138,26 @@ test("remote changes replace local values and local edits are reported", async (
   assert.equal(remote.reports.at(-1)!.playback!.buffer_behind, 60);
 });
 
+test("buffering reported by the server reaches the device without a settings change", async () => {
+  const saved: DeviceSettings = {
+    platform: "android_tv",
+    revision: 2,
+    settings: { playback: devicePlayback(playback(30)) },
+    buffer_limited: false,
+  };
+  const remote = server(saved);
+  const tv = device({ playback: devicePlayback(playback(30)) });
+  const sync = new DeviceSettingsSync(remote.api, tv.store);
+  const states: boolean[] = [];
+  sync.subscribe((state) => states.push(state.bufferLimited));
+  await sync.sync();
+  saved.buffer_limited = true;
+  await sync.sync();
+  assert.equal(sync.current?.bufferLimited, true);
+  assert.deepEqual(states, [false, true]);
+  assert.equal(remote.reports.length, 0);
+});
+
 test("unapproved edits on a shared device are reverted to the saved settings", async () => {
   const saved: DeviceSettings = {
     platform: "android_tv",

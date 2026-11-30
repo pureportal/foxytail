@@ -6,6 +6,7 @@ use media_server::{
     AppState,
     auth::{self, AccountInput},
     config::Config,
+    jobs,
 };
 use reqwest::{Client, Method};
 use serde_json::{Value, json};
@@ -323,6 +324,133 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
         )
         .await;
         assert_eq!(saved["revision"], 3);
+    })
+    .catch_unwind()
+    .await;
+    drop(task);
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&state.db)
+        .await
+        .unwrap();
+    state.db.close().await;
+    if let Err(error) = outcome {
+        std::panic::resume_unwind(error);
+    }
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL, Redis and FFmpeg in an isolated schema"]
+async fn stalls_caused_by_keep_behind_flag_the_paired_device() {
+    dotenvy::dotenv().ok();
+    let directory = tempfile::tempdir().unwrap();
+    let mut config = Config::load().unwrap();
+    config.schema = format!("test_{}", Uuid::new_v4().simple());
+    config.data_root = directory.path().into();
+    config.library_roots = vec![directory.path().into()];
+    config.local_http = true;
+    let schema = config.schema.clone();
+    let state = media_server::connect(config, true).await.unwrap();
+    let (state, origin, task) = server::serve(state).await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        let client = Client::new();
+        let owner = member(&state, "owner", true, false).await;
+        let (browser, _) = auth::new_session(&state, owner.0, owner.1, "Browser", false)
+            .await
+            .unwrap();
+        let (tv, _) = auth::new_session(&state, owner.0, owner.1, "Living room", true)
+            .await
+            .unwrap();
+        let root = directory.path().join("movies");
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        assert!(
+            tokio::process::Command::new(&state.config.ffmpeg)
+                .args([
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=size=64x64:rate=10:duration=4",
+                    "-c:v",
+                    "libx264",
+                ])
+                .arg(root.join("Stall Test (2020).mp4"))
+                .status()
+                .await
+                .unwrap()
+                .success()
+        );
+        let library = expect(
+            &client,
+            &origin,
+            &browser,
+            Method::POST,
+            "/api/v1/libraries",
+            json!({"name": "Movies", "folders": [{"kind": "movie", "path": root}]}),
+            200,
+        )
+        .await;
+        jobs::scan_library(&state, library["id"].as_str().unwrap().parse().unwrap())
+            .await
+            .unwrap();
+        let items = expect(
+            &client,
+            &origin,
+            &browser,
+            Method::GET,
+            &format!("/api/v1/items?library_id={}", library["id"].as_str().unwrap()),
+            Value::Null,
+            200,
+        )
+        .await;
+        let item = items["items"][0]["id"].clone();
+        let current = "/api/v1/device/settings";
+        let stall = |behind: u32, sequence: u32, revision: Value| {
+            let (client, origin, tv, item) = (&client, &origin, &tv, &item);
+            async move {
+                expect(
+                    client,
+                    origin,
+                    tv,
+                    Method::PUT,
+                    current,
+                    json!({"platform": "android_tv", "settings": {"playback": playback(behind)}}),
+                    200,
+                )
+                .await;
+                let session = expect(
+                    client,
+                    origin,
+                    tv,
+                    Method::POST,
+                    "/api/v1/playback/sessions",
+                    json!({"item_id": item, "capabilities": {"containers": ["mp4"], "video_codecs": ["h264"], "audio_codecs": []}}),
+                    200,
+                )
+                .await;
+                let progress = expect(
+                    client,
+                    origin,
+                    tv,
+                    Method::POST,
+                    &format!(
+                        "/api/v1/playback/sessions/{}/progress",
+                        session["session_id"].as_str().unwrap()
+                    ),
+                    json!({"position": 1, "duration": 4, "sequence": sequence, "revision": revision, "telemetry": {"stalls": 1, "buffer_limited_stalls": 1}}),
+                    200,
+                )
+                .await;
+                let saved = expect(client, origin, tv, Method::GET, current, Value::Null, 200).await;
+                (saved["buffer_limited"].as_bool().unwrap(), progress["revision"].clone())
+            }
+        };
+        let (flagged, revision) = stall(0, 1, json!(0)).await;
+        assert!(!flagged);
+        let (flagged, _) = stall(30, 1, revision).await;
+        assert!(flagged);
     })
     .catch_unwind()
     .await;
