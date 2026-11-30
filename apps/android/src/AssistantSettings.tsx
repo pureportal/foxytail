@@ -1,299 +1,120 @@
 import { showDialog } from "./ConfirmDialog";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Linking, Platform, ScrollView, View } from "react-native";
-import {
-  ai_activate,
-  ai_autopilot,
-  ai_connect,
-  ai_disconnect,
-  ai_overview,
-  ai_sign_in_code,
-  type Api,
-} from "@foxytail/sdk";
+import { ScrollView, View } from "react-native";
+import { ai_activate, ai_autopilot, ai_disconnect, ai_overview, type Api } from "@foxytail/sdk";
 import {
   assistantActive,
+  assistantConnectOptions,
   assistantConnectionError,
   assistantConnectionLabel,
   assistantConnectionName,
   assistantConnectionStatus,
+  assistantProviderNames,
   assistantRecommendedLabel,
-  assistantSignInLabel,
-  assistantVendors,
   type AssistantConnection,
   type AssistantOverview,
-  type AssistantProvider,
 } from "@foxytail/features";
-import Media from "./specs/NativeMedia";
+import { AssistantConnect } from "./AssistantConnect";
 import { AssistantHistory } from "./AssistantHistory";
 import { Choice } from "./Choice";
 import { FloatingError } from "./FloatingError";
-import { Button, Check, Field, useStyles } from "./controls";
+import { Button, Check, useStyles } from "./controls";
+import { Icon } from "./Icon";
 import { usePalette } from "./palette";
 import { Text } from "./ThemedText";
 import { VoiceInput } from "./VoiceInput";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
-function SignInStep({
+function ConnectionRow({
   api,
   run,
   refresh,
+  overview,
   connection,
+  resume,
 }: {
   api: Api;
   run: Run;
   refresh: () => Promise<void>;
+  overview: AssistantOverview;
   connection: AssistantConnection;
-}) {
-  const styles = useStyles();
-  const [qr, setQr] = useState("");
-  const [code, setCode] = useState("");
-  const step = connection.sign_in;
-  const url = step?.url;
-  useEffect(() => {
-    if (!Platform.isTV || !url) return;
-    let active = true;
-    setQr("");
-    void run(async () => {
-      const encoded = await Media.connectionQrCode(url);
-      if (active) setQr(encoded);
-    });
-    return () => {
-      active = false;
-    };
-  }, [url, run]);
-  if (!step || step.phase !== "waiting" || !url)
-    return <Text style={styles.muted}>{assistantSignInLabel(connection)}</Text>;
-  const redirect = connection.provider === "openrouter";
-  return (
-    <View style={styles.form}>
-      <View style={[styles.row, { gap: 16 }]}>
-        {qr !== "" && (
-          <Image
-            source={{ uri: qr }}
-            style={{ width: 160, height: 160 }}
-            resizeMode="contain"
-            accessible={false}
-          />
-        )}
-        <View style={{ flex: 1, minWidth: 220, gap: 6 }}>
-          {step.code && (
-            <Text
-              selectable={!Platform.isTV}
-              accessibilityLabel="Sign-in code"
-              style={[styles.heading, { fontSize: 32, letterSpacing: 3, marginVertical: 0 }]}
-            >
-              {step.code}
-            </Text>
-          )}
-          {Platform.isTV && (
-            <Text selectable={false} style={styles.muted}>
-              {url}
-            </Text>
-          )}
-        </View>
-      </View>
-      {!Platform.isTV && (
-        <Button
-          title={redirect ? "Continue to OpenRouter" : "Open sign-in page"}
-          primary
-          action={() =>
-            void run(async () => {
-              if (step.code) await Media.copyText(step.code);
-              await Linking.openURL(url);
-            })
-          }
-        />
-      )}
-      {!step.code && !redirect && (
-        <>
-          <Field
-            label="Code"
-            value={code}
-            onChangeText={setCode}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={2048}
-          />
-          <Button
-            title="Continue"
-            disabled={!code.trim()}
-            action={() =>
-              void run(async () => {
-                await ai_sign_in_code(api, { id: connection.id }, { code });
-                setCode("");
-                await refresh();
-              })
-            }
-          />
-        </>
-      )}
-      {step.code_rejected && (
-        <Text style={styles.error}>
-          Code not accepted. Copy the newest code from the sign-in page.
-        </Text>
-      )}
-    </View>
-  );
-}
-
-function ApiKeyForm({
-  api,
-  run,
-  refresh,
-  provider,
-  close,
-}: {
-  api: Api;
-  run: Run;
-  refresh: () => Promise<void>;
-  provider: AssistantProvider;
-  close: () => void;
-}) {
-  const styles = useStyles();
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <View style={styles.form}>
-      <Field
-        label="API key"
-        value={key}
-        onChangeText={setKey}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={512}
-      />
-      <View style={[styles.row, { gap: 8 }]}>
-        <Button
-          title="Connect"
-          primary
-          busy={busy}
-          disabled={!key.trim()}
-          action={() => {
-            setBusy(true);
-            void run(async () => {
-              try {
-                await ai_connect(api, { provider: provider.provider, api_key: key });
-                await refresh();
-                close();
-              } finally {
-                setBusy(false);
-              }
-            });
-          }}
-        />
-        <Button title="Cancel" action={close} />
-        {provider.key_page && !Platform.isTV && (
-          <Button
-            title="Get an API key"
-            action={() => void run(() => Linking.openURL(provider.key_page!))}
-          />
-        )}
-      </View>
-      {provider.key_page && Platform.isTV && <Text style={styles.muted}>{provider.key_page}</Text>}
-    </View>
-  );
-}
-
-function MethodRow({
-  api,
-  run,
-  refresh,
-  provider,
-  connection,
-}: {
-  api: Api;
-  run: Run;
-  refresh: () => Promise<void>;
-  provider: AssistantProvider;
-  connection: AssistantConnection | undefined;
+  resume: () => void;
 }) {
   const styles = useStyles();
   const palette = usePalette();
-  const [asking, setAsking] = useState(false);
-  const label = assistantConnectionLabel(connection);
+  const name = assistantProviderNames[connection.provider];
+  const provider = overview.providers.find((option) => option.provider === connection.provider);
   const status = assistantConnectionStatus(connection);
   const color =
     status === "connected"
       ? palette.success
       : status === "failed"
         ? palette.danger
-        : status === "checking"
-          ? palette.warning
-          : palette.muted;
-  const connect = () => {
-    if (provider.access === "api_key") {
-      setAsking(true);
-      return;
-    }
-    void run(async () => {
-      await ai_connect(api, { provider: provider.provider });
-      await refresh();
-    });
-  };
-  const disconnect = () => {
-    if (!connection) return;
-    showDialog(
-      provider.vendor,
-      connection.state === "signing_in"
-        ? `Sign-in to ${provider.vendor} will stop.`
-        : `${provider.vendor} (${provider.account}) will be disconnected.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Disconnect",
-          style: "destructive",
-          onPress: () =>
-            void run(async () => {
-              await ai_disconnect(api, { id: connection.id });
-              await refresh();
-            }),
-        },
-      ],
-    );
-  };
+        : palette.warning;
+  const disconnect = () =>
+    showDialog(name, `${name} will be disconnected.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Disconnect",
+        style: "destructive",
+        onPress: () =>
+          void run(async () => {
+            await ai_disconnect(api, { id: connection.id });
+            await refresh();
+          }),
+      },
+    ]);
   return (
-    <View style={{ gap: 10, paddingVertical: 8 }}>
+    <View
+      style={{
+        gap: 6,
+        padding: 16,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: palette.hairlineStrong,
+        backgroundColor: palette.surface,
+      }}
+    >
       <View style={[styles.row, { gap: 12 }]}>
-        <Text style={[styles.label, { fontWeight: "700" }]}>{provider.account}</Text>
-        {label && <Text style={[styles.muted, { color }]}>{label}</Text>}
+        <Text style={[styles.label, { fontWeight: "700" }]}>{name}</Text>
+        <Text style={[styles.muted, { color }]}>{assistantConnectionLabel(connection)}</Text>
       </View>
-      {connection?.state === "failed" && (
-        <Text style={styles.error}>{assistantConnectionError(connection)}</Text>
+      {provider && (
+        <Text style={styles.muted}>
+          {provider.vendor} · {provider.account}
+          {provider.web_search && " · Web search"}
+        </Text>
       )}
-      {connection?.state === "signing_in" && (
-        <SignInStep api={api} run={run} refresh={refresh} connection={connection} />
+      {connection.state === "failed" && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {assistantConnectionError(connection)}
+        </Text>
       )}
-      {asking ? (
-        <ApiKeyForm
-          api={api}
-          run={run}
-          refresh={refresh}
-          provider={provider}
-          close={() => setAsking(false)}
-        />
-      ) : (
-        <View style={[styles.row, { gap: 8 }]}>
-          {!connection || connection.state === "failed" ? (
-            <Button
-              title={
-                connection
-                  ? "Try again"
-                  : provider.access === "api_key"
-                    ? "Add API key"
-                    : Platform.isTV
-                      ? "Sign in"
-                      : "Sign in with browser"
-              }
-              primary={!connection}
-              action={connect}
-            />
-          ) : (
-            <Button title="Disconnect" action={disconnect} />
-          )}
-        </View>
-      )}
+      <View style={[styles.row, { gap: 8 }]}>
+        {connection.state !== "ready" && (
+          <Button
+            primary
+            title={connection.state === "failed" ? "Try again" : "Continue"}
+            action={resume}
+          />
+        )}
+        <Button title="Disconnect" label={`Disconnect ${name}`} action={disconnect} />
+      </View>
+    </View>
+  );
+}
+
+function ConnectStart({ connect }: { connect: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  return (
+    <View style={{ alignItems: "center", gap: 16, paddingVertical: 40 }}>
+      <Icon name="sparkles" size={36} color={palette.accent} />
+      <Text accessibilityRole="header" style={styles.section}>
+        Connect an AI provider
+      </Text>
+      <Button primary preferredFocus icon="plus" title="Connect AI" action={connect} />
     </View>
   );
 }
@@ -358,9 +179,9 @@ function ActiveChoice({
 
 export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const styles = useStyles();
-  const palette = usePalette();
   const [overview, setOverview] = useState<AssistantOverview | null>(null);
   const [stale, setStale] = useState(false);
+  const [connecting, setConnecting] = useState<{ resume: AssistantConnection | null } | null>(null);
   const refresh = useCallback(async () => {
     setOverview(await ai_overview(api));
     setStale(false);
@@ -378,6 +199,7 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     );
     return () => clearInterval(timer);
   }, [refresh, changing]);
+  const connect = (resume: AssistantConnection | null) => setConnecting({ resume });
   return (
     <ScrollView contentContainerStyle={[styles.form, { paddingBottom: 32 }]}>
       {stale && (
@@ -387,38 +209,45 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
         <Text accessibilityRole="progressbar" style={styles.text}>
           Loading…
         </Text>
+      ) : overview.connections.length === 0 ? (
+        <ConnectStart connect={() => connect(null)} />
       ) : (
         <>
-          <ActiveChoice api={api} run={run} refresh={refresh} overview={overview} />
-          {assistantVendors(overview).map(({ vendor, methods }) => (
-            <View
-              key={vendor}
-              style={{
-                gap: 4,
-                padding: 16,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: palette.hairlineStrong,
-                backgroundColor: palette.surface,
-              }}
-            >
-              <Text accessibilityRole="header" style={styles.section}>
-                {vendor}
-              </Text>
-              {methods.map(({ provider, connection }) => (
-                <MethodRow
-                  key={provider.provider}
-                  api={api}
-                  run={run}
-                  refresh={refresh}
-                  provider={provider}
-                  connection={connection}
-                />
-              ))}
+          {assistantConnectOptions(overview).length > 0 && (
+            <View style={styles.row}>
+              <Button primary icon="plus" title="Connect AI" action={() => connect(null)} />
             </View>
+          )}
+          <Text accessibilityRole="header" style={styles.section}>
+            Providers
+          </Text>
+          {overview.connections.map((connection) => (
+            <ConnectionRow
+              key={connection.id}
+              api={api}
+              run={run}
+              refresh={refresh}
+              overview={overview}
+              connection={connection}
+              resume={() => connect(connection)}
+            />
           ))}
-          {overview.connections.length > 0 && <AssistantHistory api={api} />}
+          <ActiveChoice api={api} run={run} refresh={refresh} overview={overview} />
+          <AssistantHistory api={api} />
         </>
+      )}
+      {overview && connecting && (
+        <AssistantConnect
+          api={api}
+          run={run}
+          overview={overview}
+          resume={connecting.resume}
+          refresh={refresh}
+          close={() => {
+            setConnecting(null);
+            void refresh().catch(() => setStale(true));
+          }}
+        />
       )}
     </ScrollView>
   );

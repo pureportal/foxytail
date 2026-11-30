@@ -10,6 +10,7 @@ import {
 } from "@foxytail/features";
 import { Button, Check, Chip, Field, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
+import { Advanced } from "../advanced";
 
 const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -51,34 +52,36 @@ export function StorageBalancing({
           />
         ))}
       </View>
-      {percentage ? (
+      <Advanced>
+        {percentage ? (
+          <Field
+            label="Allowed difference (%)"
+            value={draft.tolerancePercent}
+            onChangeText={(tolerancePercent) => change({ tolerancePercent })}
+            keyboardType="number-pad"
+            maxLength={2}
+            editable={!busy}
+          />
+        ) : (
+          <Field
+            label="Allowed difference (GiB)"
+            value={draft.toleranceGib}
+            onChangeText={(toleranceGib) => change({ toleranceGib })}
+            keyboardType="number-pad"
+            maxLength={6}
+            editable={!busy}
+          />
+        )}
         <Field
-          label="Allowed difference (%)"
-          value={draft.tolerancePercent}
-          onChangeText={(tolerancePercent) => change({ tolerancePercent })}
+          label="Limit per run (GiB)"
+          value={draft.limitGib}
+          onChangeText={(limitGib) => change({ limitGib })}
+          placeholder="No limit"
           keyboardType="number-pad"
-          maxLength={2}
+          maxLength={7}
           editable={!busy}
         />
-      ) : (
-        <Field
-          label="Allowed difference (GiB)"
-          value={draft.toleranceGib}
-          onChangeText={(toleranceGib) => change({ toleranceGib })}
-          keyboardType="number-pad"
-          maxLength={6}
-          editable={!busy}
-        />
-      )}
-      <Field
-        label="Limit per run (GiB)"
-        value={draft.limitGib}
-        onChangeText={(limitGib) => change({ limitGib })}
-        placeholder="No limit"
-        keyboardType="number-pad"
-        maxLength={7}
-        editable={!busy}
-      />
+      </Advanced>
       {draft.enabled && (
         <>
           <Text style={styles.label}>Days</Text>

@@ -137,6 +137,24 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         }
     }
 
+    override fun advancedSettings(promise: Promise) {
+        network.execute {
+            try {
+                promise.resolve(context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("advanced", false))
+            } catch (error: Exception) {
+                promise.reject("advanced_settings_failed", "Advanced settings could not be read.", error)
+            }
+        }
+    }
+
+    override fun saveAdvancedSettings(enabled: Boolean, promise: Promise) {
+        network.execute {
+            val store = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+            if (store.edit().putBoolean("advanced", enabled).commit()) promise.resolve(null)
+            else promise.reject("advanced_settings_failed", "Advanced settings could not be saved.")
+        }
+    }
+
     private val launcher = LauncherApps(context)
 
     override fun isHomeApp(promise: Promise) { promise.resolve(launcher.isDefaultHome()) }

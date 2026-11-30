@@ -1,6 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, View, Platform } from "react-native";
+import { FlatList, Platform, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import { ApiTokenCreation } from "./ApiTokenCreation";
@@ -11,6 +11,7 @@ import { DeviceRow } from "./DeviceRow";
 import { DeviceViewers } from "./DeviceViewers";
 import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
 import { Text } from "./ThemedText";
+import { ThemedModal } from "./ThemedModal";
 
 export function DeviceSettings({
   api,
@@ -30,6 +31,7 @@ export function DeviceSettings({
   const [editing, setEditing] = useState<Device | null>(null);
   const [configuring, setConfiguring] = useState<Device | null>(null);
   const [creatingToken, setCreatingToken] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const [method, setMethod] = useState<"code" | "invitation">("code");
   const [code, setCode] = useState<string>();
   const invitationCode = useCallback((value: string | undefined) => {
@@ -106,29 +108,13 @@ export function DeviceSettings({
         keyExtractor={(device) => device.id}
         ListHeaderComponent={
           <View style={styles.form}>
-            {admin && (
-              <ChipRow>
-                <Chip
-                  title="Device code"
-                  selected={method === "code"}
-                  action={() => setMethod("code")}
-                />
-                <Chip
-                  title="Invitation"
-                  selected={method === "invitation"}
-                  action={() => setMethod("invitation")}
-                />
-              </ChipRow>
-            )}
-            {admin && (
-              <View style={{ display: method === "invitation" ? "flex" : "none" }}>
-                <DeviceInvitation api={api} onCode={invitationCode} />
-              </View>
-            )}
-            {method === "code" && (
-              <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
-            )}
             <View style={styles.row}>
+              <Button
+                icon="plus"
+                title="Pair device"
+                disabled={busy}
+                action={() => setPairing(true)}
+              />
               <Button title="Refresh devices" disabled={busy} action={() => void run(refresh)} />
               {others.length > 1 && (
                 <Button
@@ -171,6 +157,34 @@ export function DeviceSettings({
           </View>
         }
       />
+      {pairing && (
+        <ThemedModal title="Pair device" close={() => setPairing(false)}>
+          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+            {admin && (
+              <ChipRow>
+                <Chip
+                  title="Device code"
+                  selected={method === "code"}
+                  action={() => setMethod("code")}
+                />
+                <Chip
+                  title="Invitation"
+                  selected={method === "invitation"}
+                  action={() => setMethod("invitation")}
+                />
+              </ChipRow>
+            )}
+            {admin && (
+              <View style={{ display: method === "invitation" ? "flex" : "none" }}>
+                <DeviceInvitation api={api} onCode={invitationCode} />
+              </View>
+            )}
+            {method === "code" && (
+              <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
+            )}
+          </ScrollView>
+        </ThemedModal>
+      )}
       {creatingToken && (
         <ApiTokenCreation api={api} created={refresh} close={() => setCreatingToken(false)} />
       )}

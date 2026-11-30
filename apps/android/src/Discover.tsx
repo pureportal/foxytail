@@ -11,7 +11,6 @@ import {
   discoverTab,
   discoverTabs,
   discoverVariants,
-  discoverLanguages,
   discoverListsFor,
   discoverPagePath,
   discoverProviderSetup,
@@ -30,6 +29,7 @@ import { Choice } from "./Choice";
 import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
 import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverCard, DiscoverCardPlaceholder, useRailCardWidth } from "./DiscoverCard";
+import { DiscoverFilterSheet, DiscoverFilters } from "./DiscoverFilters";
 import { DiscoverSpotlight } from "./DiscoverSpotlight";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { AutoRequest } from "./AutoRequest";
@@ -46,15 +46,6 @@ type DiscoverListEntry = ReturnType<typeof discoverListsFor>[number];
 type Run = (work: () => Promise<void>) => Promise<void>;
 
 const sortOptions = discoverSorts.map(([id, label]) => ({ id, label }));
-const languageOptions = discoverLanguages.map(([id, label]) => ({ id, label }));
-const thisYear = new Date().getFullYear();
-const yearOptions = [
-  { id: "", label: "Any year" },
-  ...Array.from({ length: 40 }, (_, index) => {
-    const year = String(thisYear + 1 - index);
-    return { id: year, label: year };
-  }),
-];
 const browse: DiscoverSearch = {
   kind: "movie",
   category: "book",
@@ -353,6 +344,7 @@ export function Discover({
   const [returnList, setReturnList] = useState<DiscoverList | null>(null);
   const [query, setQuery] = useState("");
   const [hideOwned, setHideOwned] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [genres, setGenres] = useState<DiscoverGenre[]>([]);
   const [setup, setSetup] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ item: DiscoverItem; integration: string } | null>(
@@ -414,8 +406,6 @@ export function Discover({
       />
     );
   };
-  const clearFilters = () =>
-    setSearch((value) => ({ ...value, genre: "", year: "", language: "" }));
   const reset = () => {
     setList(null);
     setQuery("");
@@ -435,6 +425,16 @@ export function Discover({
       value && discoverListsFor(kind, category).some(([entry]) => entry === value) ? value : null,
     );
     setSearch((value) => ({ ...value, category, genre: "" }));
+  };
+  const filters = {
+    kind,
+    supported,
+    genres,
+    chosen: current,
+    change: (changes: Partial<Pick<DiscoverSearch, "genre" | "year" | "language">>) =>
+      setSearch((value) => ({ ...value, ...changes })),
+    hideOwned,
+    changeHideOwned: setHideOwned,
   };
   const heading = current.query.trim()
     ? "Search results"
@@ -492,46 +492,7 @@ export function Discover({
           />
         )}
       </View>
-      <ChipRow>
-        {supported.genre && (
-          <Choice
-            chip
-            label="Genre"
-            options={[
-              { id: "", label: "Any genre" },
-              ...genres.map((genre) => ({ id: genre.id, label: genre.name })),
-            ]}
-            value={current.genre}
-            change={(genre) => setSearch((value) => ({ ...value, genre }))}
-          />
-        )}
-        {supported.year && (
-          <Choice
-            chip
-            label="Year"
-            options={yearOptions}
-            value={current.year}
-            change={(year) => setSearch((value) => ({ ...value, year }))}
-          />
-        )}
-        {supported.language && (
-          <Choice
-            chip
-            label="Language"
-            options={languageOptions}
-            value={current.language}
-            change={(language) => setSearch((value) => ({ ...value, language }))}
-          />
-        )}
-        <Chip
-          title="Hide owned"
-          selected={hideOwned}
-          action={() => setHideOwned((value) => !value)}
-        />
-        {Boolean(current.genre || current.year || current.language) && (
-          <Chip title="Clear all" action={clearFilters} />
-        )}
-      </ChipRow>
+      <DiscoverFilters {...filters} open={() => setFiltering(true)} />
       {!browsing && !provider && (
         <View style={[styles.row, { marginBottom: 4 }]}>
           <Button preferredFocus icon="back" title="Discover" action={reset} />
@@ -614,6 +575,7 @@ export function Discover({
           onSetup={setSetup}
         />
       )}
+      {filtering && <DiscoverFilterSheet {...filters} close={() => setFiltering(false)} />}
       {selected && (
         <DiscoverTitle
           api={api}

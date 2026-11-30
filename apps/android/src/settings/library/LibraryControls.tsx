@@ -7,6 +7,7 @@ import { libraryItemsLabel } from "@foxytail/features";
 import { ActionRow, Button, Check, Field, useStyles } from "../../controls";
 import { usePalette } from "../../palette";
 import { Text } from "../../ThemedText";
+import { Advanced } from "../advanced";
 import { Dialog } from "./Dialog";
 import { useAction, type Run } from "./actions";
 
@@ -172,10 +173,12 @@ export function LibraryFooter({
           });
         }}
       />
-      <ActionRow>
-        <Button title="Metadata sources" action={openMetadata} />
-        <Button title="Scan schedule" action={openSchedule} />
-      </ActionRow>
+      <Advanced>
+        <ActionRow>
+          <Button title="Metadata sources" action={openMetadata} />
+          <Button title="Scan schedule" action={openSchedule} />
+        </ActionRow>
+      </Advanced>
     </View>
   );
 }

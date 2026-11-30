@@ -15,6 +15,7 @@ import { usePalette } from "../../palette";
 import { Text } from "../../ThemedText";
 import { ProviderEdit, ProviderSetup } from "./MetadataProviderForm";
 import type { Run } from "./actions";
+import { useAdvanced } from "../advanced";
 
 type Outcome = {
   check: IntegrationCheck;
@@ -57,6 +58,7 @@ export function ConfiguredProvider({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
   const [editing, setEditing] = useState(false);
+  const advanced = useAdvanced();
   const current = outcome?.check === check ? outcome : null;
   useEffect(() => () => check.clear(), [check]);
   const test = () => {
@@ -102,12 +104,14 @@ export function ConfiguredProvider({
         change={toggle}
       />
       <ActionRow>
-        <Button
-          title="Edit"
-          icon="edit"
-          label={`Edit ${provider.name}`}
-          action={() => setEditing(true)}
-        />
+        {(advanced || provider.keyUrl) && (
+          <Button
+            title="Edit"
+            icon="edit"
+            label={`Edit ${provider.name}`}
+            action={() => setEditing(true)}
+          />
+        )}
         {integration.enabled && (
           <Button
             title={state.running ? "Testing…" : "Test connection"}
@@ -156,6 +160,7 @@ export function UnconfiguredProvider({
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
+  const advanced = useAdvanced();
   const enable = () => {
     if (metadataProviderNeedsSetup(provider)) {
       setAsking(true);
@@ -175,14 +180,16 @@ export function UnconfiguredProvider({
     <View style={[styles.item, { gap: 8 }]}>
       <ProviderTitle name={provider.name} detail={provider.detail} />
       <Check label="Enabled" value={saving || asking} disabled={saving} change={enable} />
-      <ActionRow>
-        <Button
-          title="Edit"
-          icon="edit"
-          label={`Edit ${provider.name}`}
-          action={() => setEditing(true)}
-        />
-      </ActionRow>
+      {advanced && (
+        <ActionRow>
+          <Button
+            title="Edit"
+            icon="edit"
+            label={`Edit ${provider.name}`}
+            action={() => setEditing(true)}
+          />
+        </ActionRow>
+      )}
       {asking && (
         <ProviderSetup
           api={api}

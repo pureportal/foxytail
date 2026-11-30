@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
-import { Button, pageScroll, useStyles } from "./controls";
+import { Button, Check, pageScroll, useStyles } from "./controls";
 import { useBack } from "./useBack";
 import { DeviceSettings } from "./DeviceSettings";
 import { PinSettings } from "./PinSettings";
@@ -29,6 +29,7 @@ import { MimoriiSettings } from "./settings/Mimorii";
 import { ActivitySettings } from "./settings/Activity";
 import { PlaybackSettings } from "./settings/Playback";
 import { AmbientSettings } from "./settings/ambient/AmbientSettings";
+import { AdvancedSettingsProvider, useAdvancedPreference } from "./settings/advanced";
 import { Icon, type IconName } from "./Icon";
 import { usePalette } from "./palette";
 import { useTheme } from "./ThemeProvider";
@@ -165,16 +166,21 @@ function SettingsLink({
 }
 
 const devicePages = new Set<Page>(["playback", "updates", "ambient"]);
+const advancedPages = new Set<Page>(["naming", "pairing"]);
 
 function SettingsIndex({
   admin,
   shared,
+  advanced,
+  changeAdvanced,
   open,
   returnTo,
   returned,
 }: {
   admin: boolean;
   shared: boolean;
+  advanced: boolean;
+  changeAdvanced: (advanced: boolean) => void;
   open: (page: Page) => void;
   returnTo: Page | null;
   returned: () => void;
@@ -190,7 +196,10 @@ function SettingsIndex({
         .filter((group) => admin || !group.admin)
         .map((group) => ({
           ...group,
-          pages: group.pages.filter(([page]) => !shared || devicePages.has(page)),
+          pages: group.pages.filter(
+            ([page]) =>
+              (!shared || devicePages.has(page)) && (advanced || !advancedPages.has(page)),
+          ),
         }))
         .filter((group) => group.pages.length > 0)
         .map((group) => (
@@ -232,6 +241,11 @@ function SettingsIndex({
             </View>
           </View>
         ))}
+      {admin && (
+        <View style={{ maxWidth: 720 }}>
+          <Check label="Advanced settings" value={advanced} change={changeAdvanced} />
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -258,6 +272,7 @@ export function Settings({
   const styles = useStyles();
   const [page, setPage] = useState<Page | null>(initialPage);
   const [opened, setOpened] = useState<Page | null>(null);
+  const [advanced, setAdvanced] = useAdvancedPreference(run);
   const back = useCallback(() => setPage(null), []);
   const open = (next: Page) => {
     setOpened(next);
@@ -276,70 +291,74 @@ export function Settings({
     return () => clearTimeout(timer);
   }, [identity.settings_until, identity.server_time, expire, run]);
   return (
-    <View style={{ flex: 1, minHeight: 0 }}>
-      {approved && page !== null && (
-        <View style={[styles.row, { marginTop: 4 }]}>
-          <Button
-            preferredFocus
-            title="Settings"
-            label="Back to settings"
-            icon="back"
-            action={back}
-          />
-        </View>
-      )}
-      <Text accessibilityRole="header" style={styles.heading}>
-        {page === null || !approved ? "Settings" : titles[page]}
-      </Text>
-      {!approved ? (
-        <SettingsApproval identity={identity} approve={approve} run={run} />
-      ) : (
-        <>
-          {page === null && (
-            <SettingsIndex
-              admin={identity.admin}
-              shared={identity.shared}
-              open={open}
-              returnTo={opened}
-              returned={() => setOpened(null)}
+    <AdvancedSettingsProvider value={advanced}>
+      <View style={{ flex: 1, minHeight: 0 }}>
+        {approved && page !== null && (
+          <View style={[styles.row, { marginTop: 4 }]}>
+            <Button
+              preferredFocus
+              title="Settings"
+              label="Back to settings"
+              icon="back"
+              action={back}
             />
-          )}
-          {page === "account" && (
-            <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
-          )}
-          {page === "appearance" && <Appearance />}
-          {page === "playback" && <PlaybackSettings run={run} />}
-          {page === "ambient" && <AmbientSettings run={run} />}
-          {page === "users" && identity.admin && (
-            <UserSettings api={api} identity={identity} run={run} />
-          )}
-          {page === "server" && identity.admin && <ServerSettings api={api} run={run} />}
-          {page === "youtube" && identity.admin && <YoutubeSettings api={api} run={run} />}
-          {page === "activity" && identity.admin && <ActivitySettings api={api} run={run} />}
-          {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
-          {page === "updates" && <AppUpdateSettings />}
-          {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
-          {page === "pin" && <PinSettings run={run} save={savePin} hasPin={identity.pin} />}
-          {page === "pairing" && identity.admin && (
-            <PairingAdministrationPanel api={api} run={run} />
-          )}
-          {page === "assistant" && identity.admin && <AssistantSettings api={api} run={run} />}
-          {page === "quotas" && identity.admin && (
-            <RequestPolicyAdministration api={api} identity={identity} run={run} />
-          )}
-          {page === "downloader" && identity.admin && <DownloaderSettings api={api} run={run} />}
-          {page === "indexers" && identity.admin && <IndexerSettings api={api} run={run} />}
-          {page === "quality" && identity.admin && (
-            <QualitySettings api={api} restricted={identity.unlocked} run={run} />
-          )}
-          {page === "naming" && identity.admin && <NamingSettings api={api} run={run} />}
-          {page === "libraries" && identity.admin && (
-            <LibrarySettings api={api} identity={identity} run={run} />
-          )}
-          {page === "storage" && identity.admin && <StorageSettings api={api} run={run} />}
-          {page === "metadata" && identity.admin && <MetadataSettings api={api} run={run} />}
-        </>
-      )}
-    </View>
+          </View>
+        )}
+        <Text accessibilityRole="header" style={styles.heading}>
+          {page === null || !approved ? "Settings" : titles[page]}
+        </Text>
+        {!approved ? (
+          <SettingsApproval identity={identity} approve={approve} run={run} />
+        ) : (
+          <>
+            {page === null && (
+              <SettingsIndex
+                admin={identity.admin}
+                shared={identity.shared}
+                advanced={advanced}
+                changeAdvanced={setAdvanced}
+                open={open}
+                returnTo={opened}
+                returned={() => setOpened(null)}
+              />
+            )}
+            {page === "account" && (
+              <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
+            )}
+            {page === "appearance" && <Appearance />}
+            {page === "playback" && <PlaybackSettings run={run} />}
+            {page === "ambient" && <AmbientSettings run={run} />}
+            {page === "users" && identity.admin && (
+              <UserSettings api={api} identity={identity} run={run} />
+            )}
+            {page === "server" && identity.admin && <ServerSettings api={api} run={run} />}
+            {page === "youtube" && identity.admin && <YoutubeSettings api={api} run={run} />}
+            {page === "activity" && identity.admin && <ActivitySettings api={api} run={run} />}
+            {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
+            {page === "updates" && <AppUpdateSettings />}
+            {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
+            {page === "pin" && <PinSettings run={run} save={savePin} hasPin={identity.pin} />}
+            {page === "pairing" && identity.admin && (
+              <PairingAdministrationPanel api={api} run={run} />
+            )}
+            {page === "assistant" && identity.admin && <AssistantSettings api={api} run={run} />}
+            {page === "quotas" && identity.admin && (
+              <RequestPolicyAdministration api={api} identity={identity} run={run} />
+            )}
+            {page === "downloader" && identity.admin && <DownloaderSettings api={api} run={run} />}
+            {page === "indexers" && identity.admin && <IndexerSettings api={api} run={run} />}
+            {page === "quality" && identity.admin && (
+              <QualitySettings api={api} restricted={identity.unlocked} run={run} />
+            )}
+            {page === "naming" && identity.admin && <NamingSettings api={api} run={run} />}
+            {page === "libraries" && identity.admin && (
+              <LibrarySettings api={api} identity={identity} run={run} />
+            )}
+            {page === "storage" && identity.admin && <StorageSettings api={api} run={run} />}
+            {page === "metadata" && identity.admin && <MetadataSettings api={api} run={run} />}
+          </>
+        )}
+      </View>
+    </AdvancedSettingsProvider>
   );
 }

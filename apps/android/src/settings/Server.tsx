@@ -2,6 +2,7 @@ import { ScrollView } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import { listEndPadding, useStyles } from "../controls";
 import { ConnectionDetails } from "./ConnectionDetails";
+import { Advanced } from "./advanced";
 import { PlaybackCache } from "./PlaybackCache";
 
 export function ServerSettings({
@@ -18,7 +19,9 @@ export function ServerSettings({
       keyboardShouldPersistTaps="handled"
     >
       <ConnectionDetails api={api} run={run} />
-      <PlaybackCache api={api} run={run} />
+      <Advanced>
+        <PlaybackCache api={api} run={run} />
+      </Advanced>
     </ScrollView>
   );
 }

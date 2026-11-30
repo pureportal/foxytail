@@ -13,6 +13,8 @@ export interface Spec extends TurboModule {
   saveReaderPreferences(preferences: string): Promise<void>;
   browsingSorts(): Promise<string | null>;
   saveBrowsingSorts(sorts: string): Promise<void>;
+  advancedSettings(): Promise<boolean>;
+  saveAdvancedSettings(enabled: boolean): Promise<void>;
   isHomeApp(): Promise<boolean>;
   launcherApps(): Promise<string>;
   launchApp(packageName: string): Promise<void>;
