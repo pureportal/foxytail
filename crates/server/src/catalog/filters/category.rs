@@ -56,6 +56,11 @@ mod tests {
             .await
             .unwrap();
         let mut transaction = connection.begin().await.unwrap();
+        sqlx::query("SELECT set_config('search_path',$1,true)")
+            .bind(format!("{}, public", config.schema))
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
         sqlx::query("CREATE TEMP TABLE title_details(provider text,entity text,provider_id text,details jsonb) ON COMMIT DROP")
             .execute(&mut *transaction).await.unwrap();
         for (id, genres, language) in [

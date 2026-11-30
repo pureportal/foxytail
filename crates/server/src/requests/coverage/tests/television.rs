@@ -8,7 +8,7 @@ pub(super) async fn verify(
     root: &std::path::Path,
 ) {
     eprintln!(
-        "Catalog coverage: partial seasons, combined files, alternate versions and granted libraries"
+        "Catalog coverage: partial seasons, combined files, alternate versions and protected libraries"
     );
     let mut libraries = Vec::new();
     for name in ["series-main", "series-alternative"] {
@@ -113,9 +113,8 @@ pub(super) async fn verify(
         .fetch_one(&state.db)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-        .bind(libraries[1])
-        .bind(profile)
+    sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
+        .bind(libraries[0])
         .execute(&state.db)
         .await
         .unwrap();
@@ -146,6 +145,11 @@ pub(super) async fn verify(
             .collect::<Vec<_>>(),
         vec![true, false, false]
     );
+    sqlx::query("UPDATE libraries SET protected=false WHERE id=$1")
+        .bind(libraries[0])
+        .execute(&state.db)
+        .await
+        .unwrap();
     sqlx::query("UPDATE media_files SET available=false WHERE item_id IN (SELECT item_id FROM request_episode_items WHERE request_id=$1 AND episode=1)").bind(created.id).execute(&state.db).await.unwrap();
     assert!(!refresh(state, created.id).await.unwrap());
     assert_eq!(
