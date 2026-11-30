@@ -60,6 +60,7 @@ export function Downloads({
     null,
   );
   const [queueLoaded, setQueueLoaded] = useState(false);
+  const configured = settings != null && settings.state !== "unconfigured";
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Download | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -194,7 +195,7 @@ export function Downloads({
       ListHeaderComponent={
         <View style={styles.form}>
           <PageHeading title="Downloads">
-            {requests.some((request) => request.status === "monitoring") && (
+            {configured && requests.some((request) => request.status === "monitoring") && (
               <Button
                 icon="download"
                 title="Upload NZB"
@@ -202,12 +203,14 @@ export function Downloads({
                 action={() => setUploading(true)}
               />
             )}
-            <IconButton
-              icon="refresh"
-              label="Refresh downloads"
-              disabled={busy}
-              action={() => void run(refresh)}
-            />
+            {configured && (
+              <IconButton
+                icon="refresh"
+                label="Refresh downloads"
+                disabled={busy}
+                action={() => void run(refresh)}
+              />
+            )}
           </PageHeading>
           {!queueLoaded && (
             <Text accessibilityLiveRegion="polite" style={styles.text}>
