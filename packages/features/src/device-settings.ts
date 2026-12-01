@@ -12,14 +12,7 @@ export type DeviceSection = keyof DeviceSettingsSections;
 
 const sections: DeviceSection[] = ["playback", "offline", "ambient", "updates"];
 
-type LanguageChoice = {
-  audioLanguage: string;
-  subtitleLanguage: string;
-  forcedSubtitles: boolean;
-};
-
 export type LocalPlayback = {
-  languages: Record<"movies" | "series" | "anime", LanguageChoice>;
   autoplayNext: boolean;
   skipIntros: boolean;
   maxQuality: number;
@@ -32,25 +25,8 @@ export type LocalPlayback = {
   bufferBehind: number;
 };
 
-const deviceLanguage = (language: LanguageChoice) => ({
-  audio_language: language.audioLanguage,
-  subtitle_language: language.subtitleLanguage,
-  forced_subtitles: language.forcedSubtitles,
-});
-
-const localLanguage = (language: DevicePlayback["languages"]["movies"]): LanguageChoice => ({
-  audioLanguage: language.audio_language,
-  subtitleLanguage: language.subtitle_language,
-  forcedSubtitles: language.forced_subtitles,
-});
-
 export function devicePlayback(local: LocalPlayback): DevicePlayback {
   return {
-    languages: {
-      movies: deviceLanguage(local.languages.movies),
-      series: deviceLanguage(local.languages.series),
-      anime: deviceLanguage(local.languages.anime),
-    },
     autoplay_next: local.autoplayNext,
     skip_intros: local.skipIntros,
     max_quality: local.maxQuality,
@@ -66,11 +42,6 @@ export function devicePlayback(local: LocalPlayback): DevicePlayback {
 
 export function localPlayback(device: DevicePlayback): LocalPlayback {
   return {
-    languages: {
-      movies: localLanguage(device.languages.movies),
-      series: localLanguage(device.languages.series),
-      anime: localLanguage(device.languages.anime),
-    },
     autoplayNext: device.autoplay_next,
     skipIntros: device.skip_intros,
     maxQuality: device.max_quality,

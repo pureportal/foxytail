@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ApiError, type Api } from "@foxytail/sdk";
+import { ApiError, item_languages_remember, type Api } from "@foxytail/sdk";
 import type { Item, PlaybackSession, FileTracks, Track } from "@foxytail/contracts";
 import type shaka from "shaka-player";
 import { isWindows, invoke } from "./native";
@@ -25,6 +25,7 @@ import { readPointerFollow, savePointerFollow, type PointerFollow } from "./poin
 import { subtitleFileToVtt } from "./subtitleFiles";
 import { usePlayerAudio } from "./usePlayerAudio";
 import type { SubtitleChoice } from "./PlayerTrackMenu";
+import { languageChoiceEvent } from "./RememberedLanguages";
 import {
   bufferConfiguration,
   pictureFilter,
@@ -35,7 +36,6 @@ import {
   savedSubtitleDelay,
   savePlayerPreferences,
   type PlayerPreferences,
-  type TitleTracks,
 } from "./playerPreferences";
 import "./player.css";
 
@@ -149,7 +149,6 @@ export function Player({
     videoPlayback ? preferences.volumeBoost : 100,
     fail,
   );
-  const titleKey = item.series_id ?? item.movie_id ?? item.id;
   useEffect(() => {
     let disposed = false;
     const playbackApi = api.sessionClient();
@@ -171,7 +170,6 @@ export function Player({
           selection,
           video,
           preferences: preferencesRef.current,
-          titleKey,
           position: resumePosition.current,
           known: filesRef.current,
           signal: controller.signal,
@@ -384,7 +382,6 @@ export function Player({
         selection: next,
         video: media,
         preferences: preferencesRef.current,
-        titleKey,
         position: from,
         known: files,
         signal: controller.signal,
@@ -451,13 +448,12 @@ export function Player({
     else if (mode === "audio-transcode") void switchSession({ conversion: "video" });
     else fail(failure);
   }
-  function rememberTracks(choice: TitleTracks) {
-    if (item.protected) return;
-    try {
-      rememberTitleTracks(titleKey, choice);
-    } catch (error) {
-      fail(error);
-    }
+  function rememberTracks(choice: Omit<Parameters<typeof item_languages_remember>[2], "file_id">) {
+    if (item.protected || !session) return;
+    item_languages_remember(api, { id: item.id }, { file_id: session.file_id, ...choice }).then(
+      () => window.dispatchEvent(new Event(languageChoiceEvent)),
+      progressFailed,
+    );
   }
   function rememberSubtitleDelay(milliseconds: number) {
     if (item.protected) return;
@@ -496,7 +492,7 @@ export function Player({
       await switchSession({ subtitle_track: undefined, subtitle_file_id: undefined });
   }
   function chooseAudio(track: Track) {
-    rememberTracks({ audioLanguage: track.language ?? "" });
+    rememberTracks({ audio_track: track.index });
     void switchSession({ audio_track: track.index });
   }
   function chooseSubtitle(choice: SubtitleChoice) {
@@ -506,7 +502,7 @@ export function Player({
     setLocalSubtitle(null);
     if (!choice && localOnly) return;
     rememberTracks({
-      subtitleLanguage: choice?.track?.language ?? choice?.sidecar?.language ?? "",
+      subtitles: { track: choice?.track?.index, subtitle_file_id: choice?.sidecar?.id },
     });
     setSubtitleDelay(0);
     rememberSubtitleDelay(0);

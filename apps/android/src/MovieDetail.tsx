@@ -34,6 +34,7 @@ import {
 } from "./TitleDetails";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
+import { RememberedLanguages } from "./RememberedLanguages";
 import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
 
@@ -275,6 +276,7 @@ export function MovieDetail({
         <TitleTagline details={details} />
         {overview !== "" && <HeroOverview text={overview} />}
         <KeyCrew details={details} browse={browse} />
+        <RememberedLanguages api={api} title={{ kind: "movie", id: movie.id }} run={run} />
         {movie.available_count === 0 && <Text style={styles.muted}>Not on disk</Text>}
         {selected.editions.length > 1 && (
           <View style={styles.row}>

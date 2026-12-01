@@ -1,81 +1,20 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { languageOptions, languageTag } from "@foxytail/features";
+import type { Api } from "@foxytail/sdk";
 import { Choice } from "../Choice";
 import { Button, Check, useStyles } from "../controls";
 import { useDeviceSettings, useDeviceSettingsState } from "../deviceSettingsContext";
 import { Text } from "../ThemedText";
+import { PlaybackLanguagesFields } from "./PlaybackLanguages";
 import { SubtitleAppearance } from "./SubtitleAppearance";
 import {
   bufferAheadChoices,
   bufferBehindChoices,
-  languageCategories,
   maxQualityChoices,
   readPlaybackPreferences,
   savePlaybackPreferences,
-  type LanguageCategory,
-  type LanguagePreference,
   type PlaybackPreferences,
 } from "../playbackPreferences";
-
-const categoryNames: Record<LanguageCategory, string> = {
-  movies: "Movies",
-  series: "Series",
-  anime: "Anime",
-};
-
-const fileDefault = "default";
-const subtitlesOff = "off";
-const forcedOnly = "forced";
-
-function languageChoices(selected: string) {
-  return languageOptions(selected).map(({ tag, name }) => ({ id: tag, label: name }));
-}
-
-function LanguageFields({
-  category,
-  languages,
-  change,
-}: {
-  category: LanguageCategory;
-  languages: LanguagePreference;
-  change: (languages: LanguagePreference) => void;
-}) {
-  const styles = useStyles();
-  const audio = languageTag(languages.audioLanguage);
-  const subtitles = languageTag(languages.subtitleLanguage);
-  return (
-    <View style={{ gap: 8 }}>
-      <Text accessibilityRole="header" style={styles.section}>
-        {categoryNames[category]}
-      </Text>
-      <Choice
-        label="Audio"
-        value={audio || fileDefault}
-        options={[{ id: fileDefault, label: "File default" }, ...languageChoices(audio)]}
-        change={(value) =>
-          change({ ...languages, audioLanguage: value === fileDefault ? "" : value })
-        }
-      />
-      <Choice
-        label="Subtitles"
-        value={subtitles || (languages.forcedSubtitles ? forcedOnly : subtitlesOff)}
-        options={[
-          { id: subtitlesOff, label: "Off" },
-          { id: forcedOnly, label: "Forced only" },
-          ...languageChoices(subtitles),
-        ]}
-        change={(value) =>
-          change({
-            ...languages,
-            subtitleLanguage: value === forcedOnly || value === subtitlesOff ? "" : value,
-            forcedSubtitles: value !== subtitlesOff,
-          })
-        }
-      />
-    </View>
-  );
-}
 
 export function PlaybackFields({
   preferences,
@@ -95,19 +34,6 @@ export function PlaybackFields({
   const styles = useStyles();
   return (
     <>
-      {languageCategories.map((category) => (
-        <LanguageFields
-          key={category}
-          category={category}
-          languages={preferences.languages[category]}
-          change={(languages) =>
-            change({
-              ...preferences,
-              languages: { ...preferences.languages, [category]: languages },
-            })
-          }
-        />
-      ))}
       <Choice
         label="Maximum quality"
         value={String(preferences.maxQuality)}
@@ -185,7 +111,13 @@ export function PlaybackFields({
   );
 }
 
-export function PlaybackSettings({ run }: { run: (work: () => Promise<void>) => Promise<void> }) {
+export function PlaybackSettings({
+  api,
+  run,
+}: {
+  api: Api;
+  run: (work: () => Promise<void>) => Promise<void>;
+}) {
   const styles = useStyles();
   const sync = useDeviceSettings();
   const state = useDeviceSettingsState(sync);
@@ -203,6 +135,7 @@ export function PlaybackSettings({ run }: { run: (work: () => Promise<void>) => 
     });
   return (
     <ScrollView contentContainerStyle={styles.form}>
+      <PlaybackLanguagesFields api={api} run={run} />
       {preferences && (
         <PlaybackFields
           preferences={preferences}

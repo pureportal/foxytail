@@ -186,13 +186,7 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
     last_seen: "2026-11-05T11:00:00Z",
     expires_at: "2026-11-12T10:00:00Z",
   };
-  const language = {
-    audio_language: "en",
-    subtitle_language: "",
-    forced_subtitles: false,
-  };
   const playback = {
-    languages: { movies: language, series: language, anime: language },
     autoplay_next: true,
     skip_intros: false,
     max_quality: 0,

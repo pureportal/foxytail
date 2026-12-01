@@ -2,18 +2,6 @@ import type { Chapter, FileTracks, SidecarSubtitle, Track } from "@foxytail/cont
 
 export type TrackLabel = { name: string; detail: string };
 
-export type TrackPreferences = {
-  audioLanguage: string;
-  subtitleLanguage: string;
-  forcedSubtitles?: boolean;
-};
-
-export type TrackSelection = {
-  audio_track?: number;
-  subtitle_track?: number;
-  subtitle_file_id?: string;
-};
-
 const codecNames: Record<string, string> = {
   aac: "AAC",
   ac3: "Dolby Digital",
@@ -44,8 +32,6 @@ const codecNames: Record<string, string> = {
   dvb_subtitle: "DVB",
   xsub: "XSUB",
 };
-
-const bitmapCodecs = new Set(["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"]);
 
 export function languageTag(code: string | null | undefined): string {
   const value = code?.trim() ?? "";
@@ -200,51 +186,6 @@ export function versionLabel(file: FileTracks): string {
       file.bitrate > 0 && `${(file.bitrate / 1_000_000).toFixed(1)} Mbps`,
     ]) || "Version"
   );
-}
-
-export function preferredTracks(file: FileTracks, preferences: TrackPreferences): TrackSelection {
-  const selection: TrackSelection = {};
-  const audioLanguage = languageTag(preferences.audioLanguage);
-  if (audioLanguage) {
-    const candidates = file.tracks.filter(
-      (track) =>
-        track.kind === "audio" &&
-        languageTag(track.language) === audioLanguage &&
-        !track.commentary &&
-        !track.visual_impaired,
-    );
-    const audio = candidates.find((track) => track.default) ?? candidates[0];
-    if (audio) selection.audio_track = audio.index;
-  }
-  const subtitleLanguage = languageTag(preferences.subtitleLanguage);
-  const audioTracks = file.tracks.filter((track) => track.kind === "audio");
-  const spoken =
-    audioTracks.find((track) => track.index === selection.audio_track) ??
-    audioTracks.find((track) => track.default) ??
-    audioTracks[0];
-  const language = subtitleLanguage || languageTag(spoken?.language);
-  const forcedOnly = !subtitleLanguage;
-  if (!language || (forcedOnly && preferences.forcedSubtitles === false)) return selection;
-  const embedded = file.tracks.filter(
-    (track) =>
-      track.kind === "subtitle" &&
-      track.selectable &&
-      !bitmapCodecs.has(track.codec) &&
-      languageTag(track.language) === language &&
-      (!forcedOnly || track.forced),
-  );
-  const external = file.sidecars.filter(
-    (track) =>
-      track.selectable && languageTag(track.language) === language && (!forcedOnly || track.forced),
-  );
-  const rank = (track: { forced: boolean; hearing_impaired: boolean }) =>
-    Number(track.forced) * 2 + Number(track.hearing_impaired);
-  const bestEmbedded = embedded.sort((a, b) => rank(a) - rank(b))[0];
-  const bestExternal = external.sort((a, b) => rank(a) - rank(b))[0];
-  if (bestEmbedded && (!bestExternal || rank(bestEmbedded) <= rank(bestExternal)))
-    selection.subtitle_track = bestEmbedded.index;
-  else if (bestExternal) selection.subtitle_file_id = bestExternal.id;
-  return selection;
 }
 
 export type QualityOption = {

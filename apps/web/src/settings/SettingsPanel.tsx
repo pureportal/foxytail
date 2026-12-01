@@ -78,6 +78,7 @@ export function SettingsPanel({
     case "Playback":
       return (
         <PlaybackSettings
+          api={api}
           onError={(error) =>
             void run(() => {
               throw error;

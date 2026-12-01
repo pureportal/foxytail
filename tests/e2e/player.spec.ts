@@ -386,10 +386,15 @@ test.describe("Player", () => {
       .toBeGreaterThan(100);
     await expect.poll(() => playbackPosition(page)).toBeGreaterThanOrEqual(49);
 
-    const saved = await page.evaluate(() => localStorage.getItem("foxytail.player.title-tracks"));
-    expect(Object.values(JSON.parse(saved!))).toContainEqual(
-      expect.objectContaining({ audioLanguage: "ger", subtitleLanguage: "jpn" }),
-    );
+    const movies = await (await page.request.get("/api/v1/movies?query=Track%20Lab")).json();
+    const languages = `/api/v1/movies/${movies.items[0].id}/languages`;
+    await expect
+      .poll(async () => (await page.request.get(languages)).json())
+      .toEqual({
+        audio_language: "de",
+        subtitle_mode: "always",
+        subtitle_language: "ja",
+      });
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem("foxytail.player.preferences"));
@@ -399,6 +404,10 @@ test.describe("Player", () => {
     expect(remembered.plan.audio_track).toBe(3);
     expect(remembered.plan.subtitle_track).toBe(4);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
+    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    expect(
+      (await page.request.delete(languages, { headers: { "X-CSRF-Token": csrf } })).status(),
+    ).toBe(204);
     await page.evaluate(() => {
       localStorage.removeItem("foxytail.player.preferences");
       localStorage.removeItem("foxytail.player.title-tracks");
@@ -548,12 +557,25 @@ test.describe("Player", () => {
   test("device playback defaults choose tracks, quality and remembered subtitle timing", async ({
     page,
   }, testInfo) => {
+    const defaults = await (await page.request.get("/api/v1/profile/playback-languages")).json();
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Playback");
     const settings = page.getByRole("tabpanel", { name: "Playback", exact: true });
     const movies = settings.getByRole("group", { name: "Movies", exact: true });
-    await movies.getByRole("combobox", { name: "Audio", exact: true }).selectOption("de");
-    await movies.getByRole("combobox", { name: "Subtitles", exact: true }).selectOption("ja");
+    await movies
+      .getByRole("combobox", { name: "Add audio language", exact: true })
+      .selectOption("de");
+    await expect(movies.getByRole("button", { name: "Remove German", exact: true })).toBeVisible();
+    await movies.getByRole("combobox", { name: "Subtitles", exact: true }).selectOption("always");
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/profile/playback-languages") &&
+        response.request().method() === "PUT",
+    );
+    await movies
+      .getByRole("combobox", { name: "Add subtitle language", exact: true })
+      .selectOption("ja");
+    expect((await saved).status()).toBe(204);
     await settings
       .getByRole("combobox", { name: "Maximum quality", exact: true })
       .selectOption("360");
@@ -594,6 +616,15 @@ test.describe("Player", () => {
     await player.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(player.getByRole("combobox", { name: "Quality", exact: true })).toHaveValue("360");
     await player.getByRole("button", { name: "Close player", exact: true }).click();
+    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    expect(
+      (
+        await page.request.put("/api/v1/profile/playback-languages", {
+          data: defaults,
+          headers: { "X-CSRF-Token": csrf },
+        })
+      ).status(),
+    ).toBe(204);
     await page.evaluate(() => {
       localStorage.removeItem("foxytail.player.preferences");
       localStorage.removeItem("foxytail.player.title-tracks");

@@ -1,9 +1,4 @@
-import type { TrackPreferences } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
-
-export const languageCategories = ["movies", "series", "anime"] as const;
-export type LanguageCategory = (typeof languageCategories)[number];
-export type LanguagePreference = Required<TrackPreferences>;
 
 export const maxQualityChoices = [0, 2160, 1440, 1080, 720, 480, 360] as const;
 export const subtitleSizes = [75, 100, 125, 150, 200] as const;
@@ -15,7 +10,6 @@ export const bufferAheadChoices = [15, 30, 60, 120] as const;
 export const bufferBehindChoices = [0, 30, 60, 120] as const;
 
 export type PlaybackPreferences = {
-  languages: Record<LanguageCategory, LanguagePreference>;
   autoplayNext: boolean;
   skipIntros: boolean;
   maxQuality: (typeof maxQualityChoices)[number];

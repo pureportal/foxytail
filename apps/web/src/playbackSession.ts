@@ -1,9 +1,9 @@
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { FileTracks, Item, PlaybackSession } from "@foxytail/contracts";
-import { preferredTracks, qualityLimit, type QualityOption } from "@foxytail/features";
+import { qualityLimit, type QualityOption } from "@foxytail/features";
 import { capabilities } from "./playbackCapabilities";
 import { waitForPlaybackAsset } from "./playbackAssets";
-import { languageCategory, readTitleTracks, type PlayerPreferences } from "./playerPreferences";
+import type { PlayerPreferences } from "./playerPreferences";
 
 export type Selection = {
   file_id?: string;
@@ -36,7 +36,6 @@ export async function openPlaybackSession({
   selection,
   video,
   preferences,
-  titleKey,
   position,
   known,
   signal,
@@ -48,7 +47,6 @@ export async function openPlaybackSession({
   selection: Selection;
   video: HTMLMediaElement;
   preferences: PlayerPreferences;
-  titleKey: string;
   position: number;
   known: FileTracks[];
   signal: AbortSignal;
@@ -63,23 +61,13 @@ export async function openPlaybackSession({
     available[0];
   const { supported, conversion } = await capabilities(video, source);
   signal.throwIfAborted();
-  const remembered = item.protected ? undefined : readTitleTracks(titleKey);
-  const languages = preferences.languages[languageCategory(item)];
-  const automatic =
-    item.kind === "music" || selection.tracks_chosen || !source
-      ? {}
-      : preferredTracks(source, {
-          ...languages,
-          ...remembered,
-          forcedSubtitles: languages.forcedSubtitles && remembered?.subtitleLanguage !== "",
-        });
+  const automatic = item.kind !== "music" && !selection.tracks_chosen;
   const quality = requestedQuality(
     selection,
     item.kind === "music" ? undefined : source,
     preferences,
   );
-  const chosenFile = selection.file_id ?? file?.id;
-  const fixedFile = chosenFile ?? (Object.keys(automatic).length ? source?.file_id : undefined);
+  const fixedFile = selection.file_id ?? file?.id;
   const active = await client.request<PlaybackSession>("/api/v1/playback/sessions", "POST", {
     item_id: item.id,
     capabilities: quality
@@ -95,7 +83,7 @@ export async function openPlaybackSession({
     ...(selection.expected_fingerprint || file
       ? { expected_fingerprint: selection.expected_fingerprint ?? file?.fingerprint }
       : {}),
-    ...automatic,
+    ...(automatic ? { preferred_tracks: true } : {}),
     ...(selection.video_track != null ? { video_track: selection.video_track } : {}),
     ...(selection.audio_track != null ? { audio_track: selection.audio_track } : {}),
     ...(selection.subtitle_track != null ? { subtitle_track: selection.subtitle_track } : {}),

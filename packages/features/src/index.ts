@@ -41,6 +41,7 @@ export * from "./discover.ts";
 export * from "./title-filters.ts";
 export * from "./title-details.ts";
 export * from "./playback-tracks.ts";
+export * from "./playback-languages.ts";
 export { expectedEpisode, orderEntry, episodeChoiceLabel } from "./television-input.ts";
 
 export { ProviderRequests } from "./provider-requests.ts";

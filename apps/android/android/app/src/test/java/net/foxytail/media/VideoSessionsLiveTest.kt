@@ -15,7 +15,6 @@ import org.robolectric.annotation.Config
 
 internal val fileDefaultTracks =
     PlaybackPreferences(
-        listOf("movies", "series", "anime").associateWith { LanguagePreference("", "", false) },
         autoplayNext = true,
         skipIntros = false,
         maxQuality = 0,

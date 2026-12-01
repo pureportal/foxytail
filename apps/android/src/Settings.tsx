@@ -326,7 +326,7 @@ export function Settings({
               <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
             )}
             {page === "appearance" && <Appearance />}
-            {page === "playback" && <PlaybackSettings run={run} />}
+            {page === "playback" && <PlaybackSettings api={api} run={run} />}
             {page === "ambient" && <AmbientSettings run={run} />}
             {page === "users" && identity.admin && (
               <UserSettings api={api} identity={identity} run={run} />

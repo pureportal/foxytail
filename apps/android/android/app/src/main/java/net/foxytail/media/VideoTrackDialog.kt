@@ -90,7 +90,7 @@ internal class VideoTrackDialog(
             source.tracks.audio,
             source.tracks.audio.indexOfFirst { it.index == source.selection.audio },
         ) {
-            video.select(source.selection.copy(audio = it.index))
+            video.chooseAudio(it.index)
         }
     }
 

@@ -133,6 +133,23 @@
 .media-hero .media-playback {
   margin-top: 1.75rem;
 }
+.remembered-languages {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.remembered-languages .icon-button {
+  width: 2rem;
+  height: 2rem;
+  min-height: 2rem;
+}
+.remembered-languages .icon-button svg {
+  width: 1rem;
+  height: 1rem;
+}
 .media-hero :is(.media-playback, .entity-copy) > button.primary {
   min-height: 3.125rem;
   padding-inline: 1.75rem;

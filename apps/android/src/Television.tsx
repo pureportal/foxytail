@@ -41,6 +41,7 @@ import {
   TitleTagline,
   TrailerButton,
 } from "./TitleDetails";
+import { RememberedLanguages } from "./RememberedLanguages";
 import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
@@ -238,6 +239,7 @@ export function Television({
               <TitleTagline details={details} />
               {overview !== "" && <HeroOverview text={overview} />}
               <KeyCrew details={details} browse={browse} />
+              <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run} />
               {show.available_count === 0 && <Text style={styles.muted}>Not on disk</Text>}
               <View style={styles.row}>
                 <Button

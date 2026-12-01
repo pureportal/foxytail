@@ -42,6 +42,7 @@ import { ArtworkDialog } from "./ArtworkDialog";
 import { seriesActions, type ArtworkTarget } from "./catalogActions";
 import { Icon } from "./Icon";
 import { TitleStateButtons } from "./TitleStateButtons";
+import { RememberedLanguages } from "./RememberedLanguages";
 import { EpisodeBrowser } from "./EpisodeBrowser";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
@@ -246,6 +247,11 @@ export function Television({
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
             <KeyCrew details={details} onBrowse={browseRelated} />
+            <RememberedLanguages
+              api={api}
+              title={{ kind: "series", id: state.selected.series.id }}
+              onError={(error) => void run(() => Promise.reject(error))}
+            />
             {state.selected.series.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}

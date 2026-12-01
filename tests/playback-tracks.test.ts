@@ -11,7 +11,6 @@ import {
   languageTag,
   mediaFormats,
   parseTimestamp,
-  preferredTracks,
   qualityLimit,
   qualityOptions,
   sidecarLabel,
@@ -54,41 +53,6 @@ function file(tracks: Track[], sidecars: FileTracks["sidecars"] = []): FileTrack
     chapters: [],
   };
 }
-
-test("forced subtitles in the spoken language turn on unless the title has them off", () => {
-  const source = file([
-    track({ index: 0, kind: "video", codec: "h264" }),
-    track({ index: 1, kind: "audio", codec: "aac", language: "eng", default: true }),
-    track({ index: 2, kind: "audio", codec: "aac", language: "ger" }),
-    track({ index: 3, kind: "subtitle", codec: "subrip", language: "eng" }),
-    track({ index: 4, kind: "subtitle", codec: "subrip", language: "eng", forced: true }),
-    track({ index: 5, kind: "subtitle", codec: "subrip", language: "ger", forced: true }),
-    track({
-      index: 6,
-      kind: "subtitle",
-      codec: "hdmv_pgs_subtitle",
-      language: "fre",
-      forced: true,
-    }),
-  ]);
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "", subtitleLanguage: "" }), {
-    subtitle_track: 4,
-  });
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "de", subtitleLanguage: "" }), {
-    audio_track: 2,
-    subtitle_track: 5,
-  });
-  assert.deepEqual(
-    preferredTracks(source, { audioLanguage: "", subtitleLanguage: "", forcedSubtitles: false }),
-    {},
-  );
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "", subtitleLanguage: "en" }), {
-    subtitle_track: 3,
-  });
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "fr", subtitleLanguage: "" }), {
-    subtitle_track: 4,
-  });
-});
 
 test("local subtitle files convert to WebVTT and reject unusable input", () => {
   const encode = (text: string) => new TextEncoder().encode(text);
@@ -191,44 +155,6 @@ test("track labels name languages, layouts, codecs and accessibility", () => {
     ),
     "1080p · H.264 · 12.4 Mbps",
   );
-});
-
-test("preferred languages pick main tracks and avoid commentary, forced and bitmap captions", () => {
-  const source = file(
-    [
-      track({ index: 0, kind: "video", codec: "h264" }),
-      track({ index: 1, kind: "audio", codec: "aac", language: "eng", default: true }),
-      track({ index: 2, kind: "audio", codec: "aac", language: "ger", commentary: true }),
-      track({ index: 3, kind: "audio", codec: "ac3", language: "deu" }),
-      track({ index: 4, kind: "subtitle", codec: "hdmv_pgs_subtitle", language: "ger" }),
-      track({ index: 5, kind: "subtitle", codec: "subrip", language: "deu", forced: true }),
-      track({ index: 6, kind: "subtitle", codec: "subrip", language: "ger" }),
-      track({ index: 7, kind: "subtitle", codec: "hdmv_pgs_subtitle", language: "fra" }),
-      track({ index: 8, kind: "subtitle", codec: "eia_608", language: "ita", selectable: false }),
-    ],
-    [
-      {
-        id: "spanish",
-        codec: "subrip",
-        language: "es",
-        title: "Film.es.srt",
-        default: false,
-        forced: false,
-        hearing_impaired: false,
-        selectable: true,
-      },
-    ],
-  );
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "", subtitleLanguage: "" }), {});
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "de", subtitleLanguage: "de" }), {
-    audio_track: 3,
-    subtitle_track: 6,
-  });
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "", subtitleLanguage: "spa" }), {
-    subtitle_file_id: "spanish",
-  });
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "", subtitleLanguage: "fr" }), {});
-  assert.deepEqual(preferredTracks(source, { audioLanguage: "kor", subtitleLanguage: "it" }), {});
 });
 
 test("quality steps stop below the source height", () => {

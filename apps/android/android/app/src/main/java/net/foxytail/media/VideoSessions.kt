@@ -157,13 +157,10 @@ internal class VideoSessions(
         require(tracks.map { it.fileId }.toSet().size == tracks.size)
         val considered = selection?.let { chosen -> tracks.indexOfFirst { it.fileId == chosen.fileId } } ?: 0
         require(considered >= 0)
-        val preferred =
-            if (preferTracks)
-                preferredTracks(files.getJSONObject(considered), preferences.languages(detail))
-            else null
-        val requested = preferred ?: selection
+        val requested = selection
         if (requested != null) tracks[considered].validate(requested)
         val input = requested?.json() ?: JSONObject()
+        if (preferTracks) input.put("preferred_tracks", true)
         val selectedFingerprint = requested?.let { tracks[considered].fingerprint }
         require(fingerprint == null || fingerprint == selectedFingerprint)
         if (selectedFingerprint != null) input.put("expected_fingerprint", selectedFingerprint)
@@ -194,18 +191,16 @@ internal class VideoSessions(
             val plan = session.getJSONObject("plan")
             val chosen = VideoSelection.fromPlan(fileId, plan)
             file.validate(chosen)
+            val expected = requested?.takeUnless { preferTracks }
             require(
-                requested != null ||
-                    chosen.subtitle == null && chosen.sidecar == null && chosen.offsetMillis == 0
-            )
-            require(
-                requested == null ||
+                expected == null ||
                     chosen ==
-                        requested.copy(
-                            audio = requested.audio ?: chosen.audio,
-                            video = requested.video ?: chosen.video,
+                        expected.copy(
+                            audio = expected.audio ?: chosen.audio,
+                            video = expected.video ?: chosen.video,
                         )
             )
+            require(requested == null || chosen.fileId == requested.fileId)
             require(
                 (chosen.subtitle != null || chosen.sidecar != null) ==
                     (subtitle != null ||
@@ -312,6 +307,15 @@ internal class VideoSessions(
                 post()
             }
         source.revision = result.getLong("revision")
+    }
+
+    fun rememberChoice(source: VideoSource, choice: JSONObject) {
+        if (source.protectedContent) return
+        api.request(
+            "/api/v1/items/${source.itemId}/languages",
+            "POST",
+            JSONObject(choice.toString()).put("file_id", source.tracks.fileId),
+        )
     }
 
     fun renew(source: VideoSource) {

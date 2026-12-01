@@ -12,15 +12,8 @@ import {
   type LocalPlayback,
 } from "../packages/features/src/device-settings.ts";
 
-const language = {
-  audioLanguage: "en",
-  subtitleLanguage: "",
-  forcedSubtitles: false,
-};
-
 function playback(bufferBehind: number): LocalPlayback {
   return {
-    languages: { movies: language, series: language, anime: language },
     autoplayNext: true,
     skipIntros: false,
     maxQuality: 0,

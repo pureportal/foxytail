@@ -1,79 +1,15 @@
 import { useEffect, useState } from "react";
-import { languageOptions, languageTag, type LocalPlayback } from "@foxytail/features";
+import type { LocalPlayback } from "@foxytail/features";
+import type { Api } from "@foxytail/sdk";
 import { SubtitleAppearance } from "../SubtitleAppearance";
 import { useDeviceSettings, useDeviceSettingsState } from "../deviceSettings";
 import {
   captionStyle,
-  languageCategories,
   maxQualityChoices,
   readPlayerPreferences,
   savePlayerPreferences,
-  type LanguageCategory,
-  type LanguagePreference,
 } from "../playerPreferences";
-
-const forcedOnly = "forced";
-const off = "off";
-
-const categoryNames: Record<LanguageCategory, string> = {
-  movies: "Movies",
-  series: "Series",
-  anime: "Anime",
-};
-
-function LanguageFields({
-  category,
-  languages,
-  onChange,
-}: {
-  category: LanguageCategory;
-  languages: LanguagePreference;
-  onChange: (languages: LanguagePreference) => void;
-}) {
-  const audio = languageTag(languages.audioLanguage);
-  const subtitles = languageTag(languages.subtitleLanguage);
-  return (
-    <fieldset className="playback-languages">
-      <legend>{categoryNames[category]}</legend>
-      <label>
-        Audio
-        <select
-          value={audio}
-          onChange={(event) => onChange({ ...languages, audioLanguage: event.target.value })}
-        >
-          <option value="">File default</option>
-          {languageOptions(audio).map(({ tag, name }) => (
-            <option key={tag} value={tag}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Subtitles
-        <select
-          value={subtitles || (languages.forcedSubtitles ? forcedOnly : off)}
-          onChange={(event) => {
-            const value = event.target.value;
-            onChange({
-              ...languages,
-              subtitleLanguage: value === forcedOnly || value === off ? "" : value,
-              forcedSubtitles: value !== off,
-            });
-          }}
-        >
-          <option value={off}>Off</option>
-          <option value={forcedOnly}>Forced only</option>
-          {languageOptions(subtitles).map(({ tag, name }) => (
-            <option key={tag} value={tag}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-    </fieldset>
-  );
-}
+import { PlaybackLanguagesSettings } from "./PlaybackLanguages";
 
 const bufferAheadChoices = [15, 30, 60, 120];
 const bufferBehindChoices = [0, 30, 60, 120];
@@ -93,21 +29,6 @@ export function PlaybackFields<Preferences extends LocalPlayback>({
     <>
       <section className="settings-section">
         <h2>Playback</h2>
-        <div className="playback-settings-fields">
-          {languageCategories.map((category) => (
-            <LanguageFields
-              key={category}
-              category={category}
-              languages={preferences.languages[category]}
-              onChange={(languages) =>
-                onChange({
-                  ...preferences,
-                  languages: { ...preferences.languages, [category]: languages },
-                })
-              }
-            />
-          ))}
-        </div>
         <div className="playback-settings-fields">
           <label>
             Maximum quality
@@ -202,25 +123,34 @@ export function PlaybackFields<Preferences extends LocalPlayback>({
   );
 }
 
-export function PlaybackSettings({ onError }: { onError: (error: unknown) => void }) {
+export function PlaybackSettings({
+  api,
+  onError,
+}: {
+  api: Api;
+  onError: (error: unknown) => void;
+}) {
   const [preferences, setPreferences] = useState(readPlayerPreferences);
   const sync = useDeviceSettings();
   const state = useDeviceSettingsState(sync);
   useEffect(() => sync?.subscribe(() => setPreferences(readPlayerPreferences())), [sync]);
   return (
-    <PlaybackFields
-      preferences={preferences}
-      bufferLimited={Boolean(state?.bufferLimited)}
-      onChange={(next) => {
-        setPreferences(next);
-        try {
-          savePlayerPreferences(next);
-        } catch (error) {
-          onError(error);
-          return;
-        }
-        sync?.sync().catch(onError);
-      }}
-    />
+    <>
+      <PlaybackLanguagesSettings api={api} onError={onError} />
+      <PlaybackFields
+        preferences={preferences}
+        bufferLimited={Boolean(state?.bufferLimited)}
+        onChange={(next) => {
+          setPreferences(next);
+          try {
+            savePlayerPreferences(next);
+          } catch (error) {
+            onError(error);
+            return;
+          }
+          sync?.sync().catch(onError);
+        }}
+      />
+    </>
   );
 }

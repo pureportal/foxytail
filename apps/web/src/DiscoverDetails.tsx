@@ -15,8 +15,9 @@ import {
   wantedResolution,
   type DiscoverAcquisition,
   type DiscoverKind,
+  type LanguageCategory,
 } from "@foxytail/features";
-import { wanted as wantedSettings, type Api } from "@foxytail/sdk";
+import { profile_playback_languages, wanted as wantedSettings, type Api } from "@foxytail/sdk";
 import type {
   BookCategory,
   DiscoverDetails as Details,
@@ -34,7 +35,6 @@ import { LanguageChoices } from "./LanguageChoices";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { RequestVersions } from "./RequestVersions";
-import { readPlayerPreferences, type LanguageCategory } from "./playerPreferences";
 
 const audioOptions: readonly (readonly [string, string])[] = [
   ["", "Profile default"],
@@ -58,13 +58,11 @@ function languageCategoryOf(kind: DiscoverKind): LanguageCategory {
   return kind === "series" ? "series" : "movies";
 }
 
-function defaultAudio(saved: string | undefined, kind: DiscoverKind) {
+function defaultAudio(saved: string | undefined, preferred: string | undefined) {
   const known = (value: string) => audioOptions.some(([option]) => option === value);
   if (saved !== undefined && known(saved)) return saved;
-  const preferred =
-    readPlayerPreferences().languages[languageCategoryOf(kind)].audioLanguage ||
-    navigator.language.slice(0, 2).toLowerCase();
-  return preferred !== "en" && known(preferred) ? preferred : "";
+  const language = preferred || navigator.language.slice(0, 2).toLowerCase();
+  return language !== "en" && known(language) ? language : "";
 }
 
 function facts(kind: DiscoverKind, item: DiscoverItem, details: Details | null) {
@@ -120,7 +118,7 @@ export function DiscoverDetails({
   const [acquisition, setAcquisition] = useState<DiscoverAcquisition | null>(null);
   const [versions, setVersions] = useState<DiscoverVersion[]>(() => item.versions ?? []);
   const [skip, setSkip] = useState<number[]>([]);
-  const [audio, setAudio] = useState(() => defaultAudio(remembered.audio, kind));
+  const [audio, setAudio] = useState(() => defaultAudio(remembered.audio, undefined));
   const [picked, setPicked] = useState<number[]>([]);
   const [episode, setEpisode] = useState("");
   const wanted = useMemo(() => navigator.languages.map(languageTag), []);
@@ -131,14 +129,21 @@ export function DiscoverDetails({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const [details, libraries, integrations, settings] = await Promise.all([
+      const [details, libraries, integrations, settings, playbackLanguages] = await Promise.all([
         api.request<Details>(discoverDetailsPath(kind, item)),
         api.request<Library[]>("/api/v1/libraries"),
         identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
         identity.admin && versionCategoryOf(kind) ? wantedSettings(api) : Promise.resolve(null),
+        profile_playback_languages(api),
       ]);
       if (!active) return;
       setDetails(details);
+      setAudio(
+        defaultAudio(
+          remembered.audio,
+          playbackLanguages[languageCategoryOf(kind)].audio_languages[0],
+        ),
+      );
       const main = settings && wantedResolution(settings.settings.versions, kind);
       setSkip(main ? [main] : []);
       setAcquisition(discoverAcquisition(kind, item, libraries, integrations));

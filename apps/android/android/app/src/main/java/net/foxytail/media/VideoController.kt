@@ -204,6 +204,12 @@ internal class VideoController(
         if (selection != source.selection) switchTo(selection, null)
     }
 
+    fun chooseAudio(index: Int?) {
+        val selection = source.selection.copy(audio = index)
+        if (selection != source.selection)
+            switchTo(selection, null, choice = index?.let { JSONObject().put("audio_track", it) })
+    }
+
     private var localSubtitle: LocalSubtitle? = null
 
     val loadedSubtitle: LocalSubtitle?
@@ -213,7 +219,15 @@ internal class VideoController(
         if (closed || busy) return
         val hadLocal = loadedSubtitle != null
         localSubtitle = null
-        if (selection != source.selection) switchTo(selection, null)
+        val choice =
+            JSONObject()
+                .put(
+                    "subtitles",
+                    JSONObject()
+                        .put("track", selection.subtitle ?: JSONObject.NULL)
+                        .put("subtitle_file_id", selection.sidecar ?: JSONObject.NULL),
+                )
+        if (selection != source.selection) switchTo(selection, null, choice = choice)
         else if (hadLocal) reload()
     }
 
@@ -283,6 +297,7 @@ internal class VideoController(
         selection: VideoSelection,
         conversion: String?,
         resume: VideoPosition = position(),
+        choice: JSONObject? = null,
     ) {
         if (closed || busy) return
         val file = source.versions.single { it.fileId == selection.fileId }
@@ -300,6 +315,7 @@ internal class VideoController(
             try {
                 sessions.api.verify()
                 sessions.progress(previous, resume)
+                if (choice != null) sessions.rememberChoice(previous, choice)
                 val next =
                     sessions.prepare(
                         previous.itemId,

@@ -18,11 +18,6 @@ import org.robolectric.annotation.Config
 class BufferBudgetTest {
     private fun preferences(bufferBehind: Int) =
         PlaybackPreferences(
-            mapOf(
-                "movies" to LanguagePreference("en", "", false),
-                "series" to LanguagePreference("en", "", false),
-                "anime" to LanguagePreference("ja", "en", true),
-            ),
             autoplayNext = true,
             skipIntros = false,
             maxQuality = 0,

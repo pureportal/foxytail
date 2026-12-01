@@ -41,6 +41,7 @@ import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
 import { TitleStateButtons } from "./TitleStateButtons";
+import { RememberedLanguages } from "./RememberedLanguages";
 import { Modal } from "./Modal";
 import { useConfirm } from "./Confirmation";
 import { FilterSelect, FilterToggle, ResolutionFilter, TitleFilters } from "./TitleFilters";
@@ -319,6 +320,11 @@ export function Movies({
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
             <KeyCrew details={details} onBrowse={browseRelated} />
+            <RememberedLanguages
+              api={api}
+              title={{ kind: "movie", id: state.selected.movie.id }}
+              onError={(error) => void run(() => Promise.reject(error))}
+            />
             {state.selected.movie.available_count === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
