@@ -380,7 +380,6 @@
 .library-card-footer > button {
   min-height: 2.375rem;
   padding-inline: 0.875rem;
-  border-radius: var(--pill);
   font-size: 0.8125rem;
 }
 .library-card[data-unavailable] {

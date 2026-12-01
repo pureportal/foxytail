@@ -418,8 +418,6 @@ function createStyles(theme: Theme) {
     primary: {
       backgroundColor: palette.accent,
       borderColor: palette.accent,
-      borderRadius: 999,
-      paddingHorizontal: 22,
     },
     iconOnly: { width: controlHeight, paddingHorizontal: 0, borderRadius: controlHeight / 2 },
     primaryFocused: { borderColor: palette.text },

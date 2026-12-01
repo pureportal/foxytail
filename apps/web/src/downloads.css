@@ -411,7 +411,6 @@
 .download-actions > button:not(.icon-button) {
   min-height: 2.25rem;
   padding-inline: 0.95rem;
-  border-radius: var(--pill);
   font-size: 0.8125rem;
 }
 .download-error {

@@ -8,7 +8,7 @@ export function ActionDialog({
   icon,
   primary = false,
   disabled = false,
-  compact = false,
+  iconOnly = false,
   children,
 }: {
   label: string;
@@ -16,7 +16,7 @@ export function ActionDialog({
   icon?: IconName;
   primary?: boolean;
   disabled?: boolean;
-  compact?: boolean;
+  iconOnly?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -24,14 +24,14 @@ export function ActionDialog({
     <>
       <button
         type="button"
-        className={`${primary ? "primary " : ""}button-with-icon`}
+        className={iconOnly ? "icon-button" : `${primary ? "primary " : ""}button-with-icon`}
         aria-haspopup="dialog"
-        aria-label={compact ? label : undefined}
+        aria-label={iconOnly ? label : undefined}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
         {icon && <Icon name={icon} />}
-        {compact ? <span className="app-action-label">{label}</span> : label}
+        {!iconOnly && label}
       </button>
       {open && (
         <Modal title={title} onClose={() => setOpen(false)}>

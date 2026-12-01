@@ -180,7 +180,6 @@
 }
 .media-hero .media-playback > button:not(.primary) {
   min-height: 3.125rem;
-  border-radius: var(--pill);
 }
 .book-volumes {
   --poster-width: 9.5rem;

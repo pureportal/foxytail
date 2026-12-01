@@ -34,7 +34,6 @@
 }
 .detail-navigation > button,
 .detail-navigation > .button-with-icon {
-  border-radius: var(--pill);
   background: transparent;
   border-color: transparent;
   color: var(--muted);
@@ -142,7 +141,6 @@
 
 .media-back {
   border-color: transparent;
-  border-radius: var(--pill);
   background: transparent;
   color: var(--muted);
   padding-inline: 0.625rem 0.875rem;

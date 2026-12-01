@@ -293,7 +293,6 @@
 .library-feature-actions button.primary {
   min-height: 3rem;
   padding-inline: 1.5rem;
-  border-radius: var(--pill);
   font-size: 0.9375rem;
 }
 .library-feature-actions progress {

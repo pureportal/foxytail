@@ -224,7 +224,7 @@ function UploadFlow({ api, identity, close }: { api: Api; identity: Identity; cl
 
 export function UploadButton({ api, identity }: { api: Api; identity: Identity }) {
   return (
-    <ActionDialog label="Upload" icon="upload" title="Upload" compact>
+    <ActionDialog label="Upload" icon="upload" iconOnly>
       {(close) => <UploadFlow api={api} identity={identity} close={close} />}
     </ActionDialog>
   );

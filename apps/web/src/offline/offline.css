@@ -240,7 +240,6 @@
 .media-playback .download-button {
   min-height: 3.125rem;
   padding-inline: 1.5rem;
-  border-radius: var(--pill);
 }
 .app:not(.app-connected):has(.offline-standalone) .app-header {
   border-bottom-color: var(--hairline);

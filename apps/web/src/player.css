@@ -58,7 +58,7 @@
   gap: 0.35rem;
   padding: 0.35rem 0.6rem;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: #ffffffd9;
   font-size: 0.8rem;
@@ -226,7 +226,6 @@
 .player-floating-actions button {
   padding: 0.7rem 1.25rem;
   border: 1px solid rgb(255 255 255 / 0.28);
-  border-radius: var(--pill);
   background: rgb(12 12 14 / 0.78);
   color: #fff;
   font-weight: 650;
@@ -727,7 +726,7 @@ button.player-time:hover:enabled {
   min-height: 2.5rem;
   padding: 0.35rem 0.5rem;
   border: 0;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: #ffffffd9;
   font-size: 0.875rem;
@@ -814,7 +813,7 @@ button.player-time:hover:enabled {
   min-height: 2.75rem;
   padding: 0.3rem 0.6rem;
   border: 0;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: #fff;
   font-weight: 500;

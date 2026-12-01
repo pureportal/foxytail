@@ -172,7 +172,6 @@
 .release-summary button {
   min-height: 0;
   padding: 0.3rem 0.7rem;
-  border-radius: var(--pill);
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -273,7 +272,6 @@
 .request-card-actions > button {
   min-height: 2.375rem;
   padding-inline: 1rem;
-  border-radius: var(--pill);
   font-size: 0.8125rem;
 }
 .request-card-actions:empty {
@@ -288,7 +286,6 @@
   min-width: 7rem;
   min-height: 2.75rem;
   padding: 0.625rem 1.25rem;
-  border-radius: var(--pill);
   font-size: 0.875rem;
   font-weight: 650;
 }

@@ -81,9 +81,6 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
-.movie-version-actions > button:first-child {
-  border-radius: var(--pill);
-}
 .movie-version-chapters {
   grid-column: 1 / -1;
   border-top: 1px solid var(--hairline);

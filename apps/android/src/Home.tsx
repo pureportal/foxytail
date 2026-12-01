@@ -70,6 +70,7 @@ function bookMeta(book: Book) {
 function SeeAll({ label, action }: { label: string; action: () => void }) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
+  const { theme } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -84,7 +85,7 @@ function SeeAll({ label, action }: { label: string; action: () => void }) {
         minHeight: 36,
         paddingLeft: 14,
         paddingRight: 10,
-        borderRadius: 999,
+        borderRadius: themeMetrics(theme).radius,
         backgroundColor: focused ? palette.hairlineStrong : "transparent",
         outlineColor: palette.accent,
         outlineStyle: "solid",

@@ -149,7 +149,6 @@
 }
 .music-track-list li .actions button {
   min-height: 2.25rem;
-  border-radius: var(--pill);
   font-size: 0.8125rem;
 }
 .music-track-copy {

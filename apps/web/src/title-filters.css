@@ -221,7 +221,6 @@
 }
 .filter-sheet-actions button {
   min-height: 2.75rem;
-  border-radius: var(--pill);
 }
 .filter-section {
   display: grid;

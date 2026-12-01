@@ -467,7 +467,6 @@ html[data-reading] body {
   min-height: 2.25rem;
   padding: 0.25rem 0.875rem;
   border: 0;
-  border-radius: var(--pill);
   background: transparent;
   color: inherit;
   font-weight: 600;

@@ -136,7 +136,6 @@
 .media-hero :is(.media-playback, .entity-copy) > button.primary {
   min-height: 3.125rem;
   padding-inline: 1.75rem;
-  border-radius: var(--pill);
   font-size: 0.9375rem;
 }
 @media (max-width: 600px) {
