@@ -7,6 +7,23 @@ export function runtimeLabel(minutes: number | null | undefined): string {
   return hours ? (rest ? `${hours}h ${rest}m` : `${hours}h`) : `${rest}m`;
 }
 
+export function clockLabel(date: Date): string {
+  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+export function endsAtLabel(
+  durationSeconds: number,
+  resume: { position: number; duration: number } | null | undefined,
+  now: Date,
+): string {
+  const remaining =
+    resume && resume.position > 0 && resume.duration > resume.position
+      ? resume.duration - resume.position
+      : durationSeconds;
+  if (remaining <= 0) return "";
+  return `Ends at ${clockLabel(new Date(now.getTime() + remaining * 1000))}`;
+}
+
 export function fileSizeLabel(bytes: number): string {
   if (bytes <= 0) return "";
   const units = ["B", "KB", "MB", "GB", "TB"];

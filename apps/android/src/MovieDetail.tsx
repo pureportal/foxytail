@@ -270,6 +270,7 @@ export function MovieDetail({
           year={movie.year}
           genres={genres}
           extra={movie.watched ? ["Watched"] : []}
+          ending={{ duration: offlineVersion?.duration, resume: edition?.resume }}
         />
         <TitleTagline details={details} />
         {overview !== "" && <HeroOverview text={overview} />}

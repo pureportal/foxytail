@@ -11,6 +11,7 @@ import type { TitleDetails } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
   crewByRole,
+  endsAtLabel,
   languageName,
   releaseDateLabel,
   runtimeLabel,
@@ -24,8 +25,20 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
+import { useMinuteClock } from "./useMinuteClock";
 
 type Browse = (filter: RelatedTitleFilter) => void;
+type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
+
+function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
+  const palette = usePalette();
+  const now = useMinuteClock();
+  return (
+    <Text style={[textStyles.label, { color: palette.text }]}>
+      {endsAtLabel(duration, ending.resume, now)}
+    </Text>
+  );
+}
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
 
@@ -100,11 +113,13 @@ export function TitleFacts({
   year,
   genres,
   extra = [],
+  ending,
 }: {
   details?: TitleDetails | null;
   year?: number | null;
   genres: string[];
   extra?: string[];
+  ending?: Ending;
 }) {
   const palette = usePalette();
   const facts = [
@@ -141,6 +156,16 @@ export function TitleFacts({
       key: fact,
       node: <Text style={[textStyles.label, { color: palette.text }]}>{fact}</Text>,
     })),
+    ...(ending && (ending.duration || details?.runtime || ending.resume?.duration)
+      ? [
+          {
+            key: "ends",
+            node: (
+              <EndsAt duration={ending.duration || (details?.runtime ?? 0) * 60} ending={ending} />
+            ),
+          },
+        ]
+      : []),
     ...(details && details.ratings.length > 1
       ? (["median", "critics"] as const).flatMap((group) => {
           const score = combinedRating(details.ratings, group);

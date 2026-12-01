@@ -3,6 +3,7 @@ import type { TitleDetails } from "@foxytail/contracts";
 import {
   combinedRating,
   crewByRole,
+  endsAtLabel,
   languageName,
   ratingGroupLabels,
   ratingSourceLabel,
@@ -16,10 +17,18 @@ import {
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { YoutubePlayer } from "./youtube/YoutubePlayer";
+import { useMinuteClock } from "./useMinuteClock";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
 type BrowseTitles = (filter: RelatedTitleFilter) => void;
+type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
+
+function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
+  const now = useMinuteClock();
+  const label = endsAtLabel(duration, ending.resume, now);
+  return label ? <span>{label}</span> : null;
+}
 
 function DetailValues({
   values,
@@ -69,11 +78,13 @@ export function TitleFacts({
   details,
   year,
   genres,
+  ending,
   children,
 }: {
   details?: TitleDetails | null;
   year?: number | null;
   genres: string[];
+  ending?: Ending;
   children?: ReactNode;
 }) {
   return (
@@ -83,6 +94,9 @@ export function TitleFacts({
         <span className="media-certification">{details.certification}</span>
       )}
       {details?.runtime && <span>{runtimeLabel(details.runtime)}</span>}
+      {ending && (
+        <EndsAt duration={ending.duration || (details?.runtime ?? 0) * 60} ending={ending} />
+      )}
       {details && details.ratings.length > 1 && (
         <>
           <CombinedRating ratings={details.ratings} group="median" />

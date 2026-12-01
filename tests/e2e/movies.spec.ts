@@ -250,6 +250,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       .getByRole("combobox", { name: "Edition", exact: true })
       .selectOption({ label: "Director's Cut" });
     await expect(catalog.getByRole("button", { name: "Play movie", exact: true })).toBeEnabled();
+    await expect(catalog.getByText(/^Ends at \d/)).toBeVisible();
     await expect(catalog.getByText("Low.mp4", { exact: true })).toHaveCount(0);
     await page.reload();
     await nav.getByRole("button", { name: "Movies", exact: true }).click();

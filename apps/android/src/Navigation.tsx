@@ -1,4 +1,5 @@
 import { themeMetrics, type Theme } from "@foxytail/design";
+import { clockLabel } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTheme } from "./ThemeProvider";
@@ -16,6 +17,7 @@ import { Icon, type IconName } from "./Icon";
 import { themePalette, usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { ThemedModal } from "./ThemedModal";
+import { useMinuteClock } from "./useMinuteClock";
 import { AppsDialog } from "./launcher/AppsDialog";
 import { openSystemSettings, useLauncher } from "./launcher/launcherStore";
 
@@ -133,9 +135,18 @@ export function AppHeader({ children }: { children?: ReactNode }) {
         resizeMode="contain"
         style={compact ? styles.mark : styles.brand}
       />
-      <View style={[styles.actions, compact && styles.compactActions]}>{children}</View>
+      <View style={[styles.actions, compact && styles.compactActions]}>
+        {children}
+        {Platform.isTV && <Clock />}
+      </View>
     </View>
   );
+}
+
+function Clock() {
+  const styles = useNavigationStyles();
+  const now = useMinuteClock();
+  return <Text style={styles.clock}>{clockLabel(now)}</Text>;
 }
 
 function BarItem({
@@ -428,6 +439,13 @@ function createNavigationStyles(theme: Theme) {
       tintColor: theme.mode === "light" ? theme.colors.text : undefined,
     },
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
+    clock: {
+      ...textStyles.label,
+      color: palette.text,
+      fontSize: 18,
+      fontVariant: ["tabular-nums"],
+      marginLeft: 12,
+    },
     sidebar: {
       width: Platform.isTV ? 168 : 228,
       marginBottom: Platform.isTV ? 12 : 0,

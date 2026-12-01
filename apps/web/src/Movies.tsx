@@ -308,7 +308,12 @@ export function Movies({
             <h1 ref={focus.heading} tabIndex={-1}>
               {state.selected.movie.title}
             </h1>
-            <TitleFacts details={details} year={state.selected.movie.year} genres={genres}>
+            <TitleFacts
+              details={details}
+              year={state.selected.movie.year}
+              genres={genres}
+              ending={{ duration: offlineVersion?.duration, resume: selectedEdition?.resume }}
+            >
               {state.selected.movie.watched && <span>Watched</span>}
             </TitleFacts>
             <TitleTagline details={details} />
