@@ -3,7 +3,6 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-const LANGUAGE_LIMIT: usize = 32;
 const MAX_QUALITIES: [u32; 7] = [0, 2160, 1440, 1080, 720, 480, 360];
 const SUBTITLE_SIZES: [u32; 5] = [75, 100, 125, 150, 200];
 const BUFFER_AHEAD: [u32; 4] = [15, 30, 60, 120];
@@ -28,22 +27,6 @@ pub enum DevicePlatform {
     Android,
     AndroidTv,
     Windows,
-}
-
-#[derive(Clone, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct LanguagePreference {
-    pub audio_language: String,
-    pub subtitle_language: String,
-    pub forced_subtitles: bool,
-}
-
-#[derive(Clone, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct PlaybackLanguages {
-    pub movies: LanguagePreference,
-    pub series: LanguagePreference,
-    pub anime: LanguagePreference,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -85,7 +68,6 @@ pub enum SubtitleFont {
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PlaybackSettings {
-    pub languages: PlaybackLanguages,
     pub autoplay_next: bool,
     pub skip_intros: bool,
     pub max_quality: u32,
@@ -100,15 +82,6 @@ pub struct PlaybackSettings {
 
 impl PlaybackSettings {
     fn validate(&self, platform: DevicePlatform) -> ApiResult<()> {
-        let languages = [
-            &self.languages.movies,
-            &self.languages.series,
-            &self.languages.anime,
-        ];
-        require(languages.iter().all(|language| {
-            language.audio_language.len() <= LANGUAGE_LIMIT
-                && language.subtitle_language.len() <= LANGUAGE_LIMIT
-        }))?;
         require(MAX_QUALITIES.contains(&self.max_quality))?;
         require(SUBTITLE_SIZES.contains(&self.subtitle_size))?;
         require(BUFFER_AHEAD.contains(&self.buffer_ahead))?;
@@ -356,9 +329,7 @@ mod tests {
     use serde_json::json;
 
     fn playback(buffer_behind: u32, style: &str) -> serde_json::Value {
-        let language =
-            json!({"audio_language":"en","subtitle_language":"","forced_subtitles":false});
-        json!({"languages":{"movies":language,"series":language,"anime":language},"autoplay_next":true,"skip_intros":false,"max_quality":0,"subtitle_size":100,"subtitle_position":"bottom","subtitle_style":style,"subtitle_color":"white","subtitle_font":"sans-serif","buffer_ahead":30,"buffer_behind":buffer_behind})
+        json!({"autoplay_next":true,"skip_intros":false,"max_quality":0,"subtitle_size":100,"subtitle_position":"bottom","subtitle_style":style,"subtitle_color":"white","subtitle_font":"sans-serif","buffer_ahead":30,"buffer_behind":buffer_behind})
     }
 
     fn sections(value: serde_json::Value) -> DeviceSettingsSections {

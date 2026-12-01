@@ -1,4 +1,4 @@
-use crate::integrations::indexer::release_name::language_code;
+use crate::languages::language_code;
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::{path::Path, sync::LazyLock};

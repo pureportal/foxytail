@@ -3,8 +3,9 @@ use super::{
 };
 use crate::integrations::indexer::{
     models::{IndexedRelease, ScoreLine, UpgradeBaseline, UpgradeComparison, UpgradeGain},
-    release_name::{ReleaseCodec, ReleaseHdr, ReleaseTraits, language_codes},
+    release_name::{ReleaseCodec, ReleaseHdr, ReleaseTraits},
 };
+use crate::languages::language_codes;
 use crate::wanted::models::{ReleaseFeature, resolution_class};
 
 const UPGRADE_MARGIN: i32 = 100;

@@ -1,6 +1,7 @@
 mod absolute;
 
 pub(crate) use absolute::absolute;
+use crate::languages::language_code;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
@@ -283,58 +284,6 @@ const SHORT_LANGUAGE_TOKENS: &[&str] = &[
     "eng", "ger", "deu", "fre", "fra", "ita", "spa", "jpn", "kor", "rus",
 ];
 
-const LANGUAGES: &[(&str, &[&str])] = &[
-    ("en", &["en", "eng", "english"]),
-    ("de", &["de", "deu", "ger", "german", "deutsch"]),
-    (
-        "fr",
-        &["fr", "fra", "fre", "french", "truefrench", "vff", "vfq"],
-    ),
-    ("es", &["es", "spa", "spanish", "castellano", "latino"]),
-    ("it", &["it", "ita", "italian"]),
-    ("pt", &["pt", "por", "portuguese"]),
-    ("ru", &["ru", "rus", "russian"]),
-    ("ja", &["ja", "jpn", "japanese"]),
-    ("ko", &["ko", "kor", "korean"]),
-    (
-        "zh",
-        &[
-            "zh",
-            "chi",
-            "zho",
-            "cn",
-            "yue",
-            "chinese",
-            "mandarin",
-            "cantonese",
-        ],
-    ),
-    ("nl", &["nl", "nld", "dut", "dutch"]),
-    ("pl", &["pl", "pol", "polish"]),
-    ("sv", &["sv", "swe", "swedish"]),
-    ("da", &["da", "dan", "danish"]),
-    ("no", &["no", "nor", "nob", "nno", "norwegian"]),
-    ("fi", &["fi", "fin", "finnish"]),
-    ("tr", &["tr", "tur", "turkish"]),
-    ("hi", &["hi", "hin", "hindi"]),
-    ("ar", &["ar", "ara", "arabic"]),
-    ("cs", &["cs", "cze", "ces", "czech"]),
-    ("sk", &["sk", "slk", "slovak"]),
-    ("hu", &["hu", "hun", "hungarian"]),
-    ("ro", &["ro", "rum", "ron", "romanian"]),
-    ("el", &["el", "gre", "ell", "greek"]),
-    ("he", &["he", "heb", "hebrew"]),
-    ("fa", &["fa", "per", "fas", "persian", "farsi"]),
-    ("uk", &["uk", "ukr", "ukrainian"]),
-    ("th", &["th", "tha", "thai"]),
-    ("vi", &["vi", "vie", "vietnamese"]),
-    ("id", &["id", "ind", "indonesian"]),
-    ("ta", &["ta", "tam", "tamil"]),
-    ("te", &["te", "tel", "telugu"]),
-    ("ml", &["ml", "mal", "malayalam"]),
-    ("kn", &["kn", "kan", "kannada"]),
-];
-
 const DUAL_AUDIO_ORIGINAL: &str = "en";
 
 pub(crate) fn marked_original<'a>(
@@ -343,27 +292,6 @@ pub(crate) fn marked_original<'a>(
 ) -> Option<&'a str> {
     original_language
         .filter(|original| traits.includes_original && *original == DUAL_AUDIO_ORIGINAL)
-}
-
-pub(crate) fn language_code(value: &str) -> Option<&'static str> {
-    let value = value.trim().to_ascii_lowercase();
-    let base = value.split([' ', '(', '-', '_']).next().unwrap_or("");
-    LANGUAGES
-        .iter()
-        .find(|(_, names)| names.contains(&base))
-        .map(|(code, _)| *code)
-}
-
-pub(crate) fn language_codes(value: &str) -> Vec<String> {
-    let mut codes = Vec::new();
-    for part in value.split([',', ';', '/', '+']) {
-        if let Some(code) = language_code(part)
-            && !codes.iter().any(|known| known == code)
-        {
-            codes.push(code.to_owned());
-        }
-    }
-    codes
 }
 
 fn tokens(title: &str) -> Vec<String> {
@@ -1236,22 +1164,6 @@ mod tests {
     }
 
     #[test]
-    fn file_tags_and_provider_codes_share_one_language_code() {
-        for (tag, code) in [
-            ("nob", "no"),
-            ("tha", "th"),
-            ("ind", "id"),
-            ("mal", "ml"),
-            ("rum", "ro"),
-            ("per", "fa"),
-            ("cn", "zh"),
-            ("yue", "zh"),
-        ] {
-            assert_eq!(language_code(tag), Some(code), "{tag}");
-        }
-    }
-
-    #[test]
     fn reads_real_indexer_title_conventions() {
         let downscaled = parse("Chernobyl.S01E03.German.DL.1080p.HDR.UHD.BDRip.AV1-WOTT");
         assert_eq!(downscaled.resolution, Some(1080));
@@ -1306,7 +1218,7 @@ mod tests {
             "fast and furious tokyo"
         );
         assert_eq!(
-            language_codes("English (United States),German (Germany)"),
+            crate::languages::language_codes("English (United States),German (Germany)"),
             vec!["en", "de"]
         );
         assert_eq!(language_code("Klingon"), None);

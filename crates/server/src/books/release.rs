@@ -1,8 +1,5 @@
 use crate::{
-    integrations::indexer::{
-        models::{IndexedRelease, ReleaseAssessment, ScoreLine},
-        release_name,
-    },
+    integrations::indexer::models::{IndexedRelease, ReleaseAssessment, ScoreLine},
     metadata::providers::Patch,
     text::words,
 };
@@ -81,7 +78,7 @@ fn add(assessment: &mut ReleaseAssessment, code: &str, points: i32, label: Optio
 
 fn release_languages(assessment: &ReleaseAssessment, release: &IndexedRelease) -> Vec<String> {
     let mut languages = assessment.traits.languages.clone();
-    for code in release_name::language_codes(release.language.as_deref().unwrap_or_default()) {
+    for code in crate::languages::language_codes(release.language.as_deref().unwrap_or_default()) {
         if !languages.contains(&code) {
             languages.push(code);
         }

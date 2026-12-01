@@ -601,7 +601,7 @@ pub fn decode(
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
-                .filter_map(crate::integrations::indexer::release_name::language_code)
+                .filter_map(crate::languages::language_code)
             {
                 if !languages.contains(&code) {
                     languages.push(code);

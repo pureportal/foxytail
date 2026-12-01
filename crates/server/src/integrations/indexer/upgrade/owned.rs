@@ -64,7 +64,7 @@ impl Owned {
             policy,
             original_language: field("original_language")
                 .and_then(Value::as_str)
-                .and_then(release_name::language_code),
+                .and_then(crate::languages::language_code),
             runtime_minutes: field("runtime")
                 .and_then(Value::as_u64)
                 .map(|minutes| minutes as u32),

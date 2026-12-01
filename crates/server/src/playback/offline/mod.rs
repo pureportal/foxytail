@@ -111,6 +111,7 @@ fn whole_file(
         subtitle_offset_ms: 0,
         conversion: Default::default(),
         start_position: Some(0.),
+        preferred_tracks: false,
     }
 }
 
@@ -320,7 +321,9 @@ async fn describe(state: &AppState, origin: &Url, grant: Grant<'_>) -> ApiResult
             Ok(OfflineSubtitle {
                 id,
                 codec,
-                language: metadata["language"].as_str().map(str::to_owned),
+                language: metadata["language"]
+                    .as_str()
+                    .and_then(crate::languages::language_tag),
                 title: metadata["title"].as_str().map(str::to_owned),
                 forced: metadata["forced"] == true,
                 url: url(&format!("subtitles/{id}"))?,

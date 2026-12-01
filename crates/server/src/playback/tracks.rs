@@ -1,5 +1,5 @@
 use crate::{
-    AppState, auth, catalog,
+    AppState, auth, catalog, languages,
     error::{ApiError, ApiResult},
 };
 use axum::{
@@ -9,6 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -72,6 +73,34 @@ pub fn bitmap_subtitle(codec: &str) -> bool {
     )
 }
 
+#[derive(Default)]
+struct TitleRole {
+    forced: bool,
+    hearing_impaired: bool,
+    visual_impaired: bool,
+    commentary: bool,
+}
+
+const FORCED_WORDS: [&str; 5] = ["forced", "erzwungen", "foreign", "signs", "songs"];
+const HEARING_WORDS: [&str; 7] = ["sdh", "cc", "hi", "hoh", "hearing", "hörgeschädigte", "gehörlose"];
+const DESCRIPTION_WORDS: [&str; 6] = ["ad", "description", "descriptive", "described", "audiodeskription", "hörfilm"];
+const COMMENTARY_WORDS: [&str; 6] = ["commentary", "comment", "comments", "kommentar", "audiokommentar", "commentaire"];
+
+impl TitleRole {
+    fn of(kind: &str, title: &str) -> Self {
+        let title = title.to_lowercase();
+        let words: Vec<&str> = title.split(|c: char| !c.is_alphanumeric()).collect();
+        let any = |list: &[&str]| words.iter().any(|word| list.contains(word));
+        let subtitle = kind == "subtitle";
+        Self {
+            forced: subtitle && any(&FORCED_WORDS),
+            hearing_impaired: subtitle && any(&HEARING_WORDS),
+            visual_impaired: kind == "audio" && any(&DESCRIPTION_WORDS),
+            commentary: any(&COMMENTARY_WORDS),
+        }
+    }
+}
+
 pub fn inspect(probe: &Value) -> Vec<Track> {
     probe["streams"]
         .as_array()
@@ -87,12 +116,17 @@ pub fn inspect(probe: &Value) -> Vec<Track> {
             let index = u32::try_from(stream["index"].as_u64()?).ok()?;
             let codec = stream["codec_name"].as_str().unwrap_or("");
             let flag = |name: &str| stream["disposition"][name] == 1;
+            let title = stream["tags"]["title"].as_str();
+            let role = title.map(|title| TitleRole::of(kind, title)).unwrap_or_default();
             Some(Track {
                 index,
                 kind: kind.into(),
                 codec: codec.into(),
-                language: stream["tags"]["language"].as_str().map(str::to_owned),
-                title: stream["tags"]["title"].as_str().map(str::to_owned),
+                language: stream["tags"]["language"]
+                    .as_str()
+                    .and_then(languages::language_tag)
+                    .or_else(|| title.and_then(languages::named_language).map(str::to_owned)),
+                title: title.map(str::to_owned),
                 channels: stream["channels"]
                     .as_u64()
                     .and_then(|value| u32::try_from(value).ok()),
@@ -120,10 +154,10 @@ pub fn inspect(probe: &Value) -> Vec<Track> {
                     })
                 }),
                 default: flag("default"),
-                forced: flag("forced"),
-                hearing_impaired: flag("hearing_impaired"),
-                visual_impaired: flag("visual_impaired"),
-                commentary: flag("comment"),
+                forced: flag("forced") || role.forced,
+                hearing_impaired: flag("hearing_impaired") || role.hearing_impaired,
+                visual_impaired: flag("visual_impaired") || role.visual_impaired,
+                commentary: flag("comment") || role.commentary,
                 selectable: kind != "subtitle" || basic_subtitle(codec) || bitmap_subtitle(codec),
             })
         })
@@ -163,6 +197,28 @@ pub fn select<'a>(
         .or_else(|| streams.iter().find(eligible)))
 }
 
+pub(crate) async fn sidecars(
+    state: &AppState,
+    files: &[Uuid],
+) -> ApiResult<HashMap<Uuid, Vec<SidecarSubtitle>>> {
+    let subtitles: Vec<crate::media::subtitles::Record>=sqlx::query_as("SELECT id,file_id,path,size,file_revision,fingerprint,codec,metadata FROM media_subtitles WHERE file_id=ANY($1) AND available ORDER BY path,id").bind(files).fetch_all(&state.db).await?;
+    let mut sidecars: HashMap<Uuid, Vec<SidecarSubtitle>> = HashMap::new();
+    for row in subtitles {
+        let mut value = row.metadata;
+        value["id"] = serde_json::json!(row.id);
+        value["codec"] = serde_json::json!(row.codec);
+        let mut track: SidecarSubtitle = serde_json::from_value(value).map_err(|_| {
+            ApiError(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "response_contract_failure",
+            )
+        })?;
+        track.language = track.language.as_deref().and_then(languages::language_tag);
+        sidecars.entry(row.file_id).or_default().push(track);
+    }
+    Ok(sidecars)
+}
+
 #[utoipa::path(get, path = "/api/v1/items/{id}/tracks", operation_id = "item_tracks", tag = "playback", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<FileTracks>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn list(
     State(state): State<AppState>,
@@ -178,21 +234,7 @@ pub async fn list(
     .fetch_all(&state.db)
     .await?;
     let ids: Vec<_> = files.iter().map(|(id, _, _)| *id).collect();
-    let subtitles: Vec<crate::media::subtitles::Record>=sqlx::query_as("SELECT id,file_id,path,size,file_revision,fingerprint,codec,metadata FROM media_subtitles WHERE file_id=ANY($1) AND available ORDER BY path,id").bind(ids).fetch_all(&state.db).await?;
-    let mut sidecars: std::collections::HashMap<Uuid, Vec<SidecarSubtitle>> =
-        std::collections::HashMap::new();
-    for row in subtitles {
-        let mut value = row.metadata;
-        value["id"] = serde_json::json!(row.id);
-        value["codec"] = serde_json::json!(row.codec);
-        let track: SidecarSubtitle = serde_json::from_value(value).map_err(|_| {
-            ApiError(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "response_contract_failure",
-            )
-        })?;
-        sidecars.entry(row.file_id).or_default().push(track);
-    }
+    let mut sidecars = sidecars(&state, &ids).await?;
     Ok(Json(
         files
             .into_iter()
@@ -263,12 +305,33 @@ mod tests {
     }
 
     #[test]
+    fn track_titles_fill_in_language_and_role() {
+        let tracks = inspect(&json!({"streams":[
+            {"index":1,"codec_type":"audio","codec_name":"ac3","tags":{"title":"Deutsch DD 5.1"}},
+            {"index":2,"codec_type":"audio","codec_name":"aac","tags":{"language":"eng","title":"Director's Commentary"}},
+            {"index":3,"codec_type":"audio","codec_name":"aac","tags":{"language":"ger","title":"Audiodeskription"}},
+            {"index":4,"codec_type":"subtitle","codec_name":"ass","tags":{"language":"eng","title":"Signs & Songs"}},
+            {"index":5,"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"und","title":"English SDH"}},
+            {"index":6,"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"jpn","title":"HI"}}
+        ]}));
+        assert_eq!(tracks[0].language.as_deref(), Some("de"));
+        assert!(!tracks[0].commentary && !tracks[0].visual_impaired);
+        assert!(tracks[1].commentary);
+        assert!(tracks[2].visual_impaired && tracks[2].language.as_deref() == Some("de"));
+        assert!(tracks[3].forced && !tracks[3].hearing_impaired);
+        assert_eq!(tracks[4].language.as_deref(), Some("en"));
+        assert!(tracks[4].hearing_impaired && !tracks[4].forced);
+        assert_eq!(tracks[5].language.as_deref(), Some("ja"));
+        assert!(tracks[5].hearing_impaired);
+    }
+
+    #[test]
     fn track_metadata_keeps_language_and_accessibility_flags() {
         let tracks = inspect(
             &json!({"streams":[{"index":7,"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English SDH"},"disposition":{"default":1,"forced":1,"hearing_impaired":1}}]}),
         );
         assert_eq!(tracks.len(), 1);
-        assert_eq!(tracks[0].language.as_deref(), Some("eng"));
+        assert_eq!(tracks[0].language.as_deref(), Some("en"));
         assert!(!tracks[0].dolby_vision);
         assert!(
             tracks[0].default

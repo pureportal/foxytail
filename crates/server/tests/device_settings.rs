@@ -61,10 +61,7 @@ async fn expect(
 }
 
 fn playback(buffer_behind: u32) -> Value {
-    let language =
-        json!({"audio_language": "en", "subtitle_language": "", "forced_subtitles": false});
     json!({
-        "languages": {"movies": language, "series": language, "anime": language},
         "autoplay_next": true,
         "skip_intros": false,
         "max_quality": 0,

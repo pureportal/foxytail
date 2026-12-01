@@ -57,6 +57,8 @@ pub struct PlanInput {
     #[serde(default)]
     pub conversion: Conversion,
     pub start_position: Option<f64>,
+    #[serde(default)]
+    pub preferred_tracks: bool,
 }
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct Decision {

@@ -54,12 +54,12 @@ fn language_matches(
     traits: &ReleaseTraits,
     original_language: Option<&str>,
 ) -> bool {
-    let wanted = release_name::language_codes(requested);
+    let wanted = crate::languages::language_codes(requested);
     let claimed = release.language.as_deref().unwrap_or("");
     if wanted.is_empty() {
         return claimed.eq_ignore_ascii_case(requested.trim());
     }
-    let offered = release_name::language_codes(claimed);
+    let offered = crate::languages::language_codes(claimed);
     wanted.iter().all(|code| {
         offered.contains(code)
             || traits.languages.contains(code)

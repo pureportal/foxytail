@@ -1425,6 +1425,21 @@ export function integrations_update(
   return api.request<void>(route, "PUT", body, options);
 }
 
+export function item_languages_remember(
+  api: Api,
+  parameters: operations["item_languages_remember"]["parameters"]["path"],
+  body: NonNullable<
+    operations["item_languages_remember"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/items/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "POST", body, options);
+}
+
 export function item_tracks(
   api: Api,
   parameters: operations["item_tracks"]["parameters"]["path"],
@@ -1688,6 +1703,32 @@ export function mimorii_status(
     undefined,
     options,
   );
+}
+
+export function movie_languages(
+  api: Api,
+  parameters: operations["movie_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["movie_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["movie_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function movie_languages_forget(
+  api: Api,
+  parameters: operations["movie_languages_forget"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function movie_metadata_automatic(
@@ -2627,6 +2668,29 @@ export function profile_appearance_update(
   return api.request<void>(route, "PUT", body, options);
 }
 
+export function profile_playback_languages(
+  api: Api,
+  options?: RequestOptions,
+): Promise<
+  operations["profile_playback_languages"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/profile/playback-languages";
+  return api.request<
+    operations["profile_playback_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function profile_playback_languages_update(
+  api: Api,
+  body: NonNullable<
+    operations["profile_playback_languages_update"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/profile/playback-languages";
+  return api.request<void>(route, "PUT", body, options);
+}
+
 export function provider_operation(
   api: Api,
   parameters: operations["provider_operation"]["parameters"]["path"],
@@ -2981,6 +3045,32 @@ export function requests_update_policy(
   return api.request<
     operations["requests_update_policy"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "PUT", body, options);
+}
+
+export function series_languages(
+  api: Api,
+  parameters: operations["series_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["series_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/television/series/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["series_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function series_languages_forget(
+  api: Api,
+  parameters: operations["series_languages_forget"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/television/series/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function serverCapabilities(

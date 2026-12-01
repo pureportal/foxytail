@@ -192,3 +192,7 @@ export type YoutubeAccount = components["schemas"]["YoutubeAccount"];
 export type YoutubeSetup = components["schemas"]["YoutubeSetup"];
 export type YoutubeRating = components["schemas"]["YoutubeRating"];
 export type YoutubeUploadKind = components["schemas"]["YoutubeUploadKind"];
+export type PlaybackLanguages = components["schemas"]["PlaybackLanguages"];
+export type LanguageDefaults = components["schemas"]["LanguageDefaults"];
+export type SubtitleMode = components["schemas"]["SubtitleMode"];
+export type TitleLanguages = components["schemas"]["TitleLanguages"];

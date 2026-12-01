@@ -2,8 +2,9 @@ use super::super::{Context, PackFit, apply, posted_payload};
 use super::baseline;
 use crate::integrations::indexer::{
     models::{IndexedRelease, ReleaseAssessment, ReleasePolicy, UpgradeGain},
-    release_name::{language_codes, parse},
+    release_name::parse,
 };
+use crate::languages::language_codes;
 use crate::wanted::models::{FeatureChoice, ReleaseFeature, ReleasePreferences};
 
 fn gigabytes(value: f64) -> u64 {

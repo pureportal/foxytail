@@ -234,18 +234,6 @@ async fn read_caption(
         .strip_prefix(stem)
         .unwrap()
         .trim_start_matches('.');
-    let parts: Vec<_> = suffix.split('.').filter(|part| !part.is_empty()).collect();
-    let language = parts.first().filter(|value| {
-        let first = value.split('-').next().unwrap_or("");
-        !value.eq_ignore_ascii_case("sdh")
-            && matches!(first.len(), 2 | 3)
-            && first.bytes().all(|c| c.is_ascii_alphabetic())
-            && value.len() <= 32
-            && value
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-    });
-    let flag = |value: &str| parts.iter().any(|part| part.eq_ignore_ascii_case(value));
     ensure!(
         file_revision::capture(&path).await? == snapshot,
         "Subtitle changed during scan"
@@ -256,8 +244,28 @@ async fn read_caption(
         file_revision: snapshot.revision,
         fingerprint,
         codec: caption_codec,
-        metadata: json!({"title":filename,"language":language,"default":flag("default"),"forced":flag("forced"),"hearing_impaired":flag("sdh")||parts.iter().skip(1).any(|part|part.eq_ignore_ascii_case("hi")),"selectable":selectable}),
+        metadata: caption_metadata(filename, suffix, selectable),
     })
+}
+
+fn caption_metadata(filename: &str, suffix: &str, selectable: bool) -> Value {
+    let parts: Vec<_> = suffix.split('.').filter(|part| !part.is_empty()).collect();
+    let language = parts
+        .first()
+        .filter(|value| !value.eq_ignore_ascii_case("sdh") && value.len() <= 32)
+        .and_then(|value| crate::languages::language_tag(value))
+        .or_else(|| {
+            parts
+                .iter()
+                .find_map(|part| crate::languages::named_language(part))
+                .map(str::to_owned)
+        });
+    let flag = |value: &str| parts.iter().any(|part| part.eq_ignore_ascii_case(value));
+    let forced = ["forced", "erzwungen", "foreign", "signs"].into_iter().any(flag);
+    let hearing_impaired = flag("sdh")
+        || flag("cc")
+        || parts.iter().skip(1).any(|part| part.eq_ignore_ascii_case("hi"));
+    json!({"title":filename,"language":language,"default":flag("default"),"forced":forced,"hearing_impaired":hearing_impaired,"selectable":selectable})
 }
 
 pub(crate) async fn persist(
@@ -334,6 +342,22 @@ pub(crate) async fn session_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn caption_names_describe_language_and_role() {
+        let described = |suffix: &str| caption_metadata("Film.srt", suffix, true);
+        let forced = described("en.forced");
+        assert_eq!(forced["language"], "en");
+        assert_eq!(forced["forced"], true);
+        let german = described("German.SDH");
+        assert_eq!(german["language"], "de");
+        assert_eq!(german["hearing_impaired"], true);
+        assert_eq!(described("Deutsch.Erzwungen")["forced"], true);
+        assert_eq!(described("ger")["language"], "de");
+        assert_eq!(described("sdh")["language"], Value::Null);
+        assert_eq!(described("Part")["language"], Value::Null);
+        assert_eq!(described("en.hi")["hearing_impaired"], true);
+    }
+
     #[test]
     fn sidecars_bind_to_the_longest_known_stem_and_all_file_versions() {
         let media = vec![

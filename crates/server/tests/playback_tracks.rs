@@ -64,7 +64,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         let tracks: Value = call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
         let file = tracks[0]["file_id"].as_str().unwrap();
         assert_eq!(tracks[0]["tracks"].as_array().unwrap().len(),4);
-        assert_eq!(tracks[0]["tracks"][2]["language"],"spa");
+        assert_eq!(tracks[0]["tracks"][2]["language"],"es");
         let caps = json!({"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":["aac"]});
         for (input,status) in [
             (json!({"audio_track":2}),400),

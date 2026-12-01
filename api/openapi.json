@@ -6032,6 +6032,56 @@
         ]
       }
     },
+    "/api/v1/items/{id}/languages": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "item_languages_remember",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/items/{id}/metadata": {
       "get": {
         "tags": [
@@ -7749,6 +7799,91 @@
           },
           {
             "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movies/{id}/languages": {
+      "get": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "movie_languages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleLanguages"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "movie_languages_forget",
+        "parameters": [
+          {
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
@@ -11021,6 +11156,79 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AppearanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profile/playback-languages": {
+      "get": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "profile_playback_languages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackLanguages"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "profile_playback_languages_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackLanguages"
               }
             }
           },
@@ -14533,6 +14741,91 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/television/series/{id}/languages": {
+      "get": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "series_languages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleLanguages"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "series_languages_forget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -22185,22 +22478,32 @@
           }
         }
       },
-      "LanguagePreference": {
+      "LanguageDefaults": {
         "type": "object",
         "required": [
-          "audio_language",
-          "subtitle_language",
-          "forced_subtitles"
+          "audio_languages",
+          "subtitle_mode",
+          "subtitle_languages",
+          "hearing_impaired"
         ],
         "properties": {
-          "audio_language": {
-            "type": "string"
+          "audio_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "forced_subtitles": {
+          "hearing_impaired": {
             "type": "boolean"
           },
-          "subtitle_language": {
-            "type": "string"
+          "subtitle_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subtitle_mode": {
+            "$ref": "#/components/schemas/SubtitleMode"
           }
         },
         "additionalProperties": false
@@ -25439,6 +25742,9 @@
           "music_only": {
             "type": "boolean"
           },
+          "preferred_tracks": {
+            "type": "boolean"
+          },
           "start_position": {
             "type": [
               "number",
@@ -25514,13 +25820,13 @@
         ],
         "properties": {
           "anime": {
-            "$ref": "#/components/schemas/LanguagePreference"
+            "$ref": "#/components/schemas/LanguageDefaults"
           },
           "movies": {
-            "$ref": "#/components/schemas/LanguagePreference"
+            "$ref": "#/components/schemas/LanguageDefaults"
           },
           "series": {
-            "$ref": "#/components/schemas/LanguagePreference"
+            "$ref": "#/components/schemas/LanguageDefaults"
           }
         },
         "additionalProperties": false
@@ -25690,7 +25996,6 @@
       "PlaybackSettings": {
         "type": "object",
         "required": [
-          "languages",
           "autoplay_next",
           "skip_intros",
           "max_quality",
@@ -25715,9 +26020,6 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
-          },
-          "languages": {
-            "$ref": "#/components/schemas/PlaybackLanguages"
           },
           "max_quality": {
             "type": "integer",
@@ -29275,6 +29577,27 @@
           }
         }
       },
+      "SubtitleChoice": {
+        "type": "object",
+        "properties": {
+          "subtitle_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "track": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "SubtitleColor": {
         "type": "string",
         "enum": [
@@ -29290,6 +29613,15 @@
           "sans-serif",
           "serif",
           "monospace"
+        ]
+      },
+      "SubtitleMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "forced",
+          "foreign",
+          "always"
         ]
       },
       "SubtitlePosition": {
@@ -30036,6 +30368,33 @@
           }
         }
       },
+      "TitleLanguages": {
+        "type": "object",
+        "properties": {
+          "audio_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubtitleMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "TitleRating": {
         "type": "object",
         "required": [
@@ -30193,6 +30552,37 @@
             "minimum": 0
           }
         }
+      },
+      "TrackChoice": {
+        "type": "object",
+        "required": [
+          "file_id"
+        ],
+        "properties": {
+          "audio_track": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtitles": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubtitleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "Transcription": {
         "type": "object",

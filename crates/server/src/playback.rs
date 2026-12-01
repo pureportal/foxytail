@@ -19,8 +19,10 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use uuid::Uuid;
 
 pub mod activity;
+mod automatic_tracks;
 pub mod cache;
 mod completion;
+pub mod languages;
 pub mod lyrics;
 pub mod offline;
 pub mod planner;
@@ -98,6 +100,13 @@ async fn source(
             "ambiguous_subtitle_selection",
         ));
     }
+    if input.preferred_tracks
+        && (input.audio_track.is_some()
+            || input.subtitle_track.is_some()
+            || input.subtitle_file_id.is_some())
+    {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "ambiguous_track_selection"));
+    }
     if !(-600_000..=600_000).contains(&input.subtitle_offset_ms)
         || input.subtitle_offset_ms != 0
             && input.subtitle_track.is_none()
@@ -120,24 +129,50 @@ async fn source(
         return Err(ApiError(StatusCode::BAD_REQUEST, "file_required_for_track"));
     }
     let sources:Vec<Source>=sqlx::query_as("SELECT f.id,f.path,f.probe,f.size,f.fingerprint,f.file_revision,i.library_id,l.protected FROM media_files f JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id WHERE f.item_id=$1 AND f.available AND ($2::uuid IS NULL OR f.id=$2) ORDER BY f.size DESC,f.id").bind(input.item_id).bind(input.file_id).fetch_all(&state.db).await?;
-    let (source, mut decision) = sources
+    let preference = if input.preferred_tracks && item["kind"] != "music" {
+        Some(languages::preference(state, identity.profile_id, &item).await?)
+    } else {
+        None
+    };
+    let mut sidecars = match preference {
+        Some(_) => {
+            let ids: Vec<Uuid> = sources.iter().map(|source| source.id).collect();
+            tracks::sidecars(state, &ids).await?
+        }
+        None => Default::default(),
+    };
+    let (source, mut decision, subtitle_file_id) = sources
         .into_iter()
         .map(|source| {
+            let automatic = preference
+                .as_ref()
+                .map(|preference| {
+                    automatic_tracks::choose(
+                        &tracks::inspect(&source.probe),
+                        &sidecars.remove(&source.id).unwrap_or_default(),
+                        preference,
+                    )
+                })
+                .unwrap_or_default();
             let decision = planner::decide(
                 &source.probe,
                 &input.capabilities,
                 Selection {
                     video_track: input.video_track,
-                    audio_track: input.audio_track,
-                    subtitle_track: input.subtitle_track,
+                    audio_track: input.audio_track.or(automatic.audio_track),
+                    subtitle_track: input.subtitle_track.or(automatic.subtitle_track),
                     conversion: input.conversion,
                 },
             )?;
-            Ok((source, decision))
+            Ok((
+                source,
+                decision,
+                input.subtitle_file_id.or(automatic.subtitle_file_id),
+            ))
         })
         .collect::<ApiResult<Vec<_>>>()?
         .into_iter()
-        .min_by_key(|(_, d)| planner::converts_video(d))
+        .min_by_key(|(_, d, _)| planner::converts_video(d))
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     if decision.mode == "video-transcode" && state.config.encoder.is_none() {
         decision.output = decision.output.bounded(
@@ -154,7 +189,7 @@ async fn source(
         return Err(ApiError(StatusCode::CONFLICT, "source_changed"));
     }
     let mut subtitle_hash = None;
-    if let Some(id) = input.subtitle_file_id {
+    if let Some(id) = subtitle_file_id {
         let subtitle = crate::media::subtitles::selected(state, source.id, id)
             .await?
             .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;

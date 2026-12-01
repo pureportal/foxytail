@@ -407,7 +407,7 @@ fn language_points(
         .policy
         .language
         .as_deref()
-        .map(super::release_name::language_codes)
+        .map(crate::languages::language_codes)
         .unwrap_or_default();
     let matched = requested
         .iter()
@@ -419,7 +419,7 @@ fn language_points(
         .preferences
         .preferred_languages
         .iter()
-        .flat_map(|language| super::release_name::language_codes(language))
+        .flat_map(|language| crate::languages::language_codes(language))
         .filter(|code| languages.contains(code))
         .count();
     verdict.add(
@@ -486,7 +486,7 @@ fn hygiene(traits: &ReleaseTraits, verdict: &mut Verdict) {
 fn merged(traits: &ReleaseTraits, language: Option<&str>, context: &Context<'_>) -> ReleaseTraits {
     let mut traits = traits.clone();
     for code in language
-        .map(super::release_name::language_codes)
+        .map(crate::languages::language_codes)
         .unwrap_or_default()
     {
         if !traits.languages.contains(&code) {
@@ -673,7 +673,7 @@ mod tests {
     fn rate(item: &IndexedRelease, policy: &ReleasePolicy, runtime: u32) -> Verdict {
         let mut traits = parse(&item.title);
         traits.languages =
-            super::super::release_name::language_codes(item.language.as_deref().unwrap());
+            crate::languages::language_codes(item.language.as_deref().unwrap());
         assess(
             item,
             &traits,

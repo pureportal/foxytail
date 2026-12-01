@@ -21,6 +21,7 @@ pub mod imports;
 pub mod integrations;
 pub mod jobs;
 pub mod logging;
+pub(crate) mod languages;
 mod media;
 pub mod metadata;
 pub mod mimorii;
@@ -324,6 +325,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/artwork/{kind}/{id}/images/{variant}",put(artwork::images::choose).delete(artwork::images::remove))
         .route("/api/v1/artwork/{kind}/{id}/images/{variant}/upload",put(artwork::images::upload).layer(axum::extract::DefaultBodyLimit::max(artwork::images::UPLOAD_LIMIT)))
         .route("/api/v1/items/{id}/tracks",get(playback::tracks::list))
+        .route("/api/v1/items/{id}/languages",post(playback::languages::api::remember))
+        .route("/api/v1/profile/playback-languages",get(playback::languages::api::inspect).put(playback::languages::api::update))
+        .route("/api/v1/movies/{id}/languages",get(playback::languages::api::movie).delete(playback::languages::api::forget_movie))
+        .route("/api/v1/television/series/{id}/languages",get(playback::languages::api::series).delete(playback::languages::api::forget_series))
         .route("/api/v1/items/{id}/metadata",get(metadata::inspect))
         .route("/api/v1/libraries/{id}/catalog",post(catalog::import::import))
         .route("/api/v1/items/{id}/metadata/history",get(metadata::history))

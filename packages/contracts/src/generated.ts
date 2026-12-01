@@ -1455,6 +1455,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/items/{id}/languages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["item_languages_remember"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/items/{id}/metadata": {
     parameters: {
       query?: never;
@@ -1930,6 +1946,22 @@ export interface paths {
     put?: never;
     post?: never;
     delete: operations["movies_delete_file"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/movies/{id}/languages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["movie_languages"];
+    put?: never;
+    post?: never;
+    delete: operations["movie_languages_forget"];
     options?: never;
     head?: never;
     patch?: never;
@@ -2568,6 +2600,22 @@ export interface paths {
     };
     get: operations["profile_appearance"];
     put: operations["profile_appearance_update"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/profile/playback-languages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["profile_playback_languages"];
+    put: operations["profile_playback_languages_update"];
     post?: never;
     delete?: never;
     options?: never;
@@ -3450,6 +3498,22 @@ export interface paths {
     put?: never;
     post: operations["television_restore_expected"];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/television/series/{id}/languages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["series_languages"];
+    put?: never;
+    post?: never;
+    delete: operations["series_languages_forget"];
     options?: never;
     head?: never;
     patch?: never;
@@ -5128,10 +5192,11 @@ export interface components {
     JobId: {
       job_id: string;
     };
-    LanguagePreference: {
-      audio_language: string;
-      forced_subtitles: boolean;
-      subtitle_language: string;
+    LanguageDefaults: {
+      audio_languages: string[];
+      hearing_impaired: boolean;
+      subtitle_languages: string[];
+      subtitle_mode: components["schemas"]["SubtitleMode"];
     };
     Library: {
       available: boolean;
@@ -5807,6 +5872,7 @@ export interface components {
       file_id?: string | null;
       item_id: string;
       music_only?: boolean;
+      preferred_tracks?: boolean;
       start_position?: number | null;
       subtitle_file_id?: string | null;
       subtitle_offset_ms?: number;
@@ -5821,9 +5887,9 @@ export interface components {
       source: string;
     };
     PlaybackLanguages: {
-      anime: components["schemas"]["LanguagePreference"];
-      movies: components["schemas"]["LanguagePreference"];
-      series: components["schemas"]["LanguagePreference"];
+      anime: components["schemas"]["LanguageDefaults"];
+      movies: components["schemas"]["LanguageDefaults"];
+      series: components["schemas"]["LanguageDefaults"];
     };
     PlaybackRecord: {
       completed: boolean;
@@ -5862,7 +5928,6 @@ export interface components {
       autoplay_next: boolean;
       buffer_ahead: number;
       buffer_behind: number;
-      languages: components["schemas"]["PlaybackLanguages"];
       max_quality: number;
       skip_intros: boolean;
       subtitle_color: components["schemas"]["SubtitleColor"];
@@ -6627,8 +6692,13 @@ export interface components {
       status: string;
       title: string;
     };
+    SubtitleChoice: {
+      subtitle_file_id?: string | null;
+      track?: number | null;
+    };
     SubtitleColor: "white" | "yellow" | "cyan" | "green";
     SubtitleFont: "sans-serif" | "serif" | "monospace";
+    SubtitleMode: "off" | "forced" | "foreign" | "always";
     SubtitlePosition: "bottom" | "middle" | "top";
     SubtitleStyle: "outline" | "shadow" | "box" | "system";
     TelevisionEpisode: {
@@ -6762,6 +6832,11 @@ export interface components {
       trailer: string | null;
       votes: number | null;
     };
+    TitleLanguages: {
+      audio_language?: string | null;
+      subtitle_language?: string | null;
+      subtitle_mode?: components["schemas"]["SubtitleMode"] | null;
+    };
     TitleRating: {
       scale: number;
       source: string;
@@ -6792,6 +6867,11 @@ export interface components {
       title?: string | null;
       visual_impaired: boolean;
       width?: number | null;
+    };
+    TrackChoice: {
+      audio_track?: number | null;
+      file_id: string;
+      subtitles?: components["schemas"]["SubtitleChoice"] | null;
     };
     Transcription: {
       text: string;
@@ -10684,6 +10764,37 @@ export interface operations {
       };
     };
   };
+  item_languages_remember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TrackChoice"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   metadata_inspect: {
     parameters: {
       query?: never;
@@ -11681,6 +11792,62 @@ export interface operations {
       path: {
         id: string;
         file_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movie_languages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TitleLanguages"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  movie_languages_forget: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
       };
       cookie?: never;
     };
@@ -13573,6 +13740,62 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AppearanceInput"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  profile_playback_languages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlaybackLanguages"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  profile_playback_languages_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlaybackLanguages"];
       };
     };
     responses: {
@@ -15753,6 +15976,62 @@ export interface operations {
         "application/json": components["schemas"]["RevisionCheck"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  series_languages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TitleLanguages"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  series_languages_forget: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {

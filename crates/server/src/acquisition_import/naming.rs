@@ -201,7 +201,7 @@ pub(crate) fn file_traits(name: &str, probe: &Value, resolution: Option<u16>) ->
         if stream["codec_type"] == "audio"
             && let Some(code) = stream["tags"]["language"]
                 .as_str()
-                .and_then(release_name::language_code)
+                .and_then(crate::languages::language_code)
             && !languages.iter().any(|known| known == code)
         {
             languages.push(code.to_owned());
