@@ -1,5 +1,5 @@
 use super::{
-    prepare::{Found, fetch},
+    prepare::{Found, NAME_QUERIES, fetch},
     snapshot::Snapshot,
 };
 use crate::{
@@ -66,12 +66,21 @@ fn queries(snapshot: &Snapshot) -> Vec<String> {
             .filter(|name| name.is_ascii())
     });
     let mut seen = HashSet::new();
-    std::iter::once(snapshot.title.as_str())
+    let mut queries: Vec<String> = std::iter::once(snapshot.title.as_str())
         .chain(alternatives)
         .filter(|name| name.len() <= 200 && seen.insert(normalized_title(name)))
         .take(QUERIES)
         .map(str::to_owned)
-        .collect()
+        .collect();
+    queries.extend(
+        snapshot
+            .names
+            .iter()
+            .filter(|name| name.len() <= 200 && seen.insert(normalized_title(name)))
+            .take(NAME_QUERIES)
+            .cloned(),
+    );
+    queries
 }
 
 pub(super) async fn search(
@@ -80,6 +89,7 @@ pub(super) async fn search(
     caps: &IndexerCapabilities,
     snapshot: &Snapshot,
     page_size: u32,
+    custom: Option<&str>,
 ) -> ApiResult<Found> {
     if !caps.searches.iter().any(|cap| {
         cap.available && cap.function == "search" && cap.parameters.iter().any(|p| p == "q")
@@ -98,7 +108,7 @@ pub(super) async fn search(
     }
     let mut guids = HashSet::new();
     let mut releases = Vec::new();
-    let queries = queries(snapshot);
+    let queries = custom.map_or_else(|| queries(snapshot), |query| vec![query.to_owned()]);
     for query in &queries {
         let parameters = [
             ("t", "search".to_owned()),
@@ -228,6 +238,32 @@ mod tests {
                 "Dokidoki Little Ooyasan",
                 "Heart-Throbbing Little Landlady",
                 "Dokidoki Little Ooya-san",
+            ]
+        );
+    }
+
+    #[test]
+    fn queries_include_names_found_by_the_assistant() {
+        let mut request = snapshot(
+            "movie",
+            "A Dirty Cinderella Story",
+            "A Dirty Cinderella Story",
+            &[],
+        );
+        request.names = vec![
+            "Dirty Cinderella Story".into(),
+            "a dirty cinderella story".into(),
+            "Cinderella XXX".into(),
+            "Dirty Cinderella".into(),
+            "Cinderella Parody".into(),
+        ];
+        assert_eq!(
+            queries(&request),
+            [
+                "A Dirty Cinderella Story",
+                "Dirty Cinderella Story",
+                "Cinderella XXX",
+                "Dirty Cinderella",
             ]
         );
     }

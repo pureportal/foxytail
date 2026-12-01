@@ -138,7 +138,17 @@ async fn persist(
         return Err(ApiError(StatusCode::CONFLICT, "request_acquisition_active"));
     }
     let indexer = if let Some(release) = input.release_id {
-        let selected = super::indexer::selection::authorize(tx, input.request_id, release).await?;
+        let selected = super::indexer::selection::authorize(
+            tx,
+            input.request_id,
+            release,
+            if issuer.automatic.is_some() {
+                super::indexer::selection::Chooser::Automatic
+            } else {
+                super::indexer::selection::Chooser::Owner
+            },
+        )
+        .await?;
         Some(selected.indexer)
     } else {
         None

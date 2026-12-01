@@ -289,7 +289,7 @@ async fn watch(state: &AppState, session: &mut Session) {
     report(state, session.revision, &outcome).await;
 }
 
-pub(crate) async fn run(state: &AppState) -> Result<()> {
+pub async fn run(state: &AppState) -> Result<()> {
     let mut session: Option<Session> = None;
     let mut unconfigured: Option<i64> = None;
     loop {

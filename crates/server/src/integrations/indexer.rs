@@ -79,6 +79,23 @@ pub struct ReleaseSearchInput {
     pub resolution: Option<u16>,
     #[serde(default)]
     pub format: ReleaseFormat,
+    #[serde(default)]
+    pub query: Option<String>,
+}
+
+fn custom_query(input: &ReleaseSearchInput) -> ApiResult<Option<String>> {
+    let Some(query) = input
+        .query
+        .as_deref()
+        .map(str::trim)
+        .filter(|query| !query.is_empty())
+    else {
+        return Ok(None);
+    };
+    if !(2..=200).contains(&query.chars().count()) || query.chars().any(char::is_control) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_query"));
+    }
+    Ok(Some(query.to_owned()))
 }
 
 async fn manual_policy(
@@ -121,6 +138,7 @@ pub async fn search(
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let policy = manual_policy(&state, id, &input).await?;
+    let query = custom_query(&input)?;
     let integration = get(&state, input.indexer_id).await?;
     if integration.kind != "newznab" {
         return Err(ApiError(StatusCode::BAD_REQUEST, "indexer_required"));
@@ -130,7 +148,7 @@ pub async fn search(
         &identity,
         &integration,
         "release_search",
-        json!(policy),
+        json!(search::ManualSearch { policy, query }),
         Some(crate::provider_operations::Target::Request(id)),
     )
     .await?;
@@ -165,7 +183,8 @@ pub async fn submit(
         library_id: destination.library,
         folder_id: None,
     };
-    let selection = selection::authorize(&mut tx, id, release_id).await?;
+    let selection =
+        selection::authorize(&mut tx, id, release_id, selection::Chooser::Owner).await?;
     crate::acquisition_import::authorize_target(
         &mut tx,
         &identity,
@@ -191,4 +210,31 @@ pub async fn submit(
         StatusCode::ACCEPTED,
         Json(crate::provider_operations::models::OperationStarted { id: operation }),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(query: Option<&str>) -> ReleaseSearchInput {
+        ReleaseSearchInput {
+            indexer_id: Uuid::nil(),
+            resolution: None,
+            format: ReleaseFormat::Any,
+            query: query.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn custom_search_terms_are_trimmed_and_bounded() {
+        assert_eq!(custom_query(&input(None)).unwrap(), None);
+        assert_eq!(custom_query(&input(Some("   "))).unwrap(), None);
+        assert_eq!(
+            custom_query(&input(Some("  Paranormal Activity XXX "))).unwrap(),
+            Some("Paranormal Activity XXX".to_owned())
+        );
+        assert!(custom_query(&input(Some("x"))).is_err());
+        assert!(custom_query(&input(Some(&"a".repeat(201)))).is_err());
+        assert!(custom_query(&input(Some("line\nbreak"))).is_err());
+    }
 }

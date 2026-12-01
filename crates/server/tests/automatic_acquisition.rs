@@ -1,3 +1,5 @@
+#[path = "support/downloader.rs"]
+mod downloader;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -5,11 +7,10 @@ mod job_dispatch;
 mod server;
 
 use axum::{
-    Json,
     extract::{Query, State},
     http::header,
     response::IntoResponse,
-    routing::{get, post},
+    routing::get,
 };
 use futures_util::FutureExt;
 use media_server::{
@@ -35,7 +36,6 @@ struct Provider {
     mode: Arc<RwLock<String>>,
     searches: Arc<AtomicUsize>,
     grabs: Arc<AtomicUsize>,
-    posts: Arc<AtomicUsize>,
     entered: Arc<Notify>,
     resume: Arc<Notify>,
 }
@@ -57,15 +57,17 @@ async fn indexer(
                 let rows=(offset..(offset+2).min(total)).map(|position|{
                     let id=if position==4 {"one".to_owned()}else if mode=="overlap"&&position==2 {"page-0".to_owned()}else if mode=="repeated-page"&&offset>0 {format!("page-{}",position-offset)}else {format!("page-{position}")};
                     let group=if position==4 || mode=="late-tie"&&position==3 {"TEAM"}else{"OTHER"};
-                    format!("<item><title>Automatic.Movie.1080p-{group}</title><guid>{id}</guid><n:attr name='size' value='1024'/><n:attr name='category' value='2000'/><n:attr name='imdbid' value='tt0012345'/><n:attr name='team' value='{group}'/></item>")
+                    let source=if group=="TEAM" {"BluRay"}else{"WEB"};
+                    format!("<item><title>Automatic.Movie.1080p.{source}.x264-{group}</title><guid>{id}</guid><n:attr name='size' value='1024'/><n:attr name='category' value='2000'/><n:attr name='imdbid' value='tt0012345'/><n:attr name='team' value='{group}'/></item>")
                 }).collect::<String>();
                 return ([(header::CONTENT_TYPE,"application/xml")],format!("<rss xmlns:n='http://www.newznab.com/DTD/2010/feeds/attributes/'><channel><n:response offset='{offset}' total='{total}'/>{rows}</channel></rss>")).into_response();
             }
             if mode=="truncated"&&offset>0 {
                 return ([(header::CONTENT_TYPE,"application/xml")],format!("<rss xmlns:n='http://www.newznab.com/DTD/2010/feeds/attributes/'><channel><n:response offset='{offset}' total='2'/></channel></rss>")).into_response();
             }
-            if mode=="role-during-search" {provider.entered.notify_one();provider.resume.notified().await;}
-            assert_eq!(query["imdbid"],"0012345");
+            let by_identifier=query.contains_key("imdbid");
+            if mode=="role-during-search"&&by_identifier {provider.entered.notify_one();provider.resume.notified().await;}
+            if by_identifier {assert_eq!(query["imdbid"],"0012345");} else {assert_eq!(query["q"],"Automatic Movie");}
             let attr=match mode.as_str(){"missing"=>"","mismatch"=>"<n:attr name='imdbid' value='tt9999999'/>",_=>"<n:attr name='imdbid' value='tt0012345'/>"};
             let category=if query["t"]=="tvsearch" {5000}else{2000};
             let episode=if category==5000 {"<n:attr name='season' value='1'/><n:attr name='episode' value='2'/>"}else{""};
@@ -85,17 +87,11 @@ async fn indexer(
     ([(header::CONTENT_TYPE, "application/xml")], body).into_response()
 }
 
-async fn downloader(State(provider): State<Provider>, body: String) -> axum::response::Response {
-    assert!(
-        body.contains("test-downloader-key")
-            && body.contains("foxytail-")
-            && body.contains("Synthetic")
-    );
-    provider.posts.fetch_add(1, Ordering::SeqCst);
-    if *provider.mode.read().await == "lost-response" {
-        return ([(header::CONTENT_TYPE, "application/json")], "{").into_response();
-    }
-    Json(json!({"status":true,"download_ids":[Uuid::new_v4()]})).into_response()
+async fn handed_off(state: &media_server::AppState) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM acquisitions WHERE download_id IS NOT NULL")
+        .fetch_one(&state.db)
+        .await
+        .unwrap()
 }
 
 async fn run_kind(state: &media_server::AppState, kind: &str) {
@@ -107,7 +103,7 @@ async fn run_kind(state: &media_server::AppState, kind: &str) {
 }
 
 #[tokio::test]
-#[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab/SABnzbd HTTP boundaries"]
+#[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab HTTP boundaries"]
 async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_uncertain_downloads()
 {
     dotenvy::dotenv().ok();
@@ -115,6 +111,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
     let mut config = Config::load().unwrap();
     config.schema = format!("automatic_{}", Uuid::new_v4().simple());
     config.data_root = directory.path().into();
+    config.library_roots = vec![directory.path().into()];
     config.local_http = true;
     let schema = config.schema.clone();
     let state = media_server::connect(config, true).await.unwrap();
@@ -151,7 +148,6 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
     let provider_origin = format!("http://{}", listener.local_addr().unwrap());
     let router = axum::Router::new()
         .route("/indexer/api", get(indexer))
-        .route("/downloader/api", post(downloader))
         .with_state(provider.clone());
     let boundary = tokio::spawn(async move {
         axum::serve(listener, router).await.unwrap();
@@ -160,9 +156,9 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         let client=Client::builder().timeout(Duration::from_secs(15)).build().unwrap();
         let call=|method,path:String,body:Value|client.request(method,format!("{origin}/api/v1{path}")).bearer_auth(&token).json(&body).send();
         assert_eq!(call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","base_url":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(),200);
-        let incoming=directory.path().join("incoming");let root=directory.path().join("movies");tokio::fs::create_dir_all(&incoming).await.unwrap();tokio::fs::create_dir_all(&root).await.unwrap();
-        let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"sabnzbd","name":"Automatic downloader","base_url":format!("{provider_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();let downloader=created["id"].as_str().unwrap();
+        let root=directory.path().join("movies");tokio::fs::create_dir_all(&root).await.unwrap();
         let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic movies","managed":true,"folders":[{"kind":"movie","path":root}]})).await.unwrap().json().await.unwrap();
+        let download_host=downloader::start(&state).await;
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let series_root=directory.path().join("series");tokio::fs::create_dir_all(&series_root).await.unwrap();
         assert_eq!(call(Method::POST,"/libraries".into(),json!({"name":"Automatic series","managed":true,"folders":[{"kind":"series","path":series_root}]})).await.unwrap().status(),200);
@@ -174,10 +170,10 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         jobs::scan_library(&state,catalog_library).await.unwrap();
         sqlx::query("UPDATE media_files SET available=false").execute(&state.db).await.unwrap();
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
-        for mode in ["late-best","late-tie","changing-total","overlap","repeated-page","role-before-search","role-during-search","coverage-before-get","coverage-during-get","coverage-before-post","future-tv","tie","missing","mismatch","truncated","generation","role","target","configuration","expired-lease","lost-response","normal"] {
+        for mode in ["late-best","late-tie","changing-total","overlap","repeated-page","role-before-search","role-during-search","coverage-before-get","coverage-during-get","coverage-before-post","future-tv","tie","missing","mismatch","truncated","generation","role","target","expired-lease","normal"] {
             eprintln!("Automatic acquisition case: {mode}");
             *provider.mode.write().await=mode.into();
-            let before=provider.posts.load(Ordering::SeqCst);let grabs=provider.grabs.load(Ordering::SeqCst);
+            let before=handed_off(&state).await;let grabs=provider.grabs.load(Ordering::SeqCst);
             let request=Uuid::new_v4();
             let mut source=json!({"provider":"tmdb","reference":{"entity":"movie","id":"12345","locale":"en-US"},"fields":{"title":"Automatic Movie"},"external_ids":{"imdb:movie":{"entity":"movie","id":"tt0012345"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"});
             let television=mode=="future-tv";
@@ -185,7 +181,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,source_metadata) VALUES($1,$2,$3,'Automatic Movie','monitoring',$4)").bind(request).bind(profile).bind(if television {"series"}else{"movie"}).bind(source).execute(&state.db).await.unwrap();
             if television {sqlx::query("INSERT INTO request_episodes(request_id,season,episode,air_date) VALUES($1,1,2,CURRENT_DATE+1)").bind(request).execute(&state.db).await.unwrap();}
             let path=format!("/requests/{request}/search-monitor");
-            let input=json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}});
+            let input=json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":true});
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),200,"{mode}: {}",response.text().await.unwrap());
             let response=call(Method::PUT,path.clone(),input.clone()).await.unwrap();assert_eq!(response.status(),409,"stale overwrite: {mode}");
             let original_generation:Uuid=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();
@@ -235,7 +231,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
                     tokio::time::timeout(Duration::from_secs(15),provider.entered.notified()).await.unwrap();
                     sqlx::query("UPDATE media_files SET available=true").execute(&state.db).await.unwrap();
                     provider.resume.notify_one();assert!(worker.await.unwrap());
-                    assert_eq!(provider.posts.load(Ordering::SeqCst),before);
+                    assert_eq!(handed_off(&state).await,before);
                     assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),0);
                     assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"available");
                 } else {
@@ -253,20 +249,19 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
                         "generation"=>{sqlx::query("UPDATE request_search_monitors SET generation=$2 WHERE request_id=$1").bind(request).bind(Uuid::new_v4()).execute(&state.db).await.unwrap();},
                         "role"=>{sqlx::query("UPDATE accounts SET admin=false WHERE id=$1").bind(account).execute(&state.db).await.unwrap();},
                         "target"=>{sqlx::query("UPDATE libraries SET available=false WHERE id=$1").bind(library["id"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();},
-                        "configuration"=>{sqlx::query("UPDATE integrations SET options=options||'{\"revision\":1}'::jsonb WHERE id=$1").bind(downloader.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();},
                         _=>{},
                     }
                     run_kind(&state,"download_submit").await;
                     if mode=="coverage-before-post" {assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"available");}
-                    let allowed=matches!(mode,"normal"|"lost-response"|"expired-lease"|"late-best"|"tie"|"late-tie"|"changing-total"|"overlap");assert_eq!(provider.posts.load(Ordering::SeqCst),before+usize::from(allowed),"{mode}");
+                    let allowed=matches!(mode,"normal"|"expired-lease"|"late-best"|"tie"|"late-tie"|"changing-total"|"overlap");assert_eq!(handed_off(&state).await,before+i64::from(allowed),"{mode}");
                     if allowed {
                         assert_eq!(sqlx::query_scalar::<_,String>("SELECT state FROM automatic_acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),"dispatched");
-                        let status:String=sqlx::query_scalar("SELECT status FROM acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();assert_eq!(status,if mode=="lost-response"{"submission_unknown"}else{"submitted"});
+                        let status:String=sqlx::query_scalar("SELECT status FROM acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();assert_eq!(status,"submitted");
                         if mode=="expired-lease" {sqlx::query("UPDATE acquisitions SET status='imported' WHERE request_id=$1").bind(request).execute(&state.db).await.unwrap();}
                         sqlx::query("UPDATE requests SET status='monitoring' WHERE id=$1").bind(request).execute(&state.db).await.unwrap();
                         sqlx::query("UPDATE request_search_monitors SET next_search_at=now() WHERE request_id=$1").bind(request).execute(&state.db).await.unwrap();
                         jobs::enqueue(&state,"release_search",json!({"request_id":request}),format!("release_search:{request}")).await.unwrap();run_kind(&state,"release_search").await;
-                        assert_eq!(provider.posts.load(Ordering::SeqCst),before+1);assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM automatic_acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),1);
+                        assert_eq!(handed_off(&state).await,before+1);assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM automatic_acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),1);
                         if mode=="expired-lease" {assert_eq!(sqlx::query_scalar::<_,Option<String>>("SELECT last_error FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap().as_deref(),Some("automatic_release_already_submitted"));}
                     }
                     sqlx::query("UPDATE accounts SET admin=true WHERE id=$1").bind(account).execute(&state.db).await.unwrap();
@@ -278,6 +273,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
             if mode=="normal"{break;}
         }
+        download_host.abort();
     }).catch_unwind().await;
     provider.resume.notify_waiters();
     boundary.abort();

@@ -162,3 +162,35 @@ fn foreign_titles_reject_same_named_country_versions_and_other_years() {
     assert!(reasons.contains(&"year_mismatch".to_owned()));
     assert!(check("Euphoria.2011.S01E01.1080p.BluRay.x264-GRP").0);
 }
+
+#[test]
+fn adult_movies_match_their_title_without_a_year_only_in_adult_categories() {
+    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"128190","locale":"en-US"},"fields":{"title":"Paranormal Activity: A Hardcore Parody","year":2012},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    let check = |title: &str, category: u32| {
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[category],"passworded":false,"inner_archive":false})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[category], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Title,
+        );
+        assessment
+    };
+    let adult = check(
+        "Paranormal.Activity.A.Hardcore.Parody.XXX.720p.WEB.x264-GRP",
+        6040,
+    );
+    assert!(adult.eligible);
+    assert!(!adult.review_required);
+    assert!(adult.reasons.contains(&"title_matched".to_owned()));
+    let regular = check(
+        "Paranormal.Activity.A.Hardcore.Parody.720p.WEB.x264-GRP",
+        2040,
+    );
+    assert!(regular.eligible);
+    assert!(regular.review_required);
+    let other = check("Paranormal.Activity.XXX.720p.WEB.x264-GRP", 6040);
+    assert!(!other.eligible);
+    assert!(other.reasons.contains(&"title_mismatch".to_owned()));
+}

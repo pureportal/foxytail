@@ -5,7 +5,7 @@ use axum::{
     extract::{Query, State},
     http::header,
     response::IntoResponse,
-    routing::{get, post},
+    routing::get,
 };
 use futures_util::FutureExt;
 use media_server::{
@@ -226,10 +226,6 @@ async fn indexer(
     ([(header::CONTENT_TYPE, "application/xml")], body).into_response()
 }
 
-async fn downloader() -> axum::Json<Value> {
-    axum::Json(json!({"status": true, "download_ids": ["SABnzbd_nzo_fixture"]}))
-}
-
 async fn search_now(harness: &Harness, request: Uuid) {
     sqlx::query("UPDATE request_search_monitors SET next_search_at=now() WHERE request_id=$1")
         .bind(request)
@@ -247,7 +243,6 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
     let boundary = format!("http://{}", listener.local_addr().unwrap());
     let router = axum::Router::new()
         .route("/indexer/api", get(indexer))
-        .route("/downloader/api", post(downloader))
         .with_state(searches.clone());
     let fixture = tokio::spawn(axum::serve(listener, router).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
@@ -258,16 +253,8 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
                 json!({"kind":"newznab","name":"Fixture indexer","base_url":format!("{boundary}/indexer"),"secret":"indexer-secret"}),
             )
             .await;
-        let incoming = harness.directory.path().join("incoming");
         let root = harness.directory.path().join("anime");
-        tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
-        let downloader = harness
-            .post(
-                "/api/v1/integrations",
-                json!({"kind":"sabnzbd","name":"Fixture downloader","base_url":format!("{boundary}/downloader"),"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}}),
-            )
-            .await;
         harness
             .post(
                 "/api/v1/libraries",
@@ -303,7 +290,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
             .call(
                 Method::PUT,
                 &format!("/api/v1/requests/{request}/search-monitor"),
-                json!({"generation":null,"enabled":true,"interval_seconds":3600,"automatic":{"downloader_id":downloader["id"],"category":"anime"}}),
+                json!({"generation":null,"enabled":true,"interval_seconds":3600,"automatic":true}),
             )
             .await;
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
@@ -415,20 +402,22 @@ struct Download<'a> {
     release: &'a str,
     file: &'a str,
     minutes: u32,
+    wanted: Option<(u32, u32)>,
 }
 
 async fn identity_review(
     harness: &Harness,
-    integration: Uuid,
     indexer: Uuid,
     library: Uuid,
-    incoming: &Path,
     download: &Download<'_>,
 ) -> (Uuid, Uuid) {
     let acquisition = Uuid::new_v4();
     let request = Uuid::new_v4();
-    let folder = format!("foxytail-{acquisition}");
-    let source = incoming.join(&folder);
+    let source = harness
+        .state
+        .config
+        .downloads_directory()
+        .join(format!("foxytail-{acquisition}"));
     tokio::fs::create_dir_all(&source).await.unwrap();
     movie(
         &harness.state,
@@ -452,6 +441,17 @@ async fn identity_review(
         .execute(&harness.state.db)
         .await
         .unwrap();
+    if let Some((resolution, fallback_resolution)) = download.wanted {
+        sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,indexer_id,policy,enabled,interval_seconds,next_search_at) VALUES($1,$2,$3,$4,$5,false,3600,now()+interval '1 hour')")
+            .bind(request)
+            .bind(Uuid::new_v4())
+            .bind(harness.profile)
+            .bind(indexer)
+            .bind(json!({"resolution": resolution, "fallback_resolution": fallback_resolution}))
+            .execute(&harness.state.db)
+            .await
+            .unwrap();
+    }
     let search = Uuid::new_v4();
     sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total) VALUES($1,$2,$3,$4,'{}',1)")
         .bind(search)
@@ -469,29 +469,30 @@ async fn identity_review(
         .execute(&harness.state.db)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,download_id,status,source_directory,release_id) VALUES($1,$2,$3,$4,$5,$5,'validating',$6,$7)")
+    sqlx::query("INSERT INTO acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory,release_id) VALUES($1,$2,$3,$4,$4,'validating',$5,$6)")
         .bind(acquisition)
         .bind(request)
-        .bind(integration)
         .bind(library)
         .bind(acquisition.to_string())
-        .bind(format!("/downloads/{folder}"))
+        .bind(source.to_str().unwrap())
         .bind(candidate)
         .execute(&harness.state.db)
         .await
         .unwrap();
-    harness
-        .post(
-            &format!("/api/v1/integrations/{integration}/action"),
-            json!({"action":"import","download_id":acquisition}),
-        )
-        .await;
+    jobs::enqueue(
+        &harness.state,
+        "acquisition_import",
+        json!({"acquisition_id": acquisition, "library_id": library}),
+        format!("acquisition_import:{acquisition}"),
+    )
+    .await
+    .unwrap();
     harness
         .run_key(&format!("acquisition_import:{acquisition}"))
         .await;
     let detail = harness.get(&format!("/api/v1/requests/{request}")).await;
     assert_eq!(
-        detail["request"]["reason"], "import_identity_review",
+        detail["request"]["reason"], "import_quality_check",
         "{detail}"
     );
     jobs::enqueue(
@@ -514,23 +515,13 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
     let harness = Harness::start("assistant_imports").await;
     let outcome = std::panic::AssertUnwindSafe(async {
         harness.connect_openai().await;
-        let incoming = harness.directory.path().join("incoming");
         let root = harness.directory.path().join("movies");
-        tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
         let root = tokio::fs::canonicalize(root).await.unwrap();
         let library = Uuid::new_v4();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Movies',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
             .bind(library)
             .bind(root.to_str().unwrap())
-            .execute(&harness.state.db)
-            .await
-            .unwrap();
-        let integration = Uuid::new_v4();
-        sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,'sabnzbd','Fixture downloads','http://127.0.0.1:9',$2,$3)")
-            .bind(integration)
-            .bind(security::encrypt("fixture", &harness.state.config.master_key).unwrap())
-            .bind(json!({"download_path":{"remote_root":"/downloads","local_root":incoming}}))
             .execute(&harness.state.db)
             .await
             .unwrap();
@@ -546,10 +537,8 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
             .unwrap();
         let (translated, translated_acquisition) = identity_review(
             &harness,
-            integration,
             indexer,
             library,
-            &incoming,
             &Download {
                 title: "Spirited Away",
                 year: 2001,
@@ -558,15 +547,14 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
                 release: "Sen.to.Chihiro.no.Kamikakushi.2001.1080p.BluRay.x264-GRP",
                 file: "sen.to.chihiro.no.kamikakushi.2001.1080p.mp4",
                 minutes: 125,
+                wanted: None,
             },
         )
         .await;
         let (other, _) = identity_review(
             &harness,
-            integration,
             indexer,
             library,
-            &incoming,
             &Download {
                 title: "Alien 3",
                 year: 1992,
@@ -575,6 +563,23 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
                 release: "Aliens.1986.Special.Edition.1080p.BluRay.x264-GRP",
                 file: "aliens.1986.special.edition.1080p.mp4",
                 minutes: 154,
+                wanted: None,
+            },
+        )
+        .await;
+        let (below_minimum, below_minimum_acquisition) = identity_review(
+            &harness,
+            indexer,
+            library,
+            &Download {
+                title: "Night of the Living Dead",
+                year: 1968,
+                runtime: 96,
+                original: "Night of the Living Dead",
+                release: "Night.of.the.Living.Dead.1968.DVDRip.XviD-GRP",
+                file: "night.of.the.living.dead.1968.dvdrip.xvid-grp.mp4",
+                minutes: 96,
+                wanted: Some((1080, 720)),
             },
         )
         .await;
@@ -589,11 +594,17 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
         };
         assert_eq!(result(translated), Some(json!("imported")));
         assert_eq!(result(other), Some(json!("review")));
+        assert_eq!(result(below_minimum), Some(json!("imported")));
         harness
             .run_key(&format!("acquisition_import:{translated_acquisition}"))
             .await;
         let imported = harness.get(&format!("/api/v1/requests/{translated}")).await;
         assert_eq!(imported["request"]["status"], "available", "{imported}");
+        harness
+            .run_key(&format!("acquisition_import:{below_minimum_acquisition}"))
+            .await;
+        let kept = harness.get(&format!("/api/v1/requests/{below_minimum}")).await;
+        assert_eq!(kept["request"]["status"], "available", "{kept}");
         let held = harness.get(&format!("/api/v1/requests/{other}")).await;
         assert_eq!(held["request"]["reason"], "import_identity_review", "{held}");
         assert!(

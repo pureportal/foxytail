@@ -1,3 +1,5 @@
+#[path = "support/downloader.rs"]
+mod downloader;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -5,11 +7,10 @@ mod job_dispatch;
 mod server;
 
 use axum::{
-    Json,
     extract::{Query, State},
     http::header,
     response::IntoResponse,
-    routing::{get, post},
+    routing::get,
 };
 use futures_util::FutureExt;
 use media_server::{
@@ -31,18 +32,23 @@ const CAPS: &str = "<caps><limits max='100' default='50'/><searching><movie-sear
 struct Provider {
     stocked: Arc<Mutex<HashSet<&'static str>>>,
     searches: Arc<Mutex<Vec<&'static str>>>,
+    titles: Arc<Mutex<Vec<String>>>,
     grabs: Arc<Mutex<Vec<&'static str>>>,
-    posts: Arc<Mutex<usize>>,
 }
 
 impl Provider {
     fn stock(&self, indexers: &[&'static str]) {
         *self.stocked.lock().unwrap() = indexers.iter().copied().collect();
         self.searches.lock().unwrap().clear();
+        self.titles.lock().unwrap().clear();
     }
 
     fn searched(&self) -> Vec<&'static str> {
         self.searches.lock().unwrap().clone()
+    }
+
+    fn titles(&self) -> Vec<String> {
+        self.titles.lock().unwrap().clone()
     }
 }
 
@@ -55,7 +61,11 @@ fn respond(
     let body = match query["t"].as_str() {
         "caps" => CAPS.to_owned(),
         "movie" => {
-            provider.searches.lock().unwrap().push(name);
+            if query.contains_key("imdbid") {
+                provider.searches.lock().unwrap().push(name);
+            } else {
+                provider.titles.lock().unwrap().push(query["q"].clone());
+            }
             let rows = if provider.stocked.lock().unwrap().contains(name) {
                 format!(
                     "<item><title>Priority.Movie.1080p-TEAM</title><guid>{name}-release</guid><n:attr name='size' value='1024'/><n:attr name='category' value='2000'/><n:attr name='imdbid' value='tt0012345'/></item>"
@@ -92,11 +102,6 @@ async fn second(
     respond(&provider, "second", &query)
 }
 
-async fn downloader(State(provider): State<Provider>) -> axum::response::Response {
-    *provider.posts.lock().unwrap() += 1;
-    Json(json!({"status":true,"download_ids":[Uuid::new_v4()]})).into_response()
-}
-
 async fn run_kind(state: &media_server::AppState, kind: &str) {
     sqlx::query("UPDATE jobs SET available_at=CASE WHEN kind=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'").bind(kind).execute(&state.db).await.unwrap();
     assert!(
@@ -129,7 +134,7 @@ async fn selected(state: &media_server::AppState, request: Uuid) -> Vec<Uuid> {
 }
 
 #[tokio::test]
-#[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab/SABnzbd HTTP boundaries"]
+#[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab HTTP boundaries"]
 async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_matches() {
     dotenvy::dotenv().ok();
     let directory = tempfile::tempdir().unwrap();
@@ -169,7 +174,6 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
     let router = axum::Router::new()
         .route("/first/api", get(first))
         .route("/second/api", get(second))
-        .route("/downloader/api", post(downloader))
         .with_state(provider.clone());
     let boundary = tokio::spawn(async move {
         axum::serve(listener, router).await.unwrap();
@@ -227,21 +231,8 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         assert_eq!(reorder(vec![first, second]).await.unwrap().status(), 204);
         assert_eq!(listed().await, [first, second]);
 
-        let incoming = directory.path().join("incoming");
         let root = directory.path().join("movies");
-        tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
-        let created: Value = call(
-            Method::POST,
-            "/integrations".into(),
-            json!({"kind":"sabnzbd","name":"Downloader","base_url":format!("{provider_origin}/downloader"),"secret":"downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}}),
-        )
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-        let downloader = &created["id"].as_str().unwrap().to_owned();
         let library = call(
             Method::POST,
             "/libraries".into(),
@@ -250,6 +241,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         .await
         .unwrap();
         assert_eq!(library.status(), 200);
+        let download_host = downloader::start(state).await;
         sqlx::query("UPDATE jobs SET state='done'")
             .execute(&state.db)
             .await
@@ -266,7 +258,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let saved = call(
                 Method::PUT,
                 format!("/requests/{request}/search-monitor"),
-                json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"movies"}}),
+                json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":true}),
             )
             .await
             .unwrap();
@@ -299,6 +291,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         let request = monitored().await;
         run_kind(state, "release_search").await;
         assert_eq!(provider.searched(), ["first"]);
+        assert_eq!(provider.titles(), ["Priority Movie"]);
         assert_eq!(selected(state, request).await, [first]);
         assert_eq!(
             cursor(state, request).await,
@@ -322,7 +315,13 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         run_kind(state, "automatic_acquire").await;
         run_kind(state, "download_submit").await;
         assert_eq!(*provider.grabs.lock().unwrap(), ["second"]);
-        assert_eq!(*provider.posts.lock().unwrap(), 1);
+        let submitted: String =
+            sqlx::query_scalar("SELECT status FROM acquisitions WHERE request_id=$1")
+                .bind(request)
+                .fetch_one(&state.db)
+                .await
+                .unwrap();
+        assert_eq!(submitted, "submitted");
         finish(request).await;
 
         provider.stock(&[]);
@@ -375,6 +374,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         .await
         .unwrap();
         assert_eq!(refused["error"], "indexer_required");
+        download_host.abort();
     })
     .catch_unwind()
     .await;

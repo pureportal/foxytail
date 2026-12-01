@@ -67,7 +67,13 @@ async fn deliver(state: &AppState, pending: &Pending, owner: Uuid) -> ApiResult<
         None,
     )
     .await?;
-    let selected = selection::authorize(&mut tx, pending.request_id, pending.release_id).await?;
+    let selected = selection::authorize(
+        &mut tx,
+        pending.request_id,
+        pending.release_id,
+        selection::Chooser::Automatic,
+    )
+    .await?;
     if selected.indexer.id != pending.indexer_id {
         return Err(ApiError(StatusCode::CONFLICT, "release_search_stale"));
     }

@@ -168,8 +168,8 @@ pub(crate) async fn store(
     profile: Uuid,
     schedule: Schedule<'_>,
 ) -> ApiResult<()> {
-    let (status, protected, kind): (String, bool, String) =
-        sqlx::query_as("SELECT status,protected,kind FROM requests WHERE id=$1")
+    let (status, protected, kind, reason): (String, bool, String, Option<String>) =
+        sqlx::query_as("SELECT status,protected,kind,reason FROM requests WHERE id=$1")
             .bind(id)
             .fetch_one(&mut *connection)
             .await?;
@@ -192,6 +192,9 @@ pub(crate) async fn store(
     sqlx::query("INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_library_id,language_override,automatic_folder_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(request_id) DO UPDATE SET generation=excluded.generation,profile_id=excluded.profile_id,indexer_id=NULL,policy=excluded.policy,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,next_search_at=excluded.next_search_at,automatic_library_id=excluded.automatic_library_id,automatic_folder_id=excluded.automatic_folder_id,language_override=excluded.language_override,season_cursor=NULL,miss_streak=0,last_error=NULL,active_search_id=NULL,updated_at=now()")
         .bind(id).bind(Uuid::new_v4()).bind(profile).bind(json!(policy)).bind(schedule.enabled).bind(schedule.interval_seconds).bind(schedule.next_search_at)
         .bind(automatic.as_ref().map(|target|target.library_id)).bind(schedule.language).bind(automatic.as_ref().and_then(|target|target.folder_id)).execute(&mut *connection).await?;
+    if reason.as_deref() == Some(NO_LIBRARY_FOLDER) {
+        crate::requests::record_change(connection, id, &status, None).await?;
+    }
     let cancelled =
         super::automatic::cancel_pending(connection, id, "automatic_acquisition_reconfigured")
             .await?;
@@ -476,6 +479,7 @@ pub(crate) async fn search_now(
 }
 
 const AUTOMATIC_INTERVAL_SECONDS: i32 = 3600;
+const NO_LIBRARY_FOLDER: &str = "library_folder_unavailable";
 
 pub(crate) async fn automate(
     connection: &mut sqlx::PgConnection,
@@ -504,10 +508,19 @@ pub(crate) async fn automate(
     };
     match store(connection, request, profile, schedule).await {
         Ok(()) => Ok(true),
+        Err(ApiError(_, NO_LIBRARY_FOLDER)) => {
+            crate::requests::record_change(
+                connection,
+                request,
+                "monitoring",
+                Some(NO_LIBRARY_FOLDER),
+            )
+            .await?;
+            Ok(false)
+        }
         Err(ApiError(
             _,
-            "library_folder_unavailable"
-            | "read_only_library"
+            "read_only_library"
             | "import_library_mismatch"
             | "import_library_unavailable"
             | "unavailable",
@@ -528,7 +541,8 @@ pub(crate) async fn automate_unmonitored(state: &AppState) -> ApiResult<()> {
         .bind(request)
         .fetch_one(&mut *tx)
         .await?;
-        if ready && automate(&mut tx, request).await? {
+        if ready {
+            automate(&mut tx, request).await?;
             tx.commit().await?;
         }
     }

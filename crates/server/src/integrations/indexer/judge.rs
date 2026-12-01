@@ -515,6 +515,59 @@ mod tests {
     }
 
     #[test]
+    fn an_adult_parody_dvdrip_is_rejected_only_for_its_quality() {
+        let source: Patch = serde_json::from_value(json!({
+            "provider":"tmdb",
+            "reference":{"entity":"movie","id":"92060","locale":"en-US"},
+            "fields":{"title":"Paranormal Activity: A Hardcore Parody","year":2011,"runtime":129},
+            "external_ids":{},
+            "aliases":[],
+            "fetched_at":"2026-01-01T00:00:00Z",
+            "attribution":"TMDB"
+        }))
+        .unwrap();
+        let policy = ReleasePolicy {
+            resolution: Some(1080),
+            fallback_resolution: Some(720),
+            ..Default::default()
+        };
+        let mut item = release(
+            "Paranormal.Activity.A.Hardcore.Parody.XXX.DVDRip.XviD-STARLETS",
+            1.7,
+        );
+        item.categories = vec![6040];
+        let judged = evaluate(
+            &mut item,
+            &Subject {
+                policy: &policy,
+                categories: &[6000, 6040],
+                kind: "movie",
+                source: Some(&source),
+                scope: &RequestScope::Title,
+                episodes: &[],
+                languages: &[],
+            },
+        );
+        assert!(!judged.eligible);
+        assert!(
+            judged
+                .reasons
+                .contains(&"below_fallback_resolution".to_owned())
+        );
+        for identity in [
+            "title_mismatch",
+            "year_mismatch",
+            "provider_identity_mismatch",
+        ] {
+            assert!(
+                !judged.reasons.contains(&identity.to_owned()),
+                "{:?}",
+                judged.reasons
+            );
+        }
+    }
+
+    #[test]
     fn anime_absolute_numbers_map_to_requested_episodes() {
         let source: Patch = serde_json::from_value(json!({
             "provider":"tmdb",

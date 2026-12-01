@@ -85,6 +85,14 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
         assessment.score += 150;
         assessment.reasons.push("title_year_matched".into());
         clear_review(assessment, release);
+    } else if release
+        .categories
+        .iter()
+        .any(|category| category / 1000 == 6)
+    {
+        assessment.score += 75;
+        assessment.reasons.push("title_matched".into());
+        clear_review(assessment, release);
     }
 }
 

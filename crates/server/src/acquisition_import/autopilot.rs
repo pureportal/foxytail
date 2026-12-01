@@ -17,7 +17,9 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
-const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should lie between the lowest accepted and the wanted resolution, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language. The owner's preferences (features most important first, preferred audio languages and release groups) describe their taste and are welcome but never required. Answer quality \"wrong\" only when the streams clearly miss the resolution or a required language, otherwise \"fine\". Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
+mod corroboration;
+
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should lie between the lowest accepted and the wanted resolution, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language. The owner's preferences (features most important first, preferred audio languages and release groups) describe their taste and are welcome but never required. Answer quality \"wrong\" only when the streams clearly miss the resolution or a required language, otherwise \"fine\". When chosen_by_owner is true, the library owner picked this release themselves and accepted its quality, so answer quality \"fine\" and only judge whether it is the requested movie. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
 pub(crate) const CHECKING: &str = "import_quality_check";
 
 #[derive(Debug, Deserialize)]
@@ -44,12 +46,31 @@ enum Judgement {
     Unsure,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Plan {
+    Import,
+    Reject,
+    Review,
+}
+
+fn plan(verdict: &Verdict, chosen_by_owner: bool) -> Plan {
+    match (verdict.verdict, verdict.quality) {
+        (Judgement::Same, Quality::Fine) => Plan::Import,
+        (Judgement::Same, Quality::Wrong) if chosen_by_owner => Plan::Import,
+        (Judgement::Different, _) | (Judgement::Same, Quality::Wrong) if !chosen_by_owner => {
+            Plan::Reject
+        }
+        _ => Plan::Review,
+    }
+}
+
 #[derive(Debug, Default)]
 struct Requested {
     title: String,
     original_title: Option<String>,
     original_language: Option<String>,
     aliases: Vec<String>,
+    names: Vec<String>,
     year: Option<u32>,
     runtime: Option<u32>,
     section: Option<Section>,
@@ -70,6 +91,7 @@ struct Case {
     requested: Requested,
     wanted: Value,
     release: Option<String>,
+    chosen_by_owner: bool,
     candidates: Vec<Candidate>,
     manifest_hash: String,
 }
@@ -89,6 +111,7 @@ impl Case {
             },
             "wanted": self.wanted,
             "release": self.release,
+            "chosen_by_owner": self.chosen_by_owner,
             "files": self.candidates.iter().enumerate().map(|(index, file)| json!({
                 "file_index": index,
                 "path": file.path,
@@ -200,38 +223,33 @@ pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration
         }
     };
     let verdict = &decision.value;
-    let outcome = match (
-        verdict.verdict,
-        verdict.quality,
-        case.candidates.get(verdict.file_index),
-    ) {
-        (Judgement::Same, Quality::Fine, Some(file))
-            if corroborated(&case.requested, file, case.release.as_deref()) =>
-        {
-            let confirmation = ImportConfirmation {
-                manifest_hash: case.manifest_hash.clone(),
-                identity_confirmed: true,
-                files: vec![ImportChoice {
-                    file_index: verdict.file_index as u32,
-                    season: None,
-                    episodes: Vec::new(),
-                    members: None,
-                }],
-            };
-            match super::confirm_identity(state, id, confirmation).await {
-                Ok(()) => ai::RunResult::Imported,
-                Err(error) => {
-                    tracing::info!(error_code = error.1, "Autopilot import skipped");
-                    ai::RunResult::Review
+    let outcome = match plan(verdict, case.chosen_by_owner) {
+        Plan::Import => match case.candidates.get(verdict.file_index) {
+            Some(file)
+                if corroboration::corroborated(&case.requested, file, case.release.as_deref()) =>
+            {
+                let confirmation = ImportConfirmation {
+                    manifest_hash: case.manifest_hash.clone(),
+                    identity_confirmed: true,
+                    files: vec![ImportChoice {
+                        file_index: verdict.file_index as u32,
+                        season: None,
+                        episodes: Vec::new(),
+                        members: None,
+                    }],
+                };
+                match super::confirm_identity(state, id, confirmation).await {
+                    Ok(()) => ai::RunResult::Imported,
+                    Err(error) => {
+                        tracing::info!(error_code = error.1, "Autopilot import skipped");
+                        ai::RunResult::Review
+                    }
                 }
             }
-        }
-        (Judgement::Different, _, _) | (Judgement::Same, Quality::Wrong, _)
-            if reject(state, id, case.request).await? =>
-        {
-            ai::RunResult::Rejected
-        }
-        _ => ai::RunResult::Review,
+            _ => ai::RunResult::Review,
+        },
+        Plan::Reject if reject(state, id, case.request).await? => ai::RunResult::Rejected,
+        Plan::Reject | Plan::Review => ai::RunResult::Review,
     };
     if outcome == ai::RunResult::Review {
         hand_over(state, case.request).await?;
@@ -249,15 +267,18 @@ type LoadedRow = (
     Value,
     Vec<String>,
     Value,
+    bool,
 );
 
 async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
-    let row: Option<LoadedRow> = sqlx::query_as("SELECT r.id,r.title,r.scope,coalesce(r.source_metadata,'null'::jsonb),c.release,a.details,r.languages,coalesce(m.policy,'{}'::jsonb) FROM acquisitions a JOIN requests r ON r.id=a.request_id LEFT JOIN release_candidates c ON c.id=a.release_id LEFT JOIN request_search_monitors m ON m.request_id=r.id WHERE a.id=$1 AND a.status='needs_attention' AND r.status='needs_attention' AND r.reason IN ('import_identity_review',$2) AND r.kind='movie'")
+    let row: Option<LoadedRow> = sqlx::query_as("SELECT r.id,r.title,r.scope,coalesce(r.source_metadata,'null'::jsonb),c.release,a.details,r.languages,coalesce(m.policy,'{}'::jsonb),a.release_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM automatic_acquisitions automatic WHERE automatic.acquisition_id=a.id) FROM acquisitions a JOIN requests r ON r.id=a.request_id LEFT JOIN release_candidates c ON c.id=a.release_id LEFT JOIN request_search_monitors m ON m.request_id=r.id WHERE a.id=$1 AND a.status='needs_attention' AND r.status='needs_attention' AND r.reason IN ('import_identity_review',$2) AND r.kind='movie'")
         .bind(id)
         .bind(CHECKING)
         .fetch_optional(&state.db)
         .await?;
-    let Some((request, title, scope, source, release, details, languages, policy)) = row else {
+    let Some((request, title, scope, source, release, details, languages, policy, chosen_by_owner)) =
+        row
+    else {
         return Ok(None);
     };
     let mut required_languages = languages;
@@ -302,6 +323,13 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
             original_language: source.fields["original_language"]
                 .as_str()
                 .map(str::to_owned),
+            names: ["title", "original_title"]
+                .iter()
+                .filter_map(|field| source.fields[*field].as_str())
+                .chain(source.aliases.iter().map(String::as_str))
+                .chain([title.as_str()])
+                .map(str::to_owned)
+                .collect(),
             aliases: source.aliases.into_iter().take(15).collect(),
             year: source.fields["year"]
                 .as_u64()
@@ -313,6 +341,7 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
         },
         None => Requested {
             title: title.clone(),
+            names: vec![title.clone()],
             section,
             ..Requested::default()
         },
@@ -323,6 +352,7 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
         requested,
         wanted,
         release: release.and_then(|release| release["title"].as_str().map(str::to_owned)),
+        chosen_by_owner,
         candidates,
         manifest_hash: manifest_hash(&details),
     }))
@@ -353,145 +383,36 @@ async fn reject(state: &AppState, id: Uuid, request: Uuid) -> Result<bool> {
     Ok(retried)
 }
 
-fn normalized(text: &str) -> String {
-    text.to_lowercase()
-        .chars()
-        .map(|character| {
-            if character.is_alphanumeric() {
-                character
-            } else {
-                ' '
-            }
-        })
-        .collect()
-}
-
-fn years(text: &str) -> Vec<u32> {
-    normalized(text)
-        .split_whitespace()
-        .filter(|word| word.len() == 4 && (word.starts_with("19") || word.starts_with("20")))
-        .filter_map(|word| word.parse().ok())
-        .collect()
-}
-
-fn names_edition(text: &str) -> bool {
-    let text = format!(
-        " {} ",
-        normalized(text)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-    );
-    [
-        " director",
-        " extended",
-        " uncut",
-        " unrated",
-        " assembly",
-        " final cut ",
-        " redux ",
-        " ultimate ",
-        " special edition ",
-        " imax ",
-        " criterion ",
-        " dc ",
-    ]
-    .iter()
-    .any(|marker| text.contains(marker))
-}
-
-fn corroborated(requested: &Requested, file: &Candidate, release: Option<&str>) -> bool {
-    let minutes = file.duration / 60.0;
-    if minutes > 0.0 && minutes < 40.0 {
-        return false;
-    }
-    let names = format!("{} {}", release.unwrap_or_default(), file.path);
-    let found = years(&names);
-    let year = requested
-        .year
-        .filter(|_| !found.is_empty())
-        .map(|year| found.iter().any(|found| found.abs_diff(year) <= 1));
-    let runtime = requested.runtime.filter(|_| minutes > 0.0).map(|runtime| {
-        let runtime = f64::from(runtime);
-        (minutes - runtime).abs() <= (runtime * 0.1).max(8.0)
-            || (minutes > runtime && minutes <= runtime * 1.6 && names_edition(&names))
-    });
-    year != Some(false) && runtime != Some(false) && (year == Some(true) || runtime == Some(true))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn requested(year: Option<u32>, runtime: Option<u32>) -> Requested {
-        Requested {
-            title: "Alien 3".into(),
-            year,
-            runtime,
-            ..Requested::default()
-        }
-    }
-
-    fn file(path: &str, minutes: f64) -> Candidate {
+    fn file(path: &str) -> Candidate {
         Candidate {
             path: path.into(),
             size: 12_000_000_000,
-            duration: minutes * 60.0,
+            duration: 6_000.0,
             embedded_title: None,
             streams: Value::Null,
         }
     }
 
     #[test]
-    fn matching_year_and_runtime_corroborate_the_answer() {
-        let movie = file("Alien.Cubed.1992.1080p.mkv", 112.0);
-        assert!(corroborated(
-            &requested(Some(1992), Some(114)),
-            &movie,
-            None
-        ));
-        assert!(corroborated(&requested(None, Some(114)), &movie, None));
-        assert!(corroborated(&requested(Some(1993), None), &movie, None));
-    }
-
-    #[test]
-    fn named_longer_cuts_corroborate_but_unexplained_runtimes_do_not() {
-        let cut = file("Alien.3.1992.Assembly.Cut.mkv", 145.0);
-        assert!(corroborated(&requested(Some(1992), Some(114)), &cut, None));
-        let unexplained = file("Alien.3.1992.mkv", 145.0);
-        assert!(!corroborated(
-            &requested(Some(1992), Some(114)),
-            &unexplained,
-            None
-        ));
-    }
-
-    #[test]
-    fn contradicting_years_samples_and_missing_evidence_need_review() {
-        let movie = file("Alien.3.2001.mkv", 114.0);
-        assert!(!corroborated(
-            &requested(Some(1992), Some(114)),
-            &movie,
-            None
-        ));
-        let sample = file("Alien.3.1992.sample.mkv", 1.0);
-        assert!(!corroborated(
-            &requested(Some(1992), Some(114)),
-            &sample,
-            None
-        ));
-        let unknown = file("movie.mkv", 0.0);
-        assert!(!corroborated(&requested(None, None), &unknown, None));
-    }
-
-    #[test]
-    fn release_names_count_as_evidence() {
-        let movie = file("movie.mkv", 0.0);
-        assert!(corroborated(
-            &requested(Some(1992), Some(114)),
-            &movie,
-            Some("Alien.3.1992.German.DL.1080p.BluRay")
-        ));
+    fn owner_picked_releases_keep_their_quality_and_are_never_thrown_away() {
+        let verdict = |judgement: &str, quality: &str| -> Verdict {
+            serde_json::from_value(
+                json!({"verdict":judgement,"quality":quality,"file_index":0,"reason":"r"}),
+            )
+            .unwrap()
+        };
+        assert_eq!(plan(&verdict("same", "fine"), false), Plan::Import);
+        assert_eq!(plan(&verdict("same", "wrong"), false), Plan::Reject);
+        assert_eq!(plan(&verdict("different", "fine"), false), Plan::Reject);
+        assert_eq!(plan(&verdict("unsure", "fine"), false), Plan::Review);
+        assert_eq!(plan(&verdict("same", "wrong"), true), Plan::Import);
+        assert_eq!(plan(&verdict("same", "fine"), true), Plan::Import);
+        assert_eq!(plan(&verdict("different", "fine"), true), Plan::Review);
+        assert_eq!(plan(&verdict("unsure", "wrong"), true), Plan::Review);
     }
 
     #[test]
@@ -499,10 +420,11 @@ mod tests {
         let case = Case {
             request: Uuid::nil(),
             title: "Alien 3".into(),
-            requested: requested(Some(1992), Some(114)),
+            requested: Requested::default(),
             wanted: Value::Null,
             release: None,
-            candidates: vec![file("a.mkv", 100.0), file("b.mkv", 1.0)],
+            chosen_by_owner: false,
+            candidates: vec![file("a.mkv"), file("b.mkv")],
             manifest_hash: String::new(),
         };
         assert_eq!(

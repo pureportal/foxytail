@@ -6155,6 +6155,7 @@ export interface components {
     ReleaseSearchInput: {
       format?: components["schemas"]["ReleaseFormat"];
       indexer_id: string;
+      query?: string | null;
       resolution?: number | null;
     };
     ReleaseSearchResult: {
@@ -6373,6 +6374,7 @@ export interface components {
       found: number;
       reason?: string | null;
       rejected: number;
+      usable: number;
     };
     RequestSummary: {
       active: number;

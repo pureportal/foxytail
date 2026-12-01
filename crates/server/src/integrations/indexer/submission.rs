@@ -30,7 +30,13 @@ pub(crate) async fn prepare(
     input: Input,
 ) -> ApiResult<Prepared> {
     let mut tx = state.db.begin().await?;
-    let selected = selection::authorize(&mut tx, request_id, input.release_id).await?;
+    let selected = selection::authorize(
+        &mut tx,
+        request_id,
+        input.release_id,
+        selection::Chooser::Owner,
+    )
+    .await?;
     if selected.indexer.id != indexer.id
         || selected.indexer.configuration_signature() != indexer.configuration_signature()
     {

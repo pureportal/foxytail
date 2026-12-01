@@ -1,7 +1,7 @@
 use crate::job_dispatch;
 
-use super::{Fixture, downloader, indexer, server};
-use axum::routing::{get, post};
+use super::{Fixture, downloader, indexer, server, submitted};
+use axum::routing::get;
 use futures_util::FutureExt;
 use media_server::{
     auth::{self, AccountInput},
@@ -21,12 +21,13 @@ use uuid::Uuid;
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab retrieval races"]
-async fn selected_releases_recheck_request_indexer_and_downloader_before_external_submission() {
+async fn selected_releases_recheck_request_and_indexer_before_download() {
     dotenvy::dotenv().ok();
     let directory = tempfile::tempdir().unwrap();
     let mut config = Config::load().unwrap();
     config.schema = format!("selection_{}", Uuid::new_v4().simple());
     config.data_root = directory.path().into();
+    config.library_roots = vec![directory.path().into()];
     config.local_http = true;
     let schema = config.schema.clone();
     let state = media_server::connect(config, true).await.unwrap();
@@ -66,7 +67,6 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
     let fixture = Fixture {
         mode: Arc::new(RwLock::new("normal".into())),
         grabs: Arc::new(AtomicUsize::new(0)),
-        submissions: Arc::new(AtomicUsize::new(0)),
         searches: Arc::new(AtomicUsize::new(0)),
         started: Arc::new(Notify::new()),
         resume: Arc::new(Notify::new()),
@@ -75,7 +75,6 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
     let provider_origin = format!("http://{}", listener.local_addr().unwrap());
     let router = axum::Router::new()
         .route("/indexer/api", get(indexer))
-        .route("/downloader/api", post(downloader))
         .with_state(fixture.clone());
     let providers = tokio::spawn(async move {
         axum::serve(listener, router).await.unwrap();
@@ -91,18 +90,8 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         };
         let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Indexer","base_url":format!("{provider_origin}/indexer"),"secret":"indexer-secret"})).await.unwrap().json().await.unwrap();
         let indexer: Uuid = created["id"].as_str().unwrap().parse().unwrap();
-        let incoming = directory.path().join("incoming");
         let root = directory.path().join("music");
-        tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
-        let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"sabnzbd","name":"Downloader","base_url":format!("{provider_origin}/downloader"),"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
-        let downloader: Uuid = created["id"].as_str().unwrap().parse().unwrap();
-        let downloader_options: Value =
-            sqlx::query_scalar("SELECT options FROM integrations WHERE id=$1")
-                .bind(downloader)
-                .fetch_one(&state.db)
-                .await
-                .unwrap();
         let library = call(
             Method::POST,
             "/libraries".into(),
@@ -111,6 +100,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         .await
         .unwrap();
         assert_eq!(library.status(), 200);
+        let download_host = downloader::start(&state).await;
         let created: Value = call(
             Method::POST,
             "/requests".into(),
@@ -151,7 +141,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
             .as_str()
             .unwrap();
         let path = format!("/requests/{request}/releases/{release}/submit");
-        let selection = json!({"downloader_id":downloader});
+        let selection = Value::Null;
         let (saved_origin, saved_secret, saved_options): (String, String, Value) = sqlx::query_as(
             "SELECT base_url,encrypted_secret,options FROM integrations WHERE id=$1",
         )
@@ -223,7 +213,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
                 response.text().await.unwrap()
             );
             assert_eq!(fixture.grabs.load(Ordering::SeqCst), 0, "{change}");
-            assert_eq!(fixture.submissions.load(Ordering::SeqCst), 0, "{change}");
+            assert_eq!(submitted(&state).await, 0, "{change}");
             sqlx::query(
                 "UPDATE integrations SET base_url=$2,encrypted_secret=$3,options=$4 WHERE id=$1",
             )
@@ -240,7 +230,6 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         for change in [
             "configuration",
             "request",
-            "downloader",
             "revoked",
             "protected",
             "cancelled",
@@ -304,15 +293,6 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
                         .await
                         .unwrap();
                 }
-                "downloader" => {
-                    sqlx::query(
-                        "UPDATE integrations SET options=options||'{\"changed\":true}' WHERE id=$1",
-                    )
-                    .bind(downloader)
-                    .execute(&state.db)
-                    .await
-                    .unwrap();
-                }
                 "revoked" => {
                     sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1")
                         .bind(identity.session_id)
@@ -355,7 +335,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
                 "{change}: {status}"
             );
             assert!(result.is_none(), "{change}");
-            assert_eq!(fixture.submissions.load(Ordering::SeqCst), 0, "{change}");
+            assert_eq!(submitted(&state).await, 0, "{change}");
             assert_eq!(
                 sqlx::query_scalar::<_, i64>("SELECT count(*) FROM acquisitions")
                     .fetch_one(&state.db)
@@ -367,12 +347,6 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
             sqlx::query("UPDATE integrations SET options=$2 WHERE id=$1")
                 .bind(indexer)
                 .bind(&saved_options)
-                .execute(&state.db)
-                .await
-                .unwrap();
-            sqlx::query("UPDATE integrations SET options=$2 WHERE id=$1")
-                .bind(downloader)
-                .bind(&downloader_options)
                 .execute(&state.db)
                 .await
                 .unwrap();
@@ -404,7 +378,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
             .unwrap()
             .parse()
             .unwrap();
-        assert_eq!(fixture.submissions.load(Ordering::SeqCst), 0);
+        assert_eq!(submitted(&state).await, 0);
         sqlx::query("UPDATE integrations SET options='{\"revision\":1}' WHERE id=$1")
             .bind(indexer)
             .execute(&state.db)
@@ -423,7 +397,7 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         .unwrap();
         assert_eq!(blocked["status"], "needs_attention");
         assert_eq!(blocked["error_code"], "release_search_stale");
-        assert_eq!(fixture.submissions.load(Ordering::SeqCst), 0);
+        assert_eq!(submitted(&state).await, 0);
         sqlx::query("UPDATE integrations SET options=$2 WHERE id=$1")
             .bind(indexer)
             .bind(&saved_options)
@@ -441,6 +415,10 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
             .status(),
             204
         );
+        sqlx::query("UPDATE jobs SET state='done' WHERE state='queued'")
+            .execute(&state.db)
+            .await
+            .unwrap();
         let response = call(
             Method::POST,
             format!("/requests/{request}/releases/{release}/submit"),
@@ -462,8 +440,15 @@ async fn selected_releases_recheck_request_indexer_and_downloader_before_externa
         .await
         .unwrap();
         assert_eq!(operation["state"], "ready", "{operation}");
+        sqlx::query(
+            "UPDATE jobs SET state='done' WHERE state='queued' AND kind<>'download_submit'",
+        )
+        .execute(&state.db)
+        .await
+        .unwrap();
         assert!(job_dispatch::run_next(&state).await.unwrap());
-        assert_eq!(fixture.submissions.load(Ordering::SeqCst), 1);
+        assert_eq!(submitted(&state).await, 1);
+        download_host.abort();
     };
     let outcome = std::panic::AssertUnwindSafe(verification)
         .catch_unwind()

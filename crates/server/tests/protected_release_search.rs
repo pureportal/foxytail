@@ -247,38 +247,38 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .await
             .unwrap();
         assert_eq!(events, 1);
-        let incoming = directory.path().join("incoming");
         let private_root = directory.path().join("private");
         let public_root = directory.path().join("public");
-        for root in [&incoming, &private_root, &public_root] {
+        let adult_root = directory.path().join("adult");
+        for root in [&private_root, &public_root, &adult_root] {
             tokio::fs::create_dir_all(root).await.unwrap();
         }
-        let downloader: Value = call(
+        let library = call(
             Method::POST,
-            "/integrations".into(),
-            json!({"kind":"sabnzbd","name":"Downloader","base_url":indexer_origin,"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}}),
+            "/libraries".into(),
+            json!({"name":"Anime","managed":true,"folders":[{"kind":"anime","path":public_root},{"kind":"adult","path":adult_root}]}),
         )
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
-        for (name, root, protected) in [("Private", &private_root, true), ("Public", &public_root, false)] {
-            let library = call(
-                Method::POST,
-                "/libraries".into(),
-                json!({"name":name,"managed":true,"protected":protected,"folders":[{"kind":"anime","path":root}]}),
-            )
+        assert_eq!(library.status(), 200);
+        let private: uuid::Uuid = sqlx::query_scalar("SELECT id FROM libraries WHERE protected")
+            .fetch_one(&state.db)
             .await
             .unwrap();
-            assert_eq!(library.status(), 200);
-        }
+        let added = call(
+            Method::POST,
+            format!("/libraries/{private}/folders"),
+            json!({"kind":"anime","path":private_root}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(added.status(), 200);
         let monitor = json!({
             "generation":null,
             "enabled":true,
             "interval_seconds":3600,
             "next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),
-            "automatic":{"downloader_id":downloader["id"]}
+            "automatic":true
         });
         let saved = call(Method::PUT, format!("/requests/{request}/search-monitor"), monitor)
             .await
@@ -291,7 +291,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .await
             .unwrap();
         assert_eq!(detail["request"]["automatic_acquisition"], true);
-        assert_eq!(detail["request"]["activity"]["target_library"], "Private");
+        assert_eq!(detail["request"]["activity"]["target_library"], "Anime (Private)");
         unlock(false).await.unwrap();
         assert_eq!(
             call(Method::POST, search_path, body).await.unwrap().status(),

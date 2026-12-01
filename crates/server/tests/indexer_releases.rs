@@ -1,12 +1,13 @@
+#[path = "support/downloader.rs"]
+mod downloader;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
 use axum::{
-    Json,
     extract::{Query, State},
     http::{StatusCode, header},
     response::IntoResponse,
-    routing::{get, post},
+    routing::get,
 };
 #[path = "indexer_releases/selection.rs"]
 mod selection;
@@ -33,7 +34,6 @@ use uuid::Uuid;
 struct Fixture {
     mode: Arc<RwLock<String>>,
     grabs: Arc<AtomicUsize>,
-    submissions: Arc<AtomicUsize>,
     searches: Arc<AtomicUsize>,
     started: Arc<Notify>,
     resume: Arc<Notify>,
@@ -73,17 +73,11 @@ async fn indexer(
     ([(header::CONTENT_TYPE, "application/xml")], body).into_response()
 }
 
-async fn downloader(State(fixture): State<Fixture>, body: String) -> Json<Value> {
-    assert!(
-        body.contains("downloader-secret")
-            && body.contains("foxytail-")
-            && body.contains("Synthetic")
-    );
-    fixture.submissions.fetch_add(1, Ordering::SeqCst);
-    if *fixture.mode.read().await == "reject-sab" {
-        return Json(json!({"status":false,"error":"private-provider-path"}));
-    }
-    Json(json!({"status":true,"download_ids":[Uuid::new_v4().to_string()]}))
+async fn submitted(state: &media_server::AppState) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM acquisitions WHERE status='submitted'")
+        .fetch_one(&state.db)
+        .await
+        .unwrap()
 }
 
 async fn run_operation(
@@ -119,6 +113,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     let schema = config.schema.clone();
     let directory = tempfile::tempdir().unwrap();
     config.data_root = directory.path().into();
+    config.library_roots = vec![directory.path().into()];
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -163,20 +158,14 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     let fixture = Fixture {
         mode: Arc::new(RwLock::new("normal".into())),
         grabs: Arc::new(AtomicUsize::new(0)),
-        submissions: Arc::new(AtomicUsize::new(0)),
         searches: Arc::new(AtomicUsize::new(0)),
         started: Arc::new(Notify::new()),
         resume: Arc::new(Notify::new()),
     };
     let fixture_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let indexer_origin = format!("http://{}/indexer", fixture_listener.local_addr().unwrap());
-    let downloader_origin = format!(
-        "http://{}/downloader",
-        fixture_listener.local_addr().unwrap()
-    );
     let fixture_router = axum::Router::new()
         .route("/indexer/api", get(indexer))
-        .route("/downloader/api", post(downloader))
         .with_state(fixture.clone());
     let fixture_server = tokio::spawn(async move {
         axum::serve(fixture_listener, fixture_router).await.unwrap();
@@ -187,9 +176,9 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned(); let identity: Value = login.json().await.unwrap();
         let call = |method, path: String, body: Value| client.request(method, format!("{origin}/api/v1{path}")).header("Cookie", &cookie).header("X-CSRF-Token", identity["csrf"].as_str().unwrap()).json(&body).send();
         let indexer: Value = call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"})).await.unwrap().json().await.unwrap(); let indexer = indexer["id"].as_str().unwrap();
-        let incoming = directory.path().join("incoming"); let library_root = directory.path().join("library"); tokio::fs::create_dir_all(&incoming).await.unwrap(); tokio::fs::create_dir_all(&library_root).await.unwrap();
-        let downloader: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Downloader","base_url":downloader_origin,"secret":"downloader-secret","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap(); let downloader = downloader["id"].as_str().unwrap();
+        let library_root = directory.path().join("library"); tokio::fs::create_dir_all(&library_root).await.unwrap();
         assert_eq!(call(Method::POST, "/libraries".into(), json!({"name":"Managed","managed":true,"folders":[{"kind":"music","path":library_root}]})).await.unwrap().status(), 200);
+        let download_host = downloader::start(&state).await;
         let request: Value = call(Method::POST, "/requests".into(), json!({"kind":"music","title":"Test Album"})).await.unwrap().json().await.unwrap(); let request = request["id"].as_str().unwrap();
         let search_path = format!("/requests/{request}/release-search"); let body = json!({"indexer_id":indexer,"format":"flac"});
         let caps = call(Method::POST, format!("/integrations/{indexer}/capabilities"), Value::Null).await.unwrap(); assert_eq!(caps.status(),202);
@@ -205,8 +194,9 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let candidates = search["candidates"].as_array().unwrap(); assert_eq!(candidates.len(),3); assert_eq!(search["total"],3); assert_eq!(candidates[0]["release"]["title"], "Test.Album.FLAC-TEAM"); assert_eq!(candidates[0]["assessment"]["score"],100); assert_eq!(candidates[0]["assessment"]["eligible"],true); assert!(!search.to_string().contains("must-not-follow")); assert!(!search.to_string().contains("secret"));
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let monitor_path = format!("/requests/{request}/search-monitor");
-        let monitor_body = json!({"enabled":true,"interval_seconds":300,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)});
-        assert_eq!(call(Method::PUT,monitor_path.clone(),monitor_body.clone()).await.unwrap().status(),200);
+        let generation:Option<Uuid>=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(request.parse::<Uuid>().unwrap()).fetch_optional(&state.db).await.unwrap();
+        let monitor_body = json!({"generation":generation,"enabled":true,"interval_seconds":300,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1)});
+        let saved=call(Method::PUT,monitor_path.clone(),monitor_body.clone()).await.unwrap();assert_eq!(saved.status(),200,"{}",saved.text().await.unwrap());
         assert!(!job_dispatch::run_next(&state).await.unwrap());
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='release_search'").execute(&state.db).await.unwrap();
         assert!(job_dispatch::run_next(&state).await.unwrap());
@@ -216,8 +206,8 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let monitor: Value = call(Method::GET,monitor_path.clone(),Value::Null).await.unwrap().json().await.unwrap(); assert_eq!(monitor["enabled"],true); assert!(monitor["last_search_at"].is_string()); assert!(monitor["last_error"].is_null());assert_eq!(fixture.searches.load(Ordering::SeqCst),2,"Monitor: {monitor}");
         let (queued,attempts):(String,i32)=sqlx::query_as("SELECT state,attempts FROM jobs WHERE kind='release_search'").fetch_one(&state.db).await.unwrap();assert_eq!((queued.as_str(),attempts),("queued",0));
-        let selected = candidates[0]["id"].as_str().unwrap(); let rejected = candidates[1]["id"].as_str().unwrap();
-        let selection = json!({"downloader_id":downloader});
+        let selected = candidates[0]["id"].as_str().unwrap(); let rejected = candidates.iter().find(|candidate| candidate["release"]["title"]=="Test.Album.FLAC.Password").unwrap()["id"].as_str().unwrap();
+        let selection = Value::Null;
         let reject = call(Method::POST, format!("/requests/{request}/releases/{rejected}/submit"), selection.clone()).await.unwrap(); assert_eq!(reject.status(),409); assert_eq!(fixture.grabs.load(Ordering::SeqCst),0);
         let viewer_login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Release test password"})).send().await.unwrap(); let viewer_cookie = viewer_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         assert_eq!(client.get(format!("{origin}/api/v1/requests/{request}/releases")).header("Cookie",viewer_cookie).send().await.unwrap().status(),403);
@@ -234,9 +224,9 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         assert_eq!(operation["state"],"ready","{operation}");let acquired=operation["result"].clone();
         sqlx::query("UPDATE jobs SET state='done' WHERE kind NOT IN ('download_submit','release_search')").execute(&state.db).await.unwrap();
         assert!(job_dispatch::run_next(&state).await.unwrap());
-        assert_eq!(fixture.submissions.load(Ordering::SeqCst),1); assert_eq!(fixture.grabs.load(Ordering::SeqCst),1);
+        assert_eq!(submitted(&state).await,1); assert_eq!(fixture.grabs.load(Ordering::SeqCst),1);
         let release_id: Uuid = sqlx::query_scalar("SELECT release_id FROM acquisitions WHERE id=$1").bind(acquired["acquisition_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(); assert_eq!(release_id.to_string(),selected);
-        assert_eq!(call(Method::POST,format!("/requests/{request}/releases/{selected}/submit"),selection.clone()).await.unwrap().status(),409); assert_eq!(fixture.submissions.load(Ordering::SeqCst),1);
+        assert_eq!(call(Method::POST,format!("/requests/{request}/releases/{selected}/submit"),selection.clone()).await.unwrap().status(),409); assert_eq!(submitted(&state).await,1);
         let history: Value = call(Method::GET,format!("/requests/{request}"),Value::Null).await.unwrap().json().await.unwrap(); assert!(history["history"].as_array().unwrap().iter().any(|entry| entry["reason"]=="release_selected"));
         sqlx::query("UPDATE requests SET status='monitoring' WHERE id=$1").bind(request.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("UPDATE release_searches SET created_at=now()-interval '25 hours'").execute(&state.db).await.unwrap(); assert_eq!(call(Method::POST,format!("/requests/{request}/releases/{selected}/submit"),selection.clone()).await.unwrap().status(),404);
@@ -251,6 +241,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         *fixture.mode.write().await="paused".into();
         let queued=call(Method::POST,format!("/requests/{raced}/release-search"),json!({"indexer_id":indexer,"format":"flac"})).await.unwrap();
         assert_eq!(queued.status(),202);let queued:Value=queued.json().await.unwrap();
+        sqlx::query("UPDATE jobs SET state='done' WHERE state='queued' AND kind<>'provider_operation'").execute(&state.db).await.unwrap();
         let worker_state=state.clone();let worker=tokio::spawn(async move {job_dispatch::run_next(&worker_state).await.unwrap()});
         tokio::time::timeout(std::time::Duration::from_secs(15),fixture.started.notified()).await.unwrap();
         assert_eq!(call(Method::PATCH,format!("/requests/{raced}"),json!({"status":"cancelled"})).await.unwrap().status(),204);
@@ -261,7 +252,10 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(raced.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0);
         let monitored: Value=call(Method::POST,"/requests".into(),json!({"kind":"music","title":"Test Album"})).await.unwrap().json().await.unwrap();let monitored=monitored["id"].as_str().unwrap();
         let monitored_path=format!("/requests/{monitored}/search-monitor");let policy=json!({"enabled":true,"interval_seconds":300});
-        assert_eq!(call(Method::PUT,monitored_path.clone(),policy.clone()).await.unwrap().status(),200);
+        let generation:Option<Uuid>=sqlx::query_scalar("SELECT generation FROM request_search_monitors WHERE request_id=$1").bind(monitored.parse::<Uuid>().unwrap()).fetch_optional(&state.db).await.unwrap();
+        let mut policy=policy;policy["generation"]=json!(generation);
+        let saved=call(Method::PUT,monitored_path.clone(),policy.clone()).await.unwrap();assert_eq!(saved.status(),200,"{}",saved.text().await.unwrap());
+        sqlx::query("UPDATE jobs SET state='done' WHERE state='queued' AND kind<>'release_search'").execute(&state.db).await.unwrap();
         let due:bool=sqlx::query_scalar("SELECT available_at<=clock_timestamp() FROM jobs WHERE idempotency_key=$1").bind(format!("release_search:{monitored}")).fetch_one(&state.db).await.unwrap();
         assert!(due,"An immediate schedule must use the database clock");
         let worker_state=state.clone();let worker=tokio::spawn(async move {job_dispatch::run_next(&worker_state).await.unwrap()});
@@ -271,15 +265,6 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         fixture.resume.notify_one(); assert!(worker.await.unwrap());
         let changed:Value=call(Method::GET,monitored_path,Value::Null).await.unwrap().json().await.unwrap();assert_eq!(changed["interval_seconds"],600);assert!(changed["last_search_at"].is_null());assert!(changed["last_error"].is_null());
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(monitored.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0);
-        *fixture.mode.write().await="reject-sab".into();
-        sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
-        let rejected=call(Method::POST,format!("/integrations/{downloader}/action"),json!({"action":"submit","request_id":monitored,"nzb":include_str!("fixtures/valid.nzb")})).await.unwrap();assert_eq!(rejected.status(),202);
-        let queued:Value=rejected.json().await.unwrap();
-        assert!(job_dispatch::run_next(&state).await.unwrap());
-        let rejection:Value=call(Method::GET,format!("/acquisitions/{}/submission",queued["acquisition_id"].as_str().unwrap()),Value::Null).await.unwrap().json().await.unwrap();
-        assert_eq!(rejection["error_code"],"download_submission_rejected");assert!(!rejection.to_string().contains("private-provider-path"));
-        let detail:Value=call(Method::GET,format!("/requests/{monitored}"),Value::Null).await.unwrap().json().await.unwrap();assert_eq!(detail["request"]["status"],"needs_attention");assert_eq!(detail["request"]["reason"],"download_submission_rejected");
-        assert_eq!(call(Method::PATCH,format!("/requests/{monitored}"),json!({"status":"monitoring"})).await.unwrap().status(),204);
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         sqlx::query("UPDATE requests SET status='cancelled' WHERE id=$1").bind(monitored.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         for change in ["configuration", "request", "cancel", "protected", "administration"] {
@@ -290,6 +275,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
             assert_eq!(queued.status(),202);
             let queued:Value=queued.json().await.unwrap();
             let operation=queued["id"].as_str().unwrap();
+            sqlx::query("UPDATE jobs SET state='done' WHERE state='queued' AND kind<>'provider_operation'").execute(&state.db).await.unwrap();
             let worker_state=state.clone();let worker=tokio::spawn(async move{job_dispatch::run_next(&worker_state).await.unwrap()});
             tokio::time::timeout(std::time::Duration::from_secs(15),fixture.started.notified()).await.unwrap();
             match change {
@@ -318,6 +304,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
             sqlx::query("UPDATE sessions SET administration=true WHERE account_id=(SELECT id FROM accounts WHERE username='admin')").execute(&state.db).await.unwrap();
             sqlx::query("UPDATE requests SET status='cancelled' WHERE id=$1").bind(request.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         }
+        download_host.abort();
     }).catch_unwind().await;
     fixture.resume.notify_waiters();
     fixture_server.abort();

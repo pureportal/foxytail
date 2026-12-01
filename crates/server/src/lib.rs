@@ -36,6 +36,7 @@ pub mod requests;
 pub mod security;
 pub mod speech;
 pub mod television;
+mod text;
 pub mod uploads;
 pub mod wanted;
 pub mod youtube;

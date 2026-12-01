@@ -27078,6 +27078,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "resolution": {
             "type": [
               "integer",
@@ -28158,6 +28164,7 @@
         "type": "object",
         "required": [
           "found",
+          "usable",
           "rejected"
         ],
         "properties": {
@@ -28172,6 +28179,10 @@
             ]
           },
           "rejected": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usable": {
             "type": "integer",
             "format": "int64"
           }

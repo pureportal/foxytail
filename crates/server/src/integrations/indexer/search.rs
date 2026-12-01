@@ -8,7 +8,15 @@ pub(crate) use publish::publish;
 
 use super::models::{IndexedRelease, ReleasePolicy, ReleaseSearchResult};
 use crate::{AppState, error::ApiResult, integrations::get};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ManualSearch {
+    pub policy: ReleasePolicy,
+    pub query: Option<String>,
+}
 
 pub(crate) struct Prepared {
     pub(crate) request_id: Uuid,
@@ -25,6 +33,7 @@ pub(crate) struct Prepared {
     search_id: Option<Uuid>,
     season_focus: Option<u32>,
     queries: Vec<String>,
+    custom_query: Option<String>,
 }
 
 async fn monitor_profile(
@@ -48,7 +57,7 @@ pub(super) async fn perform(
     monitor_profile(&mut connection, id, generation).await?;
     drop(connection);
     let integration = get(state, indexer).await?;
-    let prepared = prepare(state, &integration, id, policy, season_focus).await?;
+    let prepared = prepare(state, &integration, id, policy, season_focus, None).await?;
     let mut tx = state.db.begin().await?;
     snapshot::read(&mut tx, id).await?;
     let profile = monitor_profile(&mut tx, id, generation).await?;

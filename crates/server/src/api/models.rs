@@ -144,6 +144,7 @@ pub struct RequestCreated {
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct RequestSearchSummary {
     pub found: i64,
+    pub usable: i64,
     pub rejected: i64,
     pub reason: Option<String>,
 }

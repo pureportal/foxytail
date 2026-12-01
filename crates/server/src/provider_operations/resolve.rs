@@ -87,15 +87,23 @@ pub(super) async fn resolve(
             .map(|result| Resolved::ReleaseSearch(Box::new(result)))
         }
         "release_search" => {
-            let policy = serde_json::from_value(payload)
-                .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_release_policy"))?;
+            let search: integrations::indexer::search::ManualSearch =
+                serde_json::from_value(payload)
+                    .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_release_policy"))?;
             let request = request_id.ok_or(ApiError(
                 StatusCode::BAD_REQUEST,
                 "invalid_provider_operation",
             ))?;
-            integrations::indexer::search::prepare(state, integration, request, policy, None)
-                .await
-                .map(|result| Resolved::ReleaseSearch(Box::new(result)))
+            integrations::indexer::search::prepare(
+                state,
+                integration,
+                request,
+                search.policy,
+                None,
+                search.query,
+            )
+            .await
+            .map(|result| Resolved::ReleaseSearch(Box::new(result)))
         }
         "test" => integrations::diagnostics::inspect(state, integration)
             .await

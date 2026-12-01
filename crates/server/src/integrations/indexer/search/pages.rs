@@ -41,6 +41,7 @@ pub(super) struct Stored {
     configuration_signature: String,
     request_fingerprint: String,
     season_focus: Option<i32>,
+    custom_query: Option<String>,
 }
 
 pub(super) async fn stored(
@@ -48,7 +49,7 @@ pub(super) async fn stored(
     request: Uuid,
     search: Uuid,
 ) -> ApiResult<Stored> {
-    sqlx::query_as("SELECT indexer_id,total,next_offset,policy,page_size,configuration_signature,request_fingerprint,season_focus FROM release_searches WHERE id=$1 AND request_id=$2 AND created_at>clock_timestamp()-interval '24 hours' AND configuration_signature IS NOT NULL AND request_fingerprint IS NOT NULL")
+    sqlx::query_as("SELECT indexer_id,total,next_offset,policy,page_size,configuration_signature,request_fingerprint,season_focus,custom_query FROM release_searches WHERE id=$1 AND request_id=$2 AND created_at>clock_timestamp()-interval '24 hours' AND configuration_signature IS NOT NULL AND request_fingerprint IS NOT NULL")
         .bind(search).bind(request).fetch_optional(connection).await?
         .ok_or(ApiError(StatusCode::CONFLICT,"release_search_expired"))
 }
@@ -83,6 +84,7 @@ pub(crate) async fn prepare_next(
             page_size: Some(saved.page_size as u32),
             search_id: Some(search),
             season_focus: saved.season_focus.map(|season| season as u32),
+            query: saved.custom_query,
         },
     )
     .await

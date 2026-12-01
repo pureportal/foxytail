@@ -260,6 +260,7 @@ const DESCRIPTOR_TOKENS: &[&str] = &[
     "omu",
     "uncensored",
     "uncen",
+    "xxx",
 ];
 
 const LANGUAGE_BEFORE_YEAR_TOKENS: &[&str] = &[
@@ -1204,6 +1205,15 @@ mod tests {
         let parsed = parse("Movie.German.2020.1080p.BluRay.x264-GRP");
         assert_eq!(parsed.title, "movie");
         assert_eq!(parsed.languages, vec!["de"]);
+    }
+
+    #[test]
+    fn adult_tags_end_the_title() {
+        let parsed = parse("Paranormal.Activity.A.Hardcore.Parody.XXX.DVDRip.XviD-STARLETS");
+        assert_eq!(parsed.title, "paranormal activity a hardcore parody");
+        let parsed = parse("xXx.2002.1080p.BluRay.x264-GRP");
+        assert_eq!(parsed.title, "xxx");
+        assert_eq!(parsed.year, Some(2002));
     }
 
     #[test]

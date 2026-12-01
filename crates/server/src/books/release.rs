@@ -4,6 +4,7 @@ use crate::{
         release_name,
     },
     metadata::providers::Patch,
+    text::words,
 };
 
 const IGNORED: [&str; 8] = ["the", "a", "an", "of", "and", "der", "die", "das"];
@@ -42,39 +43,6 @@ const NOISE: [&str; 33] = [
     "manga",
     "complete",
 ];
-
-fn transliterated(character: char) -> Option<&'static str> {
-    Some(match character {
-        'ä' | 'æ' => "ae",
-        'ö' | 'œ' => "oe",
-        'ü' => "ue",
-        'ß' => "ss",
-        'à' | 'á' | 'â' | 'ã' | 'å' => "a",
-        'ç' => "c",
-        'è' | 'é' | 'ê' | 'ë' => "e",
-        'ì' | 'í' | 'î' | 'ï' => "i",
-        'ñ' => "n",
-        'ò' | 'ó' | 'ô' | 'õ' | 'ø' => "o",
-        'ù' | 'ú' | 'û' => "u",
-        'ý' | 'ÿ' => "y",
-        _ => return None,
-    })
-}
-
-fn words(text: &str) -> Vec<String> {
-    let mut plain = String::with_capacity(text.len());
-    for character in text.to_lowercase().chars() {
-        match transliterated(character) {
-            Some(latin) => plain.push_str(latin),
-            None => plain.push(character),
-        }
-    }
-    plain
-        .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
 
 pub(crate) fn format(title: &str, kind: &str) -> Option<&'static str> {
     let tokens = words(title);
