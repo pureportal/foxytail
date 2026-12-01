@@ -38,6 +38,7 @@ class LauncherStore {
   private stopWatching: (() => void) | null = null;
   private refreshing: Promise<void> | null = null;
   private savedPinned: Promise<string[]> | null = null;
+  private listedApps = "";
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -65,14 +66,17 @@ class LauncherStore {
       return [];
     });
     this.refreshing ??= Promise.all([Media.isHomeApp(), Media.launcherApps()])
-      .then(async ([home, apps]) =>
-        this.update({
-          loaded: true,
-          home,
-          apps: JSON.parse(apps) as LauncherApp[],
-          pinned: await this.savedPinned!,
-        }),
-      )
+      .then(async ([home, apps]) => {
+        const pinned = await this.savedPinned!;
+        const unchanged =
+          this.snapshot.loaded &&
+          home === this.snapshot.home &&
+          apps === this.listedApps &&
+          pinned === this.snapshot.pinned;
+        if (unchanged) return;
+        this.listedApps = apps;
+        this.update({ loaded: true, home, apps: JSON.parse(apps) as LauncherApp[], pinned });
+      })
       .catch((error: unknown) => {
         this.update({ ...this.snapshot, loaded: true });
         report(error);

@@ -21,6 +21,9 @@ class LauncherApps(private val context: Context) {
     private val packages = context.packageManager
     private val imageDirectory = File(context.cacheDir, "launcher")
     private val preferences = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    private val described = mutableMapOf<String, DescribedApp>()
+
+    private class DescribedApp(val app: JSONObject, val images: Set<String>)
 
     fun isDefaultHome(): Boolean {
         val home = packages.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
@@ -34,6 +37,7 @@ class LauncherApps(private val context: Context) {
             Intent(Settings.ACTION_HOME_SETTINGS)
         }
 
+    @Synchronized
     fun installed(): JSONArray {
         val activities = linkedMapOf<String, ActivityInfo>()
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
@@ -43,13 +47,29 @@ class LauncherApps(private val context: Context) {
                 .forEach { activities.putIfAbsent(it.packageName, it) }
         }
         imageDirectory.mkdirs()
-        val kept = mutableSetOf<String>()
-        val collator = Collator.getInstance()
-        val apps = activities.values
-            .mapNotNull { describe(it, kept) }
-            .sortedWith { left, right -> collator.compare(left.getString("label"), right.getString("label")) }
+        val locale = context.resources.configuration.locales[0]
+        val current = activities.values.mapNotNull { activity ->
+            val updated = try {
+                packages.getPackageInfo(activity.packageName, 0).lastUpdateTime
+            } catch (_: PackageManager.NameNotFoundException) {
+                return@mapNotNull null
+            }
+            "${activity.packageName}-$updated-$locale" to activity
+        }.toMap()
+        described.keys.retainAll(current.keys)
+        for ((key, activity) in current) {
+            val known = described[key]
+            if (known == null || !known.images.all { File(imageDirectory, it).exists() })
+                described[key] = describe(activity, key)
+        }
+        val kept = described.values.flatMap { it.images }.toSet()
         imageDirectory.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
-        return JSONArray(apps)
+        val collator = Collator.getInstance()
+        return JSONArray(
+            described.values
+                .map { it.app }
+                .sortedWith { left, right -> collator.compare(left.getString("label"), right.getString("label")) },
+        )
     }
 
     fun launch(packageName: String) {
@@ -67,19 +87,15 @@ class LauncherApps(private val context: Context) {
 
     fun savePinned(pinned: String): Boolean = preferences.edit().putString("pinned", pinned).commit()
 
-    private fun describe(activity: ActivityInfo, kept: MutableSet<String>): JSONObject? {
-        val updated = try {
-            packages.getPackageInfo(activity.packageName, 0).lastUpdateTime
-        } catch (_: PackageManager.NameNotFoundException) {
-            return null
-        }
-        val prefix = "${activity.packageName}-$updated"
+    private fun describe(activity: ActivityInfo, key: String): DescribedApp {
+        val images = mutableSetOf<String>()
         val label = activity.loadLabel(packages).toString().trim().ifEmpty { activity.packageName }
-        return JSONObject()
+        val app = JSONObject()
             .put("package", activity.packageName)
             .put("label", label)
-            .put("icon", image("$prefix-icon.png", 96, 96, kept) { activity.loadIcon(packages) } ?: JSONObject.NULL)
-            .put("banner", image("$prefix-banner.png", 320, 180, kept) { activity.loadBanner(packages) } ?: JSONObject.NULL)
+            .put("icon", image("$key-icon.png", 96, 96, images) { activity.loadIcon(packages) } ?: JSONObject.NULL)
+            .put("banner", image("$key-banner.png", 320, 180, images) { activity.loadBanner(packages) } ?: JSONObject.NULL)
+        return DescribedApp(app, images)
     }
 
     private fun image(name: String, width: Int, height: Int, kept: MutableSet<String>, drawable: () -> Drawable?): String? {
