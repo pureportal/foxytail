@@ -29837,7 +29837,8 @@
         "type": "string",
         "enum": [
           "standard",
-          "anime"
+          "anime",
+          "adult"
         ]
       },
       "TitleDetails": {

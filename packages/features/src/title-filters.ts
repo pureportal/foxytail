@@ -7,6 +7,12 @@ import type {
 } from "@foxytail/contracts";
 import type { RelatedTitleFilter } from "./related-titles.ts";
 
+export const titleCategories: readonly TitleCategory[] = ["standard", "anime", "adult"];
+
+export function titleCategory(value: string | null): TitleCategory | "" {
+  return titleCategories.find((category) => category === value) ?? "";
+}
+
 export type RuntimeRange = "short" | "medium" | "long";
 export type RatingSource = "median" | "critics" | "audience" | "tmdb" | "imdb";
 

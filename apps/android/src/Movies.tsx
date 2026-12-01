@@ -33,7 +33,7 @@ import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const movieKinds = ["movie"] as const;
-const categoryLabels = { standard: "Movies", anime: "Anime" } as const;
+const categoryLabels = { standard: "Movies", anime: "Anime", adult: "Adult" } as const;
 
 type Row = { type: "movie"; movie: Movie } | { type: "review"; review: MovieReview };
 

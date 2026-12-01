@@ -7,6 +7,7 @@ import {
   relatedTitleLabels,
   resolutionLabel,
   runtimeLabels,
+  titleCategories,
   watchStatusLabels,
   type RelatedTitleFilter,
   type SortChoice,
@@ -22,7 +23,6 @@ import {
   type TitleUnit,
 } from "./TitleFilterSheet";
 
-const categoryOrder: readonly TitleCategory[] = ["standard", "anime"];
 const quickRating = 7.5;
 const quickAddedDays = 30;
 const quickResolution = 2160;
@@ -53,7 +53,7 @@ export function CategoryTabs({
   disabled?: boolean;
   change: (category: TitleCategory | "") => void;
 }) {
-  const shown = categoryOrder.filter(
+  const shown = titleCategories.filter(
     (category) => category === value || categories.includes(category),
   );
   if (shown.length < 2 && !value) return null;

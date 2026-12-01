@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum TitleCategory {
     Standard,
     Anime,
+    Adult,
 }
 
 impl TitleCategory {
@@ -12,6 +13,7 @@ impl TitleCategory {
         match self {
             Self::Standard => "standard",
             Self::Anime => "anime",
+            Self::Adult => "adult",
         }
     }
 }
@@ -21,14 +23,24 @@ pub fn anime(entity: &str, external_ids: &str) -> String {
 }
 
 pub fn condition(anime: &str, parameter: &str) -> String {
-    format!("({parameter}::text IS NULL OR ({anime})=({parameter}::text='anime'))")
+    format!(
+        "({parameter}::text IS NULL OR CASE WHEN l.protected THEN {parameter}::text='adult' ELSE {parameter}::text<>'adult' AND ({anime})=({parameter}::text='anime') END)"
+    )
 }
 
-pub fn present(anime: &[bool]) -> Vec<TitleCategory> {
-    [TitleCategory::Standard, TitleCategory::Anime]
-        .into_iter()
-        .filter(|category| anime.contains(&(*category == TitleCategory::Anime)))
-        .collect()
+pub fn facet(anime: &str) -> String {
+    format!("CASE WHEN l.protected THEN 'adult' WHEN {anime} THEN 'anime' ELSE 'standard' END")
+}
+
+pub fn present(found: &[String]) -> Vec<TitleCategory> {
+    [
+        TitleCategory::Standard,
+        TitleCategory::Anime,
+        TitleCategory::Adult,
+    ]
+    .into_iter()
+    .filter(|category| found.iter().any(|value| value == category.value()))
+    .collect()
 }
 
 #[cfg(test)]
@@ -38,11 +50,21 @@ mod tests {
 
     #[test]
     fn present_categories_keep_a_stable_order() {
+        let found = |values: &[&str]| {
+            values
+                .iter()
+                .map(|value| value.to_string())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(
-            present(&[true, false]),
-            [TitleCategory::Standard, TitleCategory::Anime]
+            present(&found(&["adult", "anime", "standard"])),
+            [
+                TitleCategory::Standard,
+                TitleCategory::Anime,
+                TitleCategory::Adult
+            ]
         );
-        assert_eq!(present(&[true]), [TitleCategory::Anime]);
+        assert_eq!(present(&found(&["anime"])), [TitleCategory::Anime]);
         assert!(present(&[]).is_empty());
     }
 
@@ -84,6 +106,7 @@ mod tests {
             None,
             Some(TitleCategory::Anime),
             Some(TitleCategory::Standard),
+            Some(TitleCategory::Adult),
         ] {
             let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
                 .bind(category.map(TitleCategory::value))
@@ -98,6 +121,9 @@ mod tests {
             .await
             .unwrap();
         state.db.close().await;
-        assert_eq!(results, [vec![1, 2, 3, 4, 5], vec![1, 4], vec![2, 3, 5]]);
+        assert_eq!(
+            results,
+            [vec![1, 2, 3, 4, 5], vec![1], vec![2, 3, 5], vec![4]]
+        );
     }
 }

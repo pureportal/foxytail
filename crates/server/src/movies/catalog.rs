@@ -317,9 +317,9 @@ pub async fn facets(
     .bind(input.library_id)
     .fetch_all(&state.db)
     .await?;
-    let anime: Vec<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+    let categories: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT DISTINCT {} FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE {scope}",
-        anime()
+        catalog::filters::category::facet(&anime())
     )))
     .bind(identity.age_limit)
     .bind(identity.profile_id)
@@ -357,7 +357,7 @@ pub async fn facets(
     Ok(Json(MovieFacets {
         tags,
         genres,
-        categories: catalog::filters::category::present(&anime),
+        categories: catalog::filters::category::present(&categories),
         years,
         unavailable,
         resolutions,

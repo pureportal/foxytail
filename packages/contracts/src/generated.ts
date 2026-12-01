@@ -6733,7 +6733,7 @@ export interface components {
     TelevisionWatched: {
       watched: boolean;
     };
-    TitleCategory: "standard" | "anime";
+    TitleCategory: "standard" | "anime" | "adult";
     TitleDetails: {
       cast: components["schemas"]["Person"][];
       certification: string | null;

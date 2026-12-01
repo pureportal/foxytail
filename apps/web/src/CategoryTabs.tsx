@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { catalog_libraries, type Api } from "@foxytail/sdk";
 import type { Library, TitleCategory } from "@foxytail/contracts";
-import { holdsAnyKind } from "@foxytail/features";
+import { holdsAnyKind, titleCategories } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { notify } from "./Toasts";
 import { useContextMenu, type MenuAction } from "./ContextMenu";
@@ -51,8 +51,6 @@ function libraryActions(
   ];
 }
 
-const categoryOrder: readonly TitleCategory[] = ["standard", "anime"];
-
 export function CategoryTabs({
   label,
   categories,
@@ -66,7 +64,7 @@ export function CategoryTabs({
   value: TitleCategory | "";
   onChange: (category: TitleCategory | "") => void;
 }) {
-  const shown = categoryOrder.filter(
+  const shown = titleCategories.filter(
     (category) => category === value || categories.includes(category),
   );
   if (shown.length < 2 && !value) return null;

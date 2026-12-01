@@ -367,7 +367,7 @@ export function Television({
             <CategoryTabs
               label="Series categories"
               categories={state.facets.categories}
-              labels={{ standard: "Series", anime: "Anime" }}
+              labels={{ standard: "Series", anime: "Anime", adult: "Adult" }}
               value={filters.category}
               onChange={(category) => applyFilters({ category })}
             />

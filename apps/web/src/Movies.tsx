@@ -441,7 +441,7 @@ export function Movies({
             <CategoryTabs
               label="Movie categories"
               categories={state.facets.categories}
-              labels={{ standard: "Movies", anime: "Anime" }}
+              labels={{ standard: "Movies", anime: "Anime", adult: "Adult" }}
               value={filters.category}
               onChange={(category) => applyFilters({ category })}
             />

@@ -48,7 +48,7 @@ import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 const seriesKinds = ["series", "anime"] as const;
-const categoryLabels = { standard: "Series", anime: "Anime" } as const;
+const categoryLabels = { standard: "Series", anime: "Anime", adult: "Adult" } as const;
 
 export function Television({
   api,
