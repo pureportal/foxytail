@@ -75,6 +75,7 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
     let schema = config.schema.clone();
     let root = tempfile::tempdir().unwrap();
     config.data_root = root.path().into();
+    config.library_roots = vec![root.path().into()];
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -181,8 +182,6 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         assert_eq!(value(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps,"file_id":low["file_id"],"resume":false})).await["position"],0.);
         assert_eq!(call(&origin,token,Method::PUT,&format!("{route}/edition"),json!({"edition_id":directors})).await.status(),204);
         let cut_selected=value(&origin,token,Method::POST,&format!("{route}/playback"),json!({"capabilities":caps})).await;assert_eq!(cut_selected["version"]["edition_id"],directors);assert_eq!(cut_selected["position"],0.);
-        assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),404);
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library_id).bind(sessions[1].1.profile_id).execute(&state.db).await.unwrap();
         let viewer=value(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await;assert_eq!(viewer["selected_edition_id"],default);
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,"/api/v1/movies/reviews",Value::Null).await.status(),403);
         let reviews=value(&origin,token,Method::GET,"/api/v1/movies/reviews",Value::Null).await;

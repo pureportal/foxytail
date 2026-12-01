@@ -36,6 +36,7 @@ import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 import type { NativeTab } from "./Navigation";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { useForegroundReturn } from "./useForegroundReturn";
 import { AppTile } from "./launcher/AppTile";
 import { AppsDialog } from "./launcher/AppsDialog";
 import { launchApp, useLauncher } from "./launcher/launcherStore";
@@ -317,6 +318,7 @@ export function Home({
     cachedHome(api, { requests: !identity.child }),
   );
   const [version, setVersion] = useState(0);
+  useForegroundReturn(() => setVersion((value) => value + 1));
   const [editing, setEditing] = useState<Item | null>(null);
   const [resultFocus, setResultFocus] = useState(false);
   const searching = query.trim() !== "";

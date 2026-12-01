@@ -31,6 +31,7 @@ import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { useForegroundReturn } from "./useForegroundReturn";
 
 const movieKinds = ["movie"] as const;
 const categoryLabels = { standard: "Movies", anime: "Anime", adult: "Adult" } as const;
@@ -82,6 +83,10 @@ export function Movies({
     memory.remember(id);
     void run(() => model.select(id));
   };
+  useForegroundReturn(() => {
+    const selected = model.getSnapshot().selected;
+    if (selected) void run(() => model.select(selected.movie.id));
+  });
   useEffect(() => {
     let disposed = false;
     let forget = () => {};
