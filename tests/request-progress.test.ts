@@ -168,7 +168,7 @@ test("shows a pending search instead of the previous result", () => {
     ...activity,
     last_search_at: "2026-11-01T00:00:00Z",
     next_search_at: "2026-11-01T00:00:00Z",
-    last_search: { found: 1, rejected: 1, reason: "language_mismatch" },
+    last_search: { found: 1, usable: 0, rejected: 1, reason: "language_mismatch" },
     searching: true,
   };
   const resumed = requestProgress(request({ activity: previous }));
@@ -198,7 +198,7 @@ test("explains why nothing is downloading yet", () => {
         ...activity,
         last_search_at: "2026-11-01T00:00:00Z",
         next_search_at: "2026-11-01T01:00:00Z",
-        last_search: { found: 16, rejected: 16, reason: "language_mismatch" },
+        last_search: { found: 16, usable: 0, rejected: 16, reason: "language_mismatch" },
       },
     }),
   );
@@ -211,7 +211,7 @@ test("explains why nothing is downloading yet", () => {
       activity: {
         ...activity,
         last_search_at: "2026-11-01T00:00:00Z",
-        last_search: { found: 0, rejected: 0, reason: null },
+        last_search: { found: 0, usable: 0, rejected: 0, reason: null },
       },
     }),
   );
@@ -221,6 +221,24 @@ test("explains why nothing is downloading yet", () => {
   );
   assert.equal(unconfirmed.label, "Choose a release");
   assert.equal(unconfirmed.detail, "None could be confirmed automatically.");
+});
+
+test("requests without a library folder say where to add one", () => {
+  const adult = requestProgress(
+    request({
+      protected: true,
+      automatic_acquisition: false,
+      reason: "library_folder_unavailable",
+    }),
+  );
+  assert.equal(adult.label, "No protected library");
+  assert.equal(adult.detail, "Add one in Settings → Libraries.");
+  assert.equal(adult.tone, "blocked");
+  assert.equal(
+    requestProgress(request({ automatic_acquisition: false, reason: "library_folder_unavailable" }))
+      .label,
+    "No library folder",
+  );
 });
 
 test("states the recovery for failures", () => {

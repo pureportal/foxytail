@@ -45,7 +45,7 @@ test("release review pages stored results and recovers after automatic history r
     const row = page
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     const candidates = review.locator(":scope > ul > li");
     await review.getByRole("combobox", { name: "Indexer", exact: true }).selectOption(indexerId);
@@ -107,7 +107,7 @@ test("release review pages stored results and recovers after automatic history r
       .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
       .getByRole("button", { name: "Close", exact: true })
       .click();
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(candidates).toHaveCount(50);
     await expect(next).toBeEnabled();
     await expect(previous).toBeDisabled();
@@ -147,7 +147,7 @@ test("release review pages stored results and recovers after automatic history r
       .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
       .getByRole("button", { name: "Close", exact: true })
       .click();
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(candidates).toHaveCount(0);
     await review.getByRole("button", { name: "Search releases", exact: true }).click();
     await expect(candidates).toHaveCount(50, { timeout: 30000 });

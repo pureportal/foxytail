@@ -23,7 +23,7 @@ class AcquisitionWorkflowTest {
         try {
             openAcquisitionClient()
             createProviderAlbumRequest(title)
-            acquisitionControl("Find releases")
+            acquisitionControl("Choose release")
             acquisitionControl("Format: Any")
             acquisitionOption("Format", "FLAC")
             UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().description("Preferred groups"))
@@ -42,7 +42,7 @@ class AcquisitionWorkflowTest {
             acquisitionControl("Save search schedule")
             onElement(15000) { contentDescription == "Close release review" }
             device.pressBack()
-            acquisitionControl("Find releases")
+            acquisitionControl("Choose release")
             acquisitionControl("Format: FLAC")
             onElement(10000) { contentDescription == "Close format" }.click()
             UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().description("Preferred groups"))

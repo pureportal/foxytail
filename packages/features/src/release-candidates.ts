@@ -25,11 +25,28 @@ export function releaseProblems(candidate: ReleaseCandidate) {
   return candidate.assessment.reasons.filter((code) => !unremarkableReasons.has(code));
 }
 
+const identityProblems = new Set([
+  "title_mismatch",
+  "year_mismatch",
+  "provider_identity_mismatch",
+  "season_mismatch",
+  "episode_mismatch",
+  "volume_mismatch",
+  "category_mismatch",
+]);
+
+function distance(candidate: ReleaseCandidate) {
+  if (candidate.assessment.eligible) return 0;
+  return candidate.assessment.reasons.some((code) => identityProblems.has(code)) ? 2 : 1;
+}
+
+export function releaseSelectable(candidate: ReleaseCandidate) {
+  return !candidate.assessment.reasons.includes("password_required");
+}
+
 export function rankReleaseCandidates(candidates: ReleaseCandidate[]) {
   return [...candidates].sort(
-    (a, b) =>
-      Number(b.assessment.eligible) - Number(a.assessment.eligible) ||
-      b.assessment.score - a.assessment.score,
+    (a, b) => distance(a) - distance(b) || b.assessment.score - a.assessment.score,
   );
 }
 

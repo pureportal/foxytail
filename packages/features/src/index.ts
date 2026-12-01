@@ -118,8 +118,10 @@ export {
   rejectionSummary,
   releaseProblems,
   releaseReasonText,
+  releaseSelectable,
   signedPoints,
 } from "./release-candidates.ts";
+export { offersReleaseChoice, releaseSearchFresh } from "./release-choice.ts";
 export { message } from "./api-errors.ts";
 export {
   extraResolutions,

@@ -7,6 +7,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
 }) => {
   const title = `Queued album ${randomUUID()}`;
   const indexer = await newznabFixture(title, "<invalid/>");
+  let removeIndexer = async () => {};
   try {
     await page.goto("/");
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
@@ -14,8 +15,9 @@ test("manual release searches queue, cancel pending provider reads and finish af
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/integrations", {
-      headers: { "X-CSRF-Token": identity.csrf },
+      headers,
       data: {
         kind: "newznab",
         name: "Queued indexer",
@@ -25,6 +27,9 @@ test("manual release searches queue, cancel pending provider reads and finish af
     });
     expect(created.status()).toBe(200);
     const indexerId = (await created.json()).id;
+    removeIndexer = async () => {
+      await page.request.delete(`/api/v1/integrations/${indexerId}`, { headers });
+    };
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
@@ -33,7 +38,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
     const row = page
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     await review.getByRole("combobox", { name: "Indexer", exact: true }).selectOption(indexerId);
     await review.getByRole("combobox", { name: "Format", exact: true }).selectOption("flac");
@@ -70,13 +75,14 @@ test("manual release searches queue, cancel pending provider reads and finish af
     await expect
       .poll(async () => (await operation(continued)).state, { timeout: 20000 })
       .toBe("ready");
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(
       review.getByRole("heading", { name: `${title}.FLAC-TEST`, exact: true }),
     ).toBeVisible();
     expect(indexer.stats()).toEqual({ searches: 2, grabs: 0, errors: [] });
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
+    await removeIndexer();
     await indexer.close();
   }
 });

@@ -60,14 +60,16 @@ export const upgradeGains: Record<string, string> = {
 export type ReleaseSearchDraft = {
   resolution: string;
   format: ReleaseFormat;
+  query: string;
 };
 
-export const blankReleaseSearch: ReleaseSearchDraft = { resolution: "", format: "any" };
+export const blankReleaseSearch: ReleaseSearchDraft = { resolution: "", format: "any", query: "" };
 
 export function releaseSearchInput(indexer: string, draft: ReleaseSearchDraft) {
   return {
     indexer_id: indexer,
     resolution: draft.resolution ? Number(draft.resolution) : null,
     format: draft.format,
+    query: draft.query.trim() || null,
   };
 }

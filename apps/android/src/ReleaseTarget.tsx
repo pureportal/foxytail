@@ -2,11 +2,14 @@ import { Text } from "./ThemedText";
 import { useState, type ReactNode } from "react";
 import { ScrollView } from "react-native";
 import type { Library, ReleaseCandidate } from "@foxytail/contracts";
+import { releaseProblems, releaseReasonText } from "@foxytail/features";
 import { Button, Check, useStyles } from "./controls";
+import { usePalette } from "./palette";
 import { useBack } from "./useBack";
 
 export function ReleaseTarget({
   release,
+  kind,
   libraries,
   busy,
   progress,
@@ -14,6 +17,7 @@ export function ReleaseTarget({
   close,
 }: {
   release: ReleaseCandidate;
+  kind: string;
   libraries: Library[];
   busy: boolean;
   progress: ReactNode;
@@ -21,6 +25,8 @@ export function ReleaseTarget({
   close: () => void;
 }) {
   const styles = useStyles();
+  const palette = usePalette();
+  const rejected = !release.assessment.eligible;
   useBack(close);
   const [confirmed, setConfirmed] = useState(false);
   return (
@@ -29,6 +35,11 @@ export function ReleaseTarget({
       <Text accessibilityRole="header" style={styles.heading}>
         {release.release.title}
       </Text>
+      {rejected && (
+        <Text style={[styles.text, { color: palette.danger }]}>
+          {releaseProblems(release).map(releaseReasonText).join(" · ")}
+        </Text>
+      )}
       {progress}
       <Check
         label="Confirm release identity"
@@ -37,10 +48,13 @@ export function ReleaseTarget({
         disabled={busy}
       />
       <Button
-        title="Download release"
+        title={rejected ? "Download anyway" : "Download release"}
         disabled={busy || !confirmed || !libraries.length}
         action={submit}
       />
+      {!libraries.length && (
+        <Text style={styles.text}>Add a managed {kind} library in Settings.</Text>
+      )}
     </ScrollView>
   );
 }

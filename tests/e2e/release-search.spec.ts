@@ -33,7 +33,7 @@ test("scheduled release searches persist preferences and respect future starts a
     const row = page
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     await review.getByRole("combobox", { name: "Indexer", exact: true }).selectOption(indexerId);
     await review.getByRole("combobox", { name: "Format", exact: true }).selectOption("flac");
@@ -58,7 +58,7 @@ test("scheduled release searches persist preferences and respect future starts a
       .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
       .getByRole("button", { name: "Close", exact: true })
       .click();
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(review.getByRole("combobox", { name: "Format", exact: true })).toHaveValue("flac");
     await review.getByText("Search schedule", { exact: true }).click();
     await expect(review.getByLabel("Repeat search", { exact: true })).toBeChecked();
@@ -92,7 +92,7 @@ test("scheduled release searches persist preferences and respect future starts a
       .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
       .getByRole("button", { name: "Close", exact: true })
       .click();
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(
       review.getByRole("heading", { name: `${title}.FLAC-TEST`, exact: true }),
     ).toBeVisible();
@@ -101,7 +101,16 @@ test("scheduled release searches persist preferences and respect future starts a
       .getByRole("button", { name: "Close", exact: true })
       .click();
     await row.getByRole("button", { name: "Cancel request", exact: true }).click();
-    await expect(row.getByText("Cancelled", { exact: true })).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Cancel request", exact: true })
+      .getByRole("button", { name: "Cancel request", exact: true })
+      .click();
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(`/api/v1/requests/${request.id}`)).json()).request.status,
+      )
+      .toBe("cancelled");
     await expect(review).toHaveCount(0);
     expect(indexer.stats()).toEqual({ searches: 1, grabs: 0, errors: [] });
   } finally {

@@ -83,7 +83,7 @@ for (const unconfirmed of [false, true])
         await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, metadata]);
         await openScreen(page, "Requests");
         const row = page.locator(`li[data-request-id="${request}"]`);
-        await row.getByRole("button", { name: "Find releases", exact: true }).click();
+        await row.getByRole("button", { name: "Choose release", exact: true }).click();
         const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
         await review
           .getByRole("combobox", { name: "Indexer", exact: true })

@@ -74,7 +74,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await expect(row.getByText("Waiting to search", { exact: true })).toBeVisible();
     indexerId = await create("newznab", indexer.url, indexer.secret);
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const requestId = await row.getAttribute("data-request-id");
     expect(requestId).toMatch(/^[a-f0-9-]{36}$/);
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
@@ -102,7 +102,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await page.getByRole("button", { name: "Home", exact: true }).click();
     await openScreen(page, "Requests");
     await expect(row.getByText("Sending to downloader", { exact: true })).toBeVisible();
-    await row.getByRole("button", { name: "Find releases", exact: true }).click();
+    await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await review.getByRole("button", { name: "Cancel submission", exact: true }).click();
     await expect
       .poll(

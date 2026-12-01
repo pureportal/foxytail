@@ -6,6 +6,7 @@ import {
   isVideoKind,
   itemTitles,
   languageName,
+  offersReleaseChoice,
   releaseFacts,
   requestAge,
   requestKindLabels,
@@ -285,12 +286,9 @@ export function RequestCard({
             Play
           </button>
         )}
-        {admin && request.status === "monitoring" && (
-          <button
-            disabled={request.submission_pending && !request.submission_operation_id}
-            onClick={() => setPanel("releases")}
-          >
-            Find releases
+        {admin && offersReleaseChoice(request) && (
+          <button className="primary" onClick={() => setPanel("releases")}>
+            Choose release
           </button>
         )}
         {(request.scope.type === "season" || request.episode_summary) && (

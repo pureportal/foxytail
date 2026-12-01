@@ -17,6 +17,7 @@ import {
   type RequestGroup,
   type RequestSort,
   type TitleTarget,
+  offersReleaseChoice,
 } from "@foxytail/features";
 import { requests_detail, requests_quota, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
@@ -390,10 +391,10 @@ export function Requests({
                 action={() => void run(() => transition(item.id, "monitoring"))}
               />
             )}
-            {identity.admin && item.status === "monitoring" && (
+            {identity.admin && offersReleaseChoice(item) && (
               <Button
-                title="Find releases"
-                disabled={item.submission_pending && !item.submission_operation_id}
+                title="Choose release"
+                primary
                 action={opened("releases")}
                 {...returning("releases")}
               />

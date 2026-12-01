@@ -7,6 +7,7 @@ import {
   releaseFacts,
   releaseProblems,
   releaseReasonText,
+  releaseSelectable,
   scoreLabel,
   signedPoints,
   upgradeGains,
@@ -112,7 +113,7 @@ export function ReleaseCandidateRow({
         <Button
           primary={best}
           title="Select release"
-          disabled={busy || !assessment.eligible}
+          disabled={busy || !releaseSelectable(candidate)}
           action={select}
         />
         {breakdown.length > 0 && (

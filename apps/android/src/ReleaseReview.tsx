@@ -8,6 +8,7 @@ import {
   ReleaseSubmission,
   rankReleaseCandidates,
   rejectionSummary,
+  releaseSearchFresh,
   releaseSearchInput,
 } from "@foxytail/features";
 import {
@@ -17,7 +18,7 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { Integration, Library, MediaRequest, ReleaseCandidate } from "@foxytail/contracts";
-import { Button, useStyles } from "./controls";
+import { Button, Field, useStyles } from "./controls";
 import { Choice } from "./Choice";
 import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseTarget } from "./ReleaseTarget";
@@ -105,6 +106,16 @@ export function ReleaseReview({
         setLibraries(targets);
         schedule.accept(monitor, services.find((service) => service.kind === "newznab")?.id ?? "");
         setLoaded(true);
+        const latest = catalog.getSnapshot().search;
+        if (!latest) return;
+        if (releaseSearchFresh(latest)) {
+          await catalog.refresh(latest.id);
+          return;
+        }
+        const draft = schedule.getSnapshot().draft;
+        if (!draft.indexer) return;
+        const result = await search.search(releaseSearchInput(draft.indexer, draft.search));
+        if (current === generation.current && result) await catalog.refresh(result.id);
       } finally {
         if (current === generation.current) setLoading(false);
       }
@@ -151,6 +162,7 @@ export function ReleaseReview({
       <ReleaseTarget
         key={selected.id}
         release={selected}
+        kind={request.kind}
         libraries={libraries}
         busy={busy}
         progress={progress}
@@ -192,6 +204,14 @@ export function ReleaseReview({
                   schedule.edit({ indexer: id });
                   setSelected(null);
                 }}
+              />
+              <Field
+                label="Search for"
+                placeholder={request.title}
+                maxLength={200}
+                editable={!busy}
+                value={filters.query}
+                onChangeText={(query) => schedule.edit({ search: { ...filters, query } })}
               />
               <ReleaseFilters
                 kind={request.kind}

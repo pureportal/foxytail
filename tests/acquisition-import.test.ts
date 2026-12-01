@@ -243,15 +243,17 @@ test("an import rejection retains edits for recovery and serializes duplicate co
   assert.equal(await write, true);
 });
 
-test("manual release searches send only the chosen resolution and format", () => {
-  assert.deepEqual(releaseSearchInput("indexer", { resolution: "2160", format: "any" }), {
-    indexer_id: "indexer",
-    resolution: 2160,
-    format: "any",
-  });
-  assert.deepEqual(releaseSearchInput("indexer", { resolution: "", format: "flac" }), {
-    indexer_id: "indexer",
-    resolution: null,
-    format: "flac",
-  });
+test("manual release searches send the chosen resolution, format and search term", () => {
+  assert.deepEqual(
+    releaseSearchInput("indexer", { resolution: "2160", format: "any", query: "" }),
+    { indexer_id: "indexer", resolution: 2160, format: "any", query: null },
+  );
+  assert.deepEqual(
+    releaseSearchInput("indexer", {
+      resolution: "",
+      format: "flac",
+      query: "  Paranormal Activity XXX ",
+    }),
+    { indexer_id: "indexer", resolution: null, format: "flac", query: "Paranormal Activity XXX" },
+  );
 });

@@ -179,6 +179,13 @@ function searchProgress(request: MediaRequest): RequestProgress {
   const progress = { ...base, step: 0 };
   if (request.submission_pending)
     return { ...progress, step: 1, label: "Sending to downloader", tone: "working" };
+  if (request.reason === "library_folder_unavailable")
+    return {
+      ...progress,
+      label: request.protected ? "No protected library" : "No library folder",
+      detail: "Add one in Settings → Libraries.",
+      tone: "blocked",
+    };
   if (request.activity?.searching)
     return {
       ...progress,

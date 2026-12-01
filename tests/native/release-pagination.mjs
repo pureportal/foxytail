@@ -73,37 +73,44 @@ try {
   let output = "";
   let executionError;
   try {
-    output = await command(
-      [
-        "shell",
-        "am",
-        "instrument",
-        "--user",
-        androidUser,
-        "-w",
-        "-r",
-        "-e",
-        "class",
-        "net.foxytail.media.ReleasePaginationTest#providerContinuationAndStoredPagesRemainUsableAfterReturningToReview",
-        "-e",
-        "serverUrl",
-        origin.origin,
-        "-e",
-        "serverId",
-        descriptor.server_id,
-        "-e",
-        "requestId",
-        request.id,
-        "-e",
-        "requestTitle",
-        title,
-        `${id}.test/androidx.test.runner.AndroidJUnitRunner`,
-      ],
-      360000,
-    );
+    for (const method of [
+      "providerContinuationUsesEveryStoredOffset",
+      "storedPagesPreserveSelectionAndReopen",
+    ]) {
+      const result = await command(
+        [
+          "shell",
+          "am",
+          "instrument",
+          "--user",
+          androidUser,
+          "-w",
+          "-r",
+          "-e",
+          "class",
+          `net.foxytail.media.ReleasePaginationTest#${method}`,
+          "-e",
+          "serverUrl",
+          origin.origin,
+          "-e",
+          "serverId",
+          descriptor.server_id,
+          "-e",
+          "requestId",
+          request.id,
+          "-e",
+          "requestTitle",
+          title,
+          `${id}.test/androidx.test.runner.AndroidJUnitRunner`,
+        ],
+        360000,
+      );
+      output += result;
+      assert.match(result, /OK \(1 test\)/);
+    }
   } catch (error) {
     executionError = error;
-    output = error.stdout ?? "";
+    output += error.stdout ?? "";
     await writeFile(
       path.join(directory, "execution-error.json"),
       JSON.stringify({ code: error.code, killed: error.killed, signal: error.signal }, null, 2) +
@@ -118,7 +125,6 @@ try {
     command(["pull", `/sdcard/Android/data/${id}/files`, path.join(directory, flavor)]),
   ]);
   if (executionError) throw executionError;
-  assert.match(output, /OK \(1 test\)/);
   assert.doesNotMatch(
     output,
     /FAILURES!!!|Process crashed|shortMsg=|INSTRUMENTATION_STATUS_CODE: -[23]/,

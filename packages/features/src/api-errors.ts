@@ -258,7 +258,7 @@ const errorText: Record<string, string> = {
     "Episode availability changed. Search for the remaining episodes again.",
   request_acquisition_active:
     "A download is already active or awaiting reconciliation. Check Downloads.",
-  release_rejected: "This release does not match your preferences. Select another release.",
+  release_rejected: "This release needs a password. Select another release.",
   release_search_stale: "The indexer changed. Search for releases again.",
   release_search_changed: "The search changed. Search for releases again.",
   release_search_expired: "The search expired. Search for releases again.",

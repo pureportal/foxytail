@@ -8,6 +8,7 @@ import {
   releaseFacts,
   releaseProblems,
   releaseReasonText,
+  releaseSelectable,
   scoreLabel,
   signedPoints,
   upgradeGains,
@@ -70,7 +71,7 @@ export function ReleaseCandidates({
                 <button
                   type="button"
                   className={candidate === best ? "primary" : undefined}
-                  disabled={!candidate.assessment.eligible || busy}
+                  disabled={!releaseSelectable(candidate) || busy}
                   onClick={() => select(candidate)}
                 >
                   Select release

@@ -6,6 +6,9 @@ import {
   ReleaseCatalog,
   ReleaseSubmission,
   holdsKind,
+  releaseProblems,
+  releaseReasonText,
+  releaseSearchFresh,
   releaseSearchInput,
 } from "@foxytail/features";
 import { ReleaseFilters } from "./ReleaseFilters";
@@ -85,6 +88,16 @@ export function ReleaseReview({
           monitor,
           integrations.find((item) => item.enabled && item.kind === "newznab")?.id ?? "",
         );
+        const latest = catalog.getSnapshot().search;
+        if (!latest) return;
+        if (releaseSearchFresh(latest)) {
+          await catalog.refresh(latest.id);
+          return;
+        }
+        const draft = schedule.getSnapshot().draft;
+        if (!draft.indexer) return;
+        const result = await search.search(releaseSearchInput(draft.indexer, draft.search));
+        if (generation.current === operation) await acceptSearch(result);
       } finally {
         if (generation.current === operation) setBusy(false);
       }
@@ -141,6 +154,21 @@ export function ReleaseReview({
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          Search for
+          <input
+            type="search"
+            maxLength={200}
+            placeholder={request.title}
+            disabled={working || !scheduleState.loaded}
+            value={scheduleState.draft.search.query}
+            onChange={(event) =>
+              schedule.edit({
+                search: { ...scheduleState.draft.search, query: event.target.value },
+              })
+            }
+          />
         </label>
         <ReleaseFilters
           kind={request.kind}
@@ -235,8 +263,17 @@ export function ReleaseReview({
           }}
         >
           <h4>{selected.release.title}</h4>
+          {!selected.assessment.eligible && (
+            <p className="release-candidate-rejected">
+              {releaseProblems(selected).map(releaseReasonText).join(" · ")}
+            </p>
+          )}
           <button disabled={working || !libraries.length}>
-            {submissionState.running ? "Preparing download…" : "Download release"}
+            {submissionState.running
+              ? "Preparing download…"
+              : selected.assessment.eligible
+                ? "Download release"
+                : "Download anyway"}
           </button>
           {!libraries.length && (
             <p>

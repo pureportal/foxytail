@@ -58,7 +58,7 @@ test("schedules keep the audio override, search as wanted and use the loaded gen
   assert.equal(await model.save(), true);
   assert.equal(writes, 1);
   assert.equal(model.getSnapshot().monitor?.generation, "second");
-  assert.deepEqual(model.getSnapshot().draft.search, { resolution: "", format: "flac" });
+  assert.deepEqual(model.getSnapshot().draft.search, { resolution: "", format: "flac", query: "" });
 });
 
 test("conflicting edits require an explicit choice and retain unsaved preferences", async () => {
