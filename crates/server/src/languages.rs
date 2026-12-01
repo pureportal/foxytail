@@ -30,7 +30,14 @@ const LANGUAGES: &[(&str, &[&str])] = &[
     ("it", &["it", "ita", "italian", "italiano"]),
     (
         "pt",
-        &["pt", "por", "portuguese", "portugues", "português", "brazilian"],
+        &[
+            "pt",
+            "por",
+            "portuguese",
+            "portugues",
+            "português",
+            "brazilian",
+        ],
     ),
     ("ru", &["ru", "rus", "russian", "русский"]),
     ("ja", &["ja", "jpn", "jp", "japanese", "nihongo", "日本語"]),
@@ -53,7 +60,10 @@ const LANGUAGES: &[(&str, &[&str])] = &[
             "粤语",
         ],
     ),
-    ("nl", &["nl", "nld", "dut", "dutch", "nederlands", "flemish"]),
+    (
+        "nl",
+        &["nl", "nld", "dut", "dutch", "nederlands", "flemish"],
+    ),
     ("pl", &["pl", "pol", "polish", "polski"]),
     ("sv", &["sv", "swe", "swedish", "svenska"]),
     ("da", &["da", "dan", "danish", "dansk"]),

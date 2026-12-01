@@ -112,7 +112,9 @@ pub(crate) fn choose(
     let forced = || {
         subtitles
             .iter()
-            .filter(|subtitle| subtitle.forced() && spoken.is_some() && subtitle.language() == spoken)
+            .filter(|subtitle| {
+                subtitle.forced() && spoken.is_some() && subtitle.language() == spoken
+            })
             .min_by_key(|subtitle| (subtitle.bitmap(), !subtitle.default()))
             .copied()
     };
@@ -213,7 +215,11 @@ mod tests {
             {"index":3,"codec_type":"audio","codec_name":"ac3","channels":6,"tags":{"language":"eng"}},
             {"index":4,"codec_type":"audio","codec_name":"aac","channels":2,"tags":{"language":"eng"}}
         ]));
-        let chosen = choose(&tracks, &[], &preference(&["en"], SubtitleMode::Forced, &[]));
+        let chosen = choose(
+            &tracks,
+            &[],
+            &preference(&["en"], SubtitleMode::Forced, &[]),
+        );
         assert_eq!(chosen.audio_track, Some(3));
     }
 

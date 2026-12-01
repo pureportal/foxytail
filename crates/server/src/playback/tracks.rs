@@ -1,6 +1,7 @@
 use crate::{
-    AppState, auth, catalog, languages,
+    AppState, auth, catalog,
     error::{ApiError, ApiResult},
+    languages,
 };
 use axum::{
     Json,
@@ -82,9 +83,31 @@ struct TitleRole {
 }
 
 const FORCED_WORDS: [&str; 5] = ["forced", "erzwungen", "foreign", "signs", "songs"];
-const HEARING_WORDS: [&str; 7] = ["sdh", "cc", "hi", "hoh", "hearing", "hörgeschädigte", "gehörlose"];
-const DESCRIPTION_WORDS: [&str; 6] = ["ad", "description", "descriptive", "described", "audiodeskription", "hörfilm"];
-const COMMENTARY_WORDS: [&str; 6] = ["commentary", "comment", "comments", "kommentar", "audiokommentar", "commentaire"];
+const HEARING_WORDS: [&str; 7] = [
+    "sdh",
+    "cc",
+    "hi",
+    "hoh",
+    "hearing",
+    "hörgeschädigte",
+    "gehörlose",
+];
+const DESCRIPTION_WORDS: [&str; 6] = [
+    "ad",
+    "description",
+    "descriptive",
+    "described",
+    "audiodeskription",
+    "hörfilm",
+];
+const COMMENTARY_WORDS: [&str; 6] = [
+    "commentary",
+    "comment",
+    "comments",
+    "kommentar",
+    "audiokommentar",
+    "commentaire",
+];
 
 impl TitleRole {
     fn of(kind: &str, title: &str) -> Self {
@@ -117,7 +140,9 @@ pub fn inspect(probe: &Value) -> Vec<Track> {
             let codec = stream["codec_name"].as_str().unwrap_or("");
             let flag = |name: &str| stream["disposition"][name] == 1;
             let title = stream["tags"]["title"].as_str();
-            let role = title.map(|title| TitleRole::of(kind, title)).unwrap_or_default();
+            let role = title
+                .map(|title| TitleRole::of(kind, title))
+                .unwrap_or_default();
             Some(Track {
                 index,
                 kind: kind.into(),

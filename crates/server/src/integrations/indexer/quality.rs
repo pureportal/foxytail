@@ -672,8 +672,7 @@ mod tests {
 
     fn rate(item: &IndexedRelease, policy: &ReleasePolicy, runtime: u32) -> Verdict {
         let mut traits = parse(&item.title);
-        traits.languages =
-            crate::languages::language_codes(item.language.as_deref().unwrap());
+        traits.languages = crate::languages::language_codes(item.language.as_deref().unwrap());
         assess(
             item,
             &traits,

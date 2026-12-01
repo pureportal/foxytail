@@ -63,10 +63,7 @@ pub(crate) async fn titles(
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .any(|code| {
-                crate::languages::language_code(code)
-                    == Some(language.as_str())
-            });
+            .any(|code| crate::languages::language_code(code) == Some(language.as_str()));
         if matches_language && let Some(title) = title(&body) {
             found.insert(language.clone(), title);
         }

@@ -105,7 +105,10 @@ async fn source(
             || input.subtitle_track.is_some()
             || input.subtitle_file_id.is_some())
     {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "ambiguous_track_selection"));
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "ambiguous_track_selection",
+        ));
     }
     if !(-600_000..=600_000).contains(&input.subtitle_offset_ms)
         || input.subtitle_offset_ms != 0

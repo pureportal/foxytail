@@ -215,12 +215,16 @@ pub async fn remember(
     let column = title.column();
     let (sql, language, mode) = match choice {
         Remembered::Audio(language) => (
-            format!("INSERT INTO profile_title_languages(profile_id,{column},audio_language) VALUES($1,$2,$3) ON CONFLICT(profile_id,{column}) WHERE {column} IS NOT NULL DO UPDATE SET audio_language=excluded.audio_language,updated_at=now()"),
+            format!(
+                "INSERT INTO profile_title_languages(profile_id,{column},audio_language) VALUES($1,$2,$3) ON CONFLICT(profile_id,{column}) WHERE {column} IS NOT NULL DO UPDATE SET audio_language=excluded.audio_language,updated_at=now()"
+            ),
             Some(language),
             None,
         ),
         Remembered::Subtitles(mode, language) => (
-            format!("INSERT INTO profile_title_languages(profile_id,{column},subtitle_language,subtitle_mode) VALUES($1,$2,$3,$4) ON CONFLICT(profile_id,{column}) WHERE {column} IS NOT NULL DO UPDATE SET subtitle_language=excluded.subtitle_language,subtitle_mode=excluded.subtitle_mode,updated_at=now()"),
+            format!(
+                "INSERT INTO profile_title_languages(profile_id,{column},subtitle_language,subtitle_mode) VALUES($1,$2,$3,$4) ON CONFLICT(profile_id,{column}) WHERE {column} IS NOT NULL DO UPDATE SET subtitle_language=excluded.subtitle_language,subtitle_mode=excluded.subtitle_mode,updated_at=now()"
+            ),
             language,
             Some(mode),
         ),

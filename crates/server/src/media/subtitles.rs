@@ -261,10 +261,15 @@ fn caption_metadata(filename: &str, suffix: &str, selectable: bool) -> Value {
                 .map(str::to_owned)
         });
     let flag = |value: &str| parts.iter().any(|part| part.eq_ignore_ascii_case(value));
-    let forced = ["forced", "erzwungen", "foreign", "signs"].into_iter().any(flag);
+    let forced = ["forced", "erzwungen", "foreign", "signs"]
+        .into_iter()
+        .any(flag);
     let hearing_impaired = flag("sdh")
         || flag("cc")
-        || parts.iter().skip(1).any(|part| part.eq_ignore_ascii_case("hi"));
+        || parts
+            .iter()
+            .skip(1)
+            .any(|part| part.eq_ignore_ascii_case("hi"));
     json!({"title":filename,"language":language,"default":flag("default"),"forced":forced,"hearing_impaired":hearing_impaired,"selectable":selectable})
 }
 
