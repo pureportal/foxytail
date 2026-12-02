@@ -194,6 +194,8 @@ pub async fn detail(
     )
     .fetch_optional(&state.db)
     .await?;
+    let auto_request =
+        crate::auto_requests::franchises::status(&mut *state.db.acquire().await?, &id).await?;
     let mut parts = Vec::with_capacity(franchise.parts.len());
     for key in &franchise.parts {
         let Some((entity, provider_id)) = super::curated::split_key(key) else {
@@ -242,6 +244,7 @@ pub async fn detail(
         parts,
         orders: franchise.orders,
         related: franchise.related,
+        auto_request,
     }))
 }
 

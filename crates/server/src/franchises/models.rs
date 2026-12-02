@@ -2,6 +2,7 @@ use crate::{
     metadata::discover::DiscoverRequest, movies::models::Movie,
     television::models::TelevisionSeries,
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -64,6 +65,14 @@ pub struct FranchiseLink {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+pub struct FranchiseAutoRequest {
+    pub enabled: bool,
+    pub requested: u32,
+    pub last_run_at: Option<DateTime<Utc>>,
+    pub last_error: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct FranchiseDetail {
     pub franchise: FranchiseSummary,
     pub overview: Option<String>,
@@ -71,6 +80,7 @@ pub struct FranchiseDetail {
     pub parts: Vec<FranchisePart>,
     pub orders: Vec<WatchOrder>,
     pub related: Vec<FranchiseLink>,
+    pub auto_request: FranchiseAutoRequest,
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]

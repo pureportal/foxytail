@@ -5,7 +5,7 @@ use crate::{AppState, error::ApiResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub(crate) use refresh::{enqueue_libraries, refresh_library};
+pub(crate) use refresh::{enqueue_libraries, provider_ratings, refresh_library};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TitleRating {
@@ -205,6 +205,21 @@ pub(crate) fn decode_mdblist(value: &Value) -> Vec<TitleRating> {
     ratings
 }
 
+pub(crate) fn median(ratings: &[TitleRating]) -> Option<f64> {
+    let mut scores: Vec<f64> = ratings
+        .iter()
+        .filter(|rating| rating.scale > 0)
+        .map(|rating| rating.value * 10.0 / f64::from(rating.scale))
+        .collect();
+    scores.sort_by(f64::total_cmp);
+    let middle = scores.len() / 2;
+    match scores.len() {
+        0 => None,
+        length if length % 2 == 1 => Some(scores[middle]),
+        _ => Some((scores[middle - 1] + scores[middle]) / 2.0),
+    }
+}
+
 pub(crate) fn merge(mut ratings: Vec<TitleRating>, extra: Vec<TitleRating>) -> Vec<TitleRating> {
     for rating in extra {
         if !ratings
@@ -364,6 +379,26 @@ mod tests {
         close(row.3, 8.4);
         close(row.4, 7.8);
         close(row.5, 8.3);
+    }
+
+    #[test]
+    fn median_normalizes_every_scale() {
+        let rating = |source: &str, value: f64, scale: u32| TitleRating {
+            source: source.into(),
+            value,
+            scale,
+            votes: None,
+        };
+        assert_eq!(median(&[]), None);
+        assert_eq!(median(&[rating("tmdb", 7.4, 10)]), Some(7.4));
+        let odd = [
+            rating("tmdb", 8.2, 10),
+            rating("rotten_tomatoes", 60.0, 100),
+            rating("letterboxd", 3.5, 5),
+        ];
+        assert_eq!(median(&odd), Some(7.0));
+        let even = [rating("imdb", 6.0, 10), rating("metacritic", 80.0, 100)];
+        assert_eq!(median(&even), Some(7.0));
     }
 
     #[test]

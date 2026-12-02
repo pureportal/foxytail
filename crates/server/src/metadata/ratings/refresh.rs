@@ -119,6 +119,93 @@ async fn fetch_omdb(
     Ok(Some(decode(&value)))
 }
 
+async fn lookup_imdb(
+    state: &AppState,
+    tmdb: &Integration,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Option<String>> {
+    let value = match crate::metadata::discover::tmdb_get(
+        state,
+        tmdb,
+        &format!("/3/{entity}/{id}/external_ids"),
+        &[],
+    )
+    .await
+    {
+        Ok(value) => value,
+        Err(ApiError(_, "provider_entity_unavailable")) => Value::Null,
+        Err(error) => return Err(error),
+    };
+    let imdb = value["imdb_id"]
+        .as_str()
+        .filter(|id| valid_imdb(id))
+        .map(str::to_owned);
+    sqlx::query("INSERT INTO title_imdb_ids(entity,tmdb_id,imdb_id) VALUES($1,$2,$3) ON CONFLICT(entity,tmdb_id) DO UPDATE SET imdb_id=excluded.imdb_id,fetched_at=now()")
+        .bind(entity).bind(id).bind(&imdb).execute(&state.db).await?;
+    Ok(imdb)
+}
+
+async fn fetch(
+    state: &AppState,
+    omdb: Option<&Integration>,
+    mdblist: Option<&Integration>,
+    entity: &str,
+    id: &str,
+) -> ApiResult<Vec<TitleRating>> {
+    let primary = match omdb {
+        Some(omdb) => fetch_omdb(state, omdb, entity, id)
+            .await?
+            .unwrap_or_default(),
+        None => Vec::new(),
+    };
+    let extra = match mdblist {
+        Some(mdblist) => fetch_mdblist(state, mdblist, entity, id)
+            .await?
+            .unwrap_or_default(),
+        None => Vec::new(),
+    };
+    let ratings = merge(primary, extra);
+    store(state, entity, id, &ratings).await?;
+    Ok(ratings)
+}
+
+pub(crate) async fn provider_ratings(
+    state: &AppState,
+    entity: &str,
+    tmdb_id: &str,
+) -> ApiResult<Vec<TitleRating>> {
+    let omdb = integration(state, "omdb").await?;
+    let mdblist = integration(state, "mdblist").await?;
+    if omdb.is_none() && mdblist.is_none() {
+        return Ok(Vec::new());
+    }
+    let known: Option<Option<String>> = sqlx::query_scalar("SELECT imdb_id FROM title_imdb_ids WHERE entity=$1 AND tmdb_id=$2 AND fetched_at>now()-interval '30 days'")
+        .bind(entity)
+        .bind(tmdb_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let imdb = match known {
+        Some(imdb) => imdb,
+        None => match integration(state, "tmdb").await? {
+            Some(tmdb) => lookup_imdb(state, &tmdb, entity, tmdb_id).await?,
+            None => None,
+        },
+    };
+    let Some(imdb) = imdb.filter(|id| valid_imdb(id)) else {
+        return Ok(Vec::new());
+    };
+    let cached: Option<sqlx::types::Json<Vec<TitleRating>>> = sqlx::query_scalar("SELECT ratings FROM title_ratings WHERE entity=$1 AND imdb_id=$2 AND fetched_at>now()-interval '30 days'")
+        .bind(entity)
+        .bind(&imdb)
+        .fetch_optional(&state.db)
+        .await?;
+    match cached {
+        Some(ratings) => Ok(ratings.0),
+        None => fetch(state, omdb.as_ref(), mdblist.as_ref(), entity, &imdb).await,
+    }
+}
+
 pub(super) async fn store(
     state: &AppState,
     entity: &str,
@@ -158,29 +245,17 @@ pub(crate) async fn refresh_library(
         let result: ApiResult<()> = async {
             let mut imdb = imdb.clone();
             if imdb.is_none()
-                && let (Some(tmdb),Some(id)) = (&tmdb,ids[format!("tmdb:{entity}")]["id"].as_str()) {
-                    let value = match crate::metadata::discover::tmdb_get(state,tmdb,&format!("/3/{entity}/{id}/external_ids"),&[]).await {
-                        Ok(value) => value,
-                        Err(ApiError(_, "provider_entity_unavailable")) => Value::Null,
-                        Err(error) => return Err(error),
-                    };
-                    imdb = value["imdb_id"].as_str().filter(|id|valid_imdb(id)).map(str::to_owned);
-                    sqlx::query("INSERT INTO title_imdb_ids(entity,tmdb_id,imdb_id) VALUES($1,$2,$3) ON CONFLICT(entity,tmdb_id) DO UPDATE SET imdb_id=excluded.imdb_id,fetched_at=now()")
-                        .bind(entity).bind(id).bind(&imdb).execute(&state.db).await?;
+                && let (Some(tmdb), Some(id)) =
+                    (&tmdb, ids[format!("tmdb:{entity}")]["id"].as_str())
+            {
+                imdb = lookup_imdb(state, tmdb, entity, id).await?;
             }
-            if let Some(id) = imdb.filter(|id|valid_imdb(id)) {
-                let primary = match &omdb {
-                    Some(omdb) => fetch_omdb(state, omdb, entity, &id).await?.unwrap_or_default(),
-                    None => Vec::new(),
-                };
-                let extra = match &mdblist {
-                    Some(mdblist) => fetch_mdblist(state, mdblist, entity, &id).await?.unwrap_or_default(),
-                    None => Vec::new(),
-                };
-                store(state,entity,&id,&merge(primary, extra)).await?;
+            if let Some(id) = imdb.filter(|id| valid_imdb(id)) {
+                fetch(state, omdb.as_ref(), mdblist.as_ref(), entity, &id).await?;
             }
             Ok(())
-        }.await;
+        }
+        .await;
         match result {
             Ok(()) => {}
             Err(ApiError(_, "provider_rate_limited" | "provider_cooling_down")) => {

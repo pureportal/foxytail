@@ -1,14 +1,14 @@
+pub mod franchises;
+mod titles;
+
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    integrations::indexer::monitor,
     jobs,
     metadata::{
-        discover,
-        providers::{ContentScope, Reference},
-        transport,
+        discover::{self, DiscoverItem},
+        ratings::{self, TitleRating},
     },
-    requests::{creation, scope::RequestScope},
 };
 use axum::{
     Json,
@@ -19,6 +19,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::time::Duration;
+use titles::Progress;
 use uuid::Uuid;
 
 const INTERVAL: Duration = Duration::from_secs(6 * 3600);
@@ -29,6 +30,8 @@ const JOB_KEY: &str = "auto-requests";
 pub enum AutoRequestKind {
     Movie,
     AnimeMovie,
+    Series,
+    Anime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
@@ -36,6 +39,9 @@ pub enum AutoRequestKind {
 pub enum AutoRequestList {
     Trending,
     Popular,
+    New,
+    Upcoming,
+    TopRated,
 }
 
 impl AutoRequestKind {
@@ -43,6 +49,8 @@ impl AutoRequestKind {
         match self {
             Self::Movie => "movie",
             Self::AnimeMovie => "anime_movie",
+            Self::Series => "series",
+            Self::Anime => "anime",
         }
     }
 }
@@ -52,6 +60,9 @@ impl AutoRequestList {
         match self {
             Self::Trending => "trending",
             Self::Popular => "popular",
+            Self::New => "new",
+            Self::Upcoming => "upcoming",
+            Self::TopRated => "top_rated",
         }
     }
 }
@@ -62,6 +73,7 @@ pub struct AutoRequestRule {
     pub list: AutoRequestList,
     pub enabled: bool,
     pub top: u8,
+    pub minimum_rating: Option<f32>,
     pub requested: u32,
     pub last_run_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
@@ -72,9 +84,12 @@ pub struct AutoRequestRule {
 pub struct AutoRequestInput {
     pub enabled: bool,
     pub top: u8,
+    pub minimum_rating: Option<f32>,
 }
 
-const RULE: &str = "jsonb_build_object('kind',kind,'list',list,'enabled',enabled,'top',top,'requested',requested,'last_run_at',last_run_at,'last_error',last_error)";
+const RULE: &str = "jsonb_build_object('kind',kind,'list',list,'enabled',enabled,'top',top,'minimum_rating',minimum_rating,'requested',requested,'last_run_at',last_run_at,'last_error',last_error)";
+const AUTHORIZED: &str =
+    "JOIN profiles p ON p.id=r.profile_id JOIN accounts a ON a.id=p.account_id";
 
 async fn rules(connection: &mut sqlx::PgConnection) -> ApiResult<Vec<AutoRequestRule>> {
     let values: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -121,15 +136,20 @@ pub async fn update(
             "monitor_authorization_required",
         ));
     }
-    if !(1..=20).contains(&input.top) {
+    if !(1..=20).contains(&input.top)
+        || input
+            .minimum_rating
+            .is_some_and(|rating| !(rating > 0.0 && rating <= 10.0))
+    {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_auto_request"));
     }
     let mut tx = state.db.begin().await?;
-    sqlx::query("INSERT INTO auto_request_rules(kind,list,enabled,top,profile_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(kind,list) DO UPDATE SET enabled=excluded.enabled,top=excluded.top,profile_id=excluded.profile_id,last_error=NULL,updated_at=now()")
+    sqlx::query("INSERT INTO auto_request_rules(kind,list,enabled,top,minimum_rating,profile_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(kind,list) DO UPDATE SET enabled=excluded.enabled,top=excluded.top,minimum_rating=excluded.minimum_rating,profile_id=excluded.profile_id,last_error=NULL,updated_at=now()")
         .bind(kind.value())
         .bind(list.value())
         .bind(input.enabled)
         .bind(i32::from(input.top))
+        .bind(input.minimum_rating)
         .bind(identity.profile_id)
         .execute(&mut *tx)
         .await?;
@@ -142,41 +162,57 @@ pub async fn update(
 }
 
 pub async fn run(state: &AppState) -> anyhow::Result<Option<Duration>> {
-    let pending: Vec<(String, String, i32, Uuid, bool)> = sqlx::query_as("SELECT r.kind,r.list,r.top,r.profile_id,a.admin AND a.adult FROM auto_request_rules r JOIN profiles p ON p.id=r.profile_id JOIN accounts a ON a.id=p.account_id WHERE r.enabled ORDER BY r.kind,r.list")
+    let rules: Vec<(String, String, i32, Option<f32>, Uuid, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT r.kind,r.list,r.top,r.minimum_rating,r.profile_id,a.admin AND a.adult FROM auto_request_rules r {AUTHORIZED} WHERE r.enabled ORDER BY r.kind,r.list")))
         .fetch_all(&state.db)
         .await?;
-    if pending.is_empty() {
+    let franchises: Vec<(String, Uuid, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT r.franchise_id,r.profile_id,a.admin AND a.adult FROM auto_request_franchises r {AUTHORIZED} ORDER BY r.created_at,r.franchise_id")))
+        .fetch_all(&state.db)
+        .await?;
+    if rules.is_empty() && franchises.is_empty() {
         return Ok(None);
     }
-    for (kind, list, top, profile, authorized) in pending {
-        let outcome = if authorized {
-            apply(state, &kind, &list, top, profile).await
+    for (kind, list, top, minimum_rating, profile, authorized) in rules {
+        let progress = if authorized {
+            apply(state, &kind, &list, top, minimum_rating, profile).await
         } else {
-            Err(ApiError(
-                StatusCode::FORBIDDEN,
-                "monitor_authorization_required",
-            ))
-        };
-        let (requested, error) = match outcome {
-            Ok(requested) => (requested, None),
-            Err(ApiError(_, code)) => (0, Some(code)),
+            Progress::failed("monitor_authorization_required")
         };
         sqlx::query("UPDATE auto_request_rules SET last_run_at=now(),last_error=$3,requested=requested+$4 WHERE kind=$1 AND list=$2")
             .bind(&kind)
             .bind(&list)
-            .bind(error)
-            .bind(requested)
+            .bind(progress.error)
+            .bind(progress.requested)
+            .execute(&state.db)
+            .await?;
+    }
+    for (franchise, profile, authorized) in franchises {
+        let progress = if authorized {
+            franchises::apply(state, &franchise, profile).await
+        } else {
+            Progress::failed("monitor_authorization_required")
+        };
+        sqlx::query("UPDATE auto_request_franchises SET last_run_at=now(),last_error=$2,requested=requested+$3 WHERE franchise_id=$1")
+            .bind(&franchise)
+            .bind(progress.error)
+            .bind(progress.requested)
             .execute(&state.db)
             .await?;
     }
     Ok(Some(INTERVAL))
 }
 
-async fn known(state: &AppState, tmdb: &str) -> ApiResult<bool> {
-    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM auto_requested_titles WHERE entity='movie' AND tmdb_id=$1) OR EXISTS(SELECT 1 FROM requests WHERE provider='tmdb:movie' AND external_id=$1 AND resolution IS NULL AND NOT upgrade AND status NOT IN ('cancelled','rejected')) OR EXISTS(SELECT 1 FROM movie_works w JOIN libraries l ON l.id=w.library_id WHERE w.external_ids->'tmdb:movie'->>'id'=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.movie_id=w.id))")
-        .bind(tmdb)
-        .fetch_one(&state.db)
-        .await?)
+fn minimum_met(mut ratings: Vec<TitleRating>, item: &DiscoverItem, minimum: f32) -> bool {
+    ratings.retain(|rating| rating.source != "tmdb");
+    if let Some(rating) = item.rating {
+        ratings.push(TitleRating {
+            source: "tmdb".into(),
+            value: f64::from(rating),
+            scale: 10,
+            votes: Some(item.votes),
+        });
+    }
+    let minimum = f64::from((minimum * 10.0).round()) / 10.0;
+    ratings::median(&ratings).is_some_and(|score| score >= minimum)
 }
 
 async fn apply(
@@ -184,51 +220,77 @@ async fn apply(
     kind: &str,
     list: &str,
     top: i32,
+    minimum_rating: Option<f32>,
     profile: Uuid,
-) -> ApiResult<i32> {
-    let chart = discover::titles::chart(state, kind, list).await?;
-    let integration = discover::tmdb_integration(state).await?;
-    let mut requested = 0;
-    for item in chart.into_iter().take(usize::try_from(top).unwrap_or(0)) {
-        if item.entity != "movie" || known(state, &item.id).await? {
-            continue;
+) -> Progress {
+    let chart = match discover::titles::chart(state, kind, list).await {
+        Ok(chart) => chart,
+        Err(ApiError(_, code)) => return Progress::failed(code),
+    };
+    let integration = match discover::tmdb_integration(state).await {
+        Ok(integration) => integration,
+        Err(ApiError(_, code)) => return Progress::failed(code),
+    };
+    let mut progress = Progress::default();
+    for item in chart.iter().take(usize::try_from(top).unwrap_or(0)) {
+        let result = async {
+            if titles::known(state, &item.entity, &item.id).await? {
+                return Ok(false);
+            }
+            if let Some(minimum) = minimum_rating {
+                let ratings = ratings::provider_ratings(state, &item.entity, &item.id).await?;
+                if !minimum_met(ratings, item, minimum) {
+                    return Ok(false);
+                }
+            }
+            titles::request(
+                state,
+                &integration,
+                profile,
+                (&item.entity, &item.id),
+                &item.title,
+            )
+            .await
         }
-        let reference = Reference {
-            entity: "movie".into(),
-            id: item.id.clone(),
-            locale: "en-US".into(),
-        };
-        let source =
-            transport::fetch(state, &integration, &reference, ContentScope::General).await?;
-        let title = source.fields["title"]
-            .as_str()
-            .map(str::trim)
-            .filter(|title| {
-                !title.is_empty() && title.len() <= 300 && !title.chars().any(char::is_control)
-            })
-            .unwrap_or(&item.title)
-            .to_owned();
-        let request = creation::ResolvedRequest {
-            title,
-            kind: "movie".into(),
-            protected: false,
-            scope: RequestScope::Title,
-            source: Some(source),
-            episodes: Vec::new(),
-            languages: Vec::new(),
-            resolution: None,
-            upgrade_files: Vec::new(),
-        };
-        let mut tx = state.db.begin().await?;
-        let created = creation::create_automatic(&mut tx, profile, &request).await?;
-        sqlx::query("INSERT INTO auto_requested_titles(entity,tmdb_id,request_id) VALUES('movie',$1,$2) ON CONFLICT DO NOTHING")
-            .bind(&item.id)
-            .bind(created.id)
-            .execute(&mut *tx)
-            .await?;
-        monitor::automate(&mut tx, created.id).await?;
-        tx.commit().await?;
-        requested += 1;
+        .await;
+        if !progress.record(result) {
+            break;
+        }
     }
-    Ok(requested)
+    progress
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(rating: Option<f32>) -> DiscoverItem {
+        DiscoverItem {
+            rating,
+            votes: 100,
+            ..DiscoverItem::new("603".into(), "movie", "movie", "The Matrix".into())
+        }
+    }
+
+    fn rating(source: &str, value: f64, scale: u32) -> TitleRating {
+        TitleRating {
+            source: source.into(),
+            value,
+            scale,
+            votes: None,
+        }
+    }
+
+    #[test]
+    fn minimum_rating_uses_the_median_of_every_source() {
+        let sources = vec![
+            rating("imdb", 6.0, 10),
+            rating("rotten_tomatoes", 90.0, 100),
+            rating("tmdb", 1.0, 10),
+        ];
+        assert!(minimum_met(sources.clone(), &item(Some(7.0)), 7.0));
+        assert!(!minimum_met(sources, &item(Some(7.0)), 7.5));
+        assert!(minimum_met(Vec::new(), &item(Some(6.5)), 6.5));
+        assert!(!minimum_met(Vec::new(), &item(None), 5.0));
+    }
 }

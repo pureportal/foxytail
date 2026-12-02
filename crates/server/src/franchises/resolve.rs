@@ -347,3 +347,46 @@ pub(super) async fn load(state: &AppState, identity: &Identity) -> ApiResult<Cat
         .collect();
     Ok(Catalog { titles, franchises })
 }
+
+pub(crate) async fn dated_parts(
+    state: &AppState,
+    id: &str,
+) -> ApiResult<Option<Vec<(String, String)>>> {
+    let (collections, universe): (Vec<String>, Option<&Universe>) =
+        if let Some(collection) = id.strip_prefix("collection-") {
+            (vec![collection.to_owned()], None)
+        } else if let Some(slug) = id.strip_prefix("universe-") {
+            let Some(universe) = CURATED
+                .universes
+                .iter()
+                .find(|universe| universe.slug == slug)
+            else {
+                return Ok(None);
+            };
+            (universe.collections.clone(), Some(universe))
+        } else {
+            return Ok(None);
+        };
+    let stored: Vec<Vec<String>> = sqlx::query_scalar(
+        "SELECT parts FROM tmdb_collections WHERE name IS NOT NULL AND provider_id=ANY($1)",
+    )
+    .bind(&collections)
+    .fetch_all(&state.db)
+    .await?;
+    if universe.is_none() && stored.is_empty() {
+        return Ok(None);
+    }
+    let mut seen = HashSet::new();
+    let keys: Vec<String> = universe
+        .into_iter()
+        .flat_map(Universe::titles)
+        .map(str::to_owned)
+        .chain(stored.into_iter().flatten())
+        .filter(|key| seen.insert(key.clone()))
+        .collect();
+    let dated: Vec<(String, String)> = sqlx::query_as("SELECT entity||':'||provider_id,title FROM tmdb_titles WHERE title IS NOT NULL AND release_date IS NOT NULL AND entity||':'||provider_id=ANY($1) ORDER BY release_date,entity,provider_id")
+        .bind(&keys)
+        .fetch_all(&state.db)
+        .await?;
+    Ok(Some(dated))
+}

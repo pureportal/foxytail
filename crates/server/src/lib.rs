@@ -300,6 +300,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/books/{id}/assistant/{request}",get(books::assistant::answer))
         .route("/api/v1/franchises",get(franchises::api::list))
         .route("/api/v1/franchises/{id}",get(franchises::api::detail))
+        .route("/api/v1/franchises/{id}/auto-request",put(auto_requests::franchises::update))
         .route("/api/v1/movies",get(movies::catalog::list))
         .route("/api/v1/movies/facets",get(movies::catalog::facets))
         .route("/api/v1/movies/reviews",get(movies::matching::reviews))

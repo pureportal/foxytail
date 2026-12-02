@@ -5209,6 +5209,63 @@
         ]
       }
     },
+    "/api/v1/franchises/{id}/auto-request": {
+      "put": {
+        "tags": [
+          "franchises"
+        ],
+        "operationId": "franchises_auto_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FranchiseAutoRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseAutoRequest"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/imports": {
       "get": {
         "tags": [
@@ -18077,6 +18134,13 @@
           "enabled": {
             "type": "boolean"
           },
+          "minimum_rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
           "top": {
             "type": "integer",
             "format": "int32",
@@ -18089,14 +18153,19 @@
         "type": "string",
         "enum": [
           "movie",
-          "anime_movie"
+          "anime_movie",
+          "series",
+          "anime"
         ]
       },
       "AutoRequestList": {
         "type": "string",
         "enum": [
           "trending",
-          "popular"
+          "popular",
+          "new",
+          "upcoming",
+          "top_rated"
         ]
       },
       "AutoRequestRule": {
@@ -18130,6 +18199,13 @@
           },
           "list": {
             "$ref": "#/components/schemas/AutoRequestList"
+          },
+          "minimum_rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
           },
           "requested": {
             "type": "integer",
@@ -21539,15 +21615,61 @@
           }
         }
       },
+      "FranchiseAutoRequest": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "requested"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_run_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "FranchiseAutoRequestInput": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "FranchiseDetail": {
         "type": "object",
         "required": [
           "franchise",
           "parts",
           "orders",
-          "related"
+          "related",
+          "auto_request"
         ],
         "properties": {
+          "auto_request": {
+            "$ref": "#/components/schemas/FranchiseAutoRequest"
+          },
           "franchise": {
             "$ref": "#/components/schemas/FranchiseSummary"
           },
