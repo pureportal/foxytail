@@ -369,6 +369,7 @@ export function Movies({
                     items={[offlineVersion.item.id]}
                     fileId={offlineVersion.file_id}
                     title={state.selected.movie.title}
+                    compact
                   />
                 )}
                 <TitleStateButtons

@@ -197,6 +197,8 @@ export async function designFixture(
         },
       });
     else if (path === "/television/series/design-series/orders") await route.fulfill({ json: [] });
+    else if (path === "/television/series/design-series/languages")
+      await route.fulfill({ json: {} });
     else if (path.startsWith("/television/series/design-series/episodes"))
       await route.fulfill({ json: empty });
     else if (path === "/music/releases")

@@ -261,6 +261,7 @@ export function MusicLibrary({
                   .map((track) => track.item.id)}
                 title={selected.title}
                 label="Download album"
+                compact
               />
             </div>
           </MediaHero>

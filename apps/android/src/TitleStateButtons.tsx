@@ -1,4 +1,4 @@
-import { titleStateChoices, type StatefulTitle } from "@foxytail/features";
+import { watchedLabels, type StatefulTitle } from "@foxytail/features";
 import { Button } from "./controls";
 
 export function TitleStateButtons({
@@ -6,40 +6,56 @@ export function TitleStateButtons({
   favorite,
   watched,
   started,
+  watchlisted,
   disabled,
   onFavorite,
   onWatched,
+  onWatchlisted,
 }: {
   type: StatefulTitle["type"];
   favorite: boolean;
   watched: boolean;
   started: boolean;
+  watchlisted?: boolean;
   disabled: boolean;
   onFavorite: (favorite: boolean) => void;
   onWatched: (watched: boolean) => void;
+  onWatchlisted?: (watchlisted: boolean) => void;
 }) {
-  const choices = titleStateChoices(type, { favorite, watched, started });
-  return [
-    ...choices.filter((choice) => choice.kind === "watched"),
-    ...choices.filter((choice) => choice.kind === "favorite"),
-  ].map((choice) =>
-    choice.kind === "favorite" ? (
+  const labels = watchedLabels(type);
+  return (
+    <>
       <Button
-        key={choice.label}
-        label={choice.label}
+        label={watched ? labels.reset : labels.mark}
+        icon="check"
+        selected={watched}
+        disabled={disabled}
+        action={() => onWatched(!watched)}
+      />
+      {started && !watched && (
+        <Button
+          label={labels.reset}
+          icon="refresh"
+          disabled={disabled}
+          action={() => onWatched(false)}
+        />
+      )}
+      <Button
+        label={favorite ? "Remove from favorites" : "Add to favorites"}
         icon={favorite ? "favoriteFilled" : "favorite"}
         selected={favorite}
         disabled={disabled}
-        action={() => onFavorite(choice.value)}
+        action={() => onFavorite(!favorite)}
       />
-    ) : (
-      <Button
-        key={choice.label}
-        title={choice.label}
-        icon={choice.value ? "check" : "refresh"}
-        disabled={disabled}
-        action={() => onWatched(choice.value)}
-      />
-    ),
+      {onWatchlisted && (
+        <Button
+          label={watchlisted ? "Remove from watchlist" : "Add to watchlist"}
+          icon={watchlisted ? "watchlistFilled" : "watchlist"}
+          selected={watchlisted}
+          disabled={disabled}
+          action={() => onWatchlisted(!watchlisted)}
+        />
+      )}
+    </>
   );
 }

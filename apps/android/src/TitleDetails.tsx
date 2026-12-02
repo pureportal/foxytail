@@ -263,8 +263,8 @@ export function TrailerButton({
   if (!trailer) return null;
   return (
     <Button
-      icon="play"
-      title="Trailer"
+      icon="movies"
+      label="Play trailer"
       action={() =>
         void run(() =>
           Linking.openURL(`https://www.youtube.com/watch?v=${encodeURIComponent(trailer)}`),

@@ -178,9 +178,6 @@
   min-height: 3.125rem;
   border-radius: var(--pill);
 }
-.media-hero .media-playback > button:not(.primary) {
-  min-height: 3.125rem;
-}
 .book-volumes {
   --poster-width: 9.5rem;
   margin-top: 0.75rem;
@@ -250,12 +247,5 @@
   .book-files li > .icon-button {
     grid-row: 1 / span 2;
     grid-column: 2;
-  }
-  .media-hero .media-playback {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .media-hero .media-playback > .primary {
-    grid-column: 1 / -1;
   }
 }

@@ -183,13 +183,13 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
       .getByRole("button", { name: /^Synthetic Movie/ })
       .first()
       .click();
-    const download = client.getByRole("button", { name: "Download", exact: true });
+    const download = client.getByRole("button", { name: /^Download: Synthetic Movie/ });
     await download.click();
-    await expect(client.getByRole("button", { name: "Downloaded", exact: true })).toBeVisible({
+    await expect(client.getByRole("button", { name: /^Downloaded: Synthetic Movie/ })).toBeVisible({
       timeout: 30000,
     });
 
-    await client.getByRole("button", { name: "Downloaded", exact: true }).click();
+    await client.getByRole("button", { name: /^Downloaded: Synthetic Movie/ }).click();
     await expect(client.getByRole("heading", { name: "Offline", exact: true })).toBeVisible();
     const offline = client.locator(".offline-page");
     await expect(offline.getByText("Synthetic Movie", { exact: true })).toBeVisible();
@@ -221,8 +221,17 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
       .toBeGreaterThan(0);
 
     await openScreen(client, "Settings");
-    await client.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
-    await client.getByRole("button", { name: "Continue", exact: true }).click();
+    const approval = client.getByRole("button", { name: "Continue", exact: true });
+    const settings = client
+      .getByRole("tab", { name: "Account", exact: true })
+      .or(client.getByRole("button", { name: "All settings", exact: true }));
+    await expect(approval.or(settings).first()).toBeVisible();
+    if (await approval.isVisible()) {
+      const usePassword = client.getByRole("button", { name: "Use password instead", exact: true });
+      if (await usePassword.isVisible()) await usePassword.click();
+      await client.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+      await approval.click();
+    }
     await changeServer(client);
     await client.route(`${connection.origin}/**`, (route) => route.abort("internetdisconnected"));
     await client.getByRole("button", { name: "Play offline", exact: true }).click();

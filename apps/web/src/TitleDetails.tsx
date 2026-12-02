@@ -153,11 +153,12 @@ export function TrailerLink({ details }: { details?: TitleDetails | null }) {
     <>
       <button
         type="button"
-        className="button-with-icon media-trailer"
+        className="icon-button"
+        aria-label="Play trailer"
+        title="Play trailer"
         onClick={() => setPlaying(true)}
       >
-        <Icon name="play" />
-        Trailer
+        <Icon name="movies" />
       </button>
       {playing && (
         <Modal title="Trailer" className="trailer-modal" onClose={() => setPlaying(false)}>

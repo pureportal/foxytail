@@ -238,6 +238,3 @@
   background: var(--accent-tint);
   color: color-mix(in oklab, var(--color-accent) 80%, var(--text));
 }
-.title-favorite[aria-pressed="true"] {
-  color: var(--color-accent);
-}

@@ -162,6 +162,8 @@ export function Button({
     return () => cancelAnimationFrame(frame);
   }, [available]);
   const claimFocus = available && settled && !claimed;
+  const revealed = !title && Boolean(label) && focused && Platform.isTV;
+  const text = title ?? (revealed ? label : undefined);
   const foreground = primary
     ? palette.onAccent
     : destructive
@@ -192,7 +194,8 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.button,
-        !title && styles.iconOnly,
+        !title && !revealed && styles.iconOnly,
+        revealed && styles.iconRevealed,
         selected && styles.selected,
         destructive && styles.destructive,
         focused && styles.focused,
@@ -207,15 +210,16 @@ export function Button({
       ) : (
         icon && <Icon name={icon} size={18} color={foreground} />
       )}
-      {title && (
+      {text && (
         <Text
+          numberOfLines={1}
           style={[
             styles.label,
             { color: primary || destructive ? foreground : palette.text },
             primary && { fontWeight: "700" },
           ]}
         >
-          {title}
+          {text}
         </Text>
       )}
     </Pressable>
@@ -429,6 +433,7 @@ function createStyles(theme: Theme) {
       borderColor: palette.accent,
     },
     iconOnly: { width: controlHeight, paddingHorizontal: 0, borderRadius: controlHeight / 2 },
+    iconRevealed: { borderRadius: controlHeight / 2 },
     primaryFocused: { borderColor: palette.text },
     destructive: { borderColor: `${palette.danger}66` },
     selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },

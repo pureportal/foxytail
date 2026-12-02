@@ -58,23 +58,6 @@
   margin: 0;
   font-weight: 600;
 }
-.media-trailer {
-  display: inline-flex;
-  align-items: center;
-  min-height: 3.125rem;
-  padding-inline: 1.5rem;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--pill);
-  background: color-mix(in oklab, var(--surface) 55%, transparent);
-  color: var(--text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out);
-}
-.media-trailer:hover:enabled {
-  background: color-mix(in oklab, var(--surface) 85%, transparent);
-}
 .title-section {
   margin-top: 2.5rem;
 }
@@ -194,9 +177,5 @@
   }
   .title-facts > div:has(.title-detail-link:nth-child(2)) dt {
     padding-bottom: 0.25rem;
-  }
-  .media-trailer {
-    justify-content: center;
-    width: 100%;
   }
 }

@@ -225,12 +225,13 @@ export function BookDetail({
           )}
           {available.length > 0 && (
             <button
-              className="button-with-icon"
+              className="icon-button"
+              aria-label="Download file"
+              title="Download file"
               disabled={downloading !== null}
               onClick={() => void download(file ?? available[0]!)}
             >
               {downloading === (file ?? available[0]!).id ? <Spinner /> : <Icon name="download" />}
-              Download
             </button>
           )}
           <TitleStateButtons

@@ -320,6 +320,7 @@ export function MovieDetail({
               items={[offlineVersion.item.id]}
               fileId={offlineVersion.file_id}
               title={movie.title}
+              compact
             />
           )}
           <TitleStateButtons

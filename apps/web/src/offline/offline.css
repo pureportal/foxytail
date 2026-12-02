@@ -237,10 +237,6 @@
 .offline-player-captions select {
   min-width: 8rem;
 }
-.media-playback .download-button {
-  min-height: 3.125rem;
-  padding-inline: 1.5rem;
-}
 .app:not(.app-connected):has(.offline-standalone) .app-header {
   border-bottom-color: var(--hairline);
   background: color-mix(in oklab, var(--background) 70%, transparent);
