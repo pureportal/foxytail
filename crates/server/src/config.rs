@@ -220,7 +220,8 @@ impl Config {
             .port(value("DB_PORT", "5432").parse()?)
             .database(&value("DB_NAME", "foxytail"))
             .username(&value("DB_USERNAME", "foxytail_app"))
-            .password(&secret("DB_PASSWORD")?);
+            .password(&secret("DB_PASSWORD")?)
+            .options([("jit", "off")]);
         let mut redis_url = Url::parse(&format!(
             "redis://{}:{}/",
             value("REDIS_HOST", "localhost"),
