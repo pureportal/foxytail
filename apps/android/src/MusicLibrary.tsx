@@ -11,14 +11,21 @@ import {
   trackSeconds,
   type MusicBrowse,
   type MusicLibrary as Library,
+  type MusicQueue,
 } from "@foxytail/features";
 import type { MusicTrack } from "@foxytail/contracts";
-import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles } from "./controls";
+import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles, Loading } from "./controls";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { textStyles } from "./typography";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
-import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
+import {
+  MediaHero,
+  MediaPoster,
+  usePosterColumns,
+  usePosterWidth,
+  type PosterAction,
+} from "./MediaPoster";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { useBack, type ReturnTo } from "./useBack";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -50,6 +57,7 @@ export function MusicLibrary({
   model,
   run,
   play,
+  queue,
   returnTo,
 }: {
   api: Api;
@@ -57,12 +65,29 @@ export function MusicLibrary({
   model: Library;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
+  queue: MusicQueue;
   returnTo?: ReturnTo & { release: string };
 }) {
   const styles = useStyles();
   const grid = usePosterColumns("square");
   const shelfWidth = usePosterWidth("square");
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const albumActions = (release: string): PosterAction[] => [
+    {
+      title: "Play album",
+      action: () =>
+        void run(async () => {
+          await play(await model.releaseItems(release));
+        }),
+    },
+    {
+      title: "Add to queue",
+      action: () =>
+        void run(async () => {
+          await queue.enqueue(await model.releaseItems(release));
+        }),
+    },
+  ];
   const back =
     returnTo && state.selected?.release.id === returnTo.release
       ? returnTo
@@ -140,20 +165,23 @@ export function MusicLibrary({
                     ))}
                   </View>
                 )}
-                <Button
-                  primary
-                  preferredFocus
-                  title="Play album"
-                  disabled={state.loading}
-                  action={() => void run(async () => play(await model.albumItems()))}
-                />
-                <DownloadAction
-                  items={state.tracks
-                    .filter((track) => track.item.available !== false)
-                    .map((track) => track.item.id)}
-                  title={state.selected.release.title}
-                  label="Download album"
-                />
+                <View style={styles.row}>
+                  <Button
+                    primary
+                    preferredFocus
+                    title="Play album"
+                    disabled={state.loading}
+                    action={() => void run(async () => play(await model.albumItems()))}
+                  />
+                  <DownloadAction
+                    items={state.tracks
+                      .filter((track) => track.item.available !== false)
+                      .map((track) => track.item.id)}
+                    title={state.selected.release.title}
+                    label="Download album"
+                    compact
+                  />
+                </View>
               </MediaHero>
               {admin && (
                 <Button title="Edit album" action={() => setEditor(state.selected!.release.id)} />
@@ -206,6 +234,7 @@ export function MusicLibrary({
                         shape="square"
                         width={shelfWidth}
                         open={() => void run(() => model.selectRelease(release.id))}
+                        actions={() => albumActions(release.id)}
                       />
                     ))}
                   </ScrollView>
@@ -314,10 +343,13 @@ export function MusicLibrary({
           accessibilityLabel="Open album"
           columns={grid.columns}
           open={() => void run(() => model.selectRelease(release.id))}
+          actions={() => albumActions(release.id)}
         />
       )}
       ListEmptyComponent={
-        state.loading ? undefined : (
+        state.loading ? (
+          <Loading label="Loading music" />
+        ) : (
           <EmptyCatalog
             title={
               state.artist || state.genre || state.label || state.year !== null

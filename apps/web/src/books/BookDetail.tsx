@@ -23,6 +23,7 @@ import { notify } from "../Toasts";
 import { BookCover } from "./BookCover";
 import { BookCard } from "./BookCard";
 import { TitleStateButtons } from "../TitleStateButtons";
+import type { MenuAction } from "../ContextMenu";
 
 function extension(format: string) {
   return format === "fbz" ? "fb2.zip" : format;
@@ -37,6 +38,7 @@ export function BookDetail({
   onBack,
   onRead,
   onOpen,
+  actions,
   onBrowse,
   onFinished,
   onFavorite,
@@ -49,6 +51,7 @@ export function BookDetail({
   onBack: () => void;
   onRead: (file: string) => void;
   onOpen: (book: string) => void;
+  actions: (book: Book) => MenuAction[];
   onBrowse: (filters: Partial<BookFilters>) => void;
   onFinished: (finished: boolean) => void;
   onFavorite: (favorite: boolean) => void;
@@ -256,6 +259,7 @@ export function BookDetail({
                 book={volume}
                 disabled={busy || volume.id === book.id}
                 onOpen={() => onOpen(volume.id)}
+                actions={volume.id === book.id ? undefined : () => actions(volume)}
               />
             ))}
           </ul>
@@ -277,6 +281,7 @@ export function BookDetail({
                 book={other}
                 disabled={busy}
                 onOpen={() => onOpen(other.id)}
+                actions={() => actions(other)}
               />
             ))}
           </ul>

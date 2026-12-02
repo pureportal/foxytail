@@ -1,19 +1,14 @@
-import type { Api } from "@foxytail/sdk";
 import type { ArtworkKind } from "@foxytail/contracts";
 import { titleStateChoices, type StatefulTitle } from "@foxytail/features";
 import type { MenuAction } from "./ContextMenu";
-import { notify } from "./Toasts";
 
 export type ArtworkTarget = { kind: ArtworkKind; id: string; title: string };
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
 type Common = {
-  api: Api;
   admin: boolean;
   run: Run;
-  libraryId: string;
-  manage: (page: string) => void;
   editArtwork?: () => void;
   editMetadata?: () => void;
 };
@@ -26,35 +21,22 @@ export type TitleState = {
   setWatched: (watched: boolean) => Promise<void>;
 };
 
-function management({
-  api,
-  admin,
-  run,
-  libraryId,
-  manage,
-  editArtwork,
-  editMetadata,
-}: Common): MenuAction[] {
+export type WatchlistState = {
+  watchlisted: boolean;
+  setWatchlisted: (watchlisted: boolean) => Promise<void>;
+};
+
+function management({ admin, editArtwork, editMetadata }: Common): MenuAction[] {
   if (!admin) return [];
-  return [
-    "separator",
+  const actions: MenuAction[] = [
     ...(editMetadata
       ? [{ label: "Edit metadata", icon: "edit", onSelect: editMetadata } as const]
       : []),
     ...(editArtwork
-      ? [{ label: "Change artwork", icon: "edit", onSelect: editArtwork } as const]
+      ? [{ label: "Change artwork", icon: "image", onSelect: editArtwork } as const]
       : []),
-    {
-      label: "Scan library",
-      icon: "refresh",
-      onSelect: () =>
-        void run(async () => {
-          await api.request(`/api/v1/libraries/${libraryId}/scan`, "POST");
-          notify("Library scan started");
-        }),
-    },
-    { label: "Library settings", icon: "library", onSelect: () => manage("libraries") },
   ];
+  return actions.length ? ["separator", ...actions] : [];
 }
 
 export function stateActions(
@@ -74,23 +56,19 @@ export function stateActions(
   }));
 }
 
-function watchlist(api: Api, run: Run, type: "movie" | "series", id: string): MenuAction {
+function watchlistAction(run: Run, { watchlisted, setWatchlisted }: WatchlistState): MenuAction {
   return {
-    label: "Add to watchlist",
-    icon: "plus",
-    onSelect: () =>
-      void run(async () => {
-        await api.request("/api/v1/watchlist", "PUT", { target: { type, id }, saved: true });
-        notify("Added to watchlist");
-      }),
+    label: watchlisted ? "Remove from watchlist" : "Add to watchlist",
+    icon: "watchlist",
+    onSelect: () => void run(() => setWatchlisted(!watchlisted)),
   };
 }
 
 export function movieActions(
   options: Common & {
-    id: string;
     available: boolean;
     state: TitleState;
+    watchlist: WatchlistState;
     play: () => void;
     open: () => void;
     deleteFiles?: () => void;
@@ -99,8 +77,9 @@ export function movieActions(
   return [
     { label: "Play", icon: "play", disabled: !options.available, onSelect: options.play },
     { label: "Details", icon: "movies", onSelect: options.open },
+    "separator",
     ...stateActions("movie", options.run, options.state),
-    watchlist(options.api, options.run, "movie", options.id),
+    watchlistAction(options.run, options.watchlist),
     ...management(options),
     ...(options.admin && options.deleteFiles
       ? [
@@ -118,9 +97,9 @@ export function movieActions(
 
 export function seriesActions(
   options: Common & {
-    id: string;
     available: boolean;
     state: TitleState;
+    watchlist: WatchlistState;
     playNext: () => void;
     open: () => void;
   },
@@ -128,8 +107,9 @@ export function seriesActions(
   return [
     { label: "Play next", icon: "play", disabled: !options.available, onSelect: options.playNext },
     { label: "Episodes", icon: "series", onSelect: options.open },
+    "separator",
     ...stateActions("series", options.run, options.state),
-    watchlist(options.api, options.run, "series", options.id),
+    watchlistAction(options.run, options.watchlist),
     ...management(options),
   ];
 }
@@ -139,11 +119,8 @@ export function bookActions(
 ): MenuAction[] {
   return [
     { label: "Details", icon: "book", onSelect: options.open },
+    "separator",
     ...stateActions("book", options.run, options.state),
     ...management(options),
   ];
-}
-
-export function albumActions(options: Common & { open: () => void }): MenuAction[] {
-  return [{ label: "Album", icon: "music", onSelect: options.open }, ...management(options)];
 }

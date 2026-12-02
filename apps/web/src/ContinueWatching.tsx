@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import { catalog_dismiss_continue_watching } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
@@ -93,31 +93,37 @@ export function ContinueWatching({
   onError: (error: unknown) => void;
 }) {
   const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
+  const generation = useRef(0);
+  const reload = useCallback(() => {
+    const requested = ++generation.current;
+    return loadContinueWatching(api).then(
+      (result) => {
+        if (requested === generation.current) setItems(result);
+      },
+      (error) => {
+        if (requested === generation.current) onError(error);
+      },
+    );
+  }, [api, onError]);
   useEffect(() => {
-    let current = true;
-    const timer = setTimeout(() => {
-      void loadContinueWatching(api)
-        .then((result) => {
-          if (current) setItems(result);
-        })
-        .catch((error) => {
-          if (current) onError(error);
-        });
-    }, refreshDelay);
+    const timer = setTimeout(() => void reload(), refreshDelay);
     return () => {
-      current = false;
       clearTimeout(timer);
+      generation.current++;
     };
-  }, [api, version, onError]);
+  }, [reload, version]);
   async function dismiss(item: Item) {
     const previous = items;
+    generation.current++;
     setItems(items.filter((entry) => entry.id !== item.id));
     try {
       await catalog_dismiss_continue_watching(api, { id: item.id });
     } catch (error) {
       setItems(previous);
       onError(error);
+      return;
     }
+    await reload();
   }
   if (items.length === 0) return null;
   const featured = items.find((item) => item.artwork?.backdrop_fingerprint);

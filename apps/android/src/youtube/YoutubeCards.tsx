@@ -156,7 +156,7 @@ export const VideoCard = memo(function VideoCard({
         label={`${video.title}, ${video.channel_title}`}
         width={width}
         action={watch}
-        menu={dismiss ? () => setMenu(true) : undefined}
+        menu={() => setMenu(true)}
       >
         {(focused) => (
           <>
@@ -196,10 +196,10 @@ export const VideoCard = memo(function VideoCard({
           </>
         )}
       </FocusCard>
-      {menu && dismiss && (
+      {menu && (
         <ThemedModal title={video.title} close={() => setMenu(false)}>
           <Button
-            title="Resume"
+            title={progress !== null ? "Resume" : "Play"}
             icon="play"
             action={() => {
               setMenu(false);
@@ -207,14 +207,23 @@ export const VideoCard = memo(function VideoCard({
             }}
           />
           <Button
-            destructive
-            title="Remove from Continue watching"
-            icon="close"
+            title="Go to channel"
             action={() => {
               setMenu(false);
-              dismiss(video);
+              open({ kind: "channel", channel: video.channel_id, tab: "videos" });
             }}
           />
+          {dismiss && (
+            <Button
+              destructive
+              title="Remove from Continue watching"
+              icon="close"
+              action={() => {
+                setMenu(false);
+                dismiss(video);
+              }}
+            />
+          )}
         </ThemedModal>
       )}
     </>

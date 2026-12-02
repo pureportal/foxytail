@@ -624,12 +624,8 @@ export function Movies({
                   onOpen={() => onRoute({ detail: movie.id, search: route.search })}
                   actions={() =>
                     movieActions({
-                      api,
                       admin,
                       run,
-                      manage,
-                      id: movie.id,
-                      libraryId: movie.library_id,
                       available: movie.available_count > 0,
                       state: {
                         favorite: movie.favorite,
@@ -637,6 +633,11 @@ export function Movies({
                         started: false,
                         setFavorite: (favorite) => model.setFavorite(movie.id, favorite),
                         setWatched: (watched) => model.setWatched(movie.id, watched),
+                      },
+                      watchlist: {
+                        watchlisted: movie.watchlisted,
+                        setWatchlisted: (watchlisted) =>
+                          model.setWatchlisted(movie.id, watchlisted),
                       },
                       open: () => onRoute({ detail: movie.id, search: route.search }),
                       play: () => void run(() => play(movie.id, { resume: true })),

@@ -7,6 +7,7 @@ import { Button, IconButton } from "./controls";
 import { Icon } from "./Icon";
 import { DownloadAction } from "./offline/DownloadAction";
 import { Text } from "./ThemedText";
+import { ThemedModal } from "./ThemedModal";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
@@ -41,6 +42,7 @@ export function EpisodeRow({
   const metrics = themeMetrics(theme);
   const [focused, setFocused] = useState(false);
   const [version, setVersion] = useState("");
+  const [menu, setMenu] = useState(false);
   const item =
     episode.versions.find((entry) => entry.id === version) ??
     episode.versions.find((entry) => entry.available !== false);
@@ -57,6 +59,11 @@ export function EpisodeRow({
   const position = item?.position ?? 0;
   const resume = !episode.watched && position > 0;
   const playable = !loading && episode.available && item?.available !== false && Boolean(item);
+  const start = () => {
+    if (!item) return;
+    if (version) play(item);
+    else playFrom(episode);
+  };
   const meta = [
     season && !seasonSelected ? season : null,
     minutes ? `${minutes} min` : null,
@@ -80,14 +87,15 @@ export function EpisodeRow({
           accessibilityRole="button"
           accessibilityLabel={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.display_number}${episode.title || episode.display_title ? `, ${title}` : ""}`}
           accessibilityState={{ disabled: !playable }}
+          accessibilityActions={[{ name: "longpress", label: "More actions" }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === "longpress") setMenu(true);
+          }}
           disabled={!playable}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onPress={() => {
-            if (!item) return;
-            if (version) play(item);
-            else playFrom(episode);
-          }}
+          onPress={start}
+          onLongPress={() => setMenu(true)}
           style={({ pressed }) => ({
             flex: 1,
             flexDirection: "row",
@@ -159,6 +167,28 @@ export function EpisodeRow({
             />
           ))}
         </View>
+      )}
+      {menu && (
+        <ThemedModal title={title} close={() => setMenu(false)}>
+          <Button
+            title={resume ? "Resume" : "Play"}
+            icon="play"
+            disabled={!playable}
+            action={() => {
+              setMenu(false);
+              start();
+            }}
+          />
+          <Button
+            title={episode.watched ? "Mark unwatched" : "Mark watched"}
+            icon="check"
+            disabled={loading || !episode.versions.length}
+            action={() => {
+              setMenu(false);
+              watched(episode);
+            }}
+          />
+        </ThemedModal>
       )}
     </View>
   );

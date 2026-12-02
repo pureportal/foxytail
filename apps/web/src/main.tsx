@@ -15,6 +15,14 @@ const InvitationLink = lazy(() =>
   import("./InvitationLink").then(({ InvitationLink }) => ({ default: InvitationLink })),
 );
 installImageStore(indexedImageStore());
+if (isWindows()) {
+  document.addEventListener("contextmenu", (event) => {
+    const editable =
+      event.target instanceof Element &&
+      event.target.closest("input, textarea, [contenteditable]:not([contenteditable='false'])");
+    if (!editable && document.getSelection()?.isCollapsed !== false) event.preventDefault();
+  });
+}
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
     {!isWindows() && window.location.pathname === "/pair" ? (

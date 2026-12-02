@@ -186,6 +186,27 @@
   grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
   gap: 1.75rem var(--layout-gap);
 }
+.album-card-item {
+  position: relative;
+}
+.album-card-item > .more-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+}
+.album-card-item:hover > .more-button,
+.album-card-item:focus-within > .more-button,
+.album-card-item > .more-button[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .album-card-item > .more-button {
+    opacity: 1;
+  }
+}
 .album-card {
   width: 100%;
   display: grid;

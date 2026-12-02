@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
-import type { Identity, Item } from "@foxytail/contracts";
+import { watchlist_save, type Api } from "@foxytail/sdk";
+import type { Identity, Item, WatchlistTarget } from "@foxytail/contracts";
 import {
   cachedHome,
   itemPosterIcon,
   itemTitle,
   loadHome,
+  readingPercent,
   requestGroupLabels,
   setTitleFavorite,
   setTitleWatched,
@@ -14,16 +15,11 @@ import {
   type StatefulTitle,
   type TitleTarget,
 } from "@foxytail/features";
-import {
-  albumActions,
-  bookActions,
-  movieActions,
-  seriesActions,
-  stateActions,
-} from "./catalogActions";
+import { bookActions, movieActions, seriesActions, stateActions } from "./catalogActions";
 import { AskComposer } from "./recommendations/AskComposer";
 import type { MenuAction } from "./ContextMenu";
 import { MediaPoster } from "./MediaPoster";
+import { notify } from "./Toasts";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
@@ -121,14 +117,15 @@ export function Home({
   const requests = content?.requests;
   const changed = async () => setReload((value) => value + 1);
   const itemActions = (item: Item, target: TitleTarget | null): MenuAction[] => {
-    const common = {
-      api,
-      admin: identity.admin,
-      run,
-      libraryId: item.library_id,
-      manage: (page: string) => show("Settings", page),
-      editMetadata: () => onEdit(item),
-    };
+    const common = { admin: identity.admin, run, editMetadata: () => onEdit(item) };
+    const watchlist = (target: WatchlistTarget) => ({
+      watchlisted: item.watchlisted === true,
+      setWatchlisted: async (saved: boolean) => {
+        await watchlist_save(api, { target, saved });
+        notify(saved ? "Added to watchlist" : "Removed from watchlist");
+        await changed();
+      },
+    });
     const state = (title: StatefulTitle, known: boolean) => ({
       favorite: item.favorite === true,
       watched: known ? item.watched === true : null,
@@ -147,18 +144,18 @@ export function Home({
       case "movie":
         return movieActions({
           ...common,
-          id: target.id,
           available: item.available !== false,
           state: state({ type: "movie", id: target.id }, true),
+          watchlist: watchlist({ type: target.type, id: target.id }),
           play: () => playItem(item),
           open,
         });
       case "series":
         return seriesActions({
           ...common,
-          id: target.id,
           available: item.available !== false,
           state: state({ type: "series", id: target.id }, false),
+          watchlist: watchlist({ type: target.type, id: target.id }),
           playNext: () => playSeries(target.id),
           open,
         });
@@ -168,8 +165,6 @@ export function Home({
           state: state({ type: "book", id: target.id }, false),
           open,
         });
-      case "release":
-        return albumActions({ ...common, open });
       default:
         return [
           {
@@ -251,6 +246,26 @@ export function Home({
           api={api}
           books={content.reading}
           onOpen={(id) => openTitle({ type: "book", id })}
+          actions={(book) =>
+            bookActions({
+              admin: false,
+              run,
+              open: () => openTitle({ type: "book", id: book.id }),
+              state: {
+                favorite: book.favorite,
+                watched: readingPercent(book.progress) === 100,
+                started: true,
+                setFavorite: async (favorite) => {
+                  await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
+                  await changed();
+                },
+                setWatched: async (finished) => {
+                  await setTitleWatched(api, { type: "book", id: book.id }, finished);
+                  await changed();
+                },
+              },
+            })
+          }
         />
       )}
       {content === null && <MediaGridSkeleton count={8} />}
@@ -296,7 +311,7 @@ export function Home({
                   unavailable={unavailable}
                   disabled={false}
                   onOpen={() => (target ? openTitle(target) : playItem(item))}
-                  actions={() => itemActions(item, target)}
+                  actions={target?.type === "release" ? undefined : () => itemActions(item, target)}
                 >
                   {meta && <span>{meta}</span>}
                   {unavailable && <span>Not on disk</span>}

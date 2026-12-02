@@ -24,14 +24,15 @@ test("watchlist additions, removal and collection deletion keep their scope", as
     .getByRole("navigation", { name: "Saved views" })
     .getByRole("button", { name: "Watchlist" })
     .click();
-  await page.getByRole("button", { name: "Add items", exact: true }).click();
+  await page.getByRole("button", { name: "Add titles", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Add Nightfall", exact: true }).click();
   await expect(dialog.locator('[aria-busy="true"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   const watchlist = page.getByRole("list", { name: "Watchlist entries" });
   await expect(watchlist.getByRole("listitem")).toHaveCount(1);
-  await watchlist.getByRole("button", { name: "Remove Nightfall" }).click();
+  await watchlist.getByRole("button", { name: "More for Nightfall", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remove from watchlist", exact: true }).click();
   await expect(watchlist.getByRole("listitem")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Saved views" })
@@ -43,6 +44,57 @@ test("watchlist additions, removal and collection deletion keep their scope", as
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Weekend films" })).toBeVisible();
   await page.getByRole("button", { name: "Delete collection", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete collection", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "No collections yet" })).toBeVisible();
+  expect(unhandled).toEqual([]);
+});
+
+test("context menus stay title-scoped and manage collection cards", async ({ page }) => {
+  const { unhandled } = await uiFlowFixture(page);
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto("/");
+  await navigate(page, "Movies");
+  await page
+    .getByRole("list", { name: "Movies" })
+    .getByRole("button", { name: /^Nightfall/ })
+    .click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Nightfall actions" });
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Play",
+    "Details",
+    "Add to favorites",
+    "Mark as watched",
+    "Add to watchlist",
+    "Change artwork",
+    "Delete files",
+  ]);
+  await page.evaluate(() => document.querySelector("main")!.dispatchEvent(new Event("scroll")));
+  await expect(menu).toBeVisible();
+  await page
+    .getByRole("list", { name: "Movies" })
+    .getByRole("button", { name: /^Nightfall/ })
+    .evaluate((poster) => {
+      let scroller = poster.parentElement;
+      while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+        scroller = scroller.parentElement;
+      (scroller ?? document.scrollingElement!).scrollBy(0, 120);
+    });
+  await expect(menu).toHaveCount(0);
+  await navigate(page, "Collections");
+  const card = page.getByRole("button", { name: "Weekend films 2 items", exact: true });
+  await card.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const rename = page.getByRole("dialog", { name: "Rename collection", exact: true });
+  await rename.getByLabel("Name", { exact: true }).fill("Weekend picks");
+  await rename.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(rename).toHaveCount(0);
+  const renamed = page.getByRole("button", { name: "Weekend picks 2 items", exact: true });
+  await renamed.focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Delete collection", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete collection", exact: true })
@@ -167,10 +219,12 @@ for (const width of [1440, 390]) {
     await navigate(page, "Downloads");
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "42");
     await expect(page.getByRole("button", { name: "Pause download" })).toBeVisible();
-    await expect(page.getByRole("status").first()).toContainText("WireGuard · 203.0.113.7");
+    await expect(
+      page.getByRole("status").filter({ hasText: "WireGuard · 203.0.113.7" }),
+    ).toBeVisible();
     await expect(page.getByText("24.0 MB/s").first()).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
-    await expect(page.locator(".app-content > .reveal")).toHaveCSS("overflow", "visible");
+    await expect(page.locator(".app-content > .page-transition")).toHaveCSS("overflow", "visible");
     await expect(page.getByRole("button", { name: "Pause download" })).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(`downloads-${width}.png`), fullPage: true });
     await page.getByRole("button", { name: "Upload NZB" }).click();

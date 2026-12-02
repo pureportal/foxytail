@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { BookCategory, BookSeries, Identity } from "@foxytail/contracts";
+import type { Book, BookCategory, BookSeries, Identity } from "@foxytail/contracts";
 import {
   Books as Model,
   activeBookFilterCount,
@@ -165,6 +165,19 @@ export function Books({
     window.scrollTo({ top: 0 });
   };
   const open = (book: string) => onRoute({ detail: book, search: listKey });
+  const actions = (book: Book) =>
+    bookActions({
+      admin,
+      run,
+      open: () => open(book.id),
+      state: {
+        favorite: book.favorite,
+        watched: readingPercent(book.progress) === 100,
+        started: (readingPercent(book.progress) ?? 0) > 0,
+        setFavorite: (favorite) => model.setFavorite(book, favorite),
+        setWatched: (finished) => model.markFinished(book, finished),
+      },
+    });
   const openReader = (file: string) =>
     onRoute({
       detail: route.detail,
@@ -205,6 +218,7 @@ export function Books({
                 : openReader
             }
             onOpen={open}
+            actions={actions}
             onBrowse={browse}
             onFinished={(finished) =>
               void run(() => model.markFinished(state.selected!.book, finished))
@@ -285,7 +299,7 @@ export function Books({
             )}
           </div>
           {!filtered && state.reading.length > 0 && (
-            <ReadingShelf api={api} books={state.reading} onOpen={open} />
+            <ReadingShelf api={api} books={state.reading} onOpen={open} actions={actions} />
           )}
           <TitleFilters
             label="Books"
@@ -437,23 +451,7 @@ export function Books({
                   book={book}
                   disabled={state.busy}
                   onOpen={() => open(book.id)}
-                  actions={() =>
-                    bookActions({
-                      api,
-                      admin,
-                      run,
-                      manage,
-                      libraryId: book.library_id,
-                      open: () => open(book.id),
-                      state: {
-                        favorite: book.favorite,
-                        watched: readingPercent(book.progress) === 100,
-                        started: (readingPercent(book.progress) ?? 0) > 0,
-                        setFavorite: (favorite) => model.setFavorite(book, favorite),
-                        setWatched: (finished) => model.markFinished(book, finished),
-                      },
-                    })
-                  }
+                  actions={() => actions(book)}
                 />
               ))}
             </ul>

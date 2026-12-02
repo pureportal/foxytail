@@ -163,9 +163,23 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
 
   await categories.getByRole("button", { name: "Manga", exact: true }).click();
   await grid.getByRole("button", { name: /^Tetsuo by Katsuhiro Otomo/ }).click();
-  await expect(page.getByRole("list", { name: "Akira volumes" }).getByRole("listitem")).toHaveCount(
-    2,
-  );
+  const volumes = page.getByRole("list", { name: "Akira volumes" });
+  await expect(volumes.getByRole("listitem")).toHaveCount(2);
+  await expect(volumes.getByRole("button", { name: "More for Tetsuo" })).toHaveCount(0);
+  await volumes
+    .getByRole("button", { name: /^Kaneda by Katsuhiro Otomo/ })
+    .click({ button: "right" });
+  const volumeMenu = page.getByRole("menu", { name: "Kaneda actions" });
+  await expect(volumeMenu.getByRole("menuitem")).toHaveText([
+    "Details",
+    "Add to favorites",
+    "Mark as finished",
+  ]);
+  await volumeMenu.getByRole("menuitem", { name: "Add to favorites" }).click();
+  await volumes.getByRole("button", { name: "More for Kaneda" }).click();
+  await expect(volumeMenu.getByRole("menuitem", { name: "Remove from favorites" })).toBeVisible();
+  await volumeMenu.getByRole("menuitem", { name: "Remove from favorites" }).click();
+  await expect(volumeMenu).toHaveCount(0);
   await page.getByRole("button", { name: "Read", exact: true }).click();
   const comic = page.getByRole("dialog", { name: "Tetsuo" });
   await expect(comic.getByRole("img", { name: "Page 1" })).toBeVisible();

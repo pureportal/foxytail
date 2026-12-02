@@ -293,11 +293,16 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await openScreen(page, "Collections");
     const saved = page.getByRole("region", { name: "Saved library" });
     await createCollection(page, "Movie works", library.id);
-    await addCollectionItems(page, ["Catalog Movie (Movie)"]);
+    await addCollectionItems(page, ["Catalog Movie (2025)"]);
     const entry = saved.getByRole("list", { name: "Collection entries" });
-    await entry.getByRole("button", { name: "Add to watchlist" }).click();
-    await expect(entry.getByRole("button", { name: "Remove from watchlist" })).toBeVisible();
-    await entry.getByRole("button", { name: "Catalog Movie", exact: true }).click();
+    await entry.getByRole("button", { name: "More for Catalog Movie", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add to watchlist", exact: true }).click();
+    await entry.getByRole("button", { name: "More for Catalog Movie", exact: true }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Remove from watchlist", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await entry.getByRole("button", { name: "Catalog Movie (2025)", exact: true }).click();
     await expect(
       catalog.getByRole("heading", { name: "Catalog Movie", exact: true }),
     ).toBeVisible();

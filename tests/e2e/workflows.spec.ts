@@ -111,6 +111,21 @@ test.describe.serial("Real server workflows", () => {
   });
   test("home cards open the title details instead of playing", async ({ page }) => {
     await signIn(page);
+    const homeMovie = shelfCard(page, "movies", "Synthetic Movie");
+    const toggleWatchlist = async (label: string) => {
+      await homeMovie
+        .getByRole("button", { name: "More for Synthetic Movie", exact: true })
+        .click();
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    };
+    await toggleWatchlist("Add to watchlist");
+    await toggleWatchlist("Remove from watchlist");
+    await homeMovie.getByRole("button", { name: "More for Synthetic Movie", exact: true }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Add to watchlist", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await shelfCard(page, "movies", "Synthetic Movie")
       .getByRole("button", { name: "Synthetic Movie", exact: true })
       .click();
@@ -663,8 +678,9 @@ test.describe.serial("Real server workflows", () => {
       const track = page
         .locator("li")
         .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-      await track.getByRole("button", { name: "Add to queue", exact: true }).click();
-      await expect(track.getByRole("button", { name: "Add to queue", exact: true })).toBeEnabled();
+      await track.getByRole("button", { name: `More for ${title}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Add to queue", exact: true }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
     }
     await navigation.getByRole("button", { name: "Queue", exact: true }).click();
     await expect(page.getByLabel("Queue position", { exact: true })).toHaveText("1 / 2");

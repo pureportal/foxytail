@@ -52,15 +52,26 @@ function ContextMenuPopup({
       if (!menu.current?.contains(event.target as Node)) onClose();
     };
     const close = () => onClose();
+    const placed = anchor.trigger?.getBoundingClientRect();
+    const scrolled = () => {
+      const current = anchor.trigger?.getBoundingClientRect();
+      if (
+        !placed ||
+        !current ||
+        Math.abs(current.top - placed.top) > 1 ||
+        Math.abs(current.left - placed.left) > 1
+      )
+        onClose();
+    };
     document.addEventListener("pointerdown", dismiss, true);
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", scrolled, true);
     return () => {
       document.removeEventListener("pointerdown", dismiss, true);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", scrolled, true);
     };
-  }, [onClose]);
+  }, [onClose, anchor]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
       (event.key === "Enter" && event.repeat) ||
@@ -220,15 +231,17 @@ export function useContextMenu(label: string, actions: () => MenuAction[]) {
 
 export function MoreButton({
   label,
+  inline = false,
   onOpen,
 }: {
   label: string;
+  inline?: boolean;
   onOpen: (element: HTMLElement) => void;
 }) {
   return (
     <button
       type="button"
-      className="more-button"
+      className={inline ? "icon-button" : "more-button"}
       aria-label={label}
       aria-haspopup="menu"
       onClick={(event) => {

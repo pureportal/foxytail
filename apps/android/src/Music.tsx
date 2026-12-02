@@ -76,6 +76,7 @@ export function Music({
           model={library}
           run={run}
           play={play}
+          queue={queue}
           returnTo={
             returnTo && initialRelease ? { ...returnTo, release: initialRelease } : undefined
           }

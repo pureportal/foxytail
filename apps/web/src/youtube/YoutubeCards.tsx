@@ -9,6 +9,7 @@ import {
   youtubeVideoCount,
   type YoutubeView,
 } from "@foxytail/features";
+import { useContextMenu } from "../ContextMenu";
 import { Icon } from "../Icon";
 
 export type OpenView = (view: YoutubeView) => void;
@@ -58,6 +59,13 @@ export function VideoCard({
   const watch = () => open({ kind: "watch", video: video.id, list, start: null });
   const channel = () => open({ kind: "channel", channel: video.channel_id, tab: "videos" });
   const classes = ["yt-video", compact && "yt-video-compact", video.watched && "yt-video-watched"];
+  const context = useContextMenu(`${video.title} actions`, () => [
+    { label: progress !== null ? "Resume" : "Play", icon: "play", onSelect: watch },
+    { label: "Go to channel", icon: "user", onSelect: channel },
+    ...(onDismiss
+      ? [{ label: "Remove from Continue watching", icon: "close" as const, onSelect: onDismiss }]
+      : []),
+  ]);
   return (
     <li
       className={classes.filter(Boolean).join(" ")}
@@ -71,6 +79,7 @@ export function VideoCard({
         tabIndex={-1}
         aria-hidden="true"
         onClick={watch}
+        {...context.triggerProps}
       >
         <Thumbnail src={video.thumbnail}>
           {video.watched && <span className="yt-badge yt-badge-watched">Watched</span>}
@@ -95,7 +104,12 @@ export function VideoCard({
           </button>
         )}
         <div className="yt-video-text">
-          <button type="button" className="yt-video-title" onClick={watch}>
+          <button
+            type="button"
+            className="yt-video-title"
+            onClick={watch}
+            {...context.triggerProps}
+          >
             {video.title}
           </button>
           <span className="yt-video-meta">
@@ -116,6 +130,7 @@ export function VideoCard({
           <Icon name="close" />
         </button>
       )}
+      {context.menu}
     </li>
   );
 }

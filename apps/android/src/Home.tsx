@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, View, Platform } from "react-native";
-import type { Api } from "@foxytail/sdk";
+import { FlatList, Pressable, ScrollView, ToastAndroid, View, Platform } from "react-native";
+import { watchlist_save, type Api } from "@foxytail/sdk";
 import type { Book, Identity, Item, RequestSummary } from "@foxytail/contracts";
 import {
   cachedHome,
@@ -25,6 +25,7 @@ import { Button, pageScroll, IconButton, SearchField } from "./controls";
 import { CatalogSearch } from "./CatalogSearch";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { MediaPoster, usePosterWidth, type PosterAction } from "./MediaPoster";
+import { bookActions } from "./catalogActions";
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
@@ -343,6 +344,10 @@ export function Home({
   };
   const itemActions = (item: Item, target: TitleTarget | null): PosterAction[] => {
     const playable = !titleOnly(target);
+    const watchTarget =
+      target?.type === "movie" || target?.type === "series"
+        ? { type: target.type, id: target.id }
+        : null;
     return [
       ...(playable
         ? [
@@ -360,18 +365,23 @@ export function Home({
         title: choice.label,
         action: () => change(() => applyChoice(api, item, target, choice)),
       })),
-      ...(identity.admin
+      ...(watchTarget
         ? [
-            { title: "Edit metadata", action: () => setEditing(item) },
             {
-              title: "Scan library",
+              title: item.watchlisted ? "Remove from watchlist" : "Add to watchlist",
               action: () =>
-                void run(async () => {
-                  await api.request(`/api/v1/libraries/${item.library_id}/scan`, "POST");
+                change(async () => {
+                  const saved = !item.watchlisted;
+                  await watchlist_save(api, { target: watchTarget, saved });
+                  ToastAndroid.show(
+                    saved ? "Added to watchlist" : "Removed from watchlist",
+                    ToastAndroid.SHORT,
+                  );
                 }),
             },
           ]
         : []),
+      ...(identity.admin ? [{ title: "Edit metadata", action: () => setEditing(item) }] : []),
     ];
   };
   const poster = (item: Item) => {
@@ -492,6 +502,25 @@ export function Home({
                   progress={(readingPercent(book.progress) ?? 0) / 100}
                   width={posterWidth}
                   open={() => open({ type: "book", id: book.id })}
+                  actions={() =>
+                    bookActions({
+                      run,
+                      open: () => open({ type: "book", id: book.id }),
+                      state: {
+                        favorite: book.favorite,
+                        watched: readingPercent(book.progress) === 100,
+                        started: true,
+                        setFavorite: async (favorite) => {
+                          await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
+                          setVersion((value) => value + 1);
+                        },
+                        setWatched: async (finished) => {
+                          await setTitleWatched(api, { type: "book", id: book.id }, finished);
+                          setVersion((value) => value + 1);
+                        },
+                      },
+                    })
+                  }
                 />
               )}
             />

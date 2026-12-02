@@ -48,7 +48,7 @@ export function MusicTracks({
               disabled={queueState.busy}
               action={() =>
                 void run(async () => {
-                  await queue.enqueue(track.id);
+                  await queue.enqueue([track.id]);
                   await Media.syncMusicQueue();
                 })
               }

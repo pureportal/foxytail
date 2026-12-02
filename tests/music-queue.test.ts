@@ -97,7 +97,7 @@ test("repeat and shuffle use canonical server operations and preserve the return
 test("queue writes serialize rapid edits and recover from a failed save without losing state", async () => {
   const { model, writes, fail } = fixture();
   await model.restore();
-  await Promise.all([model.enqueue("d"), model.enqueue("e"), model.advance(1)]);
+  await Promise.all([model.enqueue(["d"]), model.enqueue(["e"]), model.advance(1)]);
   assert.deepEqual(model.getSnapshot().queue.items, ["a", "b", "c", "d", "e"]);
   assert.equal(writes.length, 3);
   const before = model.getSnapshot().queue;
@@ -117,7 +117,7 @@ test("a stale restored queue cannot overwrite a newer accepted edit", async () =
   const other = new MusicQueue(api);
   await model.restore();
   await other.restore();
-  await model.enqueue("d");
+  await model.enqueue(["d"]);
   await assert.rejects(other.clear(), /queue_changed/);
   assert.equal(other.getSnapshot().busy, false);
   await other.restore();

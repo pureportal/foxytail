@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Item, TelevisionEpisode } from "@foxytail/contracts";
 import { resolutionLabel } from "@foxytail/features";
+import { useContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { DownloadButton } from "./offline/DownloadButton";
 import "./episode-list.css";
@@ -76,17 +77,28 @@ function EpisodeRow({
   const position = item?.position ?? 0;
   const resume = !episode.watched && position > 0;
   const playable = !loading && episode.available && item?.available !== false && Boolean(item);
+  const start = () => {
+    if (!item) return;
+    if (version) play(item);
+    else playFrom(episode);
+  };
+  const context = useContextMenu(`${title} actions`, () => [
+    { label: resume ? "Resume" : "Play", icon: "play", disabled: !playable, onSelect: start },
+    {
+      label: episode.watched ? "Mark unwatched" : "Mark watched",
+      icon: episode.watched ? "replay" : "check",
+      disabled: loading || !episode.versions.length,
+      onSelect: () => onWatched(episode),
+    },
+  ]);
   return (
     <li className={`episode-row${episode.watched ? " episode-row-watched" : ""}`}>
       <button
         className="episode-open"
         disabled={!playable}
         aria-label={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.display_number}${episode.title || episode.display_title ? `, ${title}` : ""}`}
-        onClick={() => {
-          if (!item) return;
-          if (version) play(item);
-          else playFrom(episode);
-        }}
+        onClick={start}
+        {...context.triggerProps}
       >
         <span className="episode-number" aria-hidden="true">
           {number}
@@ -143,6 +155,7 @@ function EpisodeRow({
           </select>
         </label>
       )}
+      {context.menu}
     </li>
   );
 }

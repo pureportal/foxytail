@@ -536,12 +536,8 @@ export function Television({
                   }}
                   actions={() =>
                     seriesActions({
-                      api,
                       admin,
                       run,
-                      manage,
-                      id: series.id,
-                      libraryId: series.library_id,
                       available: series.available_count > 0,
                       state: {
                         favorite: series.favorite,
@@ -550,6 +546,11 @@ export function Television({
                         started: series.watched_count > 0,
                         setFavorite: (favorite) => model.setFavorite(series.id, favorite),
                         setWatched: (watched) => model.setWatched(series.id, watched),
+                      },
+                      watchlist: {
+                        watchlisted: series.watchlisted,
+                        setWatchlisted: (watchlisted) =>
+                          model.setWatchlisted(series.id, watchlisted),
                       },
                       open: () => onRoute({ detail: series.id, search: route.search }),
                       playNext: () => void run(() => playNext(series.id)),

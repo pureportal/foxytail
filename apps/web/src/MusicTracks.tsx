@@ -1,6 +1,78 @@
 import { useSyncExternalStore } from "react";
+import type { Item } from "@foxytail/contracts";
 import type { MusicQueue, Playlists } from "@foxytail/features";
+import { MoreButton, useContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
+
+function TrackRow({
+  track,
+  playBusy,
+  queueReady,
+  playlist,
+  onPlay,
+  onQueue,
+  onAdd,
+  onAlbum,
+}: {
+  track: Item;
+  playBusy: boolean;
+  queueReady: boolean;
+  playlist: { added: boolean; busy: boolean } | null;
+  onPlay: () => void;
+  onQueue: () => void;
+  onAdd: () => void;
+  onAlbum: (() => void) | null;
+}) {
+  const album = typeof track.metadata.album === "string" ? track.metadata.album : null;
+  const context = useContextMenu(`${track.title} actions`, () => [
+    { label: "Play", icon: "play", disabled: playBusy, onSelect: onPlay },
+    { label: "Add to queue", icon: "plus", disabled: !queueReady, onSelect: onQueue },
+    ...(playlist
+      ? [
+          {
+            label: "Add to playlist",
+            icon: "music" as const,
+            disabled: playlist.added || playlist.busy,
+            onSelect: onAdd,
+          },
+        ]
+      : []),
+    ...(onAlbum ? [{ label: "Go to album", icon: "disk" as const, onSelect: onAlbum }] : []),
+  ]);
+  return (
+    <li onContextMenu={context.triggerProps.onContextMenu}>
+      <div className="music-track-copy">
+        <h2>{track.title}</h2>
+        {typeof track.metadata.artist === "string" && <span>{track.metadata.artist}</span>}
+        {album &&
+          (onAlbum ? (
+            <button type="button" className="link-button" onClick={onAlbum}>
+              {album}
+            </button>
+          ) : (
+            <span>{album}</span>
+          ))}
+      </div>
+      <div className="actions">
+        <button
+          className="icon-button"
+          aria-label={`Play ${track.title}`}
+          disabled={playBusy}
+          onClick={onPlay}
+        >
+          <Icon name="play" filled />
+        </button>
+        {playlist && (
+          <button disabled={playlist.added || playlist.busy} onClick={onAdd}>
+            Add to playlist
+          </button>
+        )}
+        <MoreButton inline label={`More for ${track.title}`} onOpen={context.openFrom} />
+      </div>
+      {context.menu}
+    </li>
+  );
+}
 
 export function MusicTracks({
   model,
@@ -38,56 +110,28 @@ export function MusicTracks({
       )}
       <ul className="rows music-track-list">
         {state.tracks.map((track) => (
-          <li key={track.id}>
-            <div className="music-track-copy">
-              <h2>{track.title}</h2>
-              {typeof track.metadata.artist === "string" && <span>{track.metadata.artist}</span>}
-              {typeof track.metadata.album === "string" &&
-                (track.release_id ? (
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => openAlbum(track.release_id!)}
-                  >
-                    {track.metadata.album}
-                  </button>
-                ) : (
-                  <span>{track.metadata.album}</span>
-                ))}
-            </div>
-            <div className="actions">
-              <button
-                className="icon-button"
-                aria-label={`Play ${track.title}`}
-                disabled={queueState.busy}
-                onClick={() => void run(() => play([track.id]))}
-              >
-                <Icon name="play" filled />
-              </button>
-              <button
-                disabled={!queueState.loaded || queueState.busy}
-                onClick={() =>
-                  void run(async () => {
-                    await queue.enqueue(track.id);
-                  })
-                }
-              >
-                Add to queue
-              </button>
-              {state.selected?.kind === "manual" && (
-                <button
-                  disabled={
-                    state.busy ||
-                    state.loading ||
-                    state.selected.items.some((item) => item.id === track.id)
+          <TrackRow
+            key={track.id}
+            track={track}
+            playBusy={queueState.busy}
+            queueReady={queueState.loaded && !queueState.busy}
+            playlist={
+              state.selected?.kind === "manual"
+                ? {
+                    added: state.selected.items.some((item) => item.id === track.id),
+                    busy: state.busy || state.loading,
                   }
-                  onClick={() => void run(() => model.add(track.id))}
-                >
-                  Add to playlist
-                </button>
-              )}
-            </div>
-          </li>
+                : null
+            }
+            onPlay={() => void run(() => play([track.id]))}
+            onQueue={() =>
+              void run(async () => {
+                await queue.enqueue([track.id]);
+              })
+            }
+            onAdd={() => void run(() => model.add(track.id))}
+            onAlbum={track.release_id ? () => openAlbum(track.release_id!) : null}
+          />
         ))}
       </ul>
       {state.nextCursor && (

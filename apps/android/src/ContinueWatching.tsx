@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import { catalog_dismiss_continue_watching, type Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
@@ -239,24 +239,23 @@ export function ContinueWatching({
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
   const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
+  const generation = useRef(0);
+  const reload = useCallback(async () => {
+    const requested = ++generation.current;
+    const result = await loadContinueWatching(api);
+    if (requested === generation.current) setItems(result);
+  }, [api]);
   useEffect(() => {
-    let current = true;
-    const timer = setTimeout(
-      () =>
-        void run(async () => {
-          const result = await loadContinueWatching(api);
-          if (current) setItems(result);
-        }),
-      150,
-    );
+    const timer = setTimeout(() => void run(reload), 150);
     return () => {
-      current = false;
       clearTimeout(timer);
+      generation.current++;
     };
-  }, [api, version, run]);
+  }, [reload, version, run]);
   const dismiss = useCallback(
     (item: Item) =>
       void run(async () => {
+        generation.current++;
         setItems(items.filter((entry) => entry.id !== item.id));
         try {
           await catalog_dismiss_continue_watching(api, { id: item.id });
@@ -264,8 +263,9 @@ export function ContinueWatching({
           setItems(items);
           throw error;
         }
+        await reload();
       }),
-    [api, run, items],
+    [api, run, items, reload],
   );
   if (items.length === 0) return null;
   const featured = items.find((item) => item.artwork?.backdrop_fingerprint);

@@ -348,16 +348,19 @@ export class MusicLibrary {
         });
     });
   }
-  async albumItems() {
+  albumItems() {
     const selected = this.state.selected;
-    if (!selected) throw new Error("Choose an album.");
+    if (!selected) return Promise.reject(new Error("Choose an album."));
+    return this.releaseItems(selected.release.id);
+  }
+  async releaseItems(release: string) {
     const generation = this.generation;
     const items: MusicTrack[] = [];
     const cursors = new Set<string>();
     let cursor: string | null = null;
     do {
       const result: MusicTrackPage = await this.api.request<MusicTrackPage>(
-        `/api/v1/music/releases/${encodeURIComponent(selected.release.id)}/tracks?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/music/releases/${encodeURIComponent(release)}/tracks?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       );
       if (generation !== this.generation) throw new Error("The selected album changed.");
       items.push(...result.items);

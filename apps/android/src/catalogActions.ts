@@ -1,6 +1,4 @@
-import { ToastAndroid } from "react-native";
-import type { Api } from "@foxytail/sdk";
-import { titleStateChoices } from "@foxytail/features";
+import { titleStateChoices, type StatefulTitle } from "@foxytail/features";
 import type { PosterAction } from "./MediaPoster";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
@@ -13,55 +11,43 @@ export type TitleState = {
   setWatched: (watched: boolean) => Promise<void>;
 };
 
-type Common = {
-  api: Api;
-  admin: boolean;
-  run: Run;
-  id: string;
-  libraryId: string;
-  available: boolean;
-  state: TitleState;
-  open: () => void;
-  editArtwork: () => void;
-  manageLibraries: () => void;
+export type WatchlistState = {
+  watchlisted: boolean;
+  setWatchlisted: (watchlisted: boolean) => Promise<void>;
 };
 
+type Common = {
+  admin: boolean;
+  run: Run;
+  available: boolean;
+  state: TitleState;
+  watchlist: WatchlistState;
+  open: () => void;
+  editArtwork?: () => void;
+};
+
+function stateEntries(type: StatefulTitle["type"], run: Run, state: TitleState): PosterAction[] {
+  return titleStateChoices(type, state).map((choice) => ({
+    title: choice.label,
+    action: () =>
+      void run(() =>
+        choice.kind === "favorite"
+          ? state.setFavorite(choice.value)
+          : state.setWatched(choice.value),
+      ),
+  }));
+}
+
 function shared(type: "movie" | "series", options: Common): PosterAction[] {
-  const { api, admin, run, state } = options;
+  const { run, state, watchlist } = options;
   return [
-    ...titleStateChoices(type, state).map((choice) => ({
-      title: choice.label,
-      action: () =>
-        void run(() =>
-          choice.kind === "favorite"
-            ? state.setFavorite(choice.value)
-            : state.setWatched(choice.value),
-        ),
-    })),
+    ...stateEntries(type, run, state),
     {
-      title: "Add to watchlist",
-      action: () =>
-        void run(async () => {
-          await api.request("/api/v1/watchlist", "PUT", {
-            target: { type, id: options.id },
-            saved: true,
-          });
-          ToastAndroid.show("Added to watchlist", ToastAndroid.SHORT);
-        }),
+      title: watchlist.watchlisted ? "Remove from watchlist" : "Add to watchlist",
+      action: () => void run(() => watchlist.setWatchlisted(!watchlist.watchlisted)),
     },
-    ...(admin
-      ? [
-          { title: "Change artwork", action: options.editArtwork },
-          {
-            title: "Scan library",
-            action: () =>
-              void run(async () => {
-                await api.request(`/api/v1/libraries/${options.libraryId}/scan`, "POST");
-                ToastAndroid.show("Library scan started", ToastAndroid.SHORT);
-              }),
-          },
-          { title: "Library settings", action: options.manageLibraries },
-        ]
+    ...(options.admin && options.editArtwork
+      ? [{ title: "Change artwork", action: options.editArtwork }]
       : []),
   ];
 }
@@ -74,18 +60,23 @@ export function movieActions(
     { title: "Details", action: options.open },
     ...shared("movie", options),
     ...(options.admin && options.deleteFiles
-      ? [{ title: "Delete files", action: options.deleteFiles }]
+      ? [{ title: "Delete files", destructive: true, action: options.deleteFiles }]
       : []),
   ];
 }
 
+export function bookActions(options: {
+  run: Run;
+  state: TitleState;
+  open: () => void;
+}): PosterAction[] {
+  const { run, state } = options;
+  return [{ title: "Details", action: options.open }, ...stateEntries("book", run, state)];
+}
+
 export function seriesActions(options: Common & { playNext: () => void }): PosterAction[] {
   return [
-    {
-      title: "Play next",
-      disabled: !options.available,
-      action: options.playNext,
-    },
+    { title: "Play next", disabled: !options.available, action: options.playNext },
     { title: "Episodes", action: options.open },
     ...shared("series", options),
   ];

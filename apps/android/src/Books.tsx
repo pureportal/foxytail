@@ -31,6 +31,7 @@ import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./Medi
 import { useTheme } from "./ThemeProvider";
 import { BookReader, androidReadable } from "./books/BookReader";
 import { TitleStateButtons } from "./TitleStateButtons";
+import { bookActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
@@ -112,6 +113,18 @@ export function Books({
   const shelfWidth = usePosterWidth();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const actions = (book: Book) =>
+    bookActions({
+      run,
+      open: () => void run(() => model.select(book.id)),
+      state: {
+        favorite: book.favorite,
+        watched: readingPercent(book.progress) === 100,
+        started: (readingPercent(book.progress) ?? 0) > 0,
+        setFavorite: (favorite) => model.setFavorite(book, favorite),
+        setWatched: (finished) => model.markFinished(book, finished),
+      },
+    });
   const [category, setCategory] = useState<BookCategory | "">("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -358,6 +371,7 @@ export function Books({
                       meta={meta(other)}
                       width={shelfWidth}
                       open={() => void run(() => model.select(other.id))}
+                      actions={() => actions(other)}
                     />
                   )}
                 />
@@ -376,6 +390,7 @@ export function Books({
             columns={grid.columns}
             disabled={item.id === book.id}
             open={() => void run(() => model.select(item.id))}
+            actions={() => actions(item)}
           />
         )}
       />
@@ -464,6 +479,7 @@ export function Books({
                     meta={meta(book)}
                     width={shelfWidth}
                     open={() => void run(() => model.select(book.id))}
+                    actions={() => actions(book)}
                   />
                 )}
               />
@@ -530,6 +546,7 @@ export function Books({
               void run(() => model.select(row.book.id));
             }}
             {...memory.focusProps(row.book.id)}
+            actions={() => actions(row.book)}
           />
         ) : (
           <MediaPoster

@@ -66,6 +66,7 @@ export function Music({
           model={library}
           run={run}
           play={play}
+          queue={queue}
           initialRelease={initialRelease}
         />
       </div>

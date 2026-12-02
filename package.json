@@ -61,6 +61,7 @@
     "test:native:releases": "cargo build --locked --package media-server && pnpm build && node tests/native/release-pagination.mjs",
     "test:native:release-choice": "cargo build --locked --package media-server && pnpm build && node tests/native/release-choice.mjs",
     "test:native:movie-completion": "cargo build --locked --package media-server && pnpm build && node tests/native/movie-completion.mjs",
+    "test:native:context-menus": "cargo build --locked --package media-server && pnpm build && node tests/native/context-menus.mjs",
     "test:native:invitations": "cargo build --locked --package media-server && pnpm build && node tests/native/invitations.mjs",
     "test:native:credentials": "cargo build --locked --package media-server && pnpm build && node tests/native/device-credentials.mjs",
     "test:native:discovery": "cargo build --locked --package media-server && pnpm build && node tests/native/discovery.mjs",

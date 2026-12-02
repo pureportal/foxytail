@@ -11,12 +11,15 @@ import {
   trackSeconds,
   type MusicBrowse,
   type MusicLibrary as Library,
+  type MusicQueue,
 } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { MediaHero } from "./MediaHero";
 import { Icon } from "./Icon";
+import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
 import { Spinner } from "./Spinner";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { DownloadButton } from "./offline/DownloadButton";
 import "./title-filters.css";
 
@@ -78,27 +81,76 @@ function TrackCredits({
   );
 }
 
+function AlbumTrack({
+  track,
+  number,
+  albumArtists,
+  disabled,
+  onArtist,
+  onPlay,
+  onQueue,
+}: {
+  track: MusicTrack;
+  number: string;
+  albumArtists: string;
+  disabled: boolean;
+  onArtist: (id: string) => void;
+  onPlay: () => void;
+  onQueue: () => void;
+}) {
+  const context = useContextMenu(`${track.item.title} actions`, () => [
+    { label: "Play", icon: "play", onSelect: onPlay },
+    { label: "Add to queue", icon: "plus", onSelect: onQueue },
+  ]);
+  return (
+    <li className="album-track">
+      <button
+        className="album-track-play"
+        aria-label={`Play ${track.item.title}`}
+        onClick={onPlay}
+        {...context.triggerProps}
+      >
+        <span className="album-track-number">{number}</span>
+        <span className="album-track-title">{track.item.title}</span>
+        <Icon name="play" filled />
+      </button>
+      <span className="album-track-duration">{trackDuration(trackSeconds(track.item))}</span>
+      <TrackCredits
+        track={track}
+        albumArtists={albumArtists}
+        disabled={disabled}
+        onArtist={onArtist}
+      />
+      {context.menu}
+    </li>
+  );
+}
+
 function AlbumCard({
   api,
   release,
   showArtists,
   disabled,
   onOpen,
+  actions,
 }: {
   api: Api;
   release: MusicRelease;
   showArtists: boolean;
   disabled: boolean;
   onOpen: () => void;
+  actions: () => MenuAction[];
 }) {
   const artists = showArtists ? creditNames(releaseCredits(release.artists)) : "";
+  const context = useContextMenu(`${release.title} actions`, actions);
   return (
-    <article>
+    <article className="album-card-item">
       <button
         className="album-card"
         disabled={disabled}
         aria-label={`Open ${release.title}`}
         onClick={onOpen}
+        {...context.triggerProps}
       >
         {release.artwork && <ArtworkImage api={api} artwork={release.artwork} square />}
         {!release.artwork && (
@@ -111,6 +163,8 @@ function AlbumCard({
         {release.edition && <p>{release.edition}</p>}
         {release.year && <p>{release.year}</p>}
       </button>
+      <MoreButton label={`More for ${release.title}`} onOpen={context.openFrom} />
+      {context.menu}
     </article>
   );
 }
@@ -121,6 +175,7 @@ export function MusicLibrary({
   model,
   run,
   play,
+  queue,
   initialRelease,
 }: {
   api: Api;
@@ -128,6 +183,7 @@ export function MusicLibrary({
   model: Library;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
+  queue: MusicQueue;
   initialRelease?: string | null;
 }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -157,6 +213,31 @@ export function MusicLibrary({
       : null,
   ].filter((filter) => filter !== null);
   const duration = !state.trackCursor ? albumDuration(state.tracks) : null;
+  const albumActions = (release: MusicRelease): MenuAction[] => [
+    {
+      label: "Play album",
+      icon: "play",
+      onSelect: () => void run(async () => play(await model.releaseItems(release.id))),
+    },
+    {
+      label: "Add to queue",
+      icon: "plus",
+      onSelect: () =>
+        void run(async () => {
+          await queue.enqueue(await model.releaseItems(release.id));
+        }),
+    },
+    ...(admin
+      ? [
+          "separator" as const,
+          {
+            label: "Edit album",
+            icon: "edit",
+            onSelect: () => setEditor({ kind: "release", id: release.id }),
+          } as const,
+        ]
+      : []),
+  ];
   return (
     <section aria-label="Music library">
       {editor && admin && (
@@ -267,41 +348,34 @@ export function MusicLibrary({
           </MediaHero>
           <ol className="album-tracks">
             {state.tracks.map((track) => (
-              <li key={track.item.id} className="album-track">
-                <button
-                  className="album-track-play"
-                  aria-label={`Play ${track.item.title}`}
-                  onClick={() =>
-                    void run(async () => {
-                      const ids = await model.albumItems();
-                      const position = ids.indexOf(track.item.id);
-                      if (position < 0)
-                        throw new Error(
-                          "This track is unavailable. Refresh music and choose another track.",
-                        );
-                      await play(ids, position);
-                    })
-                  }
-                >
-                  <span className="album-track-number">
-                    {state.selected!.discs.length > 1 && track.disc_number != null
-                      ? `${track.disc_number}.`
-                      : ""}
-                    {track.number ?? track.position_label}
-                  </span>
-                  <span className="album-track-title">{track.item.title}</span>
-                  <Icon name="play" filled />
-                </button>
-                <span className="album-track-duration">
-                  {trackDuration(trackSeconds(track.item))}
-                </span>
-                <TrackCredits
-                  track={track}
-                  albumArtists={albumArtists}
-                  disabled={state.loading}
-                  onArtist={openArtist}
-                />
-              </li>
+              <AlbumTrack
+                key={track.item.id}
+                track={track}
+                number={`${
+                  state.selected!.discs.length > 1 && track.disc_number != null
+                    ? `${track.disc_number}.`
+                    : ""
+                }${track.number ?? track.position_label}`}
+                albumArtists={albumArtists}
+                disabled={state.loading}
+                onArtist={openArtist}
+                onPlay={() =>
+                  void run(async () => {
+                    const ids = await model.albumItems();
+                    const position = ids.indexOf(track.item.id);
+                    if (position < 0)
+                      throw new Error(
+                        "This track is unavailable. Refresh music and choose another track.",
+                      );
+                    await play(ids, position);
+                  })
+                }
+                onQueue={() =>
+                  void run(async () => {
+                    await queue.enqueue([track.item.id]);
+                  })
+                }
+              />
             ))}
           </ol>
           {state.trackCursor && (
@@ -331,6 +405,7 @@ export function MusicLibrary({
                     showArtists={false}
                     disabled={state.loading}
                     onOpen={() => void run(() => model.selectRelease(release.id))}
+                    actions={() => albumActions(release)}
                   />
                 ))}
               </div>
@@ -433,6 +508,7 @@ export function MusicLibrary({
               </h2>
             </div>
           )}
+          {state.loading && !state.releases.length && <MediaGridSkeleton square />}
           <div className="album-grid">
             {state.releases.map((release) => (
               <AlbumCard
@@ -442,6 +518,7 @@ export function MusicLibrary({
                 showArtists={!state.artist}
                 disabled={state.loading}
                 onOpen={() => void run(() => model.selectRelease(release.id))}
+                actions={() => albumActions(release)}
               />
             ))}
           </div>

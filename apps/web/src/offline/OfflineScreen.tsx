@@ -12,6 +12,7 @@ import {
   type OfflineLibrary,
 } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
+import { useContextMenu, type MenuAction } from "../ContextMenu";
 import { Icon, type IconName } from "../Icon";
 import { Modal } from "../Modal";
 import { useConfirm } from "../Confirmation";
@@ -118,11 +119,33 @@ function Entry({
   const active = transferring.has(entry.state);
   const started = entry.progress && !entry.progress.watched && entry.progress.duration > 0;
   const status = entryStatus(entry);
+  const pausable = active && entry.state !== "preparing";
+  const retryable =
+    api !== null && (entry.state === "paused" || entry.state === "failed" || entry.outdated);
+  const retryLabel = entry.outdated ? "Update" : entry.state === "paused" ? "Resume" : "Retry";
+  const pause = () => void run(() => library.pause(entry.item_id));
+  const retry = () => void run(() => library.retry(api!, owner, entry.item_id));
+  const remove = () => void run(() => library.remove(api, owner, [entry.item_id]));
+  const context = useContextMenu(`${label} actions`, (): MenuAction[] => [
+    {
+      label: "Play",
+      icon: "play",
+      disabled: entry.state !== "ready",
+      onSelect: () => onPlay(entry),
+    },
+    ...(pausable ? [{ label: "Pause download", icon: "pause" as const, onSelect: pause }] : []),
+    ...(retryable
+      ? [{ label: `${retryLabel} download`, icon: "refresh" as const, onSelect: retry }]
+      : []),
+    "separator",
+    { label: "Delete download", icon: "trash", danger: true, onSelect: remove },
+  ]);
   return (
     <div
       className="offline-entry"
       data-state={entry.state}
       data-outdated={entry.outdated || undefined}
+      onContextMenu={context.triggerProps.onContextMenu}
     >
       <button
         type="button"
@@ -159,22 +182,22 @@ function Entry({
         )}
       </span>
       <span className="offline-entry-actions">
-        {active && entry.state !== "preparing" && (
+        {pausable && (
           <button
             type="button"
             className="icon-button"
             aria-label={`Pause ${label}`}
-            onClick={() => void run(() => library.pause(entry.item_id))}
+            onClick={pause}
           >
             <Icon name="pause" />
           </button>
         )}
-        {api && (entry.state === "paused" || entry.state === "failed" || entry.outdated) && (
+        {retryable && (
           <button
             type="button"
             className="icon-button"
-            aria-label={`${entry.outdated ? "Update" : entry.state === "paused" ? "Resume" : "Retry"} ${label}`}
-            onClick={() => void run(() => library.retry(api, owner, entry.item_id))}
+            aria-label={`${retryLabel} ${label}`}
+            onClick={retry}
           >
             <Icon name={entry.state === "paused" ? "play" : "refresh"} />
           </button>
@@ -183,11 +206,12 @@ function Entry({
           type="button"
           className="icon-button"
           aria-label={`Delete ${label}`}
-          onClick={() => void run(() => library.remove(api, owner, [entry.item_id]))}
+          onClick={remove}
         >
           <Icon name="trash" />
         </button>
       </span>
+      {context.menu}
     </div>
   );
 }

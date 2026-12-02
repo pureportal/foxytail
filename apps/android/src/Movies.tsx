@@ -398,11 +398,8 @@ export function Movies({
               : {})}
             actions={() =>
               movieActions({
-                api,
                 admin,
                 run,
-                id: row.movie.id,
-                libraryId: row.movie.library_id,
                 available: row.movie.available_count > 0,
                 state: {
                   favorite: row.movie.favorite,
@@ -410,6 +407,10 @@ export function Movies({
                   started: false,
                   setFavorite: (favorite) => model.setFavorite(row.movie.id, favorite),
                   setWatched: (watched) => model.setWatched(row.movie.id, watched),
+                },
+                watchlist: {
+                  watchlisted: row.movie.watchlisted,
+                  setWatchlisted: (watchlisted) => model.setWatchlisted(row.movie.id, watchlisted),
                 },
                 open: () => openMovie(row.movie.id),
                 play: () =>
@@ -423,7 +424,6 @@ export function Movies({
                     }),
                   ),
                 editArtwork: () => setArtworkMovie(row.movie),
-                manageLibraries,
                 deleteFiles:
                   row.movie.version_count > 0
                     ? () =>

@@ -72,10 +72,10 @@ export class MusicQueue {
     );
   }
 
-  enqueue(id: string) {
+  enqueue(ids: string[]) {
     return this.serialize(() => {
       const queue = this.state.queue;
-      return this.persist({ ...queue, items: [...queue.items, id] });
+      return this.persist({ ...queue, items: [...queue.items, ...ids] });
     });
   }
 

@@ -570,11 +570,8 @@ export function Television({
             : {})}
           actions={() =>
             seriesActions({
-              api,
               admin,
               run,
-              id: item.id,
-              libraryId: item.library_id,
               available: item.available_count > 0,
               state: {
                 favorite: item.favorite,
@@ -583,13 +580,13 @@ export function Television({
                 setFavorite: (favorite) => model.setFavorite(item.id, favorite),
                 setWatched: (watched) => model.setWatched(item.id, watched),
               },
-              open: () => {
-                memory.remember(item.id);
-                void run(() => model.select(item.id));
+              watchlist: {
+                watchlisted: item.watchlisted,
+                setWatchlisted: (watchlisted) => model.setWatchlisted(item.id, watchlisted),
               },
+              open: () => openSeries(item.id),
               playNext: () => void run(() => playNext(item.id)),
               editArtwork: () => setArtworkSeries(item),
-              manageLibraries,
             })
           }
         />
