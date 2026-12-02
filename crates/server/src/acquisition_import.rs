@@ -217,7 +217,7 @@ async fn queue(
         details,
     } = pending;
     if folder.is_some() {
-        let section = crate::catalog::sections::storage_of_request(tx, request).await?;
+        let section = crate::catalog::sections::of_request(tx, request).await?;
         crate::catalog::folders::destination(tx, library, &kind, section, folder).await?;
     }
     if details["import_reinspection"] == true {
@@ -446,8 +446,7 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
     let destination = {
         let mut connection = state.db.acquire().await?;
         let section =
-            crate::catalog::sections::storage_of_request(&mut connection, acquisition.request_id)
-                .await?;
+            crate::catalog::sections::of_request(&mut connection, acquisition.request_id).await?;
         let preferred = match folder {
             Some(folder) => Some(folder),
             None => {

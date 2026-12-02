@@ -112,16 +112,6 @@ impl Section {
         self.kind() == kind
     }
 
-    pub fn storage(self) -> Self {
-        match self {
-            Self::MoviesAdult => Self::MoviesTv,
-            Self::MoviesHentai => Self::MoviesAnime,
-            Self::SeriesAdult => Self::SeriesTv,
-            Self::SeriesHentai => Self::SeriesAnime,
-            other => other,
-        }
-    }
-
     pub fn for_title(kind: &str, protected: bool, anime: bool) -> Option<Self> {
         Some(match (kind, protected, anime) {
             ("book", _, _) => Self::BooksBooks,
@@ -155,13 +145,6 @@ pub async fn of_request(
         .and_then(|source| serde_json::from_value::<Patch>(source).ok())
         .is_some_and(|source| anime(&source));
     Ok(Section::for_title(&kind, protected, anime))
-}
-
-pub async fn storage_of_request(
-    connection: &mut sqlx::PgConnection,
-    request: uuid::Uuid,
-) -> sqlx::Result<Option<Section>> {
-    Ok(of_request(connection, request).await?.map(Section::storage))
 }
 
 pub fn anime(source: &Patch) -> bool {
@@ -260,11 +243,7 @@ mod tests {
             );
             assert_eq!(Section::parse(section.value()), Some(section));
             assert!(section.accepts(section.kind()));
-            assert!(!section.storage().protected());
-            assert_eq!(section.storage().kind(), section.kind());
         }
-        assert_eq!(Section::MoviesAdult.storage(), Section::MoviesTv);
-        assert_eq!(Section::SeriesHentai.storage(), Section::SeriesAnime);
         assert!(Section::BooksComics.accepts("comic"));
         assert!(!Section::BooksBooks.accepts("manga"));
         assert_eq!(Section::BooksManga.directories(), ["Books", "Manga"]);

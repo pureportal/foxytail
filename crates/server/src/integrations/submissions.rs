@@ -56,8 +56,7 @@ pub(crate) async fn stage(
         )
         .await?;
         if input.folder_id.is_some() {
-            let section =
-                crate::catalog::sections::storage_of_request(tx, input.request_id).await?;
+            let section = crate::catalog::sections::of_request(tx, input.request_id).await?;
             crate::catalog::folders::destination(
                 tx,
                 library,
