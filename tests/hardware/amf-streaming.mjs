@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import https from "node:https";
 import path from "node:path";
 import { promisify } from "node:util";
+import { sectionFolder } from "../support/library-sections.ts";
 
 config({ quiet: true });
 assert.equal(process.platform, "win32", "This qualification requires Windows AMF hardware");
@@ -59,8 +60,9 @@ const hash = async (file) =>
 let session;
 try {
   const root = path.resolve("data", schema, "hardware");
-  await mkdir(root, { recursive: true });
-  const source = path.join(root, "Hardware AMF.mp4");
+  const folder = sectionFolder(root, "movie");
+  await mkdir(folder, { recursive: true });
+  const source = path.join(folder, "Hardware AMF.mp4");
   await execute(
     process.env.MEDIA_FFMPEG,
     [
@@ -86,8 +88,7 @@ try {
   const sourceSha256 = await hash(source);
   await api("/api/v1/libraries", "POST", {
     name: "Hardware",
-    managed: false,
-    folders: [{ kind: "movie", path: root }],
+    roots: [{ folder: root }],
   });
   const item = await until(
     async () => (await api("/api/v1/items")).items.find((item) => item.title === "Hardware AMF"),

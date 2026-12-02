@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withCacheContainers } from "./cache-fixture.mjs";
+import { containerSectionFolder } from "../support/library-sections.ts";
+import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
+
+const animeFolder = containerSectionFolder("/data/anime", "anime");
+const movieFile = `${containerSectionFolder("/data/movies", "movie")}/Film.mkv`;
 
 await withCacheContainers(
   async ({ run, image, schema, output, db, docker, api, request, until }) => {
@@ -24,17 +28,17 @@ await withCacheContainers(
       image,
       "-ec",
       `
-mkdir -p '/data/anime/Cowboy Bebop/Season 01'
-cp /data/movies/Film.mkv '/data/anime/Cowboy Bebop/Season 01/Cowboy Bebop S01E01.mkv'
-printf '%s' '<tvshow><title>Cowboy Bebop</title><uniqueid type="anilist" entity="anime">1</uniqueid></tvshow>' > '/data/anime/Cowboy Bebop/tvshow.nfo'
-printf '%s' '<episodedetails><title>Asteroid Blues</title><season>1</season><episode>1</episode></episodedetails>' > '/data/anime/Cowboy Bebop/Season 01/Cowboy Bebop S01E01.nfo'
-ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:v 1 -threads 2 '/data/anime/Cowboy Bebop/poster.png'
+mkdir -p ${libraryDirectories("/data/anime").join(" ")} '${animeFolder}/Cowboy Bebop/Season 01'
+cp ${movieFile} '${animeFolder}/Cowboy Bebop/Season 01/Cowboy Bebop S01E01.mkv'
+printf '%s' '<tvshow><title>Cowboy Bebop</title><uniqueid type="anilist" entity="anime">1</uniqueid></tvshow>' > '${animeFolder}/Cowboy Bebop/tvshow.nfo'
+printf '%s' '<episodedetails><title>Asteroid Blues</title><season>1</season><episode>1</episode></episodedetails>' > '${animeFolder}/Cowboy Bebop/Season 01/Cowboy Bebop S01E01.nfo'
+ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:v 1 -threads 2 '${animeFolder}/Cowboy Bebop/poster.png'
 `,
     );
     const library = (
       await api("/api/v1/libraries", "POST", {
         name: "Artwork sources",
-        folders: [{ kind: "anime", path: "/data/anime" }],
+        roots: [{ folder: "/data/anime" }],
       })
     ).id;
     let series;

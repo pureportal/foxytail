@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import path from "node:path";
 import pg from "pg";
 import type { ProviderOperation } from "@foxytail/contracts";
+import { sectionFolder } from "../support/library-sections";
 
 test("album requests require one complete edition and recover playable catalog tracks", async ({
   page,
@@ -15,10 +16,11 @@ test("album requests require one complete edition and recover playable catalog t
   const schema = process.env.MEDIA_DB_SCHEMA!;
   expect(schema).toMatch(/^e2e_[a-f0-9]{16}$/);
   const root = path.resolve("data", schema, `release-groups-${randomUUID()}`);
+  const folder = sectionFolder(root, "music");
   const group = randomUUID();
   const editions = [randomUUID(), randomUUID()];
   const title = `Catalog album ${randomUUID()}`;
-  const file = path.join(root, "edition-b-first.flac");
+  const file = path.join(folder, "edition-b-first.flac");
   const execute = promisify(execFile);
   const track = async (name: string, release: string, position: string) => {
     await execute(
@@ -50,12 +52,12 @@ test("album requests require one complete edition and recover playable catalog t
         "DISCNUMBER=1/1",
         "-metadata",
         `TRACKNUMBER=${position}`,
-        path.join(root, `${name}.flac`),
+        path.join(folder, `${name}.flac`),
       ],
       { windowsHide: true, timeout: 15000 },
     );
   };
-  await mkdir(root);
+  await mkdir(folder, { recursive: true });
   await track("edition-a-first", editions[0]!, "1/2");
   await track("edition-b-second", editions[1]!, "2/2");
   const db = new pg.Client({
@@ -99,7 +101,7 @@ test("album requests require one complete edition and recover playable catalog t
     );
     const libraryResponse = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: title, folders: [{ kind: "music", path: root }] },
+      data: { name: title, roots: [{ folder: root }] },
     });
     expect(libraryResponse.status()).toBe(200);
     const library = (await libraryResponse.json()).id;

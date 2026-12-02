@@ -25,8 +25,7 @@ test("deployed television projection, next-up and scoped original video", async 
       method: "POST",
       data: {
         name: "Compose verification series",
-        managed: false,
-        folders: [{ kind: "series", path: process.env.COMPOSE_TEST_SERIES_ROOT }],
+        roots: [{ folder: process.env.COMPOSE_TEST_SERIES_ROOT }],
       },
     }));
   const scan = await json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });

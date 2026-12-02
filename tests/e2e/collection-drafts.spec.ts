@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, Library, Collection } from "@foxytail/contracts";
@@ -23,13 +24,14 @@ async function openCollections(page: Page) {
     cookies = await page.context().cookies();
   }
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "music");
+  const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "draft-music");
   const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
   let library = libraries.find((library) => library.name === "Draft music");
   if (!library) {
+    await mkdir(root, { recursive: true });
     const response = await page.request.post("/api/v1/libraries", {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { name: "Draft music", folders: [{ kind: "music", path: root }] },
+      data: { name: "Draft music", roots: [{ folder: root }] },
     });
     expect(response.ok()).toBe(true);
     library = (await response.json()) as Library;

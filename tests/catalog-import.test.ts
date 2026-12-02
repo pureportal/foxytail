@@ -14,7 +14,6 @@ const library = (id: string, kinds: string[]): Library => ({
   balanced: false,
   count: 0,
   folders: [],
-  managed: true,
   protected: false,
 });
 

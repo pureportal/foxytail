@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withCacheContainers } from "./cache-fixture.mjs";
+import { containerSectionFolder } from "../support/library-sections.ts";
+import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
+
+const movieFolder = containerSectionFolder("/data/movies", "movie");
+const seriesFolder = containerSectionFolder("/data/series", "series");
+const musicFolder = containerSectionFolder("/data/music", "music");
 
 await withCacheContainers(
   async ({ run, image, schema, output, db, docker, api, request, until, workerName }) => {
     assert.match(run, /^[a-f0-9]{16}$/);
-    const original = await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv");
+    const original = await docker("exec", workerName, "sha256sum", `${movieFolder}/Film.mkv`);
     await docker(
       "run",
       "--rm",
@@ -30,20 +35,20 @@ await withCacheContainers(
       image,
       "-ec",
       `
-mkdir -p '/data/music/East Wind/First Light' '/data/series/Echoes/Season 01'
-cp /data/movies/Film.mkv '/data/series/Echoes/Season 01/Echoes S01E01.mkv'
-printf '%s' '<movie><title>Northpoint</title><year>2024</year></movie>' > /data/movies/movie.nfo
-printf '%s' '<tvshow><title>Echoes</title></tvshow>' > /data/series/Echoes/tvshow.nfo
-printf '%s' '<episodedetails><title>First Orbit</title><season>1</season><episode>1</episode></episodedetails>' > '/data/series/Echoes/Season 01/Echoes S01E01.nfo'
-ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a flac -metadata 'artist=East Wind' -metadata 'album_artist=East Wind' -metadata 'album=First Light' -metadata 'title=Opening' '/data/music/East Wind/First Light/Opening.flac'
+mkdir -p ${libraryDirectories("/data/series").join(" ")} '${musicFolder}/East Wind/First Light' '${seriesFolder}/Echoes/Season 01'
+cp ${movieFolder}/Film.mkv '${seriesFolder}/Echoes/Season 01/Echoes S01E01.mkv'
+printf '%s' '<movie><title>Northpoint</title><year>2024</year></movie>' > ${movieFolder}/movie.nfo
+printf '%s' '<tvshow><title>Echoes</title></tvshow>' > ${seriesFolder}/Echoes/tvshow.nfo
+printf '%s' '<episodedetails><title>First Orbit</title><season>1</season><episode>1</episode></episodedetails>' > '${seriesFolder}/Echoes/Season 01/Echoes S01E01.nfo'
+ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a flac -metadata 'artist=East Wind' -metadata 'album_artist=East Wind' -metadata 'album=First Light' -metadata 'title=Opening' '${musicFolder}/East Wind/First Light/Opening.flac'
 make_image() {
   ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=$1:s=768x1152" -frames:v 1 -threads 2 "$2"
 }
-make_image teal /data/movies/poster.png
-make_image blue /data/series/Echoes/poster.jpg
-make_image red '/data/series/Echoes/Season 01/Echoes S01E01-poster.jpg'
-make_image green '/data/music/East Wind/artist.png'
-make_image orange '/data/music/East Wind/First Light/cover.jpg'
+make_image teal ${movieFolder}/poster.png
+make_image blue ${seriesFolder}/Echoes/poster.jpg
+make_image red '${seriesFolder}/Echoes/Season 01/Echoes S01E01-poster.jpg'
+make_image green '${musicFolder}/East Wind/artist.png'
+make_image orange '${musicFolder}/East Wind/First Light/cover.jpg'
 `,
     );
     const libraries = {};
@@ -53,7 +58,7 @@ make_image orange '/data/music/East Wind/First Light/cover.jpg'
       ["music", "/data/music"],
     ]) {
       libraries[kind] = (
-        await api("/api/v1/libraries", "POST", { name: kind, folders: [{ kind, path: root }] })
+        await api("/api/v1/libraries", "POST", { name: kind, roots: [{ folder: root }] })
       ).id;
     }
     let movie, series, release, artist, item;
@@ -118,7 +123,10 @@ make_image orange '/data/music/East Wind/First Light/cover.jpg'
     ).rows[0];
     assert.equal(accounting.charged, accounting.actual);
     assert(BigInt(accounting.charged) > 0n);
-    assert.equal(await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv"), original);
+    assert.equal(
+      await docker("exec", workerName, "sha256sum", `${movieFolder}/Film.mkv`),
+      original,
+    );
     await writeFile(
       path.join(output, `container-artwork-${run}.json`),
       JSON.stringify(

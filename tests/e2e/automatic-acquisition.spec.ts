@@ -64,8 +64,7 @@ for (const unconfirmed of [false, true])
         const library = (
           await create("libraries", {
             name: title,
-            managed: true,
-            folders: [{ kind: "movie", path: root }],
+            roots: [{ folder: root }],
           })
         ).id;
         const request = (await create("requests", { kind: "movie", title })).id;

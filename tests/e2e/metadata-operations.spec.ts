@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 test("metadata refresh queues, cancels and finishes after its editor closes without changing another item", async ({
   page,
@@ -29,20 +30,21 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
   await database.connect();
   const name = `Metadata-${randomUUID()}`;
   const root = path.resolve("data", schema, name);
-  await mkdir(root, { recursive: true });
+  const folder = sectionFolder(root, "movie");
+  await mkdir(folder, { recursive: true });
   for (const title of ["first", "second"]) {
     await copyFile(
       path.resolve("data", schema, "movies", "Synthetic Movie.mp4"),
-      path.join(root, `${title}.mp4`),
+      path.join(folder, `${title}.mp4`),
     );
     await writeFile(
-      path.join(root, `${title}.nfo`),
+      path.join(folder, `${title}.nfo`),
       `<movie><title>${name}-${title}</title></movie>`,
     );
   }
   const created = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name, folders: [{ kind: "movie", path: root }] },
+    data: { name, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();

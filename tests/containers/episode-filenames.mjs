@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withCacheContainers } from "./cache-fixture.mjs";
+import { containerSectionFolder } from "../support/library-sections.ts";
+import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
+
+const movieFile = `${containerSectionFolder("/data/movies", "movie")}/Film.mkv`;
+const seriesFolder = containerSectionFolder("/data/series", "series");
+const animeFolder = containerSectionFolder("/data/anime", "anime");
+const nfoFolder = containerSectionFolder("/data/nfo-series", "series");
 
 await withCacheContainers(
   async ({ run, image, schema, output, db, docker, api, request, route, until, workerName }) => {
     assert.match(run, /^[a-f0-9]{16}$/);
     assert.match(schema, /^[a-z][a-z0-9_]{1,62}$/);
-    const original = (await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv"))
+    const original = (await docker("exec", workerName, "sha256sum", movieFile))
       .trim()
       .split(/\s+/)[0];
     await docker(
@@ -34,27 +40,27 @@ await withCacheContainers(
       image,
       "-ec",
       `
-mkdir -p /data/series /data/anime /data/nfo-series
-cp /data/movies/Film.mkv /data/series/Show.S01E02-E04.mkv
-cp /data/movies/Film.mkv /data/series/Show.S01E05.mkv
-cp /data/movies/Film.mkv /data/series/Show.S02E06.mkv
-cp /data/movies/Film.mkv /data/series/Show.1920x1080.mkv
-cp /data/movies/Film.mkv '/data/anime/Show - 012-013 [1080p].mkv'
-printf '%s' '<tvshow><title>Filename series</title></tvshow>' > /data/series/tvshow.nfo
-printf '%s' '<tvshow><title>Filename anime</title></tvshow>' > /data/anime/tvshow.nfo
-printf '%s' '<episodedetails><title>Explicit special</title><season>0</season><episode>7</episode></episodedetails>' > /data/series/Show.S01E05.nfo
-printf '%s' '<episodedetails><title>Incomplete numbering</title><season>3</season></episodedetails>' > /data/series/Show.S02E06.nfo
-cp /data/movies/Film.mkv /data/nfo-series/Combined.mkv
-printf '%s' '<tvshow><title>NFO series</title></tvshow>' > /data/nfo-series/tvshow.nfo
-printf '%s' '<episodedetails><title>Last orbit</title><absolute_episode>12</absolute_episode><aired>2026-10-01</aired><uniqueid type="tmdb">101</uniqueid></episodedetails>' > /data/nfo-series/Combined-S01E12.nfo
-printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</absolute_episode><originaltitle>Morning alias</originaltitle><uniqueid type="tmdb">102</uniqueid></episodedetails>' > /data/nfo-series/Combined-S02E01.nfo
+mkdir -p ${libraryDirectories("/data/series", "/data/anime", "/data/nfo-series").join(" ")}
+cp ${movieFile} ${seriesFolder}/Show.S01E02-E04.mkv
+cp ${movieFile} ${seriesFolder}/Show.S01E05.mkv
+cp ${movieFile} ${seriesFolder}/Show.S02E06.mkv
+cp ${movieFile} ${seriesFolder}/Show.1920x1080.mkv
+cp ${movieFile} '${animeFolder}/Show - 012-013 [1080p].mkv'
+printf '%s' '<tvshow><title>Filename series</title></tvshow>' > ${seriesFolder}/tvshow.nfo
+printf '%s' '<tvshow><title>Filename anime</title></tvshow>' > ${animeFolder}/tvshow.nfo
+printf '%s' '<episodedetails><title>Explicit special</title><season>0</season><episode>7</episode></episodedetails>' > ${seriesFolder}/Show.S01E05.nfo
+printf '%s' '<episodedetails><title>Incomplete numbering</title><season>3</season></episodedetails>' > ${seriesFolder}/Show.S02E06.nfo
+cp ${movieFile} ${nfoFolder}/Combined.mkv
+printf '%s' '<tvshow><title>NFO series</title></tvshow>' > ${nfoFolder}/tvshow.nfo
+printf '%s' '<episodedetails><title>Last orbit</title><absolute_episode>12</absolute_episode><aired>2026-10-01</aired><uniqueid type="tmdb">101</uniqueid></episodedetails>' > ${nfoFolder}/Combined-S01E12.nfo
+printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</absolute_episode><originaltitle>Morning alias</originaltitle><uniqueid type="tmdb">102</uniqueid></episodedetails>' > ${nfoFolder}/Combined-S02E01.nfo
 `,
     );
     const outcomes = [];
     for (const kind of ["series", "anime"]) {
       const library = await api("/api/v1/libraries", "POST", {
         name: kind,
-        folders: [{ kind, path: `/data/${kind}` }],
+        roots: [{ folder: `/data/${kind}` }],
       });
       await until(async () => {
         const libraries = await api("/api/v1/libraries");
@@ -116,7 +122,7 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
     }
     const nfoLibrary = await api("/api/v1/libraries", "POST", {
       name: "NFO series",
-      folders: [{ kind: "series", path: "/data/nfo-series" }],
+      roots: [{ folder: "/data/nfo-series" }],
     });
     await until(
       async () =>
@@ -150,9 +156,7 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
       "true",
     );
     assert.equal(
-      (await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv"))
-        .trim()
-        .split(/\s+/)[0],
+      (await docker("exec", workerName, "sha256sum", movieFile)).trim().split(/\s+/)[0],
       original,
     );
     await writeFile(

@@ -1,7 +1,9 @@
 import { test, expect, openScreen, changeServer, type Page } from "./fixtures";
+import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Identity, Library } from "../../packages/contracts/src/index";
 import { renderer } from "./support/device-renderer";
+import { sectionFolder } from "../support/library-sections";
 
 test.use({ viewport: { width: 1280, height: 860 } });
 
@@ -21,14 +23,17 @@ async function movieLibrary(page: Page, identity: Identity) {
   const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
   let library = libraries.find((candidate) => candidate.name === "Offline movies");
   if (!library) {
+    const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
+    const root = path.join(data, "offline-movies");
+    const movies = sectionFolder(root, "movie");
+    await mkdir(movies, { recursive: true });
+    await copyFile(
+      path.join(data, "movies", "Synthetic Movie.mp4"),
+      path.join(movies, "Synthetic Movie.mp4"),
+    );
     const created = await page.request.post("/api/v1/libraries", {
       headers,
-      data: {
-        name: "Offline movies",
-        folders: [
-          { kind: "movie", path: path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies") },
-        ],
-      },
+      data: { name: "Offline movies", roots: [{ folder: root }] },
     });
     expect(created.ok()).toBeTruthy();
     library = (await created.json()) as Library;

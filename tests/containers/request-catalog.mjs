@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { containerSectionFolder } from "../support/library-sections.ts";
 import { withCacheContainers } from "./cache-fixture.mjs";
+
+const movieFolder = containerSectionFolder("/data/movies", "movie");
 
 await withCacheContainers(
   async ({ api, request, route, until, db, schema, docker, workerName, image, output }) => {
@@ -26,14 +29,14 @@ await withCacheContainers(
         workerName,
         "sh",
         "-c",
-        'printf "%s" "$1" > /data/movies/Film.nfo',
+        `printf "%s" "$1" > ${movieFolder}/Film.nfo`,
         "catalog-nfo",
         `<movie><title>${title}</title><uniqueid type="tmdb">${id}</uniqueid></movie>`,
       );
     await nfo("86420");
     const library = await api("/api/v1/libraries", "POST", {
       name: "Existing Linux films",
-      folders: [{ kind: "movie", path: "/data/movies" }],
+      roots: [{ folder: "/data/movies" }],
     });
     const detail = () => api(`/api/v1/requests/${created.id}`);
     await until(async () => (await detail()).request.status === "available");
@@ -43,8 +46,8 @@ await withCacheContainers(
       workerName,
       "mv",
       "--",
-      "/data/movies/Film.mkv",
-      "/data/movies/Film.hidden",
+      `${movieFolder}/Film.mkv`,
+      `${movieFolder}/Film.hidden`,
     );
     await api(`/api/v1/libraries/${library.id}/scan`, "POST");
     await until(async () => (await detail()).request.reason === "catalog_media_unavailable");
@@ -54,8 +57,8 @@ await withCacheContainers(
       workerName,
       "mv",
       "--",
-      "/data/movies/Film.hidden",
-      "/data/movies/Film.mkv",
+      `${movieFolder}/Film.hidden`,
+      `${movieFolder}/Film.mkv`,
     );
     await api(`/api/v1/libraries/${library.id}/scan`, "POST");
     await until(async () => (await detail()).request.status === "available");
@@ -72,9 +75,9 @@ await withCacheContainers(
     assert.equal(playback.plan.mode, "direct");
     const bytes = await request(route(playback.media_url));
     assert.equal(bytes.status, 200);
-    const original = (await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv")).split(
-      /\s+/,
-    )[0];
+    const original = (
+      await docker("exec", workerName, "sha256sum", `${movieFolder}/Film.mkv`)
+    ).split(/\s+/)[0];
     assert.equal(createHash("sha256").update(bytes.body).digest("hex"), original);
     assert.equal(
       (await db.query(`SELECT count(*) FROM "${schema}".acquisitions`)).rows[0].count,
@@ -109,5 +112,5 @@ await withCacheContainers(
       "Production Linux catalog matching, missing-file and identity recovery, and original playback passed without a downloader.",
     );
   },
-  { managedImports: true },
+  { writableMedia: true },
 );

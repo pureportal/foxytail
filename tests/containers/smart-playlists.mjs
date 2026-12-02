@@ -6,7 +6,7 @@ import { withCacheContainers } from "./cache-fixture.mjs";
 await withCacheContainers(async ({ image, schema, output, api, request, until, route }) => {
   const library = await api("/api/v1/libraries", "POST", {
     name: "Container smart music",
-    folders: [{ kind: "music", path: "/data/music" }],
+    roots: [{ folder: "/data/music" }],
   });
   const tracks = async () => (await api(`/api/v1/items?library_id=${library.id}`)).items;
   await until(async () => (await tracks()).length === 1);

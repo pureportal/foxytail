@@ -1,13 +1,24 @@
 import { openPlayerTracks, respondToConfirmation, audioChoices } from "./fixtures";
 import { test, expect, type Page } from "./fixtures";
 import type { Locator } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { cp } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 function episodeRow(page: Page, catalog: Locator, number: number) {
   return catalog.locator("ol > li").filter({
     has: page.getByRole("button", { name: new RegExp(`Season 1, episode ${number}\\b`) }),
   });
+}
+
+async function seriesRoot(schema: string) {
+  const root = path.resolve("data", schema, `television-${randomUUID()}`);
+  await cp(path.resolve("data", schema, "series"), sectionFolder(root, "series"), {
+    recursive: true,
+  });
+  return root;
 }
 
 async function removeLibrary(library: string, schema: string) {
@@ -44,10 +55,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: {
-      name: "Queue Series",
-      folders: [{ kind: "series", path: path.resolve("data", schema, "series") }],
-    },
+    data: { name: "Queue Series", roots: [{ folder: await seriesRoot(schema) }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();
@@ -196,12 +204,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: {
-      name: "E2E Series",
-      folders: [
-        { kind: "series", path: path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "series") },
-      ],
-    },
+    data: { name: "E2E Series", roots: [{ folder: await seriesRoot(schema) }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();
@@ -321,10 +324,7 @@ test("custom orders persist per profile and expected gaps retain dates and rever
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: {
-      name: "E2E Orders",
-      folders: [{ kind: "series", path: path.resolve("data", schema, "series") }],
-    },
+    data: { name: "E2E Orders", roots: [{ folder: await seriesRoot(schema) }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();

@@ -99,11 +99,11 @@ test("owners pick a release below the minimum and search their own words", async
       });
       expect(disabled.status()).toBe(204);
     };
-    const folder = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies", title);
+    const folder = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `movies-${title}`);
     await mkdir(folder, { recursive: true });
     const library = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: `Movies ${title}`, managed: true, folders: [{ kind: "movie", path: folder }] },
+      data: { name: `Movies ${title}`, roots: [{ folder }] },
     });
     expect(library.status()).toBe(200);
     await openScreen(page, "Requests");

@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { poster } from "../fixtures/artwork-media";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 async function decoded(image: Locator) {
   await expect(image).toBeVisible();
@@ -33,12 +34,13 @@ test("movie, series, album and artist artwork render their own assets in lists a
   const schema = process.env.MEDIA_DB_SCHEMA!;
   const data = path.resolve("data", schema);
   const root = path.join(data, `entity-artwork-${randomUUID()}`);
-  const movies = path.join(root, "movies");
-  const shows = path.join(root, "shows");
-  const series = path.join(shows, "Echoes");
+  const movieRoot = path.join(root, "movies");
+  const movies = sectionFolder(movieRoot, "movie");
+  const showRoot = path.join(root, "shows");
+  const series = path.join(sectionFolder(showRoot, "series"), "Echoes");
   const season = path.join(series, "Season 01");
-  const music = path.join(root, "music");
-  const artist = path.join(music, "East Wind");
+  const musicRoot = path.join(root, "music");
+  const artist = path.join(sectionFolder(musicRoot, "music"), "East Wind");
   const album = path.join(artist, "First Light");
   for (const directory of [movies, season, album]) await mkdir(directory, { recursive: true });
   await copyFile(
@@ -106,13 +108,13 @@ test("movie, series, album and artist artwork render their own assets in lists a
   const libraries: string[] = [];
   try {
     for (const [kind, directory] of [
-      ["movie", movies],
-      ["series", shows],
-      ["music", music],
+      ["movie", movieRoot],
+      ["series", showRoot],
+      ["music", musicRoot],
     ]) {
       const created = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { name: `Artwork ${kind}`, folders: [{ kind, path: directory }] },
+        data: { name: `Artwork ${kind}`, roots: [{ folder: directory }] },
       });
       expect(created.status()).toBe(200);
       libraries.push((await created.json()).id);

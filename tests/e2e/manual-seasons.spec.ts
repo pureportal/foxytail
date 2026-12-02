@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { completedDownload } from "../fixtures/completed-download";
+import { sectionFolder } from "../support/library-sections";
 import { test, expect, openScreen, openRequestForm } from "./fixtures";
 
 test("manual seasons retain their expected episodes through partial imports and original playback", async ({
@@ -24,7 +25,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   await mkdir(incoming);
   const libraryResponse = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name: title, managed: true, folders: [{ kind: "series", path: root }] },
+    data: { name: title, roots: [{ folder: root }] },
   });
   expect(libraryResponse.status()).toBe(200);
   const library = (await libraryResponse.json()).id;
@@ -90,7 +91,7 @@ test("manual seasons retain their expected episodes through partial imports and 
       const acquisition = randomUUID();
       const folder = `foxytail-${acquisition}`;
       const source = path.join(incoming, folder, "episode.mp4");
-      const destination = path.join(root, folder, "episode.mp4");
+      const destination = path.join(sectionFolder(root, "series"), folder, "episode.mp4");
       await mkdir(path.dirname(source));
       await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), source);
       await writeFile(

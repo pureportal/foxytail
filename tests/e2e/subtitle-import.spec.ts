@@ -12,6 +12,7 @@ import { mkdir, copyFile, readFile, realpath, writeFile, stat } from "node:fs/pr
 import path from "node:path";
 import pg from "pg";
 import { completedDownload } from "../fixtures/completed-download";
+import { sectionFolder } from "../support/library-sections";
 
 test("import review copies selected video captions and plays their original cues", async ({
   page,
@@ -30,12 +31,13 @@ test("import review copies selected video captions and plays their original cues
   });
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const incoming = path.join(data, `captions-incoming-${id}`);
-  const root = path.join(data, `captions-library-${id}`);
+  const libraryRoot = path.join(data, `captions-library-${id}`);
+  const root = sectionFolder(libraryRoot, "movie");
   const source = path.join(incoming, `foxytail-${id}`);
   const filename = "Acquired Video.mp4";
   const caption = "Acquired Video.en.forced.srt";
   await mkdir(source, { recursive: true });
-  await mkdir(root);
+  await mkdir(root, { recursive: true });
   await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), path.join(source, filename));
   await copyFile(path.join(source, filename), path.join(source, "Other Video.mp4"));
   const text = "1\n00:00:00,000 --> 00:00:12,000\nAcquired subtitle\n";
@@ -55,11 +57,7 @@ test("import review copies selected video captions and plays their original cues
     const headers = { "X-CSRF-Token": identity.csrf };
     const createdLibrary = await page.request.post("/api/v1/libraries", {
       headers,
-      data: {
-        name: "Acquired caption library",
-        managed: true,
-        folders: [{ kind: "movie", path: root }],
-      },
+      data: { name: "Acquired caption library", roots: [{ folder: libraryRoot }] },
     });
     expect(createdLibrary.status()).toBe(200);
     const library = (await createdLibrary.json()).id;

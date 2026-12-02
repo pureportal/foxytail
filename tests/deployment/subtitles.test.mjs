@@ -22,8 +22,7 @@ test("deployed worker prepares scoped SRT and positioned WebVTT captions", async
       method: "POST",
       data: {
         name: "Container captions",
-        managed: false,
-        folders: [{ kind: "movie", path: root }],
+        roots: [{ folder: root }],
       },
     }));
   const scan = await client.json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });

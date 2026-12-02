@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
+import { containerSectionFolder } from "../support/library-sections.ts";
+
+const root = "/data/media/music";
+const track = `${containerSectionFolder(root, "music")}/Track.flac`;
 
 export async function qualifyComposeMusic({ compose, request, database }) {
   const privileges = (
@@ -9,7 +13,7 @@ export async function qualifyComposeMusic({ compose, request, database }) {
   ).rows[0];
   assert.equal(privileges.access, true);
   assert.equal(await compose("exec", "-T", "server", "printenv", "DB_USERNAME"), "foxytail_app");
-  await compose("exec", "-T", "worker", "mkdir", "-p", "/data/media/music");
+  await compose("exec", "-T", "worker", "mkdir", "-p", containerSectionFolder(root, "music"));
   await compose(
     "exec",
     "-T",
@@ -31,12 +35,10 @@ export async function qualifyComposeMusic({ compose, request, database }) {
     "artist=Role artist",
     "-metadata",
     "album=Role album",
-    "/data/media/music/Track.flac",
+    track,
   );
   const fingerprint = async () =>
-    (await compose("exec", "-T", "worker", "sha256sum", "/data/media/music/Track.flac")).split(
-      " ",
-    )[0];
+    (await compose("exec", "-T", "worker", "sha256sum", track)).split(" ")[0];
   const original = await fingerprint();
   const api = async (route, method = "GET", body) => {
     const result = await request(route, method, body);
@@ -45,7 +47,7 @@ export async function qualifyComposeMusic({ compose, request, database }) {
   };
   const library = await api("/api/v1/libraries", "POST", {
     name: "Role music",
-    folders: [{ kind: "music", path: "/data/media/music" }],
+    roots: [{ folder: root }],
   });
   let release;
   const deadline = performance.now() + 30000;

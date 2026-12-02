@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { layoutFixture } from "./support/layout-fixture";
+import { containerSectionFolder } from "../support/library-sections";
 
 const integrationId = "2a7d0c4e-5b1f-4e3a-9c8d-7e6f5a4b3c21";
 const downloaderId = "9b1c7a2e-5d43-4a7f-8e21-3c4bd8a1e555";
@@ -33,10 +34,12 @@ const entry = (
   ...extra,
 });
 
-const folder = (kind: string) => ({
+const folder = (kind: "manga" | "music") => ({
   id: `${kind}-folder`,
   kind,
-  path: `/media/${kind}`,
+  section: kind === "manga" ? "books/manga" : "music",
+  root: `/media/${kind}`,
+  path: containerSectionFolder(`/media/${kind}`, kind),
   available: true,
   free_bytes: null,
   total_bytes: null,
@@ -103,12 +106,11 @@ async function mockProviders(page: Page) {
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
   await page.route("**/api/v1/libraries", (route) =>
     route.fulfill({
-      json: ["manga", "music"].map((kind) => ({
+      json: (["manga", "music"] as const).map((kind) => ({
         id: `${kind}-library`,
         name: kind,
         kinds: [kind],
         folders: [folder(kind)],
-        managed: true,
         protected: false,
         available: true,
         balanced: true,

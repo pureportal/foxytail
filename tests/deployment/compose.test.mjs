@@ -45,8 +45,7 @@ test("deployed TLS proxy, secure cookies, scanning, scoped FLAC ranges, and canc
       method: "POST",
       data: {
         name: libraryName,
-        managed: false,
-        folders: [{ kind: "music", path: process.env.COMPOSE_TEST_MUSIC_ROOT }],
+        roots: [{ folder: process.env.COMPOSE_TEST_MUSIC_ROOT }],
       },
     }));
   const scan = await json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });

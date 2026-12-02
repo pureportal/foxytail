@@ -2,6 +2,7 @@ import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("scan schedules persist, discover actual files and reject stale edits", async ({ page }) => {
   await page.goto("/");
@@ -12,7 +13,8 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid schema");
-  const root = path.resolve("data", schema, "scheduled-scans");
+  const libraryRoot = path.resolve("data", schema, "scheduled-scans");
+  const root = sectionFolder(libraryRoot, "music");
   await mkdir(root, { recursive: true });
   await copyFile(
     path.resolve("data", schema, "music", "track.flac"),
@@ -20,7 +22,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
   );
   const response = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Scheduled scan library", folders: [{ kind: "music", path: root }] },
+    data: { name: "Scheduled scan library", roots: [{ folder: libraryRoot }] },
   });
   expect(response.status()).toBe(200);
   const library = await response.json();

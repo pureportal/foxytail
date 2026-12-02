@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 import type { PlaybackSession } from "@foxytail/contracts";
 
 test("indirect inputs are unplayable and restored media preserves its catalog identity", async ({
@@ -18,16 +19,17 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const root = path.resolve("data", schema, `media-inputs-${randomUUID()}`);
-  await mkdir(root, { recursive: true });
+  const movies = sectionFolder(root, "movie");
+  await mkdir(movies, { recursive: true });
   const title = `Single-input-${randomUUID()}`;
   const filename = `${title}.mp4`;
-  const source = path.join(root, filename);
+  const source = path.join(movies, filename);
   await copyFile(path.resolve("data", schema, "movies", "Synthetic Movie.mp4"), source);
   const original = await readFile(source);
-  await writeFile(path.join(root, "Indirect.mp4"), `ffconcat version 1.0\nfile '${filename}'\n`);
+  await writeFile(path.join(movies, "Indirect.mp4"), `ffconcat version 1.0\nfile '${filename}'\n`);
   const created = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name: title, folders: [{ kind: "movie", path: root }] },
+    data: { name: title, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();
@@ -72,7 +74,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
         { timeout: 20000 },
       )
       .toBeGreaterThan(0.1);
-    const temporary = path.join(root, "replacement.tmp");
+    const temporary = path.join(movies, "replacement.tmp");
     await writeFile(temporary, "ffconcat version 1.0\nfile 'Indirect.mp4'\n");
     await rename(temporary, source);
     expect((await page.request.head(active.media_url)).status()).toBe(409);

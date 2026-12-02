@@ -11,9 +11,29 @@ import pg from "pg";
 import assert from "node:assert/strict";
 import { forwardOwnedBridge } from "./bridge-forwarding.mjs";
 
+const librarySections = [
+  "Movies/TV",
+  "Movies/Anime",
+  "Movies/Adult",
+  "Movies/Hentai",
+  "Series/TV",
+  "Series/Anime",
+  "Series/Adult",
+  "Series/Hentai",
+  "Books/Books",
+  "Books/Children",
+  "Books/Comics",
+  "Books/Manga",
+  "Music",
+];
+
+export function libraryDirectories(...roots) {
+  return roots.flatMap((root) => librarySections.map((section) => `${root}/${section}`));
+}
+
 export async function withCacheContainers(
   check,
-  { allowLocalHttp = false, managedImports = false } = {},
+  { allowLocalHttp = false, writableMedia = false } = {},
 ) {
   config({ quiet: true });
   for (const name of [
@@ -364,7 +384,7 @@ export async function withCacheContainers(
       "sh",
       image,
       "-c",
-      "mkdir -p /data/music /data/movies /data/cache /data/artwork && chown -R 1000:1000 /data",
+      `mkdir -p ${libraryDirectories("/data/music", "/data/movies").join(" ")} /data/cache /data/artwork && chown -R 1000:1000 /data`,
     );
     await docker(
       "run",
@@ -383,7 +403,7 @@ export async function withCacheContainers(
       "sine=duration=2",
       "-c:a",
       "flac",
-      "/data/music/Track.flac",
+      "/data/music/Music/Track.flac",
     );
     await execute(
       process.env.MEDIA_FFMPEG,
@@ -425,15 +445,23 @@ export async function withCacheContainers(
       "-c",
       "sleep 300",
     );
-    await docker("cp", await hostPath(movieFile), `${seedName}:/data/movies/Film.mkv`);
+    await docker("cp", await hostPath(movieFile), `${seedName}:/data/movies/Movies/TV/Film.mkv`);
     await docker(
       "exec",
       seedName,
       "sh",
       "-c",
-      "printf '%s\\n' 'ffconcat version 1.0' 'file Film.mkv' > /data/movies/Indirect.mp4",
+      "printf '%s\\n' 'ffconcat version 1.0' 'file Film.mkv' > /data/movies/Movies/TV/Indirect.mp4",
     );
-    await docker("exec", "--user", "0:0", seedName, "chown", "1000:1000", "/data/movies/Film.mkv");
+    await docker(
+      "exec",
+      "--user",
+      "0:0",
+      seedName,
+      "chown",
+      "1000:1000",
+      "/data/movies/Movies/TV/Film.mkv",
+    );
     await docker("rm", "--force", "--volumes", seedName);
     containers.splice(containers.indexOf(seedName), 1);
     await docker(
@@ -472,7 +500,7 @@ export async function withCacheContainers(
       "--name",
       workerName,
       ...base,
-      ...media(!managedImports),
+      ...media(!writableMedia),
       ...cache(false),
       ...artwork(false),
       "--env",

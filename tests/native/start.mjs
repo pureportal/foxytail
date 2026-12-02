@@ -1,13 +1,14 @@
 import { config } from "dotenv";
 import { randomBytes, X509Certificate, randomInt } from "node:crypto";
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import pg from "pg";
 import teardown from "../teardown.mjs";
 import { createMusicCatalog } from "../fixtures/music-catalog.ts";
+import { sectionFolder } from "../support/library-sections.ts";
 
 config({ quiet: true });
 if (![undefined, "true", "false"].includes(process.env.NATIVE_TEST_CONNECTION_ONLY))
@@ -273,12 +274,13 @@ try {
       ["Music", "music", "music"],
       ["Series", "series", "series"],
       ["Private", "adult", "adult"],
-    ])
-      await api("/api/v1/libraries", "POST", {
-        name,
-        managed: false,
-        folders: [{ kind, path: path.resolve("data", schema, folder) }],
+    ]) {
+      const root = path.resolve("data", schema, `native-${folder}`);
+      await cp(path.resolve("data", schema, folder), sectionFolder(root, kind), {
+        recursive: true,
       });
+      await api("/api/v1/libraries", "POST", { name, roots: [{ folder: root }] });
+    }
     await api("/api/v1/protected/pin", "PUT", { password, pin });
   }
   process.stdout.write(`Native fixture ready: ${origin.origin}; schema ${schema}\n`);

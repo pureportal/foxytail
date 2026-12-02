@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { poster } from "../fixtures/artwork-media";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -16,7 +17,8 @@ async function signIn(page: Page) {
 
 async function library(page: Page, csrf: string, kind: "movie" | "anime") {
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `source-${randomUUID()}`);
-  const directory = kind === "anime" ? path.join(root, "Cowboy Bebop", "Season 01") : root;
+  const section = sectionFolder(root, kind);
+  const directory = kind === "anime" ? path.join(section, "Cowboy Bebop", "Season 01") : section;
   await mkdir(directory, { recursive: true });
   if (kind === "anime") {
     await writeFile(
@@ -38,7 +40,7 @@ async function library(page: Page, csrf: string, kind: "movie" | "anime") {
   );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": csrf },
-    data: { name: `Artwork ${kind}`, folders: [{ kind, path: root }] },
+    data: { name: `Artwork ${kind}`, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const id = (await created.json()).id as string;

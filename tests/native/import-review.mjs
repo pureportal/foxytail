@@ -5,6 +5,7 @@ import { copyFile, mkdir, readFile, realpath, writeFile } from "node:fs/promises
 import path from "node:path";
 import { promisify } from "node:util";
 import { completedDownload } from "../fixtures/completed-download.ts";
+import { sectionFolder } from "../support/library-sections.ts";
 import { androidShellArgument } from "./arguments.mjs";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
@@ -122,8 +123,7 @@ try {
       try {
         const library = await api("/api/v1/libraries", "POST", {
           name: libraryName,
-          managed: true,
-          folders: [{ kind, path: root }],
+          roots: [{ folder: root }],
         });
         integration = await api("/api/v1/integrations", "POST", {
           name: title,
@@ -251,7 +251,7 @@ try {
         ).rows;
         assert.equal(files.length, 1);
         const resolved = await realpath(files[0].path);
-        const relative = path.relative(await realpath(root), resolved);
+        const relative = path.relative(await realpath(sectionFolder(root, kind)), resolved);
         assert(relative && !relative.startsWith("..") && !path.isAbsolute(relative));
         assert.equal(
           createHash("sha256")

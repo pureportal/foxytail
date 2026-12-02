@@ -2,6 +2,7 @@ import { test, expect, browseLibrary, cardAction, openScreen, playFromCard } fro
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("movie paging, search and favorites reach actual media and keep multilingual item search", async ({
   page,
@@ -10,10 +11,11 @@ test("movie paging, search and favorites reach actual media and keep multilingua
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
   const root = path.resolve("data", schema, "catalog-pages");
-  await mkdir(root, { recursive: true });
+  const movies = sectionFolder(root, "movie");
+  await mkdir(movies, { recursive: true });
   const source = path.resolve("data", schema, "movies", "Synthetic Movie.mp4");
   for (let index = 0; index < 55; index++)
-    await copyFile(source, path.join(root, `Page Movie ${String(index).padStart(2, "0")}.mp4`));
+    await copyFile(source, path.join(movies, `Page Movie ${String(index).padStart(2, "0")}.mp4`));
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -27,7 +29,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Paged movies", folders: [{ kind: "movie", path: root }] },
+    data: { name: "Paged movies", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();

@@ -22,7 +22,7 @@ test("deployed canonical movie versions, chapters, edition preference and playba
       method: "POST",
       data: {
         name: "Compose verification movies",
-        folders: [{ kind: "movie", path: process.env.COMPOSE_TEST_MOVIE_ROOT }],
+        roots: [{ folder: process.env.COMPOSE_TEST_MOVIE_ROOT }],
       },
     });
   await client.json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });

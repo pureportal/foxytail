@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 import { test, expect, playFromCard, recentlyAdded, signOut } from "./fixtures";
 
 test("local password recovery stops playback and permits sign-in with the new password", async ({
@@ -34,14 +35,15 @@ test("local password recovery stops playback and permits sign-in with the new pa
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const root = path.resolve("data", schema, username);
-  await mkdir(root);
+  const movies = sectionFolder(root, "movie");
+  await mkdir(movies, { recursive: true });
   await copyFile(
     path.resolve("data", schema, "movies", "Synthetic Movie.mp4"),
-    path.join(root, "Recovery.mp4"),
+    path.join(movies, "Recovery.mp4"),
   );
   const libraryResponse = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: username, folders: [{ kind: "movie", path: root }] },
+    data: { name: username, roots: [{ folder: root }] },
   });
   expect(libraryResponse.status()).toBe(200);
   const library = await libraryResponse.json();

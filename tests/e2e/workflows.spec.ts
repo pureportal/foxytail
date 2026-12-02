@@ -16,11 +16,13 @@ import {
   switchAccount,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
+import { cp } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { providerMetadataWorkflow } from "../fixtures/provider-metadata";
 import { withMusicLibrary } from "./music-fixture";
+import { sectionFolder } from "../support/library-sections";
 const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
 let adminCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 async function signIn(
@@ -80,9 +82,11 @@ test.describe.serial("Real server workflows", () => {
       ["Music", "music", "music"],
       ["Private", "adult", "adult"],
     ] as const) {
+      const root = path.join(data, `workflows-${folder}-${randomUUID()}`);
+      await cp(path.join(data, folder), sectionFolder(root, kind), { recursive: true });
       const created = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": csrf },
-        data: { name, folders: [{ kind, path: path.join(data, folder) }] },
+        data: { name, roots: [{ folder: root }] },
       });
       expect(created.status()).toBe(200);
     }

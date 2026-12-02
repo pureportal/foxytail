@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, stat, utimes, writeFile } from "node:fs/prom
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 test("same-size media edits with restored timestamps repair the catalog and play revised audio", async ({
   page,
@@ -16,12 +17,13 @@ test("same-size media edits with restored timestamps repair the catalog and play
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const root = path.resolve("data", schema, `file-revisions-${randomUUID()}`);
-  const file = path.join(root, "Track.flac");
-  await mkdir(root, { recursive: true });
+  const music = sectionFolder(root, "music");
+  const file = path.join(music, "Track.flac");
+  await mkdir(music, { recursive: true });
   await copyFile(path.resolve("data", schema, "music", "track.flac"), file);
   const response = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "File revisions", folders: [{ kind: "music", path: root }] },
+    data: { name: "File revisions", roots: [{ folder: root }] },
   });
   expect(response.status()).toBe(200);
   const library = await response.json();

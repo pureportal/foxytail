@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { containerSectionFolder } from "../support/library-sections.ts";
 import { withCacheContainers } from "./cache-fixture.mjs";
 import { verifyMetadataOperations } from "./metadata-operations.mjs";
 import { verifyDownloadSubmissions } from "./download-submissions.mjs";
@@ -27,7 +28,7 @@ await withCacheContainers(
   }) => {
     const music = await api("/api/v1/libraries", "POST", {
       name: "Container cache audio",
-      folders: [{ kind: "music", path: "/data/music" }],
+      roots: [{ folder: "/data/music" }],
     });
     const items = async (id) => (await api(`/api/v1/items?library_id=${id}`)).items;
     await until(async () => (await items(music.id)).length === 1);
@@ -124,7 +125,7 @@ await withCacheContainers(
     assert.deepEqual((await request(secondInit)).body, init.body);
     const movies = await api("/api/v1/libraries", "POST", {
       name: "Container cache video",
-      folders: [{ kind: "movie", path: "/data/movies" }],
+      roots: [{ folder: "/data/movies" }],
     });
     const scan = await api(`/api/v1/libraries/${movies.id}/scan`, "POST");
     await until(async () => {
@@ -193,7 +194,14 @@ await withCacheContainers(
           (await db.query(`SELECT count(*) FROM "${schema}".playback_artifacts`)).rows[0].count,
         ) === 0,
     );
-    const movieHash = (await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv"))
+    const movieHash = (
+      await docker(
+        "exec",
+        workerName,
+        "sha256sum",
+        `${containerSectionFolder("/data/movies", "movie")}/Film.mkv`,
+      )
+    )
       .trim()
       .split(/\s+/)[0];
     assert.equal(

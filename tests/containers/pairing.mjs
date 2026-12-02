@@ -33,7 +33,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   const owner = await api("/api/v1/auth/me");
   const library = await api("/api/v1/libraries", "POST", {
     name: "Pairing stream",
-    folders: [{ kind: "music", path: "/data/music" }],
+    roots: [{ folder: "/data/music" }],
   });
   const granted = await request(`/api/v1/libraries/${library.id}/grants`, "PUT", {
     profile_id: owner.profile_id,

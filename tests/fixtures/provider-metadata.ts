@@ -5,6 +5,7 @@ import { copyFile, mkdir, writeFile, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { removeMusicCatalog } from "./music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 export async function providerMetadataWorkflow(page: Page) {
   const schema = process.env.MEDIA_DB_SCHEMA!;
@@ -21,7 +22,8 @@ export async function providerMetadataWorkflow(page: Page) {
   let ownedLibrary: string | undefined;
   const title = `Provider-${randomUUID()}`;
   const root = path.resolve("data", schema, title);
-  const sidecar = path.join(root, `${title}.nfo`);
+  const folder = sectionFolder(root, "movie");
+  const sidecar = path.join(folder, `${title}.nfo`);
   try {
     await page.goto("/");
     await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
@@ -30,14 +32,14 @@ export async function providerMetadataWorkflow(page: Page) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
-    await mkdir(root, { recursive: true });
+    await mkdir(folder, { recursive: true });
     await copyFile(
       path.resolve("data", schema, "movies", "Synthetic Movie.mp4"),
-      path.join(root, `${title}.mp4`),
+      path.join(folder, `${title}.mp4`),
     );
     const created = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: title, folders: [{ kind: "movie", path: root }] },
+      data: { name: title, roots: [{ folder: root }] },
     });
     expect(created.status()).toBe(200);
     ownedLibrary = (await created.json()).id;

@@ -10,6 +10,7 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("playback storage pressure recovers and reuses actual rendered captions", async ({ page }) => {
   test.setTimeout(180000);
@@ -22,7 +23,8 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
-  const root = path.resolve("data", schema, `playback-cache-${randomUUID()}`);
+  const libraryRoot = path.resolve("data", schema, `playback-cache-${randomUUID()}`);
+  const root = sectionFolder(libraryRoot, "movie");
   await mkdir(root, { recursive: true });
   await copyFile(
     path.resolve("data", schema, "movies", "Synthetic Movie.mp4"),
@@ -31,7 +33,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
   await writeFile(path.join(root, "Cache.nfo"), "<movie><title>Cache pressure</title></movie>");
   const created = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name: "Cache pressure", folders: [{ kind: "movie", path: root }] },
+    data: { name: "Cache pressure", roots: [{ folder: libraryRoot }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();

@@ -1,6 +1,7 @@
 import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { sectionFolder } from "../support/library-sections";
 
 test("storage balancing shows disks, saves its schedule and rejects stale edits", async ({
   page,
@@ -14,23 +15,19 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   const headers = { "X-CSRF-Token": identity.csrf };
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid schema");
-  const first = path.resolve("data", schema, "balance-one");
-  const second = path.resolve("data", schema, "balance-two");
+  const firstRoot = path.resolve("data", schema, "balance-one");
+  const secondRoot = path.resolve("data", schema, "balance-two");
+  const first = sectionFolder(firstRoot, "movie");
+  const second = sectionFolder(secondRoot, "movie");
   await mkdir(path.join(first, "Balanced Film (2020)"), { recursive: true });
-  await mkdir(second, { recursive: true });
+  await mkdir(secondRoot, { recursive: true });
   await copyFile(
     path.resolve("data", schema, "movies", "Synthetic Movie.mp4"),
     path.join(first, "Balanced Film (2020)", "Balanced Film (2020).mp4"),
   );
   const created = await page.request.post("/api/v1/libraries", {
     headers,
-    data: {
-      name: "Balanced films",
-      folders: [
-        { kind: "movie", path: first },
-        { kind: "movie", path: second },
-      ],
-    },
+    data: { name: "Balanced films", roots: [{ folder: firstRoot }, { folder: secondRoot }] },
   });
   expect(created.status()).toBe(200);
 

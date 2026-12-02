@@ -125,8 +125,16 @@ for (const width of [1440, 390]) {
       id: "films",
       name: "Films",
       kinds: ["movie"],
-      folders: [{ id: "films-folder", kind: "movie", path: "/media/films", available: true }],
-      managed: true,
+      folders: [
+        {
+          id: "films-folder",
+          kind: "movie",
+          section: "movies/tv",
+          root: "/media/films",
+          path: "/media/films/Movies/TV",
+          available: true,
+        },
+      ],
       count: 4,
       available: true,
       protected: false,

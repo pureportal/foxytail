@@ -3,6 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("library scans fulfill existing requests, recover missing media and play original files", async ({
   page,
@@ -11,8 +12,9 @@ test("library scans fulfill existing requests, recover missing media and play or
   const title = `Catalog movie ${randomUUID()}`;
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const root = path.join(data, `catalog-${randomUUID()}`);
+  const folder = sectionFolder(root, "movie");
   const source = path.join(data, "movies", "Synthetic Movie.mp4");
-  const file = path.join(root, "movie.mp4");
+  const file = path.join(folder, "movie.mp4");
   const db = new pg.Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -20,10 +22,10 @@ test("library scans fulfill existing requests, recover missing media and play or
     user: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
   });
-  await mkdir(root);
+  await mkdir(folder, { recursive: true });
   await copyFile(source, file);
   await writeFile(
-    path.join(root, "movie.nfo"),
+    path.join(folder, "movie.nfo"),
     `<movie><title>${title}</title><uniqueid type="tmdb">987654321</uniqueid></movie>`,
   );
   try {
@@ -53,7 +55,7 @@ test("library scans fulfill existing requests, recover missing media and play or
     await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, patch]);
     const libraryResponse = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: title, folders: [{ kind: "movie", path: root }] },
+      data: { name: title, roots: [{ folder: root }] },
     });
     expect(libraryResponse.status()).toBe(200);
     const library = (await libraryResponse.json()).id;

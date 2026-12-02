@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { sectionFolder } from "../support/library-sections.ts";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 const kind = process.env.NATIVE_BOOKS_DEVICE ?? "phone";
@@ -32,16 +33,15 @@ const id = `net.foxytail.media${kind === "tv" ? ".tv" : ""}`;
 try {
   await mkdir(directory, { recursive: true });
   const folders = await createBookLibrary(
-    path.resolve("data", schema, "reading"),
+    path.resolve("data", schema, "reading-files"),
     process.env.MEDIA_FFMPEG ?? "ffmpeg",
   );
+  const root = path.resolve("data", schema, "reading");
+  await cp(folders.books, sectionFolder(root, "book"), { recursive: true });
+  await cp(folders.manga, sectionFolder(root, "manga"), { recursive: true });
   const library = await api("/api/v1/libraries", "POST", {
     name: "Reading room",
-    managed: false,
-    folders: [
-      { kind: "book", path: folders.books },
-      { kind: "manga", path: folders.manga },
-    ],
+    roots: [{ folder: root }],
   });
   await api(`/api/v1/libraries/${library.id}/scan`, "POST");
   for (let attempt = 0; attempt < 60; attempt++) {

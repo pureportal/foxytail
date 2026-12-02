@@ -4,6 +4,7 @@ import type { Identity } from "@foxytail/contracts";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("navigation supports keyboard use, retains the session and fits narrow screens", async ({
   page,
@@ -19,18 +20,19 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
   expect(initialResponse.status()).toBe(200);
   const identity: Identity = await initialResponse.json();
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `navigation-${randomUUID()}`);
-  await mkdir(root);
+  const movies = sectionFolder(root, "movie");
+  await mkdir(movies, { recursive: true });
   await copyFile(
     path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies", "Synthetic Movie.mp4"),
-    path.join(root, "Navigation Movie.mp4"),
+    path.join(movies, "Navigation Movie.mp4"),
   );
   await writeFile(
-    path.join(root, "Navigation Movie.nfo"),
+    path.join(movies, "Navigation Movie.nfo"),
     "<movie><title>Navigation Movie</title></movie>",
   );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Navigation films", folders: [{ kind: "movie", path: root }] },
+    data: { name: "Navigation films", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = (await created.json()).id;

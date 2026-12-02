@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withCacheContainers } from "./cache-fixture.mjs";
+import { containerSectionFolder } from "../support/library-sections.ts";
+import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
 import { providerCacheSignature } from "../fixtures/provider-cache.ts";
 
 await withCacheContainers(
@@ -10,8 +11,9 @@ await withCacheContainers(
     const group = randomUUID();
     const editions = [randomUUID(), randomUUID()];
     const title = "Linux catalog album";
-    const directory = "/data/group-catalog";
-    await docker("exec", workerName, "mkdir", directory);
+    const root = "/data/group-catalog";
+    const directory = containerSectionFolder(root, "music");
+    await docker("exec", workerName, "mkdir", "-p", ...libraryDirectories(root));
     const track = async (name, edition, position) =>
       docker(
         "exec",
@@ -49,7 +51,7 @@ await withCacheContainers(
     await track("b-second", editions[1], "2/2");
     const library = await api("/api/v1/libraries", "POST", {
       name: title,
-      folders: [{ kind: "music", path: directory }],
+      roots: [{ folder: root }],
     });
     const integration = (
       await db.query(
@@ -157,5 +159,5 @@ await withCacheContainers(
       "Production Linux release-group matching, edition boundaries, missing-file recovery and original playback passed.",
     );
   },
-  { managedImports: true },
+  { writableMedia: true },
 );

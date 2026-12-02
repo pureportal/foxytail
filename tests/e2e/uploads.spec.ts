@@ -29,7 +29,7 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     const [disk] = await (await page.request.get("/api/v1/storage/disks")).json();
     const libraryFolder = `standard-${randomUUID()}`;
     const root = path.join(disk.path, libraryFolder);
-    const created = await page.request.post("/api/v1/libraries/standard", {
+    const created = await page.request.post("/api/v1/libraries", {
       headers,
       data: { name: "Uploads", roots: [{ disk: disk.path, folder: libraryFolder }] },
     });

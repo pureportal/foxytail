@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { completedDownload } from "../fixtures/completed-download";
+import { sectionFolder } from "../support/library-sections";
 
 for (const kind of ["series", "anime"] as const) {
   test(`${kind} filename coverage requires confirmation and imports one playable multi-episode file`, async ({
@@ -29,7 +30,7 @@ for (const kind of ["series", "anime"] as const) {
     const incoming = path.join(data, `episode-incoming-${id}`);
     const root = path.join(data, `episode-library-${id}`);
     const source = path.join(incoming, `foxytail-${id}`, filename);
-    const destination = path.join(root, `foxytail-${id}`, filename);
+    const destination = path.join(sectionFolder(root, kind), `foxytail-${id}`, filename);
     await mkdir(path.dirname(source), { recursive: true });
     await mkdir(root);
     await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), source);
@@ -45,7 +46,7 @@ for (const kind of ["series", "anime"] as const) {
       const headers = { "X-CSRF-Token": identity.csrf };
       const createdLibrary = await page.request.post("/api/v1/libraries", {
         headers,
-        data: { name: title, managed: true, folders: [{ kind, path: root }] },
+        data: { name: title, roots: [{ folder: root }] },
       });
       expect(createdLibrary.status()).toBe(200);
       const library = (await createdLibrary.json()).id;

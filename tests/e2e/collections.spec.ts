@@ -3,6 +3,7 @@ import { test, expect, type Page, addCollectionItems, createCollection } from ".
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { removeTestLibraries } from "./support/library-cleanup";
+import { sectionFolder } from "../support/library-sections";
 
 function savedLibrary(page: Page) {
   return page.getByRole("region", { name: "Saved library" });
@@ -24,15 +25,16 @@ test("saved canonical series and music releases open their actual catalog views"
       ["music", "music", "Saved albums", ["track.flac", "second.flac"]],
     ] as const) {
       const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `collection-${kind}`);
-      await mkdir(root, { recursive: true });
+      const section = sectionFolder(root, kind);
+      await mkdir(section, { recursive: true });
       for (const file of files)
         await copyFile(
           path.resolve("data", process.env.MEDIA_DB_SCHEMA!, folder, file),
-          path.join(root, file),
+          path.join(section, file),
         );
       const response = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { name, folders: [{ kind, path: root }] },
+        data: { name, roots: [{ folder: root }] },
       });
       expect(response.status()).toBe(200);
       const library = await response.json();
@@ -99,15 +101,16 @@ test("collections edit ordered entries, resume actual playback, and persist watc
 }) => {
   const identity = await login(page);
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "collection-movies");
-  await mkdir(root, { recursive: true });
+  const movies = sectionFolder(root, "movie");
+  await mkdir(movies, { recursive: true });
   for (const name of ["Collection Alpha", "Collection Beta"])
     await copyFile(
       path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies", "Synthetic Movie.mp4"),
-      path.join(root, `${name}.mp4`),
+      path.join(movies, `${name}.mp4`),
     );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Collection films", folders: [{ kind: "movie", path: root }] },
+    data: { name: "Collection films", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();
@@ -199,17 +202,15 @@ test("collections edit ordered entries, resume actual playback, and persist watc
 test("protected collections clear when the library is locked", async ({ page }) => {
   const identity = await login(page);
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "collection-private");
-  await mkdir(root, { recursive: true });
+  const adult = sectionFolder(root, "adult");
+  await mkdir(adult, { recursive: true });
   await copyFile(
     path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies", "Synthetic Movie.mp4"),
-    path.join(root, "Private saved video.mp4"),
+    path.join(adult, "Private saved video.mp4"),
   );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: {
-      name: "Private saved library",
-      folders: [{ kind: "adult", path: root }],
-    },
+    data: { name: "Private saved library", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const parent: { id: string } = await created.json();
@@ -231,9 +232,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
       id: string;
       parent_id?: string | null;
     }[];
-    const privateLibrary =
-      libraries.find((entry) => entry.parent_id === parent.id) ??
-      libraries.find((entry) => entry.id === parent.id)!;
+    const privateLibrary = libraries.find((entry) => entry.parent_id === parent.id)!;
     library = privateLibrary;
     await expect
       .poll(

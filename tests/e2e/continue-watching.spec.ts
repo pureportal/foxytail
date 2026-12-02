@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { config } from "dotenv";
 import { expect, openScreen, playFromCard, recentlyAdded, test, type Page } from "./fixtures";
+import { sectionFolder } from "../support/library-sections";
 
 config({ quiet: true });
 const run = promisify(execFile);
@@ -58,10 +59,10 @@ async function csrf(page: Page) {
   return { "X-CSRF-Token": identity.csrf as string };
 }
 
-async function createLibrary(page: Page, name: string, kind: string, root: string) {
+async function createLibrary(page: Page, name: string, root: string) {
   const created = await page.request.post("/api/v1/libraries", {
     headers: await csrf(page),
-    data: { name, folders: [{ kind, path: root }] },
+    data: { name, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   return (await created.json()).id as string;
@@ -76,22 +77,18 @@ async function videoTime(page: Page) {
 test("started movies and the next episode of a followed series lead Home", async ({ page }) => {
   test.setTimeout(300000);
   const root = path.resolve("data", schema, `continue-${randomUUID()}`);
-  const movies = path.join(root, "movies");
-  const series = path.join(root, "series", "Next Lab", "Season 01");
-  await createVideo(path.join(movies, "Resume Lab.mp4"), 60);
+  const movieRoot = path.join(root, "movies");
+  const seriesRoot = path.join(root, "series");
+  const series = path.join(sectionFolder(seriesRoot, "series"), "Next Lab", "Season 01");
+  await createVideo(path.join(sectionFolder(movieRoot, "movie"), "Resume Lab.mp4"), 60);
   await createVideo(path.join(series, "Next Lab S01E01.mp4"), 12);
   await createVideo(path.join(series, "Next Lab S01E02.mp4"), 12);
 
   await signIn(page);
   const row = page.getByRole("region", { name: "Continue watching", exact: true });
   await expect(row).toHaveCount(0);
-  const movieLibrary = await createLibrary(page, "Resume movies", "movie", movies);
-  const seriesLibrary = await createLibrary(
-    page,
-    "Next series",
-    "series",
-    path.dirname(path.dirname(series)),
-  );
+  const movieLibrary = await createLibrary(page, "Resume movies", movieRoot);
+  const seriesLibrary = await createLibrary(page, "Next series", seriesRoot);
   await expect
     .poll(
       async () =>

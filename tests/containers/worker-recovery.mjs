@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { containerSectionFolder } from "../support/library-sections.ts";
 import { withCacheContainers } from "./cache-fixture.mjs";
 
 async function eventually(check, description) {
@@ -63,7 +64,7 @@ await withCacheContainers(
       ]) {
         const library = await api("/api/v1/libraries", "POST", {
           name: `Worker ${kind}`,
-          folders: [{ kind, path: root }],
+          roots: [{ folder: root }],
         });
         let item;
         await until(async () => {
@@ -76,7 +77,7 @@ await withCacheContainers(
             [item.id],
           )
         ).rows[0].path;
-        assert(source.startsWith(`${root}/`));
+        assert(source.startsWith(`${containerSectionFolder(root, kind)}/`));
         const original = (await docker("exec", workerName, "sha256sum", source)).split(" ")[0];
         const barrier = await database();
         await barrier.query("BEGIN");

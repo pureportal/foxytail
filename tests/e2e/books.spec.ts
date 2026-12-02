@@ -1,6 +1,8 @@
+import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
 import { test, expect, openScreen, type Page } from "./fixtures";
 import { createBookLibrary } from "./support/book-files";
+import { sectionFolder } from "../support/library-sections";
 
 async function bookText(page: Page, text: string) {
   await expect
@@ -37,17 +39,18 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "reading");
-  const folders = await createBookLibrary(root, process.env.MEDIA_FFMPEG ?? "ffmpeg");
+  const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
+  const root = path.join(data, "reading");
+  const folders = await createBookLibrary(
+    path.join(data, "reading-files"),
+    process.env.MEDIA_FFMPEG ?? "ffmpeg",
+  );
+  await mkdir(path.dirname(sectionFolder(root, "book")), { recursive: true });
+  await rename(folders.books, sectionFolder(root, "book"));
+  await rename(folders.manga, sectionFolder(root, "manga"));
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: {
-      name: "Reading room",
-      folders: [
-        { kind: "book", path: folders.books },
-        { kind: "manga", path: folders.manga },
-      ],
-    },
+    data: { name: "Reading room", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = (await created.json()) as { id: string };

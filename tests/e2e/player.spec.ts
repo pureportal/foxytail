@@ -16,6 +16,7 @@ import {
   test,
   type Page,
 } from "./fixtures";
+import { sectionFolder } from "../support/library-sections";
 
 config({ quiet: true });
 const run = promisify(execFile);
@@ -114,7 +115,7 @@ async function createLibrary(page: Page, name: string, root: string) {
   const headers = { "X-CSRF-Token": identity.csrf };
   const created = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name, folders: [{ kind: "movie", path: root }] },
+    data: { name, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();
@@ -176,18 +177,20 @@ async function playbackPosition(page: Page) {
 test.describe("Player", () => {
   test.describe.configure({ mode: "serial" });
   test.setTimeout(300000);
+  let libraryRoot: string;
   let root: string;
   let libraryCreated = false;
 
   test.beforeEach(async ({ page }) => {
     await signIn(page);
-    if (!libraryCreated) await createLibrary(page, "Player lab", root);
+    if (!libraryCreated) await createLibrary(page, "Player lab", libraryRoot);
     libraryCreated = true;
   });
 
   test.beforeAll(async () => {
     test.setTimeout(420000);
-    root = path.resolve("data", schema, `player-${randomUUID()}`);
+    libraryRoot = path.resolve("data", schema, `player-${randomUUID()}`);
+    root = sectionFolder(libraryRoot, "movie");
     await mkdir(root, { recursive: true });
     const subtitles = path.join(root, "styled.source");
     await writeFile(subtitles, styledSubtitle);

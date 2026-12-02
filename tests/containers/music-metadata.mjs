@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { containerSectionFolder } from "../support/library-sections.ts";
 import { withCacheContainers } from "./cache-fixture.mjs";
 
 await withCacheContainers(
   async ({ image, schema, output, db, api, request, until, docker, workerName }) => {
     const library = await api("/api/v1/libraries", "POST", {
       name: "Editable music",
-      folders: [{ kind: "music", path: "/data/music" }],
+      roots: [{ folder: "/data/music" }],
     });
-    const source = "/data/music/Track.flac";
+    const source = `${containerSectionFolder("/data/music", "music")}/Track.flac`;
     const original = (await docker("exec", workerName, "sha256sum", source)).split(" ")[0];
     let scanned;
     await until(async () => {

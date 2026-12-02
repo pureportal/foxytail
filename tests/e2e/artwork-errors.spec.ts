@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { poster } from "../fixtures/artwork-media";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 test("invalid provider references show a recovery action and preserve the selected artwork", async ({
   page,
@@ -15,7 +16,7 @@ test("invalid provider references show a recovery action and preserve the select
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const csrf = (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `artwork-error-${randomUUID()}`);
-  const series = path.join(root, "Artwork series");
+  const series = path.join(sectionFolder(root, "anime"), "Artwork series");
   const season = path.join(series, "Season 01");
   await mkdir(season, { recursive: true });
   await copyFile(
@@ -33,7 +34,7 @@ test("invalid provider references show a recovery action and preserve the select
   await poster(path.join(series, "poster.jpg"), "teal");
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": csrf },
-    data: { name: "Artwork recovery", folders: [{ kind: "anime", path: root }] },
+    data: { name: "Artwork recovery", roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
   const library = (await created.json()).id as string;

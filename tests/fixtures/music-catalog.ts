@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
 import type { CatalogPage, Item, Library } from "@foxytail/contracts";
+import { sectionFolder } from "../support/library-sections.ts";
 
 type FixtureApi = <T>(route: string, method?: string, body?: unknown) => Promise<T>;
 
@@ -10,15 +11,16 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
   if (!/^e2e_[a-f0-9]{16}$/.test(schema) || !Number.isInteger(count) || count < 51 || count > 500)
     throw new Error("Invalid music catalog fixture");
   const root = path.resolve("data", schema, `music-catalog-${randomUUID()}`);
-  await mkdir(root, { recursive: true });
+  const folder = sectionFolder(root, "music");
+  await mkdir(folder, { recursive: true });
   for (let index = 0; index < count; index++)
     await copyFile(
       path.resolve("data", schema, "music", "track.flac"),
-      path.join(root, `${index}.flac`),
+      path.join(folder, `${index}.flac`),
     );
   const library = await api<{ id: string }>("/api/v1/libraries", "POST", {
     name: "Paged music",
-    folders: [{ kind: "music", path: root }],
+    roots: [{ folder: root }],
   });
   try {
     let scanned = false;
@@ -83,7 +85,10 @@ export async function removeMusicCatalog(
   await db.connect();
   try {
     await db.query(`DELETE FROM "${schema}".playlists WHERE id=ANY($1::uuid[])`, [playlistIds]);
-    await db.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [libraryId]);
+    await db.query(
+      `DELETE FROM "${schema}".jobs WHERE payload->>'library_id' IN (SELECT id::text FROM "${schema}".libraries WHERE id=$1 OR parent_id=$1)`,
+      [libraryId],
+    );
     await db.query(
       `DELETE FROM "${schema}".playback_sessions WHERE file_id IN (SELECT f.id FROM "${schema}".media_files f JOIN "${schema}".items i ON i.id=f.item_id WHERE i.library_id=$1)`,
       [libraryId],

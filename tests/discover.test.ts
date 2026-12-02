@@ -28,7 +28,6 @@ const library = (changes: Partial<Library>) =>
     id: "library",
     name: "Media",
     kinds: ["movie"],
-    managed: true,
     available: true,
     protected: false,
     ...changes,
@@ -138,13 +137,13 @@ test("automatic downloads need an indexer and a library", () => {
     discoverAcquisitionHint("movie", title, missing.missing!),
     "Add an indexer to download automatically.",
   );
-  const unmanaged = discoverAcquisition(
+  const hentai = discoverAcquisition(
     "hentai",
     title,
     [library({ kinds: ["anime"] })],
     [integration("newznab")],
   );
-  assert.equal(unmanaged.missing, null);
+  assert.equal(hentai.missing, null);
   assert.equal(
     discoverAcquisitionHint("hentai", title, "library"),
     "Allow downloads into an anime library first.",

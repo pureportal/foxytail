@@ -4,6 +4,7 @@ import { copyFile, mkdir, readdir, readFile, writeFile, stat } from "node:fs/pro
 import path from "node:path";
 import pg from "pg";
 import { completedDownload } from "../fixtures/completed-download";
+import { sectionFolder } from "../support/library-sections";
 
 test("mixed season NFO review reinspects changed files and imports individual episode metadata", async ({
   page,
@@ -24,6 +25,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const incoming = path.join(data, `nfo-incoming-${id}`);
   const root = path.join(data, `nfo-library-${id}`);
+  const shows = sectionFolder(root, "series");
   const folder = `foxytail-${id}`;
   const source = path.join(incoming, folder);
   await mkdir(source, { recursive: true });
@@ -53,7 +55,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: title, managed: true, folders: [{ kind: "series", path: root }] },
+      data: { name: title, roots: [{ folder: root }] },
     });
     expect(created.status()).toBe(200);
     const library = (await created.json()).id;
@@ -189,14 +191,14 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       )
       .toBe(true);
     await review.screenshot({ path: testInfo.outputPath("mixed-season-review.png") });
-    await expect(stat(path.join(root, folder, "Combined.mp4"))).rejects.toMatchObject({
+    await expect(stat(path.join(shows, folder, "Combined.mp4"))).rejects.toMatchObject({
       code: "ENOENT",
     });
     await confirmation.check();
     await review.getByRole("button", { name: "Import files", exact: true }).click();
     await expect.poll(status, { timeout: 60000 }).toBe("available");
-    const [imported] = await readdir(root);
-    const names = await readdir(path.join(root, imported!));
+    const [imported] = await readdir(shows);
+    const names = await readdir(path.join(shows, imported!));
     for (const [filename, suffix] of [
       ["Combined.mp4", ".mp4"],
       ["Combined-S01E12.nfo", "-S01E12.nfo"],
@@ -205,7 +207,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     ] as const) {
       const name = names.find((candidate) => candidate.endsWith(suffix));
       expect(name, filename).toBeTruthy();
-      expect(await readFile(path.join(root, imported!, name!))).toEqual(
+      expect(await readFile(path.join(shows, imported!, name!))).toEqual(
         await readFile(path.join(source, filename)),
       );
     }

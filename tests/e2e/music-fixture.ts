@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
 import type { Library } from "@foxytail/contracts";
+import { sectionFolder } from "../support/library-sections";
 
 export async function withMusicLibrary(
   page: Page,
@@ -12,14 +13,15 @@ export async function withMusicLibrary(
 ) {
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
-  const root = path.resolve("data", schema, `music-${randomUUID()}`);
+  const libraryRoot = path.resolve("data", schema, `music-${randomUUID()}`);
+  const root = sectionFolder(libraryRoot, "music");
   await mkdir(root, { recursive: true });
   for (const file of ["track.flac", "track.lrc", "second.flac", "second.txt"])
     await copyFile(path.resolve("data", schema, "music", file), path.join(root, file));
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name, folders: [{ kind: "music", path: root }] },
+    data: { name, roots: [{ folder: libraryRoot }] },
   });
   expect(created.status()).toBe(200);
   const library: Library = await created.json();

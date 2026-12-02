@@ -4,6 +4,7 @@ import path from "node:path";
 import pg from "pg";
 import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
+import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -68,17 +69,15 @@ for (const change of ["session expires", "PIN resets"] as const) {
       ).status(),
     ).toBe(204);
     const root = path.resolve("data", schema, `session-private-${randomUUID()}`);
-    await mkdir(root);
+    const folder = sectionFolder(root, "adult");
+    await mkdir(folder, { recursive: true });
     await copyFile(
       path.resolve("data", schema, "adult", "Private Fixture.mp4"),
-      path.join(root, "Private Fixture.mp4"),
+      path.join(folder, "Private Fixture.mp4"),
     );
     const created = await page.request.post("/api/v1/libraries", {
       headers,
-      data: {
-        name: "Session private library",
-        folders: [{ kind: "adult", path: root }],
-      },
+      data: { name: "Session private library", roots: [{ folder: root }] },
     });
     expect(created.status()).toBe(200);
     const parent: { id: string } = await created.json();

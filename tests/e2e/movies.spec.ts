@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import pg from "pg";
+import { sectionFolder } from "../support/library-sections";
 
 test("movie editions, quality versions, chapters, extras, matching and saved works use actual media", async ({
   page,
@@ -24,7 +25,8 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "catalog-movies");
+  const libraryRoot = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "catalog-movies");
+  const root = sectionFolder(libraryRoot, "movie");
   const folder = path.join(root, "Film");
   await mkdir(path.join(folder, "trailers"), { recursive: true });
   await mkdir(path.join(root, "Orphan", "extras"), { recursive: true });
@@ -76,7 +78,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     );
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { name: "Catalog films", folders: [{ kind: "movie", path: root }] },
+    data: { name: "Catalog films", roots: [{ folder: libraryRoot }] },
   });
   expect(created.status()).toBe(200);
   const library = await created.json();

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withCacheContainers } from "./cache-fixture.mjs";
+import { containerSectionFolder } from "../support/library-sections.ts";
+import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
 
 await withCacheContainers(
   async ({
@@ -115,11 +116,17 @@ await withCacheContainers(
           return false;
         }
       });
-      await docker("exec", workerName, "mkdir", "-p", "/data/automatic-library", "/data/incoming");
+      await docker(
+        "exec",
+        workerName,
+        "mkdir",
+        "-p",
+        ...libraryDirectories("/data/automatic-library"),
+        "/data/incoming",
+      );
       const library = await api("/api/v1/libraries", "POST", {
         name: "Automatic Linux destination",
-        managed: true,
-        folders: [{ kind: "movie", path: "/data/automatic-library" }],
+        roots: [{ folder: "/data/automatic-library" }],
       });
       await api("/api/v1/integrations", "POST", {
         name: "Automatic Linux indexer",
@@ -174,9 +181,16 @@ await withCacheContainers(
         )
       ).rows;
       assert.equal(file.length, 1);
-      assert(file[0].path.startsWith("/data/automatic-library/"));
+      assert(
+        file[0].path.startsWith(`${containerSectionFolder("/data/automatic-library", "movie")}/`),
+      );
       const original = (
-        await docker("exec", workerName, "sha256sum", "/data/movies/Film.mkv")
+        await docker(
+          "exec",
+          workerName,
+          "sha256sum",
+          `${containerSectionFolder("/data/movies", "movie")}/Film.mkv`,
+        )
       ).split(/\s+/)[0];
       assert.equal(
         (await docker("exec", workerName, "sha256sum", file[0].path)).split(/\s+/)[0],
@@ -248,5 +262,5 @@ await withCacheContainers(
     if (errors.length)
       throw new AggregateError(errors, "Automatic acquisition container verification failed");
   },
-  { allowLocalHttp: true, managedImports: true },
+  { allowLocalHttp: true, writableMedia: true },
 );

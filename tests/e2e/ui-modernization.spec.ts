@@ -12,10 +12,11 @@ import {
   showAdvancedSettings,
 } from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
+import { sectionFolder } from "../support/library-sections";
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, Library } from "@foxytail/contracts";
 import path from "node:path";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
@@ -43,18 +44,18 @@ async function signIn(page: Page) {
       ["Movies", "movie", "movies"],
       ["Music", "music", "music"],
       ["Series", "series", "series"],
-    ]) {
+    ] as const) {
       const existing = libraries.find((library) => library.name === name);
       if (existing) {
         seededLibraries.add(existing.id);
         continue;
       }
+      const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
+      const root = path.join(data, `interface-${folder}-${randomUUID()}`);
+      await cp(path.join(data, folder), sectionFolder(root, kind), { recursive: true });
       const response = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: {
-          name,
-          folders: [{ kind, path: path.resolve("data", process.env.MEDIA_DB_SCHEMA!, folder!) }],
-        },
+        data: { name, roots: [{ folder: root }] },
       });
       expect(response.ok()).toBeTruthy();
       seededLibraries.add(((await response.json()) as Library).id);
@@ -349,18 +350,19 @@ test.describe.serial("Modernized interface", () => {
     await signIn(page);
     const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
     const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `interface-${randomUUID()}`);
-    await mkdir(root);
+    const folder = sectionFolder(root, "movie");
+    await mkdir(folder, { recursive: true });
     await copyFile(
       path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "movies", "Synthetic Movie.mp4"),
-      path.join(root, "Interface Movie.mp4"),
+      path.join(folder, "Interface Movie.mp4"),
     );
     await writeFile(
-      path.join(root, "Interface Movie.nfo"),
+      path.join(folder, "Interface Movie.nfo"),
       "<movie><title>Interface Movie</title></movie>",
     );
     const created = await page.request.post("/api/v1/libraries", {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { name: "Interface review", folders: [{ kind: "movie", path: root }] },
+      data: { name: "Interface review", roots: [{ folder: root }] },
     });
     expect(created.ok()).toBeTruthy();
     const library = await created.json();

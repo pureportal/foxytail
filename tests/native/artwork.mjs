@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { poster } from "../fixtures/artwork-media.ts";
+import { sectionFolder } from "../support/library-sections.ts";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 const flavors = (process.env.NATIVE_ARTWORK_FLAVORS ?? "phone,tv").split(",");
@@ -36,9 +37,12 @@ await mkdir(output, { recursive: true });
 const artifacts = {};
 const results = [];
 try {
-  const music = (await api("/api/v1/libraries")).find((library) => library.kinds.includes("music"));
+  const music = (await api("/api/v1/libraries")).find((library) => library.name === "Music");
   assert(music);
-  await poster(path.resolve("data", schema, "music", "cover.jpg"), "teal");
+  await poster(
+    path.join(sectionFolder(path.resolve("data", schema, "native-music"), "music"), "cover.jpg"),
+    "teal",
+  );
   await api(`/api/v1/libraries/${music.id}/scan`, "POST");
   await api("/api/v1/integrations", "POST", {
     kind: "tmdb",

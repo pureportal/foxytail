@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { poster } from "../fixtures/artwork-media.ts";
+import { sectionFolder } from "../support/library-sections.ts";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 assert.match(serial ?? "", /^emulator-\d+$/);
@@ -44,9 +45,14 @@ const results = [];
 try {
   await mkdir(directory, { recursive: true });
   await api("/api/v1/protected/unlock", "POST", { pin });
-  const library = (await api("/api/v1/libraries")).find((entry) => entry.kinds.includes("adult"));
+  const library = (await api("/api/v1/libraries")).find(
+    (entry) => entry.name === "Private (Private)",
+  );
   assert(library);
-  await poster(path.resolve("data", schema, "adult", "poster.jpg"), "magenta");
+  await poster(
+    path.join(sectionFolder(path.resolve("data", schema, "native-adult"), "adult"), "poster.jpg"),
+    "magenta",
+  );
   await api(`/api/v1/libraries/${library.id}/scan`, "POST");
   let item;
   const scanDeadline = Date.now() + 30000;

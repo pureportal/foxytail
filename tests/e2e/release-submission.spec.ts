@@ -61,7 +61,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     });
     const library = await page.request.post("/api/v1/libraries", {
       headers,
-      data: { name: title, managed: true, folders: [{ kind: "music", path: root }] },
+      data: { name: title, roots: [{ folder: root }] },
     });
     expect(library.status()).toBe(200);
     await openScreen(page, "Requests");

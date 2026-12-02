@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { Identity, MoviePage, TelevisionSeriesPage } from "@foxytail/contracts";
 import { removeTestLibraries } from "./support/library-cleanup";
+import { sectionFolder } from "../support/library-sections";
 
 const token = `Zephyr${randomUUID().slice(0, 8)}`;
 const films = [
@@ -39,7 +40,7 @@ test.describe.serial("Title filters and navigation", () => {
     const source = path.join(data, "movies", "Synthetic Movie.mp4");
     const movieRoot = path.join(data, `filter-films-${token}`);
     for (const [name, year, genres] of films) {
-      const folder = path.join(movieRoot, `${token} ${name} (${year})`);
+      const folder = path.join(sectionFolder(movieRoot, "movie"), `${token} ${name} (${year})`);
       await mkdir(folder, { recursive: true });
       await copyFile(source, path.join(folder, `${token} ${name}.mp4`));
       await writeFile(
@@ -47,20 +48,21 @@ test.describe.serial("Title filters and navigation", () => {
         `<movie><title>${token} ${name}</title><year>${year}</year>${genres.map((genre) => `<genre>${genre}</genre>`).join("")}</movie>`,
       );
     }
-    const showRoot = path.join(data, `filter-shows-${token}`, `${token} Show`);
+    const seriesRoot = path.join(data, `filter-shows-${token}`);
+    const showRoot = path.join(sectionFolder(seriesRoot, "series"), `${token} Show`);
     await mkdir(showRoot, { recursive: true });
     await writeFile(
       path.join(showRoot, "tvshow.nfo"),
       `<tvshow><title>${token} Show</title><plot>${token} series plot</plot><genre>Mystery</genre></tvshow>`,
     );
     await copyFile(source, path.join(showRoot, `${token} Show S01E01.mp4`));
-    for (const [name, kind, root] of [
-      [`Filter films ${token}`, "movie", movieRoot],
-      [`Filter shows ${token}`, "series", path.dirname(showRoot)],
+    for (const [name, root] of [
+      [`Filter films ${token}`, movieRoot],
+      [`Filter shows ${token}`, seriesRoot],
     ]) {
       const response = await page.request.post("/api/v1/libraries", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { name, folders: [{ kind, path: root }] },
+        data: { name, roots: [{ folder: root }] },
       });
       expect(response.status()).toBe(200);
       libraries.push((await response.json()).id);

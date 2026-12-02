@@ -13,8 +13,9 @@ import {
 import { copyFile, mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { Item } from "@foxytail/contracts";
+import type { Item, Library } from "@foxytail/contracts";
 import { removeMusicCatalog } from "../fixtures/music-catalog";
+import { sectionFolder } from "../support/library-sections";
 
 const schema = process.env.MEDIA_DB_SCHEMA!;
 const data = path.resolve("data", schema);
@@ -53,22 +54,24 @@ async function unlockProtected(page: Page, csrf: string) {
 
 async function library(page: Page, csrf: string, access: "public" | "protected") {
   const root = path.join(data, `artwork-${randomUUID()}`);
-  await mkdir(root);
+  const folder = sectionFolder(root, access === "protected" ? "adult" : "movie");
+  await mkdir(folder, { recursive: true });
   await copyFile(
     path.join(data, "movies", "Synthetic Movie.mp4"),
-    path.join(root, "Artwork sample.mp4"),
+    path.join(folder, "Artwork sample.mp4"),
   );
-  await poster(path.join(root, "poster.jpg"), "teal");
+  await poster(path.join(folder, "poster.jpg"), "teal");
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": csrf },
-    data: {
-      name: `Artwork ${access}`,
-      folders: [{ kind: "movie", path: root }],
-      protected: access === "protected",
-    },
+    data: { name: `Artwork ${access}`, roots: [{ folder: root }] },
   });
   expect(created.status()).toBe(200);
-  return { id: (await created.json()).id as string, root };
+  return { id: (await created.json()).id as string, folder };
+}
+
+async function privateLibrary(page: Page, parent: string) {
+  const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+  return libraries.find((library) => library.parent_id === parent)!.id;
 }
 
 async function protectedPoster(page: Page, title: string) {
@@ -116,7 +119,7 @@ test("catalog artwork decodes real local posters and replaces them after a resca
     );
     expect(response.headers()["cache-control"]).toBe("private, no-store");
     expect(response.headers()["content-type"]).toBe("image/jpeg");
-    await poster(path.join(created.root, "poster.jpg"), "orange");
+    await poster(path.join(created.folder, "poster.jpg"), "orange");
     const scanned = await page.request.post(`/api/v1/libraries/${created.id}/scan`, {
       headers: { "X-CSRF-Token": csrf },
     });
@@ -147,7 +150,7 @@ test("protected artwork leaves the DOM on hide and rejects subsequent authentica
   const created = await library(page, csrf, "protected");
   try {
     await unlockProtected(page, csrf);
-    const item = await artworkItem(page, created.id);
+    const item = await artworkItem(page, await privateLibrary(page, created.id));
     const image = await protectedPoster(page, item.title);
     await expect(image).toBeVisible();
     await expect
@@ -186,7 +189,7 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
     const created = await library(page, csrf, "protected");
     try {
       await unlockProtected(page, csrf);
-      const item = await artworkItem(page, created.id);
+      const item = await artworkItem(page, await privateLibrary(page, created.id));
       const image = await protectedPoster(page, item.title);
       await expect
         .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))

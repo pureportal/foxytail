@@ -110,8 +110,7 @@ try {
   await mkdir(folder, { recursive: true });
   await api("/api/v1/libraries", "POST", {
     name: "Chosen movies",
-    managed: true,
-    folders: [{ kind: "movie", path: folder }],
+    roots: [{ folder }],
   });
   const request = await api("/api/v1/requests", "POST", { title, kind: "movie" });
   for (const file of [

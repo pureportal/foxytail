@@ -142,7 +142,7 @@ test("users get library access on creation and administrators can reset password
   await mkdir(folder, { recursive: true });
   const library = await page.request.post("/api/v1/libraries", {
     headers,
-    data: { name: libraryName, folders: [{ kind: "movie", path: folder }] },
+    data: { name: libraryName, roots: [{ folder }] },
   });
   expect(library.ok()).toBe(true);
   const { id: libraryId } = await library.json();

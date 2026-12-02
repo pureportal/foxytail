@@ -5,6 +5,7 @@ import { mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { seasonPackFixture, type FixtureRelease } from "../fixtures/season-pack";
+import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -19,9 +20,10 @@ async function signIn(page: Page) {
 async function setup(page: Page, releases: (season: string | null) => FixtureRelease[]) {
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const incoming = path.join(data, `pack-incoming-${randomUUID()}`);
-  const root = path.join(data, `pack-library-${randomUUID()}`);
+  const libraryRoot = path.join(data, `pack-library-${randomUUID()}`);
+  const root = sectionFolder(libraryRoot, "series");
   await mkdir(incoming);
-  await mkdir(root);
+  await mkdir(root, { recursive: true });
   const fixture = await seasonPackFixture(
     incoming,
     path.join(data, "movies", "Synthetic Movie.mp4"),
@@ -63,8 +65,7 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
   const library = (
     await create("libraries", {
       name: title,
-      managed: true,
-      folders: [{ kind: "series", path: root }],
+      roots: [{ folder: libraryRoot }],
     })
   ).id;
   const request = async (scope: { type: string }): Promise<string> =>
