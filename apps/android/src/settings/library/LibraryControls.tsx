@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { catalog_delete_library, catalog_update_library, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { libraryItemsLabel } from "@foxytail/features";
-import { ActionRow, Button, Check, Field, useStyles } from "../../controls";
+import { ActionRow, Button, Field, useStyles } from "../../controls";
 import { usePalette } from "../../palette";
 import { Text } from "../../ThemedText";
 import { Advanced } from "../advanced";
@@ -67,7 +67,6 @@ export function LibraryHeader({
   api,
   library,
   sections,
-  summary,
   scanning,
   scanned,
   scan,
@@ -76,7 +75,7 @@ export function LibraryHeader({
 }: Pick<
   LibraryCardProps,
   "api" | "library" | "sections" | "scanning" | "scanned" | "scan" | "refresh" | "run"
-> & { summary?: string }) {
+>) {
   const styles = useStyles();
   const palette = usePalette();
   const [renaming, setRenaming] = useState(false);
@@ -103,7 +102,7 @@ export function LibraryHeader({
         {library.name}
       </Text>
       <Text style={styles.muted}>
-        {[summary, libraryItemsLabel(sections)].filter(Boolean).join(" · ")}
+        {libraryItemsLabel(sections)}
         {!library.available && <Text style={{ color: palette.warning }}> · Offline</Text>}
         {scanned && " · Scan started"}
       </Text>
@@ -142,37 +141,13 @@ export function LibraryHeader({
 }
 
 export function LibraryFooter({
-  api,
-  library,
-  refresh,
-  run,
   openMetadata,
   openSchedule,
   children,
-}: Pick<
-  LibraryCardProps,
-  "api" | "library" | "refresh" | "run" | "openMetadata" | "openSchedule"
-> & { children: ReactNode }) {
-  const [managed, setManaged] = useState<boolean | null>(null);
+}: Pick<LibraryCardProps, "openMetadata" | "openSchedule"> & { children: ReactNode }) {
   return (
     <View style={{ gap: 4, paddingTop: 4 }}>
       <ActionRow>{children}</ActionRow>
-      <Check
-        label="Download target"
-        value={managed ?? library.managed}
-        disabled={managed !== null}
-        change={(value) => {
-          setManaged(value);
-          void run(async () => {
-            try {
-              await catalog_update_library(api, { id: library.id }, { managed: value });
-              await refresh();
-            } finally {
-              setManaged(null);
-            }
-          });
-        }}
-      />
       <Advanced>
         <ActionRow>
           <Button title="Metadata sources" action={openMetadata} />

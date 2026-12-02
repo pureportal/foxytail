@@ -1,40 +1,33 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { catalog_remove_library_folder } from "@foxytail/sdk";
-import type { Identity } from "@foxytail/contracts";
-import { libraryKindLabels, libraryKindSummary, type LibraryKind } from "@foxytail/features";
+import { libraryRoots } from "@foxytail/features";
 import { Button, useStyles } from "../../controls";
-import { AddFolder } from "./LibraryForm";
+import { AddDisk } from "./LibraryForm";
 import { LibraryFolderRow } from "./LibraryFolderRow";
 import { LibraryFooter, LibraryHeader, type LibraryCardProps } from "./LibraryControls";
 
-export function LibraryCard(props: LibraryCardProps & { identity: Identity }) {
-  const { api, identity, library, sections, refresh, run } = props;
+export function LibraryCard(props: LibraryCardProps) {
+  const { api, library, sections, refresh, run } = props;
   const styles = useStyles();
   const [adding, setAdding] = useState(false);
-  const folders = sections.flatMap((section) => section.folders);
+  const roots = libraryRoots(sections);
   return (
     <View style={styles.item}>
-      <LibraryHeader
-        {...props}
-        summary={libraryKindSummary({
-          kinds: [...new Set(sections.flatMap((section) => section.kinds))],
-        })}
-      />
+      <LibraryHeader {...props} />
       <View>
-        {folders.map((folder) => (
+        {roots.map((root) => (
           <LibraryFolderRow
-            key={folder.id}
-            path={folder.path}
-            folder={folder}
-            kind={libraryKindLabels[folder.kind as LibraryKind] ?? folder.kind}
+            key={root.path}
+            path={root.path}
+            folder={root.folder}
             remove={
-              folders.length > 1
+              roots.length > 1
                 ? () =>
                     void run(async () => {
                       await catalog_remove_library_folder(api, {
                         id: library.id,
-                        folder_id: folder.id,
+                        folder_id: root.folder.id,
                       });
                       await refresh();
                     })
@@ -44,16 +37,10 @@ export function LibraryCard(props: LibraryCardProps & { identity: Identity }) {
         ))}
       </View>
       <LibraryFooter {...props}>
-        <Button title="Add folder" icon="plus" action={() => setAdding(true)} />
+        <Button title="Add disk" icon="plus" action={() => setAdding(true)} />
       </LibraryFooter>
       {adding && (
-        <AddFolder
-          api={api}
-          identity={identity}
-          library={library}
-          refresh={refresh}
-          close={() => setAdding(false)}
-        />
+        <AddDisk api={api} library={library} refresh={refresh} close={() => setAdding(false)} />
       )}
     </View>
   );

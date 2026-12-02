@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
-  catalog_add_library_folder,
   catalog_add_library_root,
-  catalog_create_standard_library,
+  catalog_create_library,
   storage_disks,
   type Api,
 } from "@foxytail/sdk";
-import type { Identity, Library, StorageDisk } from "@foxytail/contracts";
-import { diskLabel, libraryKindLabels, libraryKinds, type LibraryKind } from "@foxytail/features";
+import type { Library, StorageDisk } from "@foxytail/contracts";
+import { diskLabel } from "@foxytail/features";
 import { Choice } from "../../Choice";
-import { Button, Field, IconButton, Input, useStyles } from "../../controls";
+import { Button, Field, IconButton, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { Dialog } from "./Dialog";
+import { FolderField } from "./FolderField";
 import { useAction } from "./actions";
 
 type DiskRow = { key: number; disk: string; folder: string };
@@ -34,11 +34,13 @@ function useStorageDisks(api: Api) {
 }
 
 function DiskFields({
+  api,
   disks,
   row,
   change,
   disabled,
 }: {
+  api: Api;
   disks: StorageDisk[];
   row: DiskRow;
   change: (row: DiskRow) => void;
@@ -53,16 +55,12 @@ function DiskFields({
         options={disks.map((disk) => ({ id: disk.path, label: diskLabel(disk) }))}
         change={(disk) => change({ ...row, disk })}
       />
-      <Input
-        value={row.folder}
-        onChangeText={(folder) => change({ ...row, folder })}
-        placeholder="Folder on disk"
-        accessibilityLabel="Folder on disk"
-        maxLength={1024}
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!disabled}
-        style={{ flexGrow: 1, minWidth: 160 }}
+      <FolderField
+        api={api}
+        disk={row.disk}
+        folder={row.folder}
+        change={(folder) => change({ ...row, folder })}
+        disabled={disabled}
       />
     </>
   );
@@ -113,7 +111,7 @@ export function LibraryForm({
           <Text style={styles.label}>Disks</Text>
           {rows.map((row) => (
             <View key={row.key} style={[styles.row, { gap: 8 }]}>
-              <DiskFields disks={disks} row={row} change={update} disabled={busy} />
+              <DiskFields api={api} disks={disks} row={row} change={update} disabled={busy} />
               {rows.length > 1 && (
                 <IconButton
                   icon="close"
@@ -145,7 +143,7 @@ export function LibraryForm({
             disabled={!name.trim()}
             action={() =>
               void act(async () => {
-                await catalog_create_standard_library(api, {
+                await catalog_create_library(api, {
                   name,
                   roots: rows.map((row) => ({ disk: row.disk, folder: row.folder })),
                 });
@@ -187,7 +185,7 @@ export function AddDisk({
     >
       {disks && row && (
         <>
-          <DiskFields disks={disks} row={row} change={setRow} disabled={busy} />
+          <DiskFields api={api} disks={disks} row={row} change={setRow} disabled={busy} />
           <Button
             title="Add disk"
             primary
@@ -207,61 +205,6 @@ export function AddDisk({
           />
         </>
       )}
-    </Dialog>
-  );
-}
-
-export function AddFolder({
-  api,
-  identity,
-  library,
-  refresh,
-  close,
-}: {
-  api: Api;
-  identity: Identity;
-  library: Library;
-  refresh: () => Promise<void>;
-  close: () => void;
-}) {
-  const { busy, error, act } = useAction();
-  const [path, setPath] = useState("");
-  const [kind, setKind] = useState<LibraryKind>(
-    (library.folders[0]?.kind as LibraryKind | undefined) ?? "movie",
-  );
-  return (
-    <Dialog title="Add folder" close={close} busy={busy} dirty={path !== ""} error={error}>
-      <Field
-        label="Server folder"
-        value={path}
-        onChangeText={setPath}
-        maxLength={4096}
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!busy}
-      />
-      <Choice
-        label="Type"
-        value={kind}
-        disabled={busy}
-        options={libraryKinds
-          .filter((entry) => entry !== "adult" || identity.adult)
-          .map((entry) => ({ id: entry, label: libraryKindLabels[entry] }))}
-        change={setKind}
-      />
-      <Button
-        title="Add folder"
-        primary
-        busy={busy}
-        disabled={!path.trim()}
-        action={() =>
-          void act(async () => {
-            await catalog_add_library_folder(api, { id: library.id }, { path, kind });
-            await refresh();
-            close();
-          })
-        }
-      />
     </Dialog>
   );
 }

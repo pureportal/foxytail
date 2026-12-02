@@ -351,9 +351,7 @@ export function Settings({
               <QualitySettings api={api} restricted={identity.unlocked} run={run} />
             )}
             {page === "naming" && identity.admin && <NamingSettings api={api} run={run} />}
-            {page === "libraries" && identity.admin && (
-              <LibrarySettings api={api} identity={identity} run={run} />
-            )}
+            {page === "libraries" && identity.admin && <LibrarySettings api={api} run={run} />}
             {page === "storage" && identity.admin && <StorageSettings api={api} run={run} />}
             {page === "metadata" && identity.admin && <MetadataSettings api={api} run={run} />}
           </>

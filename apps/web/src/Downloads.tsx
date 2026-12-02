@@ -75,7 +75,7 @@ export function Downloads({
         if (!active) return;
         setSettings(settings);
         setRequests(requests);
-        setLibraries(libraries.filter((library) => library.managed));
+        setLibraries(libraries);
         setWanted(requests.find((request) => request.status === "monitoring")?.id ?? "");
       } finally {
         if (active) setLoading(false);
@@ -189,7 +189,6 @@ export function Downloads({
                   download={download.download_id}
                   libraries={libraries.filter(
                     (library) =>
-                      library.managed &&
                       Boolean(request && holdsKind(library, request.kind)) &&
                       (!library.protected || Boolean(request?.protected)),
                   )}

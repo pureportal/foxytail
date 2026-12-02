@@ -1,31 +1,10 @@
 import { useEffect, useState } from "react";
-import { storage_disks, type Api } from "@foxytail/sdk";
-import type { Identity, StorageDisk } from "@foxytail/contracts";
-import { diskLabel, libraryKindLabels, libraryKinds } from "@foxytail/features";
+import { catalog_create_library, storage_disks, type Api } from "@foxytail/sdk";
+import type { StorageDisk } from "@foxytail/contracts";
+import { diskLabel } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
-
-export function FolderKindSelect({
-  name,
-  identity,
-  defaultValue = "movie",
-}: {
-  name: string;
-  identity: Identity;
-  defaultValue?: string;
-}) {
-  return (
-    <select name={name} defaultValue={defaultValue} aria-label="Folder type">
-      {libraryKinds
-        .filter((kind) => kind !== "adult" || identity.adult)
-        .map((kind) => (
-          <option key={kind} value={kind}>
-            {libraryKindLabels[kind]}
-          </option>
-        ))}
-    </select>
-  );
-}
+import { FolderField } from "./FolderField";
 
 export function useStorageDisks(api: Api) {
   const [disks, setDisks] = useState<StorageDisk[] | null>(null);
@@ -44,37 +23,35 @@ export function useStorageDisks(api: Api) {
 }
 
 export function DiskFields({
+  api,
   disks,
   diskName,
   folderName,
   defaultDisk,
 }: {
+  api: Api;
   disks: StorageDisk[];
   diskName: string;
   folderName: string;
   defaultDisk?: string;
 }) {
+  const [disk, setDisk] = useState(defaultDisk ?? disks[0]?.path ?? "");
   return (
     <>
       <select
         name={diskName}
         required
         aria-label="Disk"
-        defaultValue={defaultDisk ?? disks[0]?.path ?? ""}
+        value={disk}
+        onChange={(event) => setDisk(event.target.value)}
       >
-        {disks.map((disk) => (
-          <option key={disk.path} value={disk.path}>
-            {diskLabel(disk)}
+        {disks.map((entry) => (
+          <option key={entry.path} value={entry.path}>
+            {diskLabel(entry)}
           </option>
         ))}
       </select>
-      <input
-        name={folderName}
-        maxLength={1024}
-        spellCheck={false}
-        placeholder="Folder on disk"
-        aria-label="Folder on disk"
-      />
+      <FolderField api={api} disk={disk} name={folderName} />
     </>
   );
 }
@@ -91,11 +68,11 @@ export function LibraryForm({ api, onSaved }: { api: Api; onSaved: () => Promise
       label="Add library"
       success="Library added. Scanning…"
       action={async (data) => {
-        await api.request("/api/v1/libraries/standard", "POST", {
-          name: data.get("name"),
+        await catalog_create_library(api, {
+          name: String(data.get("name")),
           roots: rows.map((row) => ({
-            disk: data.get(`disk-${row}`),
-            folder: data.get(`folder-${row}`) ?? "",
+            disk: String(data.get(`disk-${row}`)),
+            folder: String(data.get(`folder-${row}`) ?? ""),
           })),
         });
         await onSaved();
@@ -110,6 +87,7 @@ export function LibraryForm({ api, onSaved }: { api: Api; onSaved: () => Promise
         {rows.map((row, index) => (
           <div key={row} className="library-folder-row">
             <DiskFields
+              api={api}
               disks={disks}
               diskName={`disk-${row}`}
               folderName={`folder-${row}`}

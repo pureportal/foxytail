@@ -84,7 +84,7 @@ export function Downloads({
     setDownloads(downloads);
     setQueueLoaded(true);
     setRequests(requests);
-    setLibraries(libraries.filter((library) => library.managed && library.available));
+    setLibraries(libraries.filter((library) => library.available));
   }, [api]);
   useEffect(() => {
     generation.current++;

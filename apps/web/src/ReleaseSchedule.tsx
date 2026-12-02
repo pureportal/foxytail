@@ -84,7 +84,7 @@ export function ReleaseSchedule({
             />
             Download matching releases automatically
           </label>
-          {!libraries.length && <p>Add a managed import library first.</p>}
+          {!libraries.length && <p>Add a library first.</p>}
         </>
       )}
       {state.conflict && (

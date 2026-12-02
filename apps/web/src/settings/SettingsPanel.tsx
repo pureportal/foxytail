@@ -89,15 +89,7 @@ export function SettingsPanel({
     case "Ambient light":
       return <AmbientSettings run={run} />;
     case "Libraries":
-      return (
-        <LibrarySettings
-          api={api}
-          identity={identity}
-          libraries={libraries}
-          refresh={refresh}
-          run={run}
-        />
-      );
+      return <LibrarySettings api={api} libraries={libraries} refresh={refresh} run={run} />;
     case "Storage":
       return <StorageSettings api={api} run={run} refreshLibraries={refresh} />;
     case "Metadata":

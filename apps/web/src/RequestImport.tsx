@@ -42,10 +42,7 @@ export function RequestImport({
       api={api}
       download={download}
       libraries={libraries.filter(
-        (library) =>
-          library.managed &&
-          holdsKind(library, request.kind) &&
-          (!library.protected || request.protected),
+        (library) => holdsKind(library, request.kind) && (!library.protected || request.protected),
       )}
       run={run}
       changed={changed}

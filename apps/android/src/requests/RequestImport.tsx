@@ -28,7 +28,6 @@ export function RequestImport({
       setLibraries(
         found.filter(
           (library) =>
-            library.managed &&
             library.available &&
             holdsKind(library, request.kind) &&
             (!library.protected || request.protected),

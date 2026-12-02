@@ -97,7 +97,6 @@ export function ReleaseReview({
         const services = integrations.filter((service) => service.enabled);
         const targets = libraries.filter(
           (library) =>
-            library.managed &&
             library.available &&
             (!library.protected || request.protected) &&
             library.kinds.includes(request.kind),
@@ -162,7 +161,6 @@ export function ReleaseReview({
       <ReleaseTarget
         key={selected.id}
         release={selected}
-        kind={request.kind}
         libraries={libraries}
         busy={busy}
         progress={progress}
@@ -214,10 +212,10 @@ export function ReleaseReview({
                 onChangeText={(query) => schedule.edit({ search: { ...filters, query } })}
               />
               <ReleaseFilters
-                kind={request.kind}
                 value={filters}
                 change={(search) => schedule.edit({ search })}
                 disabled={busy}
+                kind={request.kind}
               />
               <Button
                 title={searching.running ? "Searching..." : "Search releases"}

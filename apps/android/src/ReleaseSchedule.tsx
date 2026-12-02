@@ -68,9 +68,7 @@ export function ReleaseSchedule({
             change={(automatic) => model.edit({ automatic })}
             disabled={busy || !libraries.length}
           />
-          {!libraries.length && (
-            <Text style={styles.text}>Add a managed import library first.</Text>
-          )}
+          {!libraries.length && <Text style={styles.text}>Add a library first.</Text>}
         </>
       )}
       {state.conflict && (

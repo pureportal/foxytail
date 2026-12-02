@@ -176,9 +176,7 @@ export function DownloadRow({
           {download.error && <Text style={styles.error}>{download.error}</Text>}
         </View>
       </View>
-      {importable && !libraries.length && (
-        <Text style={styles.muted}>No matching managed library.</Text>
-      )}
+      {importable && !libraries.length && <Text style={styles.muted}>No matching library.</Text>}
       <ActionRow>
         {importable && (
           <Button

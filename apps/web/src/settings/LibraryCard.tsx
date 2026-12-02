@@ -1,23 +1,55 @@
-import type { Api } from "@foxytail/sdk";
-import type { Identity, Library } from "@foxytail/contracts";
+import { catalog_add_library_root, type Api } from "@foxytail/sdk";
+import type { Library } from "@foxytail/contracts";
 import {
   displayPath,
   folderCapacity,
   folderUsage,
-  libraryKindLabels,
   libraryItemsLabel,
-  libraryKindSummary,
-  type LibraryKind,
+  libraryRoots,
 } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
-import { FolderKindSelect } from "./LibraryForm";
+import { DiskFields, useStorageDisks } from "./LibraryForm";
 import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
+
+function AddDisk({
+  api,
+  library,
+  refresh,
+  close,
+}: {
+  api: Api;
+  library: Library;
+  refresh: () => Promise<void>;
+  close: () => void;
+}) {
+  const { disks, error } = useStorageDisks(api);
+  if (error) return <p role="alert">{error}</p>;
+  if (!disks) return null;
+  return (
+    <ActionForm
+      label="Add disk"
+      success="Folders created. Scanning…"
+      onSaved={close}
+      action={async (data) => {
+        await catalog_add_library_root(
+          api,
+          { id: library.id },
+          { disk: String(data.get("disk")), folder: String(data.get("folder") ?? "") },
+        );
+        await refresh();
+      }}
+    >
+      <div className="library-folder-row full-width">
+        <DiskFields api={api} disks={disks} diskName="disk" folderName="folder" />
+      </div>
+    </ActionForm>
+  );
+}
 
 export function LibraryCard({
   api,
-  identity,
   library,
   sections,
   scanning,
@@ -28,7 +60,6 @@ export function LibraryCard({
   openSchedule,
 }: {
   api: Api;
-  identity: Identity;
   library: Library;
   sections: Library[];
   scanning: boolean;
@@ -38,26 +69,14 @@ export function LibraryCard({
   openMetadata: () => void;
   openSchedule: () => void;
 }) {
-  const update = (body: Record<string, unknown>) =>
-    void run(async () => {
-      await api.request(`/api/v1/libraries/${library.id}`, "PATCH", body);
-      await refresh();
-    });
-  const folders = sections.flatMap((section) => section.folders);
+  const roots = libraryRoots(sections);
   return (
     <li className="library-card" data-unavailable={!library.available || undefined}>
       <header className="library-card-header">
         <div className="library-card-title">
           <h3>{library.name}</h3>
           <p>
-            {[
-              libraryKindSummary({
-                kinds: [...new Set(sections.flatMap((section) => section.kinds))],
-              }),
-              libraryItemsLabel(sections),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {libraryItemsLabel(sections)}
             {!library.available && <span className="warning-text"> · Offline</span>}
           </p>
         </div>
@@ -90,28 +109,25 @@ export function LibraryCard({
         </div>
       </header>
       <ul className="library-folders">
-        {folders.map((folder) => {
-          const usage = folderUsage(folder);
+        {roots.map((root) => {
+          const usage = folderUsage(root.folder);
           return (
-            <li key={folder.id} data-offline={!folder.available || undefined}>
-              <span className="library-folder-kind">
-                {libraryKindLabels[folder.kind as LibraryKind] ?? folder.kind}
-              </span>
-              <code className="library-folder-path">{displayPath(folder.path)}</code>
+            <li key={root.path} data-offline={!root.folder.available || undefined}>
+              <code className="library-folder-path">{displayPath(root.path)}</code>
               <span className="library-folder-capacity">
                 {usage !== null && (
                   <meter min={0} max={1} low={0.8} high={0.92} optimum={0} value={usage} />
                 )}
-                <span>{folderCapacity(folder)}</span>
+                <span>{folderCapacity(root.folder)}</span>
               </span>
-              {folders.length > 1 && (
+              {roots.length > 1 && (
                 <button
                   className="icon-button"
-                  aria-label={`Remove ${folder.path}`}
+                  aria-label={`Remove ${displayPath(root.path)}`}
                   onClick={() =>
                     void run(async () => {
                       await api.request(
-                        `/api/v1/libraries/${library.id}/folders/${folder.id}`,
+                        `/api/v1/libraries/${library.id}/folders/${root.folder.id}`,
                         "DELETE",
                       );
                       await refresh();
@@ -126,43 +142,9 @@ export function LibraryCard({
         })}
       </ul>
       <footer className="library-card-footer">
-        <ActionDialog label="Add folder" icon="plus">
-          {(close) => (
-            <ActionForm
-              label="Add folder"
-              success="Folder added. Scanning…"
-              onSaved={close}
-              action={async (data) => {
-                await api.request(`/api/v1/libraries/${library.id}/folders`, "POST", {
-                  path: data.get("path"),
-                  kind: data.get("kind"),
-                });
-                await refresh();
-              }}
-            >
-              <label className="full-width">
-                Server folder
-                <input name="path" required maxLength={4096} spellCheck={false} />
-              </label>
-              <label className="full-width">
-                Type
-                <FolderKindSelect
-                  name="kind"
-                  identity={identity}
-                  defaultValue={library.folders[0]?.kind}
-                />
-              </label>
-            </ActionForm>
-          )}
+        <ActionDialog label="Add disk" icon="plus">
+          {(close) => <AddDisk api={api} library={library} refresh={refresh} close={close} />}
         </ActionDialog>
-        <label className="library-toggle">
-          <input
-            type="checkbox"
-            checked={library.managed}
-            onChange={(event) => update({ managed: event.target.checked })}
-          />
-          Download target
-        </label>
         <LibraryOptions openMetadata={openMetadata} openSchedule={openSchedule} />
       </footer>
     </li>

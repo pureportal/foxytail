@@ -78,7 +78,6 @@ export function ReleaseReview({
         setLibraries(
           libraries.filter(
             (library) =>
-              library.managed &&
               (!library.protected || request.protected) &&
               holdsKind(library, request.kind) &&
               library.available,
@@ -275,11 +274,7 @@ export function ReleaseReview({
                 ? "Download release"
                 : "Download anyway"}
           </button>
-          {!libraries.length && (
-            <p>
-              Add a managed {request.kind === "music" ? "music" : request.kind} library in Settings.
-            </p>
-          )}
+          {!libraries.length && <p>Add a library in Settings.</p>}
         </form>
       )}
     </section>

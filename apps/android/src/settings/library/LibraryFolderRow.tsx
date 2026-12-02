@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { LibraryFolder } from "@foxytail/contracts";
 import { displayPath, folderCapacity, folderUsage } from "@foxytail/features";
@@ -10,15 +9,11 @@ import { UsageBar } from "./UsageBar";
 export function LibraryFolderRow({
   path,
   folder,
-  kind,
   remove,
-  children,
 }: {
   path: string;
   folder: LibraryFolder;
-  kind?: string;
   remove?: () => void;
-  children?: ReactNode;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -36,10 +31,7 @@ export function LibraryFolderRow({
       }}
     >
       <View style={[styles.row, { gap: 8 }]}>
-        <View style={{ flex: 1, minWidth: 160, gap: 2 }}>
-          {kind && <Text style={styles.muted}>{kind}</Text>}
-          <Text style={styles.text}>{shown}</Text>
-        </View>
+        <Text style={[styles.text, { flex: 1, minWidth: 160 }]}>{shown}</Text>
         {remove && <IconButton icon="close" label={`Remove ${shown}`} action={remove} />}
       </View>
       {usage !== null && <UsageBar value={usage} label={`${shown} used`} levels />}
@@ -48,7 +40,6 @@ export function LibraryFolderRow({
           {capacity}
         </Text>
       )}
-      {children}
     </View>
   );
 }

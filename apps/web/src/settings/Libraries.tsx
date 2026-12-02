@@ -1,25 +1,22 @@
 import type { Api } from "@foxytail/sdk";
-import type { Identity, Library } from "@foxytail/contracts";
+import type { Library } from "@foxytail/contracts";
 import { useState } from "react";
-import { isStandardLibrary, librarySections, startLibraryScan } from "@foxytail/features";
+import { librarySections, startLibraryScan } from "@foxytail/features";
 import { MetadataPolicy } from "../MetadataPolicy";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
 import { RemovedTitles } from "./RemovedTitles";
-import { StandardLibraryCard } from "./StandardLibraryCard";
 import { LibraryScanSchedule } from "../LibraryScanSchedule";
 import { ActionDialog } from "../ActionDialog";
 import { notify } from "../Toasts";
 
 export function LibrarySettings({
   api,
-  identity,
   libraries,
   refresh,
   run,
 }: {
   api: Api;
-  identity: Identity;
   libraries: Library[];
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -39,8 +36,6 @@ export function LibrarySettings({
       }
     });
   };
-  const standard = libraries.filter((library) => !library.parent_id && isStandardLibrary(library));
-  const custom = libraries.filter((library) => !library.parent_id && !isStandardLibrary(library));
   return (
     <section className="settings-list">
       <div className="section-heading">
@@ -58,35 +53,22 @@ export function LibrarySettings({
         </ActionDialog>
       </div>
       <ul className="library-cards">
-        {standard.map((library) => (
-          <StandardLibraryCard
-            key={library.id}
-            api={api}
-            library={library}
-            sections={librarySections(libraries, library)}
-            scanning={scanning === library.id}
-            refresh={refresh}
-            run={run}
-            scan={() => scan(library)}
-            openMetadata={() => setMetadataLibrary(library)}
-            openSchedule={() => setScanLibrary(library)}
-          />
-        ))}
-        {custom.map((library) => (
-          <LibraryCard
-            key={library.id}
-            api={api}
-            identity={identity}
-            library={library}
-            sections={librarySections(libraries, library)}
-            scanning={scanning === library.id}
-            refresh={refresh}
-            run={run}
-            scan={() => scan(library)}
-            openMetadata={() => setMetadataLibrary(library)}
-            openSchedule={() => setScanLibrary(library)}
-          />
-        ))}
+        {libraries
+          .filter((library) => !library.parent_id)
+          .map((library) => (
+            <LibraryCard
+              key={library.id}
+              api={api}
+              library={library}
+              sections={librarySections(libraries, library)}
+              scanning={scanning === library.id}
+              refresh={refresh}
+              run={run}
+              scan={() => scan(library)}
+              openMetadata={() => setMetadataLibrary(library)}
+              openSchedule={() => setScanLibrary(library)}
+            />
+          ))}
       </ul>
       <RemovedTitles api={api} revision={libraries} run={run} />
       {scanLibrary && (

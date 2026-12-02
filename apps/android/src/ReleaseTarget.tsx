@@ -9,7 +9,6 @@ import { useBack } from "./useBack";
 
 export function ReleaseTarget({
   release,
-  kind,
   libraries,
   busy,
   progress,
@@ -17,7 +16,6 @@ export function ReleaseTarget({
   close,
 }: {
   release: ReleaseCandidate;
-  kind: string;
   libraries: Library[];
   busy: boolean;
   progress: ReactNode;
@@ -52,9 +50,7 @@ export function ReleaseTarget({
         disabled={busy || !confirmed || !libraries.length}
         action={submit}
       />
-      {!libraries.length && (
-        <Text style={styles.text}>Add a managed {kind} library in Settings.</Text>
-      )}
+      {!libraries.length && <Text style={styles.text}>Add a library in Settings.</Text>}
     </ScrollView>
   );
 }
