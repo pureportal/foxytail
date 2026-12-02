@@ -1265,6 +1265,23 @@ export function downloads_list(
   );
 }
 
+export function franchises_auto_request(
+  api: Api,
+  parameters: operations["franchises_auto_request"]["parameters"]["path"],
+  body: NonNullable<
+    operations["franchises_auto_request"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["franchises_auto_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/franchises/{id}/auto-request".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["franchises_auto_request"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function franchises_detail(
   api: Api,
   parameters: operations["franchises_detail"]["parameters"]["path"],

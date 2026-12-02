@@ -196,6 +196,28 @@
   align-items: end;
   flex-wrap: wrap;
 }
+.media-playback > .icon-button {
+  width: 3.125rem;
+  height: 3.125rem;
+  min-height: 3.125rem;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  color: var(--text);
+  backdrop-filter: blur(12px);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.media-playback > .icon-button:hover:enabled {
+  border-color: var(--hairline-strong);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+}
+.media-playback > .icon-button:is([aria-pressed="true"], [data-active]) {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--color-accent);
+}
 .media-playback > label {
   width: min(100%, 16rem);
 }

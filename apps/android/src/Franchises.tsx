@@ -38,6 +38,7 @@ import { LibraryViewTabs } from "./LibraryViewTabs";
 import { PageHeading } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
 import { DiscoverTitle } from "./DiscoverTitle";
+import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
 import { Icon } from "./Icon";
 import { Hero } from "./MediaPoster";
 import { Text } from "./ThemedText";
@@ -359,6 +360,9 @@ function FranchisePage({
               disabled={busy || partState(next) === "unavailable"}
               action={() => play(next)}
             />
+          )}
+          {identity.admin && detail.integration_id && (
+            <FranchiseAutoRequest api={api} detail={detail} run={run} saved={reload} />
           )}
           {detail.related.map((link) => (
             <Button

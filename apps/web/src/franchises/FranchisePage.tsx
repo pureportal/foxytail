@@ -18,6 +18,7 @@ import { ArtworkImage } from "../ArtworkImage";
 import { Icon } from "../Icon";
 import { TabIndicator } from "../TabIndicator";
 import { FilterToggle } from "../TitleFilters";
+import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
 
 const orderStorage = (api: Api, id: string) =>
   `foxytail.watch-order.${api.identity?.profile_id}.${id}`;
@@ -147,6 +148,9 @@ export function FranchisePage({
                 <Icon name="play" filled />
                 {franchise.started ? `Continue with ${next.title}` : `Start with ${next.title}`}
               </button>
+            )}
+            {identity.admin && detail.integration_id && (
+              <FranchiseAutoRequest api={api} detail={detail} run={run} onSaved={onRequested} />
             )}
           </div>
           {detail.related.length > 0 && (

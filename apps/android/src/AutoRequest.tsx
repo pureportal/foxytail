@@ -2,6 +2,8 @@ import { useState } from "react";
 import { View } from "react-native";
 import { ApiError, type Api } from "@foxytail/sdk";
 import {
+  autoRequestRatingLabel,
+  autoRequestRatings,
   autoRequestTops,
   message,
   saveAutoRequest,
@@ -32,13 +34,14 @@ export function AutoRequest({
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<number>(rule?.top ?? 10);
+  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimum_rating ?? null);
   const [busy, setBusy] = useState(false);
   const enabled = rule?.enabled ?? false;
   const save = (on: boolean) =>
     void run(async () => {
       setBusy(true);
       try {
-        saved(await saveAutoRequest(api, target, on, top));
+        saved(await saveAutoRequest(api, target, on, { top, minimumRating }));
         setOpen(false);
       } finally {
         setBusy(false);
@@ -53,16 +56,17 @@ export function AutoRequest({
         selected={enabled}
         action={() => {
           setTop(rule?.top ?? 10);
+          setMinimumRating(rule?.minimum_rating ?? null);
           setOpen(true);
         }}
       />
       {open && (
         <ThemedModal title={`Auto request ${label}`} close={() => setOpen(false)}>
           <Text style={styles.text}>
-            The top movies on this list are requested and downloaded automatically. The list is
+            The top titles on this list are requested and downloaded automatically. The list is
             checked every 6 hours.
           </Text>
-          <View accessibilityLabel="Movies to request" style={[styles.row, { gap: 6 }]}>
+          <View accessibilityLabel="Titles to request" style={[styles.row, { gap: 6 }]}>
             {autoRequestTops.map((count) => (
               <Chip
                 key={count}
@@ -70,6 +74,21 @@ export function AutoRequest({
                 selected={top === count}
                 disabled={busy}
                 action={() => setTop(count)}
+              />
+            ))}
+          </View>
+          <Text style={styles.label}>Minimum median rating</Text>
+          <View
+            accessibilityLabel="Minimum median rating"
+            style={[styles.row, { gap: 6, flexWrap: "wrap" }]}
+          >
+            {autoRequestRatings.map((rating) => (
+              <Chip
+                key={rating ?? "any"}
+                title={autoRequestRatingLabel(rating)}
+                selected={minimumRating === rating}
+                disabled={busy}
+                action={() => setMinimumRating(rating)}
               />
             ))}
           </View>

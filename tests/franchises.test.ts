@@ -74,6 +74,7 @@ const detail: FranchiseDetail = {
     },
   ],
   related: [],
+  auto_request: { enabled: false, requested: 0 },
 };
 
 test("watch orders resolve parts, filter owned titles and pick the next title", () => {

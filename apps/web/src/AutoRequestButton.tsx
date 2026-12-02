@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ApiError, type Api } from "@foxytail/sdk";
 import {
+  autoRequestRatingLabel,
+  autoRequestRatings,
   autoRequestTops,
   message,
   saveAutoRequest,
@@ -9,6 +11,7 @@ import {
 } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
+import "./auto-request.css";
 
 const checked = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -29,13 +32,14 @@ export function AutoRequestButton({
 }) {
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<number>(rule?.top ?? 10);
+  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimum_rating ?? null);
   const [busy, setBusy] = useState(false);
   const enabled = rule?.enabled ?? false;
   const save = (on: boolean) =>
     void run(async () => {
       setBusy(true);
       try {
-        onSaved(await saveAutoRequest(api, target, on, top));
+        onSaved(await saveAutoRequest(api, target, on, { top, minimumRating }));
         setOpen(false);
       } finally {
         setBusy(false);
@@ -50,6 +54,7 @@ export function AutoRequestButton({
         aria-haspopup="dialog"
         onClick={() => {
           setTop(rule?.top ?? 10);
+          setMinimumRating(rule?.minimum_rating ?? null);
           setOpen(true);
         }}
       >
@@ -60,10 +65,10 @@ export function AutoRequestButton({
         <Modal title={`Auto request ${label}`} onClose={() => setOpen(false)}>
           <div className="auto-request-form">
             <p>
-              The top movies on this list are requested and downloaded automatically. The list is
+              The top titles on this list are requested and downloaded automatically. The list is
               checked every 6 hours.
             </p>
-            <div className="auto-request-top" role="group" aria-label="Movies to request">
+            <div className="auto-request-choices" role="group" aria-label="Titles to request">
               {autoRequestTops.map((count) => (
                 <button
                   key={count}
@@ -75,6 +80,28 @@ export function AutoRequestButton({
                   Top {count}
                 </button>
               ))}
+            </div>
+            <div className="auto-request-field">
+              <span id={`auto-request-rating-${target.kind}-${target.list}`}>
+                Minimum median rating
+              </span>
+              <div
+                className="auto-request-choices"
+                role="group"
+                aria-labelledby={`auto-request-rating-${target.kind}-${target.list}`}
+              >
+                {autoRequestRatings.map((rating) => (
+                  <button
+                    key={rating ?? "any"}
+                    type="button"
+                    aria-pressed={minimumRating === rating}
+                    disabled={busy}
+                    onClick={() => setMinimumRating(rating)}
+                  >
+                    {autoRequestRatingLabel(rating)}
+                  </button>
+                ))}
+              </div>
             </div>
             {rule?.last_run_at && (
               <p className="auto-request-status">

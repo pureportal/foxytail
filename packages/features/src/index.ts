@@ -238,13 +238,17 @@ export {
 export * from "./franchises.ts";
 export { appearanceSaver, loadAppearance } from "./appearance.ts";
 export {
+  autoRequestRatingLabel,
+  autoRequestRatings,
   autoRequestTarget,
   autoRequestTops,
   findAutoRequest,
   loadAutoRequests,
   saveAutoRequest,
+  saveFranchiseAutoRequest,
   type AutoRequestRule,
   type AutoRequestTarget,
+  type FranchiseAutoRequest,
 } from "./auto-requests.ts";
 export {
   combinedRating,
