@@ -18,10 +18,7 @@ pub(super) fn season(value: &Value, number: u32) -> anyhow::Result<Vec<ExpectedE
     let episodes = value["episodes"]
         .as_array()
         .ok_or_else(|| anyhow::anyhow!("Missing season episodes"))?;
-    anyhow::ensure!(
-        !episodes.is_empty() && episodes.len() <= 1000,
-        "Invalid episode count"
-    );
+    anyhow::ensure!(episodes.len() <= 1000, "Invalid episode count");
     let mut result = Vec::new();
     let mut numbers = std::collections::HashSet::new();
     for episode in episodes {
@@ -127,7 +124,14 @@ pub(crate) async fn resolve(
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_request_scope"))?;
     match (&*integration.kind, &input.scope) {
         ("tmdb", RequestScope::Season { season }) => {
-            tmdb_season(state, integration, input, *season).await
+            let episodes = tmdb_season(state, integration, input, *season).await?;
+            if episodes.is_empty() {
+                return Err(ApiError(
+                    StatusCode::BAD_REQUEST,
+                    "provider_episode_unavailable",
+                ));
+            }
+            Ok(episodes)
         }
         ("tmdb", RequestScope::Episode { season, episode }) => {
             let episodes = tmdb_season(state, integration, input, *season).await?;
@@ -174,6 +178,12 @@ pub(crate) async fn resolve(
                     ));
                 }
             }
+            if episodes.is_empty() {
+                return Err(ApiError(
+                    StatusCode::BAD_REQUEST,
+                    "provider_episode_unavailable",
+                ));
+            }
             Ok(episodes)
         }
         ("anilist", RequestScope::Title | RequestScope::AbsoluteEpisode { .. })
@@ -214,5 +224,20 @@ pub(crate) async fn resolve(
             StatusCode::BAD_REQUEST,
             "provider_scope_unavailable",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn announced_seasons_have_no_episodes_yet() {
+        assert!(
+            season(&json!({"season_number":5,"episodes":[]}), 5)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(season(&json!({"season_number":4,"episodes":[]}), 5).is_err());
     }
 }
