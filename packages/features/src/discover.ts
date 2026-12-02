@@ -273,10 +273,7 @@ export function discoverAcquisition(
   libraries: Library[],
   integrations: Integration[],
 ): DiscoverAcquisition {
-  const restricted = restrictedDiscoverKinds.includes(kind);
-  const targets = destinationLibraries(libraries, discoverRequestKind(kind, item)).filter(
-    (entry) => !restricted || entry.protected,
-  );
+  const targets = destinationLibraries(libraries, discoverRequestKind(kind, item));
   const enabled = integrations.filter((integration) => integration.enabled);
   const indexer = enabled.some((entry) => entry.kind === "newznab");
   return {
@@ -301,7 +298,7 @@ export function discoverAcquisitionHint(
 ) {
   if (missing === "indexer") return "Add an indexer to download automatically.";
   const name = requestKindName(discoverRequestKind(kind, item));
-  return `Allow downloads into a ${restrictedDiscoverKinds.includes(kind) ? "protected " : ""}${name} library first.`;
+  return `Allow downloads into ${/^[aeiou]/.test(name) ? "an" : "a"} ${name} library first.`;
 }
 
 export function discoverScopes(seasons: readonly number[], episode: string): RequestScope[] {

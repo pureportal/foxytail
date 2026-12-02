@@ -231,7 +231,7 @@ test("requests without a library folder say where to add one", () => {
       reason: "library_folder_unavailable",
     }),
   );
-  assert.equal(adult.label, "No protected library");
+  assert.equal(adult.label, "No library folder");
   assert.equal(adult.detail, "Add one in Settings → Libraries.");
   assert.equal(adult.tone, "blocked");
   assert.equal(

@@ -31,7 +31,7 @@ export function RequestImport({
             library.managed &&
             library.available &&
             holdsKind(library, request.kind) &&
-            library.protected === request.protected,
+            (!library.protected || request.protected),
         ),
       );
     });

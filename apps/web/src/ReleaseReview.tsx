@@ -79,7 +79,7 @@ export function ReleaseReview({
           libraries.filter(
             (library) =>
               library.managed &&
-              library.protected === request.protected &&
+              (!library.protected || request.protected) &&
               holdsKind(library, request.kind) &&
               library.available,
           ),

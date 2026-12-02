@@ -191,7 +191,7 @@ export function Downloads({
                     (library) =>
                       library.managed &&
                       Boolean(request && holdsKind(library, request.kind)) &&
-                      library.protected === request?.protected,
+                      (!library.protected || Boolean(request?.protected)),
                   )}
                   run={run}
                   changed={refresh}

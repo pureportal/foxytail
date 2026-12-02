@@ -70,7 +70,7 @@ pub(crate) async fn authorize_target(
 ) -> ApiResult<()> {
     identity.require_admin()?;
     let target = target(tx, library, kind).await?;
-    if protected != target.protected || (protected && !identity.unlocked) {
+    if (target.protected && !protected) || (protected && !identity.unlocked) {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
     accepts(&target)
@@ -222,7 +222,7 @@ async fn queue(
         details,
     } = pending;
     if folder.is_some() {
-        let section = crate::catalog::sections::of_request(tx, request).await?;
+        let section = crate::catalog::sections::storage_of_request(tx, request).await?;
         crate::catalog::folders::destination(tx, library, &kind, section, folder).await?;
     }
     if details["import_reinspection"] == true {
@@ -444,14 +444,15 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         .fetch_one(&state.db)
         .await?;
     ensure!(
-        managed && protected == acquisition.protected,
+        managed && (!protected || acquisition.protected),
         "Import destination changed"
     );
     let kind = acquisition.kind.clone();
     let destination = {
         let mut connection = state.db.acquire().await?;
         let section =
-            crate::catalog::sections::of_request(&mut connection, acquisition.request_id).await?;
+            crate::catalog::sections::storage_of_request(&mut connection, acquisition.request_id)
+                .await?;
         let preferred = match folder {
             Some(folder) => Some(folder),
             None => {

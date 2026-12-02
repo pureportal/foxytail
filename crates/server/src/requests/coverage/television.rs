@@ -47,7 +47,7 @@ pub(super) async fn discover(
              CASE WHEN $4 THEN e.absolute_number=wanted.episode ELSE n.number=wanted.season AND e.number=wanted.episode END
         JOIN tv_episode_items m ON m.episode_id=e.id JOIN items i ON i.id=m.item_id
         JOIN libraries l ON l.id=i.library_id
-        WHERE series.kind=$5 AND i.kind=$5 AND l.available AND l.protected=$7
+        WHERE series.kind=$5 AND i.kind=$5 AND l.available AND (NOT l.protected OR $7)
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available
                      AND ($8::smallint IS NULL OR video_resolution_class(f.video_resolution)=$8))
           AND NOT EXISTS(SELECT 1 FROM tv_identifiers known JOIN expected identity ON identity.namespace=known.namespace

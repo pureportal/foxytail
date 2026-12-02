@@ -143,7 +143,7 @@ export function Downloads({
     return libraries.filter(
       (library) =>
         Boolean(request && library.kinds.includes(request.kind)) &&
-        library.protected === request?.protected,
+        (!library.protected || Boolean(request?.protected)),
     );
   }
   const pullRefresh = usePullToRefresh(run, refresh);

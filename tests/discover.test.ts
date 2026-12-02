@@ -128,7 +128,7 @@ test("automatic downloads need an indexer and a library", () => {
     discoverAcquisition("adult", title, libraries, [integration("newznab")]).libraries.map(
       (entry) => entry.id,
     ),
-    ["private"],
+    ["library", "private"],
   );
   const missing = discoverAcquisition("movie", title, libraries, [
     integration("newznab", { enabled: false }),
@@ -144,10 +144,10 @@ test("automatic downloads need an indexer and a library", () => {
     [library({ kinds: ["anime"] })],
     [integration("newznab")],
   );
-  assert.equal(unmanaged.missing, "library");
+  assert.equal(unmanaged.missing, null);
   assert.equal(
     discoverAcquisitionHint("hentai", title, "library"),
-    "Allow downloads into a protected anime library first.",
+    "Allow downloads into an anime library first.",
   );
   const manga = { ...title, entity: "manga", kind: "manga" };
   assert.deepEqual(

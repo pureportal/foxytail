@@ -182,7 +182,7 @@ pub(crate) async fn episode_states(
     connection: &mut sqlx::PgConnection,
     request: Uuid,
 ) -> ApiResult<Vec<EpisodeState>> {
-    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND l.protected=r.protected AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available AND (r.resolution IS NULL OR video_resolution_class(f.video_resolution)=r.resolution))),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e JOIN requests r ON r.id=e.request_id WHERE e.request_id=$1 ORDER BY e.season,e.episode")
+    let rows: Vec<(i32, i32, bool, bool)> = sqlx::query_as("SELECT e.season,e.episode,EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND (NOT l.protected OR r.protected) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available AND (r.resolution IS NULL OR video_resolution_class(f.video_resolution)=r.resolution))),(e.air_date IS NULL OR e.air_date<=CURRENT_DATE) FROM request_episodes e JOIN requests r ON r.id=e.request_id WHERE e.request_id=$1 ORDER BY e.season,e.episode")
         .bind(request)
         .fetch_all(connection)
         .await?;
@@ -278,7 +278,7 @@ pub(crate) async fn library(state: &AppState, library: Uuid) -> ApiResult<()> {
     let mut cursor = Uuid::nil();
     loop {
         let requests: Vec<Uuid> = sqlx::query_scalar(r#"
-            SELECT r.id FROM requests r JOIN libraries target ON target.id=$3 WHERE r.id>$1 AND r.kind=ANY($2) AND r.protected=target.protected
+            SELECT r.id FROM requests r JOIN libraries target ON target.id=$3 WHERE r.id>$1 AND r.kind=ANY($2) AND (r.protected OR NOT target.protected)
               AND r.status IN ('monitoring','available','needs_attention') AND (
                 EXISTS(SELECT 1 FROM request_items ri JOIN items i ON i.id=ri.item_id WHERE ri.request_id=r.id AND i.library_id=$3)
                 OR EXISTS(SELECT 1 FROM movie_identifiers m WHERE m.library_id=$3 AND r.source_metadata->'external_ids'->m.namespace->>'id'=m.external_id)

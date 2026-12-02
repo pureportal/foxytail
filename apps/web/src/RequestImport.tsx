@@ -45,7 +45,7 @@ export function RequestImport({
         (library) =>
           library.managed &&
           holdsKind(library, request.kind) &&
-          library.protected === request.protected,
+          (!library.protected || request.protected),
       )}
       run={run}
       changed={changed}

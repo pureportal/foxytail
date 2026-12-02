@@ -15,7 +15,7 @@ pub(super) async fn discover(
         matching AS (SELECT DISTINCT known.movie_id FROM movie_identifiers known JOIN expected USING(namespace,external_id))
         SELECT m.item_id FROM matching candidate JOIN movie_items m ON m.movie_id=candidate.movie_id
         JOIN items i ON i.id=m.item_id JOIN libraries l ON l.id=i.library_id
-        WHERE m.extra_type IS NULL AND i.kind='movie' AND l.available AND l.protected=$3
+        WHERE m.extra_type IS NULL AND i.kind='movie' AND l.available AND (NOT l.protected OR $3)
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available
                      AND ($4::smallint IS NULL OR video_resolution_class(f.video_resolution)=$4))
           AND NOT EXISTS(SELECT 1 FROM movie_identifiers known JOIN expected e ON e.namespace=known.namespace

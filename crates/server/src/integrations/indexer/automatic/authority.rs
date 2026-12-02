@@ -14,7 +14,7 @@ pub(crate) async fn target(
     protected: bool,
 ) -> ApiResult<()> {
     let (holds_kind, managed, permitted, available): (bool, bool, bool, bool) = sqlx::query_as(
-        "SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2 AND f.available),l.managed,l.protected=$3,l.available FROM libraries l WHERE l.id=$1 FOR SHARE",
+        "SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2 AND f.available),l.managed,(NOT l.protected OR $3),l.available FROM libraries l WHERE l.id=$1 FOR SHARE",
     )
     .bind(library)
     .bind(kind)

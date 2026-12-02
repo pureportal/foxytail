@@ -182,7 +182,7 @@ function searchProgress(request: MediaRequest): RequestProgress {
   if (request.reason === "library_folder_unavailable")
     return {
       ...progress,
-      label: request.protected ? "No protected library" : "No library folder",
+      label: "No library folder",
       detail: "Add one in Settings → Libraries.",
       tone: "blocked",
     };

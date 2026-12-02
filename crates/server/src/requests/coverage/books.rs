@@ -35,7 +35,7 @@ pub(super) async fn discover(
     };
     let candidates: Vec<BookEntry> = sqlx::query_as(r#"
         SELECT b.item_id,b.volume,b.languages,b.authors FROM book_entries b JOIN items i ON i.id=b.item_id JOIN libraries l ON l.id=b.library_id
-        WHERE i.kind=ANY($1) AND l.available AND l.protected=$4
+        WHERE i.kind=ANY($1) AND l.available AND (NOT l.protected OR $4)
           AND (CASE WHEN $3 THEN lower(coalesce(b.series,b.title))=ANY($2) ELSE lower(b.title)=ANY($2) END)
           AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=b.item_id AND f.available)
         ORDER BY b.volume NULLS LAST,b.item_id LIMIT 1000 FOR SHARE OF l

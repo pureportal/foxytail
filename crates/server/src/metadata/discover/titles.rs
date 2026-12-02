@@ -425,7 +425,7 @@ async fn annotate(
     let ids: Vec<String> = page.items.iter().map(|item| item.id.clone()).collect();
     let namespace = format!("tmdb:{entity}");
     let available: HashSet<String> = sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT i.external_ids->$1->>'id' FROM items i JOIN libraries l ON l.id=i.library_id WHERE l.protected=$3 AND l.available AND i.external_ids->$1->>'id'=ANY($2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)",
+        "SELECT DISTINCT i.external_ids->$1->>'id' FROM items i JOIN libraries l ON l.id=i.library_id WHERE (NOT l.protected OR $3) AND l.available AND i.external_ids->$1->>'id'=ANY($2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)",
     )
     .bind(&namespace)
     .bind(&ids)
@@ -444,7 +444,7 @@ async fn annotate(
     .fetch_all(&state.db)
     .await?;
     let held: Vec<(String, i16)> = sqlx::query_as(
-        "SELECT DISTINCT i.external_ids->$1->>'id',video_resolution_class(f.video_resolution) FROM items i JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.item_id=i.id WHERE l.protected=$3 AND l.available AND f.available AND f.video_resolution IS NOT NULL AND i.external_ids->$1->>'id'=ANY($2)",
+        "SELECT DISTINCT i.external_ids->$1->>'id',video_resolution_class(f.video_resolution) FROM items i JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.item_id=i.id WHERE (NOT l.protected OR $3) AND l.available AND f.available AND f.video_resolution IS NOT NULL AND i.external_ids->$1->>'id'=ANY($2)",
     )
     .bind(&namespace)
     .bind(&ids)
