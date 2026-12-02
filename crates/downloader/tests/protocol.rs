@@ -252,6 +252,15 @@ fn subject_filenames_ignore_posting_decoration() {
         ),
         ("payload.bin", Some("payload.bin")),
         ("[3/9] \"e8f1c2a9b7\" yEnc (1/5)", Some("e8f1c2a9b7")),
+        (
+            "\"Show.S02.German.DL.1080p.BluRay.x265-GRP\" - \"Show.S02.German.DL.1080p.BluRay.x265-GRP.part31.rar\" yEnc (1/1433)",
+            Some("Show.S02.German.DL.1080p.BluRay.x265-GRP.part31.rar"),
+        ),
+        (
+            "[1/9] - \"Release.2026.WEB\" - \"Release.2026.WEB.par2\" yEnc (1/1)",
+            Some("Release.2026.WEB.par2"),
+        ),
+        ("\"Release-GRP\" - \"a8f3c1d9\" yEnc (1/5)", None),
         ("[01/16] - Release.mkv yEnc (1/50)", None),
         ("Release 2026 1080p (1/50)", None),
         ("\"../escape.mkv\" yEnc (1/1)", None),

@@ -125,9 +125,20 @@ pub fn parse(input: &str) -> Result<Manifest> {
 }
 
 pub fn subject_filename(subject: &str) -> Option<String> {
-    let name = match subject.split('"').nth(1) {
-        Some(quoted) => quoted.trim(),
-        None => {
+    let has_extension = |name: &str| {
+        name.rsplit_once('.').is_some_and(|(_, extension)| {
+            (2..=4).contains(&extension.len())
+                && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
+    };
+    let quoted: Vec<&str> = subject
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::trim)
+        .collect();
+    let name = match quoted.as_slice() {
+        [] => {
             let digits =
                 |value: &str| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
             let subject = subject.trim_end();
@@ -141,14 +152,13 @@ pub fn subject_filename(subject: &str) -> Option<String> {
                 })
                 .map_or(subject, |(head, _)| head.trim_end());
             let name = subject.strip_suffix(" yEnc").unwrap_or(subject).trim();
-            let (_, extension) = name.rsplit_once('.')?;
-            if !(2..=4).contains(&extension.len())
-                || !extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
-            {
+            if !has_extension(name) {
                 return None;
             }
             name
         }
+        [only] => only,
+        names => names.iter().rev().find(|name| has_extension(name))?,
     };
     safe_filename(name).is_ok().then(|| name.to_owned())
 }
