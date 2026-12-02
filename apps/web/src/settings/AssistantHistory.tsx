@@ -10,7 +10,7 @@ import {
 } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
 import { Icon } from "../Icon";
-import { Spinner } from "../Spinner";
+import { SectionSpinner, Spinner } from "../Spinner";
 import { AssistantRunEntry } from "./AssistantRunEntry";
 
 const tasks = Object.keys(assistantTaskLabels) as AssistantTask[];
@@ -102,11 +102,7 @@ export function AssistantHistory({
           {error}
         </p>
       )}
-      {!runs && !error && (
-        <div className="assistant-loading">
-          <Spinner label="Loading" />
-        </div>
-      )}
+      {!runs && !error && <SectionSpinner label="Loading" />}
       {runs && runs.length === 0 && (
         <div className="assistant-empty">
           <p>{filtered ? "Nothing matches." : "Nothing yet."}</p>

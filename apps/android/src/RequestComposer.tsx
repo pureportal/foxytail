@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 import type { ManualRequestDraft } from "@foxytail/features";
 import { metadata_search_providers, type Api } from "@foxytail/sdk";
 import type { SearchProvider } from "@foxytail/contracts";
-import { Button } from "./controls";
+import { Button, Loading } from "./controls";
 import { ManualRequestForm } from "./ManualRequestForm";
 import { Tabs } from "./PageHeading";
 import { ProviderRequestForm } from "./ProviderRequestForm";
 import { ThemedModal } from "./ThemedModal";
-import { usePalette } from "./palette";
 
 type Method = "find" | "enter";
 
@@ -30,7 +29,6 @@ export function RequestComposer({
   created: () => Promise<void>;
   close: () => void;
 }) {
-  const palette = usePalette();
   const [providers, setProviders] = useState<SearchProvider[] | null>(null);
   const [method, setMethod] = useState<Method>("find");
   const [loading, setLoading] = useState(true);
@@ -56,7 +54,7 @@ export function RequestComposer({
     <ThemedModal title="Request a title" close={close}>
       {!providers ? (
         loading ? (
-          <ActivityIndicator color={palette.accent} />
+          <Loading label="Loading request options" />
         ) : (
           <Button
             preferredFocus

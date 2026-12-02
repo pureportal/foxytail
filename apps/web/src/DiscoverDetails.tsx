@@ -33,6 +33,7 @@ import { DiscoverImageView } from "./DiscoverPoster";
 import { Disclosure } from "./Disclosure";
 import { LanguageChoices } from "./LanguageChoices";
 import { Icon } from "./Icon";
+import { Spinner } from "./Spinner";
 import { Modal } from "./Modal";
 import { RequestVersions } from "./RequestVersions";
 
@@ -339,6 +340,7 @@ export function DiscoverDetails({
                 (languageChoices.length > 0 && !chosenLanguages.length)
               }
             >
+              {acquisition === null && <Spinner />}
               {busy
                 ? "Requesting…"
                 : owned

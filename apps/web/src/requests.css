@@ -417,6 +417,30 @@
   height: 100%;
   object-fit: cover;
 }
+.request-skeleton {
+  pointer-events: none;
+}
+.request-skeleton-poster {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius);
+}
+.request-skeleton-line {
+  display: block;
+  width: 55%;
+  height: 1rem;
+  border-radius: var(--pill);
+}
+.request-skeleton-line + .request-skeleton-line {
+  width: 30%;
+  height: 0.75rem;
+}
+.request-skeleton-bar {
+  display: block;
+  height: 0.5rem;
+  margin-top: 0.75rem;
+  border-radius: var(--pill);
+}
 .request-card-body {
   display: grid;
   align-content: start;

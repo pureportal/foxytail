@@ -1,13 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Platform,
-  Pressable,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { FlatList, Image, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import type { YoutubeChannel, YoutubePlaylist, YoutubeVideo } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
@@ -431,15 +423,6 @@ export function VideoGrid({
       ListFooterComponent={footer ? <>{footer}</> : undefined}
       renderItem={({ item }) => <VideoCard video={item} open={open} />}
     />
-  );
-}
-
-export function Loading() {
-  const palette = usePalette();
-  return (
-    <View style={{ padding: 32, alignItems: "center" }}>
-      <ActivityIndicator color={palette.accent} />
-    </View>
   );
 }
 

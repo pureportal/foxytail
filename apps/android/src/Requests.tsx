@@ -13,6 +13,7 @@ import {
   requestKindLabels,
   requestList,
   requestQuotaMessage,
+  requestSettled,
   requestSortLabels,
   type RequestGroup,
   type RequestSort,
@@ -21,7 +22,16 @@ import {
 } from "@foxytail/features";
 import { requests_detail, requests_quota, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
-import { Button, Chip, ChipRow, pageScroll, IconButton, SearchField, useStyles } from "./controls";
+import {
+  Button,
+  Chip,
+  ChipRow,
+  pageScroll,
+  IconButton,
+  SearchField,
+  useStyles,
+  Loading,
+} from "./controls";
 import { PageHeading } from "./PageHeading";
 import { ReleaseReview } from "./ReleaseReview";
 import { RequestMedia } from "./RequestMedia";
@@ -123,7 +133,7 @@ export function Requests({
       });
     }
   }, [requests, submission, run, refresh]);
-  const watching = requests.some((request) => !["cancelled", "rejected"].includes(request.status));
+  const watching = requests.some((request) => !requestSettled(request));
   useEffect(() => {
     if (!watching) return;
     let polling = false;
@@ -356,7 +366,9 @@ export function Requests({
         </View>
       }
       ListEmptyComponent={
-        !loaded ? undefined : (
+        !loaded ? (
+          <Loading label="Loading requests" />
+        ) : (
           <View style={{ alignItems: "center", gap: 8, paddingVertical: 32 }}>
             <Text style={styles.section}>
               {requests.length ? "No matching requests" : "No requests yet"}

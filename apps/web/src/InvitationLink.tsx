@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { serverConnection, type ServerConnection } from "@foxytail/sdk";
 import QRCode from "qrcode";
 import { Brand } from "./Brand";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 
 export function InvitationLink() {
   const [connection] = useState<ServerConnection | null>(() => {
@@ -49,7 +49,7 @@ export function InvitationLink() {
             {image ? (
               <img className="qr" src={image} alt="Device invitation QR code" />
             ) : (
-              !error && <Spinner label="Creating QR code" />
+              !error && <SectionSpinner label="Creating QR code" />
             )}
             <button
               className="primary"

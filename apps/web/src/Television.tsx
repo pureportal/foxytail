@@ -34,7 +34,7 @@ import { ArtworkEditor } from "./ArtworkEditor";
 import { MediaPoster } from "./MediaPoster";
 import { Disclosure } from "./Disclosure";
 import { useCatalogFocus } from "./useCatalogFocus";
-import { Spinner } from "./Spinner";
+import { PageSpinner, SectionSpinner, Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
@@ -199,7 +199,9 @@ export function Television({
   ]);
   return (
     <section className="media-catalog" aria-label="Series library" aria-busy={state.loading}>
-      {state.selected ? (
+      {!state.selected && route.detail ? (
+        <PageSpinner label="Loading series" />
+      ) : state.selected ? (
         <>
           <div className="detail-navigation">
             <button className="media-back button-with-icon" onClick={onBack}>
@@ -605,7 +607,7 @@ export function Television({
           )}
           {admin && filesOpen && !review && (
             <Modal title="Unmatched files" busy={state.loading} onClose={() => setFilesOpen(false)}>
-              {state.loading && <Spinner label="Loading unmatched files" />}
+              {state.loading && <SectionSpinner label="Loading unmatched files" />}
               {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
               <ul className="rows" aria-label="Unmatched files">
                 {state.reviews.map((entry) => (

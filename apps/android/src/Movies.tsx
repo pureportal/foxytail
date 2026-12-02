@@ -22,7 +22,7 @@ import { MovieDetail } from "./MovieDetail";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
 import { LibraryViewTabs } from "./LibraryViewTabs";
-import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
+import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ManageLibraries } from "./ManageLibraries";
 import { ArtworkDialog } from "./ArtworkEditor";
@@ -79,9 +79,11 @@ export function Movies({
   const [extra, setExtra] = useState<ExtraType | "">("");
   const disabled = state.loading || state.busy;
   const memory = useListMemory<Row>("movies");
+  const [opening, setOpening] = useState(initialMovie ?? null);
   const openMovie = (id: string) => {
     memory.remember(id);
-    void run(() => model.select(id));
+    setOpening(id);
+    void run(() => model.select(id).finally(() => setOpening(null)));
   };
   useForegroundReturn(() => {
     const selected = model.getSnapshot().selected;
@@ -94,7 +96,10 @@ export function Movies({
       const filters = await browsingMemory.restore("movies", defaultMovieFilters, titleSorts);
       if (disposed) return;
       const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
-      await Promise.all([list, initialMovie ? model.select(initialMovie) : null]);
+      await Promise.all([
+        list,
+        initialMovie ? model.select(initialMovie).finally(() => setOpening(null)) : null,
+      ]);
       if (disposed) return;
       forget = model.subscribe(() =>
         browsingMemory.remember("movies", { ...model.getSnapshot().filters, related: null }),
@@ -147,6 +152,7 @@ export function Movies({
       }),
     );
   };
+  if (!state.selected && opening) return <Loading label="Loading movie" />;
   if (state.selected)
     return (
       <MovieDetail
@@ -365,7 +371,9 @@ export function Movies({
         </>
       }
       ListEmptyComponent={
-        reviewing || state.loading ? undefined : (
+        reviewing ? undefined : state.loading ? (
+          <Loading label="Loading movies" />
+        ) : (
           <EmptyCatalog
             title={state.query || active > 0 ? "No matching movies" : "No movies yet"}
             clear={state.query || active > 0 ? resetBrowsing : undefined}

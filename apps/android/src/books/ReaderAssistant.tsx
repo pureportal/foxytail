@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView, View } from "react-native";
 import { serverCapabilities, type Api } from "@foxytail/sdk";
 import type { Book, BookFile } from "@foxytail/contracts";
 import {
@@ -13,7 +13,7 @@ import {
   type AssistanceTask,
 } from "@foxytail/features";
 import { Choice } from "../Choice";
-import { Button, Field, useStyles } from "../controls";
+import { Button, Field, Loading, useStyles } from "../controls";
 import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
 import { ThemedModal } from "../ThemedModal";
@@ -92,8 +92,7 @@ function Sources({ answer }: { answer: AssistanceAnswer }) {
 function Answer({ result }: { result: AssistanceResult }) {
   const styles = useStyles();
   const palette = usePalette();
-  if (result.state === "loading")
-    return <ActivityIndicator accessibilityLabel="Thinking" size="large" />;
+  if (result.state === "loading") return <Loading label="Thinking" />;
   if (result.state === "failed") return <Text style={styles.error}>{result.error}</Text>;
   const { answer } = result;
   if (result.task === "explain")

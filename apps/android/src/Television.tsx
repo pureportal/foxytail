@@ -20,7 +20,7 @@ import {
 import { ArtworkDialog, ArtworkEditor } from "./ArtworkEditor";
 import { seriesActions } from "./catalogActions";
 import { TitleStateButtons } from "./TitleStateButtons";
-import { pageScroll, Button, IconButton, Input, SearchField, useStyles } from "./controls";
+import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ManageLibraries } from "./ManageLibraries";
 import { EmptyCatalog } from "./EmptyCatalog";
@@ -97,6 +97,7 @@ export function Television({
   const [season, setSeason] = useState("");
   const [episodes, setEpisodes] = useState("");
   const [absolute, setAbsolute] = useState("");
+  const [opening, setOpening] = useState(initialSeries ?? null);
   useEffect(() => {
     let disposed = false;
     let forget = () => {};
@@ -104,7 +105,10 @@ export function Television({
       const filters = await browsingMemory.restore("series", defaultSeriesFilters, titleSorts);
       if (disposed) return;
       const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
-      await Promise.all([list, initialSeries ? model.select(initialSeries) : null]);
+      await Promise.all([
+        list,
+        initialSeries ? model.select(initialSeries).finally(() => setOpening(null)) : null,
+      ]);
       if (disposed) return;
       forget = model.subscribe(() =>
         browsingMemory.remember("series", { ...model.getSnapshot().filters, related: null }),
@@ -128,6 +132,11 @@ export function Television({
     run,
   ]);
   const memory = useListMemory<TelevisionSeries>("series");
+  const openSeries = (id: string) => {
+    memory.remember(id);
+    setOpening(id);
+    void run(() => model.select(id).finally(() => setOpening(null)));
+  };
   const back =
     returnTo && state.selected?.series.id === initialSeries
       ? returnTo
@@ -176,6 +185,7 @@ export function Television({
       }),
     );
   };
+  if (!state.selected && opening) return <Loading label="Loading series" />;
   if (state.selected && editingCatalog)
     return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
   if (state.selected) {
@@ -347,7 +357,9 @@ export function Television({
           </>
         }
         ListEmptyComponent={
-          state.loading ? undefined : (
+          state.loading ? (
+            <Loading label="Loading episodes" />
+          ) : (
             <Text style={[styles.muted, { marginVertical: 12 }]}>
               No episodes in this selection
             </Text>
@@ -523,7 +535,9 @@ export function Television({
         )
       }
       ListEmptyComponent={
-        filesOpen || state.loading ? undefined : (
+        filesOpen ? undefined : state.loading ? (
+          <Loading label="Loading series" />
+        ) : (
           <EmptyCatalog
             title={state.query || active > 0 ? "No matching series" : "No series yet"}
             clear={state.query || active > 0 ? resetBrowsing : undefined}
@@ -544,8 +558,7 @@ export function Television({
           unavailable={item.available_count === 0}
           open={() => {
             setReview(null);
-            memory.remember(item.id);
-            void run(() => model.select(item.id));
+            openSeries(item.id);
           }}
           {...memory.focusProps(item.id)}
           {...(resultFocus && !state.loading && index === 0

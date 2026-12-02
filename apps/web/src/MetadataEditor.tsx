@@ -22,7 +22,7 @@ import {
   type MetadataDraft,
 } from "@foxytail/features";
 import { Modal } from "./Modal";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 import { TabIndicator } from "./TabIndicator";
 import { ArtworkImage } from "./ArtworkImage";
 import { MetadataProvider } from "./MetadataProvider";
@@ -191,7 +191,7 @@ export function MetadataEditor({
       {error && <p role="alert">{error}</p>}
       {tab === "details" &&
         (!record || !draft ? (
-          !error && <Spinner label="Loading metadata" />
+          !error && <SectionSpinner label="Loading metadata" />
         ) : (
           <form
             className="metadata-form"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 import { device_settings_inspect, device_settings_update, type Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import {
@@ -11,7 +11,7 @@ import {
   type DeviceSettings,
   type DeviceSettingsSections,
 } from "@foxytail/features";
-import { Check, useStyles } from "./controls";
+import { Check, Loading, useStyles } from "./controls";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import { OfflineSettingsFields } from "./offline/OfflineSettingsFields";
@@ -67,7 +67,7 @@ export function RemoteDeviceSettings({
   return (
     <ThemedModal title={`${device.name} settings`} close={close} size="full">
       <ScrollView contentContainerStyle={[styles.form, { maxWidth: 760 }]}>
-        {!saved && !error && <ActivityIndicator />}
+        {!saved && !error && <Loading />}
         {settings?.playback && (
           <PlaybackFields
             preferences={localPlayback(settings.playback) as PlaybackPreferences}

@@ -3,7 +3,7 @@ import { Image, Platform, View } from "react-native";
 import { ApiError, youtube_account, youtube_sign_out, type Api } from "@foxytail/sdk";
 import type { Identity, YoutubeAccount } from "@foxytail/contracts";
 import { parseYoutubeLink, type YoutubeView } from "@foxytail/features";
-import { Button, IconButton, SearchField, useStyles } from "../controls";
+import { Button, IconButton, Loading, SearchField, useStyles } from "../controls";
 import { Tabs } from "../PageHeading";
 import { Icon } from "../Icon";
 import { Text } from "../ThemedText";
@@ -17,7 +17,6 @@ import {
   YoutubeResults,
   YoutubeSubscriptions,
 } from "./YoutubeBrowse";
-import { Loading } from "./YoutubeCards";
 import { YoutubeChannel, YoutubePlaylistView } from "./YoutubeChannel";
 import { YoutubeSignIn } from "./YoutubeSignIn";
 import { YoutubeWatch } from "./YoutubeWatch";

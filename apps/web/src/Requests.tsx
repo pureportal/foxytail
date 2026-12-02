@@ -8,6 +8,7 @@ import {
   requestKindLabels,
   requestList,
   requestQuotaMessage,
+  requestSettled,
   requestSortLabels,
   type RequestGroup,
   type RequestSort,
@@ -24,6 +25,30 @@ import { RequestCard } from "./RequestCard";
 import "./requests.css";
 
 const groups = Object.keys(requestGroupLabels) as RequestGroup[];
+
+function RequestListSkeleton() {
+  return (
+    <div className="request-skeleton">
+      <p role="status" className="sr-only">
+        Loading requests
+      </p>
+      <ul className="request-list" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <li key={index}>
+            <div className="request-card">
+              <span className="request-skeleton-poster skeleton" />
+              <div className="request-card-body">
+                <span className="request-skeleton-line skeleton" />
+                <span className="request-skeleton-line skeleton" />
+                <span className="request-skeleton-bar skeleton" />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Requests({
   api,
@@ -94,7 +119,7 @@ export function Requests({
       });
     }
   }, [requests, submission, run, refresh]);
-  const watching = requests.some((request) => !["cancelled", "rejected"].includes(request.status));
+  const watching = requests.some((request) => !requestSettled(request));
   useEffect(() => {
     if (!watching) return;
     let pending = false;
@@ -234,6 +259,7 @@ export function Requests({
           <button onClick={showEverything}>Show all requests</button>
         </div>
       )}
+      {!loaded && <RequestListSkeleton />}
       <ul className="request-list">
         {visible.map((request) => (
           <RequestCard

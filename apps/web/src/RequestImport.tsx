@@ -3,7 +3,7 @@ import { holdsKind, message } from "@foxytail/features";
 import { catalog_libraries, type Api } from "@foxytail/sdk";
 import type { Library, MediaRequest } from "@foxytail/contracts";
 import { ImportReview } from "./ImportReview";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 
 export function RequestImport({
   api,
@@ -36,7 +36,7 @@ export function RequestImport({
         {error}
       </p>
     );
-  if (!libraries) return <Spinner label="Loading" />;
+  if (!libraries) return <SectionSpinner label="Loading" />;
   return (
     <ImportReview
       api={api}

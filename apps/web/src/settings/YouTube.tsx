@@ -4,6 +4,7 @@ import type { YoutubeSetup } from "@foxytail/contracts";
 import { youtubeConsoleLinks } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
+import { PageSpinner } from "../Spinner";
 
 function CredentialsForm({ api, onSaved }: { api: Api; onSaved: (setup: YoutubeSetup) => void }) {
   return (
@@ -58,7 +59,7 @@ export function YoutubeSettings({
   useEffect(() => {
     void run(async () => setSetup(await youtube_setup(api)));
   }, [api, run]);
-  if (!setup) return null;
+  if (!setup) return <PageSpinner label="Loading YouTube settings" />;
   const saved = (next: YoutubeSetup) => {
     setSetup(next);
     setReplacing(false);

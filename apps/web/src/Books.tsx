@@ -21,7 +21,7 @@ import { InfiniteScroll } from "./InfiniteScroll";
 import { TabIndicator } from "./TabIndicator";
 import { FilterSelect, TitleFilters } from "./TitleFilters";
 import { MultiValueFilter } from "./MultiValueFilter";
-import { Spinner } from "./Spinner";
+import { PageSpinner, Spinner } from "./Spinner";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { BookCover } from "./books/BookCover";
 import { BookCard } from "./books/BookCard";
@@ -188,7 +188,9 @@ export function Books({
   const file = reading && state.selected?.files.find((entry) => entry.id === reading);
   return (
     <section className="media-catalog books" aria-label="Books" aria-busy={state.loading}>
-      {state.selected ? (
+      {!state.selected && route.detail ? (
+        <PageSpinner label="Loading book" />
+      ) : state.selected ? (
         <>
           <BookDetail
             api={api}

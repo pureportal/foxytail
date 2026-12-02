@@ -16,7 +16,7 @@ import {
 import { ArtworkImage } from "../ArtworkImage";
 import { DiscoverImageView } from "../DiscoverPoster";
 import { Icon } from "../Icon";
-import { Spinner } from "../Spinner";
+import { SectionSpinner, Spinner } from "../Spinner";
 import "./artwork-picker.css";
 
 const variantLabels: Record<ArtworkVariant, string> = { poster: "Poster", backdrop: "Backdrop" };
@@ -317,7 +317,7 @@ export function ArtworkPicker({
               }
             />
           ) : (
-            <Spinner label="Loading images" />
+            <SectionSpinner label="Loading images" />
           )}
         </div>
       )}

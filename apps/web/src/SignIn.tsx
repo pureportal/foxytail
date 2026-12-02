@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Api, ApiError, setup_status } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -95,7 +95,7 @@ export function SignIn({ api, error: initialError, onAuthenticated }: Props) {
           {api.origin ||
             (import.meta.env.DEV ? import.meta.env.DEV_SERVER_ORIGIN : window.location.origin)}
         </p>
-        {setupRequired === null && !error && <Spinner label="Connecting" />}
+        {setupRequired === null && !error && <SectionSpinner label="Connecting" />}
         {setupRequired === null ? (
           error && (
             <>

@@ -96,6 +96,7 @@ export {
   type RequestSort,
 } from "./request-list.ts";
 export { requestRelease, type RequestRelease } from "./request-release.ts";
+export { requestSettled } from "./request-settled.ts";
 export {
   deviceClientLabel,
   formatBitrate,

@@ -10,7 +10,7 @@ import {
   vpnChoices,
 } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
-import { Spinner } from "../Spinner";
+import { PageSpinner } from "../Spinner";
 import { Icon } from "../Icon";
 import "./download-settings.css";
 
@@ -111,7 +111,7 @@ export function DownloadSettings({
     const timer = window.setTimeout(() => void load().catch(() => undefined), 3000);
     return () => window.clearTimeout(timer);
   }, [load, settings]);
-  if (!settings) return <Spinner label="Loading download settings" />;
+  if (!settings) return <PageSpinner label="Loading download settings" />;
   return (
     <section className="download-settings">
       <div className="download-settings-status">

@@ -1,5 +1,5 @@
 import { Component, Suspense, type ReactNode } from "react";
-import { Spinner } from "./Spinner";
+import { PageSpinner } from "./Spinner";
 
 export class ScreenLoader extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -16,6 +16,6 @@ export class ScreenLoader extends Component<{ children: ReactNode }, { failed: b
           <button onClick={() => window.location.reload()}>Reload</button>
         </div>
       );
-    return <Suspense fallback={<Spinner label="Loading" large />}>{this.props.children}</Suspense>;
+    return <Suspense fallback={<PageSpinner label="Loading" />}>{this.props.children}</Suspense>;
   }
 }

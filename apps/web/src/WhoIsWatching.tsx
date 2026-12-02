@@ -3,7 +3,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Icon } from "./Icon";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { ViewerAvatar } from "./ViewerAvatar";
 import "./who-is-watching.css";
 
@@ -46,7 +46,7 @@ export function ViewerChoices({
   }, [api]);
   const unchanged =
     selected.length === initial.length && selected.every((id) => initial.includes(id));
-  if (!viewers) return error ? <p role="alert">{error}</p> : <Spinner label="Loading" />;
+  if (!viewers) return error ? <p role="alert">{error}</p> : <SectionSpinner label="Loading" />;
   if (!viewers.length && empty) return empty;
   return (
     <form

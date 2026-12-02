@@ -329,6 +329,15 @@ export function Chip({
 
 const rowRingInset = Platform.isTV ? 6 : 0;
 
+export function Loading({ label = "Loading" }: { label?: string }) {
+  const palette = usePalette();
+  return (
+    <View style={{ padding: 32, alignItems: "center" }}>
+      <ActivityIndicator color={palette.accent} size="large" accessibilityLabel={label} />
+    </View>
+  );
+}
+
 export function ChipRow({ children }: { children: ReactNode }) {
   return (
     <ScrollView

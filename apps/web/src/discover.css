@@ -90,7 +90,7 @@
     var(--surface) 70%
   );
   background-size: 300% 100%;
-  animation: media-skeleton 1.4s ease-in-out infinite;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 .discover-spotlight-slide {
   position: relative;
@@ -405,7 +405,7 @@
     var(--surface) 70%
   );
   background-size: 300% 100%;
-  animation: media-skeleton 1.4s ease-in-out infinite;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 .discover-grid {
   display: grid;

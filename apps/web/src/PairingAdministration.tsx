@@ -6,7 +6,7 @@ import {
   pairingEventLabels,
   type PairingPolicyDraft,
 } from "@foxytail/features";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { useConfirm } from "./Confirmation";
 
 export function PairingAdministrationPanel({
@@ -48,7 +48,7 @@ export function PairingAdministrationPanel({
   return (
     <section className="pairing-settings">
       <h2>Device pairing</h2>
-      {state.loading && <Spinner label="Loading pairing settings" />}
+      {state.loading && <SectionSpinner label="Loading pairing settings" />}
       {draft && state.policy && (
         <form
           onSubmit={(event) => {
@@ -192,7 +192,7 @@ export function PairingAdministrationPanel({
             </div>
           )}
           {!state.historyLoading && !state.history.length && <p>No pairing activity.</p>}
-          {state.historyLoading && <Spinner label="Loading pairing history" />}
+          {state.historyLoading && <SectionSpinner label="Loading pairing history" />}
           {state.nextCursor !== null && (
             <button
               disabled={state.historyLoading || busy}

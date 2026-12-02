@@ -4,7 +4,7 @@ import type { Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import "./import-review.css";
 import { Icon } from "./Icon";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 
 export function ImportReview({
   api,
@@ -49,7 +49,7 @@ export function ImportReview({
           <Icon name="refresh" />
         </button>
       </div>
-      {busy && !review && <Spinner label="Loading import review" />}
+      {busy && !review && <SectionSpinner label="Loading import review" />}
       {review && (
         <form
           className="import-review"

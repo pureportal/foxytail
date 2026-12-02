@@ -26,6 +26,7 @@ import {
 } from "@foxytail/features";
 import { Icon } from "../Icon";
 import "./quality.css";
+import { PageSpinner } from "../Spinner";
 
 function VersionRow({
   label,
@@ -210,7 +211,7 @@ export function QualitySettings({
   useEffect(() => {
     void run(async () => accept(await wanted(api)));
   }, [api, run, accept]);
-  if (!draft || !lists || !stored) return null;
+  if (!draft || !lists || !stored) return <PageSpinner label="Loading quality settings" />;
   const preferences: ReleasePreferences = {
     ...draft.preferences,
     ...Object.fromEntries(wantedListFields.map(([field]) => [field, parseWordList(lists[field])])),

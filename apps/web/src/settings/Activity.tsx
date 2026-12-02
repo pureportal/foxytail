@@ -4,7 +4,7 @@ import { activity_history, activity_streams, type Api } from "@foxytail/sdk";
 import { message, serverHints, streamLabel } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
 import { Icon } from "../Icon";
-import { Spinner } from "../Spinner";
+import { SectionSpinner } from "../Spinner";
 import { ActivityStream } from "./ActivityStream";
 import "./activity.css";
 
@@ -172,7 +172,7 @@ export function ActivitySettings({
       <section className="settings-section activity-section" aria-busy={!overview}>
         <h2>Now playing</h2>
         {overview && <ServerSummary server={overview.server} />}
-        {!overview && <Spinner label="Loading" />}
+        {!overview && <SectionSpinner label="Loading" />}
         {overview && overview.streams.length === 0 && <p className="muted">Nothing playing.</p>}
         {overview && overview.streams.length > 0 && (
           <ul className="activity-streams">
@@ -198,7 +198,7 @@ export function ActivitySettings({
             ))}
           </select>
         </div>
-        {!history && <Spinner label="Loading" />}
+        {!history && <SectionSpinner label="Loading" />}
         {history && history.length === 0 && <p className="muted">Nothing watched yet.</p>}
         {history && history.length > 0 && (
           <ul className="activity-history">

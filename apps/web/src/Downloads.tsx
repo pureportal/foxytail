@@ -1,7 +1,7 @@
 import { Icon } from "./Icon";
 import { ImportReview } from "./ImportReview";
 import { useConfirm } from "./Confirmation";
-import { Spinner } from "./Spinner";
+import { PageSpinner } from "./Spinner";
 import { ActionDialog } from "./ActionDialog";
 import { DownloadRow, SubmissionRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
@@ -286,7 +286,7 @@ export function Downloads({
         </div>
       </div>
       {loading ? (
-        <Spinner label="Loading downloads" large />
+        <PageSpinner label="Loading downloads" />
       ) : !settings ? (
         <button onClick={() => window.location.reload()}>Reload downloads</button>
       ) : !configured ? (

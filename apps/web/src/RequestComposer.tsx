@@ -4,7 +4,7 @@ import { metadata_search_providers, type Api } from "@foxytail/sdk";
 import type { SearchProvider } from "@foxytail/contracts";
 import { ProviderRequestForm } from "./ProviderRequestForm";
 import { ManualRequestForm } from "./ManualRequestForm";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 
 export function RequestComposer({
   api,
@@ -42,7 +42,7 @@ export function RequestComposer({
   }, [api, run, attempt]);
   if (!providers)
     return loading ? (
-      <Spinner label="Loading request options" />
+      <SectionSpinner label="Loading request options" />
     ) : (
       <button onClick={() => setAttempt((value) => value + 1)}>Retry request options</button>
     );

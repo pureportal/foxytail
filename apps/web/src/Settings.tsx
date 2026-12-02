@@ -8,7 +8,16 @@ import { SettingsNav } from "./settings/SettingsNav";
 import { SettingsApproval } from "./settings/SettingsApproval";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { settingsGroups, settingsSlug, type SettingsPageName } from "./settings/pages";
+import { PageSpinner } from "./Spinner";
 import "./settings.css";
+
+const sharedDataPages = new Set<SettingsPageName>([
+  "Libraries",
+  "Users",
+  "Devices",
+  "Server",
+  "Activity",
+]);
 
 export function Settings({
   api,
@@ -125,36 +134,43 @@ export function Settings({
           </div>
           {pages
             .filter((name) => visited.current.has(name))
-            .map((name) => (
-              <div
-                key={name}
-                role="tabpanel"
-                id={`${id}-${name}-panel`}
-                aria-labelledby={`${id}-${name}-tab`}
-                hidden={name !== page}
-                tabIndex={0}
-                className="settings-panel"
-                aria-busy={name !== "Appearance" && name !== "Playback" && !loaded}
-              >
-                <SettingsPanel
-                  page={name}
-                  visible={name === page}
-                  api={api}
-                  identity={identity}
-                  run={run}
-                  onIdentity={onIdentity}
-                  changeServer={changeServer}
-                  signOut={signOut}
-                  devices={devices}
-                  libraries={libraries}
-                  accounts={accounts}
-                  publicUrl={publicUrl}
-                  passwordMinLength={passwordMinLength}
-                  refresh={refresh}
-                  onBusy={setBusy}
-                />
-              </div>
-            ))}
+            .map((name) => {
+              const waiting = !loaded && sharedDataPages.has(name);
+              return (
+                <div
+                  key={name}
+                  role="tabpanel"
+                  id={`${id}-${name}-panel`}
+                  aria-labelledby={`${id}-${name}-tab`}
+                  hidden={name !== page}
+                  tabIndex={0}
+                  className="settings-panel"
+                  aria-busy={waiting}
+                >
+                  {waiting ? (
+                    <PageSpinner label="Loading settings" />
+                  ) : (
+                    <SettingsPanel
+                      page={name}
+                      visible={name === page}
+                      api={api}
+                      identity={identity}
+                      run={run}
+                      onIdentity={onIdentity}
+                      changeServer={changeServer}
+                      signOut={signOut}
+                      devices={devices}
+                      libraries={libraries}
+                      accounts={accounts}
+                      publicUrl={publicUrl}
+                      passwordMinLength={passwordMinLength}
+                      refresh={refresh}
+                      onBusy={setBusy}
+                    />
+                  )}
+                </div>
+              );
+            })}
         </div>
       </div>
     </AdvancedSettingsProvider>

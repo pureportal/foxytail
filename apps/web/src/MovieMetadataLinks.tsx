@@ -14,7 +14,7 @@ import {
 } from "@foxytail/features";
 import type { components } from "@foxytail/contracts";
 import { ActionForm } from "./ActionForm";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 
 type Links = components["schemas"]["MovieMetadataLinks"];
 
@@ -58,7 +58,7 @@ export function MovieMetadataLinks({
         </button>
       </div>
     );
-  if (!links) return <Spinner label="Loading metadata links" />;
+  if (!links) return <SectionSpinner label="Loading metadata links" />;
   return (
     <section>
       <h3>Metadata providers</h3>

@@ -22,7 +22,7 @@ import {
   type BookFilters,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
-import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
+import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles, Loading } from "./controls";
 import { ManageLibraries } from "./ManageLibraries";
 import { BookBrowsing } from "./BookBrowsing";
 import { EmptyCatalog } from "./EmptyCatalog";
@@ -490,7 +490,9 @@ export function Books({
         </>
       }
       ListEmptyComponent={
-        state.loading ? undefined : (
+        state.loading ? (
+          <Loading label="Loading books" />
+        ) : (
           <EmptyCatalog
             title={filtered ? "No matching books" : showSeries ? "No series yet" : "No books yet"}
             clear={

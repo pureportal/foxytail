@@ -18,12 +18,11 @@ import type {
   YoutubeVideo,
 } from "@foxytail/contracts";
 import { youtubeFeedGroups, youtubeFeedPreview, youtubeRegion } from "@foxytail/features";
-import { Button, useStyles } from "../controls";
+import { Button, Loading, useStyles } from "../controls";
 import { Text } from "../ThemedText";
 import {
   ChannelRow,
   Empty,
-  Loading,
   PlaylistRow,
   Shelf,
   VideoGrid,

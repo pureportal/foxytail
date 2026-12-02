@@ -198,11 +198,6 @@
   width: auto;
   min-width: 12rem;
 }
-.assistant-loading {
-  display: grid;
-  place-items: center;
-  padding: 2.5rem 1rem;
-}
 .assistant-empty {
   display: grid;
   justify-items: center;

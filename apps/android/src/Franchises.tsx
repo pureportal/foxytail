@@ -24,7 +24,16 @@ import {
   type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import { focusInset, pageScroll, Button, Chip, ChipRow, IconButton, useStyles } from "./controls";
+import {
+  focusInset,
+  pageScroll,
+  Button,
+  Chip,
+  ChipRow,
+  IconButton,
+  useStyles,
+  Loading,
+} from "./controls";
 import { LibraryViewTabs } from "./LibraryViewTabs";
 import { PageHeading } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
@@ -536,7 +545,11 @@ export function Franchises({
         </>
       }
       ListEmptyComponent={
-        list === null ? undefined : <Text style={styles.muted}>No franchises yet</Text>
+        list === null ? (
+          <Loading label="Loading franchises" />
+        ) : (
+          <Text style={styles.muted}>No franchises yet</Text>
+        )
       }
       renderItem={({ item }) => (
         <FranchiseCard

@@ -10,7 +10,7 @@ import {
   type RequestSearch,
 } from "@foxytail/features";
 import { ErrorNotice } from "./ErrorNotice";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 import { AssistantHistory } from "./settings/AssistantHistory";
 import "./settings/assistant.css";
 
@@ -151,7 +151,7 @@ export function RequestSearches({ api, request }: { api: Api; request: MediaRequ
           {error}
         </p>
       )}
-      {!searches && !error && <Spinner label="Loading" />}
+      {!searches && !error && <SectionSpinner label="Loading" />}
       {searches && searches.length === 0 && <p className="assistant-empty">No searches yet.</p>}
       {searches && searches.length > 0 && (
         <ol className="search-entries">

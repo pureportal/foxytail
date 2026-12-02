@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { auth_accounts, pairing_configure_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import { Spinner } from "../Spinner";
+import { SectionSpinner, Spinner } from "../Spinner";
 
 type Account = components["schemas"]["Account"];
 
@@ -153,7 +153,7 @@ export function DeviceConfiguration({
           )}
         </>
       )}
-      {!accounts && !error && <Spinner label="Loading" />}
+      {!accounts && !error && <SectionSpinner label="Loading" />}
       {error && (
         <p role="alert" className="form-error">
           {error}

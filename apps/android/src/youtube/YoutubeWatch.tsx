@@ -18,13 +18,13 @@ import {
   youtubeShareUrl,
   youtubeSubscribers,
 } from "@foxytail/features";
-import { Button, IconButton, useStyles } from "../controls";
+import { Button, IconButton, Loading, useStyles } from "../controls";
 import Media from "../specs/NativeMedia";
 import { Text } from "../ThemedText";
 import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
-import { Loading, Shelf, VideoRow, type OpenView } from "./YoutubeCards";
+import { Shelf, VideoRow, type OpenView } from "./YoutubeCards";
 
 const tv = Platform.isTV;
 

@@ -4,7 +4,7 @@ import type { Api } from "@foxytail/sdk";
 import { message, watchRemoteReceivers } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
-import { Spinner } from "./Spinner";
+import { SectionSpinner } from "./Spinner";
 import "./remote-playback.css";
 
 type Props = {
@@ -78,7 +78,7 @@ function RemotePicker({ api, target, choose, stop, close }: Props & { close: () 
           ))}
         </ul>
         {receivers === null ? (
-          <Spinner label="Finding TVs" />
+          <SectionSpinner label="Finding TVs" />
         ) : (
           receivers.length === 0 && <p className="remote-empty">No TVs available</p>
         )}

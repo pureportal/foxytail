@@ -912,7 +912,7 @@ export function App() {
   }
   if (hiding)
     return (
-      <main aria-busy={!error}>
+      <main className="loading-page" aria-busy={!error}>
         {!error && <Spinner label="Hiding protected libraries" large />}
         {error && <p role="alert">{error}</p>}
         <button onClick={() => void run(hide)}>Retry hide</button>

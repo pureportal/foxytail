@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { ambientController, type AmbientController, type WledDevice } from "@foxytail/features";
-import { Button, Field, useStyles } from "../../controls";
+import { Button, Field, Loading, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { ThemedModal } from "../../ThemedModal";
-import { usePalette } from "../../palette";
 import { discoverWled, inspectWled } from "./ambientBridge";
 
 export function AddController({
@@ -17,7 +16,6 @@ export function AddController({
   close: () => void;
 }) {
   const styles = useStyles();
-  const palette = usePalette();
   const [devices, setDevices] = useState<WledDevice[] | null>(null);
   const [host, setHost] = useState("");
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -49,7 +47,7 @@ export function AddController({
     <ThemedModal title="Add controller" close={close}>
       <View style={styles.form}>
         {devices === null ? (
-          <ActivityIndicator color={palette.accent} />
+          <Loading label="Searching" />
         ) : (
           available.map((device, index) => (
             <Button

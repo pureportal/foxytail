@@ -6,7 +6,7 @@ import {
   RequestPolicyProfiles,
   requestPolicyProfileLabel,
 } from "@foxytail/features";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { useConfirm } from "./Confirmation";
 import { Icon } from "./Icon";
 import "./request-policy.css";
@@ -36,7 +36,7 @@ function PolicyEditor({
   }, [model, run]);
   return (
     <>
-      {state.loading && <Spinner label="Loading request policy" />}
+      {state.loading && <SectionSpinner label="Loading request policy" />}
       {state.policy && (
         <form
           aria-label="Request policy"
@@ -194,7 +194,7 @@ export function RequestPolicyAdministration({
           </nav>
         </>
       )}
-      {state.loading && <Spinner label="Loading accounts" />}
+      {state.loading && <SectionSpinner label="Loading accounts" />}
       {!state.loading && state.query && !state.items.length && <p role="status">No accounts</p>}
       <label>
         Account

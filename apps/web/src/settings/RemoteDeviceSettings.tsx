@@ -10,7 +10,7 @@ import {
   type DeviceSettings,
   type DeviceSettingsSections,
 } from "@foxytail/features";
-import { Spinner } from "../Spinner";
+import { SectionSpinner } from "../Spinner";
 import { OfflineSettingsFields } from "../offline/OfflineSettingsFields";
 import { AmbientFields } from "./ambient/AmbientSettings";
 import { PlaybackFields } from "./Playback";
@@ -35,7 +35,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
         {error}
       </p>
     ) : (
-      <Spinner label="Loading" />
+      <SectionSpinner label="Loading" />
     );
   const { playback, offline, ambient, updates } = saved.settings;
   const save = (changes: DeviceSettingsSections) => {

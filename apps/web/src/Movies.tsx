@@ -36,7 +36,7 @@ import { MovieVersions } from "./MovieVersions";
 import { MovieMetadataLinks } from "./MovieMetadataLinks";
 import { MovieVersionRequest } from "./MovieVersionRequest";
 import { useCatalogFocus } from "./useCatalogFocus";
-import { Spinner } from "./Spinner";
+import { PageSpinner, SectionSpinner, Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
@@ -263,7 +263,9 @@ export function Movies({
   );
   return (
     <section className="media-catalog" aria-label="Movie library" aria-busy={state.loading}>
-      {state.selected ? (
+      {!state.selected && route.detail ? (
+        <PageSpinner label="Loading movie" />
+      ) : state.selected ? (
         <>
           <div className="detail-navigation">
             <button className="media-back button-with-icon" onClick={onBack}>
@@ -697,7 +699,7 @@ export function Movies({
           )}
           {admin && filesOpen && !review && (
             <Modal title="Review movie matches" busy={disabled} onClose={() => setFilesOpen(false)}>
-              {state.loading && <Spinner label="Loading movie matches" />}
+              {state.loading && <SectionSpinner label="Loading movie matches" />}
               {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
               {state.reviews.length > 0 && (
                 <ul className="rows" aria-label="Movie match reviews">

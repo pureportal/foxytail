@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import type { RemoteReceiver } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { message, watchRemoteReceivers } from "@foxytail/features";
 import { Text } from "./ThemedText";
-import { Button, IconButton, useStyles } from "./controls";
+import { Button, IconButton, Loading, useStyles } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 
 type Props = {
@@ -75,7 +75,7 @@ function RemotePicker({ api, target, choose, stop, close }: Props & { close: () 
           />
         ))}
         {receivers === null ? (
-          <ActivityIndicator accessibilityLabel="Finding TVs" />
+          <Loading label="Finding TVs" />
         ) : (
           receivers.length === 0 && <Text style={styles.muted}>No TVs available</Text>
         )}

@@ -10,3 +10,19 @@ export function Spinner({ label, large = false }: { label?: string; large?: bool
     </span>
   );
 }
+
+export function PageSpinner({ label }: { label: string }) {
+  return (
+    <div className="page-loading">
+      <Spinner label={label} large />
+    </div>
+  );
+}
+
+export function SectionSpinner({ label }: { label: string }) {
+  return (
+    <div className="section-loading">
+      <Spinner label={label} large />
+    </div>
+  );
+}

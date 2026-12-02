@@ -1,4 +1,5 @@
 import type { MediaRequest } from "@foxytail/contracts";
+import { requestSettled } from "./request-settled.ts";
 
 const day = 24 * 60 * 60 * 1000;
 const cinemaDays = 120;
@@ -20,7 +21,7 @@ function format(date: Date, now: Date) {
 }
 
 export function requestRelease(request: MediaRequest, now = new Date()): RequestRelease | null {
-  if (["available", "cancelled", "rejected"].includes(request.status)) return null;
+  if (requestSettled(request)) return null;
   const premiere = parse(request.release?.date);
   const home = parse(request.release?.home_date);
   const television = request.kind === "series" || request.kind === "anime";
