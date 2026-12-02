@@ -60,8 +60,9 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
     let schema = config.schema.clone();
     let temporary = tempfile::tempdir().unwrap();
     let root = tokio::fs::canonicalize(temporary.path()).await.unwrap();
-    let library_root = root.join("music");
-    tokio::fs::create_dir(&library_root).await.unwrap();
+    let media_root = root.join("music");
+    let library_root = media_root.join("Music");
+    tokio::fs::create_dir_all(&library_root).await.unwrap();
     config.data_root = root.clone();
     config.library_roots = vec![root.clone()];
     config.artwork_root = "artwork".into();
@@ -108,10 +109,10 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         let time=UNIX_EPOCH+Duration::from_secs(1_700_000_000)+Duration::from_millis(100);
         modified(&path,time);
         tokio::fs::write(library_root.join("Track.txt"),"Original verse").await.unwrap();
-        let response=call(&origin,&token,Method::POST,"/api/v1/libraries",json!({"name":"Precise revisions","folders":[{"kind":"music","path":library_root}]})).await;
+        let response=call(&origin,&token,Method::POST,"/api/v1/libraries",json!({"name":"Precise revisions","roots":[{"folder":media_root}]})).await;
         assert_eq!(response.status(),200);
         let library:Uuid=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().parse().unwrap();
-        assert!(job_dispatch::run_next(&state).await.unwrap());
+        for _ in 0..2 { assert!(job_dispatch::run_next(&state).await.unwrap()); }
         let item:Uuid=sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let original=record(&state,item).await;
         assert_eq!(original.3["format"]["tags"]["title"],"First track");

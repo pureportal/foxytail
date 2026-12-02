@@ -9,10 +9,6 @@ use sqlx::PgConnection;
 use std::{collections::HashMap, path::Path};
 use uuid::Uuid;
 
-pub const KINDS: [&str; 9] = [
-    "movie", "series", "anime", "music", "adult", "book", "children", "comic", "manga",
-];
-
 #[derive(Clone, sqlx::FromRow)]
 pub struct Folder {
     pub id: Uuid,
@@ -20,21 +16,20 @@ pub struct Folder {
     pub kind: String,
     pub path: String,
     pub available: bool,
-    pub section: Option<String>,
-    pub root: Option<String>,
+    pub section: String,
+    pub root: String,
 }
 
 impl Folder {
     pub fn section(&self) -> Option<Section> {
-        self.section.as_deref().and_then(Section::parse)
+        Section::parse(&self.section)
     }
 
     pub fn accepts(&self, kind: &str, wanted: Option<Section>) -> bool {
-        match (self.section(), wanted) {
-            (Some(section), Some(wanted)) => section == wanted,
-            (Some(section), None) => section.accepts(kind),
-            (None, _) => self.kind == kind,
-        }
+        self.section().is_some_and(|section| match wanted {
+            Some(wanted) => section == wanted,
+            None => section.accepts(kind),
+        })
     }
 }
 
@@ -186,8 +181,8 @@ mod tests {
             kind: "movie".into(),
             path: path.into(),
             available: true,
-            section: None,
-            root: None,
+            section: "movies/tv".into(),
+            root: "/media".into(),
         }
     }
 

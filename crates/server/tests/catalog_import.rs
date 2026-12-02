@@ -68,7 +68,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
         let movies = Uuid::new_v4();
         let series = Uuid::new_v4();
         for (library, kind) in [(movies,"movie"),(series,"series")] {
-            sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,$2,$3 FROM library").bind(library).bind(kind).bind(root.path().join(kind).to_string_lossy().to_string()).execute(&state.db).await.unwrap();
+            sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,$2,$3,(CASE $2 WHEN 'movie' THEN 'movies/tv' WHEN 'series' THEN 'series/tv' WHEN 'anime' THEN 'series/anime' WHEN 'music' THEN 'music' WHEN 'book' THEN 'books/books' WHEN 'children' THEN 'books/children' WHEN 'comic' THEN 'books/comics' WHEN 'manga' THEN 'books/manga' END),$3 FROM library").bind(library).bind(kind).bind(root.path().join(kind).to_string_lossy().to_string()).execute(&state.db).await.unwrap();
         }
         let entries: Vec<Value> = serde_json::from_str(include_str!("../../../scripts/demo/catalog.json")).unwrap();
         assert_eq!(entries.len(), 64);

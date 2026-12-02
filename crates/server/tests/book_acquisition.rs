@@ -182,7 +182,8 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
         tokio::fs::create_dir_all(&root).await.unwrap();
         let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","base_url":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
         let downloader = created["id"].as_str().unwrap().to_owned();
-        let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","managed":true,"folders":[{"kind":"book","path":root}]})).await.unwrap().json().await.unwrap();
+        let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","roots":[{"folder":root}]})).await.unwrap().json().await.unwrap();
+        let root = root.join("Books").join("Books");
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let request = Uuid::new_v4();
         let source = json!({"provider":"openlibrary","reference":{"entity":"work","id":"OL893415W","locale":"en"},"fields":{"title":"Dune","author":"Frank Herbert","authors":["Frank Herbert"],"year":1965},"external_ids":{"openlibrary:work":{"entity":"work","id":"OL893415W"}},"fetched_at":chrono::Utc::now(),"attribution":"Open Library"});
@@ -303,7 +304,8 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
         tokio::fs::create_dir_all(&root).await.unwrap();
         let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","base_url":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
         let downloader = created["id"].as_str().unwrap().to_owned();
-        let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","managed":true,"folders":[{"kind":"book","path":root}]})).await.unwrap().json().await.unwrap();
+        let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","roots":[{"folder":root}]})).await.unwrap().json().await.unwrap();
+        let root = root.join("Books").join("Books");
         let library_id: Uuid = library["id"].as_str().unwrap().parse().unwrap();
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let request = Uuid::new_v4();

@@ -70,13 +70,14 @@ async fn administrators_delete_movie_files_from_disk() {
         };
         let (owner, owner_account, owner_profile) = &tokens[0];
         let (viewer, _, _) = &tokens[1];
-        let folder = directory.path().join("Movies");
+        let media = directory.path().join("media");
+        let folder = media.join("Movies").join("TV");
         let title = folder.join("Heat (1995)");
         tokio::fs::create_dir_all(&title).await.unwrap();
         let created: Value = client
             .post(format!("{origin}/api/v1/libraries"))
             .bearer_auth(owner)
-            .json(&json!({"name":"Movies","managed":true,"folders":[{"path":folder,"kind":"movie"}]}))
+            .json(&json!({"name":"Movies","roots":[{"folder":media}]}))
             .send()
             .await
             .unwrap()

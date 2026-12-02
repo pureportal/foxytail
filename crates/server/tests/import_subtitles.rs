@@ -126,7 +126,7 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         let incoming = jobs::safe_path(directory.path(), &incoming).await.unwrap();
         let root = jobs::safe_path(directory.path(), &root).await.unwrap();
         let library = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Movies',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library").bind(library).bind(root.to_str().unwrap()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library").bind(library).bind(root.to_str().unwrap()).execute(&state.db).await.unwrap();
         let integration = Uuid::new_v4();
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,'sabnzbd','Caption fixture','http://127.0.0.1:9',$2,$3)")
             .bind(integration).bind(security::encrypt("test", &state.config.master_key).unwrap())

@@ -31,7 +31,7 @@ pub(super) async fn candidates(
                 f.size::float8/nullif(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN (f.probe->'format'->>'duration')::float8 END,0) bitrate,
                 max(video_resolution_class(f.video_resolution)) OVER (PARTITION BY w.id) top
             FROM movie_works w
-            JOIN libraries l ON l.id=w.library_id AND l.available AND l.managed
+            JOIN libraries l ON l.id=w.library_id AND l.available
             JOIN movie_items m ON m.movie_id=w.id AND m.extra_type IS NULL
             JOIN media_files f ON f.item_id=m.item_id AND f.available AND f.video_resolution IS NOT NULL
             WHERE w.external_ids->'tmdb:movie'->>'id' IS NOT NULL

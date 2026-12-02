@@ -58,7 +58,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         assert!(tokio::process::Command::new(&state.config.ffmpeg).args(["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=128x128:rate=24:duration=4","-f","lavfi","-i","sine=frequency=440:duration=4","-f","lavfi","-i","sine=frequency=880:duration=4","-i"]).arg(&srt).args(["-map","0:v","-map","1:a","-map","2:a","-map","3:s","-c:v","libx264","-c:a","aac","-c:s","mov_text","-metadata:s:a:0","language=eng","-metadata:s:a:1","language=spa","-metadata:s:s:0","language=eng","-disposition:a:0","default","-disposition:a:1","0","-movflags","+faststart"]).arg(&movie).status().await.unwrap().success());
         let original_hash = jobs::fingerprint(&movie).await.unwrap();
         let library = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library").bind(library).bind(media.to_string_lossy().as_ref()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library").bind(library).bind(media.to_string_lossy().as_ref()).execute(&state.db).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let item: Uuid = sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let tracks: Value = call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();

@@ -4,8 +4,13 @@ use crate::{
     error::{ApiError, ApiResult},
     media::disk,
 };
-use axum::{Json, extract::State, http::HeaderMap, http::StatusCode};
-use serde::Serialize;
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::HeaderMap,
+    http::StatusCode,
+};
+use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
 const SEARCH_DEPTH: usize = 2;
@@ -111,8 +116,7 @@ pub(crate) async fn list(state: &AppState) -> ApiResult<Vec<StorageDisk>> {
     Ok(disks)
 }
 
-pub(crate) async fn folder_on(state: &AppState, disk: &str, folder: &str) -> ApiResult<PathBuf> {
-    let invalid = || ApiError(StatusCode::BAD_REQUEST, "invalid_library_path");
+async fn path_on(state: &AppState, disk: &str, folder: &str) -> ApiResult<PathBuf> {
     let disks = list(state).await?;
     let disk = disks
         .iter()
@@ -124,9 +128,13 @@ pub(crate) async fn folder_on(state: &AppState, disk: &str, folder: &str) -> Api
             .components()
             .any(|component| !matches!(component, Component::Normal(_)))
     {
-        return Err(invalid());
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_library_path"));
     }
-    let path = Path::new(&disk.path).join(relative);
+    Ok(Path::new(&disk.path).join(relative))
+}
+
+pub(crate) async fn folder_on(state: &AppState, disk: &str, folder: &str) -> ApiResult<PathBuf> {
+    let path = path_on(state, disk, folder).await?;
     tokio::fs::create_dir_all(&path)
         .await
         .map_err(|_| ApiError(StatusCode::CONFLICT, "library_directory_unwritable"))?;
@@ -142,4 +150,41 @@ pub async fn inspect(
         .await?
         .require_settings()?;
     Ok(Json(list(&state).await?))
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct FolderQuery {
+    disk: String,
+    #[serde(default)]
+    path: String,
+}
+
+#[utoipa::path(get, path = "/api/v1/storage/disks/folders", operation_id = "storage_disk_folders", tag = "catalog", params(FolderQuery), responses((status = 200, body = Vec<String>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+pub async fn folders(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<FolderQuery>,
+) -> ApiResult<Json<Vec<String>>> {
+    auth::authenticate(&state, &headers)
+        .await?
+        .require_settings()?;
+    let path = path_on(&state, &query.disk, &query.path).await?;
+    let reserved = reserved(&state);
+    Ok(Json(
+        children(&path)
+            .await
+            .into_iter()
+            .filter(|child| {
+                !reserved
+                    .iter()
+                    .any(|reserved| roots::overlaps(child, reserved))
+            })
+            .filter_map(|child| {
+                child
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            })
+            .collect(),
+    ))
 }

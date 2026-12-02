@@ -327,7 +327,7 @@ async fn manual_episode_and_season_scopes_import_with_their_requested_numbering(
         for kind in ["series","anime"] {
             let directory=root.path().join(kind);tokio::fs::create_dir(&directory).await.unwrap();
             let library=Uuid::new_v4();
-            sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,$2,true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,$2,$3 FROM library")
+            sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,$2,$3,(CASE $2 WHEN 'movie' THEN 'movies/tv' WHEN 'series' THEN 'series/tv' WHEN 'anime' THEN 'series/anime' WHEN 'music' THEN 'music' WHEN 'book' THEN 'books/books' WHEN 'children' THEN 'books/children' WHEN 'comic' THEN 'books/comics' WHEN 'manga' THEN 'books/manga' END),$3 FROM library")
                 .bind(library).bind(kind).bind(jobs::safe_path(root.path(),&directory).await.unwrap().to_string_lossy().as_ref()).execute(&state.db).await.unwrap();
             libraries.insert(kind,library);
         }

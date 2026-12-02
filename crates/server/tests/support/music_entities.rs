@@ -13,11 +13,12 @@ pub(crate) struct Catalog {
 }
 
 pub(crate) async fn catalog(fixture: &Fixture, actor: &Actor) -> Catalog {
-    let root = fixture
+    let library_root = fixture
         .state
         .config
         .data_root
         .join(Uuid::new_v4().to_string());
+    let root = library_root.join("Music");
     tokio::fs::create_dir_all(&root).await.unwrap();
     let file = root.join("Track.flac");
     let mut command = tokio::process::Command::new(&fixture.state.config.ffmpeg);
@@ -63,7 +64,7 @@ pub(crate) async fn catalog(fixture: &Fixture, actor: &Actor) -> Catalog {
                 Method::POST,
                 "/api/v1/libraries",
                 Some(&actor.token),
-                json!({"name":"Music","folders":[{"kind":"music","path":root}]}),
+                json!({"name":"Music","roots":[{"folder":library_root}]}),
             )
             .await,
         200,

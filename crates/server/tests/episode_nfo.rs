@@ -45,7 +45,7 @@ async fn library(state: &AppState, path: &Path) -> Uuid {
     tokio::fs::create_dir_all(path).await.unwrap();
     let path = tokio::fs::canonicalize(path).await.unwrap();
     let id = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Episode NFO',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'series',$2 FROM library").bind(id).bind(path.to_str().unwrap()).execute(&state.db).await.unwrap();
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Episode NFO') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'series',$2,'series/tv',$2 FROM library").bind(id).bind(path.to_str().unwrap()).execute(&state.db).await.unwrap();
     id
 }
 

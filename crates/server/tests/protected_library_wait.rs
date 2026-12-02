@@ -27,7 +27,7 @@ async fn indexer(Query(query): Query<HashMap<String, String>>) -> axum::response
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and a controlled Newznab boundary"]
-async fn protected_requests_wait_for_a_protected_library_and_resume_once_one_exists() {
+async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section() {
     dotenvy::dotenv().ok();
     let mut config = Config::load().unwrap();
     config.schema = format!("protected_wait_{}", Uuid::new_v4().simple());
@@ -55,6 +55,13 @@ async fn protected_requests_wait_for_a_protected_library_and_resume_once_one_exi
     )
     .await
     .unwrap();
+    let (account, profile): (Uuid, Uuid) = sqlx::query_as("SELECT account_id,id FROM profiles")
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    let (token, _) = auth::new_session(&state, account, profile, "Protected wait", false)
+        .await
+        .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
         axum::serve(listener, media_server::router(server_state))
@@ -73,25 +80,10 @@ async fn protected_requests_wait_for_a_protected_library_and_resume_once_one_exi
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({"username":"owner","password":"Protected wait password"}))
-            .send()
-            .await
-            .unwrap();
-        let cookie = login.headers()["set-cookie"]
-            .to_str()
-            .unwrap()
-            .split(';')
-            .next()
-            .unwrap()
-            .to_owned();
-        let identity: Value = login.json().await.unwrap();
         let call = |method, path: String, body: Value| {
             client
                 .request(method, format!("{origin}/api/v1{path}"))
-                .header("Cookie", &cookie)
-                .header("X-CSRF-Token", identity["csrf"].as_str().unwrap())
+                .bearer_auth(&token)
                 .json(&body)
                 .send()
         };
@@ -131,11 +123,8 @@ async fn protected_requests_wait_for_a_protected_library_and_resume_once_one_exi
             .await
             .unwrap();
         assert_eq!(monitors, 0);
-        let folder = |name: &str| {
-            let path = directory.path().join(name);
-            std::fs::create_dir_all(&path).unwrap();
-            path
-        };
+        let media = directory.path().join("media");
+        std::fs::create_dir_all(&media).unwrap();
         let sweep = || async {
             jobs::enqueue(
                 &state,
@@ -154,26 +143,11 @@ async fn protected_requests_wait_for_a_protected_library_and_resume_once_one_exi
         let library = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Movies","managed":true,"folders":[{"kind":"movie","path":folder("Movies")},{"kind":"adult","path":folder("Adult")}]}),
+            json!({"name":"Movies","roots":[{"folder":media}]}),
         )
         .await
         .unwrap();
         assert_eq!(library.status(), 200);
-        sweep().await;
-        let unsorted: Value = detail(&request).await.unwrap().json().await.unwrap();
-        assert_eq!(unsorted["request"]["reason"], "library_folder_unavailable");
-        let private: Uuid = sqlx::query_scalar("SELECT id FROM libraries WHERE protected")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        let added = call(
-            Method::POST,
-            format!("/libraries/{private}/folders"),
-            json!({"kind":"movie","path":folder("Adult Movies")}),
-        )
-        .await
-        .unwrap();
-        assert_eq!(added.status(), 200);
         sweep().await;
         let resumed: Value = detail(&request).await.unwrap().json().await.unwrap();
         let resumed = &resumed["request"];

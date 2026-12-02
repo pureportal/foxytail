@@ -33,7 +33,7 @@ impl Title<'_> {
 }
 
 async fn candidates(connection: &mut PgConnection, protected: bool) -> sqlx::Result<Vec<Folder>> {
-    sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.path,f.available,f.section,f.root FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available AND l.managed AND l.protected=$1 ORDER BY f.section IS NULL,f.created_at,f.id")
+    sqlx::query_as("SELECT f.id,f.library_id,f.kind,f.path,f.available,f.section,f.root FROM library_folders f JOIN libraries l ON l.id=f.library_id WHERE f.available AND l.available AND l.protected=$1 ORDER BY f.created_at,f.id")
         .bind(protected)
         .fetch_all(connection)
         .await
@@ -44,13 +44,9 @@ pub(crate) async fn resolve(
     title: &Title<'_>,
 ) -> ApiResult<Destination> {
     let section = title.section();
-    let all = candidates(connection, title.protected).await?;
-    let sectioned = all
-        .iter()
-        .any(|folder| folder.section().is_some() && folder.accepts(title.kind, section));
-    let accepting: Vec<Folder> = all
+    let accepting: Vec<Folder> = candidates(connection, title.protected)
+        .await?
         .into_iter()
-        .filter(|folder| folder.section().is_some() == sectioned)
         .filter(|folder| folder.accepts(title.kind, section))
         .collect();
     if let Some(source) = title.source {

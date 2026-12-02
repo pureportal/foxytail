@@ -1,4 +1,4 @@
-import type { Library, LibraryFolder, LibrarySection, StorageDisk } from "@foxytail/contracts";
+import type { Library, LibraryFolder, StorageDisk } from "@foxytail/contracts";
 import { formatBytes } from "./request-progress.ts";
 
 export const libraryKinds = [
@@ -10,7 +10,6 @@ export const libraryKinds = [
   "children",
   "comic",
   "manga",
-  "adult",
 ] as const;
 export type LibraryKind = (typeof libraryKinds)[number];
 
@@ -23,7 +22,6 @@ export const libraryKindLabels: Record<LibraryKind, string> = {
   children: "Children's books",
   comic: "Comics",
   manga: "Manga",
-  adult: "Adult",
 };
 
 export function holdsKind(library: Library, kind: string) {
@@ -36,7 +34,7 @@ export function holdsAnyKind(library: Library, kinds: readonly string[]) {
 
 export function destinationLibraries(libraries: Library[], kind: string) {
   return libraries
-    .filter((library) => library.managed && library.available && holdsKind(library, kind))
+    .filter((library) => library.available && holdsKind(library, kind))
     .sort((left, right) => left.kinds.length - right.kinds.length);
 }
 
@@ -61,39 +59,24 @@ export function folderUsage(folder: LibraryFolder) {
   return Math.min(1, Math.max(0, 1 - folder.free_bytes / folder.total_bytes));
 }
 
-export const sectionLabels: Record<LibrarySection, string> = {
-  "movies/tv": "Movies › TV",
-  "movies/anime": "Movies › Anime",
-  "movies/adult": "Movies › Adult",
-  "movies/hentai": "Movies › Hentai",
-  "series/tv": "Series › TV",
-  "series/anime": "Series › Anime",
-  "series/adult": "Series › Adult",
-  "series/hentai": "Series › Hentai",
-  "books/books": "Books › Books",
-  "books/children": "Books › Children",
-  "books/comics": "Books › Comics",
-  "books/manga": "Books › Manga",
-  music: "Music",
-};
-
-export function isStandardLibrary(library: Library) {
-  return library.folders.some((folder) => folder.section);
-}
-
-export type LibraryRoot = { path: string; folder: LibraryFolder; sections: LibraryFolder[] };
+export type LibraryRoot = { path: string; folder: LibraryFolder };
 
 export function libraryRoots(libraries: Library[]): LibraryRoot[] {
   const roots = new Map<string, LibraryRoot>();
-  for (const folder of libraries.flatMap((library) => library.folders)) {
-    if (!folder.root) continue;
-    const root = roots.get(folder.root) ?? { path: folder.root, folder, sections: [] };
-    root.sections.push(folder);
-    roots.set(folder.root, root);
-  }
+  for (const folder of libraries.flatMap((library) => library.folders))
+    if (!roots.has(folder.root)) roots.set(folder.root, { path: folder.root, folder });
   return [...roots.values()];
 }
 
-export function libraryKindSummary(library: Pick<Library, "kinds">) {
-  return library.kinds.map((kind) => libraryKindLabels[kind as LibraryKind] ?? kind).join(" · ");
+export function childFolder(parent: string, child: string) {
+  const base = parent.replace(/[\\/]+$/, "");
+  return base ? `${base}/${child}` : child;
+}
+
+export function parentFolder(folder: string) {
+  return folder
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .slice(0, -1)
+    .join("/");
 }

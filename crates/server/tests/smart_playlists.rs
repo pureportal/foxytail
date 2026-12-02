@@ -36,7 +36,7 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         let other_library = Uuid::new_v4();
         let protected_library = Uuid::new_v4();
         for (id,name,protected) in [(library,"Main",false),(other_library,"Other",false),(protected_library,"Private",true)] {
-            sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,$2,$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$3 FROM library").bind(id).bind(name).bind(root.path().join(name).to_str().unwrap()).bind(protected).execute(&state.db).await.unwrap();
+            sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,$2,$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$3,'music',$3 FROM library").bind(id).bind(name).bind(root.path().join(name).to_str().unwrap()).bind(protected).execute(&state.db).await.unwrap();
         }
         sqlx::query("INSERT INTO library_grants(profile_id,library_id) VALUES($1,$2)").bind(viewer_profile).bind(library).execute(&state.db).await.unwrap();
         let mut items = Vec::new();
@@ -153,7 +153,7 @@ async fn credit_roles_albums_and_years_follow_real_scanned_music() {
             assert!(process.arg(music.join(file)).status().await.unwrap().success());
         }
         let library=Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Scanned music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$2 FROM library").bind(library).bind(music.to_str().unwrap()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Scanned music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library").bind(library).bind(music.to_str().unwrap()).execute(&state.db).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let initial=json!({"mode":"all","conditions":[{"field":"album","contains":"first light"}]});
         let response=call(Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Scanned rules","definition":{"kind":"smart","rules":initial}})).await.unwrap();
@@ -217,7 +217,7 @@ async fn large_smart_playlists_report_the_limit_and_recover_after_narrowing() {
         let profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(owner).fetch_one(&state.db).await.unwrap();
         let (token,_)=auth::new_session(&state,owner,profile,"Bounded playlist",false).await.unwrap();
         let library=Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Bulk music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$2 FROM library").bind(library).bind(root.path().to_str().unwrap()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Bulk music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library").bind(library).bind(root.path().to_str().unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("WITH created AS (INSERT INTO items(id,library_id,kind,title,sort_title) SELECT gen_random_uuid(),$1,'music','Bulk '||lpad(n::text,5,'0'),'Bulk '||lpad(n::text,5,'0') FROM generate_series(0,10000) n RETURNING id) INSERT INTO media_files(id,item_id,path,size,file_revision,fingerprint,probe) SELECT gen_random_uuid(),id,$2||'/'||id::text||'.flac',1,repeat('a',64),repeat('a',64),'{}'::jsonb FROM created")
             .bind(library).bind(root.path().to_str().unwrap()).execute(&state.db).await.unwrap();
         let client=Client::new();

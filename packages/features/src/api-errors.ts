@@ -230,7 +230,6 @@ const errorText: Record<string, string> = {
   invalid_library: "Enter a name and at least one folder.",
   import_library_required: "Choose a managed library for this download.",
   import_library_mismatch: "Choose a library with a folder for this media type.",
-  read_only_library: "Choose a managed library.",
   import_destination_locked: "This import has started. Retry using the same library.",
   invalid_or_expired_code: "The device code expired. Start pairing again.",
   stale_revision: "Playback progress changed on another device.",
@@ -267,7 +266,6 @@ const errorText: Record<string, string> = {
   request_changed: "The request changed. Refresh requests.",
   indexer_disabled: "The indexer is disabled. Enable it in Settings.",
   indexer_required: "Add an indexer in Settings.",
-  standard_library_required: "Choose a library created with the standard folders.",
   library_directory_unwritable:
     "Foxytail cannot create folders there. Check the folder permissions.",
   destination_exists: "Another file already uses this name.",

@@ -182,11 +182,12 @@ async fn complete_live_workflows() {
             .status(),
         403
     );
-    let movies = directory.path().join("movies");
-    let adult = directory.path().join("adult");
-    let music = directory.path().join("music");
+    let media = directory.path().join("media");
+    let movies = media.join("Movies").join("TV");
+    let adult = media.join("Movies").join("Adult");
+    let music = media.join("Music");
     for path in [&movies, &adult, &music] {
-        tokio::fs::create_dir(path).await.unwrap();
+        tokio::fs::create_dir_all(path).await.unwrap();
     }
     fixture(
         &state.config.ffmpeg,
@@ -201,21 +202,15 @@ async fn complete_live_workflows() {
     .await
     .unwrap();
     fixture(&state.config.ffmpeg, &music.join("track.flac"), true).await;
-    for (path, name, kind) in [
-        (&movies, "Movies", "movie"),
-        (&adult, "Private", "adult"),
-        (&music, "Music", "music"),
-    ] {
-        admin
-            .json(
-                Method::POST,
-                "/api/v1/libraries",
-                json!({"name":name,"folders":[{"kind":kind,"path":path}]}),
-            )
-            .await;
-    }
+    admin
+        .json(
+            Method::POST,
+            "/api/v1/libraries",
+            json!({"name":"Media","roots":[{"folder":media}]}),
+        )
+        .await;
     assert!(!jobs::run_one(&state, jobs::Workload::Playback).await.unwrap());
-    for _ in 0..3 {
+    for _ in 0..2 {
         assert!(job_dispatch::run_next(&state).await.unwrap());
     }
     let catalog = admin.json(Method::GET, "/api/v1/items", Value::Null).await;
@@ -844,7 +839,7 @@ async fn complete_live_workflows() {
         .json(
             Method::POST,
             "/api/v1/libraries",
-            json!({"name":"Managed","managed":true,"folders":[{"kind":"movie","path":managed}]}),
+            json!({"name":"Managed","roots":[{"folder":managed}]}),
         )
         .await;
     assert!(job_dispatch::run_next(&state).await.unwrap());
@@ -865,7 +860,7 @@ async fn complete_live_workflows() {
     assert!(downloaded.exists());
     assert_eq!(
         jobs::fingerprint(&downloaded).await.unwrap(),
-        jobs::fingerprint(&managed.join("Imported Movie.mkv"))
+        jobs::fingerprint(&managed.join("Movies").join("TV").join("Imported Movie.mkv"))
             .await
             .unwrap()
     );

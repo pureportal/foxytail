@@ -72,9 +72,9 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         tokio::fs::create_dir(&incoming).await.unwrap(); tokio::fs::create_dir(&root).await.unwrap();
         let library=Uuid::new_v4();
         let canonical_root=jobs::safe_path(directory.path(),&root).await.unwrap();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Music',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$2 FROM library").bind(library).bind(canonical_root.to_str().unwrap()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library").bind(library).bind(canonical_root.to_str().unwrap()).execute(&state.db).await.unwrap();
         let nested=root.join("nested");tokio::fs::create_dir(&nested).await.unwrap();
-        for forbidden in [&nested,directory.path()] {assert_eq!(call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Overlapping library","managed":false,"folders":[{"kind":"movie","path":forbidden}]})).await.unwrap().status(),409);}
+        for forbidden in [&nested,directory.path()] {assert_eq!(call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Overlapping library","roots":[{"folder":forbidden}]})).await.unwrap().status(),409);}
         assert_eq!(call(Method::POST,"/api/v1/integrations".into(),json!({"kind":"sabnzbd","name":"Invalid mapping","base_url":"http://127.0.0.1:9","secret":"test","options":{"download_path":{"remote_root":"/downloads","local_root":root}}})).await.unwrap().status(),409);
         let integration=Uuid::new_v4();
         let canonical_incoming=jobs::safe_path(directory.path(),&incoming).await.unwrap();

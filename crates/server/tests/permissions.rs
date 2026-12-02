@@ -51,7 +51,7 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         let library = Uuid::new_v4();
         let item = Uuid::new_v4();
         let file = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Permission private',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'adult',$2 FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Permission private',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/adult',$2 FROM library")
             .bind(library).bind(directory.path().to_str().unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($1,$2,'movie','Permission fixture','permission fixture')")
             .bind(item).bind(library).execute(&state.db).await.unwrap();
@@ -65,7 +65,7 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         let ordinary_library = Uuid::new_v4();
         let ordinary_item = Uuid::new_v4();
         let ordinary_file = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Ordinary permission library') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Ordinary permission library') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library")
             .bind(ordinary_library).bind(directory.path().join("ordinary").to_str().unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($1,$2,'movie','Ordinary permission fixture','ordinary permission fixture')")
             .bind(ordinary_item).bind(ordinary_library).execute(&state.db).await.unwrap();

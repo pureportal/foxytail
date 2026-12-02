@@ -520,10 +520,7 @@ pub(crate) async fn automate(
         }
         Err(ApiError(
             _,
-            "read_only_library"
-            | "import_library_mismatch"
-            | "import_library_unavailable"
-            | "unavailable",
+            "import_library_mismatch" | "import_library_unavailable" | "unavailable",
         )) => Ok(false),
         Err(error) => Err(error),
     }

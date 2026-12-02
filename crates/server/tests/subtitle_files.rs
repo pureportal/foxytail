@@ -67,7 +67,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         tokio::fs::write(root.join("Film.fr.vtt"),"WEBVTT\n\nSTYLE\n::cue { background-image: url(https://outside.invalid/leak); }\n\n").await.unwrap();
         let caption_hash=jobs::fingerprint(&srt).await.unwrap();
         let library=Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library").bind(library).bind(root.to_str().unwrap()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library").bind(library).bind(root.to_str().unwrap()).execute(&state.db).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let item:Uuid=sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let tracks:Value=call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();

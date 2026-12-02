@@ -404,8 +404,8 @@ mod tests {
             kind: "movie".into(),
             path: path.into(),
             available: true,
-            section: None,
-            root: None,
+            section: "movies/tv".into(),
+            root: "/media".into(),
         }
     }
 

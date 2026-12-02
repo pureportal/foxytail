@@ -29,7 +29,7 @@ async fn permission_triggers_bind_the_installation_schema_independently_of_the_c
             .bind(account).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,'Schema profile')")
             .bind(profile).bind(account).execute(&state.db).await.unwrap();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Schema private',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'adult',$2 FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Schema private',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/adult',$2 FROM library")
             .bind(library).bind(directory.path().to_str().unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
             .bind(library).bind(profile).execute(&state.db).await.unwrap();

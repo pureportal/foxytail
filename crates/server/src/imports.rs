@@ -110,14 +110,10 @@ pub async fn create(
 ) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let (managed, protected): (bool, bool) =
-        sqlx::query_as("SELECT managed,protected FROM libraries WHERE id=$1")
-            .bind(input.library_id)
-            .fetch_one(&state.db)
-            .await?;
-    if !managed {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
-    }
+    let protected: bool = sqlx::query_scalar("SELECT protected FROM libraries WHERE id=$1")
+        .bind(input.library_id)
+        .fetch_one(&state.db)
+        .await?;
     if protected && !identity.unlocked {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
@@ -239,11 +235,6 @@ pub(crate) async fn copy_file(state: &AppState, id: Uuid) -> Result<Uuid> {
         .bind(id)
         .fetch_one(&state.db)
         .await?;
-    let managed: bool = sqlx::query_scalar("SELECT managed FROM libraries WHERE id=$1")
-        .bind(library)
-        .fetch_one(&state.db)
-        .await?;
-    ensure!(managed, "Read-only library");
     let folders = {
         let mut connection = state.db.acquire().await?;
         crate::catalog::folders::of_library(&mut connection, library).await?

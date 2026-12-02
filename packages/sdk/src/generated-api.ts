@@ -704,25 +704,6 @@ export function books_text(
   );
 }
 
-export function catalog_add_library_folder(
-  api: Api,
-  parameters: operations["catalog_add_library_folder"]["parameters"]["path"],
-  body: NonNullable<
-    operations["catalog_add_library_folder"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<
-  operations["catalog_add_library_folder"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/libraries/{id}/folders".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["catalog_add_library_folder"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
 export function catalog_add_library_root(
   api: Api,
   parameters: operations["catalog_add_library_root"]["parameters"]["path"],
@@ -760,21 +741,6 @@ export function catalog_create_library(
   const route = "/api/v1/libraries";
   return api.request<
     operations["catalog_create_library"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function catalog_create_standard_library(
-  api: Api,
-  body: NonNullable<
-    operations["catalog_create_standard_library"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<
-  operations["catalog_create_standard_library"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/libraries/standard";
-  return api.request<
-    operations["catalog_create_standard_library"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -3197,6 +3163,21 @@ export function storage_balance_update(
   return api.request<
     operations["storage_balance_update"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
+}
+
+export function storage_disk_folders(
+  api: Api,
+  query: operations["storage_disk_folders"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["storage_disk_folders"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/storage/disks/folders";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["storage_disk_folders"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
 export function storage_disks(

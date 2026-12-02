@@ -55,10 +55,8 @@ pub struct ServerCapabilities {
 pub struct LibraryFolder {
     pub id: Uuid,
     pub kind: String,
-    #[serde(default)]
-    pub section: Option<crate::catalog::sections::Section>,
-    #[serde(default)]
-    pub root: Option<String>,
+    pub section: crate::catalog::sections::Section,
+    pub root: String,
     pub path: String,
     pub available: bool,
     pub free_bytes: Option<u64>,
@@ -70,7 +68,6 @@ pub struct Library {
     pub name: String,
     pub kinds: Vec<String>,
     pub folders: Vec<LibraryFolder>,
-    pub managed: bool,
     pub protected: bool,
     pub balanced: bool,
     pub available: bool,

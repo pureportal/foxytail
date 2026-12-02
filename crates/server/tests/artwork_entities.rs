@@ -19,11 +19,14 @@ fn route(reference: &Value) -> String {
 
 async fn verify(fixture: &Fixture) {
     let root = fixture.root.path();
-    let movies = root.join("movies");
-    let shows = root.join("shows");
+    let movies_root = root.join("movies");
+    let movies = movies_root.join("Movies").join("TV");
+    let shows_root = root.join("shows");
+    let shows = shows_root.join("Series").join("TV");
     let series = shows.join("Echoes");
     let season = series.join("Season 01");
-    let music = root.join("music");
+    let music_root = root.join("music");
+    let music = music_root.join("Music");
     let artist = music.join("East Wind");
     let album = artist.join("First Light");
     let embedded = artist.join("Skyline");
@@ -70,9 +73,9 @@ async fn verify(fixture: &Fixture) {
     let original = jobs::fingerprint(&album.join("Opening.flac"))
         .await
         .unwrap();
-    let movie_library = fixture.library(&movies, "movie").await;
-    let series_library = fixture.library(&shows, "series").await;
-    let music_library = fixture.library(&music, "music").await;
+    let movie_library = fixture.library(&movies_root, "Movies").await;
+    let series_library = fixture.library(&shows_root, "Series").await;
+    let music_library = fixture.library(&music_root, "Music").await;
     for library in [movie_library, series_library, music_library] {
         jobs::scan_library(&fixture.state, library).await.unwrap();
     }

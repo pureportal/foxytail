@@ -38,7 +38,7 @@ impl CatalogClient {
 
 async fn library(state: &AppState, name: &str, protected: bool) -> Uuid {
     let id = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,$2,$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$3 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,$2,$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$3,'movies/tv',$3 FROM library")
         .bind(id)
         .bind(name)
         .bind(state.config.data_root.join(name).to_string_lossy().as_ref())

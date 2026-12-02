@@ -73,7 +73,7 @@ async fn retention_drains_bounded_batches_preserving_recent_results_and_acquisit
         sqlx::query("INSERT INTO release_candidates(id,search_id,guid,release,assessment) SELECT gen_random_uuid(),search_id,'retention-'||n,release,assessment FROM (SELECT * FROM release_candidates WHERE search_id=$1 LIMIT 1) c CROSS JOIN generate_series(1,600) n")
             .bind(old_search).execute(&fixture.state.db).await.unwrap();
         let library = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Retention music',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music','/retention/music' FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Retention music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music','/retention/music','music','/retention/music' FROM library")
             .bind(library).execute(&fixture.state.db).await.unwrap();
         sqlx::query("INSERT INTO acquisitions(id,request_id,fingerprint,status,release_id) VALUES($1,$2,'retention-manual-evidence','cancelled',$3)")
             .bind(Uuid::new_v4()).bind(fixture.request).bind(candidates[0]).execute(&fixture.state.db).await.unwrap();

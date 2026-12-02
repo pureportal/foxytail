@@ -118,7 +118,7 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
     );
     let outcome=std::panic::AssertUnwindSafe(async {
         let token=&sessions[0].0;
-        let library=root.path().join("movies");let folder=library.join("A movie");let trailers=folder.join("trailers");let orphan=library.join("Orphan").join("extras");
+        let media=root.path().join("media");let library=media.join("Movies").join("TV");let folder=library.join("A movie");let trailers=folder.join("trailers");let orphan=library.join("Orphan").join("extras");
         tokio::fs::create_dir_all(&trailers).await.unwrap();tokio::fs::create_dir_all(&orphan).await.unwrap();
         tokio::fs::write(folder.join("movie.nfo"),"<movie><title>Canonical Movie</title><year>2025</year><uniqueid type='tmdb'>42</uniqueid></movie>").await.unwrap();
         let metadata=root.path().join("chapters.ffmetadata");tokio::fs::write(&metadata,";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=3000\ntitle=Opening\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=3000\nEND=6000\ntitle=Ending\n").await.unwrap();
@@ -126,7 +126,7 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         fixture(&state.config.ffmpeg,&first,&metadata,"128x72","6").await;fixture(&state.config.ffmpeg,&second,&metadata,"256x144","6").await;fixture(&state.config.ffmpeg,&cut,&metadata,"256x144","8").await;
         tokio::fs::copy(&first,trailers.join("Preview.mp4")).await.unwrap();tokio::fs::copy(&first,orphan.join("Lost.mp4")).await.unwrap();
         let theme=folder.join("Theme.wav");assert!(tokio::process::Command::new(&state.config.ffmpeg).args(["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=440:duration=1"]).arg(&theme).status().await.unwrap().success());
-        let id=value(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Movies","folders":[{"kind":"movie","path":library}]})).await["id"].as_str().unwrap().to_owned();
+        let id=value(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Movies","roots":[{"folder":media}]})).await["id"].as_str().unwrap().to_owned();
         let library_id:Uuid=id.parse().unwrap();jobs::scan_library(&state,library_id).await.unwrap();
         let movies=value(&origin,token,Method::GET,&format!("/api/v1/movies?library_id={id}&limit=1"),Value::Null).await;assert_eq!(movies["items"].as_array().unwrap().len(),1);
         let movie=&movies["items"][0];assert_eq!(movie["title"],"Canonical Movie");assert_eq!(movie["edition_count"],2);assert_eq!(movie["version_count"],3);assert_eq!(movie["available_count"],3);

@@ -88,7 +88,7 @@ async fn changed_access_sources_targets_and_configuration_cannot_reach_the_downl
                 "administration"=>{sqlx::query("UPDATE sessions SET administration=false WHERE id=$1").bind(fixture.identity.session_id).execute(&fixture.state.db).await.unwrap();}
                 "profile"=>{sqlx::query("UPDATE sessions SET profile_id=$2 WHERE id=$1").bind(fixture.identity.session_id).bind(fixture.other_profile).execute(&fixture.state.db).await.unwrap();}
                 "protected"=>{sqlx::query("UPDATE requests SET protected=true WHERE id=$1").bind(request).execute(&fixture.state.db).await.unwrap();}
-                "library"=>{sqlx::query("UPDATE libraries SET managed=false WHERE id=$1").bind(fixture.library).execute(&fixture.state.db).await.unwrap();}
+                "library"=>{sqlx::query("UPDATE libraries SET available=false WHERE id=$1").bind(fixture.library).execute(&fixture.state.db).await.unwrap();}
                 "downloader"=>{sqlx::query("UPDATE integrations SET options=options||'{\"revision\":1}' WHERE id=$1").bind(fixture.integration).execute(&fixture.state.db).await.unwrap();}
                 "expiry"=>{sqlx::query("UPDATE download_submissions SET expires_at=now()-interval '1 second' WHERE acquisition_id=$1").bind(acquisition).execute(&fixture.state.db).await.unwrap();}
                 "payload"=>{sqlx::query("UPDATE download_submissions SET encrypted_nzb='corrupt' WHERE acquisition_id=$1").bind(acquisition).execute(&fixture.state.db).await.unwrap();}
@@ -101,7 +101,7 @@ async fn changed_access_sources_targets_and_configuration_cannot_reach_the_downl
             assert_eq!(fixture.posts(),0,"{change}");
             assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM download_submissions WHERE acquisition_id=$1").bind(acquisition).fetch_one(&fixture.state.db).await.unwrap(),0,"{change}");
             sqlx::query("UPDATE sessions SET revoked=false,administration=true,profile_id=$2 WHERE id=$1").bind(fixture.identity.session_id).bind(fixture.identity.profile_id).execute(&fixture.state.db).await.unwrap();
-            sqlx::query("UPDATE libraries SET managed=true WHERE id=$1").bind(fixture.library).execute(&fixture.state.db).await.unwrap();
+            sqlx::query("UPDATE libraries SET available=true WHERE id=$1").bind(fixture.library).execute(&fixture.state.db).await.unwrap();
             sqlx::query("UPDATE integrations SET options=$2 WHERE id=$1").bind(fixture.integration).bind(&options).execute(&fixture.state.db).await.unwrap();
         }
     }).await;

@@ -6622,53 +6622,6 @@
         ]
       }
     },
-    "/api/v1/libraries/standard": {
-      "post": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_create_standard_library",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StandardLibraryInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Id"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
     "/api/v1/libraries/{id}": {
       "delete": {
         "tags": [
@@ -6790,64 +6743,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CatalogImportResult"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/libraries/{id}/folders": {
-      "post": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "catalog_add_library_folder",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FolderInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Id"
                 }
               }
             }
@@ -13660,6 +13555,63 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/StorageDisk"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/storage/disks/folders": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "storage_disk_folders",
+        "parameters": [
+          {
+            "name": "disk",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
                   }
                 }
               }
@@ -21629,22 +21581,6 @@
           }
         }
       },
-      "FolderInput": {
-        "type": "object",
-        "required": [
-          "path",
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
       "FoundRelease": {
         "type": "object",
         "required": [
@@ -22774,7 +22710,6 @@
           "name",
           "kinds",
           "folders",
-          "managed",
           "protected",
           "balanced",
           "available",
@@ -22807,9 +22742,6 @@
               "type": "string"
             }
           },
-          "managed": {
-            "type": "boolean"
-          },
           "name": {
             "type": "string"
           },
@@ -22837,6 +22769,8 @@
         "required": [
           "id",
           "kind",
+          "section",
+          "root",
           "path",
           "available"
         ],
@@ -22863,20 +22797,10 @@
             "type": "string"
           },
           "root": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "section": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Section"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/Section"
           },
           "total_bytes": {
             "type": [
@@ -22892,32 +22816,29 @@
         "type": "object",
         "required": [
           "name",
-          "folders"
+          "roots"
         ],
         "properties": {
-          "folders": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FolderInput"
-            }
-          },
-          "managed": {
-            "type": "boolean"
-          },
           "name": {
             "type": "string"
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryRootInput"
+            }
           }
         },
         "additionalProperties": false
       },
       "LibraryRootInput": {
         "type": "object",
-        "required": [
-          "disk"
-        ],
         "properties": {
           "disk": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "folder": {
             "type": "string"
@@ -22929,12 +22850,6 @@
         "type": "object",
         "properties": {
           "balanced": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "managed": {
             "type": [
               "boolean",
               "null"
@@ -29620,25 +29535,6 @@
             "$ref": "#/components/schemas/SpeechState"
           }
         }
-      },
-      "StandardLibraryInput": {
-        "type": "object",
-        "required": [
-          "name",
-          "roots"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "roots": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LibraryRootInput"
-            }
-          }
-        },
-        "additionalProperties": false
       },
       "Start": {
         "type": "object",

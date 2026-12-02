@@ -124,7 +124,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
         let tv_identity = caller.expect(&tv, Method::GET, "/api/v1/auth/me", Value::Null, 200).await;
         assert_eq!(tv_identity["settings_approved"], false);
         assert_eq!(tv_identity["temporary"], false);
-        let library = json!({"name":"Kids","folders":[{"kind":"movie","path":directory.path().join("kids")}]});
+        let library = json!({"name":"Kids","roots":[{"folder":directory.path().join("kids")}]});
         tokio::fs::create_dir_all(directory.path().join("kids")).await.unwrap();
         let denied = caller
             .expect(&tv, Method::POST, "/api/v1/libraries", library.clone(), 403)

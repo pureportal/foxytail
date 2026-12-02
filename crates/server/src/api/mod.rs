@@ -86,7 +86,7 @@ impl Modify for Security {
         crate::pairing::invitations::create, crate::pairing::invitations::inspect,
         crate::pairing::invitations::cancel, crate::pairing::invitations::claim,
         crate::pairing::policy::inspect, crate::pairing::policy::update, crate::pairing::history::list,
-        crate::catalog::libraries::list, crate::catalog::libraries::create, crate::catalog::libraries::update, crate::catalog::deletion::delete, crate::catalog::removed_titles::count, crate::catalog::removed_titles::purge, crate::catalog::libraries::add_folder, crate::catalog::libraries::remove_folder, crate::catalog::layout::create, crate::catalog::layout::add_root, crate::catalog::disks::inspect, crate::catalog::scan,
+        crate::catalog::libraries::list, crate::catalog::layout::create, crate::catalog::libraries::update, crate::catalog::deletion::delete, crate::catalog::removed_titles::count, crate::catalog::removed_titles::purge, crate::catalog::libraries::remove_folder, crate::catalog::layout::add_root, crate::catalog::disks::inspect, crate::catalog::disks::folders, crate::catalog::scan,
         crate::metadata::discover::browse, crate::metadata::discover::details, crate::metadata::discover::genres, crate::metadata::discover::images::image,
         crate::catalog::schedule::inspect, crate::catalog::schedule::update,
         crate::balance::api::inspect, crate::balance::api::update, crate::balance::api::preview, crate::balance::api::start, crate::balance::api::stop,

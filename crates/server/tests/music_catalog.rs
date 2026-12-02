@@ -87,7 +87,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         let cookie=login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();
         let call=|method,path:String,body:Value|client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).json(&body).send();
-        let music=directory.path().join("music");
+        let media=directory.path().join("media");let music=media.join("Music");
         let edition=music.join("deluxe");
         tokio::fs::create_dir_all(&edition).await.unwrap();
         let release_a="00000000-0000-4000-8000-000000000020";
@@ -98,11 +98,11 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         track(&state.config.ffmpeg,&music.join("third.flac"),[("TITLE","Third"),("MUSICBRAINZ_ALBUMID",release_a),("MUSICBRAINZ_TRACKID","00000000-0000-4000-8000-000000000032"),("DISCNUMBER","2/2"),("TRACKNUMBER","1/1"),("EDITION","Original"),("ARTIST","AC/DC")]).await;
         track(&state.config.ffmpeg,&edition.join("first.flac"),[("TITLE","First deluxe"),("MUSICBRAINZ_ALBUMID",release_b),("MUSICBRAINZ_TRACKID",recording_a),("DISCNUMBER","1/1"),("TRACKNUMBER","1/1"),("EDITION","Deluxe"),("ARTIST","Track artist"),("LABEL","Blue Note")]).await;
         let original=jobs::fingerprint(&music.join("first.flac")).await.unwrap();
-        let created=call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Music","folders":[{"kind":"music","path":music}]})).await.unwrap();
+        let created=call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Music","roots":[{"folder":media}]})).await.unwrap();
         assert_eq!(created.status(),200);
         let library:Value=created.json().await.unwrap();
         let library_id:Uuid=library["id"].as_str().unwrap().parse().unwrap();
-        assert!(job_dispatch::run_next(&state).await.unwrap());
+        for _ in 0..2 { assert!(job_dispatch::run_next(&state).await.unwrap()); }
         let albums:Value=call(Method::GET,"/api/v1/music/releases".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(albums["items"].as_array().unwrap().len(),2);
         assert!(albums["next_cursor"].is_null());

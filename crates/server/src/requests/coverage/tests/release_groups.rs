@@ -171,11 +171,6 @@ async fn verify_receipts(state: &AppState, request: Uuid, root: &FilePath) {
         fixtures::media(state, file, &[("TITLE", "Reviewed track")]).await;
     }
     let library = fixtures::library(state, &directory, "music").await;
-    sqlx::query("UPDATE libraries SET managed=true WHERE id=$1")
-        .bind(library)
-        .execute(&state.db)
-        .await
-        .unwrap();
     jobs::scan_library(state, library).await.unwrap();
     let acquisition = Uuid::new_v4();
     sqlx::query("INSERT INTO acquisitions(id,request_id,fingerprint,status,library_id,details) VALUES($1,$2,$1::text,'imported',$3,$4)")

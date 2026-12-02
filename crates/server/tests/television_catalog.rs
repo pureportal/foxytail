@@ -51,7 +51,8 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity: Value = login.json().await.unwrap();
         let call = |method,path:String,body:Value| client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).json(&body).send();
-        let root = directory.path().join("series");
+        let media = directory.path().join("media");
+        let root = media.join("Series").join("TV");
         let season = root.join("season-one");
         tokio::fs::create_dir_all(&season).await.unwrap();
         let original = season.join("combined.mkv");
@@ -70,7 +71,7 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         }
         tokio::fs::copy(&original,season.join("ambiguous-S01E06.S02E06.mkv")).await.unwrap();
         let fingerprint = jobs::fingerprint(&original).await.unwrap();
-        let response = call(Method::POST,"/api/v1/libraries".into(),json!({"name":"TV","folders":[{"kind":"series","path":root}]})).await.unwrap();
+        let response = call(Method::POST,"/api/v1/libraries".into(),json!({"name":"TV","roots":[{"folder":media}]})).await.unwrap();
         assert_eq!(response.status(),200);
         let library: Value = response.json().await.unwrap();
         let library_id: Uuid = library["id"].as_str().unwrap().parse().unwrap();
@@ -227,12 +228,13 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         assert_eq!(bulk_page["items"][0]["number"],1);
         assert!(bulk_page["next_cursor"].is_string());
         assert_eq!(call(Method::PUT,format!("{route}/expected"),json!({"revision":5,"episodes":[]})).await.unwrap().status(),204);
-        let anime_root = directory.path().join("anime");
-        tokio::fs::create_dir(&anime_root).await.unwrap();
+        let anime_media = directory.path().join("anime");
+        let anime_root = anime_media.join("Series").join("Anime");
+        tokio::fs::create_dir_all(&anime_root).await.unwrap();
         tokio::fs::copy(&original,anime_root.join("episode.mkv")).await.unwrap();
         tokio::fs::write(anime_root.join("tvshow.nfo"),"<tvshow><title>Anime Fixture</title></tvshow>").await.unwrap();
         tokio::fs::write(anime_root.join("episode.nfo"),"<episodedetails><title>Absolute eighth</title><absolute_episode>8</absolute_episode></episodedetails>").await.unwrap();
-        let anime: Value = call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Anime","folders":[{"kind":"anime","path":anime_root}]})).await.unwrap().json().await.unwrap();
+        let anime: Value = call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Anime","roots":[{"folder":anime_media}]})).await.unwrap().json().await.unwrap();
         jobs::scan_library(&state,anime["id"].as_str().unwrap().parse().unwrap()).await.unwrap();
         let local: Value = call(Method::GET,format!("/api/v1/television/series?library_id={}",anime["id"].as_str().unwrap()),Value::Null).await.unwrap().json().await.unwrap();
         let local_id = local["items"][0]["id"].clone();

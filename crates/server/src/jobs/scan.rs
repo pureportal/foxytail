@@ -14,7 +14,7 @@ struct LibraryScan<'a> {
     id: Uuid,
     root: &'a str,
     kind: &'a str,
-    section: Option<&'a str>,
+    section: &'a str,
     artwork: Option<&'a crate::artwork::Scan>,
     images: &'a crate::artwork::source::Images,
     indexed_subtitles: &'a HashSet<Uuid>,
@@ -84,11 +84,9 @@ async fn refresh_folder_availability(
     let mut present = Vec::new();
     let mut missing = Vec::new();
     for folder in folders {
-        if folder.section.is_some()
-            && let Some(root) = folder.root.as_deref()
-            && tokio::fs::metadata(root)
-                .await
-                .is_ok_and(|metadata| metadata.is_dir())
+        if tokio::fs::metadata(&folder.root)
+            .await
+            .is_ok_and(|metadata| metadata.is_dir())
             && let Err(error) = tokio::fs::create_dir_all(&folder.path).await
         {
             tracing::warn!(error_code = "library_section_unwritable", cause = %error, "Library section folder not created");
@@ -197,7 +195,7 @@ pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {
             id,
             root: &folder.path,
             kind: &folder.kind,
-            section: folder.section.as_deref(),
+            section: &folder.section,
             artwork: artwork.as_ref(),
             images: &images,
             indexed_subtitles: &indexed_subtitles,

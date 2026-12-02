@@ -134,10 +134,10 @@ async fn target_protection(
         ));
     };
     let sql = format!(
-        "SELECT l.protected,l.managed FROM {table} JOIN libraries l ON l.id={alias}.library_id WHERE {} AND {alias}.id=$4",
+        "SELECT l.protected FROM {table} JOIN libraries l ON l.id={alias}.library_id WHERE {} AND {alias}.id=$4",
         crate::catalog::ACCESS
     );
-    let (protected, managed): (bool, bool) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    let protected: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
@@ -145,9 +145,6 @@ async fn target_protection(
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    if !managed {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
-    }
     Ok(protected)
 }
 

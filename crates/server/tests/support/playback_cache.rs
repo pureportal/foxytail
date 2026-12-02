@@ -142,7 +142,7 @@ where
         );
         let library = Uuid::new_v4();
         sqlx::query(
-            "WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Cache movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library",
+            "WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Cache movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library",
         )
         .bind(library)
         .bind(movies.to_str().unwrap())

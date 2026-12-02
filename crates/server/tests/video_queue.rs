@@ -76,8 +76,9 @@ async fn fixture(
     browser: &Browser,
     root: &std::path::Path,
 ) -> (Value, Value, String) {
-    tokio::fs::create_dir_all(root).await.unwrap();
-    let file = root.join("combined.mp4");
+    let series = root.join("Series").join("TV");
+    tokio::fs::create_dir_all(&series).await.unwrap();
+    let file = series.join("combined.mp4");
     assert!(
         tokio::process::Command::new(&state.config.ffmpeg)
             .args([
@@ -99,22 +100,22 @@ async fn fixture(
             .success()
     );
     let fingerprint = jobs::fingerprint(&file).await.unwrap();
-    tokio::fs::copy(&file, root.join("third.mp4"))
+    tokio::fs::copy(&file, series.join("third.mp4"))
         .await
         .unwrap();
     tokio::fs::write(
-        root.join("tvshow.nfo"),
+        series.join("tvshow.nfo"),
         "<tvshow><title>Queue series</title></tvshow>",
     )
     .await
     .unwrap();
-    tokio::fs::write(root.join("combined.nfo"),"<episodedetails><title>Combined</title><season>1</season><episode>1</episode><episode>2</episode></episodedetails>").await.unwrap();
-    tokio::fs::write(root.join("third.nfo"),"<episodedetails><title>Third</title><season>1</season><episode>3</episode></episodedetails>").await.unwrap();
+    tokio::fs::write(series.join("combined.nfo"),"<episodedetails><title>Combined</title><season>1</season><episode>1</episode><episode>2</episode></episodedetails>").await.unwrap();
+    tokio::fs::write(series.join("third.nfo"),"<episodedetails><title>Third</title><season>1</season><episode>3</episode></episodedetails>").await.unwrap();
     let library = browser
         .value(
             Method::POST,
             "/api/v1/libraries",
-            json!({"name":"Queue TV","folders":[{"kind":"series","path":root}]}),
+            json!({"name":"Queue TV","roots":[{"folder":root}]}),
         )
         .await;
     jobs::scan_library(state, library["id"].as_str().unwrap().parse().unwrap())
@@ -163,8 +164,9 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let browser = Browser::login(&origin).await;
-        let root = directory.path().join("series");
-        let (library,series,fingerprint) = fixture(&state,&browser,&root).await;
+        let media = directory.path().join("series");
+        let (library,series,fingerprint) = fixture(&state,&browser,&media).await;
+        let root = media.join("Series").join("TV");
         let series_id = series["id"].as_str().unwrap();
         let route = format!("/api/v1/television/series/{series_id}");
         let queue_route = "/api/v1/television/queue";

@@ -530,7 +530,7 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
             .call(
                 Method::POST,
                 "/api/v1/libraries",
-                json!({"name":"Invalid cache root","folders":[{"kind":"movie","path":cache_root}]}),
+                json!({"name":"Invalid cache root","roots":[{"folder":cache_root}]}),
                 &fixture.token,
             )
             .await;

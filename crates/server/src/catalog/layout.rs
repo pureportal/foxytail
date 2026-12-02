@@ -19,7 +19,7 @@ const MOST_ROOTS: usize = 16;
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct StandardLibraryInput {
+pub struct LibraryInput {
     name: String,
     roots: Vec<LibraryRootInput>,
 }
@@ -27,13 +27,17 @@ pub struct StandardLibraryInput {
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LibraryRootInput {
-    disk: String,
+    #[serde(default)]
+    disk: Option<String>,
     #[serde(default)]
     folder: String,
 }
 
 async fn resolve_root(state: &AppState, input: &LibraryRootInput) -> ApiResult<PathBuf> {
-    let path = disks::folder_on(state, &input.disk, &input.folder).await?;
+    let path = match &input.disk {
+        Some(disk) => disks::folder_on(state, disk, &input.folder).await?,
+        None => PathBuf::from(input.folder.trim()),
+    };
     let path = roots::resolve_library(&state.config, &path)
         .await
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_library_path"))?;
@@ -53,6 +57,7 @@ async fn insert_sections(
     private: Uuid,
     root: &std::path::Path,
 ) -> ApiResult<()> {
+    roots::validate_library(state, tx, root).await?;
     let root_text = root.to_string_lossy().into_owned();
     for section in sections::ALL {
         let owner = if section.protected() {
@@ -100,7 +105,7 @@ pub(crate) async fn private_partition(
         return Ok(existing);
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO libraries(id,name,managed,balanced,metadata_policy,scan_interval_seconds,protected,parent_id) SELECT $1,name || ' (Private)',managed,balanced,metadata_policy,scan_interval_seconds,true,id FROM libraries WHERE id=$2")
+    sqlx::query("INSERT INTO libraries(id,name,balanced,metadata_policy,scan_interval_seconds,protected,parent_id) SELECT $1,name || ' (Private)',balanced,metadata_policy,scan_interval_seconds,true,id FROM libraries WHERE id=$2")
         .bind(id)
         .bind(library)
         .execute(&mut **tx)
@@ -121,11 +126,11 @@ async fn scan(state: &AppState, libraries: &[Uuid]) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(post, path = "/api/v1/libraries/standard", operation_id = "catalog_create_standard_library", tag = "catalog", request_body = StandardLibraryInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(post, path = "/api/v1/libraries", operation_id = "catalog_create_library", tag = "catalog", request_body = LibraryInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(input): Json<StandardLibraryInput>,
+    Json(input): Json<LibraryInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
@@ -149,7 +154,7 @@ pub async fn create(
     let id = Uuid::new_v4();
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
-    sqlx::query("INSERT INTO libraries(id,name,managed,protected) VALUES($1,$2,true,false)")
+    sqlx::query("INSERT INTO libraries(id,name,protected) VALUES($1,$2,false)")
         .bind(id)
         .bind(input.name.trim())
         .execute(&mut *tx)
@@ -175,14 +180,13 @@ pub async fn add_root(
     let root = resolve_root(&state, &input).await?;
     let mut tx = state.db.begin().await?;
     roots::lock(&state, &mut tx).await?;
-    let standard: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.section IS NOT NULL) FROM libraries l WHERE l.id=$1 AND l.parent_id IS NULL AND NOT l.protected FOR UPDATE")
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    if !standard {
-        return Err(ApiError(StatusCode::CONFLICT, "standard_library_required"));
-    }
+    sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM libraries WHERE id=$1 AND parent_id IS NULL AND NOT protected FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
     let private = private_partition(&mut tx, id).await?;
     insert_sections(&state, &mut tx, id, private, &root).await?;
     tx.commit().await?;

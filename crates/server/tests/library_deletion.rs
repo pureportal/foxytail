@@ -63,14 +63,15 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
                 .json(&body)
                 .send()
         };
-        let movies = directory.path().join("Movies");
+        let films = directory.path().join("films");
+        let movies = films.join("Movies").join("TV");
         tokio::fs::create_dir_all(&movies).await.unwrap();
         let file = movies.join("Heat (1995).mkv");
         tokio::fs::write(&file, b"movie").await.unwrap();
         let created: Value = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Movies","managed":true,"folders":[{"path":movies,"kind":"movie"}]}),
+            json!({"name":"Movies","roots":[{"folder":films}]}),
         )
         .await
         .unwrap()
@@ -91,9 +92,9 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
             "INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($3,$1,'movie','Heat','heat')",
             "INSERT INTO media_files(id,item_id,path,size,fingerprint,probe,file_revision) VALUES($4,$3,$7,5,'fingerprint','{}',repeat('a',64))",
             "INSERT INTO request_items(request_id,item_id) VALUES($2,$3)",
-            "INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,status,library_id) VALUES($8,$2,$5,'fingerprint','downloading',$1)",
+            "INSERT INTO acquisitions(id,request_id,fingerprint,status,library_id) VALUES($8,$2,'fingerprint','downloading',$1)",
             "INSERT INTO import_journal(id,acquisition_id,library_id,source,destination,state) VALUES(gen_random_uuid(),$8,$1,'source',$7,'published')",
-            "INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_downloader_id,automatic_library_id,automatic_category) VALUES($2,gen_random_uuid(),$6,'{}',true,300,now(),$5,$1,'')",
+            "INSERT INTO request_search_monitors(request_id,generation,profile_id,policy,enabled,interval_seconds,next_search_at,automatic_library_id) VALUES($2,gen_random_uuid(),$6,'{}',true,300,now(),$1)",
             "INSERT INTO playback_sessions(id,session_id,file_id,ticket_hash,plan,expires_at,profile_id,source_fingerprint) VALUES(gen_random_uuid(),$9,$4,'ticket','{}',now()+interval '1 hour',$6,'fingerprint')",
         ] {
             sqlx::query(statement)
@@ -110,6 +111,11 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
                 .await
                 .unwrap();
         }
+        sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '10 minutes' WHERE id=$1")
+            .bind(session)
+            .execute(&state.db)
+            .await
+            .unwrap();
         let busy = call(Method::DELETE, format!("/libraries/{library}"), Value::Null)
             .await
             .unwrap();
@@ -141,6 +147,11 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
             (false, false, false, false, None, None, "needs_attention".into(), true)
         );
         assert_eq!(tokio::fs::read(&file).await.unwrap(), b"movie");
+        sqlx::query("UPDATE sessions SET unlocked_until=NULL WHERE id=$1")
+            .bind(session)
+            .execute(&state.db)
+            .await
+            .unwrap();
 
         let disks: Vec<Value> = call(Method::GET, "/storage/disks".into(), Value::Null)
             .await
@@ -152,7 +163,7 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
         let root = std::path::Path::new(disk).join("Media");
         let standard: Value = call(
             Method::POST,
-            "/libraries/standard".into(),
+            "/libraries".into(),
             json!({"name":"Media","roots":[{"disk":disk,"folder":"Media"}]}),
         )
         .await

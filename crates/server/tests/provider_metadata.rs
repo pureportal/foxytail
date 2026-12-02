@@ -140,7 +140,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         assert!(manifests.as_array().unwrap().iter().all(|m| !m["artwork_entities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
         let library=Uuid::new_v4();
         let item=Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie','/read-only' FROM library").bind(library).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie','/read-only','movies/tv','/read-only' FROM library").bind(library).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title) VALUES($1,$2,'movie','Filename','filename')").bind(item).bind(library).execute(&state.db).await.unwrap();
         let mut tx=state.db.begin().await.unwrap();
         metadata::apply_sources(&mut tx,item,vec![("file",Some(json!({"fields":{"title":"Filename"}}))),("nfo",Some(json!({"fields":{"title":"Local title"}})))]).await.unwrap();

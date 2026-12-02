@@ -45,8 +45,9 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
     config.schema = format!("test_{}", Uuid::new_v4().simple());
     let schema = config.schema.clone();
     let root = tempfile::tempdir().unwrap();
-    let media = root.path().join("music");
-    tokio::fs::create_dir(&media).await.unwrap();
+    let media_root = root.path().join("media");
+    let media = media_root.join("Music");
+    tokio::fs::create_dir_all(&media).await.unwrap();
     config.data_root = root.path().into();
     config.local_http = true;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -90,7 +91,7 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
     );
     let outcome=std::panic::AssertUnwindSafe(async {
         let token=&sessions[0].0;
-        let response=call(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Scheduled music","folders":[{"kind":"music","path":media}]})).await;
+        let response=call(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Scheduled music","roots":[{"folder":media_root}]})).await;
         assert_eq!(response.status(),200);
         let id:Uuid=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().parse().unwrap();
         let route=format!("/api/v1/libraries/{id}/scan-schedule");
@@ -129,7 +130,7 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
         run_scan(&state,id).await;
         let unchanged:String=sqlx::query_scalar("SELECT f.fingerprint FROM media_files f JOIN items i ON i.id=f.item_id WHERE i.library_id=$1").bind(id).fetch_one(&state.db).await.unwrap();
         assert_eq!(unchanged,fingerprint);
-        tokio::fs::rename(&media,root.path().join("detached")).await.unwrap();
+        tokio::fs::rename(&media_root,root.path().join("detached")).await.unwrap();
         sqlx::query("UPDATE libraries SET next_scan_at=now()-interval '1 second' WHERE id=$1").bind(id).execute(&state.db).await.unwrap();
         assert_eq!(enqueue_due(&state).await.unwrap(),1);
         run_scan(&state,id).await;

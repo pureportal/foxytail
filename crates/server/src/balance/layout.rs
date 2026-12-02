@@ -13,7 +13,7 @@ pub(super) struct Located {
     pub id: Uuid,
     pub library_id: Uuid,
     pub kind: String,
-    pub section: Option<String>,
+    pub section: String,
     pub path: String,
     pub library_name: String,
     pub balanced: bool,
@@ -57,10 +57,7 @@ impl Layout {
             .iter()
             .map(|&index| {
                 let folder = &folders[index];
-                let key = (
-                    folder.library_id,
-                    folder.section.as_deref().unwrap_or(folder.kind.as_str()),
-                );
+                let key = (folder.library_id, folder.section.as_str());
                 let pool = pool_keys
                     .iter()
                     .position(|known| *known == key)

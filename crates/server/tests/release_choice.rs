@@ -189,7 +189,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         let library = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Movies","managed":true,"folders":[{"kind":"movie","path":library_root}]}),
+            json!({"name":"Movies","roots":[{"folder":library_root}]}),
         )
         .await
         .unwrap();

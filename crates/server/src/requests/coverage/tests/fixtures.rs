@@ -9,7 +9,7 @@ use uuid::Uuid;
 pub(super) async fn library(state: &AppState, root: &Path, kind: &str) -> Uuid {
     let root = tokio::fs::canonicalize(root).await.unwrap();
     let id = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,$2,$3 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,$2,$3,(CASE $2 WHEN 'movie' THEN 'movies/tv' WHEN 'series' THEN 'series/tv' WHEN 'anime' THEN 'series/anime' WHEN 'music' THEN 'music' WHEN 'book' THEN 'books/books' WHEN 'children' THEN 'books/children' WHEN 'comic' THEN 'books/comics' WHEN 'manga' THEN 'books/manga' END),$3 FROM library")
         .bind(id)
         .bind(kind)
         .bind(root.to_str().unwrap())

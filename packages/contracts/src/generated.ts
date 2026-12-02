@@ -1631,22 +1631,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/libraries/standard": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["catalog_create_standard_library"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/libraries/{id}": {
     parameters: {
       query?: never;
@@ -1673,22 +1657,6 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["catalog_import"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/libraries/{id}/folders": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["catalog_add_library_folder"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3255,6 +3223,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations["storage_disks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/storage/disks/folders": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["storage_disk_folders"];
     put?: never;
     post?: never;
     delete?: never;
@@ -5010,10 +4994,6 @@ export interface components {
       sidecars: components["schemas"]["SidecarSubtitle"][];
       tracks: components["schemas"]["Track"][];
     };
-    FolderInput: {
-      kind: string;
-      path: string;
-    };
     FoundRelease: {
       reasons: string[];
       score: number;
@@ -5253,7 +5233,6 @@ export interface components {
       folders: components["schemas"]["LibraryFolder"][];
       id: string;
       kinds: string[];
-      managed: boolean;
       name: string;
       parent_id?: string | null;
       protected: boolean;
@@ -5265,22 +5244,20 @@ export interface components {
       id: string;
       kind: string;
       path: string;
-      root?: string | null;
-      section?: components["schemas"]["Section"] | null;
+      root: string;
+      section: components["schemas"]["Section"];
       total_bytes?: number | null;
     };
     LibraryInput: {
-      folders: components["schemas"]["FolderInput"][];
-      managed?: boolean;
       name: string;
+      roots: components["schemas"]["LibraryRootInput"][];
     };
     LibraryRootInput: {
-      disk: string;
+      disk?: string | null;
       folder?: string;
     };
     LibraryUpdate: {
       balanced?: boolean | null;
-      managed?: boolean | null;
       name?: string | null;
     };
     Login: {
@@ -6696,10 +6673,6 @@ export interface components {
       download_size: number;
       progress?: number | null;
       state: components["schemas"]["SpeechState"];
-    };
-    StandardLibraryInput: {
-      name: string;
-      roots: components["schemas"]["LibraryRootInput"][];
     };
     Start: {
       device_name: string;
@@ -11185,37 +11158,6 @@ export interface operations {
       };
     };
   };
-  catalog_create_standard_library: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["StandardLibraryInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Id"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
   catalog_delete_library: {
     parameters: {
       query?: never;
@@ -11295,39 +11237,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CatalogImportResult"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  catalog_add_library_folder: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FolderInput"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Id"];
         };
       };
       default: {
@@ -15477,6 +15386,36 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StorageDisk"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  storage_disk_folders: {
+    parameters: {
+      query: {
+        disk: string;
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
         };
       };
       default: {

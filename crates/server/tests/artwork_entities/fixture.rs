@@ -95,11 +95,11 @@ impl Fixture {
         response.json().await.unwrap()
     }
 
-    pub async fn library(&self, root: &Path, kind: &str) -> Uuid {
+    pub async fn library(&self, root: &Path, name: &str) -> Uuid {
         self.api(
             Method::POST,
             "/api/v1/libraries",
-            json!({"name":kind,"folders":[{"kind":kind,"path":root}]}),
+            json!({"name":name,"roots":[{"folder":root}]}),
         )
         .await["id"]
             .as_str()

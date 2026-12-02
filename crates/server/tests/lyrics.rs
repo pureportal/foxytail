@@ -72,12 +72,12 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
             let profile:Uuid=sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
             sessions.push(auth::new_session(&state,account,profile,"Lyrics test",false).await.unwrap());
         }
-        let token=&sessions[0].0;let music=root.path().join("music");tokio::fs::create_dir(&music).await.unwrap();
+        let token=&sessions[0].0;let media=root.path().join("media");let music=media.join("Music");tokio::fs::create_dir_all(&music).await.unwrap();
         for name in ["Timed","Plain","Embedded","Missing"] { fixture(&state.config.ffmpeg,&music.join(format!("{name}.flac")),if name=="Embedded" {"Embedded verse\nSecond verse"} else {""}).await; }
         let audio=music.join("Timed.flac");let original=jobs::fingerprint(&audio).await.unwrap();
         tokio::fs::write(music.join("Timed.lrc"),"[offset: -500]\n[00:00.00]Opening\n[00:01.50][00:05.000]Repeated\n[00:03.00]\n").await.unwrap();
         tokio::fs::write(music.join("Plain.txt"),"First verse\n\n<script>literal</script>\n星界").await.unwrap();
-        let library=value(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Lyrics","folders":[{"kind":"music","path":music}]})).await["id"].as_str().unwrap().parse::<Uuid>().unwrap();
+        let library=value(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Lyrics","roots":[{"folder":media}]})).await["id"].as_str().unwrap().parse::<Uuid>().unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let items=value(&origin,token,Method::GET,&format!("/api/v1/items?library_id={library}"),Value::Null).await;
         let mut playback=Vec::new();for name in ["Timed","Plain","Embedded","Missing"] {

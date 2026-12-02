@@ -177,7 +177,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let call = |method, path: String, body: Value| client.request(method, format!("{origin}/api/v1{path}")).header("Cookie", &cookie).header("X-CSRF-Token", identity["csrf"].as_str().unwrap()).json(&body).send();
         let indexer: Value = call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"})).await.unwrap().json().await.unwrap(); let indexer = indexer["id"].as_str().unwrap();
         let library_root = directory.path().join("library"); tokio::fs::create_dir_all(&library_root).await.unwrap();
-        assert_eq!(call(Method::POST, "/libraries".into(), json!({"name":"Managed","managed":true,"folders":[{"kind":"music","path":library_root}]})).await.unwrap().status(), 200);
+        assert_eq!(call(Method::POST, "/libraries".into(), json!({"name":"Managed","roots":[{"folder":library_root}]})).await.unwrap().status(), 200);
         let download_host = downloader::start(&state).await;
         let request: Value = call(Method::POST, "/requests".into(), json!({"kind":"music","title":"Test Album"})).await.unwrap().json().await.unwrap(); let request = request["id"].as_str().unwrap();
         let search_path = format!("/requests/{request}/release-search"); let body = json!({"indexer_id":indexer,"format":"flac"});

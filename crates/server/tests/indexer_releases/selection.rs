@@ -95,7 +95,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         let library = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Music","managed":true,"folders":[{"kind":"music","path":root}]}),
+            json!({"name":"Music","roots":[{"folder":root}]}),
         )
         .await
         .unwrap();

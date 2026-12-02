@@ -134,7 +134,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let disk = disks[0]["path"].as_str().unwrap().to_owned();
         let unknown = call(
             Method::POST,
-            "/libraries/standard".into(),
+            "/libraries".into(),
             json!({"name":"Media","roots":[{"disk":directory.path().join("elsewhere"),"folder":"Media"}]}),
         )
         .await
@@ -142,7 +142,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         assert_eq!(unknown.status(), 400);
         let escaping = call(
             Method::POST,
-            "/libraries/standard".into(),
+            "/libraries".into(),
             json!({"name":"Media","roots":[{"disk":disk,"folder":"../Media"}]}),
         )
         .await
@@ -150,7 +150,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         assert_eq!(escaping.status(), 400);
         let created = call(
             Method::POST,
-            "/libraries/standard".into(),
+            "/libraries".into(),
             json!({"name":"Media","roots":[{"disk":disk,"folder":"Media"}]}),
         )
         .await
@@ -176,6 +176,19 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         ] {
             assert!(root.join(section).is_dir(), "{section} missing");
         }
+        let browse = |path: &str| {
+            client
+                .get(format!("{origin}/api/v1/storage/disks/folders"))
+                .bearer_auth(&token)
+                .query(&[("disk", disk.as_str()), ("path", path)])
+                .send()
+        };
+        let top: Vec<String> = browse("").await.unwrap().json().await.unwrap();
+        assert!(top.contains(&"Media".to_owned()), "{top:?}");
+        let mut inside: Vec<String> = browse("Media").await.unwrap().json().await.unwrap();
+        inside.sort();
+        assert_eq!(inside, ["Books", "Movies", "Music", "Series"]);
+        assert_eq!(browse("../Media").await.unwrap().status(), 400);
         let listed = || async {
             call(Method::GET, "/libraries".into(), Value::Null)
                 .await
@@ -327,18 +340,6 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             .execute(&state.db)
             .await
             .unwrap();
-        let downloads = directory.path().join("downloads");
-        tokio::fs::create_dir_all(&downloads).await.unwrap();
-        let downloader: Value = call(
-            Method::POST,
-            "/integrations".into(),
-            json!({"kind":"sabnzbd","name":"Downloader","base_url":"http://127.0.0.1:9","secret":"key","options":{"download_path":{"remote_root":"/downloads","local_root":downloads}}}),
-        )
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
         assert_eq!(
             call(
                 Method::POST,
@@ -353,14 +354,19 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let saved = call(
             Method::PUT,
             format!("/requests/{request}/search-monitor"),
-            json!({"generation":null,"enabled":true,"interval_seconds":3600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":{"downloader_id":downloader["id"]}}),
+            json!({"generation":null,"enabled":true,"interval_seconds":3600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":true}),
         )
         .await
         .unwrap();
         assert_eq!(saved.status(), 200);
-        let saved: Value = saved.json().await.unwrap();
-        assert_eq!(saved["automatic"]["downloader_id"], downloader["id"]);
-
+        let detail: Value = call(Method::GET, format!("/requests/{request}"), Value::Null)
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(detail["request"]["automatic_acquisition"], true);
+        assert_eq!(detail["request"]["activity"]["target_library"], "Media");
     })
     .catch_unwind()
     .await;

@@ -37,7 +37,7 @@ pub(super) async fn candidates(
                 CASE WHEN s.kind='anime' THEN CASE WHEN l.protected THEN $4 ELSE $2 END WHEN l.protected THEN $3 ELSE $1 END wanted,
                 f.size::float8/nullif(CASE WHEN f.probe->'format'->>'duration' ~ '^[0-9]+([.][0-9]+)?$' THEN (f.probe->'format'->>'duration')::float8 END,0) bitrate
             FROM tv_series s
-            JOIN libraries l ON l.id=s.library_id AND l.available AND l.managed
+            JOIN libraries l ON l.id=s.library_id AND l.available
             JOIN tv_episodes e ON e.series_id=s.id
             JOIN tv_seasons n ON n.id=e.season_id AND n.number>0
             JOIN tv_episode_items m ON m.episode_id=e.id

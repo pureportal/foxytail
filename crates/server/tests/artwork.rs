@@ -162,14 +162,15 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             );
         }
         let token = &sessions[0].0;
-        let music = directory.path().join("music");
+        let music_root = directory.path().join("music");
+        let music = music_root.join("Music");
         for folder in [
             music.clone(),
             music.join("embedded"),
             music.join("missing"),
             music.join("invalid"),
         ] {
-            tokio::fs::create_dir(&folder).await.unwrap();
+            tokio::fs::create_dir_all(&folder).await.unwrap();
         }
         let shared = music.join("cover.jpg");
         image(&state, &shared, "red").await;
@@ -199,7 +200,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             token,
             Method::POST,
             "/api/v1/libraries",
-            json!({"name":"Artwork","folders":[{"kind":"music","path":music}]}),
+            json!({"name":"Artwork","roots":[{"folder":music_root}]}),
         )
         .await["id"]
             .as_str()
@@ -422,11 +423,12 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         assert!(!tokio::fs::try_exists(&interrupted_path).await.unwrap());
         assert!(!tokio::fs::try_exists(&unregistered_path).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM artwork_blobs WHERE NOT ready").fetch_one(&state.db).await.unwrap(), 0);
-        let other = directory.path().join("other-music");
-        tokio::fs::create_dir(&other).await.unwrap();
+        let other_root = directory.path().join("other-music");
+        let other = other_root.join("Music");
+        tokio::fs::create_dir_all(&other).await.unwrap();
         tokio::fs::copy(music.join("One.flac"), other.join("Foreign.flac")).await.unwrap();
         tokio::fs::copy(&embedded, other.join("cover.jpg")).await.unwrap();
-        let foreign: Uuid = value(&origin, token, Method::POST, "/api/v1/libraries", json!({"name":"Other artwork","folders":[{"kind":"music","path":other}]})).await["id"].as_str().unwrap().parse().unwrap();
+        let foreign: Uuid = value(&origin, token, Method::POST, "/api/v1/libraries", json!({"name":"Other artwork","roots":[{"folder":other_root}]})).await["id"].as_str().unwrap().parse().unwrap();
         jobs::scan_library(&state, foreign).await.unwrap();
         let (fingerprint, foreign_bytes): (String, i64) = sqlx::query_as("SELECT fingerprint,bytes FROM artwork_blobs WHERE library_id=$1").bind(foreign).fetch_one(&state.db).await.unwrap();
         let foreign_cache = directory.path().join("artwork").join(state.server_id.to_string()).join(foreign.to_string());
@@ -459,7 +461,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 token,
                 Method::POST,
                 "/api/v1/libraries",
-                json!({"name":"Reserved","folders":[{"kind":"movie","path":reserved}]})
+                json!({"name":"Reserved","roots":[{"folder":reserved}]})
             )
             .await
             .status(),

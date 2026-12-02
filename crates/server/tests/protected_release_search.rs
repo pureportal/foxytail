@@ -247,32 +247,16 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .await
             .unwrap();
         assert_eq!(events, 1);
-        let private_root = directory.path().join("private");
-        let public_root = directory.path().join("public");
-        let adult_root = directory.path().join("adult");
-        for root in [&private_root, &public_root, &adult_root] {
-            tokio::fs::create_dir_all(root).await.unwrap();
-        }
+        let media = directory.path().join("media");
+        tokio::fs::create_dir_all(&media).await.unwrap();
         let library = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Anime","managed":true,"folders":[{"kind":"anime","path":public_root},{"kind":"adult","path":adult_root}]}),
+            json!({"name":"Anime","roots":[{"folder":media}]}),
         )
         .await
         .unwrap();
         assert_eq!(library.status(), 200);
-        let private: uuid::Uuid = sqlx::query_scalar("SELECT id FROM libraries WHERE protected")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        let added = call(
-            Method::POST,
-            format!("/libraries/{private}/folders"),
-            json!({"kind":"anime","path":private_root}),
-        )
-        .await
-        .unwrap();
-        assert_eq!(added.status(), 200);
         let monitor = json!({
             "generation":null,
             "enabled":true,

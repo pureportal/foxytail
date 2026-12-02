@@ -156,12 +156,10 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
         let client=Client::builder().timeout(Duration::from_secs(15)).build().unwrap();
         let call=|method,path:String,body:Value|client.request(method,format!("{origin}/api/v1{path}")).bearer_auth(&token).json(&body).send();
         assert_eq!(call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","base_url":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(),200);
-        let root=directory.path().join("movies");tokio::fs::create_dir_all(&root).await.unwrap();
-        let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic movies","managed":true,"folders":[{"kind":"movie","path":root}]})).await.unwrap().json().await.unwrap();
+        let library_root=directory.path().join("media");tokio::fs::create_dir_all(&library_root).await.unwrap();
+        let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic media","roots":[{"folder":library_root}]})).await.unwrap().json().await.unwrap();
+        let root=library_root.join("Movies").join("TV");
         let download_host=downloader::start(&state).await;
-        sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
-        let series_root=directory.path().join("series");tokio::fs::create_dir_all(&series_root).await.unwrap();
-        assert_eq!(call(Method::POST,"/libraries".into(),json!({"name":"Automatic series","managed":true,"folders":[{"kind":"series","path":series_root}]})).await.unwrap().status(),200);
         sqlx::query("UPDATE jobs SET state='done'").execute(&state.db).await.unwrap();
         let catalog_file=root.join("existing.mp4");
         assert!(tokio::process::Command::new(&state.config.ffmpeg).args(["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x90:rate=10:duration=0.2","-c:v","libx264","-threads","1"]).arg(&catalog_file).status().await.unwrap().success());

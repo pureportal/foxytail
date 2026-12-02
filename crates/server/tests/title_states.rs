@@ -23,7 +23,7 @@ struct Library {
 
 async fn library(state: &AppState, folder: &Path) -> Library {
     let id = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$1::text) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$1::text) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library")
         .bind(id)
         .bind(folder.to_str().unwrap())
         .execute(&state.db)

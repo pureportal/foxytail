@@ -56,7 +56,7 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
         let nfo = path.with_extension("nfo");
         tokio::fs::write(&nfo, "<song><title>NFO Track</title><album>Local Album</album><uniqueid type='musicbrainz'>local-recording</uniqueid></song>").await.unwrap();
         let library = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$2 FROM library").bind(library).bind(directory.path().to_string_lossy().as_ref()).execute(&state.db).await.unwrap();
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library").bind(library).bind(directory.path().to_string_lossy().as_ref()).execute(&state.db).await.unwrap();
         jobs::scan_library(&state, library).await.unwrap();
         let item: Uuid = sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let route = format!("/api/v1/items/{item}/metadata");

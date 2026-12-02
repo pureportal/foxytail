@@ -158,7 +158,7 @@ where
     let library = Uuid::new_v4();
     let item = Uuid::new_v4();
     let integration = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Metadata tests') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Metadata tests') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library")
         .bind(library)
         .bind(root.path().to_str().unwrap())
         .execute(&state.db)

@@ -65,7 +65,7 @@ pub(super) async fn exercise(
         .unwrap();
     sqlx::query("INSERT INTO movie_works(id,library_id,identity_key,title,sort_title) VALUES($1,$2,'movie','Private movie','private movie')").bind(Uuid::new_v4()).bind(library).execute(db).await.unwrap();
     sqlx::query("INSERT INTO tv_series(id,library_id,identity_key,title,sort_title,kind) VALUES($1,$2,'series','Private series','private series','series')").bind(Uuid::new_v4()).bind(library).execute(db).await.unwrap();
-    sqlx::query("INSERT INTO library_folders(id,library_id,kind,path,available) VALUES($1,$2,'movie','/private/library',false)")
+    sqlx::query("INSERT INTO library_folders(id,library_id,kind,path,section,root,available) VALUES($1,$2,'movie','/private/library','movies/tv','/private/library',false)")
         .bind(Uuid::new_v4()).bind(library).execute(db).await.unwrap();
     let (path, report) = send(fixture, owner, enrollment, reports).await;
     assert!(path.ends_with("/fail"));

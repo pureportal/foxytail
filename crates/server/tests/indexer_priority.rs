@@ -236,7 +236,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         let library = call(
             Method::POST,
             "/libraries".into(),
-            json!({"name":"Movies","managed":true,"folders":[{"kind":"movie","path":root}]}),
+            json!({"name":"Movies","roots":[{"folder":root}]}),
         )
         .await
         .unwrap();

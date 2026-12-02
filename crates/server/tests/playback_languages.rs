@@ -78,7 +78,8 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
     );
     let outcome = std::panic::AssertUnwindSafe(async {
         let token = &sessions[0].0;
-        let library = root.path().join("movies");
+        let media = root.path().join("media");
+        let library = media.join("Movies").join("TV");
         let folder = library.join("Languages");
         tokio::fs::create_dir_all(&folder).await.unwrap();
         tokio::fs::write(
@@ -118,7 +119,7 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
                 .unwrap()
                 .success()
         );
-        let id = value(&origin, token, Method::POST, "/api/v1/libraries", json!({"name":"Movies","folders":[{"kind":"movie","path":library}]})).await["id"].as_str().unwrap().to_owned();
+        let id = value(&origin, token, Method::POST, "/api/v1/libraries", json!({"name":"Movies","roots":[{"folder":media}]})).await["id"].as_str().unwrap().to_owned();
         jobs::scan_library(&state, id.parse().unwrap()).await.unwrap();
         let movies = value(&origin, token, Method::GET, &format!("/api/v1/movies?library_id={id}"), Value::Null).await;
         let movie_id = movies["items"][0]["id"].as_str().unwrap().to_owned();

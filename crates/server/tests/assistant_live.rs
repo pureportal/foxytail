@@ -258,7 +258,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
         harness
             .post(
                 "/api/v1/libraries",
-                json!({"name":"Anime","managed":true,"folders":[{"kind":"anime","path":root}]}),
+                json!({"name":"Anime","roots":[{"folder":root}]}),
             )
             .await;
         sqlx::query("UPDATE jobs SET state='done'")
@@ -519,7 +519,7 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
         tokio::fs::create_dir_all(&root).await.unwrap();
         let root = tokio::fs::canonicalize(root).await.unwrap();
         let library = Uuid::new_v4();
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Movies',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library")
             .bind(library)
             .bind(root.to_str().unwrap())
             .execute(&harness.state.db)
@@ -680,13 +680,14 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
     let worker =
         tokio::spawn(async move { media_server::books::assistant::run(&worker_state).await });
     let outcome = std::panic::AssertUnwindSafe(async {
-        let books = harness.directory.path().join("books");
+        let reading = harness.directory.path().join("reading");
+        let books = reading.join("Books").join("Books");
         tokio::fs::create_dir_all(&books).await.unwrap();
         epub(&books.join("Pride and Prejudice.epub"));
         let library = harness
             .post(
                 "/api/v1/libraries",
-                json!({"name":"Reading","folders":[{"kind":"book","path":books}]}),
+                json!({"name":"Reading","roots":[{"folder":reading}]}),
             )
             .await;
         jobs::scan_library(&harness.state, library["id"].as_str().unwrap().parse().unwrap())

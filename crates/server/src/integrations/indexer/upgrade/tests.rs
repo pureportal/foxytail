@@ -82,7 +82,7 @@ async fn verify_movies(state: &AppState, identity: &auth::Identity, root: &Path)
     .await
     .unwrap();
     let library = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Movies',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'movie',$2 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie',$2,'movies/tv',$2 FROM library")
         .bind(library)
         .bind(tokio::fs::canonicalize(root).await.unwrap().to_str().unwrap())
         .execute(&state.db)
@@ -275,7 +275,7 @@ async fn verify_seasons(state: &AppState, identity: &auth::Identity, root: &Path
     episode(state, &folder, "S01E02", 2, "160x90").await;
     episode(state, &folder, "S01E03", 3, "1280x720").await;
     let library = Uuid::new_v4();
-    sqlx::query("WITH library AS (INSERT INTO libraries(id,name,managed) VALUES($1,'Series',true) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'series',$2 FROM library")
+    sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Series') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'series',$2,'series/tv',$2 FROM library")
         .bind(library)
         .bind(tokio::fs::canonicalize(&folder).await.unwrap().to_str().unwrap())
         .execute(&state.db)

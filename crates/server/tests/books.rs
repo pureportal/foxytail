@@ -143,9 +143,10 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = session(&state, "book-owner", true).await;
         let viewer = session(&state, "book-viewer", false).await;
-        let books = directory.path().join("books");
+        let reading = directory.path().join("reading");
+        let books = reading.join("Books").join("Books");
         let dune = books.join("Frank Herbert").join("Dune (1965)");
-        let manga = directory.path().join("manga").join("Akira");
+        let manga = reading.join("Books").join("Manga").join("Akira");
         for folder in [&dune, &manga] {
             tokio::fs::create_dir_all(folder).await.unwrap();
         }
@@ -186,7 +187,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             &owner,
             Method::POST,
             "/api/v1/libraries",
-            json!({"name":"Reading","folders":[{"kind":"book","path":books},{"kind":"manga","path":directory.path().join("manga")}]}),
+            json!({"name":"Reading","roots":[{"folder":reading}]}),
         )
         .await;
         assert_eq!(response.status(), 200);

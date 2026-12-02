@@ -29,7 +29,6 @@ use uuid::Uuid;
 
 struct Target {
     holds_kind: bool,
-    managed: bool,
     protected: bool,
 }
 
@@ -38,23 +37,19 @@ async fn target(
     library: Uuid,
     kind: &str,
 ) -> ApiResult<Target> {
-    let (holds_kind, managed, protected): (bool, bool, bool) =
-        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2),l.managed,l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
+    let (holds_kind, protected): (bool, bool) =
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM library_folders f WHERE f.library_id=l.id AND f.kind=$2),l.protected FROM libraries l WHERE l.id=$1 FOR SHARE")
             .bind(library)
             .bind(kind)
             .fetch_one(&mut **tx)
             .await?;
     Ok(Target {
         holds_kind,
-        managed,
         protected,
     })
 }
 
 fn accepts(target: &Target) -> ApiResult<()> {
-    if !target.managed {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "read_only_library"));
-    }
     if !target.holds_kind {
         return Err(ApiError(StatusCode::BAD_REQUEST, "import_library_mismatch"));
     }
@@ -439,12 +434,12 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
     } else {
         source.as_path()
     };
-    let (managed, protected, folder): (bool, bool, Option<Uuid>) = sqlx::query_as("SELECT l.managed,l.protected,a.folder_id FROM acquisitions a JOIN libraries l ON l.id=a.library_id WHERE a.id=$1")
+    let (protected, folder): (bool, Option<Uuid>) = sqlx::query_as("SELECT l.protected,a.folder_id FROM acquisitions a JOIN libraries l ON l.id=a.library_id WHERE a.id=$1")
         .bind(id)
         .fetch_one(&state.db)
         .await?;
     ensure!(
-        managed && (!protected || acquisition.protected),
+        !protected || acquisition.protected,
         "Import destination changed"
     );
     let kind = acquisition.kind.clone();

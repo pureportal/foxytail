@@ -75,7 +75,7 @@ async fn filesystem_hints_scan_real_media_recover_roots_and_release_leadership()
     let id = Uuid::new_v4();
     let disabled_id = Uuid::new_v4();
     for (library, path, interval) in [(id, &media, Some(300)), (disabled_id, &disabled, None)] {
-        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,scan_interval_seconds,next_scan_at) VALUES($1,'Watch fixture',$3,CASE WHEN $3::integer IS NOT NULL THEN now()+interval '1 hour' ELSE NULL END) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path) SELECT gen_random_uuid(),id,'music',$2 FROM library")
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name,scan_interval_seconds,next_scan_at) VALUES($1,'Watch fixture',$3,CASE WHEN $3::integer IS NOT NULL THEN now()+interval '1 hour' ELSE NULL END) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library")
             .bind(library).bind(path.to_string_lossy().as_ref()).bind(interval).execute(&state.db).await.unwrap();
     }
     let first_state = state.clone();

@@ -108,7 +108,7 @@ async fn titles_move_between_folders_keeping_identity_and_recover_from_interrupt
             .await
             .unwrap();
         for folder in [&first, &second] {
-            sqlx::query("INSERT INTO library_folders(id,library_id,kind,path) VALUES($1,$2,'movie',$3)")
+            sqlx::query("INSERT INTO library_folders(id,library_id,kind,path,section,root) VALUES($1,$2,'movie',$3,'movies/tv',$3)")
                 .bind(Uuid::new_v4())
                 .bind(library)
                 .bind(folder.to_str().unwrap())
