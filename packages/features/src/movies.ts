@@ -1,4 +1,4 @@
-import type { Api } from "@foxytail/sdk";
+import { watchlist_save, type Api } from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
 import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
@@ -125,6 +125,10 @@ export class Movies {
   async setFavorite(id: string, favorite: boolean) {
     await setTitleFavorite(this.api, { type: "movie", id }, favorite);
     this.patchMovie(id, { favorite });
+  }
+  async setWatchlisted(id: string, watchlisted: boolean) {
+    await watchlist_save(this.api, { target: { type: "movie", id }, saved: watchlisted });
+    this.patchMovie(id, { watchlisted });
   }
   async setWatched(id: string, watched: boolean) {
     await setTitleWatched(this.api, { type: "movie", id }, watched);

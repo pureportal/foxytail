@@ -331,6 +331,10 @@ export function MovieDetail({
             disabled={disabled}
             onFavorite={(favorite) => void run(() => model.setFavorite(movie.id, favorite))}
             onWatched={(watched) => void run(() => model.setWatched(movie.id, watched))}
+            watchlisted={movie.watchlisted}
+            onWatchlisted={(watchlisted) =>
+              void run(() => model.setWatchlisted(movie.id, watchlisted))
+            }
           />
           <TrailerButton details={details} run={run} />
         </View>

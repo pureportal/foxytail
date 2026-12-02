@@ -954,7 +954,7 @@ export function catalog_watched(
 
 export function collections_choices(
   api: Api,
-  query?: operations["collections_choices"]["parameters"]["query"],
+  query: operations["collections_choices"]["parameters"]["query"],
   options?: RequestOptions,
 ): Promise<operations["collections_choices"]["responses"][200]["content"]["application/json"]> {
   const route = "/api/v1/collections/choices";

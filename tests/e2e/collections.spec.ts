@@ -42,7 +42,9 @@ test("saved canonical series and music releases open their actual catalog views"
           async () =>
             (
               await (
-                await page.request.get(`/api/v1/collections/choices?library_id=${library.id}`)
+                await page.request.get(
+                  `/api/v1/collections/choices?library_id=${library.id}&kind=${kind}`,
+                )
               ).json()
             ).items.some(
               (choice: { target: { type: string } }) =>
@@ -54,7 +56,7 @@ test("saved canonical series and music releases open their actual catalog views"
       await openScreen(page, "Collections");
       const saved = savedLibrary(page);
       await createCollection(page, name, library.id);
-      const title = kind === "series" ? "Synthetic Series" : "Test Album";
+      const title = kind === "series" ? "Synthetic Series" : "Test Album (2024)";
       await addCollectionItems(page, [title]);
       await saved
         .getByRole("list", { name: "Collection entries" })
@@ -113,15 +115,20 @@ test("collections edit ordered entries, resume actual playback, and persist watc
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items
-            .length,
+          (
+            await (
+              await page.request.get(
+                `/api/v1/collections/choices?library_id=${library.id}&kind=movie`,
+              )
+            ).json()
+          ).items.length,
         { timeout: 30000 },
       )
       .toBe(2);
     await openScreen(page, "Collections");
     const saved = savedLibrary(page);
     await createCollection(page, "Evening", library.id);
-    await addCollectionItems(page, ["Collection Alpha (Video)", "Collection Beta (Video)"]);
+    await addCollectionItems(page, ["Collection Alpha", "Collection Beta"]);
     const entries = saved.getByRole("list", { name: "Collection entries" });
     await expect(entries.getByRole("listitem")).toHaveCount(2);
     await saved.getByRole("button", { name: "Edit", exact: true }).click();
@@ -147,6 +154,11 @@ test("collections edit ordered entries, resume actual playback, and persist watc
       .first()
       .getByRole("button", { name: "Collection Beta", exact: true })
       .click();
+    const movies = page.getByRole("region", { name: "Movie library" });
+    await expect(
+      movies.getByRole("heading", { name: "Collection Beta", exact: true }),
+    ).toBeVisible();
+    await movies.getByRole("button", { name: "Play movie", exact: true }).click();
     const player = page.getByRole("main", { name: "Video player" });
     await expect(player).toBeVisible();
     await expect
@@ -155,12 +167,11 @@ test("collections edit ordered entries, resume actual playback, and persist watc
       })
       .toBeGreaterThan(0);
     await player.getByRole("button", { name: "Close player" }).click();
-    await entries
-      .getByRole("listitem")
-      .first()
-      .getByRole("button", { name: "Add to watchlist" })
-      .click();
-    await saved.getByRole("button", { name: "Back to collections", exact: true }).click();
+    await movies.getByRole("button", { name: "Add to watchlist", exact: true }).click();
+    await expect(
+      movies.getByRole("button", { name: "Remove from watchlist", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await openScreen(page, "Collections");
     await saved.getByRole("button", { name: "Watchlist", exact: true }).click();
     const watchlist = saved.getByRole("list", { name: "Watchlist entries" });
     await expect(watchlist).toContainText("Collection Beta");
@@ -168,7 +179,8 @@ test("collections edit ordered entries, resume actual playback, and persist watc
     await openScreen(page, "Collections");
     await saved.getByRole("button", { name: "Watchlist", exact: true }).click();
     await expect(watchlist).toContainText("Collection Beta");
-    await watchlist.getByRole("button", { name: "Remove Collection Beta", exact: true }).click();
+    await watchlist.getByRole("button", { name: "More for Collection Beta", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Remove from watchlist", exact: true }).click();
     await expect(watchlist.getByRole("listitem")).toHaveCount(0);
     await saved.getByRole("button", { name: "Collections", exact: true }).click();
     await openNight.click();
@@ -184,7 +196,7 @@ test("collections edit ordered entries, resume actual playback, and persist watc
   }
 });
 
-test("protected collections and watchlists clear when the library is locked", async ({ page }) => {
+test("protected collections clear when the library is locked", async ({ page }) => {
   const identity = await login(page);
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "collection-private");
   await mkdir(root, { recursive: true });
@@ -199,13 +211,9 @@ test("protected collections and watchlists clear when the library is locked", as
       folders: [{ kind: "adult", path: root }],
     },
   });
+  expect(created.status()).toBe(200);
   const parent: { id: string } = await created.json();
-  const library = (
-    (await (await page.request.get("/api/v1/libraries")).json()) as {
-      id: string;
-      parent_id?: string | null;
-    }[]
-  ).find((entry) => entry.parent_id === parent.id)!;
+  let library: { id: string } | undefined;
   try {
     expect(
       (
@@ -218,25 +226,35 @@ test("protected collections and watchlists clear when the library is locked", as
     await page.getByRole("button", { name: "Unlock protected libraries" }).click();
     await page.getByLabel("PIN", { exact: true }).fill("123456");
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Hide protected libraries" })).toBeVisible();
+    const libraries = (await (await page.request.get("/api/v1/libraries")).json()) as {
+      id: string;
+      parent_id?: string | null;
+    }[];
+    const privateLibrary =
+      libraries.find((entry) => entry.parent_id === parent.id) ??
+      libraries.find((entry) => entry.id === parent.id)!;
+    library = privateLibrary;
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items
-            .length,
+          (
+            await (
+              await page.request.get(
+                `/api/v1/collections/choices?library_id=${privateLibrary.id}&kind=adult`,
+              )
+            ).json()
+          ).items.length,
         { timeout: 30000 },
       )
       .toBe(1);
     await openScreen(page, "Collections");
     const saved = savedLibrary(page);
-    await createCollection(page, "Private saved collection", library.id);
+    await createCollection(page, "Private saved collection", privateLibrary.id);
     await addCollectionItems(page, ["Private saved video"]);
     await expect(saved.getByRole("list", { name: "Collection entries" })).toContainText(
       "Private saved video",
     );
-    await saved.getByRole("button", { name: "Add to watchlist", exact: true }).click();
-    await expect(
-      saved.getByRole("button", { name: "Remove from watchlist", exact: true }),
-    ).toBeVisible();
     let catalogReadsWhileHiding = 0;
     const countCatalogRead = (request: import("@playwright/test").Request) => {
       if (new URL(request.url()).pathname === "/api/v1/items") catalogReadsWhileHiding++;
@@ -259,12 +277,11 @@ test("protected collections and watchlists clear when the library is locked", as
     await page.unroute("**/api/v1/protected/lock");
     await page.getByRole("button", { name: "Retry hide", exact: true }).click();
     await expect(saved).toBeVisible();
-    await expect(saved).not.toContainText("Private saved library");
+    await expect(saved).not.toContainText("Private saved library (Private)");
     await expect(saved).not.toContainText("Private saved video");
     await expect(saved).not.toContainText("Private saved collection");
     expect((await (await page.request.get("/api/v1/collections")).json()).items).toHaveLength(0);
-    expect((await (await page.request.get("/api/v1/watchlist")).json()).items).toHaveLength(0);
   } finally {
-    await removeTestLibraries([library.id, parent.id]);
+    await removeTestLibraries([...new Set([library?.id ?? parent.id, parent.id])]);
   }
 });

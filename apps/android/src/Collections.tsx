@@ -3,24 +3,28 @@ import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { CollectionChoice } from "@foxytail/contracts";
+import type { ChoiceKind, CollectionChoice } from "@foxytail/contracts";
 import {
   Collections as Model,
+  collectionChoiceIcon,
+  collectionChoiceKinds,
   collectionChoiceLabel,
-  collectionTargetKey,
+  watchlistTarget,
 } from "@foxytail/features";
 import {
   pageScroll,
-  ActionRow,
   Button,
   Chip,
   ChipRow,
   IconButton,
   Input,
-  SearchField,
+  Loading,
   useStyles,
 } from "./controls";
+import { MediaPoster, usePosterColumns, type PosterAction } from "./MediaPoster";
 import { PageHeading, Tabs } from "./PageHeading";
+import { CollectionPicker } from "./CollectionPicker";
+import { WatchlistFilters } from "./WatchlistFilters";
 import { usePullToRefresh } from "./usePullToRefresh";
 
 export function Collections({
@@ -35,10 +39,11 @@ export function Collections({
   const styles = useStyles();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const grid = usePosterColumns();
   const [mode, setMode] = useState<"collections" | "watchlist">("collections");
   const [name, setName] = useState("");
   const [rename, setRename] = useState("");
-  const [query, setQuery] = useState("");
+  const [picking, setPicking] = useState(false);
   const disabled = state.loading || state.busy;
   const pullRefresh = usePullToRefresh(run, () => model.refresh());
   useEffect(() => {
@@ -48,40 +53,81 @@ export function Collections({
   useEffect(() => {
     setRename(state.selected?.name ?? "");
   }, [state.selected]);
-  const saved =
-    mode === "watchlist"
-      ? state.watchlist.map((entry) => ({
-          id: entry.id,
-          choice: entry.choice,
-          index: -1,
-          saved: true,
-        }))
-      : state.entries.map((entry, index) => ({
-          id: entry.id,
-          choice: entry.choice,
-          index,
-          saved: true,
-        }));
-  const choices =
-    mode === "watchlist" || state.selected
-      ? state.choices.map((choice) => ({
-          id: collectionTargetKey(choice.target),
-          choice,
-          index: -1,
-          saved: false,
-        }))
+  const watchlist = mode === "watchlist";
+  const kinds: ChoiceKind[] = watchlist
+    ? ["movie", "series"]
+    : collectionChoiceKinds(
+        state.libraries.find((library) => library.id === state.selected?.library_id),
+      );
+  const rows = watchlist
+    ? state.watchlist.map((entry) => ({ id: entry.id, choice: entry.choice, index: -1 }))
+    : state.selected
+      ? state.entries.map((entry, index) => ({ id: entry.id, choice: entry.choice, index }))
       : [];
+  function actions(row: (typeof rows)[number]): PosterAction[] {
+    const target = watchlistTarget(row.choice.target);
+    const watch: PosterAction[] = target
+      ? [
+          {
+            title: row.choice.watchlisted ? "Remove from watchlist" : "Add to watchlist",
+            action: () => void run(() => model.watch(target, !row.choice.watchlisted)),
+          },
+        ]
+      : [];
+    if (watchlist) return watch;
+    return [
+      ...watch,
+      {
+        title: "Move up",
+        disabled: row.index <= 0,
+        action: () =>
+          void run(() =>
+            model.edit({
+              type: "move",
+              entry_id: row.id,
+              before_id: state.entries[row.index - 1]!.id,
+            }),
+          ),
+      },
+      {
+        title: "Move down",
+        disabled: row.index + 1 >= state.entries.length,
+        action: () =>
+          void run(() =>
+            model.edit({
+              type: "move",
+              entry_id: state.entries[row.index + 1]!.id,
+              before_id: row.id,
+            }),
+          ),
+      },
+      {
+        title: "Remove from collection",
+        action: () => void run(() => model.edit({ type: "remove", entry_id: row.id })),
+      },
+    ];
+  }
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
       refreshControl={pullRefresh}
-      data={[...saved, ...choices]}
-      keyExtractor={(entry) => `${entry.saved ? "saved" : "choice"}:${entry.id}`}
+      key={grid.columns}
+      numColumns={grid.columns}
+      onLayout={grid.onLayout}
+      {...grid.window}
+      data={rows}
+      keyExtractor={(row) => row.id}
+      onEndReachedThreshold={1.5}
+      onEndReached={() => {
+        if (disabled) return;
+        if (watchlist && state.watchlistCursor) void run(() => model.more("watchlist"));
+        if (!watchlist && state.entryCursor) void run(() => model.more("entries"));
+      }}
       ListHeaderComponent={
         <>
           <PageHeading
-            title={mode === "collections" ? "Collections" : "Watchlist"}
+            title={watchlist ? "Watchlist" : "Collections"}
             tabs={
               <Tabs
                 options={[
@@ -99,28 +145,39 @@ export function Collections({
               disabled={disabled}
               action={() => void run(() => model.refresh())}
             />
-          </PageHeading>
-          {state.libraries.length > 1 && (
-            <ChipRow>
-              <Chip
-                title="All libraries"
-                disabled={disabled}
-                selected={!state.library}
-                action={() => void run(() => model.filter(""))}
+            {(watchlist || state.selected) && (
+              <Button
+                primary
+                icon="plus"
+                title={watchlist ? "Add titles" : "Add items"}
+                disabled={disabled || !kinds.length}
+                action={() => setPicking(true)}
               />
-              {state.libraries.map((library) => (
-                <Chip
-                  key={library.id}
-                  title={library.name}
-                  disabled={disabled}
-                  selected={state.library === library.id}
-                  action={() => void run(() => model.filter(library.id))}
-                />
-              ))}
-            </ChipRow>
-          )}
-          {mode === "collections" && (
+            )}
+          </PageHeading>
+          {watchlist ? (
+            <WatchlistFilters model={model} run={run} />
+          ) : (
             <View style={styles.form}>
+              {state.libraries.length > 1 && (
+                <ChipRow>
+                  <Chip
+                    title="All libraries"
+                    disabled={disabled}
+                    selected={!state.library}
+                    action={() => void run(() => model.filter(""))}
+                  />
+                  {state.libraries.map((library) => (
+                    <Chip
+                      key={library.id}
+                      title={library.name}
+                      disabled={disabled}
+                      selected={state.library === library.id}
+                      action={() => void run(() => model.filter(library.id))}
+                    />
+                  ))}
+                </ChipRow>
+              )}
               <View style={styles.row}>
                 <Input
                   accessibilityLabel="Collection name"
@@ -202,132 +259,53 @@ export function Collections({
               )}
             </View>
           )}
-          {(mode === "watchlist" || state.selected) && (
-            <View style={styles.row}>
-              <SearchField
-                accessibilityLabel="Find items"
-                style={{ flex: 1, maxWidth: 480 }}
-                value={query}
-                maxLength={200}
-                editable={!disabled}
-                onChangeText={setQuery}
-                returnKeyType="search"
-                onSubmitEditing={() => void run(() => model.search(query))}
-              />
-              <Button
-                title="Search items"
-                disabled={disabled}
-                action={() => void run(() => model.search(query))}
-              />
-            </View>
-          )}
-        </>
-      }
-      renderItem={({ item: row }) => (
-        <View style={styles.item}>
-          <Text style={styles.text}>{collectionChoiceLabel(row.choice)}</Text>
-          {row.saved && !row.choice.available && <Text style={styles.muted}>Unavailable</Text>}
-          <ActionRow>
-            {row.saved && (
-              <Button
-                primary
-                title={row.choice.target.type === "item" ? "Play" : "Open"}
-                disabled={disabled || (row.choice.target.type === "item" && !row.choice.available)}
-                action={() => void run(() => open(row.choice))}
-              />
-            )}
-            {mode === "collections" && !row.saved && (
-              <Button
-                icon="plus"
-                title="Add to collection"
-                disabled={
-                  disabled ||
-                  state.entries.some(
-                    (entry) =>
-                      collectionTargetKey(entry.choice.target) ===
-                      collectionTargetKey(row.choice.target),
-                  )
-                }
-                action={() =>
-                  void run(() => model.edit({ type: "add", target: row.choice.target }))
-                }
-              />
-            )}
-            {row.choice.kind !== "music" && (
-              <Button
-                title={row.choice.watchlisted ? "Remove from watchlist" : "Add to watchlist"}
-                disabled={disabled}
-                action={() => void run(() => model.watch(row.choice, !row.choice.watchlisted))}
-              />
-            )}
-            {mode === "collections" && row.saved && (
-              <IconButton
-                icon="arrowUp"
-                label="Move up"
-                disabled={disabled || row.index <= 0}
-                action={() =>
-                  void run(() =>
-                    model.edit({
-                      type: "move",
-                      entry_id: row.id,
-                      before_id: state.entries[row.index - 1].id,
-                    }),
-                  )
-                }
-              />
-            )}
-            {mode === "collections" && row.saved && (
-              <IconButton
-                icon="arrowDown"
-                label="Move down"
-                disabled={disabled || row.index + 1 >= state.entries.length}
-                action={() =>
-                  void run(() =>
-                    model.edit({
-                      type: "move",
-                      entry_id: state.entries[row.index + 1].id,
-                      before_id: row.id,
-                    }),
-                  )
-                }
-              />
-            )}
-            {mode === "collections" && row.saved && (
-              <Button
-                title="Remove"
-                destructive
-                disabled={disabled}
-                action={() => void run(() => model.edit({ type: "remove", entry_id: row.id }))}
-              />
-            )}
-          </ActionRow>
-        </View>
-      )}
-      ListFooterComponent={
-        <>
-          {mode === "collections" && state.entryCursor && (
-            <Button
-              title="More entries"
-              disabled={disabled}
-              action={() => void run(() => model.more("entries"))}
-            />
-          )}
-          {mode === "watchlist" && state.watchlistCursor && (
-            <Button
-              title="More watchlist entries"
-              disabled={disabled}
-              action={() => void run(() => model.more("watchlist"))}
-            />
-          )}
-          {state.choiceCursor && (
-            <Button
-              title="More choices"
-              disabled={disabled}
-              action={() => void run(() => model.more("choices"))}
+          {picking && (
+            <CollectionPicker
+              api={api}
+              model={model}
+              run={run}
+              kinds={kinds}
+              watchlist={watchlist}
+              close={() => setPicking(false)}
             />
           )}
         </>
       }
+      ListEmptyComponent={
+        state.loading ? (
+          <Loading label="Loading saved items" />
+        ) : watchlist ? (
+          <Text style={styles.muted}>
+            {state.watchlistFilter.kind ||
+            state.watchlistFilter.query.trim() ||
+            state.watchlistFilter.available ||
+            state.library
+              ? "No matching titles"
+              : "Your watchlist is empty"}
+          </Text>
+        ) : state.selected ? (
+          <Text style={styles.muted}>No items yet</Text>
+        ) : undefined
+      }
+      renderItem={({ item: row }) => {
+        const icon = collectionChoiceIcon(row.choice);
+        return (
+          <MediaPoster
+            api={api}
+            artwork={row.choice.artwork}
+            icon={icon}
+            shape={icon === "music" ? "square" : "poster"}
+            title={row.choice.title}
+            accessibilityLabel={collectionChoiceLabel(row.choice)}
+            meta={row.choice.year ? String(row.choice.year) : undefined}
+            unavailable={!row.choice.available}
+            columns={grid.columns}
+            disabled={disabled || (row.choice.target.type === "item" && !row.choice.available)}
+            open={() => void run(() => open(row.choice))}
+            actions={() => actions(row)}
+          />
+        );
+      }}
     />
   );
 }

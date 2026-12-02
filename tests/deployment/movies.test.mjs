@@ -112,8 +112,9 @@ test("deployed canonical movie versions, chapters, edition preference and playba
       (await client.json(`${route}/playback`, { method: "POST", data: { capabilities } })).position,
       1.25,
     );
-    const choices = await client.json(`/api/v1/collections/choices?library_id=${library.id}`);
-    const works = choices.items.filter((choice) => choice.target.type === "movie");
+    const works = (
+      await client.json(`/api/v1/collections/choices?library_id=${library.id}&kind=movie`)
+    ).items;
     assert.equal(works.length, 1);
     assert.deepEqual(works[0].target, { type: "movie", id: movie.id });
   } finally {

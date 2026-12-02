@@ -14,7 +14,15 @@ export {
   type TitleTarget,
 } from "./catalog.ts";
 export { LyricsView, activeLyrics, type LyricsSession } from "./lyrics.ts";
-export { Collections, collectionTargetKey, collectionChoiceLabel } from "./collections.ts";
+export {
+  Collections,
+  collectionTargetKey,
+  collectionChoiceLabel,
+  collectionChoiceKinds,
+  collectionChoiceIcon,
+  watchlistTarget,
+  type WatchlistFilter,
+} from "./collections.ts";
 export { MusicQueue } from "./music-queue.ts";
 export { SleepTimer, sleepMinutes, sleepTime } from "./sleep-timer.ts";
 export { VideoQueue, type VideoQueuePlayer, type VideoQueueStart } from "./video-queue.ts";

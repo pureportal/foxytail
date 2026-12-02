@@ -148,8 +148,17 @@ pub async fn choices(
             "invalid_collection_query",
         ));
     }
+    let kind = match input.kind {
+        ChoiceKind::Movie => "t.target_type='movie'",
+        ChoiceKind::Series => "t.target_type='series'",
+        ChoiceKind::Music => "t.target_type='release'",
+        ChoiceKind::Book => {
+            "t.target_type='item' AND t.kind IN ('book','children','comic','manga')"
+        }
+        ChoiceKind::Adult => "t.target_type='item' AND t.kind='adult'",
+    };
     let filter = format!(
-        "{} AND {} AND ($4::uuid IS NULL OR t.library_id=$4) AND ($5='' OR t.title ILIKE '%' || $5 || '%')",
+        "{} AND {} AND ($4::uuid IS NULL OR t.library_id=$4) AND ($5='' OR t.title ILIKE '%' || $5 || '%') AND {kind}",
         catalog::ACCESS,
         catalog::TARGET_AGE_ALLOWED
     );

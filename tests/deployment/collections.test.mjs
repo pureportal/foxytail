@@ -19,9 +19,11 @@ test("deployed collections and watchlist retain order and reject stale edits", a
   const libraries = await json("/api/v1/libraries");
   const library = libraries.find((entry) => entry.name === "Compose verification series");
   assert.ok(library);
-  const choices = await json(`/api/v1/collections/choices?library_id=${library.id}`);
-  const items = choices.items.filter((entry) => entry.target.type === "item" && entry.available);
-  const series = choices.items.find((entry) => entry.target.type === "series");
+  const choices = await json(`/api/v1/collections/choices?library_id=${library.id}&kind=series`);
+  const items = (await json(`/api/v1/items?library_id=${library.id}`)).items.map((item) => ({
+    target: { type: "item", id: item.id },
+  }));
+  const series = choices.items[0];
   assert.ok(items.length >= 2);
   assert.ok(series);
   const originalWatchlist = await json(`/api/v1/watchlist?library_id=${library.id}`);

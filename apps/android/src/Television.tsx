@@ -268,6 +268,10 @@ export function Television({
                   disabled={state.loading}
                   onFavorite={(favorite) => void run(() => model.setFavorite(show.id, favorite))}
                   onWatched={(watched) => void run(() => model.setWatched(show.id, watched))}
+                  watchlisted={show.watchlisted}
+                  onWatchlisted={(watchlisted) =>
+                    void run(() => model.setWatchlisted(show.id, watchlisted))
+                  }
                 />
                 <TrailerButton details={details} run={run} />
               </View>

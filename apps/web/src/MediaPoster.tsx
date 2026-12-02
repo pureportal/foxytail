@@ -25,6 +25,7 @@ export function MediaPoster({
   watched = false,
   progress,
   unavailable = false,
+  selected,
   ratings,
   fallback,
   children,
@@ -42,6 +43,7 @@ export function MediaPoster({
   watched?: boolean;
   progress?: number;
   unavailable?: boolean;
+  selected?: boolean;
   ratings?: readonly TitleRating[];
   fallback?: ReactNode;
   children?: ReactNode;
@@ -63,6 +65,7 @@ export function MediaPoster({
       <button
         className="media-poster-button"
         aria-label={badge ? `${label}, ${ratingName} ${badge}` : label}
+        aria-pressed={selected}
         disabled={disabled}
         onClick={onOpen}
         {...(actions ? context.triggerProps : {})}
@@ -76,6 +79,11 @@ export function MediaPoster({
             <span className="media-poster-rating" title={ratingName}>
               <Icon name="favorite" filled />
               {badge}
+            </span>
+          )}
+          {selected !== undefined && (
+            <span className="media-poster-selection" data-selected={selected || undefined}>
+              <Icon name={selected ? "check" : "plus"} />
             </span>
           )}
           {watched && (

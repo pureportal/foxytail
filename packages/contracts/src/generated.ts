@@ -4514,6 +4514,7 @@ export interface components {
       start: number;
       title?: string | null;
     };
+    ChoiceKind: "movie" | "series" | "music" | "book" | "adult";
     Claim: {
       device_name: string;
       invitation_code: string;
@@ -4560,6 +4561,7 @@ export interface components {
           type: "move";
         };
     CollectionChoice: {
+      artwork?: components["schemas"]["ArtworkRef"] | null;
       available: boolean;
       kind: string;
       library_id: string;
@@ -4567,6 +4569,7 @@ export interface components {
       target: components["schemas"]["CollectionTarget"];
       title: string;
       watchlisted: boolean;
+      year?: number | null;
     };
     CollectionChoicePage: {
       items: components["schemas"]["CollectionChoice"][];
@@ -5181,6 +5184,7 @@ export interface components {
       series_id?: string | null;
       title: string;
       watched?: boolean | null;
+      watchlisted?: boolean | null;
     };
     Job: {
       attempts: number;
@@ -5334,6 +5338,7 @@ export interface components {
       title: string;
       version_count: number;
       watched: boolean;
+      watchlisted: boolean;
       year?: number | null;
     };
     MovieDetail: {
@@ -6788,6 +6793,7 @@ export interface components {
       ratings?: components["schemas"]["TitleRating"][];
       title: string;
       watched_count: number;
+      watchlisted: boolean;
     };
     TelevisionSeriesDetail: {
       details?: components["schemas"]["TitleDetails"] | null;
@@ -7044,12 +7050,23 @@ export interface components {
     };
     WatchlistInput: {
       saved: boolean;
-      target: components["schemas"]["CollectionTarget"];
+      target: components["schemas"]["WatchlistTarget"];
     };
+    WatchlistKind: "movie" | "series";
     WatchlistPage: {
       items: components["schemas"]["WatchlistEntry"][];
       next_cursor?: string | null;
     };
+    WatchlistSort: "added" | "title";
+    WatchlistTarget:
+      | {
+          id: string;
+          type: "series";
+        }
+      | {
+          id: string;
+          type: "movie";
+        };
     WebSource: {
       title: string;
       url: string;
@@ -9418,8 +9435,9 @@ export interface operations {
   };
   collections_choices: {
     parameters: {
-      query?: {
+      query: {
         library_id?: string;
+        kind: components["schemas"]["ChoiceKind"];
         query?: string;
         cursor?: string;
         limit?: number;
@@ -16481,6 +16499,10 @@ export interface operations {
     parameters: {
       query?: {
         library_id?: string;
+        kind?: components["schemas"]["WatchlistKind"];
+        query?: string;
+        available?: boolean;
+        sort?: components["schemas"]["WatchlistSort"];
         cursor?: string;
         limit?: number;
       };

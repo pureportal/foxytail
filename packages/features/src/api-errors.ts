@@ -147,7 +147,6 @@ const errorText: Record<string, string> = {
   collection_entry_limit: "Remove an entry before adding more; the limit is 10,000.",
   collection_limit: "Delete an unused collection before creating more; the limit is 250.",
   invalid_collection_move: "Choose a different position.",
-  invalid_watchlist_target: "Use the watchlist for videos or series.",
   watchlist_limit: "Remove a watchlist entry before adding more; the limit is 10,000.",
   video_queue_changed: "The episode queue changed. Resume it to take over playback.",
   video_queue_empty: "There is no episode queue. Choose a series and play next.",

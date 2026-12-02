@@ -33,12 +33,56 @@ impl CollectionTarget {
         }
     }
 }
+#[derive(Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(
+    tag = "type",
+    content = "id",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum WatchlistTarget {
+    Series(Uuid),
+    Movie(Uuid),
+}
+impl From<WatchlistTarget> for CollectionTarget {
+    fn from(target: WatchlistTarget) -> Self {
+        match target {
+            WatchlistTarget::Series(id) => Self::Series(id),
+            WatchlistTarget::Movie(id) => Self::Movie(id),
+        }
+    }
+}
+#[derive(Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChoiceKind {
+    Movie,
+    Series,
+    Music,
+    Book,
+    Adult,
+}
+#[derive(Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WatchlistKind {
+    Movie,
+    Series,
+}
+#[derive(Clone, Copy, Default, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WatchlistSort {
+    #[default]
+    Added,
+    Title,
+}
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct CollectionChoice {
     pub target: CollectionTarget,
     pub library_id: Uuid,
     pub title: String,
     pub kind: String,
+    pub year: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork: Option<crate::artwork::models::ArtworkRef>,
     pub protected: bool,
     pub available: bool,
     pub watchlisted: bool,
@@ -97,9 +141,24 @@ pub struct CollectionQuery {
 #[into_params(parameter_in=Query)]
 pub struct ChoiceQuery {
     pub library_id: Option<Uuid>,
+    pub kind: ChoiceKind,
     #[serde(default)]
     pub query: String,
     pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in=Query)]
+pub struct WatchlistQuery {
+    pub library_id: Option<Uuid>,
+    pub kind: Option<WatchlistKind>,
+    #[serde(default)]
+    pub query: String,
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub sort: WatchlistSort,
+    pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, IntoParams)]
@@ -137,7 +196,7 @@ pub enum CollectionAction {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WatchlistInput {
-    pub target: CollectionTarget,
+    pub target: WatchlistTarget,
     pub saved: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]

@@ -85,10 +85,12 @@ export async function uiFlowFixture(page: Page) {
     } else if (path === "/collections/choices") {
       await route.fulfill({
         json: {
-          items: choices.filter((choice) =>
-            choice.title
-              .toLowerCase()
-              .includes((url.searchParams.get("query") ?? "").toLowerCase()),
+          items: choices.filter(
+            (choice) =>
+              choice.kind === url.searchParams.get("kind") &&
+              choice.title
+                .toLowerCase()
+                .includes((url.searchParams.get("query") ?? "").toLowerCase()),
           ),
           next_cursor: null,
         },

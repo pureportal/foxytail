@@ -35,6 +35,7 @@ function pick(title: string, owned = false): RecommendedTitle {
           available_count: 1,
           watched: false,
           favorite: false,
+          watchlisted: false,
           genres: [],
         }
       : null,

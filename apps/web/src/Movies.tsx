@@ -386,6 +386,10 @@ export function Movies({
                   onWatched={(watched) =>
                     void run(() => model.setWatched(state.selected!.movie.id, watched))
                   }
+                  watchlisted={state.selected.movie.watchlisted}
+                  onWatchlisted={(watchlisted) =>
+                    void run(() => model.setWatchlisted(state.selected!.movie.id, watchlisted))
+                  }
                 />
                 <TrailerLink details={details} />
               </div>

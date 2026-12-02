@@ -139,7 +139,6 @@
   position: sticky;
   top: 4.5rem;
   z-index: 4;
-  height: 0;
   padding-inline: var(--panel-padding);
 }
 .modal-feedback .error {

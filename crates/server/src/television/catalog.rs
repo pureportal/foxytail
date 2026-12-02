@@ -182,7 +182,7 @@ pub(crate) fn series_value() -> String {
     let favorite = favorite();
     let ratings = crate::metadata::ratings::ratings_sql("tv", "s.external_ids", "s.id");
     format!(
-        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED}),'favorite',{favorite}) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)),'ratings',{ratings})"
+        "jsonb_build_object('id',s.id,'library_id',s.library_id,'title',s.title,'kind',s.kind,'protected',l.protected,'external_ids',s.external_ids,'episode_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT}),'available_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE}),'watched_count',(SELECT count(*) FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {WATCHED}),'favorite',{favorite},'watchlisted',EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2 AND x.series_id=s.id)) || jsonb_build_object('artwork',{artwork},'genres',(SELECT coalesce(jsonb_agg(genre),'[]') FROM {genres} AS g(genre)),'ratings',{ratings})"
     )
 }
 pub(crate) fn series_filter() -> String {

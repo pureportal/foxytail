@@ -112,6 +112,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favorite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watchlisted: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<crate::artwork::models::ArtworkRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<i16>,

@@ -9,6 +9,7 @@ export function ActionDialog({
   primary = false,
   disabled = false,
   iconOnly = false,
+  className,
   children,
 }: {
   label: string;
@@ -17,6 +18,7 @@ export function ActionDialog({
   primary?: boolean;
   disabled?: boolean;
   iconOnly?: boolean;
+  className?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +36,7 @@ export function ActionDialog({
         {!iconOnly && label}
       </button>
       {open && (
-        <Modal title={title} onClose={() => setOpen(false)}>
+        <Modal title={title} className={className} onClose={() => setOpen(false)}>
           {children(() => setOpen(false))}
         </Modal>
       )}

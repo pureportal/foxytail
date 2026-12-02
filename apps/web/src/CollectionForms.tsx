@@ -1,8 +1,17 @@
-import { useRef, useState, useSyncExternalStore } from "react";
-import type { Collection } from "@foxytail/contracts";
-import { collectionChoiceLabel, collectionTargetKey, type Collections } from "@foxytail/features";
-import { Icon } from "./Icon";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Api } from "@foxytail/sdk";
+import type { ChoiceKind, Collection } from "@foxytail/contracts";
+import {
+  collectionChoiceLabel,
+  collectionTargetKey,
+  watchlistTarget,
+  type Collections,
+  collectionChoiceIcon,
+} from "@foxytail/features";
+import { MediaGridSkeleton } from "./MediaGridSkeleton";
+import { MediaPoster } from "./MediaPoster";
 import { SearchField } from "./SearchField";
+import { TabIndicator } from "./TabIndicator";
 
 type Props = { model: Collections; run: (work: () => Promise<void>) => Promise<void> };
 
@@ -30,7 +39,7 @@ export function CollectionForm({
         event.preventDefault();
         if (disabled || !name.trim()) return;
         void run(async () => {
-          if (selected) await model.rename(name);
+          if (selected) await model.rename(name, selected);
           else await model.create(name, library);
           close();
         });
@@ -76,71 +85,108 @@ export function CollectionForm({
   );
 }
 
-export function CollectionPicker({ model, run, watchlist }: Props & { watchlist: boolean }) {
+const kindLabels: Record<ChoiceKind, string> = {
+  movie: "Movies",
+  series: "Series",
+  music: "Music",
+  book: "Books",
+  adult: "Videos",
+};
+
+export function CollectionPicker({
+  api,
+  model,
+  run,
+  kinds,
+  watchlist,
+}: Props & { api: Api; kinds: ChoiceKind[]; watchlist: boolean }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [query, setQuery] = useState(state.query);
   const disabled = state.busy || state.loading;
+  const kind = kinds.includes(state.choiceKind) ? state.choiceKind : kinds[0]!;
+  useEffect(() => {
+    const current = model.getSnapshot();
+    if (query === current.query && kind === current.choiceKind) return;
+    const timer = setTimeout(
+      () => void run(() => model.search(query, kind)),
+      kind === current.choiceKind ? 300 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [query, kind, model, run]);
   return (
-    <div aria-busy={disabled}>
+    <div className="collection-picker" aria-busy={disabled}>
+      {kinds.length > 1 && (
+        <nav className="view-tabs category-tabs" aria-label="Type">
+          <TabIndicator />
+          {kinds.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={value === kind ? "page" : undefined}
+              onClick={() => void run(() => model.search(query, value))}
+            >
+              {kindLabels[value]}
+            </button>
+          ))}
+        </nav>
+      )}
       <form
-        className="media-search"
         role="search"
-        aria-label="Find items"
+        aria-label="Find titles"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(() => model.search(query));
+          void run(() => model.search(query, kind));
         }}
       >
-        <SearchField
-          label="Find items"
-          value={query}
-          onChange={setQuery}
-          onClear={() => void run(() => model.search(""))}
-        />
-        <button className="media-search-submit" aria-label="Search items" disabled={disabled}>
-          <Icon name="search" />
-        </button>
+        <SearchField label="Search titles" value={query} onChange={setQuery} />
       </form>
-      <ul className="saved-entries" aria-label="Library choices">
-        {state.choices
-          .filter((choice) => !watchlist || choice.kind !== "music")
-          .map((choice) => {
+      {state.loading && !state.choices.length ? (
+        <MediaGridSkeleton count={10} square={kind === "music"} />
+      ) : (
+        <ul className="media-grid" aria-label="Library choices">
+          {state.choices.map((choice) => {
+            const target = watchlistTarget(choice.target);
             const added = watchlist
               ? choice.watchlisted
               : state.entries.some(
                   (entry) =>
                     collectionTargetKey(entry.choice.target) === collectionTargetKey(choice.target),
                 );
-            const label = state.choices.some(
-              (other) => other !== choice && other.title === choice.title,
-            )
-              ? collectionChoiceLabel(choice)
-              : choice.title;
+            const label = collectionChoiceLabel(choice);
             return (
-              <li key={collectionTargetKey(choice.target)}>
-                <span className="saved-choice-title">{label}</span>
-                <button
-                  className="icon-button"
-                  aria-label={added ? `${label} added` : `Add ${label}`}
-                  disabled={disabled || added}
-                  onClick={() =>
-                    void run(() =>
-                      watchlist
-                        ? model.watch(choice, true)
-                        : model.edit({ type: "add", target: choice.target }),
-                    )
-                  }
-                >
-                  <Icon name={added ? "check" : "plus"} />
-                </button>
-              </li>
+              <MediaPoster
+                key={collectionTargetKey(choice.target)}
+                api={api}
+                id={choice.target.id}
+                title={choice.title}
+                label={added ? (watchlist ? `Remove ${label}` : `${label} added`) : `Add ${label}`}
+                artwork={choice.artwork}
+                icon={collectionChoiceIcon(choice)}
+                square={collectionChoiceIcon(choice) === "music"}
+                selected={added}
+                disabled={disabled || (added && !watchlist)}
+                onOpen={() =>
+                  void run(() =>
+                    watchlist && target
+                      ? model.watch(target, !added)
+                      : model.edit({ type: "add", target: choice.target }),
+                  )
+                }
+              >
+                {choice.year}
+              </MediaPoster>
             );
           })}
-      </ul>
-      {!disabled && !state.choices.length && <p className="muted">No matching items</p>}
+        </ul>
+      )}
+      {!disabled && !state.choices.length && (
+        <div className="empty-state">
+          <h2>No matching titles</h2>
+        </div>
+      )}
       {state.choiceCursor && (
         <button disabled={disabled} onClick={() => void run(() => model.more("choices"))}>
-          More items
+          More titles
         </button>
       )}
     </div>

@@ -11,48 +11,76 @@ use axum::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-#[utoipa::path(get,path="/api/v1/watchlist",operation_id="watchlist_list",tag="collections",params(CollectionQuery),responses((status=200,body=WatchlistPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+const JOIN: &str = "FROM watchlist w JOIN targets t ON t.library_id=w.library_id AND (w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie') JOIN libraries l ON l.id=w.library_id";
+
+#[utoipa::path(get,path="/api/v1/watchlist",operation_id="watchlist_list",tag="collections",params(WatchlistQuery),responses((status=200,body=WatchlistPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(input): Query<CollectionQuery>,
+    Query(input): Query<WatchlistQuery>,
 ) -> ApiResult<Json<WatchlistPage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = limit(input.limit)?;
+    if input.query.chars().count() > 200 || input.query.chars().any(char::is_control) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "invalid_collection_query",
+        ));
+    }
+    let kind = match input.kind {
+        Some(WatchlistKind::Movie) => "t.target_type='movie'",
+        Some(WatchlistKind::Series) => "t.target_type='series'",
+        None => "TRUE",
+    };
     let filter = format!(
-        "{} AND w.profile_id=$2 AND ($4::uuid IS NULL OR w.library_id=$4)",
-        catalog::ACCESS
+        "{} AND {} AND w.profile_id=$2 AND ($4::uuid IS NULL OR w.library_id=$4) AND ($5='' OR t.title ILIKE '%' || $5 || '%') AND (NOT $6 OR l.available AND t.available) AND {kind}",
+        catalog::ACCESS,
+        catalog::TARGET_AGE_ALLOWED
     );
-    let anchor: Option<(chrono::DateTime<chrono::Utc>, Uuid)> = if let Some(cursor) = input.cursor {
-        let sql = format!(
-            "SELECT w.created_at,w.id FROM watchlist w JOIN libraries l ON l.id=w.library_id WHERE {filter} AND w.id=$5"
-        );
-        Some(
-            sqlx::query_as(sqlx::AssertSqlSafe(sql))
-                .bind(identity.age_limit)
-                .bind(identity.profile_id)
-                .bind(identity.unlocked)
-                .bind(input.library_id)
-                .bind(cursor)
-                .fetch_optional(&state.db)
-                .await?
-                .ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?,
-        )
-    } else {
-        None
+    let anchor: Option<(chrono::DateTime<chrono::Utc>, Uuid, String)> =
+        if let Some(cursor) = input.cursor {
+            let sql = format!(
+                "{} SELECT w.created_at,w.id,lower(t.title) {JOIN} WHERE {filter} AND w.id=$7",
+                targets()
+            );
+            Some(
+                sqlx::query_as(sqlx::AssertSqlSafe(sql))
+                    .bind(identity.age_limit)
+                    .bind(identity.profile_id)
+                    .bind(identity.unlocked)
+                    .bind(input.library_id)
+                    .bind(&input.query)
+                    .bind(input.available)
+                    .bind(cursor)
+                    .fetch_optional(&state.db)
+                    .await?
+                    .ok_or(ApiError(StatusCode::NOT_FOUND, "invalid_cursor"))?,
+            )
+        } else {
+            None
+        };
+    let page = match input.sort {
+        WatchlistSort::Added => {
+            "($8::uuid IS NULL OR (w.created_at,w.id)<($7,$8)) ORDER BY w.created_at DESC,w.id DESC"
+        }
+        WatchlistSort::Title => {
+            "($8::uuid IS NULL OR (lower(t.title),w.id)>($9,$8)) ORDER BY lower(t.title),w.id"
+        }
     };
     let sql = format!(
-        "{} SELECT jsonb_build_object('id',w.id,'choice',{CHOICE}) FROM watchlist w JOIN targets t ON t.library_id=w.library_id AND (w.item_id=t.id AND t.target_type='item' OR w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie') JOIN libraries l ON l.id=w.library_id WHERE {filter} AND {age} AND ($6::uuid IS NULL OR (w.created_at,w.id)<($5,$6)) ORDER BY w.created_at DESC,w.id DESC LIMIT $7",
-        targets(),
-        age = catalog::TARGET_AGE_ALLOWED
+        "{} SELECT jsonb_build_object('id',w.id,'choice',{CHOICE}) {JOIN} WHERE {filter} AND {page} LIMIT $10",
+        targets()
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
         .bind(input.library_id)
+        .bind(&input.query)
+        .bind(input.available)
         .bind(anchor.as_ref().map(|a| a.0))
-        .bind(anchor.map(|a| a.1))
+        .bind(anchor.as_ref().map(|a| a.1))
+        .bind(anchor.map(|a| a.2))
         .bind(limit + 1)
         .fetch_all(&state.db)
         .await?;
@@ -70,44 +98,49 @@ pub async fn save(
     Json(input): Json<WatchlistInput>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
-    if matches!(input.target, CollectionTarget::Release(_)) {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "invalid_watchlist_target",
-        ));
-    }
+    let target = CollectionTarget::from(input.target);
     let mut tx = state.db.begin().await?;
     let identity = fresh(&mut tx, &identity).await?;
-    let (library_id, choice) = target(&state, &identity, input.target).await?;
-    if choice["kind"] == "music" {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "invalid_watchlist_target",
-        ));
-    }
+    let (library_id, _) = super::store::target(&state, &identity, target).await?;
     library(&mut tx, &identity, library_id).await?;
-    lock_target(&mut tx, input.target, library_id).await?;
+    lock_target(&mut tx, target, library_id).await?;
     sqlx::query(
         "SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':watchlist:' || $1,0))",
     )
     .bind(identity.profile_id.to_string())
     .execute(&mut *tx)
     .await?;
-    let (item, series, _, movie) = input.target.columns();
+    let (series, movie) = match input.target {
+        WatchlistTarget::Series(id) => (Some(id), None),
+        WatchlistTarget::Movie(id) => (None, Some(id)),
+    };
     if input.saved {
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM watchlist WHERE profile_id=$1")
             .bind(identity.profile_id)
             .fetch_one(&mut *tx)
             .await?;
-        let exists:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM watchlist WHERE profile_id=$1 AND (item_id=$2 OR series_id=$3 OR movie_id=$4))").bind(identity.profile_id).bind(item).bind(series).bind(movie).fetch_one(&mut *tx).await?;
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM watchlist WHERE profile_id=$1 AND (series_id=$2 OR movie_id=$3))",
+        )
+        .bind(identity.profile_id)
+        .bind(series)
+        .bind(movie)
+        .fetch_one(&mut *tx)
+        .await?;
         if count >= 10000 && !exists {
             return Err(ApiError(StatusCode::CONFLICT, "watchlist_limit"));
         }
-        sqlx::query("INSERT INTO watchlist(id,profile_id,library_id,item_id,series_id,movie_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING").bind(Uuid::new_v4()).bind(identity.profile_id).bind(library_id).bind(item).bind(series).bind(movie).execute(&mut *tx).await?;
-    } else {
-        sqlx::query("DELETE FROM watchlist WHERE profile_id=$1 AND (item_id=$2 OR series_id=$3 OR movie_id=$4)")
+        sqlx::query("INSERT INTO watchlist(id,profile_id,library_id,series_id,movie_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
+            .bind(Uuid::new_v4())
             .bind(identity.profile_id)
-            .bind(item)
+            .bind(library_id)
+            .bind(series)
+            .bind(movie)
+            .execute(&mut *tx)
+            .await?;
+    } else {
+        sqlx::query("DELETE FROM watchlist WHERE profile_id=$1 AND (series_id=$2 OR movie_id=$3)")
+            .bind(identity.profile_id)
             .bind(series)
             .bind(movie)
             .execute(&mut *tx)

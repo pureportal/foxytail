@@ -64,6 +64,29 @@ test("collection selection and profile clear reject delayed data and stale mutat
   );
 });
 
+test("watchlist filters and choice kinds are sent with every page request", async () => {
+  const paths: string[] = [];
+  const model = new Collections(
+    api(async (path) => {
+      paths.push(path);
+      if (path === "/api/v1/libraries") return [];
+      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+    }),
+  );
+  await model.refresh();
+  await model.filterWatchlist({ kind: "series", query: " Show ", available: true, sort: "title" });
+  await model.more("watchlist");
+  await model.search("Alpha", "music");
+  await model.more("choices");
+  assert.ok(
+    paths.includes(
+      "/api/v1/watchlist?kind=series&query=Show&available=true&sort=title&cursor=next",
+    ),
+  );
+  assert.ok(paths.includes("/api/v1/collections/choices?kind=music&query=Alpha&cursor=next"));
+  assert.equal(model.getSnapshot().choiceKind, "music");
+});
+
 test("entry pagination pins the revision and surfaces a concurrent edit", async () => {
   const paths: string[] = [];
   const model = new Collections(
@@ -106,11 +129,11 @@ test("watchlist writes update visible choices and never publish an obsolete prof
     }),
   );
   await model.search("");
-  await model.watch(choice, true);
+  await model.watch({ type: "series", id: "show" }, true);
   assert.equal(model.getSnapshot().choices[0].watchlisted, true);
   assert.deepEqual(writes[0], { target: choice.target, saved: true });
   holding = true;
-  const writing = model.watch(choice, false);
+  const writing = model.watch({ type: "series", id: "show" }, false);
   model.clear();
   held.reject(new Error("Old private response"));
   await writing;

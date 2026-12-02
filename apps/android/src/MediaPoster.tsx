@@ -27,7 +27,12 @@ import { ArtworkProgress } from "./ProgressBar";
 import { usePalette, type Palette } from "./palette";
 import { textStyles } from "./typography";
 
-export type PosterAction = { title: string; action: () => void; disabled?: boolean };
+export type PosterAction = {
+  title: string;
+  action: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+};
 
 const artworkStyle = { height: "100%" } as const;
 
@@ -81,6 +86,7 @@ export const MediaPoster = memo(function MediaPoster({
   ratings,
   watched = false,
   unavailable = false,
+  selected,
   open,
   disabled,
   columns,
@@ -101,6 +107,7 @@ export const MediaPoster = memo(function MediaPoster({
   ratings?: readonly TitleRating[];
   watched?: boolean;
   unavailable?: boolean;
+  selected?: boolean;
   open?: () => void;
   disabled?: boolean;
   columns?: number;
@@ -134,7 +141,7 @@ export const MediaPoster = memo(function MediaPoster({
         accessibilityRole="button"
         accessibilityLabel={badge ? `${label}, ${ratingName} ${badge}` : label}
         accessibilityValue={accessibilityLabel ? { text: title } : undefined}
-        accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+        accessibilityState={{ disabled: Platform.isTV ? undefined : disabled, selected }}
         disabled={!Platform.isTV && disabled}
         hasTVPreferredFocus={Platform.isTV && preferredFocus}
         onPress={disabled ? undefined : (open ?? (actions ? () => setMenu(actions()) : undefined))}
@@ -198,6 +205,27 @@ export const MediaPoster = memo(function MediaPoster({
               <Icon name="check" size={13} color={palette.onAccent} />
             </View>
           )}
+          {selected !== undefined && (
+            <View
+              style={{
+                position: "absolute",
+                top: 6,
+                right: 6,
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: selected ? palette.accent : "rgba(0,0,0,0.72)",
+              }}
+            >
+              <Icon
+                name={selected ? "check" : "plus"}
+                size={15}
+                color={selected ? palette.onAccent : "#ffffff"}
+              />
+            </View>
+          )}
           {badge && (
             <View
               style={{
@@ -244,6 +272,7 @@ export const MediaPoster = memo(function MediaPoster({
               key={entry.title}
               title={entry.title}
               disabled={entry.disabled}
+              destructive={entry.destructive}
               action={() => {
                 setMenu(null);
                 entry.action();

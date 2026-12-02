@@ -16,6 +16,7 @@ pub struct TelevisionSeries {
     pub available_count: i64,
     pub watched_count: i64,
     pub favorite: bool,
+    pub watchlisted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<crate::artwork::models::ArtworkRef>,
     pub genres: Vec<String>,

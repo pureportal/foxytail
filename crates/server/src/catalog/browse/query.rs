@@ -124,7 +124,9 @@ pub(super) fn page(
         )
         SELECT page.sort_number,page.sort_text,page.id,value.item || jsonb_build_object(
                 'movie_id',page.movie_id,'release_id',page.release_id,
-                'parent_title',coalesce(s.title,w.title,r.title))
+                'parent_title',coalesce(s.title,w.title,r.title),
+                'watchlisted',EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2 AND x.movie_id=page.movie_id)
+                    OR EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2 AND x.series_id=page.series_id))
             || CASE WHEN value.item->'artwork'='null'::jsonb AND r.id IS NOT NULL
                 THEN jsonb_build_object('artwork',{release_artwork}) ELSE '{{}}'::jsonb END AS item
         FROM page JOIN items i ON i.id=page.id JOIN libraries l ON l.id=i.library_id

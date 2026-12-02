@@ -1,20 +1,68 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Api } from "@foxytail/sdk";
-import type { CollectionChoice } from "@foxytail/contracts";
-import { Collections as Model } from "@foxytail/features";
+import type { ChoiceKind, Collection, CollectionChoice } from "@foxytail/contracts";
+import {
+  Collections as Model,
+  collectionChoiceKinds,
+  collectionChoiceLabel,
+  watchlistTarget,
+  collectionChoiceIcon,
+} from "@foxytail/features";
 import { useConfirm } from "./Confirmation";
 import { ActionDialog } from "./ActionDialog";
 import { CollectionForm, CollectionPicker } from "./CollectionForms";
+import { useContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
-import { Spinner } from "./Spinner";
+import { Modal } from "./Modal";
+import { MediaPoster } from "./MediaPoster";
+import { SectionSpinner } from "./Spinner";
 import "./collections.css";
 import { TabIndicator } from "./TabIndicator";
+import { Watchlist } from "./Watchlist";
 import { useBrowsingChoice } from "./useBrowsingPreferences";
 
 function coverHue(name: string) {
   return Array.from(name).reduce(
     (hash, character) => (hash * 31 + character.charCodeAt(0)) % 360,
     7,
+  );
+}
+
+function CollectionCard({
+  collection,
+  disabled,
+  onOpen,
+  onRename,
+  onDelete,
+}: {
+  collection: Collection;
+  disabled: boolean;
+  onOpen: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const context = useContextMenu(`${collection.name} actions`, () => [
+    { label: "Open", icon: "collections", onSelect: onOpen },
+    { label: "Rename", icon: "edit", onSelect: onRename },
+    "separator",
+    { label: "Delete collection", icon: "trash", danger: true, onSelect: onDelete },
+  ]);
+  return (
+    <li>
+      <button disabled={disabled} onClick={onOpen} {...context.triggerProps}>
+        <span
+          className="collection-cover"
+          style={{ "--cover-hue": coverHue(collection.name) } as CSSProperties}
+        >
+          <Icon name="collections" />
+        </span>
+        <strong>{collection.name}</strong>
+        <span>
+          {collection.entry_count} {collection.entry_count === 1 ? "item" : "items"}
+        </span>
+      </button>
+      {context.menu}
+    </li>
   );
 }
 
@@ -37,13 +85,17 @@ export function Collections({
     "collections",
   );
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState<Collection | null>(null);
   const disabled = state.busy || state.loading;
   useEffect(() => {
     void run(() => model.refresh());
     return () => model.clear();
   }, [model, run]);
   const selected = mode === "collections" ? state.selected : null;
-  const entries = selected ? state.entries : state.watchlist;
+  const entries = state.entries;
+  const kinds: ChoiceKind[] = selected
+    ? collectionChoiceKinds(state.libraries.find((library) => library.id === selected.library_id))
+    : ["movie", "series"];
   return (
     <section className="collections-page" aria-label="Saved library" aria-busy={state.loading}>
       {selected && (
@@ -81,7 +133,7 @@ export function Collections({
         <div className="actions">
           {!selected && (
             <>
-              {state.libraries.length > 1 && (
+              {mode === "collections" && state.libraries.length > 1 && (
                 <select
                   className="collection-library"
                   aria-label="Library"
@@ -108,8 +160,22 @@ export function Collections({
             </>
           )}
           {selected || mode === "watchlist" ? (
-            <ActionDialog label="Add items" icon="plus" primary disabled={disabled}>
-              {() => <CollectionPicker model={model} run={run} watchlist={mode === "watchlist"} />}
+            <ActionDialog
+              label={selected ? "Add items" : "Add titles"}
+              icon="plus"
+              primary
+              disabled={disabled || !kinds.length}
+              className="collection-picker-modal"
+            >
+              {() => (
+                <CollectionPicker
+                  api={api}
+                  model={model}
+                  run={run}
+                  kinds={kinds}
+                  watchlist={!selected}
+                />
+              )}
             </ActionDialog>
           ) : state.libraries.length > 0 ? (
             <ActionDialog
@@ -165,23 +231,24 @@ export function Collections({
         <>
           <ul className="collection-grid" aria-label="Collections">
             {state.collections.map((collection) => (
-              <li key={collection.id}>
-                <button
-                  disabled={disabled}
-                  onClick={() => void run(() => model.select(collection.id))}
-                >
-                  <span
-                    className="collection-cover"
-                    style={{ "--cover-hue": coverHue(collection.name) } as CSSProperties}
-                  >
-                    <Icon name="collections" />
-                  </span>
-                  <strong>{collection.name}</strong>
-                  <span>
-                    {collection.entry_count} {collection.entry_count === 1 ? "item" : "items"}
-                  </span>
-                </button>
-              </li>
+              <CollectionCard
+                key={collection.id}
+                collection={collection}
+                disabled={disabled}
+                onOpen={() => void run(() => model.select(collection.id))}
+                onRename={() => setRenaming(collection)}
+                onDelete={() =>
+                  void run(async () => {
+                    if (
+                      await confirm(
+                        `${collection.name} will be deleted. Your media files will be kept.`,
+                        "Delete collection",
+                      )
+                    )
+                      await model.delete(collection);
+                  })
+                }
+              />
             ))}
           </ul>
           {!disabled && !state.collections.length && (
@@ -196,120 +263,129 @@ export function Collections({
             </button>
           )}
         </>
+      ) : !selected ? (
+        <Watchlist api={api} model={model} run={run} open={open} />
       ) : (
         <>
-          <ul
-            className="saved-entries"
-            aria-label={selected ? "Collection entries" : "Watchlist entries"}
-          >
-            {entries.map((entry, index) => (
-              <li key={entry.id}>
-                <Icon
-                  name={
-                    entry.choice.kind === "music"
-                      ? "music"
-                      : entry.choice.target.type === "series"
-                        ? "series"
-                        : "movies"
-                  }
-                />
-                <button
-                  className="saved-entry-title"
+          <ul className="media-grid" aria-label="Collection entries">
+            {entries.map((entry, index) => {
+              const target = watchlistTarget(entry.choice.target);
+              return (
+                <MediaPoster
+                  key={entry.id}
+                  api={api}
+                  id={entry.choice.target.id}
+                  title={entry.choice.title}
+                  label={collectionChoiceLabel(entry.choice)}
+                  artwork={entry.choice.artwork}
+                  icon={collectionChoiceIcon(entry.choice)}
+                  square={collectionChoiceIcon(entry.choice) === "music"}
+                  unavailable={!entry.choice.available}
                   disabled={
                     disabled || (entry.choice.target.type === "item" && !entry.choice.available)
                   }
-                  onClick={() => void run(() => open(entry.choice))}
+                  onOpen={() => void run(() => open(entry.choice))}
+                  actions={
+                    editing
+                      ? undefined
+                      : () => [
+                          ...(target
+                            ? [
+                                {
+                                  label: entry.choice.watchlisted
+                                    ? "Remove from watchlist"
+                                    : "Add to watchlist",
+                                  icon: "watchlist" as const,
+                                  onSelect: () =>
+                                    void run(() => model.watch(target, !entry.choice.watchlisted)),
+                                },
+                              ]
+                            : []),
+                          {
+                            label: "Remove from collection",
+                            icon: "close",
+                            onSelect: () =>
+                              void run(() => model.edit({ type: "remove", entry_id: entry.id })),
+                          },
+                        ]
+                  }
                 >
-                  {entry.choice.title}
-                </button>
-                {!entry.choice.available && <span className="muted">Unavailable</span>}
-                {selected && editing && (
-                  <>
-                    <button
-                      className="icon-button"
-                      aria-label={`Move ${entry.choice.title} up`}
-                      disabled={disabled || index === 0}
-                      onClick={() =>
-                        void run(() =>
-                          model.edit({
-                            type: "move",
-                            entry_id: entry.id,
-                            before_id: entries[index - 1]!.id,
-                          }),
-                        )
-                      }
-                    >
-                      <Icon name="arrowUp" />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Move ${entry.choice.title} down`}
-                      disabled={disabled || index + 1 >= entries.length}
-                      onClick={() =>
-                        void run(() =>
-                          model.edit({
-                            type: "move",
-                            entry_id: entries[index + 1]!.id,
-                            before_id: entry.id,
-                          }),
-                        )
-                      }
-                    >
-                      <Icon name="arrowDown" />
-                    </button>
-                  </>
-                )}
-                {(!selected || editing) && (
-                  <button
-                    className="icon-button"
-                    aria-label={`Remove ${entry.choice.title}`}
-                    disabled={disabled}
-                    onClick={() =>
-                      void run(() =>
-                        selected
-                          ? model.edit({ type: "remove", entry_id: entry.id })
-                          : model.watch(entry.choice, false),
-                      )
-                    }
-                  >
-                    <Icon name="close" />
-                  </button>
-                )}
-                {selected && !editing && entry.choice.kind !== "music" && (
-                  <button
-                    className="icon-button"
-                    aria-label={
-                      entry.choice.watchlisted ? "Remove from watchlist" : "Add to watchlist"
-                    }
-                    aria-pressed={entry.choice.watchlisted}
-                    disabled={disabled}
-                    onClick={() =>
-                      void run(() => model.watch(entry.choice, !entry.choice.watchlisted))
-                    }
-                  >
-                    <Icon name={entry.choice.watchlisted ? "check" : "plus"} />
-                  </button>
-                )}
-              </li>
-            ))}
+                  {editing && (
+                    <div className="saved-entry-edit">
+                      <button
+                        className="icon-button"
+                        aria-label={`Move ${entry.choice.title} up`}
+                        disabled={disabled || index === 0}
+                        onClick={() =>
+                          void run(() =>
+                            model.edit({
+                              type: "move",
+                              entry_id: entry.id,
+                              before_id: entries[index - 1]!.id,
+                            }),
+                          )
+                        }
+                      >
+                        <Icon name="arrowUp" />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Move ${entry.choice.title} down`}
+                        disabled={disabled || index + 1 >= entries.length}
+                        onClick={() =>
+                          void run(() =>
+                            model.edit({
+                              type: "move",
+                              entry_id: entries[index + 1]!.id,
+                              before_id: entry.id,
+                            }),
+                          )
+                        }
+                      >
+                        <Icon name="arrowDown" />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Remove ${entry.choice.title}`}
+                        disabled={disabled}
+                        onClick={() =>
+                          void run(() => model.edit({ type: "remove", entry_id: entry.id }))
+                        }
+                      >
+                        <Icon name="close" />
+                      </button>
+                    </div>
+                  )}
+                </MediaPoster>
+              );
+            })}
           </ul>
           {!disabled && !entries.length && (
             <div className="empty-state">
-              <Icon name={selected ? "collections" : "movies"} />
-              <h2>{selected ? "No items yet" : "Your watchlist is empty"}</h2>
+              <Icon name="collections" />
+              <h2>No items yet</h2>
             </div>
           )}
-          {(selected ? state.entryCursor : state.watchlistCursor) && (
-            <button
-              disabled={disabled}
-              onClick={() => void run(() => model.more(selected ? "entries" : "watchlist"))}
-            >
+          {state.entryCursor && (
+            <button disabled={disabled} onClick={() => void run(() => model.more("entries"))}>
               More items
             </button>
           )}
         </>
       )}
-      {state.loading && <Spinner label="Loading saved items" />}
+      {renaming && (
+        <Modal title="Rename collection" onClose={() => setRenaming(null)}>
+          <CollectionForm
+            model={model}
+            run={run}
+            close={() => setRenaming(null)}
+            selected={renaming}
+          />
+        </Modal>
+      )}
+      {state.loading && (mode === "collections" || state.watchlist.length > 0) && (
+        <SectionSpinner label="Loading saved items" />
+      )}
     </section>
   );
 }

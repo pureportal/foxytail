@@ -3768,6 +3768,14 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChoiceKind"
+            }
+          },
+          {
             "name": "query",
             "in": "query",
             "required": false,
@@ -15592,6 +15600,38 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WatchlistKind"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WatchlistSort"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -19162,6 +19202,16 @@
           }
         }
       },
+      "ChoiceKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series",
+          "music",
+          "book",
+          "adult"
+        ]
+      },
       "Claim": {
         "type": "object",
         "required": [
@@ -19400,6 +19450,16 @@
           "watchlisted"
         ],
         "properties": {
+          "artwork": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArtworkRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "available": {
             "type": "boolean"
           },
@@ -19421,6 +19481,13 @@
           },
           "watchlisted": {
             "type": "boolean"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -22432,6 +22499,12 @@
               "boolean",
               "null"
             ]
+          },
+          "watchlisted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
@@ -23109,6 +23182,7 @@
           "available_count",
           "watched",
           "favorite",
+          "watchlisted",
           "genres"
         ],
         "properties": {
@@ -23165,6 +23239,9 @@
             "format": "int64"
           },
           "watched": {
+            "type": "boolean"
+          },
+          "watchlisted": {
             "type": "boolean"
           },
           "year": {
@@ -30045,6 +30122,7 @@
           "available_count",
           "watched_count",
           "favorite",
+          "watchlisted",
           "genres"
         ],
         "properties": {
@@ -30102,6 +30180,9 @@
           "watched_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "watchlisted": {
+            "type": "boolean"
           }
         }
       },
@@ -31457,10 +31538,17 @@
             "type": "boolean"
           },
           "target": {
-            "$ref": "#/components/schemas/CollectionTarget"
+            "$ref": "#/components/schemas/WatchlistTarget"
           }
         },
         "additionalProperties": false
+      },
+      "WatchlistKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
       },
       "WatchlistPage": {
         "type": "object",
@@ -31482,6 +31570,55 @@
             "format": "uuid"
           }
         }
+      },
+      "WatchlistSort": {
+        "type": "string",
+        "enum": [
+          "added",
+          "title"
+        ]
+      },
+      "WatchlistTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "series"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "movie"
+                ]
+              }
+            }
+          }
+        ]
       },
       "WebSource": {
         "type": "object",

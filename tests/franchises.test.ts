@@ -21,6 +21,7 @@ function movie(watched: boolean, available = 1): Movie {
     available_count: available,
     watched,
     favorite: false,
+    watchlisted: false,
     genres: [],
   };
 }
@@ -109,6 +110,7 @@ test("part states describe library, request and release status", () => {
     available_count: 4,
     watched_count: 2,
     favorite: false,
+    watchlisted: false,
     genres: [],
   };
   assert.equal(partState(part("tv:7", { series })), "started");

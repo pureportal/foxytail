@@ -261,6 +261,30 @@
   height: 0.75rem;
   color: #ffd166;
 }
+.media-poster-selection {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+  color: var(--text);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+}
+.media-poster-selection[data-selected] {
+  background: var(--color-accent);
+  color: var(--on-accent);
+}
+.media-poster-selection .app-icon {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.6;
+}
 .media-poster-watched {
   position: absolute;
   top: 0.5rem;
@@ -312,17 +336,13 @@
 .media-skeleton {
   pointer-events: none;
 }
-.media-skeleton .media-poster-art,
-.media-skeleton-line {
-  background: linear-gradient(
-    100deg,
-    var(--surface) 30%,
-    color-mix(in oklab, var(--surface-raised) 80%, var(--text) 6%) 50%,
-    var(--surface) 70%
-  );
-  background-size: 300% 100%;
-  animation: media-skeleton 1.4s ease-in-out infinite;
-  box-shadow: none;
+.media-skeleton-art {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-lg);
+}
+.media-skeleton [data-square] .media-skeleton-art {
+  aspect-ratio: 1;
 }
 .media-skeleton-line {
   display: block;
@@ -334,12 +354,4 @@
 .media-skeleton-line + .media-skeleton-line {
   width: 40%;
   margin-top: 0.5rem;
-}
-@keyframes media-skeleton {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
 }
