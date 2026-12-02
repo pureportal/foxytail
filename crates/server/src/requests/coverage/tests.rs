@@ -1,3 +1,4 @@
+mod books;
 mod fixtures;
 mod music;
 mod release_groups;
@@ -74,6 +75,7 @@ async fn canonical_catalog_fulfills_requests_and_recovers_without_downloading() 
         .unwrap();
         television::verify(&state, &identity, &headers, root.path()).await;
         music::verify(&state, &identity, root.path()).await;
+        books::verify(&state, &identity, root.path()).await;
         release_groups::verify(&state, &identity, root.path()).await;
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM acquisitions")

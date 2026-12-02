@@ -286,6 +286,9 @@ pub(crate) async fn library(state: &AppState, library: Uuid) -> ApiResult<()> {
                 OR EXISTS(SELECT 1 FROM music_releases m WHERE m.library_id=$3 AND m.external_id::text=r.source_metadata->'reference'->>'id')
                 OR EXISTS(SELECT 1 FROM music_release_groups g WHERE g.library_id=$3 AND g.external_id::text=r.source_metadata->'reference'->>'id')
                 OR EXISTS(SELECT 1 FROM acquisitions a WHERE a.request_id=r.id AND a.library_id=$3 AND a.status='imported')
+                OR EXISTS(SELECT 1 FROM book_entries b CROSS JOIN LATERAL (SELECT r.source_metadata->'fields'->>'title' UNION ALL SELECT jsonb_path_query(r.source_metadata,'$.fields.edition_titles.*')#>>'{}') wanted(title)
+                          WHERE b.library_id=$3 AND lower(wanted.title) IN (lower(b.title),lower(b.series)))
+                OR r.reason='catalog_media_unavailable'
               ) ORDER BY r.id LIMIT 100
         "#).bind(cursor).bind(&kinds).bind(library).fetch_all(&state.db).await?;
         if requests.is_empty() {
