@@ -11871,6 +11871,70 @@
         ]
       }
     },
+    "/api/v1/removed-titles": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_removed_titles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedTitles"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "catalog_purge_removed_titles",
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/request-policy-profiles": {
       "get": {
         "tags": [
@@ -28039,6 +28103,18 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "RemovedTitles": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

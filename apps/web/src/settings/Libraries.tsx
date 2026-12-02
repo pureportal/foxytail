@@ -5,6 +5,7 @@ import { isStandardLibrary, librarySections, startLibraryScan } from "@foxytail/
 import { MetadataPolicy } from "../MetadataPolicy";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
+import { RemovedTitles } from "./RemovedTitles";
 import { StandardLibraryCard } from "./StandardLibraryCard";
 import { LibraryScanSchedule } from "../LibraryScanSchedule";
 import { ActionDialog } from "../ActionDialog";
@@ -87,6 +88,7 @@ export function LibrarySettings({
           />
         ))}
       </ul>
+      <RemovedTitles api={api} revision={libraries} run={run} />
       {scanLibrary && (
         <LibraryScanSchedule api={api} library={scanLibrary} onClose={() => setScanLibrary(null)} />
       )}

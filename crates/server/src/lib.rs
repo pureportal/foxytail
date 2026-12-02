@@ -252,6 +252,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/libraries",get(catalog::libraries::list).post(catalog::libraries::create))
         .route("/api/v1/libraries/{id}",patch(catalog::libraries::update).delete(catalog::deletion::delete))
         .route("/api/v1/storage/disks",get(catalog::disks::inspect))
+        .route("/api/v1/removed-titles",get(catalog::removed_titles::count).delete(catalog::removed_titles::purge))
         .route("/api/v1/libraries/standard",post(catalog::layout::create))
         .route("/api/v1/libraries/{id}/roots",post(catalog::layout::add_root))
         .route("/api/v1/libraries/{id}/folders",post(catalog::libraries::add_folder))

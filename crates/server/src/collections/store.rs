@@ -10,7 +10,7 @@ use serde_json::Value;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-pub(super) const SUMMARY: &str = "jsonb_build_object('id',c.id,'library_id',c.library_id,'name',c.name,'revision',c.revision,'protected',l.protected,'entry_count',(SELECT count(*) FROM collection_entries e WHERE e.collection_id=c.id))";
+pub(super) const SUMMARY: &str = "jsonb_build_object('id',c.id,'library_id',c.library_id,'name',c.name,'revision',c.revision,'protected',l.protected,'entry_count',(SELECT count(*) FROM collection_entries e WHERE e.collection_id=c.id AND num_nonnulls(e.item_id,e.series_id,e.release_id,e.movie_id)=1))";
 pub(super) const CHOICE: &str = "jsonb_build_object('target',jsonb_build_object('type',t.target_type,'id',t.id),'library_id',t.library_id,'title',t.title,'kind',t.kind,'year',t.year,'protected',l.protected,'available',l.available AND t.available,'watchlisted',EXISTS(SELECT 1 FROM watchlist w WHERE w.profile_id=$2 AND (w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie'))) || jsonb_strip_nulls(jsonb_build_object('artwork',(SELECT jsonb_build_object('kind',link.target_kind,'id',link.target_id,'fingerprint',link.fingerprint,'backdrop_fingerprint',link.backdrop_fingerprint) FROM artwork_links link JOIN artwork_blobs blob USING(library_id,fingerprint) WHERE link.target_kind=t.target_type AND link.target_id=t.id AND link.library_id=t.library_id AND blob.ready)))";
 pub(super) fn targets() -> &'static str {
     "WITH targets AS (
@@ -63,7 +63,7 @@ pub(super) async fn owned(
     revision: Option<i64>,
 ) -> ApiResult<(Uuid, i64)> {
     let library_id: Option<Uuid> =
-        sqlx::query_scalar("SELECT library_id FROM collections WHERE id=$1 AND profile_id=$2")
+        sqlx::query_scalar("SELECT library_id FROM collections WHERE id=$1 AND profile_id=$2 AND library_id IS NOT NULL")
             .bind(id)
             .bind(identity.profile_id)
             .fetch_optional(&mut **tx)
@@ -75,7 +75,7 @@ pub(super) async fn owned(
     )
     .await?;
     let row: Option<(Uuid, i64)> = sqlx::query_as(
-        "SELECT library_id,revision FROM collections WHERE id=$1 AND profile_id=$2 FOR UPDATE",
+        "SELECT library_id,revision FROM collections WHERE id=$1 AND profile_id=$2 AND library_id IS NOT NULL FOR UPDATE",
     )
     .bind(id)
     .bind(identity.profile_id)

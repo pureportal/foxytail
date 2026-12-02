@@ -2799,6 +2799,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/removed-titles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["catalog_removed_titles"];
+    put?: never;
+    post?: never;
+    delete: operations["catalog_purge_removed_titles"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/request-policy-profiles": {
     parameters: {
       query?: never;
@@ -6346,6 +6362,9 @@ export interface components {
       id: string;
       local: boolean;
       name: string;
+    };
+    RemovedTitles: {
+      count: number;
     };
     ReportingPolicy: {
       enabled: boolean;
@@ -14233,6 +14252,58 @@ export interface operations {
         "application/json": components["schemas"]["RemoteCommand"];
       };
     };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_removed_titles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RemovedTitles"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_purge_removed_titles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       204: {
         headers: {

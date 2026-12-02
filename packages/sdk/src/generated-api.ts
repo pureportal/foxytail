@@ -884,6 +884,11 @@ export function catalog_libraries(
   >(route, "GET", undefined, options);
 }
 
+export function catalog_purge_removed_titles(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/removed-titles";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
 export function catalog_remove_library_folder(
   api: Api,
   parameters: operations["catalog_remove_library_folder"]["parameters"]["path"],
@@ -893,6 +898,16 @@ export function catalog_remove_library_folder(
     .replace("{id}", encodeURIComponent(String(parameters["id"])))
     .replace("{folder_id}", encodeURIComponent(String(parameters["folder_id"])));
   return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function catalog_removed_titles(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["catalog_removed_titles"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/removed-titles";
+  return api.request<
+    operations["catalog_removed_titles"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function catalog_scan(

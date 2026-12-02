@@ -24,6 +24,8 @@ pub mod import;
 pub mod layout;
 pub mod libraries;
 pub mod ordering;
+pub(crate) mod removal;
+pub mod removed_titles;
 pub(crate) mod roots;
 pub mod schedule;
 pub mod sections;

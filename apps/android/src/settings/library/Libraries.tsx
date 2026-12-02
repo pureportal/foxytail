@@ -9,6 +9,7 @@ import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
 import { LibraryScanSchedule } from "./LibraryScanSchedule";
 import { MetadataPolicy } from "./MetadataPolicy";
+import { RemovedTitles } from "./RemovedTitles";
 import { StandardLibraryCard } from "./StandardLibraryCard";
 import type { Run } from "./actions";
 
@@ -83,6 +84,7 @@ export function LibrarySettings({
             );
           })
       )}
+      {libraries && <RemovedTitles api={api} revision={libraries} run={run} />}
       {adding && <LibraryForm api={api} close={() => setAdding(false)} saved={refresh} />}
       {scheduleLibrary && (
         <LibraryScanSchedule
