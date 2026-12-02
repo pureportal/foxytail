@@ -74,6 +74,7 @@ const detail = {
     },
   ],
   related: [{ id: "universe-star-wars", kind: "universe", name: "Star Wars" }],
+  auto_request: { enabled: false, requested: 0, last_run_at: null, last_error: null },
 };
 
 async function franchiseFixture(page: Page) {
@@ -166,4 +167,34 @@ test("movies offer franchises as a view with progress", async ({ page }) => {
   await page.getByRole("button", { name: "In progress" }).click();
   await page.getByRole("button", { name: /Star Wars Collection/ }).click();
   await expect(page.getByRole("button", { name: "Star Wars", exact: true })).toBeVisible();
+});
+
+test("an administrator turns on auto download for a whole franchise", async ({ page }) => {
+  await franchiseFixture(page);
+  let state = detail.auto_request;
+  const saved: unknown[] = [];
+  await page.route("**/api/v1/franchises/collection-10/auto-request", async (route) => {
+    const body = route.request().postDataJSON() as { enabled: boolean };
+    saved.push(body);
+    state = { ...state, enabled: body.enabled };
+    await route.fulfill({ json: state });
+  });
+  await page.route("**/api/v1/franchises/collection-10", (route) =>
+    route.fulfill({ json: { ...detail, auto_request: state } }),
+  );
+  await page.goto("/franchises/collection-10");
+  await page.getByRole("button", { name: "Auto download", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Auto download Star Wars Collection" });
+  await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(saved).toEqual([{ enabled: true }]);
+  const toggle = page.getByRole("button", { name: "Auto download is on", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Auto download", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(saved).toEqual([{ enabled: true }, { enabled: false }]);
 });
