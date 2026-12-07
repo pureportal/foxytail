@@ -187,8 +187,8 @@ docker compose logs -f server worker
 - [Product specification](docs/PRODUCT_SPECIFICATION.md), [architecture decisions](docs/ARCHITECTURE_DECISIONS.md) and [security model](docs/SECURITY_MODEL.md)
 - Releases are automatic: run `pnpm version:patch` (or `version:minor` / `version:major`), commit and push to `main`. GitHub Actions builds the Docker image, the Android apps and the Windows installer and publishes the release.
 
-## 📄 License
+## Licence
 
-Foxytail is licensed under the [Apache License 2.0](LICENSE). Bundled third-party components keep their own licenses — see [third-party notices](docs/THIRD_PARTY_NOTICES.md).
+Foxytail is licensed under the [Fair Core License, Version 1.0, ALv2 Future License](LICENSE.md). Each release becomes available under the Apache License 2.0 two years after it is published. Paid features need a plan from PurePortal.
 
 Use Foxytail only with media and download sources you are allowed to access. Foxytail doesn't include any media, indexer or Usenet subscription.

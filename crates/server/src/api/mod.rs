@@ -53,7 +53,7 @@ impl Modify for Security {
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Foxytail API", version = "1.0.0", license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")),
+    info(title = "Foxytail API", version = "1.0.0", license(name = "FCL-1.0-ALv2", url = "https://fcl.dev/")),
     modifiers(&Security),
     components(schemas(crate::artwork::models::ArtworkVariant, crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::ordering::SortOrder, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::youtube::models::YoutubeUploadKind, crate::auto_requests::AutoRequestKind, crate::auto_requests::AutoRequestList, crate::collections::models::ChoiceKind, crate::collections::models::WatchlistKind, crate::collections::models::WatchlistSort)),
     paths(

@@ -2,6 +2,7 @@
   "name": "@foxytail/windows",
   "version": "0.49.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "dev": "tauri dev",
     "build": "node ../../scripts/build-windows.mjs",

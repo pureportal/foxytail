@@ -4,8 +4,8 @@
     "title": "Foxytail API",
     "description": "",
     "license": {
-      "name": "Apache-2.0",
-      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      "name": "FCL-1.0-ALv2",
+      "url": "https://fcl.dev/"
     },
     "version": "1.0.0"
   },
