@@ -26,3 +26,4 @@ artifacts/
 apps/android/android/app/src/main/assets/index.android.bundle
 dump.rdb
 __pycache__/
+/THIRD_PARTY_NOTICES.md
