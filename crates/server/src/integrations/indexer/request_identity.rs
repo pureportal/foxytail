@@ -6,11 +6,48 @@ use crate::{metadata::providers::Patch, requests::scope::RequestScope};
 #[cfg(test)]
 mod tests;
 
+const IDENTITY_REVIEW: &str = "identity_requires_review";
+
 fn clear_review(assessment: &mut ReleaseAssessment, release: &IndexedRelease) {
     assessment.review_required = release.inner_archive;
     assessment
         .reasons
-        .retain(|reason| reason != "identity_requires_review");
+        .retain(|reason| reason != IDENTITY_REVIEW);
+}
+
+pub(crate) fn needs_identity_check(assessment: &ReleaseAssessment) -> bool {
+    assessment.eligible
+        && assessment
+            .reasons
+            .iter()
+            .any(|reason| reason == IDENTITY_REVIEW)
+}
+
+pub(crate) fn apply_check(assessment: &mut ReleaseAssessment, verdict: &str) {
+    if !needs_identity_check(assessment) {
+        return;
+    }
+    match verdict {
+        "same" => {
+            assessment
+                .reasons
+                .retain(|reason| reason != IDENTITY_REVIEW);
+            assessment
+                .reasons
+                .push("identity_confirmed_by_assistant".into());
+            assessment.review_required = assessment
+                .reasons
+                .iter()
+                .any(|reason| reason.ends_with("_requires_review"));
+        }
+        "different" => {
+            assessment.eligible = false;
+            assessment
+                .reasons
+                .push("identity_rejected_by_assistant".into());
+        }
+        _ => {}
+    }
 }
 
 fn without_article(title: &str) -> &str {
@@ -72,7 +109,9 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
     if identity_matched {
         assessment.score += 200;
         assessment.reasons.push("provider_identity_matched".into());
-        clear_review(assessment, release);
+        if !known_title || title_matched {
+            clear_review(assessment, release);
+        }
         return;
     }
     if !known_title {

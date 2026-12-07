@@ -12,6 +12,7 @@ use uuid::Uuid;
 pub enum Task {
     ImportIdentity,
     ReleaseNames,
+    ReleaseIdentity,
     ReleasePick,
     BookExplain,
     BookTranslate,
@@ -24,9 +25,10 @@ pub enum Task {
 }
 
 impl Task {
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::ImportIdentity,
         Self::ReleaseNames,
+        Self::ReleaseIdentity,
         Self::ReleasePick,
         Self::BookExplain,
         Self::BookTranslate,
@@ -42,6 +44,7 @@ impl Task {
         match self {
             Self::ImportIdentity => "import_identity",
             Self::ReleaseNames => "release_names",
+            Self::ReleaseIdentity => "release_identity",
             Self::ReleasePick => "release_pick",
             Self::BookExplain => "book_explain",
             Self::BookTranslate => "book_translate",

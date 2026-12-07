@@ -65,6 +65,7 @@ const attentionReasons: Record<string, Explanation> = {
 type SearchState = Explanation & { tone: RequestTone };
 
 const searchStates: Record<string, SearchState> = {
+  automatic_identity_check: { label: "Checking releases", detail: null, tone: "working" },
   automatic_identity_review: {
     label: "Choose a release",
     detail: "None could be confirmed automatically.",

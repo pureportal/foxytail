@@ -121,6 +121,13 @@ pub(super) async fn execute(
             )
             .await
         }
+        "ai_release_identity" => {
+            crate::integrations::indexer::identity::review(
+                state,
+                serde_json::from_value(payload["request_id"].clone())?,
+            )
+            .await
+        }
         "acquisition_import" => crate::acquisition_import::run(
             state,
             serde_json::from_value(payload["acquisition_id"].clone())?,

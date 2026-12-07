@@ -19,6 +19,8 @@ export const releaseReasons: Record<string, string> = {
   episode_scope_requires_review: "Check the season and episodes before downloading.",
   absolute_numbering_requires_review: "Check absolute numbering before downloading.",
   identity_requires_review: "Check the title and edition before downloading.",
+  identity_confirmed_by_assistant: "Confirmed by AI",
+  identity_rejected_by_assistant: "Another title, according to AI",
   category_mismatch: "Wrong category",
   password_required: "Password required",
   inner_archive_requires_review: "Inner archive requires review",

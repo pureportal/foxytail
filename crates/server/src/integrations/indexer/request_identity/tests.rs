@@ -194,3 +194,55 @@ fn adult_movies_match_their_title_without_a_year_only_in_adult_categories() {
     assert!(!other.eligible);
     assert!(other.reasons.contains(&"title_mismatch".to_owned()));
 }
+
+#[test]
+fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
+    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"487672","locale":"en-US"},"fields":{"title":"Reign of the Supermen","year":2019},"aliases":["Le Règne des Supermen"],"external_ids":{"imdb:movie":{"id":"tt7167686"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    let check = |title: &str| {
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"imdb_id":"tt7167686","tmdb_id":"487672"})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Title,
+        );
+        assessment
+    };
+    let named = check("Reign.of.the.Supermen.2019.1080p.BluRay.x264-GRP");
+    assert!(named.eligible && !named.review_required);
+    let combined = check("The.Death.and.Return.of.Superman.2019.German.DL.1080p.BluRay.AV1");
+    assert!(combined.eligible);
+    assert!(combined.review_required);
+    assert!(needs_identity_check(&combined));
+    assert!(
+        combined
+            .reasons
+            .contains(&"provider_identity_matched".to_owned())
+    );
+}
+
+#[test]
+fn assistant_verdicts_settle_identity_reviews() {
+    let release: IndexedRelease = serde_json::from_value(json!({"title":"Alien.Cubed.1992.1080p","size":1024,"categories":[2000],"passworded":false,"inner_archive":false})).unwrap();
+    let pending = || policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
+    let mut same = pending();
+    apply_check(&mut same, "same");
+    assert!(same.eligible && !same.review_required);
+    assert!(!needs_identity_check(&same));
+    let mut different = pending();
+    apply_check(&mut different, "different");
+    assert!(!different.eligible);
+    assert!(
+        different
+            .reasons
+            .contains(&"identity_rejected_by_assistant".to_owned())
+    );
+    let mut unsure = pending();
+    apply_check(&mut unsure, "unsure");
+    assert!(unsure.eligible && unsure.review_required);
+    let mut scoped = pending();
+    scoped.reasons.push("episode_scope_requires_review".into());
+    apply_check(&mut scoped, "same");
+    assert!(scoped.review_required);
+}

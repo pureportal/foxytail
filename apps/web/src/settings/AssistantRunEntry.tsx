@@ -13,6 +13,7 @@ import { Icon, type IconName } from "../Icon";
 const taskIcons: Record<AssistantTask, IconName> = {
   import_identity: "review",
   release_names: "search",
+  release_identity: "review",
   release_pick: "download",
   book_explain: "book",
   book_translate: "languages",

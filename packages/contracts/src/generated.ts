@@ -4291,6 +4291,7 @@ export interface components {
     AssistantTask:
       | "import_identity"
       | "release_names"
+      | "release_identity"
       | "release_pick"
       | "book_explain"
       | "book_translate"

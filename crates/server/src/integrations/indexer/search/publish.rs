@@ -2,8 +2,9 @@ use super::{Prepared, snapshot};
 use crate::{
     error::{ApiError, ApiResult},
     integrations::indexer::{
-        judge,
+        identity, judge,
         models::{ReleaseCandidate, ReleaseSearchResult},
+        request_identity,
     },
     requests::coverage,
 };
@@ -72,8 +73,12 @@ pub(crate) async fn publish(
         episodes: &episodes,
         languages: &languages,
     };
+    let checks = identity::checks(tx, id).await?;
     for (guid, mut release) in releases {
-        let assessment = judge::evaluate(&mut release, &subject);
+        let mut assessment = judge::evaluate(&mut release, &subject);
+        if let Some(verdict) = checks.get(&release.title.to_lowercase()) {
+            request_identity::apply_check(&mut assessment, verdict);
+        }
         let candidate = ReleaseCandidate {
             id: Uuid::new_v4(),
             search_id,

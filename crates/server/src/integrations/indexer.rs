@@ -1,5 +1,6 @@
 pub(crate) mod automatic;
 pub mod browse;
+pub(crate) mod identity;
 pub(crate) mod judge;
 pub(crate) mod maintenance;
 pub mod models;
