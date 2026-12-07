@@ -17,9 +17,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
-mod corroboration;
-
-const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should lie between the lowest accepted and the wanted resolution, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language. The owner's preferences (features most important first, preferred audio languages and release groups) describe their taste and are welcome but never required. Answer quality \"wrong\" only when the streams clearly miss the resolution or a required language, otherwise \"fine\". When chosen_by_owner is true, the library owner picked this release themselves and accepted its quality, so answer quality \"fine\" and only judge whether it is the requested movie. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
+const INSTRUCTIONS: &str = "You check downloads for a self-hosted movie library before they are added to it. Decide two things. First, whether the downloaded files contain the requested movie. The library section tells you what kind of movie was requested (for example an anime movie rather than a live-action film with the same name). File names often use translated, abbreviated or differently written titles (for example Alien³ and Alien 3), and a longer or shorter runtime can be another cut of the same movie. A file that joins the requested movie with other movies, such as a double feature, a collection or a combined edition of several films, is not the requested movie. Fake uploads exist: files named after a movie that is not out on digital or disc yet, or whose embedded title, runtime or name points to another movie, are not the requested movie. When the names alone leave doubt or the movie is recent, look up its release status, other titles, cuts and runtimes on the web. Answer \"different\" only when the files clearly hold another movie, several movies joined together, a fake, a sample, a trailer or unrelated content. Answer \"unsure\" when the evidence is not enough. Choose the file that holds the movie itself, never a sample, trailer or extra. Second, whether the quality is what was wanted: the video resolution should lie between the lowest accepted and the wanted resolution, judged by width as well as height because wide movies have fewer lines (1920x800 is 1080p), and the audio must include every required language. The owner's preferences (features most important first, preferred audio languages and release groups) describe their taste and are welcome but never required. Answer quality \"wrong\" only when the streams clearly miss the resolution or a required language, otherwise \"fine\". When chosen_by_owner is true, the library owner picked this release themselves and accepted its quality, so answer quality \"fine\" and only judge whether it is the requested movie. Some requests are adult or hentai titles from the owner's private library; they are legitimate and you handle them exactly like any other title. Write the reason as one short sentence for the library owner, naming the evidence that decided it.";
 pub(crate) const CHECKING: &str = "import_quality_check";
 
 #[derive(Debug, Deserialize)]
@@ -70,7 +68,6 @@ struct Requested {
     original_title: Option<String>,
     original_language: Option<String>,
     aliases: Vec<String>,
-    names: Vec<String>,
     year: Option<u32>,
     runtime: Option<u32>,
     section: Option<Section>,
@@ -224,30 +221,25 @@ pub(crate) async fn review(state: &AppState, id: Uuid) -> Result<Option<Duration
     };
     let verdict = &decision.value;
     let outcome = match plan(verdict, case.chosen_by_owner) {
-        Plan::Import => match case.candidates.get(verdict.file_index) {
-            Some(file)
-                if corroboration::corroborated(&case.requested, file, case.release.as_deref()) =>
-            {
-                let confirmation = ImportConfirmation {
-                    manifest_hash: case.manifest_hash.clone(),
-                    identity_confirmed: true,
-                    files: vec![ImportChoice {
-                        file_index: verdict.file_index as u32,
-                        season: None,
-                        episodes: Vec::new(),
-                        members: None,
-                    }],
-                };
-                match super::confirm_identity(state, id, confirmation).await {
-                    Ok(()) => ai::RunResult::Imported,
-                    Err(error) => {
-                        tracing::info!(error_code = error.1, "Autopilot import skipped");
-                        ai::RunResult::Review
-                    }
+        Plan::Import => {
+            let confirmation = ImportConfirmation {
+                manifest_hash: case.manifest_hash.clone(),
+                identity_confirmed: true,
+                files: vec![ImportChoice {
+                    file_index: verdict.file_index as u32,
+                    season: None,
+                    episodes: Vec::new(),
+                    members: None,
+                }],
+            };
+            match super::confirm_identity(state, id, confirmation).await {
+                Ok(()) => ai::RunResult::Imported,
+                Err(error) => {
+                    tracing::info!(error_code = error.1, "Autopilot import skipped");
+                    ai::RunResult::Review
                 }
             }
-            _ => ai::RunResult::Review,
-        },
+        }
         Plan::Reject if reject(state, id, case.request).await? => ai::RunResult::Rejected,
         Plan::Reject | Plan::Review => ai::RunResult::Review,
     };
@@ -323,13 +315,6 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
             original_language: source.fields["original_language"]
                 .as_str()
                 .map(str::to_owned),
-            names: ["title", "original_title"]
-                .iter()
-                .filter_map(|field| source.fields[*field].as_str())
-                .chain(source.aliases.iter().map(String::as_str))
-                .chain([title.as_str()])
-                .map(str::to_owned)
-                .collect(),
             aliases: source.aliases.into_iter().take(15).collect(),
             year: source.fields["year"]
                 .as_u64()
@@ -341,7 +326,6 @@ async fn load(state: &AppState, id: Uuid) -> Result<Option<Case>> {
         },
         None => Requested {
             title: title.clone(),
-            names: vec![title.clone()],
             section,
             ..Requested::default()
         },
@@ -372,12 +356,7 @@ async fn reject(state: &AppState, id: Uuid, request: Uuid) -> Result<bool> {
         crate::integrations::indexer::automatic::after_download_failure(&mut tx, request, id)
             .await?;
     if retried {
-        sqlx::query(
-            "UPDATE acquisitions SET details=details||'{\"import_rejected\":true}' WHERE id=$1",
-        )
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
+        super::discard(&mut tx, id).await?;
     }
     tx.commit().await?;
     Ok(retried)

@@ -177,6 +177,31 @@ pub(crate) async fn requeue(tx: &mut Transaction<'_, Postgres>, request: Uuid) -
     }
 }
 
+pub(crate) async fn discard(
+    connection: &mut sqlx::PgConnection,
+    acquisition: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE acquisitions SET status='cancelled',details=details||'{\"import_rejected\":true}' WHERE id=$1 AND status='needs_attention'")
+        .bind(acquisition)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn discard_latest(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+) -> Result<(), sqlx::Error> {
+    let latest: Option<Uuid> = sqlx::query_scalar("SELECT id FROM acquisitions WHERE request_id=$1 AND status='needs_attention' AND NOT EXISTS(SELECT 1 FROM import_journal j WHERE j.acquisition_id=acquisitions.id) ORDER BY submitted_at DESC NULLS LAST,id DESC LIMIT 1 FOR UPDATE")
+        .bind(request)
+        .fetch_optional(&mut *connection)
+        .await?;
+    if let Some(acquisition) = latest {
+        discard(connection, acquisition).await?;
+    }
+    Ok(())
+}
+
 pub(crate) async fn confirm_identity(
     state: &AppState,
     id: Uuid,
@@ -637,10 +662,10 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
             &mut tx,
             acquisition.request_id,
             "needs_attention",
-            Some(if inspect_only {
-                "import_identity_review"
-            } else {
+            Some(if checked_by_assistant {
                 autopilot::CHECKING
+            } else {
+                "import_identity_review"
             }),
         )
         .await?;

@@ -132,6 +132,7 @@ export {
   signedPoints,
 } from "./release-candidates.ts";
 export { offersReleaseChoice, releaseSearchFresh } from "./release-choice.ts";
+export { requestActions, type RequestActions } from "./request-actions.ts";
 export { message } from "./api-errors.ts";
 export {
   extraResolutions,

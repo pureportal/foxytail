@@ -87,7 +87,7 @@ pub async fn create(
     Ok(Json(creation::create(&state, &identity, &request).await?))
 }
 const LIBRARY_LANGUAGES: &str = "ARRAY(SELECT DISTINCT language FROM request_items ri JOIN book_entries b ON b.item_id=ri.item_id CROSS JOIN unnest(b.languages) AS language WHERE ri.request_id=r.id ORDER BY 1)";
-const ASSISTANT_NOTE: &str = "(SELECT jsonb_build_object('task',a.task,'result',a.result,'summary',a.summary,'created_at',a.created_at) FROM ai_runs a WHERE a.request_id=r.id AND a.state='answered' AND a.summary IS NOT NULL AND a.created_at>=coalesce((SELECT max(h.created_at) FROM request_history h WHERE h.request_id=r.id AND h.status='monitoring'),'-infinity') AND ((r.status='monitoring' AND a.task='release_names') OR (r.status='needs_attention' AND ((a.task='request_recovery' AND a.result='waiting') OR (a.task='import_identity' AND a.result IN ('review','rejected') AND r.reason IN ('import_identity_review','import_identity_mismatch')))) OR (r.status IN ('selected','submitted','downloading') AND a.task='release_pick')) ORDER BY a.created_at DESC,a.id DESC LIMIT 1)";
+const ASSISTANT_NOTE: &str = "(SELECT jsonb_build_object('task',a.task,'result',a.result,'summary',a.summary,'created_at',a.created_at) FROM ai_runs a WHERE a.request_id=r.id AND a.state='answered' AND a.summary IS NOT NULL AND a.created_at>=coalesce((SELECT max(h.created_at) FROM request_history h WHERE h.request_id=r.id AND h.status='monitoring'),'-infinity') AND ((r.status='monitoring' AND a.task IN ('release_names','release_identity')) OR (r.status='needs_attention' AND ((a.task='request_recovery' AND a.result='waiting') OR (a.task='import_identity' AND a.result IN ('review','rejected') AND r.reason IN ('import_identity_review','import_identity_mismatch')))) OR (r.status IN ('selected','submitted','downloading') AND a.task='release_pick')) ORDER BY a.created_at DESC,a.id DESC LIMIT 1)";
 const RELEASE: &str = "(SELECT jsonb_build_object('date',d.details->>'release_date','home_date',d.details->>'home_release_date') FROM title_details d WHERE d.provider='tmdb' AND r.provider IN ('tmdb:movie','tmdb:tv') AND d.entity=split_part(r.provider,':',2) AND d.provider_id=r.external_id AND d.details IS NOT NULL)";
 
 pub(crate) fn automatic_sql(request: &str) -> String {
@@ -235,7 +235,7 @@ pub async fn transition(
             && matches!(
                 (old.as_str(), input.status.as_str()),
                 ("awaiting_approval", "monitoring" | "rejected")
-                    | ("needs_attention", "monitoring")
+                    | ("needs_attention" | "monitoring", "monitoring")
             )
     };
     if !permitted {
@@ -284,7 +284,24 @@ pub async fn transition(
             tx.commit().await?;
             return Ok(StatusCode::NO_CONTENT);
         }
+        crate::acquisition_import::discard_latest(&mut tx, id).await?;
         crate::integrations::indexer::monitor::search_now(&mut tx, id).await?;
+    }
+    if old == "monitoring" && input.status == "monitoring" {
+        crate::integrations::indexer::identity::forget_unsure(&mut tx, id).await?;
+        if crate::integrations::indexer::monitor::search_now(&mut tx, id).await? {
+            crate::jobs::enqueue_in(
+                &mut tx,
+                "release_search",
+                json!({"request_id": id}),
+                format!("release_search:{id}"),
+            )
+            .await?;
+        } else {
+            crate::integrations::indexer::monitor::automate(&mut tx, id).await?;
+        }
+        tx.commit().await?;
+        return Ok(StatusCode::NO_CONTENT);
     }
     record_change(&mut tx, id, &input.status, input.reason.as_deref()).await?;
     if input.status == "monitoring" && !coverage::refresh_in(&mut tx, id).await? {

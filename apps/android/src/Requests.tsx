@@ -11,6 +11,7 @@ import {
   requestGroupCounts,
   requestGroupLabels,
   requestKindLabels,
+  requestActions,
   requestList,
   requestQuotaMessage,
   requestSettled,
@@ -20,7 +21,7 @@ import {
   type TitleTarget,
   offersReleaseChoice,
 } from "@foxytail/features";
-import { requests_detail, requests_quota, type Api } from "@foxytail/sdk";
+import { downloads_action, requests_detail, requests_quota, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import {
   Button,
@@ -48,8 +49,6 @@ import { useListMemory } from "./useListMemory";
 type RequestView = "episodes" | "media" | "searches" | "releases" | "files";
 
 const allGroups = Object.keys(requestGroupLabels) as RequestGroup[];
-const reviewReasons = ["import_identity_review", "import_scope_unresolved"];
-const importReasons = ["import_failed", "import_storage_full"];
 
 function toggled<Value>(values: readonly Value[], value: Value) {
   return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
@@ -160,6 +159,27 @@ export function Requests({
     if (scope !== generation.current) return;
     if (titles.length === 1) openTitle(titles[0]!.target);
     else setAvailable(id);
+  }
+  async function checkAgain(request: MediaRequest) {
+    await downloads_action(api, {
+      action: "reinspect",
+      download_id: request.download!.download_id!,
+    });
+    await refresh();
+  }
+  function searchAgain(request: MediaRequest) {
+    if (!requestActions(request).discardsDownload) {
+      void run(() => transition(request.id, "monitoring"));
+      return;
+    }
+    showDialog("Delete the downloaded files and look for another release?", undefined, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Search again",
+        style: "destructive",
+        onPress: () => void run(() => transition(request.id, "monitoring")),
+      },
+    ]);
   }
   function cancel(request: MediaRequest) {
     showDialog(`Stop downloading ${request.title}?`, undefined, [
@@ -390,10 +410,7 @@ export function Requests({
           if (view === "files") setFiles(item.id);
         };
         const returning = (view: RequestView) => memory.focusProps(`${item.id}:${view}`);
-        const reason = item.reason ?? "";
-        const attention = item.status === "needs_attention";
-        const reviewing =
-          attention && reviewReasons.includes(reason) && Boolean(item.download?.download_id);
+        const actions = requestActions(item);
         return (
           <RequestCard api={api} request={item}>
             {identity.admin && item.status === "awaiting_approval" && (
@@ -411,7 +428,7 @@ export function Requests({
                 {...returning("releases")}
               />
             )}
-            {identity.admin && reviewing && (
+            {identity.admin && actions.reviewFiles && (
               <Button
                 title="Review files"
                 primary
@@ -419,11 +436,25 @@ export function Requests({
                 {...returning("files")}
               />
             )}
-            {identity.admin && attention && !reviewing && (
+            {identity.admin && actions.checkAgain && (
               <Button
-                title={importReasons.includes(reason) ? "Retry import" : "Search again"}
+                title="Check again"
+                primary={!actions.reviewFiles}
+                action={() => void run(() => checkAgain(item))}
+              />
+            )}
+            {identity.admin && actions.retryImport && (
+              <Button
+                title="Retry import"
                 primary
                 action={() => void run(() => transition(item.id, "monitoring"))}
+              />
+            )}
+            {identity.admin && actions.searchAgain && (
+              <Button
+                title="Search again"
+                primary={!actions.checkAgain && item.status !== "monitoring"}
+                action={() => searchAgain(item)}
               />
             )}
             {(item.status === "available" ||

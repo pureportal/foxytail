@@ -8,6 +8,7 @@ import {
   languageName,
   offersReleaseChoice,
   releaseFacts,
+  requestActions,
   requestAge,
   requestKindLabels,
   requestOrigin,
@@ -16,7 +17,7 @@ import {
   skippedFileText,
   type TitleTarget,
 } from "@foxytail/features";
-import { requests_detail, type Api } from "@foxytail/sdk";
+import { downloads_action, requests_detail, type Api } from "@foxytail/sdk";
 import type { Identity, Item, MediaRequest } from "@foxytail/contracts";
 import { ActionDialog } from "./ActionDialog";
 import { useConfirm } from "./Confirmation";
@@ -29,8 +30,6 @@ import { RequestImport } from "./RequestImport";
 import { RequestProgressView } from "./RequestProgress";
 import { RequestSearches } from "./RequestSearches";
 
-const reviewReasons = ["import_identity_review", "import_scope_unresolved"];
-const importReasons = ["import_failed", "import_storage_full"];
 const pendingMedia = ["episodes_pending", "media_pending", "languages_pending"];
 const cancellable = ["awaiting_approval", "monitoring", "needs_attention"];
 
@@ -131,7 +130,7 @@ export function RequestCard({
   const download = request.download;
   const facts = download?.release_title ? releaseFacts(download.traits) : [];
   const reason = request.reason ?? "";
-  const attention = request.status === "needs_attention";
+  const actions = requestActions(request);
   const showsMedia = request.status === "available" || pendingMedia.includes(reason);
   const singleVideo = media?.length === 1 && (request.kind === "movie" || request.kind === "adult");
 
@@ -152,6 +151,20 @@ export function RequestCard({
       }
       setMedia(detail.items);
     });
+  };
+
+  const checkAgain = () =>
+    run(async () => {
+      await downloads_action(api, { action: "reinspect", download_id: download!.download_id! });
+      await refresh();
+    });
+
+  const searchAgain = async () => {
+    if (
+      !actions.discardsDownload ||
+      (await confirm("Delete the downloaded files and look for another release?", "Search again"))
+    )
+      await transition("monitoring");
   };
 
   const cancel = async () => {
@@ -240,13 +253,13 @@ export function RequestCard({
             <button onClick={() => void transition("rejected")}>Reject</button>
           </>
         )}
-        {admin && attention && reviewReasons.includes(reason) && download?.download_id && (
+        {admin && actions.reviewFiles && (
           <ActionDialog label="Review files" primary>
             {(close) => (
               <RequestImport
                 api={api}
                 request={request}
-                download={download.download_id!}
+                download={download!.download_id!}
                 run={run}
                 changed={async () => {
                   await refresh();
@@ -256,19 +269,29 @@ export function RequestCard({
             )}
           </ActionDialog>
         )}
-        {admin && attention && importReasons.includes(reason) && (
+        {admin && actions.checkAgain && (
+          <button
+            className={actions.reviewFiles ? undefined : "primary"}
+            onClick={() => void checkAgain()}
+          >
+            Check again
+          </button>
+        )}
+        {admin && actions.retryImport && (
           <button className="primary" onClick={() => void transition("monitoring")}>
             Retry import
           </button>
         )}
-        {admin &&
-          attention &&
-          !importReasons.includes(reason) &&
-          !(reviewReasons.includes(reason) && download?.download_id) && (
-            <button className="primary" onClick={() => void transition("monitoring")}>
-              Search again
-            </button>
-          )}
+        {admin && actions.searchAgain && (
+          <button
+            className={
+              actions.checkAgain || request.status === "monitoring" ? undefined : "primary"
+            }
+            onClick={() => void searchAgain()}
+          >
+            Search again
+          </button>
+        )}
         {showsMedia && !(media && singleVideo) && (
           <button className="button-with-icon" onClick={openMedia}>
             <Icon name={mediaAction(request.kind).icon} />
