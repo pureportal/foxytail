@@ -1,7 +1,7 @@
 name: Integration
 on:
   workflow_dispatch:
-permissions: {contents: read, packages: read}
+permissions: {contents: read}
 jobs:
   backend-and-web:
     runs-on: ubuntu-24.04
@@ -67,7 +67,7 @@ jobs:
           printf 'FOXYTAIL_TEST_7ZIP=%s\nFOXYTAIL_TEST_PAR2=%s\n' "$(command -v 7z)" "$(command -v par2)" >> "$GITHUB_ENV"
       - name: Start NNTP download test services
         run: bash scripts/start-download-test-service.sh
-      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.GITHUB_TOKEN }}"
+      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
       - run: pnpm install --frozen-lockfile
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -102,7 +102,7 @@ jobs:
           chmod +x apps/android/android/gradlew
           pnpm test:native:protocol
           export FOXYTAIL_TEST_SERVER_IMAGE="foxytail-container-test:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          PUREPORTAL_KIT_TOKEN="${{ secrets.PUREPORTAL_KIT_TOKEN }}" NODE_AUTH_TOKEN="${{ secrets.GITHUB_TOKEN }}" docker build --secret id=PUREPORTAL_KIT_TOKEN,env=PUREPORTAL_KIT_TOKEN --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --file deploy/Dockerfile.server --tag "$FOXYTAIL_TEST_SERVER_IMAGE" .
+          PUREPORTAL_KIT_TOKEN="${{ secrets.PUREPORTAL_KIT_TOKEN }}" NODE_AUTH_TOKEN="${{ secrets.PUREPORTAL_KIT_TOKEN }}" docker build --secret id=PUREPORTAL_KIT_TOKEN,env=PUREPORTAL_KIT_TOKEN --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --file deploy/Dockerfile.server --tag "$FOXYTAIL_TEST_SERVER_IMAGE" .
           export FOXYTAIL_TEST_DATABASE_CONTAINER="$FOXYTAIL_CI_POSTGRES"
           export FOXYTAIL_TEST_REDIS_CONTAINER="$FOXYTAIL_CI_REDIS"
           pnpm test:containers:cache
@@ -171,7 +171,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: {node-version: 24.14.1}
       - run: npm install -g pnpm@11.25.0
-      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.GITHUB_TOKEN }}"
+      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
       - run: pnpm install --frozen-lockfile
       - name: Verify backend reload recovery
         run: pnpm test:dev

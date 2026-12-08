@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   licences:
@@ -35,7 +34,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-about
-      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.GITHUB_TOKEN }}"
+      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
         working-directory: app
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: app

@@ -124,7 +124,7 @@ jobs:
           load: true
           secrets: |
             PUREPORTAL_KIT_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
-            NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
+            NODE_AUTH_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
           tags: ${{ env.IMAGE }}:${{ env.SMOKE_TAG }}
           cache-from: type=gha,scope=foxytail
           cache-to: type=gha,mode=max,scope=foxytail
@@ -190,7 +190,7 @@ jobs:
           push: true
           secrets: |
             PUREPORTAL_KIT_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
-            NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
+            NODE_AUTH_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=foxytail
@@ -203,7 +203,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
-      packages: read
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -258,7 +257,7 @@ jobs:
       - name: Install dependencies
         if: steps.signing.outputs.enabled == 'true'
         run: |
-          pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.GITHUB_TOKEN }}"
+          pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
           pnpm install --frozen-lockfile
 
       - name: Build phone and TV apps
@@ -292,7 +291,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
-      packages: read
     env:
       WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
       WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
@@ -318,7 +316,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.GITHUB_TOKEN }}"
+          pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
           pnpm install --frozen-lockfile
 
       - name: Validate update signing
