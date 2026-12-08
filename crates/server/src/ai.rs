@@ -3,7 +3,6 @@ pub mod api;
 mod cli;
 mod connections;
 pub(crate) mod history;
-mod install;
 mod openai;
 mod openrouter;
 mod provider;

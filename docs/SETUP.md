@@ -434,6 +434,19 @@ Server image builds default to two Cargo jobs. Use `--build-arg CARGO_BUILD_JOBS
 
 Music queue mutations return the updated queue and revision. `POST /api/v1/music/queue/navigate` applies select, advance, repeat, and shuffle actions atomically. SDK requests carry `X-Foxytail-Profile` after authentication; the server rejects a mismatched selected profile. Playback sessions retain their originating profile, and `music_only` plans exclude protected or non-music items throughout delivery.
 
+## AI connections
+
+Administrators connect AI providers under **Settings → AI**: an API key for OpenAI or Anthropic, OpenRouter's sign-in, or their own Codex, Claude Code or GitHub Copilot subscription. Subscriptions run the vendor's CLI on the worker; Foxytail never reads the CLI's credentials.
+
+| Variable | Meaning |
+| --- | --- |
+| `PUREPORTAL_AI_CLI` | `enabled` (default) or `disabled`. Instances PurePortal hosts set `disabled` and offer API providers only. |
+| `PUREPORTAL_AI_CLI_HOME` | Directory for CLI sign-ins, one subdirectory per CLI. Default: `MEDIA_DATA_ROOT/ai/homes`. |
+| `PUREPORTAL_AI_CLI_INSTALL_DIR` | Where missing CLIs are installed. Default: `MEDIA_DATA_ROOT/ai/tools`. |
+| `PUREPORTAL_AI_CLAUDE_PATH`, `PUREPORTAL_AI_CODEX_PATH`, `PUREPORTAL_AI_COPILOT_PATH` | Absolute path to a CLI you installed yourself. |
+
+Both defaults live in the `data` volume, so sign-ins and installed CLIs survive container updates. Set the variables on the server and worker services.
+
 ## Clients
 
 Build Windows with `pnpm --filter @foxytail/windows build`. The Tauri shell ships its local web assets and denies remote navigation and remote IPC. Configure `MEDIA_MPV_EXECUTABLE` to a separately audited mpv binary for native D3D11 playback. The binary is not redistributed in the installer. Compatible media uses browser playback if native startup fails, after the native player has stopped. Playback details identify the active player and the reason for a change. The native relay refuses upstream redirects. Native rendering and installer signing remain release gates.

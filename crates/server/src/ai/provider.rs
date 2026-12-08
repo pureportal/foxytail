@@ -1,8 +1,4 @@
-use super::{
-    Answer, Failure, Query, anthropic,
-    cli::{self, Tool},
-    openai, openrouter,
-};
+use super::{Answer, Failure, Query, anthropic, cli, openai, openrouter};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 
@@ -80,7 +76,7 @@ impl Provider {
     }
 
     pub fn access(self) -> Access {
-        match (self, self.tool()) {
+        match (self, self.cli()) {
             (Self::Openrouter, _) => Access::Redirect,
             (_, Some(_)) => Access::SignIn,
             (_, None) => Access::ApiKey,
@@ -88,29 +84,30 @@ impl Provider {
     }
 
     pub fn searches_web(self) -> bool {
-        !matches!(self, Self::Codex | Self::Copilot)
+        self != Self::Copilot
     }
 
-    pub(super) fn tool(self) -> Option<&'static dyn Tool> {
+    pub(super) fn cli(self) -> Option<pureportal_ai::Provider> {
         match self {
             Self::Openai | Self::Anthropic | Self::Openrouter => None,
-            Self::Codex => Some(&cli::codex::Codex),
-            Self::ClaudeCode => Some(&cli::claude_code::ClaudeCode),
-            Self::Copilot => Some(&cli::copilot::Copilot),
+            Self::Codex => Some(pureportal_ai::Provider::Codex),
+            Self::ClaudeCode => Some(pureportal_ai::Provider::Claude),
+            Self::Copilot => Some(pureportal_ai::Provider::Copilot),
         }
     }
 
     pub fn available(self) -> bool {
-        self.tool().is_none_or(|tool| tool.package().is_some())
+        self.cli().is_none() || matches!(pureportal_ai::enabled(), Ok(true))
     }
 
     pub fn recommended_model(self, models: &[String]) -> Option<String> {
-        match (self, self.tool()) {
-            (Self::Openai, _) => Some(openai::MODEL.into()),
-            (Self::Anthropic, _) => Some(anthropic::MODEL.into()),
-            (Self::Openrouter, _) => Some(openrouter::MODEL.into()),
-            (_, Some(tool)) => tool.recommended_model(models),
-            _ => None,
+        match self {
+            Self::Openai => Some(openai::MODEL.into()),
+            Self::Anthropic => Some(anthropic::MODEL.into()),
+            Self::Openrouter => Some(openrouter::MODEL.into()),
+            Self::ClaudeCode => Some("sonnet".into()),
+            Self::Codex => models.first().cloned(),
+            Self::Copilot => None,
         }
     }
 
@@ -130,11 +127,11 @@ impl Provider {
         model: Option<&str>,
         query: &Query<'_>,
     ) -> Result<Answer, Failure> {
-        match (self, self.tool(), key) {
+        match (self, self.cli(), key) {
             (Self::Openai, _, Some(key)) => openai::complete(key, model, query).await,
             (Self::Anthropic, _, Some(key)) => anthropic::complete(key, model, query).await,
             (Self::Openrouter, _, Some(key)) => openrouter::complete(key, model, query).await,
-            (_, Some(tool), None) => cli::complete(state, self, tool, model, query).await,
+            (_, Some(tool), None) => cli::complete(state, tool, model, query).await,
             _ => Err(Failure::SignedOut),
         }
     }
@@ -162,7 +159,7 @@ mod tests {
         assert_eq!(Provider::Anthropic.access(), Access::ApiKey);
         assert_eq!(Provider::Openrouter.access(), Access::Redirect);
         assert!(!Provider::Copilot.searches_web());
-        assert!(!Provider::Codex.searches_web());
+        assert!(Provider::Codex.searches_web());
         assert!(Provider::ClaudeCode.searches_web());
         for provider in [Provider::Codex, Provider::ClaudeCode, Provider::Copilot] {
             assert_eq!(provider.access(), Access::SignIn);

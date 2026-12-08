@@ -25,6 +25,7 @@ httpdate = "1"
 libc = "0.2"
 mime_guess = "2"
 notify = { version = "=8.2.0", default-features = false }
+pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "dac40125c998800a9443ae07ad419979cb8966f5" }
 pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "9af92d2fa2dac6dff721d86122e31cbebc349c75" }
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }

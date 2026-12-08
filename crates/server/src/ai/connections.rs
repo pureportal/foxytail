@@ -49,6 +49,9 @@ pub(crate) async fn complete<T: DeserializeOwned>(
     let mut failure = None;
     for (id, key, secret, model) in connections {
         let provider = Provider::from_key(&key).ok_or_else(|| anyhow!("Unknown AI provider"))?;
+        if !provider.available() {
+            continue;
+        }
         let credential = secret
             .map(|secret| security::decrypt(&secret, &state.config.master_key))
             .transpose()?;
