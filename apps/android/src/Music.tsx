@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import { MusicLibrary as Library, MusicQueue, Playlists, allMusic } from "@foxytail/features";
+import {
+  MusicLibrary as Library,
+  MusicQueue,
+  Playlists,
+  allMusic,
+  planFeatures,
+} from "@foxytail/features";
+import { useLocked } from "./plan/usePlan";
 import { PageHeading, Tabs } from "./PageHeading";
 import { MusicLibrary } from "./MusicLibrary";
 import { MusicArtists } from "./MusicArtists";
@@ -34,6 +41,7 @@ export function Music({
   const [view, setView] = useState<MusicView>("albums");
   const library = useMemo(() => new Library(api), [api]);
   const playlists = useMemo(() => new Playlists(api), [api]);
+  const smartLocked = useLocked(api, planFeatures.smartPlaylists);
   useEffect(() => {
     if (showQueue) setView("queue");
   }, [showQueue]);
@@ -95,7 +103,9 @@ export function Music({
         />
       )}
       {view === "queue" && <MusicQueueControls api={api} run={run} play={play} queue={queue} />}
-      {view === "playlists" && <MusicPlaylists model={playlists} run={run} play={play} />}
+      {view === "playlists" && (
+        <MusicPlaylists model={playlists} run={run} play={play} smartLocked={smartLocked} />
+      )}
       {view === "tracks" && <MusicTracks model={playlists} run={run} play={play} queue={queue} />}
     </View>
   );

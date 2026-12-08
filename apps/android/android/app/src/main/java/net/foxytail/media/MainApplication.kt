@@ -14,7 +14,7 @@ import net.foxytail.media.ambient.AppFrames
 class MainApplication : Application(), ReactApplication {
     internal val appUpdater by lazy { AppUpdater(this) }
     override val reactHost: ReactHost by lazy {
-        getDefaultReactHost(applicationContext, PackageList(this).packages.apply { add(MediaPackage()) }, useDevSupport = false)
+        getDefaultReactHost(applicationContext, PackageList(this).packages.apply { add(MediaPackage()); addAll(distributionPackages()) }, useDevSupport = false)
     }
     override fun onCreate() {
         super.onCreate()

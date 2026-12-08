@@ -4,3 +4,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex -> ex.autol
 rootProject.name = 'Foxytail'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
+if (providers.environmentVariable("FOXYTAIL_DISTRIBUTION").getOrElse("direct") == "play") {
+    include ':pureportal-react-native-play-billing'
+    project(':pureportal-react-native-play-billing').projectDir = new File(rootDir, '../node_modules/@pureportal/react-native-play-billing/android')
+}

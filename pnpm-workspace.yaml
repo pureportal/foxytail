@@ -13,3 +13,12 @@ peerDependencyRules:
 patchedDependencies:
   '@react-native-tvos/virtualized-lists@0.87.1-1': patches/@react-native-tvos__virtualized-lists@0.87.1-1.patch
   braces@3.0.3: patches/braces@3.0.3.patch
+minimumReleaseAgeExclude:
+  - '@pureportal/api@0.3.1'
+  - '@pureportal/billing-catalog@0.3.1'
+  - '@pureportal/billing@0.3.1'
+  - '@pureportal/catalog@0.3.1'
+  - '@pureportal/net@0.3.1'
+  - '@pureportal/oauth@0.3.1'
+  - '@pureportal/react-native-play-billing@0.3.1'
+  - '@pureportal/webhooks@0.3.1'

@@ -57,7 +57,8 @@ import { Television } from "./Television";
 import { Collections } from "./Collections";
 import { Franchises } from "./Franchises";
 import { AskAi } from "./AskAi";
-import { YouTube } from "./youtube/YouTube";
+import { distribution } from "./distribution";
+import { useOpenPlan } from "./plan/usePlan";
 import { Movies } from "./Movies";
 import { Home } from "./Home";
 import { Books } from "./Books";
@@ -237,6 +238,10 @@ export function App() {
     setViewSwitched(false);
     setTab(value);
   }, []);
+  useOpenPlan(() => {
+    selectTab("settings");
+    setSettingsPage("plan");
+  });
   const leaveTab = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     leaveTab.current =
@@ -1610,8 +1615,8 @@ export function App() {
                   browsingMemory={browsingMemory}
                 />
               )}
-              {tab === "youtube" && !identity.child && (
-                <YouTube
+              {tab === "youtube" && !identity.child && distribution.youtube && (
+                <distribution.youtube.YouTube
                   key={`${identity.profile_id}:${identity.unlocked}`}
                   api={api!}
                   identity={identity}

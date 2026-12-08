@@ -10,8 +10,10 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
-import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
+import { balanceRunning, balanceableLibraries, message, planFeatures } from "@foxytail/features";
 import { Button, Check, listEndPadding, useStyles } from "../../controls";
+import { UpgradeButton } from "../../plan/UpgradeButton";
+import { useLocked } from "../../plan/usePlan";
 import { FloatingError } from "../../FloatingError";
 import { Text } from "../../ThemedText";
 import { StorageBalancing } from "./StorageBalancing";
@@ -23,6 +25,7 @@ import type { Run } from "./actions";
 export function StorageSettings({ api, run }: { api: Api; run: Run }) {
   const styles = useStyles();
   const [balance, setBalance] = useState<StorageBalance | null>(null);
+  const locked = useLocked(api, planFeatures.storageBalancing);
   const [plan, setPlan] = useState<BalancePlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [pollError, setPollError] = useState("");
@@ -107,6 +110,8 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
               })
             }
           />
+        ) : locked ? (
+          <UpgradeButton />
         ) : (
           <Button
             title="Run now"
@@ -123,26 +128,32 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
       </View>
       <StorageStatus balance={balance} running={running} />
       {pollError !== "" && <FloatingError message={pollError} dismiss={() => setPollError("")} />}
-      <StorageBalancing
-        key={balance.settings.revision}
-        settings={balance.settings}
-        busy={busy}
-        confirmed={savedRevision === balance.settings.revision}
-        save={save}
-      />
-      <Text style={styles.label}>Libraries</Text>
-      {libraries.length ? (
-        libraries.map((library) => (
-          <Check
-            key={library.id}
-            label={library.name}
-            value={library.balanced}
-            disabled={busy}
-            change={(balanced) => toggleLibrary(library.id, balanced)}
+      {!locked && (
+        <>
+          <StorageBalancing
+            key={balance.settings.revision}
+            settings={balance.settings}
+            busy={busy}
+            confirmed={savedRevision === balance.settings.revision}
+            save={save}
           />
-        ))
-      ) : (
-        <Text style={styles.muted}>Add a folder on another disk to a library to balance it.</Text>
+          <Text style={styles.label}>Libraries</Text>
+          {libraries.length ? (
+            libraries.map((library) => (
+              <Check
+                key={library.id}
+                label={library.name}
+                value={library.balanced}
+                disabled={busy}
+                change={(balanced) => toggleLibrary(library.id, balanced)}
+              />
+            ))
+          ) : (
+            <Text style={styles.muted}>
+              Add a folder on another disk to a library to balance it.
+            </Text>
+          )}
+        </>
       )}
       <Text accessibilityRole="header" style={styles.section}>
         Moves

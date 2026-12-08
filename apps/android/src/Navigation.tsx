@@ -18,6 +18,7 @@ import { themePalette, usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { ThemedModal } from "./ThemedModal";
 import { useMinuteClock } from "./useMinuteClock";
+import { distribution } from "./distribution";
 import { AppsDialog } from "./launcher/AppsDialog";
 import { openSystemSettings, useLauncher } from "./launcher/launcherStore";
 
@@ -315,6 +316,7 @@ export function Navigation({
       (value !== "downloads" || admin) &&
       (value !== "ask" || assistant) &&
       (value !== "settings" || settings) &&
+      (value !== "youtube" || distribution.youtube !== null) &&
       ((value !== "requests" && value !== "discover" && value !== "youtube") || !child),
   );
   if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;

@@ -6,15 +6,18 @@ import type { Playlists } from "@foxytail/features";
 import { Button, Field, useStyles } from "./controls";
 import { MusicPlaylistForm } from "./MusicPlaylistForm";
 import { useBack } from "./useBack";
+import { UpgradeButton } from "./plan/UpgradeButton";
 
 export function MusicPlaylists({
   model,
   run,
   play,
+  smartLocked,
 }: {
   model: Playlists;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
+  smartLocked: boolean;
 }) {
   const styles = useStyles();
   const [editingId, setEditingId] = useState<string>();
@@ -103,6 +106,7 @@ export function MusicPlaylists({
                 key={`${state.selected.id}:${state.selected.revision}`}
                 model={model}
                 run={run}
+                smartLocked={smartLocked}
                 selected={state.selected}
                 saved={() => setEditingId(undefined)}
               />
@@ -185,16 +189,23 @@ export function MusicPlaylists({
           {!state.playlistLoading && !state.playlists.length && state.playlistQuery ? (
             <Text style={styles.text}>No playlists</Text>
           ) : undefined}
-          <MusicPlaylistForm model={model} run={run} />
+          <MusicPlaylistForm model={model} run={run} smartLocked={smartLocked} />
         </View>
       }
-      renderItem={({ item: playlist }) => (
-        <Button
-          title={playlist.name}
-          disabled={state.busy}
-          action={() => void run(() => model.select(playlist.id))}
-        />
-      )}
+      renderItem={({ item: playlist }) =>
+        smartLocked && playlist.kind === "smart" ? (
+          <View style={[styles.item, styles.row]}>
+            <Text style={[styles.text, { flex: 1 }]}>{playlist.name}</Text>
+            <UpgradeButton label={`Upgrade: ${playlist.name}`} />
+          </View>
+        ) : (
+          <Button
+            title={playlist.name}
+            disabled={state.busy}
+            action={() => void run(() => model.select(playlist.id))}
+          />
+        )
+      }
     />
   );
 }

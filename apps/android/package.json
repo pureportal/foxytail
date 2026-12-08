@@ -16,6 +16,7 @@
     "@foxytail/design": "workspace:*",
     "@foxytail/features": "workspace:*",
     "@foxytail/sdk": "workspace:*",
+    "@pureportal/react-native-play-billing": "0.3.1",
     "react": "19.2.3",
     "react-native": "npm:react-native-tvos@0.87.1-1",
     "react-native-safe-area-context": "5.11.0",

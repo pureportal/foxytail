@@ -15,3 +15,18 @@ buildscript {
     }
 }
 apply plugin: "com.facebook.react.rootproject"
+
+if (providers.environmentVariable("FOXYTAIL_DISTRIBUTION").getOrElse("direct") == "play") {
+    allprojects {
+        repositories {
+            maven {
+                url = "https://maven.pkg.github.com/pureportal/pureportal-kit"
+                credentials {
+                    username = providers.environmentVariable("GITHUB_ACTOR").getOrElse("")
+                    password = providers.environmentVariable("NODE_AUTH_TOKEN").getOrElse("")
+                }
+                content { includeGroup "io.pureportal" }
+            }
+        }
+    }
+}

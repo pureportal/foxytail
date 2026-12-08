@@ -9,6 +9,8 @@ import org.gradle.api.tasks.TaskAction
 
 def appVersion = new groovy.json.JsonSlurper().parse(file("../../package.json")).version as String
 def appVersionParts = appVersion.tokenize(".").collect { it as int }
+def distribution = providers.environmentVariable("FOXYTAIL_DISTRIBUTION").getOrElse("direct")
+if (!["direct", "play"].contains(distribution)) throw new GradleException("FOXYTAIL_DISTRIBUTION must be direct or play")
 
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
@@ -29,6 +31,7 @@ tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
     }).withPropertyName("sharedTypeScript").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(file("../../../../pnpm-lock.yaml"), file("../../../../pnpm-workspace.yaml"))
         .withPropertyName("workspaceDependencies").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("distribution", distribution)
 }
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -39,6 +42,7 @@ android {
         coreLibraryDesugaringEnabled true
     }
     sourceSets.main.assets.srcDir("../../../../docs/licenses")
+    sourceSets.main.java.srcDir("src/${distribution}/java")
     defaultConfig {
         applicationId "net.foxytail.media"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -146,6 +150,7 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.zxing:core:3.5.4")
+    if (distribution == "play") implementation(project(":pureportal-react-native-play-billing"))
     phoneImplementation("androidx.camera:camera-camera2:1.6.2")
     phoneImplementation("androidx.camera:camera-lifecycle:1.6.2")
     phoneImplementation("androidx.camera:camera-view:1.6.2")

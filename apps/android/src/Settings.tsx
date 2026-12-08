@@ -24,8 +24,9 @@ import { StorageSettings } from "./settings/library/Storage";
 import { MetadataSettings } from "./settings/library/Metadata";
 import { UserSettings } from "./settings/Users";
 import { ServerSettings } from "./settings/Server";
-import { YoutubeSettings } from "./settings/YouTubeSetup";
 import { MimoriiSettings } from "./settings/Mimorii";
+import { PlanSettings } from "./settings/Plan";
+import { distribution } from "./distribution";
 import { ActivitySettings } from "./settings/Activity";
 import { PlaybackSettings } from "./settings/Playback";
 import { AmbientSettings } from "./settings/ambient/AmbientSettings";
@@ -58,6 +59,7 @@ const titles = {
   youtube: "YouTube",
   activity: "Activity",
   monitoring: "Monitoring",
+  plan: "Plan",
 };
 export type SettingsPage = keyof typeof titles;
 type Page = SettingsPage;
@@ -71,6 +73,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
       ["appearance", "palette"],
       ["playback", "play"],
       ["pin", "lock"],
+      ["plan", "sparkles"],
     ],
   },
   {
@@ -110,7 +113,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
       ["pairing", "key"],
       ["server", "server"],
       ["assistant", "sparkles"],
-      ["youtube", "youtube"],
+      ...(distribution.youtube ? [["youtube", "youtube"] satisfies [Page, IconName]] : []),
       ["activity", "history"],
       ["monitoring", "heart"],
     ],
@@ -332,7 +335,10 @@ export function Settings({
               <UserSettings api={api} identity={identity} run={run} />
             )}
             {page === "server" && identity.admin && <ServerSettings api={api} run={run} />}
-            {page === "youtube" && identity.admin && <YoutubeSettings api={api} run={run} />}
+            {page === "youtube" && identity.admin && distribution.youtube && (
+              <distribution.youtube.YoutubeSettings api={api} run={run} />
+            )}
+            {page === "plan" && <PlanSettings api={api} admin={identity.admin} />}
             {page === "activity" && identity.admin && <ActivitySettings api={api} run={run} />}
             {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
             {page === "updates" && <AppUpdateSettings />}

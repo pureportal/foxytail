@@ -5,15 +5,18 @@ import { newPlaylistRules, playlistRulesReady, type Playlists } from "@foxytail/
 import { Button, Field, useStyles } from "./controls";
 import { Choice } from "./Choice";
 import { PlaylistRulesEditor } from "./PlaylistRulesEditor";
+import { UpgradeButton } from "./plan/UpgradeButton";
 
 export function MusicPlaylistForm({
   model,
   run,
+  smartLocked,
   selected,
   saved,
 }: {
   model: Playlists;
   run: (work: () => Promise<void>) => Promise<void>;
+  smartLocked: boolean;
   selected?: Playlist;
   saved?: () => void;
 }) {
@@ -23,8 +26,8 @@ export function MusicPlaylistForm({
   const [smart, setSmart] = useState(selected?.kind === "smart");
   const [rules, setRules] = useState<SmartPlaylistRules>(selected?.rules ?? newPlaylistRules());
   useEffect(() => {
-    if (smart) void run(() => model.loadLibraries());
-  }, [model, run, smart]);
+    if (smart && !smartLocked) void run(() => model.loadLibraries());
+  }, [model, run, smart, smartLocked]);
   return (
     <View style={styles.form}>
       <Field
@@ -46,29 +49,35 @@ export function MusicPlaylistForm({
           disabled={state.busy}
         />
       )}
-      {smart && (
-        <PlaylistRulesEditor
-          value={rules}
-          change={setRules}
-          libraries={state.libraries}
-          librariesLoaded={state.librariesLoaded}
-          librariesLoading={state.librariesLoading}
-          refreshLibraries={() => void run(() => model.loadLibraries())}
-          disabled={state.busy}
-        />
+      {smart && smartLocked ? (
+        <UpgradeButton />
+      ) : (
+        <>
+          {smart && (
+            <PlaylistRulesEditor
+              value={rules}
+              change={setRules}
+              libraries={state.libraries}
+              librariesLoaded={state.librariesLoaded}
+              librariesLoading={state.librariesLoading}
+              refreshLibraries={() => void run(() => model.loadLibraries())}
+              disabled={state.busy}
+            />
+          )}
+          <Button
+            title={selected ? "Save playlist" : "Create playlist"}
+            disabled={state.busy || !name.trim() || (smart && !playlistRulesReady(rules))}
+            action={() =>
+              void run(async () => {
+                if (selected) await model.saveRules(name, rules);
+                else await model.create(name, smart ? rules : undefined);
+                setName("");
+                saved?.();
+              })
+            }
+          />
+        </>
       )}
-      <Button
-        title={selected ? "Save playlist" : "Create playlist"}
-        disabled={state.busy || !name.trim() || (smart && !playlistRulesReady(rules))}
-        action={() =>
-          void run(async () => {
-            if (selected) await model.saveRules(name, rules);
-            else await model.create(name, smart ? rules : undefined);
-            setName("");
-            saved?.();
-          })
-        }
-      />
     </View>
   );
 }

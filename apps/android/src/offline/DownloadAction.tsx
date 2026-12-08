@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { offlineStatus, offlineStatusLabel } from "@foxytail/features";
+import { offlineStatus, offlineStatusLabel, planFeatures } from "@foxytail/features";
 import { Button } from "../controls";
+import { openPlan, useLocked } from "../plan/usePlan";
 import { useOffline, useOfflineSnapshot, type OfflineValue } from "./OfflineContext";
 
 type Props = { items: string[]; title: string; fileId?: string; label?: string; compact?: boolean };
@@ -20,13 +21,15 @@ function Download({
   compact = false,
 }: Props & { offline: OfflineValue }) {
   const snapshot = useOfflineSnapshot(offline.library);
+  const locked = useLocked(offline.api, planFeatures.offlineDownloads);
   const [starting, setStarting] = useState(false);
   const owner = offline.owner!;
   const { status, fraction, missing } = offlineStatus(
     snapshot.entries.filter((entry) => entry.owner === owner),
     items,
   );
-  const text = offlineStatusLabel(status, fraction, label);
+  const upgrade = locked && status === "none";
+  const text = upgrade ? "Upgrade" : offlineStatusLabel(status, fraction, label);
   return (
     <Button
       title={compact ? undefined : text}
@@ -35,6 +38,10 @@ function Download({
       busy={starting}
       selected={status === "ready"}
       action={() => {
+        if (upgrade) {
+          openPlan();
+          return;
+        }
         if (status !== "none") {
           offline.open();
           return;
