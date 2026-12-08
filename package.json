@@ -2,7 +2,7 @@
   "name": "foxytail",
   "private": true,
   "type": "module",
-  "version": "0.49.1",
+  "version": "0.49.2",
   "license": "SEE LICENSE IN LICENSE.md",
   "packageManager": "pnpm@11.25.0",
   "engines": {
