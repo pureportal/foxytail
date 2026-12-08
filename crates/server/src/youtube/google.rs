@@ -188,7 +188,14 @@ fn reason(body: &Value) -> Option<&str> {
 fn data_failure(status: StatusCode, body: &Value, bucket: Bucket) -> ApiError {
     let reason = reason(body);
     match (status.as_u16(), reason) {
-        (401, _) => ApiError(StatusCode::FORBIDDEN, "youtube_signed_out"),
+        (
+            401 | 403,
+            Some("youtubeSignupRequired" | "channelNotFound" | "NoLinkedYouTubeAccount"),
+        ) => ApiError(StatusCode::FORBIDDEN, "youtube_channel_required"),
+        (401, _) => {
+            tracing::warn!(error_code = "youtube_unauthorized", reason = ?reason, "YouTube rejected the access token");
+            ApiError(StatusCode::FORBIDDEN, "youtube_signed_out")
+        }
         (
             403 | 429,
             Some(
@@ -209,9 +216,6 @@ fn data_failure(status: StatusCode, body: &Value, bucket: Bucket) -> ApiError {
         ),
         (403, Some("accessNotConfigured" | "SERVICE_DISABLED")) => {
             ApiError(StatusCode::SERVICE_UNAVAILABLE, "youtube_api_disabled")
-        }
-        (403, Some("youtubeSignupRequired" | "channelNotFound" | "NoLinkedYouTubeAccount")) => {
-            ApiError(StatusCode::FORBIDDEN, "youtube_channel_required")
         }
         (403, _) => ApiError(StatusCode::FORBIDDEN, "youtube_forbidden"),
         (404, _) => ApiError(StatusCode::NOT_FOUND, "unavailable"),

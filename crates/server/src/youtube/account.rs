@@ -50,11 +50,15 @@ async fn profile(state: &AppState, identity: &auth::Identity) -> ApiResult<Optio
 }
 
 async fn own_channel(token: &str) -> ApiResult<YoutubeProfile> {
-    let body = google::data(
+    let body = match google::data(
         token,
         Call::get("channels", &[("part", "snippet"), ("mine", "true")]),
     )
-    .await?;
+    .await
+    {
+        Err(ApiError(_, "youtube_channel_required")) => serde_json::Value::Null,
+        result => result?,
+    };
     let channel = body["items"]
         .as_array()
         .and_then(|items| items.iter().find_map(convert::channel));
