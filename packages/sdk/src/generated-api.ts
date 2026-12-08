@@ -2539,6 +2539,114 @@ export function pairing_update_policy(
   >(route, "PUT", body, options);
 }
 
+export function plan(
+  api: Api,
+  query?: operations["plan"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["plan"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["plan"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function plan_checkout(
+  api: Api,
+  body: NonNullable<operations["plan_checkout"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["plan_checkout"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/checkouts";
+  return api.request<operations["plan_checkout"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function plan_checkout_progress(
+  api: Api,
+  parameters: operations["plan_checkout_progress"]["parameters"]["path"],
+  query?: operations["plan_checkout_progress"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["plan_checkout_progress"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/checkouts/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["plan_checkout_progress"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function plan_import_licence(
+  api: Api,
+  body: NonNullable<
+    operations["plan_import_licence"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["plan_import_licence"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/licence-file";
+  return api.request<
+    operations["plan_import_licence"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function plan_play_purchase_ids(
+  api: Api,
+  body: NonNullable<
+    operations["plan_play_purchase_ids"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["plan_play_purchase_ids"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/play-purchase-ids";
+  return api.request<
+    operations["plan_play_purchase_ids"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function plan_refresh(
+  api: Api,
+  query?: operations["plan_refresh"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["plan_refresh"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/refresh";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["plan_refresh"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function plan_restore(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["plan_restore"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan/restore";
+  return api.request<operations["plan_restore"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
 export function playback_cache_status(
   api: Api,
   options?: RequestOptions,

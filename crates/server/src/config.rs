@@ -31,6 +31,12 @@ pub struct Config {
     pub cache: CacheConfig,
     pub release_history_days: u32,
     pub app_updates_github_token: Option<String>,
+    pub billing: BillingConfig,
+}
+#[derive(Clone)]
+pub struct BillingConfig {
+    pub hub_url: String,
+    pub environment: pureportal_billing::Environment,
 }
 #[derive(Clone)]
 pub struct CacheConfig {
@@ -257,6 +263,17 @@ impl Config {
             !artwork_root.as_os_str().is_empty(),
             "MEDIA_ARTWORK_ROOT must not be empty"
         );
+        let billing = BillingConfig {
+            hub_url: value(
+                "PUREPORTAL_ACCOUNT_URL",
+                pureportal_billing::DEFAULT_HUB_URL,
+            ),
+            environment: match value("PUREPORTAL_ACCOUNT_ENV", "live").as_str() {
+                "live" => pureportal_billing::Environment::Live,
+                "test" => pureportal_billing::Environment::Test,
+                _ => anyhow::bail!("PUREPORTAL_ACCOUNT_ENV must be live or test"),
+            },
+        };
         Ok(Self {
             listen: value("MEDIA_LISTEN", "127.0.0.1:43990"),
             public_url,
@@ -285,7 +302,12 @@ impl Config {
             } else {
                 None
             },
+            billing,
         })
+    }
+
+    pub fn licence_directory(&self) -> PathBuf {
+        self.data_root.join("licence")
     }
 }
 

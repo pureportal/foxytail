@@ -6,6 +6,7 @@ pub mod artwork;
 pub mod auth;
 pub mod auto_requests;
 pub mod balance;
+pub mod billing;
 pub mod books;
 pub mod catalog;
 pub mod collections;
@@ -70,6 +71,7 @@ pub struct AppState {
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
     pub(crate) downloader: Arc<downloader::Host>,
     pub(crate) speech: Arc<speech::Speech>,
+    pub licence: Arc<pureportal_billing::LicenceClient>,
 }
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
     let schema = config.schema.clone();
@@ -95,6 +97,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         .fetch_one(&db)
         .await?;
     let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
+    let licence = Arc::new(billing::client(&config)?);
     Ok(AppState {
         app_updates: Arc::new(app_updates::ReleaseSource::new(
             config.app_updates_github_token.clone(),
@@ -106,6 +109,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         encoder_identity: Arc::new(tokio::sync::OnceCell::new()),
         downloader: Arc::new(downloader::Host::default()),
         speech: Arc::new(speech::Speech::default()),
+        licence,
     })
 }
 #[utoipa::path(get, path = "/.well-known/media-platform", operation_id = "discovery", responses((status = 200, body = api::models::Discovery), (status = "default", body = api::models::Error)), security(()))]
@@ -206,6 +210,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/app-updates/windows/{installer}",get(app_updates::windows::latest))
         .route("/api/v1/app-updates/windows/{installer}/{version}/installer",get(app_updates::windows::download))
         .route("/api/v1/app-updates/android/{variant}/{version}/apk",get(app_updates::download))
+        .route("/api/v1/plan",get(billing::api::inspect))
+        .route("/api/v1/plan/refresh",post(billing::api::refresh))
+        .route("/api/v1/plan/checkouts",post(billing::api::checkout))
+        .route("/api/v1/plan/checkouts/{id}",get(billing::api::checkout_progress))
+        .route("/api/v1/plan/restore",post(billing::api::restore))
+        .route("/api/v1/plan/play-purchase-ids",post(billing::api::play_purchase_ids))
+        .route("/api/v1/plan/licence-file",put(billing::api::import_licence))
         .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
         .route("/api/v1/ai",get(ai::api::overview))
         .route("/api/v1/ai/active",put(ai::api::activate))

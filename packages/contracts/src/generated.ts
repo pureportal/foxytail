@@ -2415,6 +2415,118 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["plan"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/checkouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["plan_checkout"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/checkouts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["plan_checkout_progress"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/licence-file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["plan_import_licence"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/play-purchase-ids": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["plan_play_purchase_ids"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["plan_refresh"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/plan/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["plan_restore"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/playback/plans": {
     parameters: {
       query?: never;
@@ -4037,52 +4149,52 @@ export interface components {
   schemas: {
     Access: "api_key" | "sign_in" | "redirect";
     Account: {
+      id: string;
+      username: string;
+      name: string;
       admin: boolean;
       adult: boolean;
+      child: boolean;
+      pin: boolean;
+      birth_year?: number | null;
+      rating_offset: number;
       allowed_age?: number | null;
       avatar?: string | null;
-      birth_year?: number | null;
-      child: boolean;
-      id: string;
-      name: string;
-      pin: boolean;
-      rating_offset: number;
-      username: string;
     };
     AccountInput: {
-      admin?: boolean;
-      adult: boolean;
-      birth_year?: number | null;
-      child?: boolean;
-      name?: string | null;
-      password: string;
-      rating_offset?: number;
       username: string;
+      password: string;
+      name?: string | null;
+      adult: boolean;
+      admin?: boolean;
+      child?: boolean;
+      birth_year?: number | null;
+      rating_offset?: number;
     };
     AccountUpdate: {
+      username?: string | null;
+      name?: string | null;
       admin?: boolean | null;
       adult?: boolean | null;
-      birth_year?: number | null;
       child?: boolean | null;
-      name?: string | null;
+      birth_year?: number | null;
       rating_offset?: number | null;
-      username?: string | null;
     };
     Action: {
       action: string;
-      confirmation?: components["schemas"]["ImportConfirmation"] | null;
       download_id?: string | null;
-      nzb?: string | null;
       request_id?: string | null;
+      nzb?: string | null;
+      confirmation?: components["schemas"]["ImportConfirmation"] | null;
     };
     ActiveSelection: {
       connection: string;
       model?: string | null;
     };
     ActiveStream: {
-      encoding?: components["schemas"]["StreamEncoding"] | null;
-      output: components["schemas"]["StreamOutput"];
       record: components["schemas"]["PlaybackRecord"];
+      output: components["schemas"]["StreamOutput"];
+      encoding?: components["schemas"]["StreamEncoding"] | null;
       telemetry?: components["schemas"]["ClientTelemetry"] | null;
       telemetry_at?: string | null;
     };
@@ -4092,52 +4204,52 @@ export interface components {
     };
     AmbientArea:
       | {
-          depth: number;
-          from: number;
-          kind: "edge";
           side: components["schemas"]["AmbientSide"];
+          from: number;
           to: number;
+          depth: number;
+          kind: "edge";
         }
       | {
-          columns: number;
-          height: number;
-          kind: "grid";
-          rows: number;
-          serpentine: boolean;
-          width: number;
           x: number;
           y: number;
+          width: number;
+          height: number;
+          columns: number;
+          rows: number;
+          serpentine: boolean;
+          kind: "grid";
         };
     AmbientController: {
-      host: string;
       id: string;
-      led_count: number;
       name: string;
+      host: string;
+      led_count: number;
       rgbw: boolean;
       segments: components["schemas"]["AmbientSegment"][];
     };
     AmbientMode: "foxytail" | "screen";
     AmbientSegment: {
-      area: components["schemas"]["AmbientArea"];
+      start: number;
       count: number;
       reversed: boolean;
-      start: number;
+      area: components["schemas"]["AmbientArea"];
     };
     AmbientSettings: {
-      black_bars: boolean;
-      brightness: number;
-      controllers: components["schemas"]["AmbientController"][];
       enabled: boolean;
       mode: components["schemas"]["AmbientMode"];
+      brightness: number;
       smoothing_ms: number;
+      black_bars: boolean;
+      controllers: components["schemas"]["AmbientController"][];
     };
     AmbientSide: "top" | "right" | "bottom" | "left";
     AndroidUpdate: {
-      download_path: string;
-      sha256: string;
-      size: number;
       version: string;
       version_code: number;
+      size: number;
+      sha256: string;
+      download_path: string;
     };
     ApiTokenInput: {
       name: string;
@@ -4149,62 +4261,62 @@ export interface components {
       theme: Record<string, never>;
     };
     Approval: {
-      administration?: boolean;
-      deny?: boolean;
       user_code: string;
+      deny?: boolean;
+      administration?: boolean;
       viewers?: string[] | null;
     };
     ArtworkCandidate: {
       file: string;
+      width: number;
       height: number;
       language?: string | null;
       rating: number;
-      width: number;
     };
     ArtworkCandidates: {
-      backdrops: components["schemas"]["ArtworkCandidate"][];
       posters: components["schemas"]["ArtworkCandidate"][];
+      backdrops: components["schemas"]["ArtworkCandidate"][];
     };
     ArtworkImageInput: {
-      file: string;
       integration_id: string;
       reference: components["schemas"]["Reference"];
+      file: string;
     };
     ArtworkKind: "item" | "movie" | "series" | "release" | "artist";
     ArtworkMode: "local" | "provider" | "custom" | "none";
     ArtworkProviderChoice: {
-      entities: string[];
       integration_id: string;
       name: string;
       provider: string;
+      entities: string[];
       references: components["schemas"]["Reference"][];
     };
     ArtworkRef: {
-      backdrop_fingerprint?: string | null;
-      fingerprint: string;
-      id: string;
       kind: components["schemas"]["ArtworkKind"];
+      id: string;
+      fingerprint: string;
+      backdrop_fingerprint?: string | null;
     };
     ArtworkRefreshPolicy: {
       interval_days: number;
       revision: number;
     };
     ArtworkRefreshStatus: {
-      due: number;
-      kept: number;
       policy: components["schemas"]["ArtworkRefreshPolicy"];
       refreshing: number;
+      due: number;
+      kept: number;
     };
     ArtworkSelection: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      integration_id?: string | null;
       mode: components["schemas"]["ArtworkMode"];
-      pending?: components["schemas"]["ProviderOperation"] | null;
-      providers: components["schemas"]["ArtworkProviderChoice"][];
+      integration_id?: string | null;
       reference?: components["schemas"]["Reference"] | null;
+      providers: components["schemas"]["ArtworkProviderChoice"][];
+      artwork?: components["schemas"]["ArtworkRef"] | null;
       refreshed_at?: string | null;
       refreshes: boolean;
       scan?: components["schemas"]["Job"] | null;
+      pending?: components["schemas"]["ProviderOperation"] | null;
     };
     ArtworkSelectionChanged: {
       operation_id?: string | null;
@@ -4218,75 +4330,75 @@ export interface components {
         }
       | {
           integration_id: string;
-          mode: "provider";
           reference: components["schemas"]["Reference"];
+          mode: "provider";
         };
     ArtworkVariant: "poster" | "backdrop";
     Assistance: {
-      answer?: components["schemas"]["AssistanceAnswer"] | null;
-      error?: string | null;
       id: string;
       state: components["schemas"]["AssistanceState"];
+      answer?: components["schemas"]["AssistanceAnswer"] | null;
+      error?: string | null;
     };
     AssistanceAnswer: {
-      alternatives?: string[];
-      context?: string | null;
+      text?: string | null;
+      term?: string | null;
       kind?: components["schemas"]["SelectionKind"] | null;
       meaning?: string | null;
-      note?: string | null;
-      source_language?: string | null;
-      sources?: components["schemas"]["WebSource"][];
-      term?: string | null;
-      text?: string | null;
+      context?: string | null;
       translation?: string | null;
+      source_language?: string | null;
+      note?: string | null;
+      alternatives?: string[];
+      sources?: components["schemas"]["WebSource"][];
     };
     AssistanceRequest: {
-      context?: string | null;
       file: string;
-      fraction?: number | null;
-      language: string;
-      question?: string | null;
       task: components["schemas"]["AssistanceTask"];
+      language: string;
       text?: string | null;
+      context?: string | null;
+      question?: string | null;
+      fraction?: number | null;
     };
     AssistanceState: "queued" | "running" | "done" | "failed";
     AssistanceTask: "explain" | "translate" | "recap" | "chapter" | "question";
     AssistantConnection: {
-      error?: string | null;
       id: string;
+      provider: components["schemas"]["Provider"];
+      state: components["schemas"]["ConnectionState"];
+      sign_in?: components["schemas"]["SignInStep"] | null;
+      error?: string | null;
+      paused_until?: string | null;
       model?: string | null;
       models: string[];
-      paused_until?: string | null;
-      provider: components["schemas"]["Provider"];
       recommended_model?: string | null;
-      sign_in?: components["schemas"]["SignInStep"] | null;
-      state: components["schemas"]["ConnectionState"];
     };
     AssistantHistory: {
-      next?: string | null;
       runs: components["schemas"]["AssistantRun"][];
+      next?: string | null;
     };
     AssistantOverview: {
-      active?: string | null;
       autopilot: boolean;
-      connections: components["schemas"]["AssistantConnection"][];
+      active?: string | null;
       providers: components["schemas"]["ProviderOption"][];
+      connections: components["schemas"]["AssistantConnection"][];
       speech: components["schemas"]["SpeechStatus"];
     };
     AssistantRun: {
-      attempts: components["schemas"]["RunAttempt"][];
-      created_at: string;
-      finished_at?: string | null;
       id: string;
-      model?: string | null;
-      provider?: components["schemas"]["Provider"] | null;
-      request_id?: string | null;
-      result?: components["schemas"]["RunResult"] | null;
-      sources: components["schemas"]["WebSource"][];
-      state: components["schemas"]["RunState"];
-      summary?: string | null;
       task: components["schemas"]["AssistantTask"];
       title: string;
+      state: components["schemas"]["RunState"];
+      result?: components["schemas"]["RunResult"] | null;
+      summary?: string | null;
+      provider?: components["schemas"]["Provider"] | null;
+      model?: string | null;
+      attempts: components["schemas"]["RunAttempt"][];
+      sources: components["schemas"]["WebSource"][];
+      request_id?: string | null;
+      created_at: string;
+      finished_at?: string | null;
     };
     AssistantTask:
       | "import_identity"
@@ -4304,20 +4416,20 @@ export interface components {
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
     AutoRequestInput: {
       enabled: boolean;
-      minimum_rating?: number | null;
       top: number;
+      minimum_rating?: number | null;
     };
     AutoRequestKind: "movie" | "anime_movie" | "series" | "anime";
     AutoRequestList: "trending" | "popular" | "new" | "upcoming" | "top_rated";
     AutoRequestRule: {
-      enabled: boolean;
       kind: components["schemas"]["AutoRequestKind"];
-      last_error?: string | null;
-      last_run_at?: string | null;
       list: components["schemas"]["AutoRequestList"];
+      enabled: boolean;
+      top: number;
       minimum_rating?: number | null;
       requested: number;
-      top: number;
+      last_run_at?: string | null;
+      last_error?: string | null;
     };
     AutopilotSetting: {
       enabled: boolean;
@@ -4326,76 +4438,76 @@ export interface components {
       data_url?: string | null;
     };
     BalanceDisk: {
-      folders: components["schemas"]["BalanceFolder"][];
-      free_bytes: number;
       mount: string;
-      target_used?: number | null;
       total_bytes: number;
+      free_bytes: number;
+      target_used?: number | null;
+      folders: components["schemas"]["BalanceFolder"][];
     };
     BalanceFolder: {
-      balanced: boolean;
       id: string;
-      kind: string;
       library_id: string;
       library_name: string;
+      kind: string;
       path: string;
+      balanced: boolean;
     };
     BalanceMove: {
-      bytes: number;
-      created_at: string;
-      destination: string;
-      error_code?: string | null;
       id: string;
       library_id: string;
       name: string;
-      progress: number;
       source: string;
+      destination: string;
+      bytes: number;
+      progress: number;
       state: components["schemas"]["MoveState"];
+      error_code?: string | null;
+      created_at: string;
       updated_at: string;
     };
     BalancePlan: {
-      bytes: number;
-      count: number;
       moves: components["schemas"]["PlannedMove"][];
+      count: number;
+      bytes: number;
     };
     BalanceRun: {
-      finished_at?: string | null;
-      moved_bytes: number;
-      moves: number;
-      outcome?: components["schemas"]["RunOutcome"] | null;
       started_at: string;
       until?: string | null;
+      finished_at?: string | null;
+      outcome?: components["schemas"]["RunOutcome"] | null;
+      moved_bytes: number;
+      moves: number;
     };
     BalanceSettings: {
-      days: number[];
-      duration_minutes: number;
       enabled: boolean;
-      revision: number;
-      run_limit_gib?: number | null;
-      start_minute: number;
       strategy: components["schemas"]["BalanceStrategy"];
-      timezone: string;
-      tolerance_gib: number;
       tolerance_percent: number;
+      tolerance_gib: number;
+      days: number[];
+      start_minute: number;
+      duration_minutes: number;
+      timezone: string;
+      run_limit_gib?: number | null;
+      revision: number;
     };
     BalanceStrategy: "percentage" | "free_space";
     Book: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      authors: string[];
-      available: boolean;
-      category: components["schemas"]["BookCategory"];
-      favorite: boolean;
-      formats: string[];
-      genres: string[];
       id: string;
-      languages: string[];
       library_id: string;
-      progress?: components["schemas"]["BookProgress"] | null;
-      protected: boolean;
-      series?: string | null;
       title: string;
+      category: components["schemas"]["BookCategory"];
+      authors: string[];
+      series?: string | null;
       volume?: number | null;
       year?: number | null;
+      languages: string[];
+      genres: string[];
+      formats: string[];
+      protected: boolean;
+      available: boolean;
+      favorite: boolean;
+      progress?: components["schemas"]["BookProgress"] | null;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
     };
     BookCategory: "book" | "children" | "comic" | "manga";
     BookCategoryCount: {
@@ -4404,57 +4516,57 @@ export interface components {
     };
     BookDetail: {
       book: components["schemas"]["Book"];
-      files: components["schemas"]["BookFile"][];
-      isbn?: string | null;
       overview?: string | null;
-      pages?: number | null;
       publisher?: string | null;
+      isbn?: string | null;
+      pages?: number | null;
       right_to_left: boolean;
+      files: components["schemas"]["BookFile"][];
       volumes: components["schemas"]["Book"][];
     };
     BookFacets: {
-      authors: string[];
       categories: components["schemas"]["BookCategoryCount"][];
+      authors: string[];
       genres: string[];
       languages: string[];
       years: number[];
     };
     BookFile: {
-      available: boolean;
-      format: string;
       id: string;
-      language?: string | null;
-      pages?: number | null;
+      format: string;
       reader: components["schemas"]["BookReader"];
       size: number;
+      pages?: number | null;
+      language?: string | null;
+      available: boolean;
     };
     BookPage: {
       items: components["schemas"]["Book"][];
       next_cursor?: string | null;
     };
     BookProgress: {
-      file_id?: string | null;
-      finished: boolean;
-      fraction: number;
       locator: string;
+      fraction: number;
+      finished: boolean;
       updated_at: string;
+      file_id?: string | null;
     };
     BookProgressInput: {
       file_id?: string | null;
-      finished: boolean;
-      fraction: number;
       locator: string;
+      fraction: number;
+      finished: boolean;
     };
     BookReader: "reflowable" | "pdf" | "pages" | "download";
     BookSeries: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      authors: string[];
+      name: string;
       category: components["schemas"]["BookCategory"];
+      authors: string[];
+      volumes: number;
       finished: number;
       first_id: string;
-      name: string;
       next_id?: string | null;
-      volumes: number;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
     };
     BookSeriesPage: {
       items: components["schemas"]["BookSeries"][];
@@ -4469,8 +4581,8 @@ export interface components {
       text: string;
     };
     BookTextSection: {
-      blocks: components["schemas"]["BookTextBlock"][];
       title?: string | null;
+      blocks: components["schemas"]["BookTextBlock"][];
     };
     CachePolicy: {
       max_bytes: number;
@@ -4479,22 +4591,22 @@ export interface components {
       revision: number;
     };
     CacheStatus: {
-      free_bytes: number;
       policy: components["schemas"]["CachePolicy"];
-      reserved_bytes: number;
       used_bytes: number;
+      reserved_bytes: number;
+      free_bytes: number;
     };
     Capabilities: {
-      audio_codecs: string[];
       containers: string[];
-      dolby_vision?: number[];
+      video_codecs: string[];
+      audio_codecs: string[];
       hdr?: boolean;
       max_bitrate?: number;
-      max_height?: number;
       max_width?: number;
-      subtitle_codecs?: string[];
+      max_height?: number;
+      dolby_vision?: number[];
       track_selection?: boolean;
-      video_codecs: string[];
+      subtitle_codecs?: string[];
     };
     CatalogImportInput: {
       integration_id: string;
@@ -4502,10 +4614,10 @@ export interface components {
       reference: components["schemas"]["Reference"];
     };
     CatalogImportResult: {
-      artwork_operation_id: string;
       item_id: string;
-      target_id: string;
       target_kind: components["schemas"]["ArtworkKind"];
+      target_id: string;
+      artwork_operation_id: string;
     };
     CatalogPage: {
       items: components["schemas"]["Item"][];
@@ -4528,42 +4640,55 @@ export interface components {
       parent_id?: number | null;
     };
     Chapter: {
-      end: number;
       index: number;
-      start: number;
       title?: string | null;
+      start: number;
+      end: number;
+    };
+    Checkout: {
+      id: string;
+      url: string;
+      status: string;
+    };
+    CheckoutInput: {
+      offer_id: string;
+      channel?: components["schemas"]["PurchaseChannel"];
+    };
+    CheckoutProgress: {
+      status: string;
+      plan: components["schemas"]["Plan"];
     };
     ChoiceKind: "movie" | "series" | "music" | "book" | "adult";
     Claim: {
-      device_name: string;
       invitation_code: string;
       server_id: string;
+      device_name: string;
     };
     ClientTelemetry: {
-      bandwidth?: number | null;
-      bitrate?: number | null;
+      paused?: boolean;
+      stalls?: number;
+      stall_seconds?: number;
+      frames?: number;
+      dropped_frames?: number;
       buffer_limited_stalls?: number;
       buffer_seconds?: number | null;
-      cpu?: number | null;
-      decoder?: string | null;
-      dropped_frames?: number;
-      frames?: number;
-      height?: number | null;
-      latency_ms?: number | null;
-      paused?: boolean;
-      player?: string | null;
-      stall_seconds?: number;
-      stalls?: number;
-      startup_ms?: number | null;
+      bandwidth?: number | null;
+      bitrate?: number | null;
       width?: number | null;
+      height?: number | null;
+      decoder?: string | null;
+      player?: string | null;
+      startup_ms?: number | null;
+      latency_ms?: number | null;
+      cpu?: number | null;
     };
     Collection: {
-      entry_count: number;
       id: string;
       library_id: string;
       name: string;
-      protected: boolean;
       revision: number;
+      entry_count: number;
+      protected: boolean;
     };
     CollectionAction:
       | {
@@ -4575,33 +4700,33 @@ export interface components {
           type: "remove";
         }
       | {
-          before_id?: string | null;
           entry_id: string;
+          before_id?: string | null;
           type: "move";
         };
     CollectionChoice: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      available: boolean;
-      kind: string;
-      library_id: string;
-      protected: boolean;
       target: components["schemas"]["CollectionTarget"];
+      library_id: string;
       title: string;
-      watchlisted: boolean;
+      kind: string;
       year?: number | null;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      protected: boolean;
+      available: boolean;
+      watchlisted: boolean;
     };
     CollectionChoicePage: {
       items: components["schemas"]["CollectionChoice"][];
       next_cursor?: string | null;
     };
     CollectionEdit: {
-      action: components["schemas"]["CollectionAction"];
       revision: number;
+      action: components["schemas"]["CollectionAction"];
     };
     CollectionEntry: {
-      choice: components["schemas"]["CollectionChoice"];
       id: string;
       position: number;
+      choice: components["schemas"]["CollectionChoice"];
     };
     CollectionEntryPage: {
       collection: components["schemas"]["Collection"];
@@ -4613,8 +4738,8 @@ export interface components {
       name: string;
     };
     CollectionName: {
-      name: string;
       revision: number;
+      name: string;
     };
     CollectionPage: {
       items: components["schemas"]["Collection"][];
@@ -4641,25 +4766,25 @@ export interface components {
           type: "movie";
         };
     ConnectionOptions: {
-      local_http: boolean;
-      public_url: string;
       server_id: string;
+      public_url: string;
+      local_http: boolean;
     };
     ConnectionRequest: {
-      api_key?: string | null;
       provider: components["schemas"]["Provider"];
+      api_key?: string | null;
     };
     ConnectionState: "signing_in" | "ready" | "failed";
     ConnectionStatus: {
-      available_metrics: components["schemas"]["MetricDefinition"][];
-      base_url: string;
       connected: boolean;
-      enabled: boolean;
+      base_url: string;
       last_attempt_at?: string | null;
-      last_error?: string | null;
       last_sent_at?: string | null;
-      metrics: string[];
+      last_error?: string | null;
+      enabled: boolean;
       report_problems: boolean;
+      metrics: string[];
+      available_metrics: components["schemas"]["MetricDefinition"][];
     };
     Conversion: "auto" | "audio" | "video";
     CreatedApiToken: {
@@ -4668,42 +4793,42 @@ export interface components {
       token: string;
     };
     Decision: {
+      mode: string;
+      delivery: string;
+      reason_codes: string[];
+      video_codec: string;
       audio_codec: string;
       audio_conversion: boolean;
-      audio_track?: number | null;
-      delivery: string;
       duration: number;
-      mode: string;
       output: components["schemas"]["OutputLimits"];
-      reason_codes: string[];
-      start_position?: number;
-      subtitle_burn_in?: boolean;
-      subtitle_embedded: boolean;
+      video_track?: number | null;
+      audio_track?: number | null;
+      subtitle_track?: number | null;
       subtitle_file_id?: string | null;
       subtitle_offset_ms: number;
-      subtitle_track?: number | null;
-      video_codec: string;
-      video_track?: number | null;
+      subtitle_burn_in?: boolean;
+      subtitle_embedded: boolean;
+      start_position?: number;
     };
     Device: {
-      account_id: string;
-      administration: boolean;
-      api_token: boolean;
-      buffer_limited: boolean;
-      created_at?: string | null;
-      current: boolean;
-      device: boolean;
-      expires_at: string;
       id: string;
-      last_seen: string;
       name: string;
-      profile_name: string;
+      expires_at: string;
+      last_seen: string;
       revoked: boolean;
-      settings?: components["schemas"]["DevicePlatform"] | null;
-      shared: boolean;
+      current: boolean;
+      created_at?: string | null;
       user_agent?: string | null;
+      account_id: string;
       username: string;
+      profile_name: string;
+      device: boolean;
+      administration: boolean;
+      shared: boolean;
+      api_token: boolean;
       viewers: string[];
+      settings?: components["schemas"]["DevicePlatform"] | null;
+      buffer_limited: boolean;
     };
     DeviceAccess:
       | {
@@ -4712,33 +4837,33 @@ export interface components {
           mode: "personal";
         }
       | {
-          mode: "shared";
           viewers: string[];
+          mode: "shared";
         };
     DeviceConfiguration: {
-      access: components["schemas"]["DeviceAccess"];
       name: string;
+      access: components["schemas"]["DeviceAccess"];
     };
     DeviceCredential: {
-      access_expires_at: string;
-      access_token: string;
-      refresh_expires_at: string;
-      refresh_token: string;
       server_id: string;
-      server_time: string;
       session_id: string;
+      access_token: string;
+      refresh_token: string;
+      access_expires_at: string;
+      refresh_expires_at: string;
+      server_time: string;
     };
     DevicePlatform: "android" | "android_tv" | "windows";
     DeviceRefresh: {
+      server_id: string;
       refresh_token: string;
       request_id: string;
-      server_id: string;
     };
     DeviceSettings: {
-      buffer_limited: boolean;
       platform: components["schemas"]["DevicePlatform"];
       revision: number;
       settings: components["schemas"]["DeviceSettingsSections"];
+      buffer_limited: boolean;
     };
     DeviceSettingsAccess: "open" | "locked" | "unavailable";
     DeviceSettingsReport: {
@@ -4746,9 +4871,9 @@ export interface components {
       settings: components["schemas"]["DeviceSettingsSections"];
     };
     DeviceSettingsSections: {
-      ambient?: components["schemas"]["AmbientSettings"] | null;
-      offline?: components["schemas"]["OfflineSettings"] | null;
       playback?: components["schemas"]["PlaybackSettings"] | null;
+      offline?: components["schemas"]["OfflineSettings"] | null;
+      ambient?: components["schemas"]["AmbientSettings"] | null;
       updates?: components["schemas"]["UpdateSettings"] | null;
     };
     Diagnostic:
@@ -4775,15 +4900,15 @@ export interface components {
           provider: "newznab";
         };
     DiscoverDetails: {
-      genres: string[];
-      languages: string[];
       overview?: string | null;
-      pages?: number | null;
-      runtime?: number | null;
-      seasons: components["schemas"]["DiscoverSeason"][];
-      status?: string | null;
       tagline?: string | null;
+      runtime?: number | null;
+      pages?: number | null;
       volumes?: number | null;
+      status?: string | null;
+      genres: string[];
+      seasons: components["schemas"]["DiscoverSeason"][];
+      languages: string[];
     };
     DiscoverGenre: {
       id: string;
@@ -4793,26 +4918,26 @@ export interface components {
       data_url: string;
     };
     DiscoverItem: {
-      backdrop?: string | null;
-      creators: string[];
-      entity: string;
-      format?: string | null;
-      genres: number[];
       id: string;
-      in_library?: boolean;
+      entity: string;
       kind: string;
-      library_languages?: string[];
-      original_language?: string | null;
-      original_title?: string | null;
-      overview?: string | null;
-      poster?: string | null;
-      rating?: number | null;
-      release_date?: string | null;
-      request?: components["schemas"]["DiscoverRequest"] | null;
       title: string;
-      versions?: components["schemas"]["DiscoverVersion"][];
-      votes: number;
+      original_title?: string | null;
+      creators: string[];
+      format?: string | null;
       year?: number | null;
+      release_date?: string | null;
+      overview?: string | null;
+      rating?: number | null;
+      votes: number;
+      poster?: string | null;
+      backdrop?: string | null;
+      genres: number[];
+      original_language?: string | null;
+      in_library?: boolean;
+      request?: components["schemas"]["DiscoverRequest"] | null;
+      library_languages?: string[];
+      versions?: components["schemas"]["DiscoverVersion"][];
     };
     DiscoverPage: {
       integration_id: string;
@@ -4822,85 +4947,85 @@ export interface components {
     };
     DiscoverRequest: {
       id: string;
-      languages?: string[];
       status: string;
+      languages?: string[];
     };
     DiscoverSeason: {
-      air_date?: string | null;
-      episodes: number;
-      name: string;
       number: number;
+      name: string;
+      episodes: number;
+      air_date?: string | null;
     };
     DiscoverVersion: {
+      resolution: number;
       held: boolean;
       request?: components["schemas"]["DiscoverRequest"] | null;
-      resolution: number;
     };
     Discovery: {
-      api_version: string;
-      display_name: string;
-      pairing_supported: boolean;
       server_id: string;
+      display_name: string;
+      api_version: string;
+      pairing_supported: boolean;
     };
     Download: {
       acquisition_id: string;
       download_id: string;
+      request_id: string;
+      title: string;
+      status: string;
+      stale: boolean;
+      percentage?: number | null;
+      size?: number | null;
       downloaded?: number | null;
+      speed?: number | null;
       error?: string | null;
       import_state?: string | null;
-      percentage?: number | null;
-      request_id: string;
-      size?: number | null;
-      speed?: number | null;
-      stale: boolean;
-      status: string;
-      title: string;
     };
     DownloadSpace: {
+      total: number;
       available: number;
       buffer: number;
-      fitting: number;
       planned: number;
-      total: number;
+      fitting: number;
       waiting: number;
     };
     DownloadWait: "disk_space" | "connection";
     DownloaderSettings: {
-      checked_at?: string | null;
-      connections: number;
-      has_password: boolean;
-      has_vpn_secret: boolean;
       host: string;
-      keep_free: number;
-      message?: string | null;
       port: number;
-      public_address?: string | null;
-      state: components["schemas"]["DownloaderState"];
-      tls: boolean;
       username: string;
+      has_password: boolean;
+      connections: number;
+      tls: boolean;
       vpn: components["schemas"]["Vpn"];
       vpn_country?: string | null;
+      has_vpn_secret: boolean;
+      keep_free: number;
+      state: components["schemas"]["DownloaderState"];
+      message?: string | null;
+      public_address?: string | null;
+      checked_at?: string | null;
     };
     DownloaderSpaceUpdate: {
       keep_free: number;
     };
     DownloaderState: "unconfigured" | "connecting" | "ready" | "failed";
     DownloaderUpdate: {
-      connections: number;
       host: string;
-      password?: string | null;
       port: number;
-      tls: boolean;
       username: string;
+      password?: string | null;
+      connections: number;
+      tls: boolean;
       vpn: components["schemas"]["Vpn"];
-      vpn_country?: string | null;
       vpn_secret?: string | null;
+      vpn_country?: string | null;
     };
     Downloads: {
-      history: components["schemas"]["Download"][];
       queue: components["schemas"]["Download"][];
-      space?: components["schemas"]["DownloadSpace"] | null;
+      history: components["schemas"]["Download"][];
       submissions: components["schemas"]["SubmissionStatus"][];
+      space?: components["schemas"]["DownloadSpace"] | null;
     };
     EditionPreference: {
       edition_id?: string | null;
@@ -4911,10 +5036,10 @@ export interface components {
       policy?: components["schemas"]["ReportingPolicy"];
     };
     EpisodeChoice: {
-      absolute_number?: number | null;
       id: string;
-      number?: number | null;
       season?: number | null;
+      number?: number | null;
+      absolute_number?: number | null;
       title?: string | null;
     };
     EpisodeChoicePage: {
@@ -4922,41 +5047,41 @@ export interface components {
       next_cursor?: string | null;
     };
     EpisodeCoordinates: {
-      absolute_number?: number | null;
-      number?: number | null;
       season?: number | null;
+      number?: number | null;
+      absolute_number?: number | null;
     };
     EpisodeInput: {
-      episode: number;
       season: number;
+      episode: number;
     };
     EpisodeNumbering: "season" | "absolute";
     EpisodeOrder: "aired" | "absolute";
     EpisodeProgress: {
+      season: number;
+      episode: number;
+      title?: string | null;
       air_date?: string | null;
       available: boolean;
-      episode: number;
-      season: number;
-      title?: string | null;
     };
     EpisodeSummary: {
+      total: number;
       available: number;
       released: number;
-      total: number;
     };
     Error: {
       error: string;
     };
     ExpectedCatalog: {
-      episodes: components["schemas"]["TelevisionExpectedEpisode"][];
       revision: number;
+      episodes: components["schemas"]["TelevisionExpectedEpisode"][];
     };
     ExpectedEpisode: {
-      air_date?: string | null;
+      season: number;
       episode: number;
       provider_id?: string | null;
-      season: number;
       title?: string | null;
+      air_date?: string | null;
     };
     Expiry: {
       expires_at: string;
@@ -4976,49 +5101,49 @@ export interface components {
       wanted: boolean;
     };
     FileClaims: {
-      absolute_episodes: number[];
-      disc?: string | null;
-      duration: number;
-      episodes: number[];
+      title?: string | null;
       external_ids: unknown;
       season?: number | null;
-      title?: string | null;
+      episodes: number[];
+      absolute_episodes: number[];
+      disc?: string | null;
       track?: string | null;
+      duration: number;
     };
     FileTracks: {
-      bitrate: number;
-      chapter_error?: string | null;
-      chapters: components["schemas"]["Chapter"][];
-      container: string;
       file_id: string;
       fingerprint: string;
-      sidecars: components["schemas"]["SidecarSubtitle"][];
+      container: string;
+      bitrate: number;
       tracks: components["schemas"]["Track"][];
+      sidecars: components["schemas"]["SidecarSubtitle"][];
+      chapters: components["schemas"]["Chapter"][];
+      chapter_error?: string | null;
     };
     FoundRelease: {
-      reasons: string[];
-      score: number;
-      size?: number | null;
       title: string;
       usable: boolean;
+      score: number;
+      reasons: string[];
+      size?: number | null;
     };
     FranchiseAutoRequest: {
       enabled: boolean;
-      last_error?: string | null;
-      last_run_at?: string | null;
       requested: number;
+      last_run_at?: string | null;
+      last_error?: string | null;
     };
     FranchiseAutoRequestInput: {
       enabled: boolean;
     };
     FranchiseDetail: {
-      auto_request: components["schemas"]["FranchiseAutoRequest"];
       franchise: components["schemas"]["FranchiseSummary"];
-      integration_id?: string | null;
-      orders: components["schemas"]["WatchOrder"][];
       overview?: string | null;
+      integration_id?: string | null;
       parts: components["schemas"]["FranchisePart"][];
+      orders: components["schemas"]["WatchOrder"][];
       related: components["schemas"]["FranchiseLink"][];
+      auto_request: components["schemas"]["FranchiseAutoRequest"];
     };
     FranchiseKind: "collection" | "universe";
     FranchiseLink: {
@@ -5027,153 +5152,153 @@ export interface components {
       name: string;
     };
     FranchisePart: {
-      backdrop?: string | null;
-      entity: string;
       key: string;
-      movie?: components["schemas"]["Movie"] | null;
+      entity: string;
+      provider_id: string;
+      title: string;
+      release_date?: string | null;
       overview?: string | null;
       poster?: string | null;
-      provider_id: string;
-      release_date?: string | null;
-      request?: components["schemas"]["DiscoverRequest"] | null;
+      backdrop?: string | null;
+      movie?: components["schemas"]["Movie"] | null;
       series?: components["schemas"]["TelevisionSeries"] | null;
-      title: string;
+      request?: components["schemas"]["DiscoverRequest"] | null;
     };
     FranchiseSummary: {
-      backdrop?: string | null;
       id: string;
       kind: components["schemas"]["FranchiseKind"];
-      movie_count: number;
       name: string;
-      owned_count: number;
-      part_count: number;
       poster?: string | null;
+      backdrop?: string | null;
+      part_count: number;
+      movie_count: number;
       series_count: number;
-      started: boolean;
+      owned_count: number;
       watched_count: number;
+      started: boolean;
     };
     HistoryEntry: {
-      changed_at: string;
       id: number;
+      changed_at: string;
     };
     Id: {
       id: string;
     };
     Identity: {
+      session_id: string;
       account_id: string;
+      profile_id: string;
+      permissions_version: string;
+      username: string;
+      profile_name: string;
       admin: boolean;
       adult: boolean;
-      age_limit?: number | null;
       child: boolean;
-      csrf: string;
-      device_settings: components["schemas"]["DeviceSettingsAccess"];
-      party: string[];
-      permissions_version: string;
       pin: boolean;
-      profile_id: string;
-      profile_name: string;
-      server_time: string;
-      session_id: string;
-      settings_approved: boolean;
-      settings_until?: string | null;
-      shared: boolean;
-      unlock_minutes: number;
       unlocked: boolean;
       unlocked_until?: string | null;
-      username: string;
+      settings_approved: boolean;
+      settings_until?: string | null;
+      device_settings: components["schemas"]["DeviceSettingsAccess"];
+      shared: boolean;
+      age_limit?: number | null;
+      party: string[];
+      unlock_minutes: number;
+      server_time: string;
+      csrf: string;
     };
     Import: {
-      error_code?: string | null;
       id: string;
       library_id: string;
       state: string;
+      error_code?: string | null;
     };
     ImportChoice: {
-      episodes?: number[];
       file_index: number;
-      members?: components["schemas"]["EpisodeCoordinates"][] | null;
       season?: number | null;
+      episodes?: number[];
+      members?: components["schemas"]["EpisodeCoordinates"][] | null;
     };
     ImportConfirmation: {
-      files: components["schemas"]["ImportChoice"][];
-      identity_confirmed: boolean;
       manifest_hash: string;
+      identity_confirmed: boolean;
+      files: components["schemas"]["ImportChoice"][];
     };
     ImportInput: {
-      folder_id?: string | null;
       library_id: string;
+      folder_id?: string | null;
       source: string;
     };
     ImportReview: {
       acquisition_id: string;
-      can_reinspect: boolean;
+      library_id: string;
+      request_id: string;
+      title: string;
+      scope: components["schemas"]["RequestScope"];
       episode_numbering?: components["schemas"]["EpisodeNumbering"] | null;
       episodes: components["schemas"]["ExpectedEpisode"][];
-      files: components["schemas"]["ReviewFile"][];
-      library_id: string;
       manifest_hash: string;
-      request_id: string;
-      scope: components["schemas"]["RequestScope"];
-      title: string;
+      files: components["schemas"]["ReviewFile"][];
+      can_reinspect: boolean;
     };
     IndexedRelease: {
+      title: string;
+      size: number;
+      published_at?: string | null;
       categories: number[];
-      episode?: number | null;
-      imdb_id?: string | null;
+      passworded: boolean;
       inner_archive: boolean;
       language?: string | null;
-      passworded: boolean;
-      published_at?: string | null;
       release_group?: string | null;
-      season?: number | null;
-      size: number;
-      subtitles?: string | null;
-      title: string;
+      imdb_id?: string | null;
       tmdb_id?: string | null;
+      season?: number | null;
+      episode?: number | null;
+      subtitles?: string | null;
     };
     IndexerCapabilities: {
-      categories: components["schemas"]["Category"][];
       max_limit: number;
       searches: components["schemas"]["SearchCapability"][];
+      categories: components["schemas"]["Category"][];
     };
     IndexerPriorityInput: {
       indexer_ids: string[];
     };
     Integration: {
-      base_url: string;
-      cache_ttl_seconds?: number | null;
-      contact?: string | null;
-      enabled: boolean;
       id: string;
-      kind: string;
       name: string;
+      kind: string;
+      base_url: string;
+      enabled: boolean;
+      contact?: string | null;
+      cache_ttl_seconds?: number | null;
     };
     IntegrationInput: {
-      base_url: string;
       kind: string;
       name: string;
-      options?: unknown;
+      base_url: string;
       secret: string;
+      options?: unknown;
     };
     IntegrationState: {
       enabled: boolean;
     };
     IntegrationUpdate: {
-      base_url: string;
       name: string;
-      options?: unknown;
+      base_url: string;
       secret?: string | null;
+      options?: unknown;
     };
     Invitation: {
-      expires_at: string;
       id: string;
       invitation_uri: string;
+      expires_at: string;
     };
     InvitationReview: {
-      device_name?: string | null;
-      expires_at: string;
       id: string;
       status: components["schemas"]["InvitationStatus"];
+      expires_at: string;
+      device_name?: string | null;
       user_code?: string | null;
     };
     InvitationStatus:
@@ -5185,68 +5310,68 @@ export interface components {
       | "cancelled"
       | "expired";
     Item: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      available?: boolean | null;
-      category?: components["schemas"]["TitleCategory"] | null;
-      duration?: number | null;
-      external_ids?: {
-        [key: string]: unknown;
-      } | null;
-      favorite?: boolean | null;
       id: string;
+      series_id?: string | null;
+      movie_id?: string | null;
+      release_id?: string | null;
+      parent_title?: string | null;
+      title: string;
       kind: string;
+      category?: components["schemas"]["TitleCategory"] | null;
       library_id: string;
+      protected: boolean;
       metadata: {
         [key: string]: unknown;
       };
-      movie_id?: string | null;
-      parent_title?: string | null;
+      available?: boolean | null;
+      external_ids?: {
+        [key: string]: unknown;
+      } | null;
       position?: number | null;
-      protected: boolean;
-      release_id?: string | null;
-      resolution?: number | null;
-      revision?: number | null;
-      series_id?: string | null;
-      title: string;
+      duration?: number | null;
       watched?: boolean | null;
+      revision?: number | null;
+      favorite?: boolean | null;
       watchlisted?: boolean | null;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      resolution?: number | null;
     };
     Job: {
-      attempts: number;
-      error_code?: string | null;
       id: string;
       kind: string;
       state: string;
+      attempts: number;
+      error_code?: string | null;
     };
     JobId: {
       job_id: string;
     };
     LanguageDefaults: {
       audio_languages: string[];
-      hearing_impaired: boolean;
-      subtitle_languages: string[];
       subtitle_mode: components["schemas"]["SubtitleMode"];
+      subtitle_languages: string[];
+      hearing_impaired: boolean;
     };
     Library: {
-      available: boolean;
-      balanced: boolean;
-      count: number;
-      folders: components["schemas"]["LibraryFolder"][];
       id: string;
-      kinds: string[];
       name: string;
-      parent_id?: string | null;
+      kinds: string[];
+      folders: components["schemas"]["LibraryFolder"][];
       protected: boolean;
+      balanced: boolean;
+      available: boolean;
+      count: number;
       scanned_at?: string | null;
+      parent_id?: string | null;
     };
     LibraryFolder: {
-      available: boolean;
-      free_bytes?: number | null;
       id: string;
       kind: string;
-      path: string;
-      root: string;
       section: components["schemas"]["Section"];
+      root: string;
+      path: string;
+      available: boolean;
+      free_bytes?: number | null;
       total_bytes?: number | null;
     };
     LibraryInput: {
@@ -5258,12 +5383,15 @@ export interface components {
       folder?: string;
     };
     LibraryUpdate: {
-      balanced?: boolean | null;
       name?: string | null;
+      balanced?: boolean | null;
+    };
+    LicenceFileInput: {
+      licence: string;
     };
     Login: {
-      password: string;
       username: string;
+      password: string;
     };
     LyricLine: {
       start_ms?: number | null;
@@ -5271,161 +5399,161 @@ export interface components {
     };
     Lyrics: {
       file_id: string;
-      fingerprint: string;
-      lines: components["schemas"]["LyricLine"][];
       source_fingerprint: string;
+      fingerprint: string;
       timed: boolean;
+      lines: components["schemas"]["LyricLine"][];
     };
     Manifest: {
+      provider: string;
+      version: string;
+      search: boolean;
+      fetch_entities: string[];
       artwork: boolean;
       artwork_entities: string[];
-      attribution: string;
       episode_orders: boolean;
-      fetch_entities: string[];
-      provider: string;
-      search: boolean;
       terms_url: string;
-      version: string;
+      attribution: string;
     };
     MediaRequest: {
       activity?: components["schemas"]["RequestActivity"] | null;
       assistant?: components["schemas"]["RequestAssistant"] | null;
-      automatic: boolean;
-      automatic_acquisition: boolean;
-      created_at: string;
-      download?: components["schemas"]["RequestDownload"] | null;
-      episode_summary?: components["schemas"]["EpisodeSummary"] | null;
-      external_id?: string | null;
-      id: string;
-      kind: string;
       languages?: string[];
       library_languages?: string[];
+      download?: components["schemas"]["RequestDownload"] | null;
       poster?: string | null;
-      protected: boolean;
-      provider?: string | null;
-      reason?: string | null;
-      release?: components["schemas"]["RequestRelease"] | null;
-      requested_by?: string[];
-      resolution?: number | null;
-      retry_at?: string | null;
-      scope: components["schemas"]["RequestScope"];
-      status: string;
-      submission_operation_id?: string | null;
-      submission_pending: boolean;
-      title: string;
-      updated_at: string;
-      upgrade?: boolean;
       year?: number | null;
+      episode_summary?: components["schemas"]["EpisodeSummary"] | null;
+      retry_at?: string | null;
+      automatic_acquisition: boolean;
+      automatic: boolean;
+      requested_by?: string[];
+      release?: components["schemas"]["RequestRelease"] | null;
+      submission_pending: boolean;
+      submission_operation_id?: string | null;
+      id: string;
+      title: string;
+      kind: string;
+      provider?: string | null;
+      external_id?: string | null;
+      protected: boolean;
+      status: string;
+      reason?: string | null;
+      created_at: string;
+      updated_at: string;
+      scope: components["schemas"]["RequestScope"];
+      resolution?: number | null;
+      upgrade?: boolean;
     };
     MetadataEdit: {
-      locked_fields: string[];
-      metadata: unknown;
       title: string;
+      metadata: unknown;
+      locked_fields: string[];
     };
     MetadataHistory: {
-      changed_at: string;
       id: number;
       previous: components["schemas"]["MetadataRecord"];
+      changed_at: string;
     };
     MetadataRecord: {
+      title: string;
+      metadata: {
+        [key: string]: unknown;
+      };
       external_ids: {
         [key: string]: unknown;
       };
       locked_fields: string[];
-      metadata: {
-        [key: string]: unknown;
-      };
       provenance: {
         [key: string]: unknown;
       };
-      title: string;
     };
     MetricDefinition: {
-      group: string;
       key: string;
       label: string;
+      group: string;
     };
     MoveState: "copying" | "publishing" | "cleanup" | "done" | "failed" | "cancelled";
     Movie: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      available_count: number;
-      edition_count: number;
-      external_ids: unknown;
-      favorite: boolean;
-      genres: string[];
       id: string;
       library_id: string;
-      protected: boolean;
-      ratings?: components["schemas"]["TitleRating"][];
       title: string;
-      version_count: number;
-      watched: boolean;
-      watchlisted: boolean;
       year?: number | null;
+      external_ids: unknown;
+      protected: boolean;
+      edition_count: number;
+      version_count: number;
+      available_count: number;
+      watched: boolean;
+      favorite: boolean;
+      watchlisted: boolean;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      genres: string[];
+      ratings?: components["schemas"]["TitleRating"][];
     };
     MovieDetail: {
-      details?: components["schemas"]["TitleDetails"] | null;
-      editions: components["schemas"]["MovieEdition"][];
-      extra_count: number;
       metadata?: {
         [key: string]: unknown;
       };
+      details?: components["schemas"]["TitleDetails"] | null;
       movie: components["schemas"]["Movie"];
+      editions: components["schemas"]["MovieEdition"][];
       selected_edition_id?: string | null;
+      extra_count: number;
     };
     MovieEdition: {
-      available_count: number;
       id: string;
       name?: string | null;
-      resolutions: number[];
-      resume?: components["schemas"]["MovieResume"] | null;
       version_count: number;
+      available_count: number;
+      resolutions: number[];
       watched: boolean;
+      resume?: components["schemas"]["MovieResume"] | null;
     };
     MovieFacets: {
-      categories: components["schemas"]["TitleCategory"][];
-      genres: string[];
-      resolutions: number[];
       tags: string[];
-      unavailable: boolean;
+      genres: string[];
+      categories: components["schemas"]["TitleCategory"][];
       years: number[];
+      unavailable: boolean;
+      resolutions: number[];
     };
     MovieMatch: {
+      movie_id: string;
       edition?: string | null;
       extra_type?: components["schemas"]["ExtraType"] | null;
-      movie_id: string;
     };
     MovieMetadataLinkInput: {
-      imdb_id?: string | null;
       tmdb_id?: string | null;
+      imdb_id?: string | null;
     };
     MovieMetadataLinks: {
+      tmdb_id?: string | null;
       imdb_id?: string | null;
       manual: boolean;
-      tmdb_id?: string | null;
     };
     MoviePage: {
       items: components["schemas"]["Movie"][];
       next_cursor?: string | null;
     };
     MoviePlayback: {
-      plan: components["schemas"]["Decision"];
-      position: number;
       version: components["schemas"]["MovieVersion"];
+      position: number;
+      plan: components["schemas"]["Decision"];
     };
     MoviePlaybackInput: {
-      capabilities: components["schemas"]["Capabilities"];
       edition_id?: string | null;
-      expected_fingerprint?: string | null;
       file_id?: string | null;
+      expected_fingerprint?: string | null;
       resolution?: number | null;
+      capabilities: components["schemas"]["Capabilities"];
       resume?: boolean;
       start_at?: number | null;
     };
     MovieResume: {
-      duration: number;
       item_id: string;
       position: number;
+      duration: number;
       updated_at: string;
     };
     MovieReview: {
@@ -5450,39 +5578,39 @@ export interface components {
       | "rating_critics"
       | "rating_audience";
     MovieVersion: {
-      available: boolean;
-      bitrate: number;
-      chapter_error?: string | null;
-      chapters: components["schemas"]["Chapter"][];
-      container: string;
-      duration: number;
+      file_id: string;
+      fingerprint: string;
       edition_id?: string | null;
       extra_type?: components["schemas"]["ExtraType"] | null;
-      file_id: string;
-      filename: string;
-      fingerprint: string;
-      height?: number | null;
       item: components["schemas"]["Item"];
-      resolution?: number | null;
-      size: number;
-      tracks: components["schemas"]["Track"][];
+      available: boolean;
+      filename: string;
+      container: string;
       video_codec?: string | null;
       width?: number | null;
+      height?: number | null;
+      resolution?: number | null;
+      size: number;
+      bitrate: number;
+      tracks: components["schemas"]["Track"][];
+      duration: number;
+      chapters: components["schemas"]["Chapter"][];
+      chapter_error?: string | null;
     };
     MovieVersionPage: {
       items: components["schemas"]["MovieVersion"][];
       next_cursor?: string | null;
     };
     MusicArtist: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      external_id?: string | null;
       id: string;
-      identity_review: boolean;
       library_id: string;
       name: string;
+      external_id?: string | null;
+      identity_review: boolean;
+      track_count: number;
       recording_count: number;
       release_count: number;
-      track_count: number;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
     };
     MusicArtistPage: {
       items: components["schemas"]["MusicArtist"][];
@@ -5490,10 +5618,10 @@ export interface components {
     };
     MusicCredit: {
       artist_id: string;
-      joinphrase: string;
       name: string;
-      position: number;
       role: components["schemas"]["MusicRole"];
+      position: number;
+      joinphrase: string;
     };
     MusicDisc: {
       id: string;
@@ -5501,17 +5629,17 @@ export interface components {
       track_count: number;
     };
     MusicEntityEdit: {
+      revision: number;
       overrides: {
         [key: string]: unknown;
       };
-      revision: number;
     };
     MusicEntityHistory: {
-      changed_at: string;
       id: number;
-      next: components["schemas"]["MusicEntityMetadata"];
-      previous: components["schemas"]["MusicEntityMetadata"];
       revision: number;
+      previous: components["schemas"]["MusicEntityMetadata"];
+      next: components["schemas"]["MusicEntityMetadata"];
+      changed_at: string;
     };
     MusicEntityHistoryPage: {
       items: components["schemas"]["MusicEntityHistory"][];
@@ -5519,16 +5647,16 @@ export interface components {
     };
     MusicEntityKind: "artist" | "release";
     MusicEntityMetadata: {
-      fields: {
-        [key: string]: unknown;
-      };
       id: string;
       kind: components["schemas"]["MusicEntityKind"];
+      revision: number;
+      source_fields: {
+        [key: string]: unknown;
+      };
       overrides: {
         [key: string]: unknown;
       };
-      revision: number;
-      source_fields: {
+      fields: {
         [key: string]: unknown;
       };
     };
@@ -5539,36 +5667,36 @@ export interface components {
       genres: components["schemas"]["MusicGenre"][];
     };
     MusicGenre: {
-      count: number;
       name: string;
+      count: number;
     };
     MusicQueue: {
+      revision: number;
       items: string[];
       position: number;
       repeat_mode: string;
-      revision: number;
       shuffle: boolean;
       updated_at?: string | null;
     };
     MusicRelease: {
-      artists: components["schemas"]["MusicCredit"][];
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      catalog_number?: string | null;
-      disc_count: number;
-      edition?: string | null;
-      external_id?: string | null;
-      genres: string[];
-      group_id: string;
       id: string;
-      label?: string | null;
       library_id: string;
+      group_id: string;
       title: string;
-      track_count: number;
+      edition?: string | null;
+      catalog_number?: string | null;
+      label?: string | null;
       year?: number | null;
+      genres: string[];
+      external_id?: string | null;
+      artists: components["schemas"]["MusicCredit"][];
+      track_count: number;
+      disc_count: number;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
     };
     MusicReleaseDetail: {
-      discs: components["schemas"]["MusicDisc"][];
       release: components["schemas"]["MusicRelease"];
+      discs: components["schemas"]["MusicDisc"][];
     };
     MusicReleasePage: {
       items: components["schemas"]["MusicRelease"][];
@@ -5576,57 +5704,57 @@ export interface components {
     };
     MusicRole: "artist" | "album_artist" | "composer" | "performer" | "conductor" | "producer";
     MusicTrack: {
-      credits: components["schemas"]["MusicCredit"][];
-      disc_id?: string | null;
-      disc_number?: number | null;
-      identity_review: boolean;
       item: components["schemas"]["Item"];
-      number?: number | null;
-      position_label?: string | null;
-      recording_external_id?: string | null;
       recording_id: string;
       recording_title: string;
+      recording_external_id?: string | null;
+      identity_review: boolean;
       release_id?: string | null;
+      disc_id?: string | null;
+      disc_number?: number | null;
+      number?: number | null;
+      position_label?: string | null;
+      credits: components["schemas"]["MusicCredit"][];
     };
     MusicTrackPage: {
       items: components["schemas"]["MusicTrack"][];
       next_cursor?: string | null;
     };
     NamingInput: {
-      file: string;
       folder: string;
+      file: string;
     };
     NamingPreview: {
-      problem?: components["schemas"]["NamingProblem"] | null;
       samples: components["schemas"]["NamingSample"][];
+      problem?: components["schemas"]["NamingProblem"] | null;
     };
     NamingProblem: {
+      field: string;
       code: string;
       detail?: string | null;
-      field: string;
     };
     NamingSample: {
       path: string;
     };
     NamingScheme: {
-      customized: boolean;
-      file: string;
-      folder: string;
       kind: string;
-      standard_file: string;
+      folder: string;
+      file: string;
       standard_folder: string;
+      standard_file: string;
+      customized: boolean;
     };
     NamingSettings: {
       schemes: components["schemas"]["NamingScheme"][];
       tokens: components["schemas"]["NamingToken"][];
     };
     NamingToken: {
-      episodic: boolean;
       name: string;
+      episodic: boolean;
     };
     NavigateInput: {
-      action: components["schemas"]["Navigation"];
       revision: number;
+      action: components["schemas"]["Navigation"];
     };
     Navigation:
       | {
@@ -5647,20 +5775,21 @@ export interface components {
           type: "shuffle";
         };
     NavigationResult: {
-      item_id: string | null;
       queue: components["schemas"]["MusicQueue"];
+      item_id: string | null;
     };
     NextPage: {
       offset: number;
     };
     NumberingHint: {
-      absolute_episodes: number[];
-      episodes: number[];
       season?: number | null;
+      episodes: number[];
+      absolute_episodes: number[];
     };
+    OfferChannel: "web" | "msstore" | "google-play";
     OfflineCopy: {
-      file_id: string;
       item_id: string;
+      file_id: string;
       source_fingerprint: string;
     };
     OfflineCopyState: {
@@ -5670,47 +5799,47 @@ export interface components {
     OfflineCopyStatus: "active" | "changed" | "revoked";
     OfflineDelivery: "original" | "converted";
     OfflineDownload: {
-      artwork_url?: string | null;
-      delivery: components["schemas"]["OfflineDelivery"];
-      error?: string | null;
-      expires_at: string;
-      file_id: string;
       id: string;
       item_id: string;
-      media_url?: string | null;
-      metadata: components["schemas"]["OfflineMetadata"];
-      progress?: number | null;
-      size?: number | null;
+      file_id: string;
       source_fingerprint: string;
+      delivery: components["schemas"]["OfflineDelivery"];
       state: components["schemas"]["OfflineState"];
+      progress?: number | null;
+      error?: string | null;
+      size?: number | null;
+      media_url?: string | null;
+      artwork_url?: string | null;
       subtitles: components["schemas"]["OfflineSubtitle"][];
+      expires_at: string;
+      metadata: components["schemas"]["OfflineMetadata"];
     };
     OfflineInput: {
-      capabilities: components["schemas"]["Capabilities"];
-      file_id?: string | null;
       item_id: string;
+      file_id?: string | null;
+      capabilities: components["schemas"]["Capabilities"];
     };
     OfflineMetadata: {
-      artist?: string | null;
-      disc?: number | null;
-      duration: number;
-      episode?: number | null;
       kind: string;
-      movie_id?: string | null;
-      overview?: string | null;
-      release?: components["schemas"]["OfflineReference"] | null;
-      season?: number | null;
-      series?: components["schemas"]["OfflineReference"] | null;
       title: string;
-      track?: number | null;
       year?: number | null;
+      overview?: string | null;
+      duration: number;
+      series?: components["schemas"]["OfflineReference"] | null;
+      season?: number | null;
+      episode?: number | null;
+      release?: components["schemas"]["OfflineReference"] | null;
+      disc?: number | null;
+      track?: number | null;
+      artist?: string | null;
+      movie_id?: string | null;
     };
     OfflineProgress: {
-      duration: number;
       item_id: string;
       position: number;
-      updated_at: string;
+      duration: number;
       watched: boolean;
+      updated_at: string;
     };
     OfflineQuality: "original" | "1080p" | "720p";
     OfflineReference: {
@@ -5719,16 +5848,16 @@ export interface components {
     };
     OfflineSettings: {
       quality: components["schemas"]["OfflineQuality"];
-      smart_downloads: boolean;
       wifi_only: boolean;
+      smart_downloads: boolean;
     };
     OfflineState: "preparing" | "ready" | "failed";
     OfflineSubtitle: {
-      codec: string;
-      forced: boolean;
       id: string;
+      codec: string;
       language?: string | null;
       title?: string | null;
+      forced: boolean;
       url: string;
     };
     OfflineSyncInput: {
@@ -5741,13 +5870,13 @@ export interface components {
     };
     OperationResult:
       | {
-          id: string;
           kind: components["schemas"]["ArtworkKind"];
+          id: string;
           type: "artwork_updated";
         }
       | {
-          acquisition_id: string;
           request_id: string;
+          acquisition_id: string;
           type: "download_queued";
         }
       | {
@@ -5784,28 +5913,28 @@ export interface components {
     };
     OperationState: "queued" | "running" | "ready" | "failed" | "cancelled";
     OrderDefinition: {
-      entries: components["schemas"]["OrderEntry"][];
       name: string;
       revision: number;
+      entries: components["schemas"]["OrderEntry"][];
     };
     OrderEntry: {
-      episode_ids: string[];
       id?: string | null;
-      number: number;
       season?: number | null;
-      special: boolean;
+      number: number;
       title?: string | null;
+      special: boolean;
+      episode_ids: string[];
     };
     OrderSelection: {
       basis?: components["schemas"]["EpisodeOrder"] | null;
       order_id?: string | null;
     };
     OutputLimits: {
-      audio_bitrate: number;
-      audio_channels: number;
+      width: number;
       height: number;
       video_bitrate: number;
-      width: number;
+      audio_bitrate: number;
+      audio_channels: number;
     };
     PairingApproval: {
       approved: boolean;
@@ -5820,23 +5949,23 @@ export interface components {
         };
     PairingChallenge: {
       device_code: string;
+      user_code: string;
+      verification_uri: string;
       expires_at: string;
       interval: number;
       server_id: string;
-      user_code: string;
-      verification_uri: string;
     };
     PairingEvent: {
+      id: string;
+      pairing_id: string;
+      event: components["schemas"]["PairingEventKind"];
+      device_name: string;
       account_name?: string | null;
+      profile_name?: string | null;
       actor_name?: string | null;
       actor_profile_name?: string | null;
       administration: boolean;
-      device_name: string;
-      event: components["schemas"]["PairingEventKind"];
-      id: string;
       occurred_at: string;
-      pairing_id: string;
-      profile_name?: string | null;
     };
     PairingEventKind: "started" | "approved" | "denied" | "issued" | "cancelled" | "expired";
     PairingHistory: {
@@ -5844,138 +5973,163 @@ export interface components {
       next_cursor?: string | null;
     };
     PairingPolicy: {
-      approvers: components["schemas"]["PairingApprovers"];
       enabled: boolean;
       revision: number;
+      approvers: components["schemas"]["PairingApprovers"];
     };
     PairingPoll: {
-      access_expires_at?: string | null;
+      status: string;
       access_token?: string | null;
-      refresh_expires_at?: string | null;
       refresh_token?: string | null;
       server_id?: string | null;
-      server_time?: string | null;
       session_id?: string | null;
-      status: string;
+      access_expires_at?: string | null;
+      refresh_expires_at?: string | null;
+      server_time?: string | null;
     };
     PairingReview: {
       device_name: string;
-      expires_at: string;
       user_code: string;
+      expires_at: string;
     };
     PasswordInput: {
       password: string;
     };
     Patch: {
-      aliases?: string[];
-      attribution: string;
-      external_ids: {
-        [key: string]: unknown;
-      };
-      fetched_at: string;
+      provider: string;
+      reference: components["schemas"]["Reference"];
       fields: {
         [key: string]: unknown;
       };
-      provider: string;
-      reference: components["schemas"]["Reference"];
+      external_ids: {
+        [key: string]: unknown;
+      };
+      aliases?: string[];
+      fetched_at: string;
+      attribution: string;
     };
     Person: {
       name: string;
-      profile?: string | null;
       role?: string | null;
+      profile?: string | null;
     };
     PinChange: {
-      password: string;
       pin: string;
+      password: string;
     };
     PinInput: {
       pin: string;
     };
+    Plan: {
+      plan: string;
+      entitlements: string[];
+      valid_until?: string | null;
+      subscription: boolean;
+      linked: boolean;
+      account_url: string;
+      offers: components["schemas"]["PlanOffer"][];
+    };
     PlanInput: {
-      audio_track?: number | null;
-      capabilities: components["schemas"]["Capabilities"];
-      conversion?: components["schemas"]["Conversion"];
-      expected_fingerprint?: string | null;
-      file_id?: string | null;
-      item_id: string;
       music_only?: boolean;
-      preferred_tracks?: boolean;
-      start_position?: number | null;
+      item_id: string;
+      capabilities: components["schemas"]["Capabilities"];
+      file_id?: string | null;
+      expected_fingerprint?: string | null;
+      video_track?: number | null;
+      audio_track?: number | null;
+      subtitle_track?: number | null;
       subtitle_file_id?: string | null;
       subtitle_offset_ms?: number;
-      subtitle_track?: number | null;
-      video_track?: number | null;
+      conversion?: components["schemas"]["Conversion"];
+      start_position?: number | null;
+      preferred_tracks?: boolean;
+    };
+    PlanOffer: {
+      offer_id: string;
+      plan: string;
+      kind: string;
+      interval?: string | null;
+      amount_minor: number;
+      currency: string;
     };
     PlannedMove: {
-      bytes: number;
-      destination: string;
       library_id: string;
       name: string;
+      bytes: number;
       source: string;
+      destination: string;
+    };
+    PlayPurchaseIds: {
+      obfuscated_account_id: string;
+      obfuscated_profile_id: string;
+      binding: string;
+    };
+    PlayPurchaseInput: {
+      offer_id?: string | null;
     };
     PlaybackLanguages: {
-      anime: components["schemas"]["LanguageDefaults"];
       movies: components["schemas"]["LanguageDefaults"];
       series: components["schemas"]["LanguageDefaults"];
+      anime: components["schemas"]["LanguageDefaults"];
     };
     PlaybackRecord: {
-      completed: boolean;
-      context?: string | null;
-      device_name: string;
-      dropped_frames: number;
-      duration?: number | null;
-      ended_at?: string | null;
-      frames: number;
       id: string;
       item_id?: string | null;
-      kind: string;
-      live: boolean;
-      mode: string;
-      position: number;
-      stall_seconds: number;
-      stalls: number;
-      start_position: number;
-      started_at: string;
       title: string;
-      updated_at: string;
+      context?: string | null;
+      kind: string;
+      device_name: string;
       user_agent?: string | null;
       viewers: string[];
+      mode: string;
+      started_at: string;
+      updated_at: string;
+      ended_at?: string | null;
+      live: boolean;
+      start_position: number;
+      position: number;
+      duration?: number | null;
+      completed: boolean;
+      stalls: number;
+      stall_seconds: number;
+      frames: number;
+      dropped_frames: number;
     };
     PlaybackSession: {
-      expires_at: string;
-      file_id: string;
-      media_url: string;
-      plan: components["schemas"]["Decision"];
-      preview_url?: string | null;
       session_id: string;
+      file_id: string;
       source_fingerprint: string;
+      media_url: string;
       subtitle_url?: string | null;
+      preview_url?: string | null;
+      expires_at: string;
+      plan: components["schemas"]["Decision"];
     };
     PlaybackSettings: {
       autoplay_next: boolean;
-      buffer_ahead: number;
-      buffer_behind: number;
-      max_quality: number;
       skip_intros: boolean;
+      max_quality: number;
+      subtitle_size: number;
+      subtitle_position: components["schemas"]["SubtitlePosition"];
+      subtitle_style: components["schemas"]["SubtitleStyle"];
       subtitle_color: components["schemas"]["SubtitleColor"];
       subtitle_font: components["schemas"]["SubtitleFont"];
-      subtitle_position: components["schemas"]["SubtitlePosition"];
-      subtitle_size: number;
-      subtitle_style: components["schemas"]["SubtitleStyle"];
+      buffer_ahead: number;
+      buffer_behind: number;
     };
     Playlist: {
-      has_more: boolean;
       id: string;
-      items: components["schemas"]["Item"][];
-      kind: components["schemas"]["PlaylistKind"];
       name: string;
+      kind: components["schemas"]["PlaylistKind"];
       revision: number;
       rules?: components["schemas"]["SmartPlaylistRules"] | null;
+      items: components["schemas"]["Item"][];
+      has_more: boolean;
     };
     PlaylistCondition:
       | {
-          field: "library";
           id: string;
+          field: "library";
         }
       | {
           contains: string;
@@ -5983,17 +6137,17 @@ export interface components {
         }
       | {
           contains: string;
-          field: "artist";
           role?: components["schemas"]["MusicRole"] | null;
+          field: "artist";
         }
       | {
           contains: string;
           field: "album";
         }
       | {
-          field: "year";
           from?: number | null;
           to?: number | null;
+          field: "year";
         }
       | {
           field: "favorite";
@@ -6004,12 +6158,12 @@ export interface components {
           kind: "manual";
         }
       | {
-          kind: "smart";
           rules: components["schemas"]["SmartPlaylistRules"];
+          kind: "smart";
         };
     PlaylistInput: {
-      definition: components["schemas"]["PlaylistDefinition"];
       name: string;
+      definition: components["schemas"]["PlaylistDefinition"];
     };
     PlaylistKind: "manual" | "smart";
     PlaylistMatch: "all" | "any";
@@ -6019,18 +6173,18 @@ export interface components {
     };
     PlaylistSummary: {
       id: string;
-      kind: components["schemas"]["PlaylistKind"];
       name: string;
+      kind: components["schemas"]["PlaylistKind"];
       revision: number;
     };
     PlaylistUpdate: components["schemas"]["PlaylistInput"] & {
       revision: number;
     };
     Policy: {
+      order: components["schemas"]["Source"][];
       fields: {
         [key: string]: components["schemas"]["Source"][];
       };
-      order: components["schemas"]["Source"][];
     };
     Poll: {
       device_code: string;
@@ -6040,73 +6194,74 @@ export interface components {
       unlock_minutes?: number | null;
     };
     ProgressInput: {
-      duration: number;
       position: number;
-      revision: number;
+      duration: number;
       sequence: number;
+      revision: number;
       telemetry?: components["schemas"]["ClientTelemetry"] | null;
     };
     Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot" | "openrouter";
     ProviderOperation: {
-      error_code?: string | null;
-      expires_at: string;
       id: string;
       operation: string;
-      result?: components["schemas"]["OperationResult"] | null;
       state: components["schemas"]["OperationState"];
+      result?: components["schemas"]["OperationResult"] | null;
+      error_code?: string | null;
+      expires_at: string;
     };
     ProviderOption: {
-      access: components["schemas"]["Access"];
-      account: string;
-      available: boolean;
-      key_page?: string | null;
       provider: components["schemas"]["Provider"];
       vendor: string;
+      account: string;
+      access: components["schemas"]["Access"];
+      key_page?: string | null;
+      available: boolean;
       web_search: boolean;
     };
     ProviderRequestInput: {
       integration_id: string;
-      kind: string;
-      languages?: string[];
-      protected?: boolean;
       reference: components["schemas"]["Reference"];
-      resolution?: number | null;
+      kind: string;
       scope?: components["schemas"]["RequestScope"];
+      protected?: boolean;
+      languages?: string[];
+      resolution?: number | null;
     };
     ProviderSearchInput: {
-      entity?: string | null;
       integration_id: string;
+      query: string;
       kind: string;
       locale: string;
       page?: number;
-      query: string;
+      entity?: string | null;
     };
+    PurchaseChannel: "web" | "msstore";
     QueueInput: {
+      revision: number;
       items: string[];
       position: number;
       repeat_mode: string;
-      revision: number;
       shuffle: boolean;
     };
     ReasonCount: {
-      count: number;
       reason: string;
+      count: number;
     };
     ReceiverPresence: {
       name: string;
     };
     Recommendation: {
-      answer?: components["schemas"]["RecommendationAnswer"] | null;
-      error?: string | null;
       id: string;
       state: components["schemas"]["RecommendationState"];
+      answer?: components["schemas"]["RecommendationAnswer"] | null;
+      error?: string | null;
     };
     RecommendationAnswer: {
-      integration_id?: string | null;
+      understood?: string | null;
       intro: string;
       picks: components["schemas"]["RecommendedTitle"][];
       sources: components["schemas"]["WebSource"][];
-      understood?: string | null;
+      integration_id?: string | null;
     };
     RecommendationKind:
       | "any"
@@ -6118,10 +6273,10 @@ export interface components {
       | "song"
       | "playlist";
     RecommendationRequest: {
-      kind: components["schemas"]["RecommendationKind"];
-      language: string;
-      previous?: components["schemas"]["RecommendationTurn"][];
       question: string;
+      language: string;
+      kind: components["schemas"]["RecommendationKind"];
+      previous?: components["schemas"]["RecommendationTurn"][];
       spoken?: boolean;
     };
     RecommendationState: "running" | "done" | "failed";
@@ -6131,22 +6286,22 @@ export interface components {
     };
     RecommendedKind: "movie" | "series" | "book" | "song";
     RecommendedTitle: {
-      book?: components["schemas"]["Book"] | null;
-      creator?: string | null;
-      discover?: components["schemas"]["DiscoverItem"] | null;
-      kind: components["schemas"]["RecommendedKind"];
-      movie?: components["schemas"]["Movie"] | null;
-      reason: string;
-      series?: components["schemas"]["TelevisionSeries"] | null;
       title: string;
-      track?: components["schemas"]["RecommendedTrack"] | null;
       year?: number | null;
+      kind: components["schemas"]["RecommendedKind"];
+      creator?: string | null;
+      reason: string;
+      movie?: components["schemas"]["Movie"] | null;
+      series?: components["schemas"]["TelevisionSeries"] | null;
+      book?: components["schemas"]["Book"] | null;
+      track?: components["schemas"]["RecommendedTrack"] | null;
+      discover?: components["schemas"]["DiscoverItem"] | null;
     };
     RecommendedTrack: {
-      artists: string[];
-      artwork?: components["schemas"]["ArtworkRef"] | null;
       id: string;
       release_id?: string | null;
+      artists: string[];
+      artwork?: components["schemas"]["ArtworkRef"] | null;
     };
     Reference: {
       entity: string;
@@ -6158,14 +6313,14 @@ export interface components {
       reference: components["schemas"]["Reference"];
     };
     ReleaseAssessment: {
-      breakdown?: components["schemas"]["ScoreLine"][];
-      coverage?: components["schemas"]["ReleaseCoverage"] | null;
       eligible: boolean;
-      format: components["schemas"]["ReleaseFormat"];
-      reasons: string[];
       review_required: boolean;
       score: number;
+      reasons: string[];
+      format: components["schemas"]["ReleaseFormat"];
       traits?: components["schemas"]["ReleaseTraits"];
+      breakdown?: components["schemas"]["ScoreLine"][];
+      coverage?: components["schemas"]["ReleaseCoverage"] | null;
       upgrade?: components["schemas"]["UpgradeComparison"] | null;
     };
     ReleaseAudio:
@@ -6185,12 +6340,12 @@ export interface components {
       | "aac"
       | "mp3";
     ReleaseCandidate: {
-      assessment: components["schemas"]["ReleaseAssessment"];
-      created_at: string;
       id: string;
+      search_id: string;
       indexer_id: string;
       release: components["schemas"]["IndexedRelease"];
-      search_id: string;
+      assessment: components["schemas"]["ReleaseAssessment"];
+      created_at: string;
     };
     ReleaseCodec: "unknown" | "av1" | "hevc" | "avc" | "vc1" | "mpeg2";
     ReleaseCoverage: {
@@ -6223,46 +6378,46 @@ export interface components {
       | "dolby_vision_hdr"
       | "dolby_vision_hdr10_plus";
     ReleasePage: {
-      cursor: string;
       items: components["schemas"]["ReleaseCandidate"][];
+      cursor: string;
       next_cursor?: string | null;
       search?: components["schemas"]["ReleaseSearchSummary"] | null;
     };
     ReleasePolicy: {
-      fallback_after_hours: number;
-      fallback_resolution: number | null;
       format: components["schemas"]["ReleaseFormat"];
+      resolution: number | null;
+      fallback_resolution: number | null;
+      fallback_after_hours: number;
       language: string | null;
       preferences: components["schemas"]["ReleasePreferences"];
-      resolution: number | null;
       upgrade: components["schemas"]["UpgradeBaseline"] | null;
     };
     ReleasePreferences: {
-      blocked_groups?: string[];
-      excluded_words?: string[];
       features: components["schemas"]["FeatureChoice"][];
       preferred_groups?: string[];
+      blocked_groups?: string[];
+      excluded_words?: string[];
       preferred_languages?: string[];
     };
     ReleaseSearchInput: {
-      format?: components["schemas"]["ReleaseFormat"];
       indexer_id: string;
-      query?: string | null;
       resolution?: number | null;
+      format?: components["schemas"]["ReleaseFormat"];
+      query?: string | null;
     };
     ReleaseSearchResult: {
-      candidates: components["schemas"]["ReleaseCandidate"][];
       id: string;
-      next_offset?: number | null;
       total: number;
+      candidates: components["schemas"]["ReleaseCandidate"][];
+      next_offset?: number | null;
     };
     ReleaseSearchSummary: {
-      expires_at: string;
       id: string;
       indexer_id: string;
+      total: number;
       loaded: number;
       next_offset?: number | null;
-      total: number;
+      expires_at: string;
     };
     ReleaseSource:
       | "unknown"
@@ -6274,47 +6429,47 @@ export interface components {
       | "dvd"
       | "pre_release";
     ReleaseTraits: {
+      title: string;
+      year: number | null;
+      season: number | null;
+      last_season: number | null;
+      complete_series: boolean;
+      episodes: number[];
+      resolution: number | null;
+      source: components["schemas"]["ReleaseSource"];
+      codec: components["schemas"]["ReleaseCodec"];
+      hdr: components["schemas"]["ReleaseHdr"];
       audio: components["schemas"]["ReleaseAudio"];
       channels: string | null;
-      codec: components["schemas"]["ReleaseCodec"];
-      complete_series: boolean;
-      disc_image: boolean;
-      edition: string | null;
-      episodes: number[];
-      group: string | null;
-      hardcoded: boolean;
-      hdr: components["schemas"]["ReleaseHdr"];
-      includes_original: boolean;
-      languages: string[];
-      last_season: number | null;
-      poor_audio: boolean;
-      proper: boolean;
-      resolution: number | null;
-      season: number | null;
       service: string | null;
-      source: components["schemas"]["ReleaseSource"];
+      group: string | null;
+      languages: string[];
+      includes_original: boolean;
       subtitled: boolean;
+      edition: string | null;
+      proper: boolean;
+      disc_image: boolean;
       three_d: boolean;
-      title: string;
-      uncensored: boolean;
+      hardcoded: boolean;
       upscaled: boolean;
-      year: number | null;
+      poor_audio: boolean;
+      uncensored: boolean;
     };
     RemoteCommand:
       | {
-          edition_id?: string | null;
-          expected_fingerprint?: string | null;
-          file_id?: string | null;
           movie_id: string;
+          edition_id?: string | null;
+          file_id?: string | null;
+          expected_fingerprint?: string | null;
           resume: boolean;
           start_at?: number | null;
           type: "movie";
         }
       | {
-          order?: components["schemas"]["EpisodeOrder"] | null;
-          order_id?: string | null;
           series_id?: string | null;
           start_episode_id?: string | null;
+          order?: components["schemas"]["EpisodeOrder"] | null;
+          order_id?: string | null;
           type: "series";
         }
       | {
@@ -6338,100 +6493,100 @@ export interface components {
     };
     RemoteReceiver: {
       id: string;
-      local: boolean;
       name: string;
+      local: boolean;
     };
     RemovedTitles: {
       count: number;
     };
     ReportingPolicy: {
       enabled: boolean;
-      metrics: string[];
       report_problems: boolean;
+      metrics: string[];
     };
     RequestActivity: {
-      last_search?: components["schemas"]["RequestSearchSummary"] | null;
-      last_search_at?: string | null;
       monitor_error?: string | null;
+      last_search_at?: string | null;
       next_search_at?: string | null;
-      policy: components["schemas"]["ReleasePolicy"];
       searching: boolean;
       target_library?: string | null;
+      last_search?: components["schemas"]["RequestSearchSummary"] | null;
+      policy: components["schemas"]["ReleasePolicy"];
     };
     RequestAssistant: {
-      created_at: string;
+      task: components["schemas"]["AssistantTask"];
       result?: components["schemas"]["RunResult"] | null;
       summary: string;
-      task: components["schemas"]["AssistantTask"];
+      created_at: string;
     };
     RequestCreated: {
       id: string;
       status: string;
     };
     RequestDetail: {
-      episodes: components["schemas"]["EpisodeProgress"][];
+      request: components["schemas"]["MediaRequest"];
       history: components["schemas"]["RequestHistory"][];
       items: components["schemas"]["Item"][];
-      request: components["schemas"]["MediaRequest"];
+      episodes: components["schemas"]["EpisodeProgress"][];
     };
     RequestDownload: {
-      ahead?: number | null;
-      download_id?: string | null;
-      downloaded?: number | null;
-      library?: string | null;
-      percentage?: number | null;
-      release_size?: number | null;
-      release_title?: string | null;
-      score?: number | null;
-      size?: number | null;
-      skipped?: components["schemas"]["SkippedFile"][];
-      speed?: number | null;
       status: string;
-      traits?: components["schemas"]["ReleaseTraits"] | null;
+      download_id?: string | null;
+      percentage?: number | null;
+      downloaded?: number | null;
+      size?: number | null;
+      speed?: number | null;
       waiting?: components["schemas"]["DownloadWait"] | null;
+      ahead?: number | null;
+      release_title?: string | null;
+      release_size?: number | null;
+      score?: number | null;
+      traits?: components["schemas"]["ReleaseTraits"] | null;
+      library?: string | null;
+      skipped?: components["schemas"]["SkippedFile"][];
     };
     RequestHistory: {
-      created_at: string;
       id: number;
-      reason?: string | null;
       request_id: string;
       status: string;
+      reason?: string | null;
+      created_at: string;
     };
     RequestInput: {
-      episode_numbers?: number[];
       kind: string;
-      languages?: string[];
-      protected?: boolean;
-      scope?: components["schemas"]["RequestScope"];
       title: string;
+      scope?: components["schemas"]["RequestScope"];
+      episode_numbers?: number[];
+      protected?: boolean;
+      languages?: string[];
     };
     RequestPolicy: {
-      auto_approve: boolean;
-      daily_limit?: number | null;
       profile_id: string;
       protected: boolean;
+      daily_limit?: number | null;
+      auto_approve: boolean;
       revision: number;
     };
     RequestPolicyInput: {
-      auto_approve: boolean;
-      daily_limit?: number | null;
       revision: number;
+      daily_limit?: number | null;
+      auto_approve: boolean;
     };
     RequestPolicyProfile: {
-      account_name: string;
       id: string;
       name: string;
+      account_name: string;
     };
     RequestPolicyProfilePage: {
       items: components["schemas"]["RequestPolicyProfile"][];
       next_cursor?: string | null;
     };
     RequestQuotaUsage: {
-      next_available_at?: string | null;
       policy: components["schemas"]["RequestPolicy"];
-      remaining?: number | null;
-      server_time: string;
       used: number;
+      remaining?: number | null;
+      next_available_at?: string | null;
+      server_time: string;
     };
     RequestRelease: {
       date?: string | null;
@@ -6446,8 +6601,8 @@ export interface components {
           type: "season";
         }
       | {
-          episode: number;
           season: number;
+          episode: number;
           type: "episode";
         }
       | {
@@ -6455,43 +6610,46 @@ export interface components {
           type: "absolute_episode";
         };
     RequestSearch: {
-      chosen?: string | null;
-      created_at: string;
-      found: number;
       id: string;
+      created_at: string;
       indexer: string;
       queries: string[];
+      found: number;
+      usable: number;
+      chosen?: string | null;
       reasons: components["schemas"]["ReasonCount"][];
       releases: components["schemas"]["FoundRelease"][];
-      usable: number;
     };
     RequestSearchSummary: {
       found: number;
-      reason?: string | null;
-      rejected: number;
       usable: number;
+      rejected: number;
+      reason?: string | null;
     };
     RequestSummary: {
       active: number;
-      approval: number;
       attention: number;
+      approval: number;
+    };
+    RestoreLink: {
+      url: string;
     };
     Resume: {
       pin?: string | null;
     };
     ReviewFile: {
-      claims: components["schemas"]["FileClaims"];
-      episode_members?: components["schemas"]["EpisodeCoordinates"][] | null;
       file_index: number;
-      fingerprint: string;
-      metadata_files?: components["schemas"]["ReviewSubtitle"][] | null;
-      numbering_hint?: components["schemas"]["NumberingHint"] | null;
       path: string;
+      fingerprint: string;
+      claims: components["schemas"]["FileClaims"];
+      numbering_hint?: components["schemas"]["NumberingHint"] | null;
+      episode_members?: components["schemas"]["EpisodeCoordinates"][] | null;
+      metadata_files?: components["schemas"]["ReviewSubtitle"][] | null;
       subtitles: components["schemas"]["ReviewSubtitle"][];
     };
     ReviewSubtitle: {
-      fingerprint: string;
       path: string;
+      fingerprint: string;
     };
     Revision: {
       revision: number;
@@ -6500,10 +6658,10 @@ export interface components {
       revision: number;
     };
     RunAttempt: {
-      duration_ms: number;
-      model?: string | null;
       provider: components["schemas"]["Provider"];
+      model?: string | null;
       status: components["schemas"]["AttemptStatus"];
+      duration_ms: number;
     };
     RunOutcome: "balanced" | "window_ended" | "limit_reached" | "stopped" | "failed";
     RunResult:
@@ -6529,56 +6687,56 @@ export interface components {
     };
     ScoreLine: {
       code: string;
-      label?: string | null;
       points: number;
+      label?: string | null;
     };
     SearchCapability: {
-      available: boolean;
       function: string;
+      available: boolean;
       parameters: string[];
     };
     SearchHit: {
+      provider: string;
+      reference: components["schemas"]["Reference"];
+      kind: string;
+      title: string;
+      original_title?: string | null;
+      year?: number | null;
       artist?: string | null;
       author?: string | null;
       disambiguation?: string | null;
-      kind: string;
-      original_title?: string | null;
-      provider: string;
-      reference: components["schemas"]["Reference"];
-      title: string;
-      year?: number | null;
     };
     SearchMonitor: {
-      automatic?: boolean;
-      enabled: boolean;
       generation: string;
-      interval_seconds: number;
-      language?: string | null;
-      last_error?: string | null;
-      last_search_at?: string | null;
-      next_search_at: string;
-      policy: components["schemas"]["ReleasePolicy"];
       request_id: string;
+      policy: components["schemas"]["ReleasePolicy"];
+      enabled: boolean;
+      interval_seconds: number;
+      next_search_at: string;
+      last_search_at?: string | null;
+      last_error?: string | null;
+      automatic?: boolean;
+      language?: string | null;
     };
     SearchMonitorInput: {
-      automatic?: boolean;
-      enabled: boolean;
-      format?: components["schemas"]["ReleaseFormat"];
       generation?: string | null;
+      enabled: boolean;
       interval_seconds: number;
-      language?: string | null;
       next_search_at?: string | null;
+      automatic?: boolean;
+      language?: string | null;
+      format?: components["schemas"]["ReleaseFormat"];
     };
     SearchPage: {
-      items: components["schemas"]["SearchHit"][];
-      next_page?: number | null;
       page: number;
+      next_page?: number | null;
+      items: components["schemas"]["SearchHit"][];
     };
     SearchProvider: {
       id: string;
-      kinds: string[];
-      name: string;
       provider: string;
+      name: string;
+      kinds: string[];
     };
     Section:
       | "movies/tv"
@@ -6609,60 +6767,60 @@ export interface components {
       | "rating_critics"
       | "rating_audience";
     ServerCapabilities: {
-      api_version: string;
-      assistant: boolean;
-      delivery: string[];
       server_id: string;
-      speech: boolean;
+      api_version: string;
+      delivery: string[];
       video_transcoding: boolean;
+      assistant: boolean;
+      speech: boolean;
     };
     ServerLoad: {
-      cores: number;
       cpu?: number | null;
+      cores: number;
       load?: number | null;
-      memory_total?: number | null;
       memory_used?: number | null;
+      memory_total?: number | null;
     };
     SettingsApproval: {
-      password?: string | null;
       pin?: string | null;
+      password?: string | null;
     };
     SetupAccount: {
-      password: string;
       username: string;
+      password: string;
     };
     SetupStatus: {
-      password_min_length: number;
       required: boolean;
+      password_min_length: number;
     };
     SidecarSubtitle: {
+      id: string;
       codec: string;
+      language?: string | null;
+      title: string;
       default: boolean;
       forced: boolean;
       hearing_impaired: boolean;
-      id: string;
-      language?: string | null;
       selectable: boolean;
-      title: string;
     };
     SignInCode: {
       code: string;
     };
     SignInPhase: "preparing" | "installing" | "waiting" | "testing";
     SignInStep: {
-      code?: string | null;
-      code_rejected?: boolean;
       phase: components["schemas"]["SignInPhase"];
       progress?: number | null;
       url?: string | null;
+      code?: string | null;
+      code_rejected?: boolean;
     };
     SkippedFile: {
       path: string;
       reason: string;
     };
     SmartPlaylistRules: {
-      conditions: components["schemas"]["PlaylistCondition"][];
       mode: components["schemas"]["PlaylistMatch"];
+      conditions: components["schemas"]["PlaylistCondition"][];
     };
     SortOrder: "asc" | "desc";
     Source: "file" | "provider" | "tags" | "nfo" | "user";
@@ -6671,56 +6829,56 @@ export interface components {
     };
     SpeechState: "off" | "downloading" | "ready" | "failed";
     SpeechStatus: {
-      download_size: number;
-      progress?: number | null;
       state: components["schemas"]["SpeechState"];
+      progress?: number | null;
+      download_size: number;
     };
     Start: {
       device_name: string;
     };
     StorageBalance: {
-      disks: components["schemas"]["BalanceDisk"][];
-      moves: components["schemas"]["BalanceMove"][];
+      settings: components["schemas"]["BalanceSettings"];
       next_run_at?: string | null;
       run?: components["schemas"]["BalanceRun"] | null;
-      settings: components["schemas"]["BalanceSettings"];
+      disks: components["schemas"]["BalanceDisk"][];
+      moves: components["schemas"]["BalanceMove"][];
     };
     StorageDisk: {
-      free_bytes: number;
-      name: string;
       path: string;
+      name: string;
       total_bytes: number;
+      free_bytes: number;
     };
     StreamEncoding: {
-      encoded_until?: number | null;
-      fps?: number | null;
-      speed?: number | null;
       state: string;
+      speed?: number | null;
+      fps?: number | null;
+      encoded_until?: number | null;
       updated_at?: string | null;
     };
     StreamOutput: {
-      audio_codec: string;
       delivery: string;
-      height: number;
       reason_codes: string[];
-      video_bitrate: number;
       video_codec: string;
+      audio_codec: string;
       width: number;
+      height: number;
+      video_bitrate: number;
     };
     SubmissionStarted: {
       acquisition_id: string;
     };
     SubmissionStatus: {
       acquisition_id: string;
+      request_id: string;
+      title: string;
+      status: string;
       download_id?: string | null;
       error_code?: string | null;
-      request_id: string;
-      status: string;
-      title: string;
     };
     SubtitleChoice: {
-      subtitle_file_id?: string | null;
       track?: number | null;
+      subtitle_file_id?: string | null;
     };
     SubtitleColor: "white" | "yellow" | "cyan" | "green";
     SubtitleFont: "sans-serif" | "serif" | "monospace";
@@ -6728,23 +6886,23 @@ export interface components {
     SubtitlePosition: "bottom" | "middle" | "top";
     SubtitleStyle: "outline" | "shadow" | "box" | "system";
     TelevisionEpisode: {
-      absolute_number?: number | null;
-      air_date?: string | null;
-      available: boolean;
-      display_number: number;
-      display_season?: number | null;
-      display_title?: string | null;
       id: string;
-      metadata_provenance: unknown;
-      number?: number | null;
       occurrence_id: string;
       order_entry_id?: string | null;
-      release_pending: boolean;
-      season?: number | null;
+      display_season?: number | null;
+      display_number: number;
+      display_title?: string | null;
       series_id: string;
-      title?: string | null;
-      versions: components["schemas"]["Item"][];
+      season?: number | null;
+      number?: number | null;
+      absolute_number?: number | null;
       watched: boolean;
+      available: boolean;
+      title?: string | null;
+      air_date?: string | null;
+      release_pending: boolean;
+      metadata_provenance: unknown;
+      versions: components["schemas"]["Item"][];
     };
     TelevisionEpisodePage: {
       items: components["schemas"]["TelevisionEpisode"][];
@@ -6752,40 +6910,40 @@ export interface components {
       order_revision?: number | null;
     };
     TelevisionExpectedEpisode: {
-      absolute_number?: number | null;
-      air_date?: string | null;
-      number?: number | null;
       season?: number | null;
+      number?: number | null;
+      absolute_number?: number | null;
       title?: string | null;
+      air_date?: string | null;
     };
     TelevisionFacets: {
-      categories: components["schemas"]["TitleCategory"][];
-      genres: string[];
-      resolutions: number[];
       tags: string[];
+      genres: string[];
+      categories: components["schemas"]["TitleCategory"][];
       unavailable: boolean;
+      resolutions: number[];
     };
     TelevisionHistoryPage: {
       items: components["schemas"]["HistoryEntry"][];
       next_cursor?: number | null;
     };
     TelevisionMatch: {
-      absolute_episode_numbers: number[];
-      episode_numbers: number[];
-      season?: number | null;
       series_id?: string | null;
       series_title?: string | null;
+      season?: number | null;
+      episode_numbers: number[];
+      absolute_episode_numbers: number[];
     };
     TelevisionNext: {
       episode?: components["schemas"]["TelevisionEpisode"] | null;
       item_id?: string | null;
     };
     TelevisionOrder: {
-      entry_count: number;
       id: string;
+      series_id: string;
       name: string;
       revision: number;
-      series_id: string;
+      entry_count: number;
     };
     TelevisionReview: {
       item: components["schemas"]["Item"];
@@ -6796,34 +6954,34 @@ export interface components {
       next_cursor?: string | null;
     };
     TelevisionSeason: {
-      episode_count: number;
       id: string;
       number: number;
+      episode_count: number;
     };
     TelevisionSeries: {
-      artwork?: components["schemas"]["ArtworkRef"] | null;
-      available_count: number;
-      episode_count: number;
-      external_ids: unknown;
-      favorite: boolean;
-      genres: string[];
       id: string;
-      kind: string;
       library_id: string;
-      protected: boolean;
-      ratings?: components["schemas"]["TitleRating"][];
       title: string;
+      kind: string;
+      protected: boolean;
+      external_ids: unknown;
+      episode_count: number;
+      available_count: number;
       watched_count: number;
+      favorite: boolean;
       watchlisted: boolean;
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      genres: string[];
+      ratings?: components["schemas"]["TitleRating"][];
     };
     TelevisionSeriesDetail: {
-      details?: components["schemas"]["TitleDetails"] | null;
       metadata?: {
         [key: string]: unknown;
       };
+      details?: components["schemas"]["TitleDetails"] | null;
+      series: components["schemas"]["TelevisionSeries"];
       seasons: components["schemas"]["TelevisionSeason"][];
       selected_order: components["schemas"]["OrderSelection"];
-      series: components["schemas"]["TelevisionSeries"];
     };
     TelevisionSeriesPage: {
       items: components["schemas"]["TelevisionSeries"][];
@@ -6834,40 +6992,40 @@ export interface components {
     };
     TitleCategory: "standard" | "anime" | "adult";
     TitleDetails: {
-      cast: components["schemas"]["Person"][];
-      certification: string | null;
-      collection: string | null;
-      countries: string[];
-      crew: components["schemas"]["Person"][];
-      episodes: number | null;
-      genres: string[];
-      home_release_date: string | null;
-      keywords: string[];
-      minimum_age: number | null;
-      networks: string[];
-      original_language: string | null;
-      original_title: string | null;
       overview: string | null;
+      tagline: string | null;
+      genres: string[];
+      keywords: string[];
+      release_date: string | null;
+      home_release_date: string | null;
+      runtime: number | null;
+      certification: string | null;
+      minimum_age: number | null;
       rating: number | null;
       ratings: components["schemas"]["TitleRating"][];
-      release_date: string | null;
-      runtime: number | null;
-      seasons: number | null;
-      status: string | null;
-      studios: string[];
-      tagline: string | null;
-      trailer: string | null;
       votes: number | null;
+      status: string | null;
+      original_title: string | null;
+      original_language: string | null;
+      studios: string[];
+      networks: string[];
+      countries: string[];
+      collection: string | null;
+      seasons: number | null;
+      episodes: number | null;
+      trailer: string | null;
+      cast: components["schemas"]["Person"][];
+      crew: components["schemas"]["Person"][];
     };
     TitleLanguages: {
       audio_language?: string | null;
-      subtitle_language?: string | null;
       subtitle_mode?: components["schemas"]["SubtitleMode"] | null;
+      subtitle_language?: string | null;
     };
     TitleRating: {
-      scale: number;
       source: string;
       value: number;
+      scale: number;
       votes?: number | null;
     };
     TitleStateInput: {
@@ -6875,70 +7033,70 @@ export interface components {
       watched?: boolean | null;
     };
     Track: {
-      channels?: number | null;
-      codec: string;
-      color_transfer?: string | null;
-      commentary: boolean;
-      default: boolean;
-      dolby_vision: boolean;
-      forced: boolean;
-      frame_rate?: number | null;
-      hearing_impaired: boolean;
-      height?: number | null;
       index: number;
       kind: string;
+      codec: string;
       language?: string | null;
-      pixel_format?: string | null;
-      profile?: string | null;
-      selectable: boolean;
       title?: string | null;
-      visual_impaired: boolean;
+      channels?: number | null;
       width?: number | null;
+      height?: number | null;
+      frame_rate?: number | null;
+      pixel_format?: string | null;
+      color_transfer?: string | null;
+      profile?: string | null;
+      dolby_vision: boolean;
+      default: boolean;
+      forced: boolean;
+      hearing_impaired: boolean;
+      visual_impaired: boolean;
+      commentary: boolean;
+      selectable: boolean;
     };
     TrackChoice: {
-      audio_track?: number | null;
       file_id: string;
+      audio_track?: number | null;
       subtitles?: components["schemas"]["SubtitleChoice"] | null;
     };
     Transcription: {
       text: string;
     };
     Transition: {
-      reason?: string | null;
       status: string;
+      reason?: string | null;
     };
     UpdateSettings: {
       automatic: boolean;
     };
     UpgradeBaseline: {
-      bitrate_kbps?: number | null;
-      breakdown: components["schemas"]["ScoreLine"][];
-      codec: components["schemas"]["ReleaseCodec"];
-      hdr: components["schemas"]["ReleaseHdr"];
-      languages: string[];
       resolution: number;
       score: number;
+      languages: string[];
+      codec: components["schemas"]["ReleaseCodec"];
+      hdr: components["schemas"]["ReleaseHdr"];
+      bitrate_kbps?: number | null;
+      breakdown: components["schemas"]["ScoreLine"][];
     };
     UpgradeComparison: {
-      bitrate_percent?: number | null;
-      changes: components["schemas"]["ScoreLine"][];
       gain?: components["schemas"]["UpgradeGain"] | null;
       points: number;
+      bitrate_percent?: number | null;
+      changes: components["schemas"]["ScoreLine"][];
     };
     UpgradeGain: "resolution" | "quality" | "efficiency";
     Upload: {
-      chunk_bytes: number;
-      created_at: string;
-      episode?: number | null;
-      error_code?: string | null;
       id: string;
-      item_id?: string | null;
       name: string;
-      received: number;
-      season?: number | null;
       size: number;
+      received: number;
       state: string;
+      error_code?: string | null;
+      season?: number | null;
+      episode?: number | null;
+      item_id?: string | null;
       target: components["schemas"]["UploadTarget"];
+      created_at: string;
+      chunk_bytes: number;
     };
     UploadInput: {
       name: string;
@@ -6956,8 +7114,8 @@ export interface components {
         }
       | {
           kind: string;
-          protected: boolean;
           tmdb_id: string;
+          protected: boolean;
           type: "title";
         }
       | {
@@ -6965,25 +7123,25 @@ export interface components {
           type: "book";
         };
     VersionChoice: {
+      wanted: number;
       fallback: number;
       fallback_after_hours: number;
-      wanted: number;
     };
     VideoQueue: {
-      current?: components["schemas"]["VideoQueueEntry"] | null;
       id?: string | null;
-      next?: components["schemas"]["VideoQueueEntry"] | null;
-      position: number;
-      reason?: string | null;
       revision: number;
       series?: components["schemas"]["TelevisionSeries"] | null;
-      status: components["schemas"]["VideoQueueStatus"];
+      position: number;
       total: number;
+      status: components["schemas"]["VideoQueueStatus"];
+      reason?: string | null;
+      current?: components["schemas"]["VideoQueueEntry"] | null;
+      next?: components["schemas"]["VideoQueueEntry"] | null;
     };
     VideoQueueAdvance: {
-      completed: boolean;
       control: components["schemas"]["VideoQueueControl"];
       direction: number;
+      completed: boolean;
     };
     VideoQueueAttachment: {
       control: components["schemas"]["VideoQueueControl"];
@@ -6994,68 +7152,68 @@ export interface components {
       revision: number;
     };
     VideoQueueControl: {
-      lease_id: string;
       queue_id: string;
       revision: number;
+      lease_id: string;
     };
     VideoQueueEntry: {
-      absolute_number?: number | null;
-      air_date?: string | null;
       episode_id: string;
       item_id?: string | null;
-      number?: number | null;
       season?: number | null;
+      number?: number | null;
+      absolute_number?: number | null;
       title?: string | null;
+      air_date?: string | null;
     };
     VideoQueueInput: {
+      revision: number;
+      series_id: string;
       order?: components["schemas"]["EpisodeOrder"] | null;
       order_id?: string | null;
       order_revision?: number | null;
-      revision: number;
-      series_id: string;
       start_episode_id?: string | null;
     };
     VideoQueuePlayback: {
-      item_id?: string | null;
-      lease_id: string;
       queue: components["schemas"]["VideoQueue"];
+      lease_id: string;
+      item_id?: string | null;
     };
     VideoQueueStatus: "idle" | "ready" | "playing" | "blocked" | "complete";
     Viewer: {
-      avatar?: string | null;
-      child: boolean;
       id: string;
       name: string;
+      child: boolean;
+      avatar?: string | null;
     };
     ViewerSelection: {
       accounts: string[];
     };
     Vpn: "none" | "nordvpn" | "wireguard";
     Wanted: {
-      revision: number;
       settings: components["schemas"]["WantedSettings"];
+      revision: number;
     };
     WantedInput: {
-      revision: number;
       settings: components["schemas"]["WantedSettings"];
+      revision: number;
     };
     WantedSettings: {
+      versions: components["schemas"]["WantedVersions"];
       preferences: components["schemas"]["ReleasePreferences"];
       upgrades?: boolean;
-      versions: components["schemas"]["WantedVersions"];
     };
     WantedVersions: {
-      adult?: components["schemas"]["VersionChoice"] | null;
-      anime?: components["schemas"]["VersionChoice"] | null;
       default: components["schemas"]["VersionChoice"];
-      hentai?: components["schemas"]["VersionChoice"] | null;
       movies?: components["schemas"]["VersionChoice"] | null;
       series?: components["schemas"]["VersionChoice"] | null;
+      anime?: components["schemas"]["VersionChoice"] | null;
+      adult?: components["schemas"]["VersionChoice"] | null;
+      hentai?: components["schemas"]["VersionChoice"] | null;
     };
     WatchOrder: {
-      groups: components["schemas"]["WatchOrderGroup"][];
       key: string;
       label: string;
+      groups: components["schemas"]["WatchOrderGroup"][];
     };
     WatchOrderGroup: {
       label?: string | null;
@@ -7066,12 +7224,12 @@ export interface components {
       watched: boolean;
     };
     WatchlistEntry: {
-      choice: components["schemas"]["CollectionChoice"];
       id: string;
+      choice: components["schemas"]["CollectionChoice"];
     };
     WatchlistInput: {
-      saved: boolean;
       target: components["schemas"]["WatchlistTarget"];
+      saved: boolean;
     };
     WatchlistKind: "movie" | "series";
     WatchlistPage: {
@@ -7093,10 +7251,10 @@ export interface components {
       url: string;
     };
     WindowsUpdate: {
+      version: string;
+      url: string;
       signature: string;
       size: number;
-      url: string;
-      version: string;
     };
     YoutubeAccount: {
       configured: boolean;
@@ -7104,13 +7262,13 @@ export interface components {
       sign_in?: components["schemas"]["YoutubeSignIn"] | null;
     };
     YoutubeChannel: {
-      avatar?: string | null;
-      banner?: string | null;
-      description?: string | null;
-      handle?: string | null;
       id: string;
-      subscriber_count?: number | null;
       title: string;
+      avatar?: string | null;
+      handle?: string | null;
+      description?: string | null;
+      banner?: string | null;
+      subscriber_count?: number | null;
       video_count?: number | null;
     };
     YoutubeChannelPage: {
@@ -7133,31 +7291,31 @@ export interface components {
     };
     YoutubeLive: "none" | "live" | "upcoming";
     YoutubePlaylist: {
+      id: string;
+      title: string;
       channel_id?: string | null;
       channel_title?: string | null;
-      description?: string | null;
-      id: string;
-      item_count?: number | null;
       thumbnail?: string | null;
-      title: string;
+      item_count?: number | null;
+      description?: string | null;
     };
     YoutubePlaylistPage: {
+      playlist?: components["schemas"]["YoutubePlaylist"] | null;
       items: components["schemas"]["YoutubeVideo"][];
       next?: string | null;
-      playlist?: components["schemas"]["YoutubePlaylist"] | null;
     };
     YoutubePlaylists: {
       items: components["schemas"]["YoutubePlaylist"][];
       next?: string | null;
     };
     YoutubeProfile: {
-      avatar?: string | null;
       channel_id?: string | null;
       name?: string | null;
+      avatar?: string | null;
     };
     YoutubeProgressInput: {
-      duration_seconds?: number | null;
       position_seconds: number;
+      duration_seconds?: number | null;
     };
     YoutubeRating: "like" | "dislike" | "none";
     YoutubeRatingInput: {
@@ -7165,13 +7323,13 @@ export interface components {
     };
     YoutubeSearchResults: {
       channels: components["schemas"]["YoutubeChannel"][];
-      next?: string | null;
       playlists: components["schemas"]["YoutubePlaylist"][];
       videos: components["schemas"]["YoutubeVideo"][];
+      next?: string | null;
     };
     YoutubeSetup: {
-      client_id?: string | null;
       configured: boolean;
+      client_id?: string | null;
     };
     YoutubeSetupInput: {
       client_id: string;
@@ -7179,9 +7337,9 @@ export interface components {
     };
     YoutubeSignIn: {
       code: string;
+      url: string;
       expires_at: string;
       interval_seconds: number;
-      url: string;
     };
     YoutubeSubscription: {
       subscribed: boolean;
@@ -7191,32 +7349,32 @@ export interface components {
     };
     YoutubeUploadKind: "videos" | "shorts" | "live";
     YoutubeVideo: {
-      channel_avatar?: string | null;
+      id: string;
+      title: string;
       channel_id: string;
       channel_title: string;
-      duration_seconds?: number | null;
-      id: string;
-      live: components["schemas"]["YoutubeLive"];
-      progress_seconds?: number | null;
-      published_at?: string | null;
-      scheduled_at?: string | null;
+      channel_avatar?: string | null;
       thumbnail?: string | null;
-      title: string;
+      published_at?: string | null;
+      duration_seconds?: number | null;
       view_count?: number | null;
+      live: components["schemas"]["YoutubeLive"];
+      scheduled_at?: string | null;
+      progress_seconds?: number | null;
       watched: boolean;
     };
     YoutubeVideoDetail: {
-      channel: components["schemas"]["YoutubeChannel"];
-      chapters: components["schemas"]["YoutubeChapter"][];
-      comment_count?: number | null;
-      description: string;
-      embeddable: boolean;
-      like_count?: number | null;
-      more_from_channel: components["schemas"]["YoutubeVideo"][];
-      rating: components["schemas"]["YoutubeRating"];
-      subscribed: boolean;
-      tags: string[];
       video: components["schemas"]["YoutubeVideo"];
+      description: string;
+      like_count?: number | null;
+      comment_count?: number | null;
+      tags: string[];
+      chapters: components["schemas"]["YoutubeChapter"][];
+      embeddable: boolean;
+      channel: components["schemas"]["YoutubeChannel"];
+      subscribed: boolean;
+      rating: components["schemas"]["YoutubeRating"];
+      more_from_channel: components["schemas"]["YoutubeVideo"][];
     };
     YoutubeVideoPage: {
       items: components["schemas"]["YoutubeVideo"][];
@@ -13144,6 +13302,215 @@ export interface operations {
       };
     };
   };
+  plan: {
+    parameters: {
+      query?: {
+        channel?: components["schemas"]["OfferChannel"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Plan"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_checkout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Checkout"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_checkout_progress: {
+    parameters: {
+      query?: {
+        channel?: components["schemas"]["OfferChannel"];
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckoutProgress"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_import_licence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LicenceFileInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Plan"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_play_purchase_ids: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlayPurchaseInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlayPurchaseIds"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_refresh: {
+    parameters: {
+      query?: {
+        channel?: components["schemas"]["OfferChannel"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Plan"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  plan_restore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RestoreLink"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   playback_plan: {
     parameters: {
       query?: never;
@@ -16444,11 +16811,12 @@ export interface operations {
   };
   uploads_append: {
     parameters: {
-      query?: never;
+      query: {
+        offset: number;
+      };
       header?: never;
       path: {
         id: string;
-        offset: number;
       };
       cookie?: never;
     };

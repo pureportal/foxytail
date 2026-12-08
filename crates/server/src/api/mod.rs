@@ -55,7 +55,7 @@ impl Modify for Security {
 #[openapi(
     info(title = "Foxytail API", version = "1.0.0", license(name = "FCL-1.0-ALv2", url = "https://fcl.dev/")),
     modifiers(&Security),
-    components(schemas(crate::artwork::models::ArtworkVariant, crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::ordering::SortOrder, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::youtube::models::YoutubeUploadKind, crate::auto_requests::AutoRequestKind, crate::auto_requests::AutoRequestList, crate::collections::models::ChoiceKind, crate::collections::models::WatchlistKind, crate::collections::models::WatchlistSort)),
+    components(schemas(crate::artwork::models::ArtworkVariant, crate::television::catalog::EpisodeOrder, crate::television::catalog::SeriesSort, crate::movies::catalog::MovieSort, crate::catalog::ordering::SortOrder, crate::catalog::browse::CatalogSection, crate::catalog::browse::CatalogSort, crate::catalog::filters::WatchStatus, crate::books::models::BookSort, crate::books::models::BookCategory, crate::youtube::models::YoutubeUploadKind, crate::auto_requests::AutoRequestKind, crate::auto_requests::AutoRequestList, crate::collections::models::ChoiceKind, crate::collections::models::WatchlistKind, crate::collections::models::WatchlistSort, crate::billing::api::OfferChannel)),
     paths(
         crate::app_updates::latest, crate::app_updates::download,
         crate::youtube::setup::inspect, crate::youtube::setup::update, crate::youtube::setup::remove,
@@ -66,6 +66,7 @@ impl Modify for Security {
         crate::youtube::channels::detail, crate::youtube::channels::videos, crate::youtube::channels::playlists, crate::youtube::channels::subscribe,
         crate::youtube::watch::detail, crate::youtube::watch::rate, crate::youtube::watch::save_progress, crate::youtube::watch::dismiss_progress,
         crate::app_updates::windows::latest, crate::app_updates::windows::download,
+        crate::billing::api::inspect, crate::billing::api::refresh, crate::billing::api::checkout, crate::billing::api::checkout_progress, crate::billing::api::restore, crate::billing::api::play_purchase_ids, crate::billing::api::import_licence,
         crate::mimorii::inspect, crate::mimorii::enroll, crate::mimorii::disconnect, crate::mimorii::preferences,
         crate::books::assistant::ask, crate::books::assistant::answer,
         crate::ai::api::overview, crate::ai::api::connect, crate::ai::api::code, crate::ai::api::disconnect, crate::ai::api::activate, crate::ai::api::autopilot, crate::ai::api::history, crate::integrations::indexer::searches::list,

@@ -99,6 +99,7 @@ async fn main() -> anyhow::Result<()> {
             let listener = tokio::net::TcpListener::bind(&state.config.listen).await?;
             tracing::info!(listen=%state.config.listen,"Server listening");
             let monitoring = tokio::spawn(media_server::mimorii::run(state.clone()));
+            let licence = tokio::spawn(media_server::billing::run(state.clone()));
             axum::serve(
                 listener,
                 media_server::router(state)
@@ -109,6 +110,7 @@ async fn main() -> anyhow::Result<()> {
             })
             .await?;
             monitoring.abort();
+            licence.abort();
         }
         Command::Worker => {
             if state.config.encoder.is_some() {
