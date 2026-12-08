@@ -40,7 +40,7 @@ COPY --from=download-tools /tools/7zip/7zzs /usr/local/bin/7zz
 COPY --from=download-tools /tools/par2/par2 /usr/local/bin/par2
 COPY --from=download-tools /tools/licenses/ /usr/share/licenses/download-tools/
 COPY --from=web /build/apps/web/dist /app/web
-COPY LICENSE /usr/share/licenses/foxytail/LICENSE
+COPY LICENSE.md /usr/share/licenses/foxytail/LICENSE.md
 COPY docs/licenses/notify-CC0.txt docs/licenses/notify-types-MIT.txt docs/licenses/notify-types-APACHE.txt /usr/share/licenses/notify/
 COPY docs/licenses/sqlx-MIT.txt docs/licenses/sqlx-APACHE.txt /usr/share/licenses/sqlx/
 COPY docs/licenses/sherpa-onnx-APACHE.txt /usr/share/licenses/sherpa-onnx/
