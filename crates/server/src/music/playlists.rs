@@ -85,10 +85,14 @@ impl PlaylistInput {
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Json(mut input): Json<PlaylistInput>,
 ) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
     input.validate()?;
+    if input.rules().is_some() {
+        entitlements.require(crate::billing::SMART_PLAYLISTS)?;
+    }
     let id = Uuid::new_v4();
     let mut tx = state.db.begin().await?;
     if let PlaylistDefinition::Manual { items } = &input.definition {
@@ -112,6 +116,7 @@ pub async fn create(
 pub async fn get(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<crate::api::models::Playlist>> {
     let identity = auth::authenticate(&state, &headers).await?;
@@ -119,6 +124,9 @@ pub async fn get(
     let (name, revision, rules): (String, i64, Option<SqlJson<SmartPlaylistRules>>) = sqlx::query_as("SELECT name,revision,smart_rule FROM playlists WHERE id=$1 AND profile_id=$2 FOR SHARE")
         .bind(id).bind(identity.profile_id).fetch_optional(&mut *tx).await?
         .ok_or(ApiError(StatusCode::NOT_FOUND,"unavailable"))?;
+    if rules.is_some() {
+        entitlements.require(crate::billing::SMART_PLAYLISTS)?;
+    }
     let (items, has_more) = if let Some(rules) = &rules {
         rules::evaluate(&mut tx, &identity, &rules.0).await?
     } else {
@@ -159,11 +167,15 @@ async fn save_items(
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Path(id): Path<Uuid>,
     Json(mut input): Json<PlaylistUpdate>,
 ) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
     input.input.validate()?;
+    if input.input.rules().is_some() {
+        entitlements.require(crate::billing::SMART_PLAYLISTS)?;
+    }
     let mut tx = state.db.begin().await?;
     let (revision, smart): (i64,bool) = sqlx::query_as("SELECT revision,smart_rule IS NOT NULL FROM playlists WHERE id=$1 AND profile_id=$2 FOR UPDATE")
         .bind(id).bind(identity.profile_id).fetch_optional(&mut *tx).await?

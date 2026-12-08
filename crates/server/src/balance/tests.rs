@@ -2,6 +2,7 @@ use super::{
     layout::Layout,
     moves::{self, Outcome, Request},
 };
+use crate::billing::test_licence as licence;
 use crate::{AppState, config::Config, jobs};
 use futures_util::FutureExt;
 use std::path::{Path, PathBuf};
@@ -80,7 +81,8 @@ async fn titles_move_between_folders_keeping_identity_and_recover_from_interrupt
     config.data_root = root.path().into();
     config.library_roots = Vec::new();
     let schema = config.schema.clone();
-    let state = crate::connect(config, true).await.unwrap();
+    let mut state = crate::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let outcome = std::panic::AssertUnwindSafe(async {
         let first = root.path().join("one").join("movies");
         let second = root.path().join("two").join("movies");

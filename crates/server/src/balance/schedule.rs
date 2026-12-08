@@ -15,9 +15,11 @@ pub async fn tick(state: &AppState) -> Result<()> {
     sqlx::query("UPDATE storage_balance SET next_run_at=storage_balance_window(now(),timezone,days,start_minute,duration_minutes) WHERE enabled AND next_run_at+make_interval(mins=>duration_minutes)<=now()")
         .execute(&state.db)
         .await?;
-    sqlx::query("UPDATE storage_balance SET run_started_at=now(),run_until=next_run_at+make_interval(mins=>duration_minutes),run_finished_at=NULL,run_outcome=NULL,run_moved_bytes=0,run_moves=0,next_run_at=storage_balance_window(next_run_at+make_interval(mins=>duration_minutes),timezone,days,start_minute,duration_minutes) WHERE enabled AND next_run_at<=now() AND (run_started_at IS NULL OR run_finished_at IS NOT NULL)")
-        .execute(&state.db)
-        .await?;
+    if crate::billing::entitled(state, crate::billing::STORAGE_BALANCING) {
+        sqlx::query("UPDATE storage_balance SET run_started_at=now(),run_until=next_run_at+make_interval(mins=>duration_minutes),run_finished_at=NULL,run_outcome=NULL,run_moved_bytes=0,run_moves=0,next_run_at=storage_balance_window(next_run_at+make_interval(mins=>duration_minutes),timezone,days,start_minute,duration_minutes) WHERE enabled AND next_run_at<=now() AND (run_started_at IS NULL OR run_finished_at IS NOT NULL)")
+            .execute(&state.db)
+            .await?;
+    }
     let (active, unfinished, job): (bool, bool, Option<String>) = sqlx::query_as("SELECT coalesce((SELECT run_started_at IS NOT NULL AND run_finished_at IS NULL FROM storage_balance WHERE id),false),EXISTS(SELECT 1 FROM storage_moves WHERE state IN ('copying','publishing','cleanup')),(SELECT state FROM jobs WHERE idempotency_key=$1)")
         .bind(JOB_KEY)
         .fetch_one(&state.db)

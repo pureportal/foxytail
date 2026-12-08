@@ -92,7 +92,7 @@ pub(in crate::playback) async fn request(
         let signature = signature(state, &plan.mode).await?;
         Some(ArtifactRequest {
             kind: ArtifactKind::Media,
-            key: media_key(source, plan, &signature, state.config.encoder.as_deref()),
+            key: media_key(source, plan, &signature, crate::billing::encoder(state)),
             signature,
             budget: media_budget(source.size, plan)?,
             permitted: super::generation_permitted(state, &plan.mode),
@@ -228,7 +228,7 @@ pub(in crate::playback) async fn prepared_start(
             source,
             &candidate,
             &signature,
-            state.config.encoder.as_deref(),
+            crate::billing::encoder(state),
         )
     };
     let complete: bool = sqlx::query_scalar(

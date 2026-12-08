@@ -177,7 +177,7 @@ async fn source(
         .into_iter()
         .min_by_key(|(_, d, _)| planner::converts_video(d))
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    if decision.mode == "video-transcode" && state.config.encoder.is_none() {
+    if decision.mode == "video-transcode" && crate::billing::encoder(state).is_none() {
         decision.output = decision.output.bounded(
             crate::hardware::SOFTWARE_MAX_WIDTH,
             crate::hardware::SOFTWARE_MAX_HEIGHT,

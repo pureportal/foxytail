@@ -149,12 +149,14 @@ async fn conversion_session(
 pub async fn prepare(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Json(input): Json<OfflineInput>,
 ) -> ApiResult<Json<OfflineDownload>> {
     let identity = auth::authenticate(&state, &headers).await?;
     if identity.shared {
         return Err(ApiError(StatusCode::FORBIDDEN, "offline_unavailable"));
     }
+    entitlements.require(crate::billing::OFFLINE_DOWNLOADS)?;
     let origin = state
         .config
         .public_origin(&headers)

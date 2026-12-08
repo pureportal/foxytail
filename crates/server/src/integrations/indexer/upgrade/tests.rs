@@ -1,4 +1,5 @@
 use super::*;
+use crate::billing::test_licence as licence;
 use crate::{
     auth,
     config::Config,
@@ -419,7 +420,8 @@ async fn upgrades_replace_owned_movies_and_episodes_and_close_quietly_without_a_
     config.schema = format!("quality_upgrades_{}", Uuid::new_v4().simple());
     config.data_root = root.path().join("data");
     let schema = config.schema.clone();
-    let state = crate::connect(config, true).await.unwrap();
+    let mut state = crate::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let account = auth::insert_account(
         &state,
         auth::AccountInput {

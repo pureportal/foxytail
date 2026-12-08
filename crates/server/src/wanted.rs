@@ -186,6 +186,7 @@ pub async fn inspect(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Json(input): Json<WantedInput>,
 ) -> ApiResult<Json<Wanted>> {
     let identity = auth::authenticate(&state, &headers).await?;
@@ -200,11 +201,15 @@ pub async fn update(
         ));
     }
     let mut tx = state.db.begin().await?;
-    let revision: i64 = sqlx::query_scalar("SELECT revision FROM wanted_settings FOR UPDATE")
-        .fetch_one(&mut *tx)
-        .await?;
+    let (revision, upgrades): (i64, bool) =
+        sqlx::query_as("SELECT revision,upgrades FROM wanted_settings FOR UPDATE")
+            .fetch_one(&mut *tx)
+            .await?;
     if revision != input.revision {
         return Err(ApiError(StatusCode::CONFLICT, "wanted_settings_changed"));
+    }
+    if input.settings.upgrades && !upgrades {
+        entitlements.require(crate::billing::QUALITY_UPGRADES)?;
     }
     let revision: i64 = sqlx::query_scalar("UPDATE wanted_settings SET versions=$1,preferences=$2,upgrades=$3,upgrades_profile_id=CASE WHEN $3 THEN $4 END,revision=revision+1,updated_at=now() RETURNING revision")
         .bind(json!(input.settings.versions))

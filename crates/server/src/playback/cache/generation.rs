@@ -286,7 +286,8 @@ async fn render(
         .then_some(decision.video_track.zip(decision.subtitle_track))
         .flatten();
     let software_filters = tone_map || burn_in.is_some();
-    if software_filters && state.config.encoder.as_deref() == Some("h264_vaapi") {
+    let encoder = crate::billing::encoder(state).unwrap_or(crate::hardware::SOFTWARE_ENCODER);
+    if software_filters && encoder == "h264_vaapi" {
         command.args(["-vaapi_device", "/dev/dri/renderD128"]);
     }
     command
@@ -296,13 +297,7 @@ async fn render(
         .args(["-progress", "pipe:1", "-stats_period", "2"])
         .args(crate::media::input::ARGUMENTS)
         .args(if decision.mode == "video-transcode" && !software_filters {
-            crate::hardware::decode_arguments(
-                state
-                    .config
-                    .encoder
-                    .as_deref()
-                    .unwrap_or(crate::hardware::SOFTWARE_ENCODER),
-            )
+            crate::hardware::decode_arguments(encoder)
         } else {
             &[]
         });
@@ -312,11 +307,6 @@ async fn render(
             .arg(format!("{:.3}", decision.start_position));
     }
     command.arg("-i").arg(source_path);
-    let encoder = state
-        .config
-        .encoder
-        .as_deref()
-        .unwrap_or(crate::hardware::SOFTWARE_ENCODER);
     if let Some((video, subtitle)) = burn_in {
         command
             .arg("-filter_complex")

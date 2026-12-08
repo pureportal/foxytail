@@ -1,3 +1,6 @@
+#[allow(dead_code)]
+#[path = "support/licence.rs"]
+mod licence;
 #[path = "support/server.rs"]
 mod server;
 
@@ -21,7 +24,8 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
     config.data_root = root.path().into();
     config.local_http = true;
     let schema = config.schema.clone();
-    let state = media_server::connect(config, true).await.unwrap();
+    let mut state = media_server::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
         let owner = auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"playlist-owner".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
@@ -136,7 +140,8 @@ async fn credit_roles_albums_and_years_follow_real_scanned_music() {
     config.data_root = root.path().into();
     config.local_http = true;
     let schema = config.schema.clone();
-    let state = media_server::connect(config, true).await.unwrap();
+    let mut state = media_server::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
         let owner=auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"music-rules".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
@@ -210,7 +215,8 @@ async fn large_smart_playlists_report_the_limit_and_recover_after_narrowing() {
     config.data_root = root.path().into();
     config.local_http = true;
     let schema = config.schema.clone();
-    let state = media_server::connect(config, true).await.unwrap();
+    let mut state = media_server::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let (state, origin, task) = server::serve(state).await;
     let result = std::panic::AssertUnwindSafe(async {
         let owner=auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:"bounded-playlist".into(),password:security::token(),admin:true,adult:true}).await.unwrap();
@@ -239,6 +245,149 @@ async fn large_smart_playlists_report_the_limit_and_recover_after_narrowing() {
         assert_eq!(current["items"].as_array().unwrap().len(),1);assert_eq!(current["items"][0]["title"],"Bulk 00007");assert_eq!(current["has_more"],false);
         assert_eq!(call(Method::DELETE,format!("{path}?revision=2"),Value::Null).await.unwrap().status(),204);
     }).catch_unwind().await;
+    drop(task);
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&state.db)
+        .await
+        .unwrap();
+    if let Err(error) = result {
+        std::panic::resume_unwind(error);
+    }
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
+async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
+    dotenvy::dotenv().ok();
+    let root = tempfile::tempdir().unwrap();
+    let mut config = Config::load().unwrap();
+    config.schema = format!("test_{}", Uuid::new_v4().simple());
+    config.data_root = root.path().into();
+    config.local_http = true;
+    let schema = config.schema.clone();
+    let mut state = media_server::connect(config, true).await.unwrap();
+    let licence_directory = state.config.licence_directory();
+    state.licence = std::sync::Arc::new(licence::plus(&licence_directory));
+    let (state, origin, task) = server::serve(state).await;
+    let result = std::panic::AssertUnwindSafe(async {
+        let owner = auth::insert_account(
+            &state,
+            AccountInput {
+                name: None,
+                child: false,
+                birth_year: None,
+                rating_offset: 0,
+                username: "plan-owner".into(),
+                password: security::token(),
+                admin: true,
+                adult: true,
+            },
+        )
+        .await
+        .unwrap();
+        let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
+            .bind(owner)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        let (token, _) = auth::new_session(&state, owner, profile, "Plan owner", false)
+            .await
+            .unwrap();
+        let client = Client::new();
+        let call = |method: Method, path: String, body: Value| {
+            client
+                .request(method, format!("{origin}{path}"))
+                .bearer_auth(&token)
+                .json(&body)
+                .send()
+        };
+        let rules = json!({"mode":"all","conditions":[{"field":"favorite"}]});
+        let response = call(
+            Method::POST,
+            "/api/v1/music/playlists".into(),
+            json!({"name":"Favorites","definition":{"kind":"smart","rules":rules}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), 200);
+        let id = response.json::<Value>().await.unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let path = format!("/api/v1/music/playlists/{id}");
+        assert_eq!(
+            call(Method::GET, "/api/v1/plan".into(), Value::Null)
+                .await
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap()["plan"],
+            "plus"
+        );
+        let stored = std::fs::read(licence_directory.join("pureportal-licence.json")).unwrap();
+        let mut free: Value = serde_json::from_slice(&stored).unwrap();
+        free["token"] = Value::Null;
+        std::fs::write(
+            licence_directory.join("pureportal-licence.json"),
+            free.to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            call(Method::GET, "/api/v1/plan".into(), Value::Null)
+                .await
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap()["plan"],
+            "free"
+        );
+        let locked = call(Method::GET, path.clone(), Value::Null).await.unwrap();
+        assert_eq!(locked.status(), 403);
+        assert_eq!(
+            locked.json::<Value>().await.unwrap()["error"],
+            "entitlement_required"
+        );
+        let created = call(
+            Method::POST,
+            "/api/v1/music/playlists".into(),
+            json!({"name":"Another","definition":{"kind":"smart","rules":rules}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(created.status(), 403);
+        let manual = call(
+            Method::POST,
+            "/api/v1/music/playlists".into(),
+            json!({"name":"Manual","definition":{"kind":"manual","items":[]}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(manual.status(), 200);
+        let listed = call(Method::GET, "/api/v1/music/playlists".into(), Value::Null)
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
+        assert!(
+            listed["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|playlist| playlist["id"] == id.as_str() && playlist["kind"] == "smart")
+        );
+        std::fs::write(licence_directory.join("pureportal-licence.json"), &stored).unwrap();
+        let restored = call(Method::GET, path.clone(), Value::Null)
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
+        assert_eq!(restored["rules"], rules);
+        assert_eq!(restored["revision"], 1);
+    })
+    .catch_unwind()
+    .await;
     drop(task);
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
         .execute(&state.db)

@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "licence.rs"]
+mod licence;
+
 pub(crate) use crate::server::serve;
 use futures_util::FutureExt;
 use media_server::{
@@ -80,7 +84,8 @@ where
     config.local_http = true;
     config.cpu_transcode = true;
     let schema = config.schema.clone();
-    let state = media_server::connect(config, true).await.unwrap();
+    let mut state = media_server::connect(config, true).await.unwrap();
+    state.licence = std::sync::Arc::new(licence::plus(&state.config.licence_directory()));
     let account = auth::insert_account(
         &state,
         AccountInput {

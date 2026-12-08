@@ -68,7 +68,9 @@ struct Allocation {
 }
 
 fn generation_permitted(state: &AppState, mode: &str) -> bool {
-    mode != "video-transcode" || state.config.encoder.is_some() || state.config.cpu_transcode
+    mode != "video-transcode"
+        || crate::billing::encoder(state).is_some()
+        || state.config.cpu_transcode
 }
 
 async fn allocation(

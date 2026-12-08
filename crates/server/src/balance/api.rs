@@ -333,6 +333,7 @@ fn valid(input: &BalanceSettings) -> bool {
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
     Json(input): Json<BalanceSettings>,
 ) -> ApiResult<Json<BalanceSettings>> {
     let identity = administrator(&state, &headers).await?;
@@ -357,6 +358,9 @@ pub async fn update(
             .await?;
     if previous.1 != input.revision {
         return Err(ApiError(StatusCode::CONFLICT, "storage_balance_changed"));
+    }
+    if input.enabled && !previous.0 {
+        entitlements.require(crate::billing::STORAGE_BALANCING)?;
     }
     let days: Vec<i16> = input.days.iter().map(|day| i16::from(*day)).collect();
     let settings: Settings = sqlx::query_as("UPDATE storage_balance SET enabled=$1,strategy=$2,tolerance_percent=$3,tolerance_gib=$4,days=$5,start_minute=$6,duration_minutes=$7,timezone=$8,run_limit_gib=$9,revision=revision+1,next_run_at=CASE WHEN $1 THEN storage_balance_window(now(),$8,$5,$6::integer,$7::integer) END WHERE id RETURNING enabled,strategy,tolerance_percent,tolerance_gib,days,start_minute,duration_minutes,timezone,run_limit_gib,revision,next_run_at,run_started_at,run_until,run_finished_at,run_outcome,run_moved_bytes,run_moves")
@@ -384,10 +388,15 @@ pub async fn update(
 }
 
 #[utoipa::path(post, path = "/api/v1/storage-balance/run", operation_id = "storage_balance_run", tag = "storage", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn start(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+pub async fn start(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    entitlements: pureportal_billing::Entitlements,
+) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
+    entitlements.require(crate::billing::STORAGE_BALANCING)?;
     let started: Option<bool> = sqlx::query_scalar("UPDATE storage_balance SET run_started_at=now(),run_until=NULL,run_finished_at=NULL,run_outcome=NULL,run_moved_bytes=0,run_moves=0 WHERE id AND (run_started_at IS NULL OR run_finished_at IS NOT NULL) RETURNING true")
         .fetch_optional(&state.db)
         .await?;
