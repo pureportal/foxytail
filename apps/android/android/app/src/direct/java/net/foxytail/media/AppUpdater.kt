@@ -14,7 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-internal class AppUpdater(private val context: Context) {
+internal class AppUpdater(private val context: Context) : SelfUpdater {
     private val preferences = context.getSharedPreferences("app-updates", Context.MODE_PRIVATE)
     private val network = Executors.newSingleThreadExecutor()
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -29,7 +29,7 @@ internal class AppUpdater(private val context: Context) {
     internal var confirmation: Intent? = null
     private val installer = AppUpdateInstaller(context, preferences)
 
-    @Synchronized fun snapshot(): String = JSONObject()
+    @Synchronized override fun snapshot(): String = JSONObject()
         .put("version", BuildConfig.VERSION_NAME)
         .put("automatic", preferences.getBoolean("automatic", true))
         .put("status", status)
@@ -38,13 +38,13 @@ internal class AppUpdater(private val context: Context) {
         .put("playback", PlayerStore.player != null)
         .put("permission", canInstall()).toString()
 
-    @Synchronized fun automatic(enabled: Boolean) {
+    @Synchronized override fun automatic(enabled: Boolean) {
         preferences.commitOrRestore(preferences.edit().putBoolean("automatic", enabled))
     }
 
     private fun canInstall() = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
-    @Synchronized fun check(origin: String, authorization: String, automatic: Boolean, activity: Activity?) {
+    @Synchronized override fun check(origin: String, authorization: String, automatic: Boolean, activity: Activity?) {
         if (active || status == "installing" || (automatic && !preferences.getBoolean("automatic", true))) return
         if (candidate != null) {
             if (automatic) activity?.runOnUiThread { install(activity, true) }
@@ -121,7 +121,7 @@ internal class AppUpdater(private val context: Context) {
         })
     }
 
-    @Synchronized fun install(activity: Activity, automatic: Boolean) {
+    @Synchronized override fun install(activity: Activity, automatic: Boolean) {
         if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus() || PlayerStore.player != null) return
         if (automatic && !preferences.getBoolean("automatic", true)) return
         confirmation?.let {

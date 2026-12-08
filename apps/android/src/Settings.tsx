@@ -11,7 +11,6 @@ import { PinSettings } from "./PinSettings";
 import { PairingAdministrationPanel } from "./PairingAdministration";
 import { RequestPolicyAdministration } from "./RequestPolicy";
 import { Appearance } from "./Appearance";
-import { AppUpdateSettings } from "./AppUpdates";
 import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
 import { AccountSettings } from "./AccountSettings";
@@ -100,7 +99,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     name: "Devices",
     admin: false,
     pages: [
-      ["updates", "refresh"],
+      ...(distribution.appUpdates ? [["updates", "refresh"] satisfies [Page, IconName]] : []),
       ["devices", "devices"],
       ...(Platform.isTV ? [["ambient", "lightbulb"] satisfies [Page, IconName]] : []),
     ],
@@ -341,7 +340,9 @@ export function Settings({
             {page === "plan" && <PlanSettings api={api} admin={identity.admin} />}
             {page === "activity" && identity.admin && <ActivitySettings api={api} run={run} />}
             {page === "monitoring" && identity.admin && <MimoriiSettings api={api} run={run} />}
-            {page === "updates" && <AppUpdateSettings />}
+            {page === "updates" && distribution.appUpdates && (
+              <distribution.appUpdates.AppUpdateSettings />
+            )}
             {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
             {page === "pin" && <PinSettings run={run} save={savePin} hasPin={identity.pin} />}
             {page === "pairing" && identity.admin && (

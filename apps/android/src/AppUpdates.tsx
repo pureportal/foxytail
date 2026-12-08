@@ -41,7 +41,17 @@ const subscribe = (listener: () => void) => {
 };
 const snapshot = () => state;
 
-export async function refreshAppUpdates() {
+export async function automaticUpdates() {
+  const updates = JSON.parse(await Media.appUpdateState()) as { automatic: boolean };
+  return updates.automatic;
+}
+
+export async function setAutomaticUpdates(enabled: boolean) {
+  await Media.setAutomaticAppUpdates(enabled);
+  await refreshAppUpdates();
+}
+
+async function refreshAppUpdates() {
   try {
     state = JSON.parse(await Media.appUpdateState()) as UpdateState;
     listeners.forEach((listener) => listener());

@@ -43,6 +43,7 @@ android {
     }
     sourceSets.main.assets.srcDir("../../../../docs/licenses")
     sourceSets.main.java.srcDir("src/${distribution}/java")
+    sourceSets.test.java.srcDir("src/${distribution}Test/java")
     defaultConfig {
         applicationId "net.foxytail.media"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -122,6 +123,12 @@ abstract class GenerateQualificationTrust extends DefaultTask {
   </debug-overrides>
 </network-security-config>
 '''
+    }
+}
+
+if (distribution == "direct") {
+    androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+        variant.sources.manifests.addStaticManifestFile("src/direct/AndroidManifest.xml")
     }
 }
 

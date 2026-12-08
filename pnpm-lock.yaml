@@ -69,8 +69,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
       '@pureportal/react-native-play-billing':
-        specifier: 0.3.1
-        version: 0.3.1(pg@8.23.1)(react-native-tvos@0.87.1-1)
+        specifier: 0.3.5
+        version: 0.3.5(pg@8.23.1)(react-native-tvos@0.87.1-1)
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -1032,37 +1032,37 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@pureportal/api@0.3.1':
-    resolution: {integrity: sha512-JOKubQOGXH7FrfTfqKVcDlfdE+TeEihQqjmIp9BtexB35L5LsJaMYtQVhM+GkMMAIo/+JmVN/SVvdH19yqgrPg==, tarball: https://npm.pkg.github.com/download/@pureportal/api/0.3.1/956a226fc826ee11398af5b73b52819d789a3469}
+  '@pureportal/api@0.3.5':
+    resolution: {integrity: sha512-Ns1HoPZB1yPTk32qWHt9L3C36i8iP5yGtre0wen5Eo9nMo20rWQI6UiMCAetU51g0KR2c4LK7ALstyYXhL/IZQ==, tarball: https://npm.pkg.github.com/download/@pureportal/api/0.3.5/50d97173bd4f29daa195e4dcc5696184c2b8a127}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/billing-catalog@0.3.1':
-    resolution: {integrity: sha512-2+r4BT4OjHXfm2I8PxODflxVR36HEOosC7SyqvIqRFxJjMEulAteVt9TkZ6aTYs22l9z/n8FX4xqvwct6o7e9w==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-catalog/0.3.1/0b85a09b67886e61c8e6ce6dba76f6243fcff178}
+  '@pureportal/billing-catalog@0.3.5':
+    resolution: {integrity: sha512-IMFwfILMtFNEN+e6+zayH9fZi0rTfKyy1Fw1/x5lzD7pkgd1zBMTwM/kxsnbs0fozDCIli305wxhqFA7F+mrsQ==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-catalog/0.3.5/855cb75d99145baca8397a5c2c4769e73166e509}
 
-  '@pureportal/billing@0.3.1':
-    resolution: {integrity: sha512-lUaz5oLNcpY+2l8f2RXpS9EU7J0DeZWbLgJYx+Ow+VULr9jnqZnTWw4pjwyr9jEG4NMew8qqowicT/VluZoAkQ==, tarball: https://npm.pkg.github.com/download/@pureportal/billing/0.3.1/d47bda18127fb6833a7c5fd4d49896af0e9c1ba1}
+  '@pureportal/billing@0.3.5':
+    resolution: {integrity: sha512-SMROxt1DjrF3oTgpCalCJwvN0Pkyu1UkntI7O9LHE6sm75ROb9HOQUNOt4UvWOaMdW/H+Rx7tegXZpz8D9MQnw==, tarball: https://npm.pkg.github.com/download/@pureportal/billing/0.3.5/a26368412cbfa03580c57442b80979e95c29cf16}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/catalog@0.3.1':
-    resolution: {integrity: sha512-72+z8gQzqNJvTelgB3rWaThm8qTkJK34ni5neYWs4mgwemFEO0bUazsm0SIpe6cPK1N4o+20URpSslNvVK4IRw==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.3.1/5fc175722226fa953544e02fddc821b270190e22}
+  '@pureportal/catalog@0.3.5':
+    resolution: {integrity: sha512-HriAXqAdE8HWHqdASbo4w2udw5Etov+NK5elgX/AJOTc4vCoD1wTJIELwxAJNd1Ajv7+e9314FBNzhU7IE86Zg==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.3.5/ee457f28fd9052221bc6c129d16a51f675943ca6}
 
-  '@pureportal/net@0.3.1':
-    resolution: {integrity: sha512-oat0pESSgOYbFP1eXcVsSs/8mpkEi8MsM3JgPqIeYtWMQe8qREFgwcD3v+KZlOk1x/BIrTFsx89vZMzQsajyrQ==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.3.1/5198f326e725dd546e993cac30b334cb20f57058}
+  '@pureportal/net@0.3.5':
+    resolution: {integrity: sha512-8C6tRN8GCh+9Ntgb8bLwePmf0q8PV8LzPtnTMsZ5bj5RIg2hMZSO8EvwzsjokWfUizI8sTq2/a7o3Hptt8bZJw==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.3.5/3817146506b5289062456cc2a6cf3ab6a2ee4ca3}
 
-  '@pureportal/oauth@0.3.1':
-    resolution: {integrity: sha512-VNLfGX94YOITaEGhbteHKFRKgyHNXDeqlCH8VOsMWxuYRMOeOJgIKiWu4WePmZZHgAVaNT7G5LDWnaDL88kKlA==, tarball: https://npm.pkg.github.com/download/@pureportal/oauth/0.3.1/3b91eaead507b86618c46eda4980f45b1f08efa3}
+  '@pureportal/oauth@0.3.5':
+    resolution: {integrity: sha512-f0mncnDMHErd18utWYaOtLSDHSdtlnJjnCtBEBhyvgv45TfY6CnXaw9ftBixL1SDdGG/i1hAuWY0a3Q6Y942tg==, tarball: https://npm.pkg.github.com/download/@pureportal/oauth/0.3.5/7bb3424aee96704811917bb5660cf9e71ec594ef}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/react-native-play-billing@0.3.1':
-    resolution: {integrity: sha512-1n/U31ujQ0aPUjHnkSBPVuf7ftOEYI3o8FcwJEKxWyN5wamRlmM/SIUPtFPv5w+kWjexCIYpyFXhA0sue7vwPA==, tarball: https://npm.pkg.github.com/download/@pureportal/react-native-play-billing/0.3.1/6e0681ea8bfcc873ebfd9a9022bb653a75e3cccf}
+  '@pureportal/react-native-play-billing@0.3.5':
+    resolution: {integrity: sha512-yb7+qBQBzJwrKesWLsUMzj7o3+p7AzWrIDF8VqgvdTZt2NCc/wn94Yj+y+4bYZEwFv52XQKgZq6dVSZ0rIQPOg==, tarball: https://npm.pkg.github.com/download/@pureportal/react-native-play-billing/0.3.5/e357df329648cbf5f445e18269e7110e1cadcacd}
     peerDependencies:
       react-native: '>=0.80.0'
 
-  '@pureportal/webhooks@0.3.1':
-    resolution: {integrity: sha512-0YbKqF0Zrmram44QGuhs0uNsf1P+EDCjuFOKJAJMsa0AfdtJkBqYeNJQgKXSU5Yhhvu6BiFNCWbBvn3G+AfqeQ==, tarball: https://npm.pkg.github.com/download/@pureportal/webhooks/0.3.1/305b9462cfb4cb1ffd4528a150934824c30af01e}
+  '@pureportal/webhooks@0.3.5':
+    resolution: {integrity: sha512-0gOKQWf7K5/uhb2EDQBkXwriQqPtI2dGA6ojQVS4ymY6hgCMSuP6I9iHzb1ERz2pfkLtYHYTMB77ouRWp66m7w==, tarball: https://npm.pkg.github.com/download/@pureportal/webhooks/0.3.5/dec91d6e6c7f758bd3ea9519c0dc12dd09e63eb5}
     peerDependencies:
       pg: ^8.23.1
 
@@ -4559,13 +4559,13 @@ snapshots:
     dependencies:
       playwright: 1.64.1
 
-  '@pureportal/api@0.3.1(pg@8.23.1)':
+  '@pureportal/api@0.3.5(pg@8.23.1)':
     dependencies:
       '@orpc/contract': 1.17.3
       '@orpc/openapi': 1.17.3
       '@orpc/server': 1.17.3
       '@orpc/zod': 1.17.3(@orpc/contract@1.17.3)(@orpc/server@1.17.3)(zod@4.6.7)
-      '@pureportal/oauth': 0.3.1(pg@8.23.1)
+      '@pureportal/oauth': 0.3.5(pg@8.23.1)
       pg: 8.23.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -4574,12 +4574,12 @@ snapshots:
       - fastify
       - ws
 
-  '@pureportal/billing-catalog@0.3.1': {}
+  '@pureportal/billing-catalog@0.3.5': {}
 
-  '@pureportal/billing@0.3.1(pg@8.23.1)':
+  '@pureportal/billing@0.3.5(pg@8.23.1)':
     dependencies:
-      '@pureportal/billing-catalog': 0.3.1
-      '@pureportal/webhooks': 0.3.1(pg@8.23.1)
+      '@pureportal/billing-catalog': 0.3.5
+      '@pureportal/webhooks': 0.3.5(pg@8.23.1)
       pg: 8.23.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -4587,23 +4587,23 @@ snapshots:
       - fastify
       - ws
 
-  '@pureportal/catalog@0.3.1': {}
+  '@pureportal/catalog@0.3.5': {}
 
-  '@pureportal/net@0.3.1':
+  '@pureportal/net@0.3.5':
     dependencies:
       ipaddr.js: 2.5.0
       undici: 8.14.1
 
-  '@pureportal/oauth@0.3.1(pg@8.23.1)':
+  '@pureportal/oauth@0.3.5(pg@8.23.1)':
     dependencies:
-      '@pureportal/catalog': 0.3.1
-      '@pureportal/net': 0.3.1
+      '@pureportal/catalog': 0.3.5
+      '@pureportal/net': 0.3.5
       pg: 8.23.1
       zod: 4.6.7
 
-  '@pureportal/react-native-play-billing@0.3.1(pg@8.23.1)(react-native-tvos@0.87.1-1)':
+  '@pureportal/react-native-play-billing@0.3.5(pg@8.23.1)(react-native-tvos@0.87.1-1)':
     dependencies:
-      '@pureportal/billing': 0.3.1(pg@8.23.1)
+      '@pureportal/billing': 0.3.5(pg@8.23.1)
       react-native: react-native-tvos@0.87.1-1(@babel/core@7.29.6(supports-color@10.2.2))(@react-native-community/cli@20.0.2(supports-color@10.2.2)(typescript@7.0.2))(@react-native/metro-config@0.87.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react-native-tvos@0.87.1-1)(react@19.2.3)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -4612,11 +4612,11 @@ snapshots:
       - pg
       - ws
 
-  '@pureportal/webhooks@0.3.1(pg@8.23.1)':
+  '@pureportal/webhooks@0.3.5(pg@8.23.1)':
     dependencies:
       '@orpc/server': 1.17.3
-      '@pureportal/api': 0.3.1(pg@8.23.1)
-      '@pureportal/net': 0.3.1
+      '@pureportal/api': 0.3.5(pg@8.23.1)
+      '@pureportal/net': 0.3.5
       pg: 8.23.1
       zod: 4.6.7
     transitivePeerDependencies:

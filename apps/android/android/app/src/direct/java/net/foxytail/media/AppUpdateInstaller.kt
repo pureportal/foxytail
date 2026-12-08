@@ -49,7 +49,7 @@ class AppUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val preferences = context.getSharedPreferences("app-updates", Context.MODE_PRIVATE)
         if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != preferences.getInt("session", -2)) return
-        val updater = (context.applicationContext as MainApplication).appUpdater
+        val updater = (context.applicationContext as MainApplication).selfUpdater as AppUpdater
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmation = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)

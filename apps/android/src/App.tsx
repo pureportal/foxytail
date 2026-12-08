@@ -92,7 +92,6 @@ import { LauncherActions } from "./launcher/LauncherActions";
 import { useDeviceEvent } from "./useDeviceEvent";
 import { ProtectedToggle } from "./ProtectedToggle";
 import { Settings, type SettingsPage } from "./Settings";
-import { AppUpdates } from "./AppUpdates";
 import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 import { BrowsingMemory } from "./browsingMemory";
@@ -1352,7 +1351,9 @@ export function App() {
             },
         ]}
       >
-        <AppUpdates connected={api !== null && identity !== null} />
+        {distribution.appUpdates && (
+          <distribution.appUpdates.AppUpdates connected={api !== null && identity !== null} />
+        )}
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
         {ambient && (
           <DeviceSettingsProvider value={deviceSettings}>

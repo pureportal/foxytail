@@ -12,7 +12,7 @@ import net.foxytail.media.ambient.AmbientStore
 import net.foxytail.media.ambient.AppFrames
 
 class MainApplication : Application(), ReactApplication {
-    internal val appUpdater by lazy { AppUpdater(this) }
+    internal val selfUpdater: SelfUpdater? by lazy { distributionSelfUpdater(this) }
     override val reactHost: ReactHost by lazy {
         getDefaultReactHost(applicationContext, PackageList(this).packages.apply { add(MediaPackage()); addAll(distributionPackages()) }, useDevSupport = false)
     }

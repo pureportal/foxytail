@@ -10,8 +10,7 @@ import {
   type DeviceSettingsStore,
   type OfflineLibrary,
 } from "@foxytail/features";
-import Media from "./specs/NativeMedia";
-import { refreshAppUpdates } from "./AppUpdates";
+import { distribution } from "./distribution";
 import { nativeOfflineStore } from "./offline/nativeStore";
 import {
   readPlaybackPreferences,
@@ -26,12 +25,12 @@ function androidStore(offline: OfflineLibrary): DeviceSettingsStore {
   return {
     platform: Platform.isTV ? "android_tv" : "android",
     read: async () => {
-      const updates = JSON.parse(await Media.appUpdateState()) as { automatic: boolean };
+      const appUpdates = distribution.appUpdates;
       return {
         playback: devicePlayback(await readPlaybackPreferences()),
         offline: await nativeOfflineStore.settings(),
         ...(Platform.isTV ? { ambient: deviceAmbient(await readAmbientSettings()) } : {}),
-        updates: { automatic: updates.automatic },
+        ...(appUpdates ? { updates: { automatic: await appUpdates.automaticUpdates() } } : {}),
       };
     },
     apply: async (settings) => {
@@ -40,10 +39,8 @@ function androidStore(offline: OfflineLibrary): DeviceSettingsStore {
       if (settings.offline) await offline.updateSettings(settings.offline);
       if (settings.ambient && Platform.isTV)
         await saveAmbientSettings(localAmbient(settings.ambient));
-      if (settings.updates) {
-        await Media.setAutomaticAppUpdates(settings.updates.automatic);
-        await refreshAppUpdates();
-      }
+      if (settings.updates && distribution.appUpdates)
+        await distribution.appUpdates.setAutomaticUpdates(settings.updates.automatic);
     },
   };
 }
