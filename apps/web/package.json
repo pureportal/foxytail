@@ -9,6 +9,7 @@
     "dev:desktop": "vite --mode desktop",
     "preview": "vite preview",
     "build": "vite build",
+    "build:msstore": "vite build --mode msstore",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

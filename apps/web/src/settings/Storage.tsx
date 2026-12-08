@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
-import { balanceRunning, balanceableLibraries, message } from "@foxytail/features";
+import { balanceRunning, balanceableLibraries, message, planFeatures } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
 import { StorageDisks } from "./StorageDisks";
 import { StorageBalancing } from "./StorageBalancing";
+import { UpgradeButton } from "../plan/UpgradeButton";
+import { useLocked } from "../plan/usePlan";
 import { StorageMoves } from "./StorageMoves";
 import { StorageStatus } from "./StorageStatus";
 import "./storage.css";
@@ -19,6 +21,7 @@ export function StorageSettings({
   refreshLibraries: () => Promise<void>;
 }) {
   const [balance, setBalance] = useState<StorageBalance | null>(null);
+  const locked = useLocked(api, planFeatures.storageBalancing);
   const [plan, setPlan] = useState<BalancePlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [pollError, setPollError] = useState("");
@@ -97,6 +100,8 @@ export function StorageSettings({
             >
               Stop
             </button>
+          ) : locked ? (
+            <UpgradeButton className="primary" />
           ) : (
             <button
               className="primary"
@@ -114,31 +119,35 @@ export function StorageSettings({
         </div>
         <StorageStatus balance={balance} running={running} />
         {pollError && <ErrorNotice message={pollError} />}
-        <StorageBalancing
-          key={balance.settings.revision}
-          settings={balance.settings}
-          busy={busy}
-          confirmed={savedRevision === balance.settings.revision}
-          onSave={save}
-        />
-        <fieldset className="storage-libraries">
-          <legend>Libraries</legend>
-          {libraries.length ? (
-            libraries.map((library) => (
-              <label key={library.id} className="library-toggle">
-                <input
-                  type="checkbox"
-                  checked={library.balanced}
-                  disabled={busy}
-                  onChange={(event) => toggleLibrary(library.id, event.target.checked)}
-                />
-                {library.name}
-              </label>
-            ))
-          ) : (
-            <p className="muted">Add a folder on another disk to a library to balance it.</p>
-          )}
-        </fieldset>
+        {!locked && (
+          <>
+            <StorageBalancing
+              key={balance.settings.revision}
+              settings={balance.settings}
+              busy={busy}
+              confirmed={savedRevision === balance.settings.revision}
+              onSave={save}
+            />
+            <fieldset className="storage-libraries">
+              <legend>Libraries</legend>
+              {libraries.length ? (
+                libraries.map((library) => (
+                  <label key={library.id} className="library-toggle">
+                    <input
+                      type="checkbox"
+                      checked={library.balanced}
+                      disabled={busy}
+                      onChange={(event) => toggleLibrary(library.id, event.target.checked)}
+                    />
+                    {library.name}
+                  </label>
+                ))
+              ) : (
+                <p className="muted">Add a folder on another disk to a library to balance it.</p>
+              )}
+            </fieldset>
+          </>
+        )}
       </section>
       <section className="settings-section">
         <h2>Moves</h2>

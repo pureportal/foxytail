@@ -9,13 +9,17 @@ if (!publicKey)
   throw new Error("Set FOXYTAIL_UPDATER_PUBLIC_KEY before building Windows releases.");
 const privateKey = process.env.TAURI_SIGNING_PRIVATE_KEY?.trim();
 if (!privateKey) throw new Error("Set TAURI_SIGNING_PRIVATE_KEY before building Windows releases.");
-const config = { plugins: { updater: { pubkey: publicKey } } };
+const msstore = process.argv.includes("--msstore");
+const config = {
+  plugins: { updater: { pubkey: publicKey } },
+  ...(msstore && { build: { beforeBuildCommand: "pnpm --filter @foxytail/web build:msstore" } }),
+};
 execFileSync(
   process.execPath,
   [
     require.resolve("@tauri-apps/cli/tauri.js"),
     "build",
-    ...process.argv.slice(2),
+    ...process.argv.slice(2).filter((argument) => argument !== "--msstore"),
     "--config",
     JSON.stringify(config),
   ],

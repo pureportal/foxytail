@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { offlineStatus, offlineStatusLabel } from "@foxytail/features";
+import { offlineStatus, offlineStatusLabel, planFeatures } from "@foxytail/features";
+import { openPlan, useLocked } from "../plan/usePlan";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import { useOffline, useOfflineSnapshot, type OfflineValue } from "./OfflineContext";
@@ -28,13 +29,15 @@ function Download({
   compact = false,
 }: Props & { offline: OfflineValue }) {
   const snapshot = useOfflineSnapshot(offline.library);
+  const locked = useLocked(offline.api, planFeatures.offlineDownloads);
   const [starting, setStarting] = useState(false);
   const owner = offline.owner!;
   const { status, fraction, missing } = offlineStatus(
     snapshot.entries.filter((entry) => entry.owner === owner),
     items,
   );
-  const text = offlineStatusLabel(status, fraction, label);
+  const upgrade = locked && status === "none";
+  const text = upgrade ? "Upgrade" : offlineStatusLabel(status, fraction, label);
   const percent = Math.round(fraction * 100);
   const start = () => {
     setStarting(true);
@@ -66,7 +69,7 @@ function Download({
       aria-label={compact ? `${text}: ${title}` : undefined}
       title={compact ? text : undefined}
       disabled={starting}
-      onClick={status === "none" ? start : offline.open}
+      onClick={upgrade ? openPlan : status === "none" ? start : offline.open}
     >
       {icon}
       {!compact && text}

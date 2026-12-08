@@ -15,7 +15,7 @@ export const navigationGroups: ReadonlyArray<{
       ["Series", "series"],
       ["Music", "music"],
       ["Books", "book"],
-      ["YouTube", "youtube"],
+      ...(import.meta.env.FOXYTAIL_CHANNEL === "web" ? [["YouTube", "youtube"] as const] : []),
     ],
   },
   {

@@ -21,6 +21,7 @@ export type SettingsPageName =
   | "YouTube"
   | "Activity"
   | "Monitoring"
+  | "Plan"
   | "About";
 
 type Audience = "everyone" | "admin" | "advanced";
@@ -74,9 +75,12 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Devices", icon: "devices", audience: "everyone" },
       { name: "Server", icon: "server", audience: "admin" },
       { name: "AI", icon: "sparkles", audience: "admin" },
-      { name: "YouTube", icon: "youtube", audience: "admin" },
+      ...(import.meta.env.FOXYTAIL_CHANNEL === "web"
+        ? [{ name: "YouTube", icon: "youtube", audience: "admin" } as const]
+        : []),
       { name: "Activity", icon: "history", audience: "admin" },
       { name: "Monitoring", icon: "activity", audience: "admin" },
+      { name: "Plan", icon: "sparkles", audience: "everyone" },
       { name: "About", icon: "info", audience: "everyone" },
     ],
   },

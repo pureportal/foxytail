@@ -22,7 +22,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwind()],
-    define: { "import.meta.env.DEV_SERVER_ORIGIN": JSON.stringify(serverOrigin) },
+    define: {
+      "import.meta.env.DEV_SERVER_ORIGIN": JSON.stringify(serverOrigin),
+      "import.meta.env.FOXYTAIL_CHANNEL": JSON.stringify(mode === "msstore" ? "msstore" : "web"),
+    },
     server: {
       host: "127.0.0.1",
       port: mode === "desktop" ? 43992 : 43991,

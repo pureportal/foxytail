@@ -13,6 +13,7 @@ import {
   featureDetails,
   movedFeature,
   parseWordList,
+  planFeatures,
   resolutionLabel,
   toggledFeature,
   versionCategories,
@@ -25,6 +26,8 @@ import {
   type WantedListField,
 } from "@foxytail/features";
 import { Icon } from "../Icon";
+import { UpgradeButton } from "../plan/UpgradeButton";
+import { useLocked } from "../plan/usePlan";
 import "./quality.css";
 import { PageSpinner } from "../Spinner";
 
@@ -199,6 +202,7 @@ export function QualitySettings({
   const [lists, setLists] = useState<Record<WantedListField, string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const upgradesLocked = useLocked(api, planFeatures.qualityUpgrades);
   const accept = useCallback((value: Wanted) => {
     setStored(value);
     setDraft(value.settings);
@@ -278,19 +282,27 @@ export function QualitySettings({
               deleted.
             </span>
           </span>
-          <span className="quality-toggle" role="radiogroup" aria-label="Upgrade movies and series">
-            {[true, false].map((value) => (
-              <label key={String(value)} data-value={value ? "yes" : "no"}>
-                <input
-                  type="radio"
-                  name="upgrades"
-                  checked={(draft.upgrades ?? false) === value}
-                  onChange={() => edit({ ...draft, upgrades: value })}
-                />
-                <span>{value ? "Yes" : "No"}</span>
-              </label>
-            ))}
-          </span>
+          {upgradesLocked && !stored.settings.upgrades ? (
+            <UpgradeButton />
+          ) : (
+            <span
+              className="quality-toggle"
+              role="radiogroup"
+              aria-label="Upgrade movies and series"
+            >
+              {[true, false].map((value) => (
+                <label key={String(value)} data-value={value ? "yes" : "no"}>
+                  <input
+                    type="radio"
+                    name="upgrades"
+                    checked={(draft.upgrades ?? false) === value}
+                    onChange={() => edit({ ...draft, upgrades: value })}
+                  />
+                  <span>{value ? "Yes" : "No"}</span>
+                </label>
+              ))}
+            </span>
+          )}
         </div>
       </section>
       <section aria-label="Preferences">

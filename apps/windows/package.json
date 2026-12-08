@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "node ../../scripts/build-windows.mjs",
+    "build:msstore": "node ../../scripts/build-windows.mjs --msstore",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

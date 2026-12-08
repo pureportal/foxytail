@@ -10,7 +10,7 @@ import { AccountSettings } from "./Account";
 import { ActivitySettings } from "./Activity";
 import { AmbientSettings } from "./ambient/AmbientSettings";
 import { AssistantSettings } from "./Assistant";
-import { YoutubeSettings } from "./YouTube";
+import { lazy, Suspense } from "react";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
 import { QualitySettings } from "./Quality";
@@ -21,12 +21,18 @@ import { MetadataSettings } from "./Metadata";
 import { MimoriiSettings } from "./Mimorii";
 import { NamingSettings } from "./Naming";
 import { PlaybackSettings } from "./Playback";
+import { PlanSettings } from "./Plan";
 import { PlaybackCacheSettings } from "./PlaybackCache";
 import { ArtworkRefreshSettings } from "./ArtworkRefresh";
 import { DownloadSettings } from "./DownloadSettings";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
 import type { SettingsPageName } from "./pages";
+
+const YoutubeSettings =
+  import.meta.env.FOXYTAIL_CHANNEL === "web"
+    ? lazy(() => import("./YouTube").then(({ YoutubeSettings }) => ({ default: YoutubeSettings })))
+    : null;
 
 export function SettingsPanel({
   page,
@@ -143,11 +149,19 @@ export function SettingsPanel({
     case "AI":
       return <AssistantSettings api={api} run={run} />;
     case "YouTube":
-      return <YoutubeSettings api={api} run={run} />;
+      return (
+        YoutubeSettings && (
+          <Suspense fallback={null}>
+            <YoutubeSettings api={api} run={run} />
+          </Suspense>
+        )
+      );
     case "Activity":
       return <ActivitySettings api={api} accounts={accounts} visible={visible} />;
     case "Monitoring":
       return <MimoriiSettings api={api} />;
+    case "Plan":
+      return <PlanSettings api={api} admin={identity.admin} visible={visible} />;
     case "About":
       return (
         <>

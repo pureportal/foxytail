@@ -7,6 +7,7 @@ import "./playlist-editor.css";
 import { ActionDialog } from "./ActionDialog";
 import { Modal } from "./Modal";
 import { Icon } from "./Icon";
+import { UpgradeButton } from "./plan/UpgradeButton";
 
 type Props = {
   model: Playlists;
@@ -15,25 +16,28 @@ type Props = {
   play: (items: string[], position?: number) => Promise<void>;
   queueBusy: boolean;
   addTracks: () => void;
+  smartLocked: boolean;
 };
 
 function PlaylistForm({
   model,
   run,
+  smartLocked,
   selected,
   close,
-}: Pick<Props, "model" | "run"> & { selected?: Playlist; close: () => void }) {
+}: Pick<Props, "model" | "run" | "smartLocked"> & { selected?: Playlist; close: () => void }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [name, setName] = useState(selected?.name ?? "");
   const [smart, setSmart] = useState(selected?.kind === "smart");
   const [rules, setRules] = useState<SmartPlaylistRules>(selected?.rules ?? newPlaylistRules());
+  const upgrade = smart && smartLocked;
   const dirty =
     name !== (selected?.name ?? "") ||
     smart !== (selected?.kind === "smart") ||
     (smart && JSON.stringify(rules) !== JSON.stringify(selected?.rules ?? newPlaylistRules()));
   useEffect(() => {
-    if (smart) void run(() => model.loadLibraries());
-  }, [model, run, smart]);
+    if (smart && !smartLocked) void run(() => model.loadLibraries());
+  }, [model, run, smart, smartLocked]);
   return (
     <form
       className="playlist-form"
@@ -75,23 +79,29 @@ function PlaylistForm({
           </label>
         )}
       </fieldset>
-      {smart && (
-        <PlaylistRulesEditor
-          value={rules}
-          change={setRules}
-          libraries={state.libraries}
-          librariesLoaded={state.librariesLoaded}
-          librariesLoading={state.librariesLoading}
-          refreshLibraries={() => void run(() => model.loadLibraries())}
-          disabled={state.busy}
-        />
+      {upgrade ? (
+        <UpgradeButton className="primary" />
+      ) : (
+        <>
+          {smart && (
+            <PlaylistRulesEditor
+              value={rules}
+              change={setRules}
+              libraries={state.libraries}
+              librariesLoaded={state.librariesLoaded}
+              librariesLoading={state.librariesLoading}
+              refreshLibraries={() => void run(() => model.loadLibraries())}
+              disabled={state.busy}
+            />
+          )}
+          <button
+            className="primary"
+            disabled={state.busy || !name.trim() || (smart && !playlistRulesReady(rules))}
+          >
+            {selected ? "Save playlist" : "Create playlist"}
+          </button>
+        </>
       )}
-      <button
-        className="primary"
-        disabled={state.busy || !name.trim() || (smart && !playlistRulesReady(rules))}
-      >
-        {selected ? "Save playlist" : "Create playlist"}
-      </button>
     </form>
   );
 }
@@ -104,6 +114,7 @@ function SelectedPlaylist({
   play,
   queueBusy,
   addTracks,
+  smartLocked,
 }: Props & { selected: Playlist }) {
   const confirm = useConfirm();
   const { busy, loading } = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -171,6 +182,7 @@ function SelectedPlaylist({
             key={selected.revision}
             model={model}
             run={run}
+            smartLocked={smartLocked}
             selected={selected}
             close={() => setEditing(false)}
           />
@@ -236,7 +248,14 @@ export function MusicPlaylists(props: Props) {
       <div className="section-heading">
         <h2>Playlists</h2>
         <ActionDialog label="Create playlist" icon="plus" primary disabled={state.busy}>
-          {(close) => <PlaylistForm model={props.model} run={props.run} close={close} />}
+          {(close) => (
+            <PlaylistForm
+              model={props.model}
+              run={props.run}
+              smartLocked={props.smartLocked}
+              close={close}
+            />
+          )}
         </ActionDialog>
       </div>
       {(state.playlistNextCursor || state.playlistHasPrevious || state.playlistQuery) && (
@@ -295,13 +314,23 @@ export function MusicPlaylists(props: Props) {
         <ul className="playlist-list">
           {state.playlists.map((playlist) => (
             <li key={playlist.id}>
-              <button
-                disabled={state.busy || state.playlistLoading}
-                onClick={() => void props.run(() => props.model.select(playlist.id))}
-              >
-                <Icon name="music" />
-                <strong>{playlist.name}</strong>
-              </button>
+              {props.smartLocked && playlist.kind === "smart" ? (
+                <>
+                  <span>
+                    <Icon name="music" />
+                    <strong>{playlist.name}</strong>
+                  </span>
+                  <UpgradeButton />
+                </>
+              ) : (
+                <button
+                  disabled={state.busy || state.playlistLoading}
+                  onClick={() => void props.run(() => props.model.select(playlist.id))}
+                >
+                  <Icon name="music" />
+                  <strong>{playlist.name}</strong>
+                </button>
+              )}
             </li>
           ))}
         </ul>

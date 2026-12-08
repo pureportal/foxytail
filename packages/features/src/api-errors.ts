@@ -350,6 +350,12 @@ const errorText: Record<string, string> = {
     "The downloader did not confirm the retry. Checking whether the download restarted.",
   download_not_ready: "This download changed. Refresh downloads before trying again.",
   integration_unavailable: "The download service is unavailable. Try again later.",
+  payments_unavailable: "Payments are unavailable right now. Try again later.",
+  billing_rejected: "Payments are unavailable right now. Try again later.",
+  already_owned: "This server already has this plan.",
+  entitlement_required: "This needs Plus.",
+  invalid_licence: "Choose the licence file downloaded for this server.",
+  licence_other_installation: "This licence file belongs to another server.",
 };
 export function message(error: unknown) {
   if (typeof error === "string") return errorText[error] ?? "Request failed. Try again.";

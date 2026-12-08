@@ -115,9 +115,10 @@ const Franchises = lazy(() =>
 );
 const Movies = lazy(() => import("./Movies").then(({ Movies }) => ({ default: Movies })));
 const Books = lazy(() => import("./Books").then(({ Books }) => ({ default: Books })));
-const YouTube = lazy(() =>
-  import("./youtube/YouTube").then(({ YouTube }) => ({ default: YouTube })),
-);
+const YouTube =
+  import.meta.env.FOXYTAIL_CHANNEL === "web"
+    ? lazy(() => import("./youtube/YouTube").then(({ YouTube }) => ({ default: YouTube })))
+    : null;
 const OfflineScreen = lazy(() =>
   import("./offline/OfflineScreen").then(({ OfflineScreen }) => ({ default: OfflineScreen })),
 );
@@ -1546,7 +1547,7 @@ export function App() {
                         }
                       />
                     )}
-                    {screen === "YouTube" && !identity.child && (
+                    {screen === "YouTube" && YouTube && !identity.child && (
                       <YouTube
                         key={identity.profile_id}
                         api={api}
