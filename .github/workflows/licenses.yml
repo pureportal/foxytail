@@ -33,7 +33,7 @@ jobs:
           cache-dependency-path: app/pnpm-lock.yaml
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-about
+          tool: cargo-deny
       - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
         working-directory: app
       - run: pnpm install --frozen-lockfile --ignore-scripts
@@ -44,9 +44,7 @@ jobs:
         working-directory: app
       - run: cargo deny --manifest-path apps/windows/src-tauri/Cargo.toml check licenses
         working-directory: app
-      - run: pnpm run licenses:notices
-        working-directory: app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: third-party-notices
-          path: app/THIRD_PARTY_NOTICES.md
+
+  notices:
+    uses: ./.github/workflows/notices.yml
+    secrets: inherit

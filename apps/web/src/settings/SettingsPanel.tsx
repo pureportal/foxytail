@@ -168,6 +168,11 @@ export function SettingsPanel({
           <section className="settings-section">
             <h2>Foxytail</h2>
             <p className="muted">Version {version}</p>
+            {!isWindows() && (
+              <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">
+                Third-party notices
+              </a>
+            )}
             {isWindows() && (
               <button onClick={() => window.dispatchEvent(new Event(CHECK_WINDOWS_UPDATES))}>
                 Check for app updates

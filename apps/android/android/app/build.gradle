@@ -1,7 +1,10 @@
+import com.github.jk1.license.render.TextReportRenderer
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -15,6 +18,7 @@ if (!["direct", "play"].contains(distribution)) throw new GradleException("FOXYT
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+apply plugin: "com.github.jk1.dependency-license-report"
 react {
     autolinkLibrariesWithApp()
     debuggableVariants = []
@@ -124,6 +128,43 @@ abstract class GenerateQualificationTrust extends DefaultTask {
 </network-security-config>
 '''
     }
+}
+
+abstract class PrepareLegalAssets extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getDocuments()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void copyDocuments() {
+        def legal = outputDirectory.dir("legal").get().asFile
+        legal.mkdirs()
+        documents.each { document ->
+            if (!document.isFile()) throw new GradleException("Missing ${document}. Generate the third-party notices before packaging.")
+            new File(legal, document.name).bytes = document.bytes
+        }
+    }
+}
+
+licenseReport {
+    configurations = ["phoneReleaseRuntimeClasspath", "tvReleaseRuntimeClasspath"]
+    renderers = [new TextReportRenderer("THIRD_PARTY_NOTICES_ANDROID.txt")]
+}
+
+def prepareLegalAssets = tasks.register("prepareLegalAssets", PrepareLegalAssets) {
+    dependsOn("generateLicenseReport")
+    documents.from(
+        rootProject.file("../../../THIRD_PARTY_NOTICES.md"),
+        layout.buildDirectory.file("reports/dependency-license/THIRD_PARTY_NOTICES_ANDROID.txt")
+    )
+    outputDirectory.set(layout.buildDirectory.dir("generated/legal-assets"))
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.sources.assets.addGeneratedSourceDirectory(prepareLegalAssets) { task -> task.outputDirectory }
 }
 
 if (distribution == "direct") {

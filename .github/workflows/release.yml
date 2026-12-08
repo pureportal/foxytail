@@ -98,9 +98,16 @@ jobs:
           gh release create "$TAG" --draft --verify-tag --generate-notes --title "Foxytail $TAG"
           echo "created=true" >> "$GITHUB_OUTPUT"
 
+  notices:
+    name: Third-party notices
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    uses: ./.github/workflows/notices.yml
+    secrets: inherit
+
   image:
     name: Docker image
-    needs: prepare
+    needs: [prepare, notices]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -112,6 +119,10 @@ jobs:
       SMOKE_TAG: ci-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: third-party-notices-server
 
       - uses: docker/setup-buildx-action@v4
 
@@ -197,7 +208,7 @@ jobs:
 
   android:
     name: Android apps
-    needs: prepare
+    needs: [prepare, notices]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -210,6 +221,10 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: third-party-notices-android
 
       - uses: pnpm/action-setup@v6
         with:
@@ -285,7 +300,7 @@ jobs:
 
   windows:
     name: Windows app
-    needs: prepare
+    needs: [prepare, notices]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-2025
     timeout-minutes: 90
@@ -300,6 +315,10 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: third-party-notices-windows
 
       - uses: pnpm/action-setup@v6
         with:
@@ -391,7 +410,7 @@ jobs:
 
   cleanup:
     name: Remove failed draft
-    needs: [prepare, image, android, windows, publish]
+    needs: [prepare, notices, image, android, windows, publish]
     if: always() && failure() && needs.prepare.outputs.created == 'true'
     runs-on: ubuntu-24.04
     permissions:

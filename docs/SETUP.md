@@ -442,6 +442,8 @@ Build phone and TV APKs with the Android Gradle wrapper and tasks `assemblePhone
 
 Set `ANDROID_HOME` to the Android SDK directory before running Gradle.
 
+Release packaging needs `THIRD_PARTY_NOTICES.md` in the repository root; the Release workflow generates one per artefact. With `pureportal-kit` checked out next to this repository, run `pnpm licenses:notices` for Android, and add `--cargo Cargo.toml` for the server image or `--cargo apps/windows/src-tauri/Cargo.toml` for Windows (needs `cargo-about`). Android release builds also ship a Gradle dependency licence report.
+
 Google Play builds set `FOXYTAIL_DISTRIBUTION=play` for Gradle. They buy Plus through Google Play, leave out YouTube, and resolve `io.pureportal:pureportal-play-billing` from the kit's GitHub Packages Maven repository with `GITHUB_ACTOR` and `NODE_AUTH_TOKEN`. Build the Microsoft Store web assets with `pnpm --filter @foxytail/windows build:msstore`; that build buys through PurePortal checkout and leaves out YouTube.
 
 The native connection screen saves server names and HTTPS addresses locally; tokens remain encrypted in Android Keystore storage and are bound to the server identity and exact address. Changing an address discovers and checks its identity before reading a credential. A new address requires its own pairing. Forgetting a server removes all its saved addresses and local credentials; cancelling preserves them. Existing development builds using the previous credential format must forget the saved server and pair again. Corrupt saved-address storage requires the explicit reset action, which also removes local credentials.

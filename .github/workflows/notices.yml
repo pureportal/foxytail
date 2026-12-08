@@ -1,0 +1,60 @@
+name: Third-party notices
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  notices:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: app
+      - uses: actions/checkout@v5
+        with:
+          repository: pureportal/pureportal-kit
+          token: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+          path: pureportal-kit
+      - run: git config --global url."https://x-access-token:${{ secrets.PUREPORTAL_KIT_TOKEN }}@github.com/pureportal/pureportal-kit".insteadOf "https://github.com/pureportal/pureportal-kit"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - run: pnpm config set "//npm.pkg.github.com/:_authToken" "${{ secrets.PUREPORTAL_KIT_TOKEN }}"
+        working-directory: app
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: app
+      - name: Generate notices per artefact
+        working-directory: app
+        run: |
+          mkdir -p notices/server notices/windows notices/android
+          pnpm run licenses:notices --out notices/server/THIRD_PARTY_NOTICES.md --cargo Cargo.toml
+          pnpm run licenses:notices --out notices/windows/THIRD_PARTY_NOTICES.md --cargo apps/windows/src-tauri/Cargo.toml
+          pnpm run licenses:notices --out notices/android/THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: third-party-notices-server
+          path: app/notices/server/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: third-party-notices-windows
+          path: app/notices/windows/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: third-party-notices-android
+          path: app/notices/android/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error

@@ -71,7 +71,7 @@
     "test:containers:music-metadata": "node tests/containers/music-metadata.mjs",
     "test:design": "node --test tests/design.test.ts",
     "licenses:check": "node ../pureportal-kit/licensing/licenses.mjs check",
-    "licenses:notices": "node ../pureportal-kit/licensing/licenses.mjs notices --out THIRD_PARTY_NOTICES.md --cargo Cargo.toml --cargo apps/windows/src-tauri/Cargo.toml"
+    "licenses:notices": "node ../pureportal-kit/licensing/licenses.mjs notices"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
