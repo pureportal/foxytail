@@ -1,6 +1,6 @@
 name: foxytail
 x-runtime: &runtime
-  build: {context: ., dockerfile: deploy/Dockerfile.server}
+  build: {context: ., dockerfile: deploy/Dockerfile.server, secrets: [PUREPORTAL_KIT_TOKEN, NODE_AUTH_TOKEN]}
   image: foxytail-server:local
   init: true
   user: "1000:1000"
@@ -58,7 +58,7 @@ services:
     <<: *runtime
     command: [serve]
     restart: unless-stopped
-    volumes: [./data/media:/data/media:ro, ./data/cache:/data/cache:ro, ./data/artwork:/data/artwork:ro]
+    volumes: [./data/media:/data/media:ro, ./data/cache:/data/cache:ro, ./data/artwork:/data/artwork:ro, ./data/licence:/data/licence]
     depends_on: {migrate: {condition: service_completed_successfully}}
     healthcheck: {test: [CMD, media-server, healthcheck], interval: 10s, timeout: 5s, retries: 12}
   worker:
@@ -84,3 +84,5 @@ secrets:
   migrator_db_password: {file: ./secrets/migrator_db_password}
   redis_password: {file: ./secrets/redis_password}
   master_key: {file: ./secrets/master_key}
+  PUREPORTAL_KIT_TOKEN: {environment: PUREPORTAL_KIT_TOKEN}
+  NODE_AUTH_TOKEN: {environment: NODE_AUTH_TOKEN}

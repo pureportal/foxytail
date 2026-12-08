@@ -12,6 +12,8 @@ Copy `.env.example` to `.env` and supply your own database and Redis credentials
 
 Secret files accept an optional UTF-8 BOM. Surrounding whitespace is ignored.
 
+The server's billing crate comes from the private `pureportal/pureportal-kit` repository, and `@pureportal/*` npm packages come from GitHub Packages. Builds need GitHub access to both: a Git credential for the kit, and a token with `read:packages` in your user-level pnpm configuration (`pnpm config set "//npm.pkg.github.com/:_authToken" <token>`). Docker builds take them as the `PUREPORTAL_KIT_TOKEN` and `NODE_AUTH_TOKEN` build secrets.
+
 ```sh
 pnpm install --frozen-lockfile
 cargo build --locked
@@ -394,7 +396,7 @@ This checks worker scanning, SRT conversion, positioned WebVTT, subtitle delays,
 
 Set `MEDIA_HW_ENCODER` to an installed, licensed encoder (`h264_amf`, `h264_nvenc`, `h264_qsv`, or `h264_vaapi`). Run `media-server admin diagnose` to exercise synthetic H.264 decoding, GPU scaling, encoding, and output validation. Workers refuse a configured encoder whose sample fails. Passing this sample qualifies that sample only; codec profiles, HDR, subtitle fidelity, zero-copy operation, throughput, and power still require the documented device tests.
 
-Software H.264 conversion is off unless `MEDIA_ALLOW_CPU_TRANSCODE=true` and the supplied FFmpeg binary includes `libopenh264`. The container build uses OpenH264 for software encoding and zimg (`zscale`) for HDR tone mapping; it excludes GPL encoders such as libx264. Software conversions are limited to 1920 × 1080. Hardware device access and driver installation are operator responsibilities.
+Hardware encoding needs Plus. On Free, conversions use the software encoder. Software H.264 conversion is off unless `MEDIA_ALLOW_CPU_TRANSCODE=true` and the supplied FFmpeg binary includes `libopenh264`. The container build uses OpenH264 for software encoding and zimg (`zscale`) for HDR tone mapping; it excludes GPL encoders such as libx264. Software conversions are limited to 1920 × 1080. Hardware device access and driver installation are operator responsibilities.
 
 For the Windows AMF API regression, configure the database/Redis environment, FFmpeg/ffprobe paths and the three `NATIVE_TEST_TLS_*` certificate paths described in [native testing](NATIVE_TESTING.md). The server certificate must cover `127.0.0.1`. Run from the repository root:
 
@@ -424,6 +426,8 @@ The host secrets directory has mode `0700`. Individual files use `0444` so the c
 
 The optional VA-API override is `deploy/compose.vaapi.yaml`. Set `MEDIA_RENDER_GID` to the device's render group. Driver-specific hardware workflows still require qualification; do not expose every host device or use privileged containers.
 
+The server keeps its PurePortal licence in `MEDIA_DATA_ROOT/licence`; the API mounts it writable and the worker reads it. The server refreshes it daily and when the Plan page opens. An installation without internet access can import the licence file downloaded from its PurePortal Account under **Settings → Plan**. `PUREPORTAL_ACCOUNT_URL` selects another PurePortal Account origin, and `PUREPORTAL_ACCOUNT_ENV=test` selects its test environment.
+
 Server image builds default to two Cargo jobs. Use `--build-arg CARGO_BUILD_JOBS=N` when building with a different memory budget.
 
 `/health/live` reports process liveness. `/health/ready` checks PostgreSQL and Redis within one shared two-second deadline, returning 503 on failure or expiry. The local `media-server healthcheck` command uses `MEDIA_LISTEN`, probes wildcard IPv4/IPv6 listeners through the matching loopback address and keeps the port. It requires a successful response within three seconds, bypasses HTTP proxies and rejects redirects.
@@ -437,6 +441,8 @@ Build Windows with `pnpm --filter @foxytail/windows build`. The Tauri shell ship
 Build phone and TV APKs with the Android Gradle wrapper and tasks `assemblePhoneRelease assembleTvRelease`. Release signing uses `ANDROID_KEYSTORE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; unsigned development builds are not release artifacts. The app uses Media3's native player surface and Keystore-encrypted device credentials. Phone/TV feature coverage and physical-device qualification are tracked in the status document.
 
 Set `ANDROID_HOME` to the Android SDK directory before running Gradle.
+
+Google Play builds set `FOXYTAIL_DISTRIBUTION=play` for Gradle. They buy Plus through Google Play, leave out YouTube, and resolve `io.pureportal:pureportal-play-billing` from the kit's GitHub Packages Maven repository with `GITHUB_ACTOR` and `NODE_AUTH_TOKEN`. Build the Microsoft Store web assets with `pnpm --filter @foxytail/windows build:msstore`; that build buys through PurePortal checkout and leaves out YouTube.
 
 The native connection screen saves server names and HTTPS addresses locally; tokens remain encrypted in Android Keystore storage and are bound to the server identity and exact address. Changing an address discovers and checks its identity before reading a credential. A new address requires its own pairing. Forgetting a server removes all its saved addresses and local credentials; cancelling preserves them. Existing development builds using the previous credential format must forget the saved server and pair again. Corrupt saved-address storage requires the explicit reset action, which also removes local credentials.
 

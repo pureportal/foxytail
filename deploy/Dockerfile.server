@@ -5,17 +5,18 @@ ARG CARGO_BUILD_JOBS=2
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY vendor ./vendor
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
+RUN --mount=type=secret,id=PUREPORTAL_KIT_TOKEN,env=PUREPORTAL_KIT_TOKEN,required=true --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,target=/usr/local/cargo/git,sharing=locked --mount=type=cache,target=/build/target,id=foxytail-target-${TARGETARCH},sharing=locked GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/pureportal-kit.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/pureportal/pureportal-kit cargo build --release --locked -p media-server && mkdir /out && cp target/release/media-server /out/
 
 FROM node:24.14.1-bookworm-slim AS web
 RUN npm install -g pnpm@11.25.0
 WORKDIR /build
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json .npmrc ./
 COPY packages ./packages
 COPY patches ./patches
 COPY apps/web ./apps/web
 COPY apps/android/package.json ./apps/android/package.json
-RUN pnpm install --frozen-lockfile --filter @foxytail/web... && pnpm build
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN,required=true pnpm config set "//npm.pkg.github.com/:_authToken" "$NODE_AUTH_TOKEN" && pnpm install --frozen-lockfile --filter @foxytail/web... && pnpm build && pnpm config delete "//npm.pkg.github.com/:_authToken"
 
 FROM debian:bookworm-slim AS ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libva-dev libdrm-dev libvpl-dev libopenh264-dev libzimg-dev libdav1d-dev zlib1g-dev && rm -rf /var/lib/apt/lists/*
