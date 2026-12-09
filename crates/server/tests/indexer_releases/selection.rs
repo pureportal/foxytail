@@ -34,12 +34,10 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Release selection password".into(),
             adult: true,
             admin: true,
         },

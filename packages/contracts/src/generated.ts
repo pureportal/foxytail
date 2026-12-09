@@ -63,22 +63,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/accounts/{id}/password": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["auth_reset_account_password"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/accounts/{id}/pin": {
     parameters: {
       query?: never;
@@ -543,86 +527,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/auth/device/poll": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["pairing_poll"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/auth/device/refresh": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["pairing_refresh"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/auth/device/start": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["pairing_start"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/auth/login": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["auth_login"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/auth/logout": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["auth_logout"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/auth/me": {
     parameters: {
       query?: never;
@@ -650,22 +554,6 @@ export interface paths {
     put: operations["auth_update_avatar"];
     post?: never;
     delete: operations["auth_remove_avatar"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/auth/refresh": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["auth_refresh"];
-    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3208,7 +3096,7 @@ export interface paths {
     };
     get: operations["setup_status"];
     put?: never;
-    post: operations["setup_create"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4143,6 +4031,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/oauth/device_authorization": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["device_authorization"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/oauth/token": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["device_token"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4150,8 +4070,9 @@ export interface components {
     Access: "api_key" | "sign_in" | "redirect";
     Account: {
       id: string;
-      username: string;
+      email?: string | null;
       name: string;
+      sign_in: boolean;
       admin: boolean;
       adult: boolean;
       child: boolean;
@@ -4162,9 +4083,7 @@ export interface components {
       avatar?: string | null;
     };
     AccountInput: {
-      username: string;
-      password: string;
-      name?: string | null;
+      name: string;
       adult: boolean;
       admin?: boolean;
       child?: boolean;
@@ -4172,7 +4091,6 @@ export interface components {
       rating_offset?: number;
     };
     AccountUpdate: {
-      username?: string | null;
       name?: string | null;
       admin?: boolean | null;
       adult?: boolean | null;
@@ -4263,7 +4181,6 @@ export interface components {
     Approval: {
       user_code: string;
       deny?: boolean;
-      administration?: boolean;
       viewers?: string[] | null;
     };
     ArtworkCandidate: {
@@ -4414,6 +4331,11 @@ export interface components {
       | "request_recovery"
       | "connection_test";
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
+    AuthorizationRequest: {
+      client_id: string;
+      scope?: string | null;
+      device_name?: string | null;
+    };
     AutoRequestInput: {
       enabled: boolean;
       top: number;
@@ -4596,6 +4518,9 @@ export interface components {
       reserved_bytes: number;
       free_bytes: number;
     };
+    Cancellation: {
+      device_code: string;
+    };
     Capabilities: {
       containers: string[];
       video_codecs: string[];
@@ -4660,6 +4585,7 @@ export interface components {
     };
     ChoiceKind: "movie" | "series" | "music" | "book" | "adult";
     Claim: {
+      client_id: string;
       invitation_code: string;
       server_id: string;
       device_name: string;
@@ -4820,7 +4746,6 @@ export interface components {
       created_at?: string | null;
       user_agent?: string | null;
       account_id: string;
-      username: string;
       profile_name: string;
       device: boolean;
       administration: boolean;
@@ -4833,31 +4758,32 @@ export interface components {
     DeviceAccess:
       | {
           account: string;
-          administration: boolean;
           mode: "personal";
         }
       | {
           viewers: string[];
           mode: "shared";
         };
+    DeviceAuthorization: {
+      device_code: string;
+      user_code: string;
+      verification_uri: string;
+      verification_uri_complete: string;
+      expires_in: number;
+      interval: number;
+      server_id: string;
+    };
     DeviceConfiguration: {
       name: string;
       access: components["schemas"]["DeviceAccess"];
     };
-    DeviceCredential: {
-      server_id: string;
-      session_id: string;
-      access_token: string;
-      refresh_token: string;
-      access_expires_at: string;
-      refresh_expires_at: string;
-      server_time: string;
-    };
     DevicePlatform: "android" | "android_tv" | "windows";
-    DeviceRefresh: {
-      server_id: string;
-      refresh_token: string;
-      request_id: string;
+    DeviceReview: {
+      client_name: string;
+      device_type: string;
+      device_name: string;
+      user_code: string;
+      expires_at: string;
     };
     DeviceSettings: {
       platform: components["schemas"]["DevicePlatform"];
@@ -4875,6 +4801,16 @@ export interface components {
       offline?: components["schemas"]["OfflineSettings"] | null;
       ambient?: components["schemas"]["AmbientSettings"] | null;
       updates?: components["schemas"]["UpdateSettings"] | null;
+    };
+    DeviceTokens: {
+      access_token: string;
+      token_type: string;
+      expires_in: number;
+      refresh_token: string;
+      refresh_expires_in: number;
+      scope: string;
+      server_id: string;
+      session_id: string;
     };
     Diagnostic:
       | {
@@ -5189,7 +5125,6 @@ export interface components {
       account_id: string;
       profile_id: string;
       permissions_version: string;
-      username: string;
       profile_name: string;
       admin: boolean;
       adult: boolean;
@@ -5388,10 +5323,6 @@ export interface components {
     };
     LicenceFileInput: {
       licence: string;
-    };
-    Login: {
-      username: string;
-      password: string;
     };
     LyricLine: {
       start_ms?: number | null;
@@ -5947,14 +5878,6 @@ export interface components {
           account_ids: string[];
           mode: "selected";
         };
-    PairingChallenge: {
-      device_code: string;
-      user_code: string;
-      verification_uri: string;
-      expires_at: string;
-      interval: number;
-      server_id: string;
-    };
     PairingEvent: {
       id: string;
       pairing_id: string;
@@ -5964,7 +5887,6 @@ export interface components {
       profile_name?: string | null;
       actor_name?: string | null;
       actor_profile_name?: string | null;
-      administration: boolean;
       occurred_at: string;
     };
     PairingEventKind: "started" | "approved" | "denied" | "issued" | "cancelled" | "expired";
@@ -5976,24 +5898,6 @@ export interface components {
       enabled: boolean;
       revision: number;
       approvers: components["schemas"]["PairingApprovers"];
-    };
-    PairingPoll: {
-      status: string;
-      access_token?: string | null;
-      refresh_token?: string | null;
-      server_id?: string | null;
-      session_id?: string | null;
-      access_expires_at?: string | null;
-      refresh_expires_at?: string | null;
-      server_time?: string | null;
-    };
-    PairingReview: {
-      device_name: string;
-      user_code: string;
-      expires_at: string;
-    };
-    PasswordInput: {
-      password: string;
     };
     Patch: {
       provider: string;
@@ -6012,10 +5916,6 @@ export interface components {
       name: string;
       role?: string | null;
       profile?: string | null;
-    };
-    PinChange: {
-      pin: string;
-      password: string;
     };
     PinInput: {
       pin: string;
@@ -6185,9 +6085,6 @@ export interface components {
       fields: {
         [key: string]: components["schemas"]["Source"][];
       };
-    };
-    Poll: {
-      device_code: string;
     };
     Preferences: {
       name?: string | null;
@@ -6782,16 +6679,10 @@ export interface components {
       memory_total?: number | null;
     };
     SettingsApproval: {
-      pin?: string | null;
-      password?: string | null;
-    };
-    SetupAccount: {
-      username: string;
-      password: string;
+      pin: string;
     };
     SetupStatus: {
       required: boolean;
-      password_min_length: number;
     };
     SidecarSubtitle: {
       id: string;
@@ -6832,9 +6723,6 @@ export interface components {
       state: components["schemas"]["SpeechState"];
       progress?: number | null;
       download_size: number;
-    };
-    Start: {
-      device_name: string;
     };
     StorageBalance: {
       settings: components["schemas"]["BalanceSettings"];
@@ -7031,6 +6919,13 @@ export interface components {
     TitleStateInput: {
       favorite?: boolean | null;
       watched?: boolean | null;
+    };
+    TokenRequest: {
+      grant_type: string;
+      client_id: string;
+      device_code?: string | null;
+      refresh_token?: string | null;
+      request_id?: string | null;
     };
     Track: {
       index: number;
@@ -7583,37 +7478,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Avatar"];
         };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_reset_account_password: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["PasswordInput"];
-      };
-    };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
       };
       default: {
         headers: {
@@ -8457,7 +8321,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["Poll"];
+        "application/json": components["schemas"]["Cancellation"];
       };
     };
     responses: {
@@ -8493,7 +8357,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PairingReview"];
+          "application/json": components["schemas"]["DeviceReview"];
         };
       };
       default: {
@@ -8551,7 +8415,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PairingChallenge"];
+          "application/json": components["schemas"]["DeviceAuthorization"];
         };
       };
       default: {
@@ -8600,155 +8464,6 @@ export interface operations {
       path: {
         id: string;
       };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  pairing_poll: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["Poll"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PairingPoll"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  pairing_refresh: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["DeviceRefresh"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DeviceCredential"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  pairing_start: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["Start"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PairingChallenge"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_login: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["Login"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Identity"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_logout: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
       cookie?: never;
     };
     requestBody?: never;
@@ -8901,31 +8616,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["Avatar"];
         };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  auth_refresh: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
       };
       default: {
         headers: {
@@ -14290,7 +13980,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["PinChange"];
+        "application/json": components["schemas"]["PinInput"];
       };
     };
     responses: {
@@ -15476,37 +15166,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SetupStatus"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  setup_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["SetupAccount"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Identity"];
         };
       };
       default: {
@@ -17691,6 +17350,68 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  device_authorization: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/x-www-form-urlencoded": components["schemas"]["AuthorizationRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceAuthorization"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  device_token: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/x-www-form-urlencoded": components["schemas"]["TokenRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceTokens"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
       };
     };
   };

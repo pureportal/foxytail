@@ -279,7 +279,6 @@ pub struct Device {
     pub created_at: Option<DateTime<Utc>>,
     pub user_agent: Option<String>,
     pub account_id: Uuid,
-    pub username: String,
     pub profile_name: String,
     pub device: bool,
     pub administration: bool,
@@ -290,41 +289,8 @@ pub struct Device {
     pub buffer_limited: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
-pub struct PairingChallenge {
-    pub device_code: String,
-    pub user_code: String,
-    pub verification_uri: String,
-    pub expires_at: DateTime<Utc>,
-    pub interval: u32,
-    pub server_id: Uuid,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct PairingReview {
-    pub device_name: String,
-    pub user_code: String,
-    pub expires_at: DateTime<Utc>,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
 pub struct PairingApproval {
     pub approved: bool,
-}
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct PairingPoll {
-    pub status: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access_token: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refresh_token: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub server_id: Option<Uuid>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub session_id: Option<Uuid>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access_expires_at: Option<DateTime<Utc>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refresh_expires_at: Option<DateTime<Utc>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub server_time: Option<DateTime<Utc>>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Integration {
@@ -341,8 +307,9 @@ pub struct Integration {
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct Account {
     pub id: Uuid,
-    pub username: String,
+    pub email: Option<String>,
     pub name: String,
+    pub sign_in: bool,
     pub admin: bool,
     pub adult: bool,
     pub child: bool,

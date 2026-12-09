@@ -59,7 +59,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
     config.data_root = root.path().into();
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0, username: "catalog-admin".into(), password: Uuid::new_v4().to_string(), admin: true, adult: true }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "catalog-admin".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
         let token = auth::new_session(&state, account, profile, "Catalog import test", false).await.unwrap().0;
         let integration = Integration { id: Uuid::new_v4(), kind: "tmdb".into(), base_url: "https://api.themoviedb.org".into(), encrypted_secret: security::encrypt("test-only-not-a-live-credential", &state.config.master_key).unwrap(), options: json!({"cache_ttl_seconds":3600}) };

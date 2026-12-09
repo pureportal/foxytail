@@ -352,8 +352,7 @@ async fn filename_catalog_numbering_and_confirmed_imports_preserve_sources_and_i
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0, username:"filename-admin".into(),
-            password:security::token(), adult:true, admin:true }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "filename-admin".into(), child: false, birth_year: None, rating_offset: 0, adult: true, admin: true }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
         let (token, _) = auth::new_session(&state, account, profile, "Filename checks", false).await.unwrap();

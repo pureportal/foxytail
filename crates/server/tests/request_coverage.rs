@@ -1,3 +1,6 @@
+#[path = "support/browser.rs"]
+mod browser;
+
 use futures_util::FutureExt;
 use media_server::{
     acquisition_import,
@@ -23,12 +26,10 @@ async fn episode_coverage_requires_verified_files_and_manifest_bound_review() {
     let account = auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Coverage test password".into(),
             adult: true,
             admin: true,
         },
@@ -227,21 +228,14 @@ async fn verify_episode_imports(
         .unwrap();
     assert_eq!(reason, "import_identity_review");
 
-    let login = auth::login(
-        axum::extract::State(state.clone()),
-        axum::http::HeaderMap::new(),
-        axum::Json(
-            serde_json::from_value(
-                json!({ "username":"admin","password":"Coverage test password"} ),
-            )
-            .unwrap(),
-        ),
-    )
-    .await
-    .unwrap();
-
+    let account: Uuid = sqlx::query_scalar("SELECT account_id FROM profiles WHERE id=$1")
+        .bind(profile)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    let browser = browser::sign_in(state, account).await;
     let mut headers = axum::http::HeaderMap::new();
-    headers.insert("cookie", login.headers()["set-cookie"].clone());
+    headers.insert("cookie", browser.cookie.parse().unwrap());
 
     let axum::Json(review) = acquisition_import::review::inspect(
         axum::extract::State(state.clone()),

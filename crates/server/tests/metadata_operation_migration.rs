@@ -58,7 +58,7 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
         let item=Uuid::new_v4();
         let integration=Uuid::new_v4();
         sqlx::query("INSERT INTO installation(id,server_id) VALUES(true,$1)").bind(server_id).execute(&prior).await.unwrap();
-        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'prior-admin',$2,true,true)").bind(account).bind(security::hash_password("Prior metadata operation account").unwrap()).execute(&prior).await.unwrap();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'prior-admin',$2,true,true)").bind(account).bind(pureportal_auth::password::hash_password("Prior metadata operation account").await.unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Prior profile',true)").bind(profile).bind(account).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at) VALUES($1,$2,$3,$4,$5,'Prior client',false,true,now()+interval '1 day')").bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO libraries(id,name,kind,root) VALUES($1,'Prior movies','movie',$2)").bind(library).bind(root.path().to_str().unwrap()).execute(&prior).await.unwrap();

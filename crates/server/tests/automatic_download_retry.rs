@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -61,12 +63,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let account = auth::insert_account(
             &state,
-            AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-                username: "requester".into(),
-                password: "Long fixture password".into(),
-                adult: true,
-                admin: true,
-            },
+            AccountInput { name: "requester".into(), child: false, birth_year: None, rating_offset: 0, adult: true, admin: true },
         )
         .await
         .unwrap();
@@ -136,12 +133,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
         }
         assert_eq!(fail(true).await, stop);
         let client = reqwest::Client::new();
-        let login = client
-            .post(format!("{api_origin}/api/v1/auth/login"))
-            .json(&json!({"username":"requester","password":"Long fixture password"}))
-            .send()
-            .await
-            .unwrap();
+        let login = browser::login(&state, "requester").await;
         assert_eq!(login.status(), 200);
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let csrf = login.json::<Value>().await.unwrap()["csrf"].as_str().unwrap().to_owned();

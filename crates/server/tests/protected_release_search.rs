@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -79,12 +81,10 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "owner".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "owner".into(),
-            password: "Protected search password".into(),
             adult: true,
             admin: true,
         },
@@ -108,12 +108,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({"username":"owner","password":"Protected search password"}))
-            .send()
-            .await
-            .unwrap();
+        let login = browser::login(&state, "owner").await;
         let cookie = login.headers()["set-cookie"]
             .to_str()
             .unwrap()

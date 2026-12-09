@@ -68,9 +68,7 @@ async fn member(state: &AppState, username: &str, admin: bool) -> (Uuid, Uuid) {
     let account = auth::insert_account(
         state,
         AccountInput {
-            username: username.into(),
-            password: "Remote playback password".into(),
-            name: Some(username.into()),
+            name: username.into(),
             admin,
             adult: true,
             child: false,

@@ -42,7 +42,7 @@ async fn catalog_upgrade_preserves_links_pauses_unauthorized_monitors_and_resche
         migrations.migrations=Cow::Owned(migrations.migrations.iter().filter(|migration|migration.version<54).cloned().collect());
         migrations.run(&prior).await.unwrap();
         let account=Uuid::new_v4();let profile=Uuid::new_v4();let request=Uuid::new_v4();let indexer=Uuid::new_v4();let generation=Uuid::new_v4();
-        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'coverage-upgrade',$2,false,true)").bind(account).bind(security::hash_password(&security::token()).unwrap()).execute(&prior).await.unwrap();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'coverage-upgrade',$2,false,true)").bind(account).bind(pureportal_auth::password::hash_password(&security::token()).await.unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Upgrade',true)").bind(profile).bind(account).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'series','Upgrade request','monitoring')").bind(request).bind(profile).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'newznab','Indexer','http://127.0.0.1:9',$2)").bind(indexer).bind(security::encrypt("upgrade-key",&config.master_key).unwrap()).execute(&prior).await.unwrap();

@@ -257,7 +257,7 @@ async fn verify(fixture: &Fixture) {
                 &fixture.owner,
                 Method::PUT,
                 "/api/v1/protected/pin",
-                json!({"pin":"789123","password":fixture.password})
+                json!({"pin":"789123"})
             )
             .await
             .status(),

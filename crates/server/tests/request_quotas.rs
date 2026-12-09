@@ -6,7 +6,6 @@ use media_server::{
     AppState,
     auth::{self, AccountInput, Identity},
     config::Config,
-    security,
 };
 use reqwest::Client;
 use serde_json::{Value, json};
@@ -17,12 +16,10 @@ async fn create_user(state: &AppState, name: &str, admin: bool) -> (String, Iden
     let account = auth::insert_account(
         state,
         AccountInput {
-            name: None,
+            name: name.into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: name.into(),
-            password: security::token(),
             adult: true,
             admin,
         },
@@ -168,19 +165,25 @@ async fn verify_profile_directory(
     identity: &Identity,
     viewer: &str,
 ) {
-    sqlx::query("INSERT INTO accounts(id,username,password_hash) SELECT gen_random_uuid(),CASE WHEN n%2=0 THEN 'directory-' ELSE 'DIRECTORY-' END||(n/2),'unused' FROM generate_series(0,202) n")
-        .execute(&state.db).await.unwrap();
-    sqlx::query("INSERT INTO profiles(id,account_id,name) SELECT gen_random_uuid(),a.id,'Directory duplicate '||lpad(substring(a.username from 11),4,'0') FROM accounts a WHERE lower(a.username) LIKE 'directory-%'")
-        .execute(&state.db).await.unwrap();
+    for statement in [
+        "INSERT INTO users(id) SELECT md5('directory-'||n)::uuid FROM generate_series(0,202) n",
+        "INSERT INTO accounts(id) SELECT md5('directory-'||n)::uuid FROM generate_series(0,202) n",
+        "INSERT INTO profiles(id,account_id,name) SELECT gen_random_uuid(),md5('directory-'||n)::uuid,CASE WHEN n%2=0 THEN 'Directory duplicate ' ELSE 'DIRECTORY DUPLICATE ' END||lpad((n/2)::text,4,'0') FROM generate_series(0,202) n",
+    ] {
+        sqlx::query(statement).execute(&state.db).await.unwrap();
+    }
     let literal = Uuid::new_v4();
     let literal_account = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO accounts(id,username,password_hash) VALUES($1,'literal-directory','unused')",
-    )
-    .bind(literal_account)
-    .execute(&state.db)
-    .await
-    .unwrap();
+    for statement in [
+        "INSERT INTO users(id) VALUES($1)",
+        "INSERT INTO accounts(id) VALUES($1)",
+    ] {
+        sqlx::query(statement)
+            .bind(literal_account)
+            .execute(&state.db)
+            .await
+            .unwrap();
+    }
     sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,$3)")
         .bind(literal)
         .bind(literal_account)
@@ -298,7 +301,7 @@ async fn verify_profile_directory(
         .await
         .unwrap();
     assert_eq!(continued.status(), 200);
-    let expected:Vec<Uuid>=sqlx::query_scalar("SELECT p.id FROM profiles p JOIN accounts a ON a.id=p.account_id ORDER BY lower(a.username),lower(p.name),p.id").fetch_all(&state.db).await.unwrap();
+    let expected:Vec<Uuid>=sqlx::query_scalar("SELECT p.id FROM profiles p JOIN users u ON u.id=p.account_id ORDER BY lower(COALESCE(u.email,p.name)),lower(p.name),p.id").fetch_all(&state.db).await.unwrap();
     let mut actual = Vec::new();
     let mut cursor = None::<String>;
     for _ in 0..10 {

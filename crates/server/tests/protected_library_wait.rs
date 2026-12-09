@@ -43,12 +43,10 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "owner".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "owner".into(),
-            password: "Protected wait password".into(),
             adult: true,
             admin: true,
         },

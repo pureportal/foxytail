@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 use futures_util::FutureExt;
 use media_server::{
     auth::{self, AccountInput},
@@ -26,12 +28,10 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Television catalog password".into(),
             admin: true,
             adult: true,
         },
@@ -46,7 +46,7 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Television catalog password"})).send().await.unwrap();
+        let login = browser::login(&state, "admin").await;
         assert_eq!(login.status(),200);
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity: Value = login.json().await.unwrap();
@@ -259,8 +259,8 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         assert_eq!(anime_next["episode"]["absolute_number"],8);
         assert!(anime_next["episode"]["season"].is_null());
         assert_eq!(call(Method::PATCH,format!("/api/v1/items/{ambiguous}"),json!({"title":"Bad","metadata":{"season":-1},"locked_fields":[]})).await.unwrap().status(),400);
-        auth::insert_account(&state,AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,username:"viewer".into(),password:"Television viewer password".into(),admin:false,adult:false}).await.unwrap();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Television viewer password"})).send().await.unwrap();
+        auth::insert_account(&state,AccountInput { name: "viewer".into(), child: false, birth_year: None, rating_offset: 0, admin: false, adult: false }).await.unwrap();
+        let login = browser::login(&state, "viewer").await;
         let viewer_cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let viewer: Value = login.json().await.unwrap();
         let view = |path:String| client.get(format!("{origin}{path}")).header("Cookie",&viewer_cookie).send();
@@ -291,7 +291,7 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         assert_eq!(view(route.clone()).await.unwrap().status(),404);
         let hidden: Value = call(Method::GET,"/api/v1/television/reviews".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert!(hidden["items"].as_array().unwrap().is_empty());
-        assert_eq!(call(Method::PUT,"/api/v1/protected/pin".into(),json!({"pin":"123456","password":"Television catalog password"})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,"/api/v1/protected/pin".into(),json!({"pin":"123456"})).await.unwrap().status(),204);
         assert_eq!(call(Method::POST,"/api/v1/protected/unlock".into(),json!({"pin":"123456"})).await.unwrap().status(),200);
         assert_eq!(call(Method::GET,route.clone(),Value::Null).await.unwrap().status(),200);
         sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2").bind(library_id).bind(identity["profile_id"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();

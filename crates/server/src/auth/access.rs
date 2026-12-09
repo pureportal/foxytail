@@ -1,10 +1,10 @@
 use super::{
-    DeviceSettingsAccess, Identity, authenticate, authenticate_session, throttle, valid_pin,
+    DeviceSettingsAccess, Identity, authenticate, authenticate_session, pin_matches, throttle,
+    valid_pin,
 };
 use crate::{
     AppState,
     error::{ApiError, ApiResult},
-    security,
 };
 use axum::{
     Json,
@@ -19,40 +19,21 @@ use uuid::Uuid;
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SettingsApproval {
-    #[serde(default)]
-    pin: Option<String>,
-    #[serde(default)]
-    password: Option<String>,
+    pin: String,
 }
 
-async fn verify_secret(
-    state: &AppState,
-    account: Uuid,
-    pin: Option<String>,
-    password: Option<String>,
-) -> ApiResult<()> {
-    let (pin_hash, password_hash): (Option<String>, String) =
-        sqlx::query_as("SELECT pin_hash,password_hash FROM accounts WHERE id=$1")
-            .bind(account)
-            .fetch_one(&state.db)
-            .await?;
-    let (secret, hash, rejection) = match (pin, password) {
-        (Some(pin), None) if valid_pin(&pin) => (pin, pin_hash, "invalid_pin"),
-        (Some(_), None) => return Err(ApiError(StatusCode::FORBIDDEN, "invalid_pin")),
-        (None, Some(password)) if !password.is_empty() && password.len() <= 1024 => {
-            (password, Some(password_hash), "invalid_credentials")
-        }
-        _ => return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_approval")),
-    };
-    let valid = tokio::task::spawn_blocking(move || {
-        hash.is_some_and(|hash| security::verify(&secret, &hash))
-    })
-    .await
-    .unwrap_or(false);
-    if valid {
+async fn verify_pin(state: &AppState, account: Uuid, pin: &str) -> ApiResult<()> {
+    if !valid_pin(pin) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "invalid_pin"));
+    }
+    let hash: Option<String> = sqlx::query_scalar("SELECT pin_hash FROM accounts WHERE id=$1")
+        .bind(account)
+        .fetch_one(&state.db)
+        .await?;
+    if pin_matches(pin, hash.as_deref()).await {
         Ok(())
     } else {
-        Err(ApiError(StatusCode::FORBIDDEN, rejection))
+        Err(ApiError(StatusCode::FORBIDDEN, "invalid_pin"))
     }
 }
 
@@ -63,11 +44,14 @@ pub async fn approve(
     Json(input): Json<SettingsApproval>,
 ) -> ApiResult<Json<crate::api::models::Expiry>> {
     let identity = authenticate(&state, &headers).await?;
+    if identity.browser {
+        return Err(ApiError(StatusCode::FORBIDDEN, "step_up_required"));
+    }
     if identity.device_settings == DeviceSettingsAccess::Unavailable {
         return Err(ApiError(StatusCode::FORBIDDEN, "shared_device"));
     }
     throttle(&state, &format!("approve:{}", identity.account_id), 5).await?;
-    verify_secret(&state, identity.account_id, input.pin, input.password).await?;
+    verify_pin(&state, identity.account_id, &input.pin).await?;
     let expiry: DateTime<Utc> = sqlx::query_scalar(
         "UPDATE sessions SET settings_until=now()+interval '15 minutes' WHERE id=$1 AND NOT revoked RETURNING settings_until",
     )
@@ -123,7 +107,7 @@ pub async fn resume(
         let pin = input
             .pin
             .ok_or(ApiError(StatusCode::FORBIDDEN, "pin_required"))?;
-        verify_secret(&state, identity.account_id, Some(pin), None).await?;
+        verify_pin(&state, identity.account_id, &pin).await?;
     }
     sqlx::query("UPDATE sessions SET locked=false WHERE id=$1 AND NOT revoked")
         .bind(identity.session_id)
@@ -164,6 +148,11 @@ pub async fn update(
     if let Some(name) = &input.name {
         sqlx::query("UPDATE profiles SET name=$2 WHERE id=$1")
             .bind(identity.profile_id)
+            .bind(name.trim())
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE users SET display_name=$2,updated_at=now() WHERE id=$1")
+            .bind(identity.account_id)
             .bind(name.trim())
             .execute(&mut *tx)
             .await?;

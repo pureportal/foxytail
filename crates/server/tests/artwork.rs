@@ -136,17 +136,11 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
     let server =
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
-        let password = Uuid::new_v4().simple().to_string();
         let mut sessions = Vec::new();
         for (name, admin) in [("artwork-owner", true), ("artwork-viewer", false)] {
             let account = auth::insert_account(
                 &state,
-                AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-                    username: name.into(),
-                    password: password.clone(),
-                    admin,
-                    adult: admin,
-                },
+                AccountInput { name: name.into(), child: false, birth_year: None, rating_offset: 0, admin, adult: admin },
             )
             .await
             .unwrap();
@@ -330,7 +324,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 token,
                 Method::PUT,
                 "/api/v1/protected/pin",
-                json!({"pin":"123456", "password":password})
+                json!({"pin":"123456"})
             )
             .await
             .status(),

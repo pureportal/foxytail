@@ -50,7 +50,7 @@ async fn permission_migration_preserves_installation_sessions_catalog_and_existi
         let token = security::token();
         sqlx::query("INSERT INTO installation(id,server_id) VALUES(true,$1)").bind(installation).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'upgrade-permissions',$2,false,true)")
-            .bind(account).bind(security::hash_password(&security::token()).unwrap()).execute(&prior).await.unwrap();
+            .bind(account).bind(pureportal_auth::password::hash_password(&security::token()).await.unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Existing profile',true)")
             .bind(profile).bind(account).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,expires_at) VALUES($1,$2,$3,$4,$5,'Existing device',now()+interval '1 hour')")

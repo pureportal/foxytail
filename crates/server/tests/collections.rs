@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 use futures_util::FutureExt;
 use media_server::{
     auth::{self, AccountInput},
@@ -14,14 +16,9 @@ struct Browser {
     identity: Value,
 }
 impl Browser {
-    async fn login(origin: &str, username: &str, password: &str) -> Self {
+    async fn login(state: &media_server::AppState, origin: &str, username: &str) -> Self {
         let client = Client::new();
-        let response = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({"username":username,"password":password}))
-            .send()
-            .await
-            .unwrap();
+        let response = browser::login(state, username).await;
         assert_eq!(response.status(), 200);
         let cookie = response.headers()["set-cookie"]
             .to_str()
@@ -70,17 +67,14 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let password = Uuid::new_v4().simple().to_string();
     for (username, admin, adult) in [("collector", true, true), ("viewer", false, false)] {
         auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: username.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: username.into(),
-                password: password.clone(),
                 admin,
                 adult,
             },
@@ -95,7 +89,7 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
             .unwrap()
     });
     let outcome=std::panic::AssertUnwindSafe(async{
-        let browser=Browser::login(&origin,"collector",&password).await;let viewer=Browser::login(&origin,"viewer",&password).await;
+        let browser=Browser::login(&state,&origin,"collector").await;let viewer=Browser::login(&state,&origin,"viewer").await;
         let library=Uuid::new_v4();let other_library=Uuid::new_v4();let series_library=Uuid::new_v4();let music_library=Uuid::new_v4();
         for (id,kind) in [(library,"movie"),(other_library,"movie"),(series_library,"series"),(music_library,"music")] {sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,$2) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,$3,$4,(CASE $3 WHEN 'movie' THEN 'movies/tv' WHEN 'series' THEN 'series/tv' WHEN 'anime' THEN 'series/anime' WHEN 'music' THEN 'music' WHEN 'book' THEN 'books/books' WHEN 'children' THEN 'books/children' WHEN 'comic' THEN 'books/comics' WHEN 'manga' THEN 'books/manga' END),$4 FROM library").bind(id).bind(id.to_string()).bind(kind).bind(root.path().join(id.to_string()).to_string_lossy().as_ref()).execute(&state.db).await.unwrap();}
         let a=Uuid::new_v4();let b=Uuid::new_v4();let other=Uuid::new_v4();
@@ -141,7 +135,7 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         let hidden=browser.value(Method::GET,"/api/v1/collections",Value::Null).await;assert!(!hidden["items"].as_array().unwrap().iter().any(|c|c["id"]==created["id"]));
         assert_eq!(browser.call(Method::GET,&format!("{route}/entries"),Value::Null).await.status(),404);assert_eq!(browser.call(Method::PUT,"/api/v1/watchlist",json!({"target":movie,"saved":false})).await.status(),404);
-        assert_eq!(browser.call(Method::PUT,"/api/v1/protected/pin",json!({"pin":"123456","password":password})).await.status(),204);
+        assert_eq!(browser.call(Method::PUT,"/api/v1/protected/pin",json!({"pin":"123456"})).await.status(),204);
         assert_eq!(browser.call(Method::POST,"/api/v1/protected/unlock",json!({"pin":"123456"})).await.status(),200);assert_eq!(browser.value(Method::GET,&format!("{route}/entries"),Value::Null).await["collection"]["protected"],true);
         assert_eq!(edit(5,json!({"type":"remove","entry_id":first["items"][0]["id"]})).await.status(),200);assert_eq!(browser.call(Method::DELETE,&route,json!({"revision":6})).await.status(),204);
         assert!(viewer.value(Method::GET,"/api/v1/watchlist",Value::Null).await["items"].as_array().unwrap().is_empty());

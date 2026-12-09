@@ -156,16 +156,7 @@ async fn title_states_survive_library_replacement_and_removal() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let account = auth::insert_account(
             &state,
-            AccountInput {
-                name: None,
-                child: false,
-                birth_year: None,
-                rating_offset: 0,
-                username: "title-states".into(),
-                password: Uuid::new_v4().simple().to_string(),
-                admin: true,
-                adult: true,
-            },
+            AccountInput { name: "title-states".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true },
         )
         .await
         .unwrap();

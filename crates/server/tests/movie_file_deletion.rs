@@ -27,12 +27,10 @@ async fn administrators_delete_movie_files_from_disk() {
         auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: username.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: username.into(),
-                password: "Movie file deletion password".into(),
                 adult: true,
                 admin,
             },
@@ -43,7 +41,7 @@ async fn administrators_delete_movie_files_from_disk() {
     let mut tokens = Vec::new();
     for username in ["owner", "viewer"] {
         let (account, profile): (Uuid, Uuid) = sqlx::query_as(
-            "SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.username=$1",
+            "SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE p.name=$1",
         )
         .bind(username)
         .fetch_one(&state.db)

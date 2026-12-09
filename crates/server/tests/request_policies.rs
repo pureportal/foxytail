@@ -6,7 +6,6 @@ use media_server::{
     AppState,
     auth::{self, AccountInput, Identity},
     config::Config,
-    security,
 };
 use reqwest::Client;
 use serde_json::{Value, json};
@@ -16,12 +15,10 @@ async fn user(state: &AppState, name: &str, admin: bool) -> (String, Identity) {
     let account = auth::insert_account(
         state,
         AccountInput {
-            name: None,
+            name: name.into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: name.into(),
-            password: security::token(),
             adult: true,
             admin,
         },

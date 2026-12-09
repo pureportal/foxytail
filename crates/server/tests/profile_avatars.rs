@@ -67,7 +67,7 @@ async fn verify(fixture: &Fixture) {
 }
 
 async fn account(fixture: &Fixture, username: &str) -> Uuid {
-    sqlx::query_scalar("SELECT id FROM accounts WHERE username=$1")
+    sqlx::query_scalar("SELECT account_id FROM profiles WHERE name=$1")
         .bind(username)
         .fetch_one(&fixture.state.db)
         .await
@@ -127,29 +127,21 @@ async fn verify_administration(fixture: &Fixture) {
     assert!(listed(fixture, viewer).await["avatar"].is_null());
 
     assert_eq!(
-        patch(fixture, viewer, json!({"username":" entity-renamed "}))
+        patch(fixture, viewer, json!({"name":" entity-renamed "}))
             .await
             .status(),
         204
     );
-    assert_eq!(listed(fixture, viewer).await["username"], "entity-renamed");
-    let taken = patch(fixture, owner, json!({"username":"entity-renamed"})).await;
-    assert_eq!(taken.status(), 409);
+    assert_eq!(listed(fixture, viewer).await["name"], "entity-renamed");
     assert_eq!(
-        taken.json::<Value>().await.unwrap()["error"],
-        "username_taken"
-    );
-    assert_eq!(
-        patch(fixture, owner, json!({"username":"owner-renamed"}))
+        patch(fixture, owner, json!({"name":"owner-renamed"}))
             .await
             .status(),
         204
     );
-    assert_eq!(listed(fixture, owner).await["username"], "owner-renamed");
+    assert_eq!(listed(fixture, owner).await["name"], "owner-renamed");
     assert_eq!(
-        patch(fixture, viewer, json!({"username":"  "}))
-            .await
-            .status(),
+        patch(fixture, viewer, json!({"name":"  "})).await.status(),
         400
     );
 

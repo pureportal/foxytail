@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/downloader.rs"]
 mod downloader;
 #[path = "support/job_dispatch.rs"]
@@ -122,12 +124,10 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Release test password".into(),
             adult: true,
             admin: true,
         },
@@ -137,12 +137,10 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "viewer".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "viewer".into(),
-            password: "Release test password".into(),
             adult: true,
             admin: false,
         },
@@ -172,7 +170,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Release test password"})).send().await.unwrap();
+        let login = browser::login(&state, "admin").await;
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned(); let identity: Value = login.json().await.unwrap();
         let call = |method, path: String, body: Value| client.request(method, format!("{origin}/api/v1{path}")).header("Cookie", &cookie).header("X-CSRF-Token", identity["csrf"].as_str().unwrap()).json(&body).send();
         let indexer: Value = call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"})).await.unwrap().json().await.unwrap(); let indexer = indexer["id"].as_str().unwrap();
@@ -209,7 +207,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
         let selected = candidates[0]["id"].as_str().unwrap(); let rejected = candidates.iter().find(|candidate| candidate["release"]["title"]=="Test.Album.FLAC.Password").unwrap()["id"].as_str().unwrap();
         let selection = Value::Null;
         let reject = call(Method::POST, format!("/requests/{request}/releases/{rejected}/submit"), selection.clone()).await.unwrap(); assert_eq!(reject.status(),409); assert_eq!(fixture.grabs.load(Ordering::SeqCst),0);
-        let viewer_login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Release test password"})).send().await.unwrap(); let viewer_cookie = viewer_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
+        let viewer_login = browser::login(&state, "viewer").await; let viewer_cookie = viewer_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         assert_eq!(client.get(format!("{origin}/api/v1/requests/{request}/releases")).header("Cookie",viewer_cookie).send().await.unwrap().status(),403);
         *fixture.mode.write().await="malformed".into();
         let invalid = run_operation(&state,&client,&origin,&cookie,call(Method::POST,search_path.clone(),body.clone()).await.unwrap()).await;
@@ -301,7 +299,7 @@ async fn capabilities_scored_review_scoped_selection_and_cancellation() {
             assert_eq!(status,if releases_response{"failed"}else{"cancelled"},"{change}");
             if releases_response{assert_eq!(error.as_deref(),Some(if change=="configuration"{"provider_configuration_changed"}else{"request_changed"}));}
             assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM release_searches WHERE request_id=$1").bind(request.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap(),0,"{change}");
-            sqlx::query("UPDATE sessions SET administration=true WHERE account_id=(SELECT id FROM accounts WHERE username='admin')").execute(&state.db).await.unwrap();
+            sqlx::query("UPDATE sessions SET administration=true WHERE account_id=(SELECT account_id FROM profiles WHERE name='admin')").execute(&state.db).await.unwrap();
             sqlx::query("UPDATE requests SET status='cancelled' WHERE id=$1").bind(request.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         }
         download_host.abort();

@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -88,7 +90,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
     let outcome=std::panic::AssertUnwindSafe(async {
         let mut profiles=Vec::new();
         for username in ["requester","interested"] {
-            let account=auth::insert_account(&state,AccountInput{name:None,child:false,birth_year:None,rating_offset:0,username:username.into(),password:"Long fixture password".into(),adult:true,admin:username=="requester"}).await.unwrap();
+            let account=auth::insert_account(&state,AccountInput { name: username.into(), child: false, birth_year: None, rating_offset: 0, adult: true, admin: username=="requester" }).await.unwrap();
             profiles.push(sqlx::query_scalar::<_,Uuid>("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap());
         }
         let integration=Uuid::new_v4();
@@ -149,7 +151,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         poll(&state,job).await;
         assert_eq!(request_state(&state,request).await,("needs_attention".into(),Some("download_failed".into())));
         let client=reqwest::Client::new();
-        let login=client.post(format!("{api_origin}/api/v1/auth/login")).json(&json!({"username":"requester","password":"Long fixture password"})).send().await.unwrap();
+        let login=browser::login(&state, "requester").await;
         assert_eq!(login.status(),200);
         let cookie=login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();

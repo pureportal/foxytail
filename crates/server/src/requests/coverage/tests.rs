@@ -32,12 +32,10 @@ async fn canonical_catalog_fulfills_requests_and_recovers_without_downloading() 
     let account = auth::insert_account(
         &state,
         auth::AccountInput {
-            name: None,
+            name: "catalog".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "catalog".into(),
-            password: "Catalog coverage password".into(),
             adult: true,
             admin: true,
         },

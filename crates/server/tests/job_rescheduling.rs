@@ -73,7 +73,7 @@ async fn an_enqueue_during_execution_survives_the_workers_completion_update() {
     });
     let mut worker = None;
     let outcome = std::panic::AssertUnwindSafe(async {
-        auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0, username:"admin".into(),password:"Job scheduling test password".into(),adult:true,admin:true }).await.unwrap();
+        auth::insert_account(&state, AccountInput { name: "admin".into(), child: false, birth_year: None, rating_offset: 0, adult: true, admin: true }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles LIMIT 1").fetch_one(&state.db).await.unwrap();
         let request = Uuid::new_v4();
         let integration = Uuid::new_v4();

@@ -72,6 +72,7 @@ pub struct AppState {
     pub(crate) downloader: Arc<downloader::Host>,
     pub(crate) speech: Arc<speech::Speech>,
     pub licence: Arc<pureportal_billing::LicenceClient>,
+    pub auth: pureportal_auth::Auth,
 }
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
     let schema = config.schema.clone();
@@ -98,6 +99,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         .await?;
     let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
     let licence = Arc::new(billing::client(&config)?);
+    let auth = auth::identity_provider::build(&config, db.clone())?;
     Ok(AppState {
         app_updates: Arc::new(app_updates::ReleaseSource::new(
             config.app_updates_github_token.clone(),
@@ -110,6 +112,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         downloader: Arc::new(downloader::Host::default()),
         speech: Arc::new(speech::Speech::default()),
         licence,
+        auth,
     })
 }
 #[utoipa::path(get, path = "/.well-known/media-platform", operation_id = "discovery", responses((status = 200, body = api::models::Discovery), (status = "default", body = api::models::Error)), security(()))]
@@ -188,13 +191,13 @@ pub fn router(state: AppState) -> Router {
     let assets = ServeDir::new(&state.config.web_root)
         .fallback(ServeFile::new(state.config.web_root.join("index.html")));
     let cors_config = state.config.clone();
-    let origins = AllowOrigin::predicate(move |origin, request| {
+    let origins = AllowOrigin::predicate(move |origin, _| {
         origin
             .to_str()
-            .is_ok_and(|origin| cors_config.allows_client_origin(origin, &request.headers))
+            .is_ok_and(|origin| cors_config.allows_client_origin(origin))
     });
     Router::new()
-        .route("/api/v1/setup",get(auth::setup::status).post(auth::setup::create))
+        .route("/api/v1/setup",get(auth::setup::status))
         .route("/health/live",get(live))
         .route("/api/v1/collections",get(collections::api::list).post(collections::api::create))
         .route("/api/v1/collections/choices",get(collections::api::choices))
@@ -226,9 +229,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/ai/connections/{id}/code",post(ai::api::code))
         .route("/api/v1/ai/history",get(ai::api::history))
         .route("/api/v1/ai/callback",get(ai::api::callback))
-        .route("/api/v1/auth/login",post(auth::login))
-        .route("/api/v1/auth/refresh",post(auth::refresh::refresh))
-        .route("/api/v1/auth/logout",post(auth::logout))
         .route("/api/v1/auth/me",get(auth::me).patch(auth::access::update))
         .route("/api/v1/auth/api-tokens",post(auth::api_tokens::create))
         .route("/api/v1/auth/me/avatar",get(auth::avatar::inspect).put(auth::avatar::update).delete(auth::avatar::remove).layer(axum::extract::DefaultBodyLimit::max(auth::avatar::UPLOAD_LIMIT)))
@@ -239,7 +239,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/profile/appearance",get(auth::appearance::inspect).put(auth::appearance::update))
         .route("/api/v1/accounts",get(auth::accounts).post(auth::create_account))
         .route("/api/v1/accounts/{id}",patch(auth::accounts::update_account).delete(auth::accounts::delete_account))
-        .route("/api/v1/accounts/{id}/password",put(auth::accounts::reset_account_password))
         .route("/api/v1/accounts/{id}/pin",delete(auth::accounts::clear_pin))
         .route("/api/v1/accounts/{id}/avatar",put(auth::avatar::update_account).delete(auth::avatar::remove_account).layer(axum::extract::DefaultBodyLimit::max(auth::avatar::UPLOAD_LIMIT)))
         .route("/api/v1/protected/pin",put(auth::set_pin))
@@ -248,9 +247,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/device/invitations",post(pairing::invitations::create))
         .route("/api/v1/auth/device/invitations/claim",post(pairing::invitations::claim))
         .route("/api/v1/auth/device/invitations/{id}",get(pairing::invitations::inspect).delete(pairing::invitations::cancel))
-        .route("/api/v1/auth/device/start",post(pairing::start))
-        .route("/api/v1/auth/device/poll",post(pairing::poll))
-        .route("/api/v1/auth/device/refresh",post(pairing::credentials::refresh))
+        .route("/oauth/device_authorization",post(pairing::grant::authorize))
+        .route("/oauth/token",post(pairing::grant::token))
         .route("/api/v1/auth/device/cancel",post(pairing::cancel))
         .route("/api/v1/auth/device/challenge",get(pairing::challenge))
         .route("/api/v1/auth/device/approve",post(pairing::approve))
@@ -455,6 +453,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/youtube/videos/{id}/rating",put(youtube::watch::rate))
         .route("/api/v1/youtube/videos/{id}/progress",put(youtube::watch::save_progress).delete(youtube::watch::dismiss_progress))
         .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))
+        .merge(state.auth.router().with_state(()))
         .fallback_service(assets)
         .layer(axum::extract::DefaultBodyLimit::max(1024*1024))
         .layer(middleware::from_fn(error::normalize))

@@ -34,14 +34,10 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-            username: "permission-owner".into(), password: security::token(), admin: true, adult: true,
-        }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "permission-owner".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
-        let other = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-            username: "permission-unrelated".into(), password: security::token(), admin: false, adult: true,
-        }).await.unwrap();
+        let other = auth::insert_account(&state, AccountInput { name: "permission-unrelated".into(), child: false, birth_year: None, rating_offset: 0, admin: false, adult: true }).await.unwrap();
         let unrelated: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(other).fetch_one(&state.db).await.unwrap();
         let (token, login) = auth::new_session(&state, account, profile, "Permission viewer", true).await.unwrap();

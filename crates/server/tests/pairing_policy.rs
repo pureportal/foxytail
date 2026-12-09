@@ -1,3 +1,7 @@
+#[path = "support/browser.rs"]
+mod browser;
+#[path = "support/device_credentials.rs"]
+mod device_credentials;
 #[path = "support/server.rs"]
 mod server;
 
@@ -24,8 +28,8 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
     let state = media_server::connect(config, true).await.unwrap();
     let (state, origin, task) = server::serve(state).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        let owner_id = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0, username: "policy-owner".into(), password: security::token(), admin: true, adult: true }).await.unwrap();
-        let viewer_id = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0, username: "policy-viewer".into(), password: security::token(), admin: false, adult: true }).await.unwrap();
+        let owner_id = auth::insert_account(&state, AccountInput { name: "policy-owner".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
+        let viewer_id = auth::insert_account(&state, AccountInput { name: "policy-viewer".into(), child: false, birth_year: None, rating_offset: 0, admin: false, adult: true }).await.unwrap();
         let mut actors = Vec::new();
         for account in [owner_id, viewer_id] {
             let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
@@ -33,18 +37,23 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
         }
         let owner = &actors[0].0;
         let viewer = &actors[1].0;
+        let owner_browser = browser::sign_in(&state, owner_id).await;
+        let viewer_browser = browser::sign_in(&state, viewer_id).await;
+        let owner_account = format!("{}|{}", owner_browser.cookie, owner_browser.csrf);
+        let viewer_account = format!("{}|{}", viewer_browser.cookie, viewer_browser.csrf);
         let client = Client::new();
+        let start = || device_credentials::start(&client, &origin);
+        let exchange = |authorization: Value| { let client = client.clone(); let origin = origin.clone(); async move { device_credentials::exchange(&client, &origin, &authorization).await } };
         let call = |method, path: &str, body: Value, token: &str| {
             let mut request = client.request(method, format!("{origin}{path}"));
-            if !token.is_empty() { request = request.bearer_auth(token); }
+            if let Some((cookie, csrf)) = token.split_once('|') { request = request.header("cookie", cookie).header("x-csrf-token", csrf); }
+            else if !token.is_empty() { request = request.bearer_auth(token); }
             if !body.is_null() { request = request.json(&body); }
             request.send()
         };
         let settings = "/api/v1/server/pairing-policy";
         let history = "/api/v1/server/pairing-history";
-        let start = "/api/v1/auth/device/start";
         let approve = "/api/v1/auth/device/approve";
-        let poll = "/api/v1/auth/device/poll";
         let cancel = "/api/v1/auth/device/cancel";
         for path in [settings, history] {
             assert_eq!(call(Method::GET,path,Value::Null,"").await.unwrap().status(),401);
@@ -53,15 +62,15 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
         let initial = call(Method::GET,settings,Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(initial,json!({"enabled":true,"revision":1,"approvers":{"mode":"all"}}));
         assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":1,"approvers":{"mode":"all"}}),viewer).await.unwrap().status(),403);
-        let first = call(Method::POST,start,json!({"device_name":"Policy device"}),"").await.unwrap().json::<Value>().await.unwrap();
+        let first = start().await;
         let selected = call(Method::PUT,settings,json!({"enabled":true,"revision":1,"approvers":{"mode":"selected","account_ids":[owner_id]}}),owner).await.unwrap();
         assert_eq!(selected.status(),200);
         assert_eq!(selected.json::<Value>().await.unwrap()["revision"],2);
-        let blocked = call(Method::POST,approve,json!({"user_code":first["user_code"]}),viewer).await.unwrap();
+        let blocked = call(Method::POST,approve,json!({"user_code":first["user_code"]}),&viewer_account).await.unwrap();
         assert_eq!(blocked.status(),403);
         assert_eq!(blocked.json::<Value>().await.unwrap()["error"],"pairing_account_blocked");
-        assert_eq!(call(Method::POST,approve,json!({"user_code":first["user_code"]}),owner).await.unwrap().status(),200);
-        let issued = call(Method::POST,poll,json!({"device_code":first["device_code"]}),"").await.unwrap();
+        assert_eq!(call(Method::POST,approve,json!({"user_code":first["user_code"]}),&owner_account).await.unwrap().status(),200);
+        let issued = exchange(first.clone()).await;
         assert_eq!(issued.status(),200);
         let issued: Value = issued.json().await.unwrap();
         let token = issued["access_token"].as_str().unwrap();
@@ -77,40 +86,39 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
         for secret in [first["device_code"].as_str().unwrap(),first["user_code"].as_str().unwrap(),token] {
             assert!(!encoded.contains(secret),"History exposed an enrollment secret");
         }
-        let waiting = call(Method::POST,start,json!({"device_name":"Pending approval"}),"").await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(call(Method::POST,approve,json!({"user_code":waiting["user_code"]}),owner).await.unwrap().status(),200);
+        let waiting = start().await;
+        assert_eq!(call(Method::POST,approve,json!({"user_code":waiting["user_code"]}),&owner_account).await.unwrap().status(),200);
         assert_eq!(call(Method::PUT,settings,json!({"enabled":true,"revision":2,"approvers":{"mode":"selected","account_ids":[viewer_id]}}),owner).await.unwrap().status(),200);
-        assert_eq!(call(Method::POST,poll,json!({"device_code":waiting["device_code"]}),"").await.unwrap().json::<Value>().await.unwrap()["status"],"cancelled");
+        assert_eq!(exchange(waiting.clone()).await.json::<Value>().await.unwrap()["error"],"access_denied");
         assert_eq!(call(Method::GET,"/api/v1/auth/me",Value::Null,token).await.unwrap().status(),200);
-        let pending = call(Method::POST,start,json!({"device_name":"Disable fixture"}),"").await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(call(Method::POST,approve,json!({"user_code":pending["user_code"],"administration":true}),viewer).await.unwrap().status(),403);
-        assert_eq!(call(Method::POST,approve,json!({"user_code":pending["user_code"]}),viewer).await.unwrap().status(),200);
+        let pending = start().await;
+        assert_eq!(call(Method::POST,approve,json!({"user_code":pending["user_code"]}),&viewer_account).await.unwrap().status(),200);
         assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":3,"approvers":{"mode":"all"}}),owner).await.unwrap().status(),200);
         assert_eq!(call(Method::GET,"/.well-known/media-platform",Value::Null,"").await.unwrap().json::<Value>().await.unwrap()["pairing_supported"],false);
-        let disabled = call(Method::POST,start,json!({"device_name":"Disabled"}),"").await.unwrap();
-        assert_eq!(disabled.status(),403);
-        assert_eq!(disabled.json::<Value>().await.unwrap()["error"],"pairing_disabled");
+        let disabled = client.post(format!("{origin}/oauth/device_authorization")).form(&[("client_id",device_credentials::TV_CLIENT)]).send().await.unwrap();
+        assert_eq!(disabled.status(),400);
+        assert_eq!(disabled.json::<Value>().await.unwrap()["error"],"unauthorized_client");
         assert_eq!(call(Method::GET,"/api/v1/auth/me",Value::Null,token).await.unwrap().status(),200);
         assert_eq!(call(Method::PUT,settings,json!({"enabled":true,"revision":4,"approvers":{"mode":"all"}}),owner).await.unwrap().status(),200);
-        assert_eq!(call(Method::POST,poll,json!({"device_code":pending["device_code"]}),"").await.unwrap().json::<Value>().await.unwrap()["status"],"cancelled");
+        assert_eq!(exchange(pending.clone()).await.json::<Value>().await.unwrap()["error"],"access_denied");
         assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":4,"approvers":{"mode":"all"}}),owner).await.unwrap().status(),409);
         for ids in [json!([]),json!([owner_id,owner_id]),json!([Uuid::new_v4()])] {
             assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":5,"approvers":{"mode":"selected","account_ids":ids}}),owner).await.unwrap().status(),400);
         }
         assert_eq!(call(Method::GET,settings,Value::Null,owner).await.unwrap().json::<Value>().await.unwrap()["revision"],5);
-        let expired = call(Method::POST,start,json!({"device_name":"Expiry audit"}),"").await.unwrap().json::<Value>().await.unwrap();
+        let expired = start().await;
         sqlx::query("UPDATE pairing SET expires_at=clock_timestamp()-interval '1 second' WHERE secret_hash=$1").bind(security::digest(expired["device_code"].as_str().unwrap())).execute(&state.db).await.unwrap();
         pairing::history::expire(&state).await.unwrap();
         pairing::history::expire(&state).await.unwrap();
-        let expirations: i64 = sqlx::query_scalar("SELECT count(*) FROM pairing_events WHERE device_name='Expiry audit' AND event='expired'").fetch_one(&state.db).await.unwrap();
+        let expirations: i64 = sqlx::query_scalar("SELECT count(*) FROM pairing_events e JOIN pairing p ON p.id=e.pairing_id WHERE p.secret_hash=$1 AND e.event='expired'").bind(security::digest(expired["device_code"].as_str().unwrap())).fetch_one(&state.db).await.unwrap();
         assert_eq!(expirations,1);
-        let denied = call(Method::POST,start,json!({"device_name":"Denied audit"}),"").await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(call(Method::POST,approve,json!({"user_code":denied["user_code"],"deny":true}),owner).await.unwrap().status(),200);
+        let denied = start().await;
+        assert_eq!(call(Method::POST,approve,json!({"user_code":denied["user_code"],"deny":true}),&owner_account).await.unwrap().status(),200);
         assert_eq!(call(Method::POST,cancel,json!({"device_code":denied["device_code"]}),"").await.unwrap().status(),204);
-        let decision: String = sqlx::query_scalar("SELECT status FROM pairing WHERE device_name='Denied audit'").fetch_one(&state.db).await.unwrap();
+        let decision: String = sqlx::query_scalar("SELECT status FROM pairing WHERE secret_hash=$1").bind(security::digest(denied["device_code"].as_str().unwrap())).fetch_one(&state.db).await.unwrap();
         assert_eq!(decision,"denied");
         for _ in 0..60 {
-            sqlx::query("INSERT INTO pairing_events(pairing_id,event,device_name,administration) VALUES($1,'started','Paged fixture',false)").bind(Uuid::new_v4()).execute(&state.db).await.unwrap();
+            sqlx::query("INSERT INTO pairing_events(pairing_id,event,device_name) VALUES($1,'started','Paged fixture')").bind(Uuid::new_v4()).execute(&state.db).await.unwrap();
         }
         let first_page = call(Method::GET,history,Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(first_page["items"].as_array().unwrap().len(),50);

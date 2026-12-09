@@ -425,12 +425,10 @@ async fn upgrades_replace_owned_movies_and_episodes_and_close_quietly_without_a_
     let account = auth::insert_account(
         &state,
         auth::AccountInput {
-            name: None,
+            name: "upgrades".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "upgrades".into(),
-            password: "Quality upgrade password".into(),
             adult: true,
             admin: true,
         },

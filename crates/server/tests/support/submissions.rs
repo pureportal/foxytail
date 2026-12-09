@@ -254,12 +254,10 @@ where
         auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: name.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: name.into(),
-                password: "Submission fixture password".into(),
                 admin,
                 adult: true,
             },
@@ -269,7 +267,13 @@ where
     }
     let mut sessions = Vec::new();
     for name in ["admin", "other", "viewer"] {
-        let (account,profile):(Uuid,Uuid)=sqlx::query_as("SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.username=$1").bind(name).fetch_one(&state.db).await.unwrap();
+        let (account, profile): (Uuid, Uuid) = sqlx::query_as(
+            "SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE p.name=$1",
+        )
+        .bind(name)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
         sessions.push(seed_session(&state.db, account, profile, "Submission fixture").await);
     }
     let (token, identity) = sessions.remove(0);

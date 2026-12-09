@@ -79,12 +79,7 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
     config.local_http = true;
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-            username: "franchise-test".into(),
-            password: Uuid::new_v4().simple().to_string(),
-            admin: true,
-            adult: true,
-        }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "franchise-test".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
         let (token, _) = auth::new_session(&state, account, profile, "Franchises", false).await.unwrap();

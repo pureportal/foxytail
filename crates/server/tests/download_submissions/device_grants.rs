@@ -8,7 +8,8 @@ use uuid::Uuid;
 async fn accepted_device_submissions_survive_access_expiry_and_reject_expired_grants() {
     run_case(|fixture| async move {
         for expire_grant in [false,true] {
-            let credential = device_credentials::pair(&fixture.client,&fixture.origin,&fixture.token,true).await;
+            let approver = super::browser::for_bearer(&fixture.state,&fixture.token).await;
+            let credential = device_credentials::pair(&fixture.client,&fixture.origin,&approver).await;
             let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
             let mut device = fixture.clone();
             device.token = credential["access_token"].as_str().unwrap().to_owned();

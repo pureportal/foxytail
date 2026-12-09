@@ -1,3 +1,5 @@
+#[path = "browser.rs"]
+pub(super) mod browser;
 #[path = "server.rs"]
 mod server;
 
@@ -5,7 +7,6 @@ use media_server::{
     AppState,
     auth::{self, AccountInput},
     config::Config,
-    security,
 };
 use reqwest::{Client, Method, Response};
 use serde_json::{Value, json};
@@ -21,11 +22,13 @@ pub(super) struct Fixture {
     _directory: tempfile::TempDir,
 }
 
+#[derive(Clone)]
 pub(super) struct Actor {
     pub(super) account: Uuid,
     pub(super) profile: Uuid,
     pub(super) session: Uuid,
     pub(super) token: String,
+    pub(super) browser: browser::Browser,
 }
 
 impl Fixture {
@@ -57,12 +60,10 @@ impl Fixture {
         let account = auth::insert_account(
             &self.state,
             AccountInput {
-                name: None,
+                name: username.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: username.into(),
-                password: security::token(),
                 admin,
                 adult,
             },
@@ -83,6 +84,7 @@ impl Fixture {
             profile,
             session: identity.session_id,
             token,
+            browser: browser::sign_in(&self.state, account).await,
         }
     }
 
@@ -122,10 +124,10 @@ impl Fixture {
 
     pub(super) async fn invite(&self, owner: &Actor) -> Value {
         response_json(
-            self.request(
+            self.browser_request(
                 Method::POST,
                 "/api/v1/auth/device/invitations",
-                Some(&owner.token),
+                owner,
                 Value::Null,
             )
             .await,
@@ -144,27 +146,47 @@ impl Fixture {
             url::form_urlencoded::parse(uri.fragment().unwrap().as_bytes())
                 .into_owned()
                 .collect();
-        self.request(Method::POST, "/api/v1/auth/device/invitations/claim", None, json!({"server_id":values["server_id"],"invitation_code":values["invitation"],"device_name":"Invitation device"})).await
+        self.request(Method::POST, "/api/v1/auth/device/invitations/claim", None, json!({"client_id":"foxytail-tv","server_id":values["server_id"],"invitation_code":values["invitation"],"device_name":"Invitation device"})).await
+    }
+
+    pub(super) async fn browser_request(
+        &self,
+        method: Method,
+        path: &str,
+        actor: &Actor,
+        body: Value,
+    ) -> Response {
+        let mut request = actor.browser.sign(
+            self.client
+                .request(method, format!("{}{path}", self.origin)),
+        );
+        if !body.is_null() {
+            request = request.json(&body);
+        }
+        request.send().await.unwrap()
     }
 
     pub(super) async fn approve(&self, owner: &Actor, challenge: &Value) -> Response {
-        self.request(
+        self.browser_request(
             Method::POST,
             "/api/v1/auth/device/approve",
-            Some(&owner.token),
+            owner,
             json!({"user_code":challenge["user_code"]}),
         )
         .await
     }
 
     pub(super) async fn poll(&self, challenge: &Value) -> Response {
-        self.request(
-            Method::POST,
-            "/api/v1/auth/device/poll",
-            None,
-            json!({"device_code":challenge["device_code"]}),
-        )
-        .await
+        self.client
+            .post(format!("{}/oauth/token", self.origin))
+            .form(&[
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ("client_id", "foxytail-tv"),
+                ("device_code", challenge["device_code"].as_str().unwrap()),
+            ])
+            .send()
+            .await
+            .unwrap()
     }
 }
 

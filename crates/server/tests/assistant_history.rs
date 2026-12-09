@@ -31,12 +31,10 @@ async fn admin(state: &AppState) -> (String, Uuid) {
     let account = auth::insert_account(
         state,
         AccountInput {
-            name: None,
+            name: "assistant-admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "assistant-admin".into(),
-            password: Uuid::new_v4().simple().to_string(),
             admin: true,
             adult: true,
         },

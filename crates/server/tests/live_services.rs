@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -32,14 +34,9 @@ impl Browser {
             .await
             .unwrap()
     }
-    async fn login(origin: &str, username: &str, password: &str) -> Self {
+    async fn login(state: &media_server::AppState, origin: &str, username: &str) -> Self {
         let client = Client::new();
-        let response = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({"username":username,"password":password}))
-            .send()
-            .await
-            .unwrap();
+        let response = browser::login(state, username).await;
         assert_eq!(response.status(), 200);
         let cookie = response.headers()["set-cookie"]
             .to_str()
@@ -115,12 +112,10 @@ async fn complete_live_workflows() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Correct horse battery!".into(),
             adult: true,
             admin: true,
         },
@@ -134,7 +129,7 @@ async fn complete_live_workflows() {
             .unwrap()
     });
     let outcome = std::panic::AssertUnwindSafe(async {
-    let admin = Browser::login(&origin, "admin", "Correct horse battery!").await;
+    let admin = Browser::login(&state, &origin, "admin").await;
     let locked_identity = admin
         .json(Method::GET, "/api/v1/auth/me", Value::Null)
         .await;
@@ -452,7 +447,7 @@ async fn complete_live_workflows() {
             .call(
                 Method::PUT,
                 "/api/v1/protected/pin",
-                json!({"pin":"12345678","password":"Correct horse battery!"})
+                json!({"pin":"12345678"})
             )
             .await
             .status(),
@@ -593,10 +588,10 @@ async fn complete_live_workflows() {
         .json(
             Method::POST,
             "/api/v1/accounts",
-            json!({"username":"viewer","password":"Another valid password","adult":false}),
+            json!({"name":"viewer","adult":false}),
         )
         .await;
-    let viewer = Browser::login(&origin, "viewer", "Another valid password").await;
+    let viewer = Browser::login(&state, &origin, "viewer").await;
     assert_eq!(
         viewer.json(Method::GET, "/api/v1/items", Value::Null).await["items"]
             .as_array()
@@ -616,9 +611,19 @@ async fn complete_live_workflows() {
         403
     );
     requests_flow::verify(&admin, &viewer, &state).await;
-    let challenge: Value = Client::new()
-        .post(format!("{origin}/api/v1/auth/device/start"))
-        .json(&json!({"device_name":"Test TV"}))
+    let device_authorization = |device_name: &'static str| {
+        Client::new()
+            .post(format!("{origin}/oauth/device_authorization"))
+            .form(&[("client_id", "foxytail-tv"), ("device_name", device_name)])
+    };
+    let poll = |device_code: &Value| {
+        Client::new().post(format!("{origin}/oauth/token")).form(&[
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+            ("client_id", "foxytail-tv"),
+            ("device_code", device_code.as_str().unwrap()),
+        ])
+    };
+    let challenge: Value = device_authorization("Test TV")
         .send()
         .await
         .unwrap()
@@ -632,14 +637,18 @@ async fn complete_live_workflows() {
             json!({"user_code":challenge["user_code"]}),
         )
         .await;
-    let poll = || {
-        Client::new()
-            .post(format!("{origin}/api/v1/auth/device/poll"))
-            .json(&json!({"device_code":challenge["device_code"]}))
-    };
-    let approved: Value = poll().send().await.unwrap().json().await.unwrap();
-    assert_eq!(approved["status"], "approved");
-    assert_eq!(poll().send().await.unwrap().status(), 400);
+    let approved: Value = poll(&challenge["device_code"])
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(approved["token_type"], "Bearer");
+    assert_eq!(
+        poll(&challenge["device_code"]).send().await.unwrap().status(),
+        400
+    );
     let token = approved["access_token"].as_str().unwrap();
     let device: Value = Client::new()
         .get(format!("{origin}/api/v1/auth/me"))
@@ -655,7 +664,7 @@ async fn complete_live_workflows() {
         Client::new()
             .put(format!("{origin}/api/v1/protected/pin"))
             .bearer_auth(token)
-            .json(&json!({"pin":"87654321","password":"wrong-password"}))
+            .json(&json!({"pin":"87654321"}))
             .send()
             .await
             .unwrap()
@@ -672,9 +681,7 @@ async fn complete_live_workflows() {
             .status(),
         403
     );
-    let pending: Value = Client::new()
-        .post(format!("{origin}/api/v1/auth/device/start"))
-        .json(&json!({"device_name":"Privilege escalation probe"}))
+    let pending: Value = device_authorization("Privilege escalation probe")
         .send()
         .await
         .unwrap()
@@ -687,25 +694,21 @@ async fn complete_live_workflows() {
         Client::new()
             .post(format!("{origin}/api/v1/auth/device/approve"))
             .bearer_auth(token)
-            .json(&json!({"user_code":pending["user_code"],"administration":true}))
+            .json(&json!({"user_code":pending["user_code"]}))
             .send()
             .await
             .unwrap()
             .status(),
         403
     );
-    let unchanged: Value = Client::new()
-        .post(format!("{origin}/api/v1/auth/device/poll"))
-        .json(&json!({"device_code":pending["device_code"]}))
+    let unchanged: Value = poll(&pending["device_code"])
         .send()
         .await
-        .unwrap()
-        .error_for_status()
         .unwrap()
         .json()
         .await
         .unwrap();
-    assert_eq!(unchanged["status"], "pending");
+    assert_eq!(unchanged["error"], "authorization_pending");
     assert_eq!(
         admin
             .call(
@@ -945,10 +948,10 @@ async fn complete_live_workflows() {
         .json(
             Method::POST,
             "/api/v1/accounts",
-            json!({"username":"kids","password":"A long child password","adult":false,"child":true}),
+            json!({"name":"kids","adult":false,"child":true}),
         )
         .await;
-    let child = Browser::login(&origin, "kids", "A long child password").await;
+    let child = Browser::login(&state, &origin, "kids").await;
     let identity = child.json(Method::GET, "/api/v1/auth/me", Value::Null).await;
     assert_eq!(identity["admin"], false);
     assert_eq!(identity["child"], true);
@@ -965,7 +968,7 @@ async fn complete_live_workflows() {
             .call(
                 Method::POST,
                 "/api/v1/accounts",
-                json!({"username":"escalation","password":"An attempted escalation","adult":true})
+                json!({"name":"escalation","adult":true})
             )
             .await
             .status(),

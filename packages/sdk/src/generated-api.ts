@@ -379,25 +379,6 @@ export function auth_lock_session(api: Api, options?: RequestOptions): Promise<v
   return api.request<void>(route, "POST", undefined, options);
 }
 
-export function auth_login(
-  api: Api,
-  body: NonNullable<operations["auth_login"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_login"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/login";
-  return api.request<operations["auth_login"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function auth_logout(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/auth/logout";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
 export function auth_me(
   api: Api,
   options?: RequestOptions,
@@ -409,11 +390,6 @@ export function auth_me(
     undefined,
     options,
   );
-}
-
-export function auth_refresh(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/auth/refresh";
-  return api.request<void>(route, "POST", undefined, options);
 }
 
 export function auth_remove_account_avatar(
@@ -440,21 +416,6 @@ export function auth_remove_avatar(
   return api.request<
     operations["auth_remove_avatar"]["responses"][200]["content"]["application/json"]
   >(route, "DELETE", undefined, options);
-}
-
-export function auth_reset_account_password(
-  api: Api,
-  parameters: operations["auth_reset_account_password"]["parameters"]["path"],
-  body: NonNullable<
-    operations["auth_reset_account_password"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/accounts/{id}/password".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
 }
 
 export function auth_resume_session(
@@ -2475,31 +2436,6 @@ export function pairing_policy(
   );
 }
 
-export function pairing_poll(
-  api: Api,
-  body: NonNullable<operations["pairing_poll"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["pairing_poll"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/device/poll";
-  return api.request<operations["pairing_poll"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function pairing_refresh(
-  api: Api,
-  body: NonNullable<operations["pairing_refresh"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["pairing_refresh"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/device/refresh";
-  return api.request<
-    operations["pairing_refresh"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
 export function pairing_revoke(
   api: Api,
   parameters: operations["pairing_revoke"]["parameters"]["path"],
@@ -2510,20 +2446,6 @@ export function pairing_revoke(
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function pairing_start(
-  api: Api,
-  body: NonNullable<operations["pairing_start"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["pairing_start"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/device/start";
-  return api.request<operations["pairing_start"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
 }
 
 export function pairing_update_policy(
@@ -3187,20 +3109,6 @@ export function serverCapabilities(
   return api.request<
     operations["serverCapabilities"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
-}
-
-export function setup_create(
-  api: Api,
-  body: NonNullable<operations["setup_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["setup_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/setup";
-  return api.request<operations["setup_create"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
 }
 
 export function setup_status(

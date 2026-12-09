@@ -34,7 +34,6 @@ pub struct PairingEvent {
     pub profile_name: Option<String>,
     pub actor_name: Option<String>,
     pub actor_profile_name: Option<String>,
-    pub administration: bool,
     pub occurred_at: DateTime<Utc>,
 }
 
@@ -73,7 +72,7 @@ pub async fn list(
     if current.permissions_version != identity.permissions_version {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }
-    let mut items:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id::text,'pairing_id',pairing_id,'event',event,'device_name',device_name,'account_name',account_name,'profile_name',profile_name,'actor_name',actor_name,'actor_profile_name',actor_profile_name,'administration',administration,'occurred_at',occurred_at) FROM pairing_events WHERE ($1::bigint IS NULL OR id<$1) ORDER BY id DESC LIMIT 51")
+    let mut items:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id::text,'pairing_id',pairing_id,'event',event,'device_name',device_name,'account_name',account_name,'profile_name',profile_name,'actor_name',actor_name,'actor_profile_name',actor_profile_name,'occurred_at',occurred_at) FROM pairing_events WHERE ($1::bigint IS NULL OR id<$1) ORDER BY id DESC LIMIT 51")
         .bind(before).fetch_all(&mut *tx).await?;
     let more = items.len() > 50;
     items.truncate(50);

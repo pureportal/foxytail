@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 use futures_util::FutureExt;
 use media_server::{
     auth::{self, AccountInput},
@@ -25,12 +27,10 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Track test password".into(),
             admin: true,
             adult: true,
         },
@@ -45,7 +45,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Track test password"})).send().await.unwrap();
+        let login = browser::login(&state, "admin").await;
         assert_eq!(login.status(),200);
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity: Value = login.json().await.unwrap();
@@ -124,7 +124,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(identity["profile_id"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         assert_eq!(call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::PUT,"/api/v1/protected/pin".into(),json!({"pin":"87654321","password":"Track test password"})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,"/api/v1/protected/pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),204);
         assert_eq!(call(Method::POST,"/api/v1/protected/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private: Value = call(Method::POST,"/api/v1/playback/sessions".into(),json!({"item_id":item,"file_id":file,"subtitle_track":3,"capabilities":caps})).await.unwrap().json().await.unwrap();
         assert_eq!(private["plan"]["mode"],"direct");

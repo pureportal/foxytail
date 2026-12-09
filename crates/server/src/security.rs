@@ -1,8 +1,4 @@
 use anyhow::{Result, anyhow};
-use argon2::{
-    Argon2, PasswordHasher, PasswordVerifier,
-    password_hash::{PasswordHash, SaltString, rand_core::OsRng},
-};
 use chacha20poly1305::{
     ChaCha20Poly1305, KeyInit,
     aead::{Aead, OsRng as CryptoRng, rand_core::RngCore},
@@ -16,19 +12,6 @@ pub fn token() -> String {
 }
 pub fn digest(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
-}
-pub fn hash_password(value: &str) -> Result<String> {
-    Ok(Argon2::default()
-        .hash_password(value.as_bytes(), &SaltString::generate(&mut OsRng))
-        .map_err(|_| anyhow!("Password hashing failed"))?
-        .to_string())
-}
-pub fn verify(value: &str, hash: &str) -> bool {
-    PasswordHash::new(hash).is_ok_and(|hash| {
-        Argon2::default()
-            .verify_password(value.as_bytes(), &hash)
-            .is_ok()
-    })
 }
 pub fn encrypt(value: &str, key: &[u8; 32]) -> Result<String> {
     let cipher = ChaCha20Poly1305::new(key.into());
@@ -59,13 +42,5 @@ mod tests {
         assert_eq!(decrypt(&sealed, &key).unwrap(), "secret");
         assert!(decrypt(&sealed, &[41; 32]).is_err());
         assert!(decrypt("ab", &key).is_err());
-    }
-    #[test]
-    fn passwords_are_salted() {
-        let first = hash_password("valid password").unwrap();
-        let second = hash_password("valid password").unwrap();
-        assert_ne!(first, second);
-        assert!(verify("valid password", &first));
-        assert!(!verify("bad", &first));
     }
 }

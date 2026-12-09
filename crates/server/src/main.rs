@@ -1,7 +1,7 @@
 #![deny(clippy::large_futures)]
 
 use clap::{Parser, Subcommand};
-use media_server::{auth::setup::SetupAccount, config::Config};
+use media_server::config::Config;
 
 #[derive(Parser)]
 struct Cli {
@@ -33,16 +33,6 @@ enum Command {
 #[derive(Subcommand)]
 enum Admin {
     Diagnose,
-    Bootstrap {
-        #[arg(long, default_value = "admin")]
-        username: String,
-        #[arg(long, env = "MEDIA_BOOTSTRAP_PASSWORD", hide_env_values = true)]
-        password: String,
-    },
-    ResetPassword {
-        #[arg(long)]
-        username: String,
-    },
 }
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -96,10 +86,14 @@ async fn main() -> anyhow::Result<()> {
     let state = media_server::connect(config, migrate).await?;
     match cli.command {
         Command::Serve => {
+            media_server::auth::setup::announce(&state).await?;
             let listener = tokio::net::TcpListener::bind(&state.config.listen).await?;
             tracing::info!(listen=%state.config.listen,"Server listening");
             let monitoring = tokio::spawn(media_server::mimorii::run(state.clone()));
             let licence = tokio::spawn(media_server::billing::run(state.clone()));
+            let identity = tokio::spawn(media_server::auth::identity_provider::maintain(
+                state.clone(),
+            ));
             axum::serve(
                 listener,
                 media_server::router(state)
@@ -111,6 +105,7 @@ async fn main() -> anyhow::Result<()> {
             .await?;
             monitoring.abort();
             licence.abort();
+            identity.abort();
         }
         Command::Worker => {
             if state.config.encoder.is_some() {
@@ -121,20 +116,6 @@ async fn main() -> anyhow::Result<()> {
         Command::Migrate => {}
         Command::Admin(Admin::Diagnose) => {
             println!("{}", media_server::hardware::diagnose(&state).await?)
-        }
-        Command::Admin(Admin::Bootstrap { username, password }) => {
-            let id =
-                media_server::auth::setup::bootstrap(&state, SetupAccount { username, password })
-                    .await
-                    .map_err(|error| anyhow::anyhow!("{}", error.1))?;
-            tracing::info!(account_id=%id,"Administrator created");
-        }
-        Command::Admin(Admin::ResetPassword { username }) => {
-            let password = media_server::config::secret("MEDIA_RECOVERY_PASSWORD")?;
-            let id = media_server::auth::recovery::reset_password(&state, &username, password)
-                .await
-                .map_err(|error| anyhow::anyhow!("{}", error.1))?;
-            tracing::info!(account_id=%id,"Password reset; account sessions revoked");
         }
         Command::Healthcheck
         | Command::Openapi

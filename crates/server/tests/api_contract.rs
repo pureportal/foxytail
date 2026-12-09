@@ -26,20 +26,14 @@ fn operations_use_unique_ids_and_scoped_security() {
                 assert_eq!(operation["security"], serde_json::json!([{"ticket":[]}]));
             } else if path.starts_with("/api/v1/")
                 && ![
-                    "/api/v1/auth/login",
                     "/api/v1/setup",
-                    "/api/v1/auth/device/start",
-                    "/api/v1/auth/device/poll",
                     "/api/v1/auth/device/cancel",
                     "/api/v1/auth/device/invitations/claim",
-                    "/api/v1/auth/device/refresh",
-                    "/api/v1/auth/refresh",
                     "/api/v1/openapi.json",
                 ]
                 .contains(&path.as_str())
             {
                 let security = operation["security"].as_array().unwrap();
-                assert!(security.iter().any(|entry| entry.get("bearer").is_some()));
                 assert!(security.iter().any(|entry| entry.get("cookie").is_some()));
                 if !["get", "head"].contains(&method.as_str()) {
                     assert!(
@@ -53,6 +47,12 @@ fn operations_use_unique_ids_and_scoped_security() {
         }
     }
     assert!(ids.len() > 55);
+    for path in ["/oauth/device_authorization", "/oauth/token"] {
+        assert_eq!(
+            document["paths"][path]["post"]["security"],
+            serde_json::json!([{}])
+        );
+    }
     let integration = &document["components"]["schemas"]["Integration"]["properties"];
     assert!(integration.get("enabled").is_some());
     assert!(integration.get("secret").is_none());

@@ -481,12 +481,10 @@ async fn separate_episode_nfos_preserve_catalog_identity_and_verified_imports() 
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: "episode-nfo-admin".into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: "episode-nfo-admin".into(),
-                password: security::token(),
                 adult: true,
                 admin: true,
             },

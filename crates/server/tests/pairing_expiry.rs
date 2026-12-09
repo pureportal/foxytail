@@ -1,3 +1,7 @@
+#[path = "support/browser.rs"]
+mod browser;
+#[path = "support/device_credentials.rs"]
+mod device_credentials;
 #[path = "support/server.rs"]
 mod server;
 
@@ -40,52 +44,35 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: "expiry-owner".into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: "expiry-owner".into(),
-                password: security::token(),
                 admin: true,
                 adult: true,
             },
         )
         .await
         .unwrap();
-        let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
-            .bind(account)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
         let client = Client::new();
         for scenario in ["poll", "challenge", "approver", "locked_approver"] {
-            let (owner, identity) =
-                auth::new_session(&state, account, profile, "Expiry approver", false)
-                    .await
-                    .unwrap();
-            let started = client
-                .post(format!("{origin}/api/v1/auth/device/start"))
-                .json(&json!({"device_name":format!("Expiry {scenario}")}))
-                .send()
-                .await
-                .unwrap();
-            assert_eq!(started.status(), 200);
-            let challenge: Value = started.json().await.unwrap();
+            let owner = browser::sign_in(&state, account).await;
+            let challenge = device_credentials::start(&client, &origin).await;
             let digest = security::digest(challenge["device_code"].as_str().unwrap());
             if scenario == "poll" {
-                let approved = client
-                    .post(format!("{origin}/api/v1/auth/device/approve"))
-                    .bearer_auth(&owner)
-                    .json(&json!({"user_code":challenge["user_code"]}))
-                    .send()
-                    .await
-                    .unwrap();
+                let approved = device_credentials::approve(
+                    &client,
+                    &origin,
+                    &owner,
+                    json!({"user_code":challenge["user_code"]}),
+                )
+                .await;
                 assert_eq!(approved.status(), 200);
             }
             let mut hold = state.db.begin().await.unwrap();
             if scenario == "locked_approver" {
                 sqlx::query("SELECT id FROM sessions WHERE id=$1 FOR UPDATE")
-                    .bind(identity.session_id)
+                    .bind(owner.session_id)
                     .fetch_one(&mut *hold)
                     .await
                     .unwrap();
@@ -97,14 +84,15 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
                     .unwrap();
             }
             let request = if scenario == "poll" {
-                client
-                    .post(format!("{origin}/api/v1/auth/device/poll"))
-                    .json(&json!({"device_code":challenge["device_code"]}))
+                client.post(format!("{origin}/oauth/token")).form(&[
+                    ("grant_type", device_credentials::DEVICE_CODE_GRANT),
+                    ("client_id", device_credentials::TV_CLIENT),
+                    ("device_code", challenge["device_code"].as_str().unwrap()),
+                ])
             } else {
-                client
-                    .post(format!("{origin}/api/v1/auth/device/approve"))
-                    .bearer_auth(&owner)
-                    .json(&json!({"user_code":challenge["user_code"],"administration":true}))
+                owner
+                    .sign(client.post(format!("{origin}/api/v1/auth/device/approve")))
+                    .json(&json!({"user_code":challenge["user_code"]}))
             };
             let response = tokio::spawn(async move { request.send().await.unwrap() });
             waiting(
@@ -124,7 +112,7 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
                     .unwrap();
             } else {
                 sqlx::query("UPDATE sessions SET expires_at=clock_timestamp() WHERE id=$1")
-                    .bind(identity.session_id)
+                    .bind(owner.session_id)
                     .execute(&mut *hold)
                     .await
                     .unwrap();

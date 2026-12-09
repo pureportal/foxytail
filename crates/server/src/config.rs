@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use axum::http::{HeaderMap, header};
+use axum::http::HeaderMap;
 use sqlx::postgres::PgConnectOptions;
 use std::{
     env,
@@ -27,11 +27,17 @@ pub struct Config {
     pub encoder: Option<String>,
     pub cpu_transcode: bool,
     pub auto_migrate: bool,
-    pub password_min_length: usize,
+    pub password_breach_check: bool,
+    pub pureportal_sign_in: Option<PurePortalSignIn>,
     pub cache: CacheConfig,
     pub release_history_days: u32,
     pub app_updates_github_token: Option<String>,
     pub billing: BillingConfig,
+}
+#[derive(Clone)]
+pub struct PurePortalSignIn {
+    pub client_id: String,
+    pub private_jwk: String,
 }
 #[derive(Clone)]
 pub struct BillingConfig {
@@ -91,29 +97,6 @@ fn configured_paths(name: &str) -> Vec<PathBuf> {
         })
         .unwrap_or_default()
 }
-fn forwarded<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get(name)?
-        .to_str()
-        .ok()?
-        .split(',')
-        .next()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-}
-
-fn request_host(headers: &HeaderMap) -> Option<&str> {
-    forwarded(headers, "x-forwarded-host").or_else(|| headers.get(header::HOST)?.to_str().ok())
-}
-
-fn origin_url(scheme: &str, host: &str) -> Option<Url> {
-    if host.is_empty() || host.contains(['/', '@', '?', '#', '\\']) {
-        return None;
-    }
-    let url = Url::parse(&format!("{scheme}://{host}/")).ok()?;
-    (url.host().is_some() && url.path() == "/").then_some(url)
-}
-
 fn value(name: &str, default: &str) -> String {
     env::var(name).unwrap_or_else(|_| default.to_owned())
 }
@@ -126,41 +109,14 @@ impl Config {
         self.data_root.join("downloads")
     }
 
-    pub(crate) fn public_origin(&self, headers: &HeaderMap) -> Option<Url> {
-        if let Some(url) = &self.public_url {
-            return Some(url.clone());
-        }
-        let scheme = match forwarded(headers, "x-forwarded-proto") {
-            Some(scheme) if scheme.eq_ignore_ascii_case("https") => "https",
-            _ => "http",
-        };
-        origin_url(scheme, request_host(headers)?)
+    pub(crate) fn public_origin(&self, _headers: &HeaderMap) -> Option<Url> {
+        self.public_url.clone()
     }
 
-    pub(crate) fn secure_cookies(&self, headers: &HeaderMap) -> bool {
-        match &self.public_url {
-            Some(_) => !self.local_http,
-            None => {
-                self.public_origin(headers)
-                    .is_some_and(|url| url.scheme() == "https")
-                    || headers
-                        .get(header::ORIGIN)
-                        .and_then(|origin| origin.to_str().ok())
-                        .is_some_and(|origin| origin.starts_with("https://"))
-            }
-        }
-    }
-
-    pub(crate) fn allows_client_origin(&self, origin: &str, headers: &HeaderMap) -> bool {
-        let trusted = match &self.public_url {
-            Some(url) => origin == url.origin().ascii_serialization(),
-            None => Url::parse(origin).ok().is_some_and(|origin| {
-                request_host(headers)
-                    .and_then(|host| origin_url(origin.scheme(), host))
-                    .is_some_and(|request| request.origin() == origin.origin())
-            }),
-        };
-        trusted
+    pub(crate) fn allows_client_origin(&self, origin: &str) -> bool {
+        self.public_url
+            .as_ref()
+            .is_some_and(|url| origin == url.origin().ascii_serialization())
             || matches!(origin, "http://tauri.localhost" | "https://tauri.localhost")
             || (cfg!(debug_assertions)
                 && self.local_http
@@ -178,13 +134,18 @@ impl Config {
             (1..=3650).contains(&release_history_days),
             "MEDIA_RELEASE_HISTORY_DAYS must be an integer between 1 and 3650"
         );
-        let password_min_length = value("MEDIA_PASSWORD_MIN_LENGTH", "6")
-            .parse::<usize>()
-            .context("MEDIA_PASSWORD_MIN_LENGTH must be an integer between 1 and 1024")?;
-        ensure!(
-            (1..=1024).contains(&password_min_length),
-            "MEDIA_PASSWORD_MIN_LENGTH must be an integer between 1 and 1024"
-        );
+        let password_breach_check = match value("MEDIA_PASSWORD_BREACH_CHECK", "true").as_str() {
+            "true" => true,
+            "false" => false,
+            _ => anyhow::bail!("MEDIA_PASSWORD_BREACH_CHECK must be true or false"),
+        };
+        let pureportal_sign_in = match env::var("MEDIA_PUREPORTAL_CLIENT_ID") {
+            Ok(client_id) if !client_id.trim().is_empty() => Some(PurePortalSignIn {
+                client_id: client_id.trim().to_owned(),
+                private_jwk: secret("MEDIA_PUREPORTAL_CLIENT_KEY")?,
+            }),
+            _ => None,
+        };
         let local_http = value("MEDIA_ALLOW_LOCAL_HTTP", "false") == "true";
         let public_url = match env::var("MEDIA_PUBLIC_BASE_URL") {
             Ok(configured) if !configured.trim().is_empty() => {
@@ -206,7 +167,7 @@ impl Config {
                 );
                 Some(url)
             }
-            _ => None,
+            _ => anyhow::bail!("MEDIA_PUBLIC_BASE_URL is required"),
         };
         let master_key: [u8; 32] = hex::decode(secret("MEDIA_MASTER_KEY")?)?
             .try_into()
@@ -292,7 +253,8 @@ impl Config {
             encoder: env::var("MEDIA_HW_ENCODER").ok(),
             cpu_transcode: value("MEDIA_ALLOW_CPU_TRANSCODE", "false") == "true",
             auto_migrate: value("MEDIA_AUTO_MIGRATE", "true") == "true",
-            password_min_length,
+            password_breach_check,
+            pureportal_sign_in,
             cache,
             release_history_days,
             app_updates_github_token: if env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN").is_some()
@@ -331,36 +293,5 @@ mod tests {
             std::fs::read_to_string(directory.path().join("master_key")).unwrap(),
             key
         );
-    }
-
-    #[test]
-    fn request_origin_follows_host_and_forwarded_scheme() {
-        let headers = |pairs: &[(&'static str, &'static str)]| {
-            let mut map = HeaderMap::new();
-            for (name, value) in pairs {
-                map.insert(*name, value.parse().unwrap());
-            }
-            map
-        };
-        let lan = headers(&[("host", "192.168.1.10:43990")]);
-        let proxied = headers(&[
-            ("host", "media.example.net"),
-            ("x-forwarded-proto", "https"),
-        ]);
-        let origin = |headers: &HeaderMap| {
-            origin_url(
-                match forwarded(headers, "x-forwarded-proto") {
-                    Some("https") => "https",
-                    _ => "http",
-                },
-                request_host(headers).unwrap(),
-            )
-            .unwrap()
-            .to_string()
-        };
-        assert_eq!(origin(&lan), "http://192.168.1.10:43990/");
-        assert_eq!(origin(&proxied), "https://media.example.net/");
-        assert!(origin_url("http", "evil.example/path").is_none());
-        assert!(origin_url("http", "user@evil.example").is_none());
     }
 }

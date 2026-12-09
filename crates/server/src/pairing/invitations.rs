@@ -45,6 +45,7 @@ pub struct InvitationReview {
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Claim {
+    pub client_id: String,
     pub invitation_code: String,
     pub server_id: Uuid,
     pub device_name: String,
@@ -148,7 +149,7 @@ pub async fn create(
     let id = Uuid::new_v4();
     let secret = security::token();
     let expires_at = sqlx::query_scalar(
-        "INSERT INTO pairing_invitations(id,secret_hash,issuer_session_id,account_id,profile_id,permissions_version,expires_at) VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+interval '5 minutes') RETURNING expires_at",
+        "INSERT INTO pairing_invitations(id,secret_hash,issuer_session_id,account_id,profile_id,permissions_version,expires_at) VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+interval '10 minutes') RETURNING expires_at",
     )
     .bind(id)
     .bind(security::digest(&secret))
@@ -158,10 +159,10 @@ pub async fn create(
     .bind(current.permissions_version)
     .fetch_one(&mut *tx)
     .await?;
-    let mut uri = state
-        .config
-        .public_origin(&headers)
-        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
+    let mut uri = state.config.public_origin(&headers).ok_or(ApiError(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "public_origin_missing",
+    ))?;
     uri.set_path("/pair");
     uri.set_query(None);
     uri.set_fragment(Some(&format!(
@@ -176,23 +177,18 @@ pub async fn create(
     }))
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/device/invitations/claim", operation_id = "pairing_invitation_claim", tag = "pairing", request_body = Claim, responses((status = 200, body = crate::api::models::PairingChallenge), (status = "default", body = crate::api::models::Error)), security(()))]
+#[utoipa::path(post, path = "/api/v1/auth/device/invitations/claim", operation_id = "pairing_invitation_claim", tag = "pairing", request_body = Claim, responses((status = 200, body = super::DeviceAuthorization), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn claim(
     State(state): State<AppState>,
-    headers: HeaderMap,
     Json(input): Json<Claim>,
-) -> ApiResult<Json<crate::api::models::PairingChallenge>> {
-    if super::validate_device_code(&input.invitation_code).is_err() {
+) -> ApiResult<Json<super::DeviceAuthorization>> {
+    super::require_client(&input.client_id)?;
+    if !super::tokens::valid_token(&input.invitation_code) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_invitation_code"));
     }
     if input.server_id != state.server_id {
         return Err(ApiError(StatusCode::BAD_REQUEST, "server_mismatch"));
     }
-    super::validate_device_name(&input.device_name)?;
-    let origin = state
-        .config
-        .public_origin(&headers)
-        .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_host"))?;
     auth::throttle(&state, "pairing_invitation_claim", 30).await?;
     let mut tx = state.db.begin().await?;
     let policy = policy::lock(&mut tx).await?;
@@ -211,19 +207,14 @@ pub async fn claim(
     .fetch_one(&mut *tx)
     .await?;
     require_issuer(&mut tx, &policy, &issuer, None).await?;
-    let secret = security::token();
-    let code = security::token()[..8].to_uppercase();
-    let pairing = Uuid::new_v4();
-    let expires_at: DateTime<Utc> = sqlx::query_scalar(
-        "INSERT INTO pairing(id,secret_hash,user_code,device_name,expires_at,invitation_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING expires_at",
+    let authorization = super::start_pairing(
+        &mut tx,
+        &state,
+        &input.client_id,
+        &input.device_name,
+        Some(issuer.expires_at),
+        Some(invitation),
     )
-    .bind(pairing)
-    .bind(security::digest(&secret))
-    .bind(&code)
-    .bind(input.device_name.trim())
-    .bind(issuer.expires_at)
-    .bind(invitation)
-    .fetch_one(&mut *tx)
     .await?;
     let changed = sqlx::query(
         "UPDATE pairing_invitations SET claimed_at=clock_timestamp() WHERE id=$1 AND claimed_at IS NULL AND NOT cancelled AND expires_at>clock_timestamp()",
@@ -236,14 +227,7 @@ pub async fn claim(
         return Err(unavailable());
     }
     tx.commit().await?;
-    crate::api::response(serde_json::json!({
-        "device_code": secret,
-        "user_code": code,
-        "verification_uri": origin.join("activate").unwrap(),
-        "expires_at": expires_at,
-        "interval": 5,
-        "server_id": state.server_id,
-    }))
+    Ok(Json(authorization))
 }
 
 #[derive(sqlx::FromRow)]
@@ -308,7 +292,7 @@ pub async fn inspect(
         status,
         expires_at: row.expires_at,
         device_name: row.device_name,
-        user_code: row.user_code,
+        user_code: row.user_code.as_deref().map(super::display_user_code),
     }))
 }
 

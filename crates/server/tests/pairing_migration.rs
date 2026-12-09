@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 #[tokio::test]
 #[ignore = "Upgrades configured PostgreSQL/Redis in an isolated schema"]
-async fn pairing_upgrades_retire_single_token_devices_and_preserve_browser_sessions() {
+async fn pairing_upgrades_retire_single_token_devices_and_bearer_browser_sessions() {
     dotenvy::dotenv().ok();
     let directory = tempfile::tempdir().unwrap();
     let mut config = Config::load().unwrap();
@@ -46,7 +46,7 @@ async fn pairing_upgrades_retire_single_token_devices_and_preserve_browser_sessi
         let browser = Uuid::new_v4();
         let browser_token = security::token();
         sqlx::query("INSERT INTO installation(id,server_id) VALUES(true,$1)").bind(installation).execute(&prior).await.unwrap();
-        sqlx::query("INSERT INTO accounts(id,username,password_hash) VALUES($1,'paired-upgrade',$2)").bind(account).bind(security::hash_password(&security::token()).unwrap()).execute(&prior).await.unwrap();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash) VALUES($1,'paired-upgrade',$2)").bind(account).bind(pureportal_auth::password::hash_password(&security::token()).await.unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,'Paired profile')").bind(profile).bind(account).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,expires_at) VALUES($1,$2,$3,$4,$5,'Paired device',true,now()+interval '7 days')")
             .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).execute(&prior).await.unwrap();
@@ -63,13 +63,14 @@ async fn pairing_upgrades_retire_single_token_devices_and_preserve_browser_sessi
         headers.insert(axum::http::header::AUTHORIZATION,format!("Bearer {token}").parse().unwrap());
         assert_eq!(media_server::auth::authenticate(&state,&headers).await.err().unwrap().0,axum::http::StatusCode::UNAUTHORIZED);
         headers.insert(axum::http::header::AUTHORIZATION,format!("Bearer {browser_token}").parse().unwrap());
-        assert_eq!(media_server::auth::authenticate(&state,&headers).await.unwrap().session_id,browser);
-        let retired:bool=sqlx::query_scalar("SELECT revoked AND unlocked_until IS NULL AND access_expires_at IS NOT NULL FROM sessions WHERE id=$1").bind(session).fetch_one(&state.db).await.unwrap();
-        assert!(retired);
+        assert_eq!(media_server::auth::authenticate(&state,&headers).await.err().unwrap().0,axum::http::StatusCode::UNAUTHORIZED);
+        for retired_session in [session,browser] {
+            let retired:bool=sqlx::query_scalar("SELECT revoked AND unlocked_until IS NULL FROM sessions WHERE id=$1").bind(retired_session).fetch_one(&state.db).await.unwrap();
+            assert!(retired);
+        }
         state.db.close().await;
         let restarted = media_server::connect(config,true).await.unwrap();
         assert_eq!(restarted.server_id,installation);
-        assert_eq!(media_server::auth::authenticate(&restarted,&headers).await.unwrap().session_id,browser);
         let applied: Vec<i64> = sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success ORDER BY version").fetch_all(&restarted.db).await.unwrap();
         assert_eq!(applied,sqlx::migrate!("./migrations").migrations.iter().map(|migration|migration.version).collect::<Vec<_>>());
         restarted.db.close().await;

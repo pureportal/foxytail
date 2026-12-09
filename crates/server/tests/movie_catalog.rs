@@ -86,12 +86,10 @@ async fn canonical_movies_editions_extras_chapters_playback_matching_and_scopes(
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: name.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: name.into(),
-                password: Uuid::new_v4().simple().to_string(),
                 admin,
                 adult: admin,
             },

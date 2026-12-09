@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -65,12 +67,10 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Provider test password".into(),
             adult: true,
             admin: true,
         },
@@ -126,7 +126,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Provider test password"})).send().await.unwrap();
+        let login = browser::login(&state, "admin").await;
         assert_eq!(login.status(),200);
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();

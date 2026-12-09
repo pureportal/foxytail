@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -30,12 +32,10 @@ async fn typed_search_resolution_scope_deduplication_and_session_guards() {
         auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: username.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: username.into(),
-                password: "Provider requests password".into(),
                 adult: true,
                 admin,
             },
@@ -68,12 +68,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     let client = Client::new();
     let mut logins = Vec::new();
     for username in ["admin", "viewer"] {
-        let response = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({ "username":username,"password":"Provider requests password"} ))
-            .send()
-            .await
-            .unwrap();
+        let response = browser::login(state, username).await;
         assert_eq!(response.status(), 200);
         let cookie = response.headers()["set-cookie"]
             .to_str()

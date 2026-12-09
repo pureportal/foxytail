@@ -116,9 +116,6 @@
         },
         "security": [
           {
-            "bearer": []
-          },
-          {
             "cookie": [],
             "csrf": []
           }
@@ -301,56 +298,6 @@
               }
             }
           },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/accounts/{id}/password": {
-      "put": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "auth_reset_account_password",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
           "default": {
             "content": {
               "application/json": {
@@ -1714,9 +1661,6 @@
         },
         "security": [
           {
-            "bearer": []
-          },
-          {
             "cookie": [],
             "csrf": []
           }
@@ -1808,9 +1752,6 @@
         },
         "security": [
           {
-            "bearer": []
-          },
-          {
             "cookie": [],
             "csrf": []
           }
@@ -1827,7 +1768,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Poll"
+                "$ref": "#/components/schemas/Cancellation"
               }
             }
           },
@@ -1871,7 +1812,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PairingReview"
+                  "$ref": "#/components/schemas/DeviceReview"
                 }
               }
             }
@@ -1887,9 +1828,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "cookie": []
           }
@@ -1954,7 +1892,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PairingChallenge"
+                  "$ref": "#/components/schemas/DeviceAuthorization"
                 }
               }
             }
@@ -2036,199 +1974,6 @@
             }
           }
         ],
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/auth/device/poll": {
-      "post": {
-        "tags": [
-          "pairing"
-        ],
-        "operationId": "pairing_poll",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Poll"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PairingPoll"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      }
-    },
-    "/api/v1/auth/device/refresh": {
-      "post": {
-        "tags": [
-          "pairing"
-        ],
-        "operationId": "pairing_refresh",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeviceRefresh"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeviceCredential"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      }
-    },
-    "/api/v1/auth/device/start": {
-      "post": {
-        "tags": [
-          "pairing"
-        ],
-        "operationId": "pairing_start",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Start"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PairingChallenge"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      }
-    },
-    "/api/v1/auth/login": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "auth_login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Login"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Identity"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      }
-    },
-    "/api/v1/auth/logout": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "auth_logout",
         "responses": {
           "204": {},
           "default": {
@@ -2451,29 +2196,6 @@
             "cookie": [],
             "csrf": []
           }
-        ]
-      }
-    },
-    "/api/v1/auth/refresh": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "auth_refresh",
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
         ]
       }
     },
@@ -11700,7 +11422,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PinChange"
+                "$ref": "#/components/schemas/PinInput"
               }
             }
           },
@@ -11719,9 +11441,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "cookie": [],
             "csrf": []
@@ -13513,45 +13232,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetupStatus"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      },
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "setup_create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupAccount"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Identity"
                 }
               }
             }
@@ -17124,6 +16804,88 @@
           {}
         ]
       }
+    },
+    "/oauth/device_authorization": {
+      "post": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_authorization",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAuthorization"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "device_token",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceTokens"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
     }
   },
   "components": {
@@ -17140,8 +16902,8 @@
         "type": "object",
         "required": [
           "id",
-          "username",
           "name",
+          "sign_in",
           "admin",
           "adult",
           "child",
@@ -17153,11 +16915,17 @@
             "type": "string",
             "format": "uuid"
           },
-          "username": {
-            "type": "string"
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
+          },
+          "sign_in": {
+            "type": "boolean"
           },
           "admin": {
             "type": "boolean"
@@ -17200,22 +16968,12 @@
       "AccountInput": {
         "type": "object",
         "required": [
-          "username",
-          "password",
+          "name",
           "adult"
         ],
         "properties": {
-          "username": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "adult": {
             "type": "boolean"
@@ -17237,17 +16995,12 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "AccountUpdate": {
         "type": "object",
         "properties": {
-          "username": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "name": {
             "type": [
               "string",
@@ -17701,9 +17454,6 @@
           "deny": {
             "type": "boolean"
           },
-          "administration": {
-            "type": "boolean"
-          },
           "viewers": {
             "type": [
               "array",
@@ -17714,7 +17464,8 @@
               "format": "uuid"
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ArtworkCandidate": {
         "type": "object",
@@ -18465,6 +18216,29 @@
           "failed",
           "invalid_answer"
         ]
+      },
+      "AuthorizationRequest": {
+        "type": "object",
+        "required": [
+          "client_id"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "AutoRequestInput": {
         "type": "object",
@@ -19414,6 +19188,17 @@
           }
         }
       },
+      "Cancellation": {
+        "type": "object",
+        "required": [
+          "device_code"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string"
+          }
+        }
+      },
       "Capabilities": {
         "type": "object",
         "required": [
@@ -19681,11 +19466,15 @@
       "Claim": {
         "type": "object",
         "required": [
+          "client_id",
           "invitation_code",
           "server_id",
           "device_name"
         ],
         "properties": {
+          "client_id": {
+            "type": "string"
+          },
           "invitation_code": {
             "type": "string"
           },
@@ -20419,7 +20208,6 @@
           "revoked",
           "current",
           "account_id",
-          "username",
           "profile_name",
           "device",
           "administration",
@@ -20467,9 +20255,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "username": {
-            "type": "string"
-          },
           "profile_name": {
             "type": "string"
           },
@@ -20513,16 +20298,12 @@
             "type": "object",
             "required": [
               "account",
-              "administration",
               "mode"
             ],
             "properties": {
               "account": {
                 "type": "string",
                 "format": "uuid"
-              },
-              "administration": {
-                "type": "boolean"
               },
               "mode": {
                 "type": "string",
@@ -20556,6 +20337,45 @@
           }
         ]
       },
+      "DeviceAuthorization": {
+        "type": "object",
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval",
+          "server_id"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string"
+          },
+          "verification_uri": {
+            "type": "string"
+          },
+          "verification_uri_complete": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "interval": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "server_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "DeviceConfiguration": {
         "type": "object",
         "required": [
@@ -20572,47 +20392,6 @@
         },
         "additionalProperties": false
       },
-      "DeviceCredential": {
-        "type": "object",
-        "required": [
-          "server_id",
-          "session_id",
-          "access_token",
-          "refresh_token",
-          "access_expires_at",
-          "refresh_expires_at",
-          "server_time"
-        ],
-        "properties": {
-          "server_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "session_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "access_token": {
-            "type": "string"
-          },
-          "refresh_token": {
-            "type": "string"
-          },
-          "access_expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "refresh_expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "server_time": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
       "DevicePlatform": {
         "type": "string",
         "enum": [
@@ -20621,27 +20400,33 @@
           "windows"
         ]
       },
-      "DeviceRefresh": {
+      "DeviceReview": {
         "type": "object",
         "required": [
-          "server_id",
-          "refresh_token",
-          "request_id"
+          "client_name",
+          "device_type",
+          "device_name",
+          "user_code",
+          "expires_at"
         ],
         "properties": {
-          "server_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "refresh_token": {
+          "client_name": {
             "type": "string"
           },
-          "request_id": {
+          "device_type": {
+            "type": "string"
+          },
+          "device_name": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string"
+          },
+          "expires_at": {
             "type": "string",
-            "format": "uuid"
+            "format": "date-time"
           }
-        },
-        "additionalProperties": false
+        }
       },
       "DeviceSettings": {
         "type": "object",
@@ -20736,6 +20521,49 @@
           }
         },
         "additionalProperties": false
+      },
+      "DeviceTokens": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "refresh_token",
+          "refresh_expires_in",
+          "scope",
+          "server_id",
+          "session_id"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "refresh_expires_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "Diagnostic": {
         "oneOf": [
@@ -22284,7 +22112,6 @@
           "account_id",
           "profile_id",
           "permissions_version",
-          "username",
           "profile_name",
           "admin",
           "adult",
@@ -22315,9 +22142,6 @@
           "permissions_version": {
             "type": "string",
             "format": "uuid"
-          },
-          "username": {
-            "type": "string"
           },
           "profile_name": {
             "type": "string"
@@ -23245,21 +23069,6 @@
         ],
         "properties": {
           "licence": {
-            "type": "string"
-          }
-        }
-      },
-      "Login": {
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "properties": {
-          "username": {
-            "type": "string"
-          },
-          "password": {
             "type": "string"
           }
         }
@@ -25943,41 +25752,6 @@
           }
         ]
       },
-      "PairingChallenge": {
-        "type": "object",
-        "required": [
-          "device_code",
-          "user_code",
-          "verification_uri",
-          "expires_at",
-          "interval",
-          "server_id"
-        ],
-        "properties": {
-          "device_code": {
-            "type": "string"
-          },
-          "user_code": {
-            "type": "string"
-          },
-          "verification_uri": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "interval": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "server_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
       "PairingEvent": {
         "type": "object",
         "required": [
@@ -25985,7 +25759,6 @@
           "pairing_id",
           "event",
           "device_name",
-          "administration",
           "occurred_at"
         ],
         "properties": {
@@ -26025,9 +25798,6 @@
               "string",
               "null"
             ]
-          },
-          "administration": {
-            "type": "boolean"
           },
           "occurred_at": {
             "type": "string",
@@ -26083,96 +25853,6 @@
           },
           "approvers": {
             "$ref": "#/components/schemas/PairingApprovers"
-          }
-        },
-        "additionalProperties": false
-      },
-      "PairingPoll": {
-        "type": "object",
-        "required": [
-          "status"
-        ],
-        "properties": {
-          "status": {
-            "type": "string"
-          },
-          "access_token": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "refresh_token": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "server_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "session_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "access_expires_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "refresh_expires_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "server_time": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          }
-        }
-      },
-      "PairingReview": {
-        "type": "object",
-        "required": [
-          "device_name",
-          "user_code",
-          "expires_at"
-        ],
-        "properties": {
-          "device_name": {
-            "type": "string"
-          },
-          "user_code": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "PasswordInput": {
-        "type": "object",
-        "required": [
-          "password"
-        ],
-        "properties": {
-          "password": {
-            "type": "string"
           }
         },
         "additionalProperties": false
@@ -26246,21 +25926,6 @@
           }
         }
       },
-      "PinChange": {
-        "type": "object",
-        "required": [
-          "pin",
-          "password"
-        ],
-        "properties": {
-          "pin": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          }
-        }
-      },
       "PinInput": {
         "type": "object",
         "required": [
@@ -26270,7 +25935,8 @@
           "pin": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Plan": {
         "type": "object",
@@ -27068,17 +26734,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "Poll": {
-        "type": "object",
-        "required": [
-          "device_code"
-        ],
-        "properties": {
-          "device_code": {
-            "type": "string"
-          }
-        }
       },
       "Preferences": {
         "type": "object",
@@ -29815,33 +29470,11 @@
       },
       "SettingsApproval": {
         "type": "object",
-        "properties": {
-          "pin": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "password": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "SetupAccount": {
-        "type": "object",
         "required": [
-          "username",
-          "password"
+          "pin"
         ],
         "properties": {
-          "username": {
-            "type": "string"
-          },
-          "password": {
+          "pin": {
             "type": "string"
           }
         },
@@ -29850,16 +29483,11 @@
       "SetupStatus": {
         "type": "object",
         "required": [
-          "required",
-          "password_min_length"
+          "required"
         ],
         "properties": {
           "required": {
             "type": "boolean"
-          },
-          "password_min_length": {
-            "type": "integer",
-            "minimum": 0
           }
         }
       },
@@ -30052,17 +29680,6 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
-          }
-        }
-      },
-      "Start": {
-        "type": "object",
-        "required": [
-          "device_name"
-        ],
-        "properties": {
-          "device_name": {
-            "type": "string"
           }
         }
       },
@@ -31136,6 +30753,40 @@
           }
         },
         "additionalProperties": false
+      },
+      "TokenRequest": {
+        "type": "object",
+        "required": [
+          "grant_type",
+          "client_id"
+        ],
+        "properties": {
+          "grant_type": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "device_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refresh_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
       },
       "Track": {
         "type": "object",

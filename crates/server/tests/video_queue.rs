@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 use futures_util::FutureExt;
 use media_server::{
     AppState,
@@ -16,14 +18,9 @@ struct Browser {
     identity: Value,
 }
 impl Browser {
-    async fn login(origin: &str) -> Self {
+    async fn login(state: &AppState, origin: &str) -> Self {
         let client = Client::new();
-        let response = client
-            .post(format!("{origin}/api/v1/auth/login"))
-            .json(&json!({"username":"queue-admin","password":"Queue integration password"}))
-            .send()
-            .await
-            .unwrap();
+        let response = browser::login(state, "queue-admin").await;
         assert_eq!(response.status(), 200);
         let cookie = response.headers()["set-cookie"]
             .to_str()
@@ -144,12 +141,10 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "queue-admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "queue-admin".into(),
-            password: "Queue integration password".into(),
             admin: true,
             adult: true,
         },
@@ -163,7 +158,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
             .unwrap();
     });
     let outcome = std::panic::AssertUnwindSafe(async {
-        let browser = Browser::login(&origin).await;
+        let browser = Browser::login(&state, &origin).await;
         let media = directory.path().join("series");
         let (library,series,fingerprint) = fixture(&state,&browser,&media).await;
         let root = media.join("Series").join("TV");
@@ -181,7 +176,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         assert_eq!(browser.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":old_control,"direction":-1,"completed":false})).await.status(),409);
         assert_eq!(browser.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&playback),"direction":1,"completed":true})).await.status(),409);
         let old_session = attach(&browser,&mut playback).await;
-        let takeover = Browser::login(&origin).await;
+        let takeover = Browser::login(&state, &origin).await;
         let mut replacement = takeover.value(Method::POST,&format!("{queue_route}/claim"),json!({"queue_id":playback["queue"]["id"],"revision":playback["queue"]["revision"]})).await;
         assert_ne!(replacement["lease_id"],playback["lease_id"]);
         assert_eq!(browser.client.get(old_session["media_url"].as_str().unwrap()).send().await.unwrap().status(),404);

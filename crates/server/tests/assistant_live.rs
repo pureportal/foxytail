@@ -55,12 +55,10 @@ impl Harness {
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: "assistant-owner".into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: "assistant-owner".into(),
-                password: security::token(),
                 admin: true,
                 adult: true,
             },

@@ -16,7 +16,7 @@ const MAX_VIEWERS: usize = 32;
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum DeviceAccess {
-    Personal { account: Uuid, administration: bool },
+    Personal { account: Uuid },
     Shared { viewers: Vec<Uuid> },
 }
 
@@ -52,12 +52,9 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     let reset = match input.access {
-        DeviceAccess::Personal {
-            account,
-            administration,
-        } => {
+        DeviceAccess::Personal { account } => {
             let reset = was_shared || owner != account;
-            personal(&mut tx, id, account, administration, reset).await?;
+            personal(&mut tx, id, account, reset).await?;
             reset
         }
         DeviceAccess::Shared { viewers } => {
@@ -89,31 +86,21 @@ async fn personal(
     tx: &mut Transaction<'_, Postgres>,
     id: Uuid,
     account: Uuid,
-    administration: bool,
     reset: bool,
 ) -> ApiResult<()> {
-    let owner: Option<(Uuid, bool)> = sqlx::query_as(
-        "SELECT p.id,a.admin FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.id=$1",
-    )
-    .bind(account)
-    .fetch_optional(&mut **tx)
-    .await?;
-    let (profile, admin) = owner.ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_account"))?;
-    if administration && !admin {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "administration_requires_admin",
-        ));
-    }
+    let profile: Option<Uuid> = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
+        .bind(account)
+        .fetch_optional(&mut **tx)
+        .await?;
+    let profile = profile.ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_account"))?;
     sqlx::query("DELETE FROM shared_device_viewers WHERE session_id=$1")
         .bind(id)
         .execute(&mut **tx)
         .await?;
-    sqlx::query("UPDATE sessions SET account_id=$2,profile_id=$3,administration=$4,shared=false,locked=locked OR $5,unlocked_until=CASE WHEN $5 THEN NULL ELSE unlocked_until END,settings_until=CASE WHEN $5 THEN NULL ELSE settings_until END WHERE id=$1")
+    sqlx::query("UPDATE sessions SET account_id=$2,profile_id=$3,shared=false,locked=locked OR $4,unlocked_until=CASE WHEN $4 THEN NULL ELSE unlocked_until END,settings_until=CASE WHEN $4 THEN NULL ELSE settings_until END WHERE id=$1")
         .bind(id)
         .bind(account)
         .bind(profile)
-        .bind(administration)
         .bind(reset)
         .execute(&mut **tx)
         .await?;

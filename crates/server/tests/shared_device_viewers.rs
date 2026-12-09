@@ -15,9 +15,7 @@ async fn member(state: &AppState, username: &str, admin: bool, child: bool) -> (
     let account = auth::insert_account(
         state,
         AccountInput {
-            username: username.into(),
-            password: "Shared device password".into(),
-            name: Some(username.into()),
+            name: username.into(),
             admin,
             adult: !child,
             child,
@@ -146,9 +144,8 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
         let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/auth/session/viewers", Value::Null, 200).await;
         assert_eq!(names(&viewers), ["bea", "owner"]);
 
-        let personal = |account: Uuid, administration: bool| json!({"name": "Bea's TV", "access": {"mode": "personal", "account": account, "administration": administration}});
-        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(bea.0, true), 400).await;
-        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(bea.0, false), 204).await;
+        let personal = |account: Uuid| json!({"name": "Bea's TV", "access": {"mode": "personal", "account": account}});
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(bea.0), 204).await;
         let (account, name, shared, locked, viewers): (Uuid, String, bool, bool, i64) = sqlx::query_as("SELECT account_id,device_name,shared,locked,(SELECT count(*) FROM shared_device_viewers WHERE session_id=s.id) FROM sessions s WHERE id=$1")
             .bind(identity.session_id)
             .fetch_one(&state.db)
@@ -159,15 +156,15 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
         assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string() && device["account_id"] == bea.0.to_string()));
         let devices = expect(&client, &origin, &bea_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
         assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string()));
-        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(owner.0, true), 204).await;
+        expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(owner.0), 204).await;
         let administration: bool = sqlx::query_scalar("SELECT administration FROM sessions WHERE id=$1")
             .bind(identity.session_id)
             .fetch_one(&state.db)
             .await
             .unwrap();
-        assert!(administration);
+        assert!(!administration);
         let browser = format!("/api/v1/devices/{}", owner_session.session_id);
-        expect(&client, &origin, &owner_browser, Method::PUT, &browser, personal(owner.0, false), 404).await;
+        expect(&client, &origin, &owner_browser, Method::PUT, &browser, personal(owner.0), 404).await;
     })
     .catch_unwind()
     .await;

@@ -122,14 +122,7 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
     run_case(|fixture| async move {
         let account = auth::insert_account(
             &fixture.state,
-            AccountInput {
-                name: None,
-                child: true, birth_year: Some(2016), rating_offset: 0,
-                username: "offline-child".into(),
-                password: Uuid::new_v4().simple().to_string(),
-                admin: false,
-                adult: false,
-            },
+            AccountInput { name: "offline-child".into(), child: true, birth_year: Some(2016), rating_offset: 0, admin: false, adult: false },
         )
         .await
         .unwrap();

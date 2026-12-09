@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -28,12 +30,10 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Import test password".into(),
             adult: true,
             admin: true,
         },
@@ -43,12 +43,10 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "viewer".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "viewer".into(),
-            password: "Viewer test password".into(),
             adult: false,
             admin: false,
         },
@@ -63,7 +61,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
     });
     let outcome=std::panic::AssertUnwindSafe(async {
         let client=Client::new();
-        let login=client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Import test password"})).send().await.unwrap();
+        let login=browser::login(&state, "admin").await;
         let cookie=login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();
         let profile:Uuid=serde_json::from_value(identity["profile_id"].clone()).unwrap();
@@ -103,7 +101,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"library_id":library,"source":root.join(&folder).join("one.flac")})).await.unwrap().status(),400);
         media_server::acquisition_import::run(&state,acquisition).await.unwrap();
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap(),2);
-        let viewer_login=client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"viewer","password":"Viewer test password"})).send().await.unwrap();
+        let viewer_login=browser::login(&state, "viewer").await;
         let viewer_cookie=viewer_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let viewer_identity:Value=viewer_login.json().await.unwrap(); let viewer:Uuid=serde_json::from_value(viewer_identity["profile_id"].clone()).unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(viewer).execute(&state.db).await.unwrap();

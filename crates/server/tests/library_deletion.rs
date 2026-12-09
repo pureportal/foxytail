@@ -26,12 +26,10 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "owner".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "owner".into(),
-            password: "Library deletion password".into(),
             adult: true,
             admin: true,
         },

@@ -46,12 +46,10 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: name.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: name.into(),
-                password: Uuid::new_v4().simple().to_string(),
                 admin,
                 adult: admin,
             },

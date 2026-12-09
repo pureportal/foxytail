@@ -42,12 +42,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
     config.local_http = true;
     let state = media_server::connect(config, true).await.unwrap();
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-            username: "title-order-test".into(),
-            password: Uuid::new_v4().simple().to_string(),
-            admin: true,
-            adult: true,
-        }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "title-order-test".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
             .bind(account).fetch_one(&state.db).await.unwrap();
         let (token, _) = auth::new_session(&state, account, profile, "Title ordering", false).await.unwrap();

@@ -78,12 +78,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let mut clients = Vec::new();
         let mut identities = Vec::new();
         for (username, admin) in [("catalog-admin", true), ("catalog-viewer", false)] {
-            let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-                username: username.into(),
-                password: Uuid::new_v4().simple().to_string(),
-                admin,
-                adult: admin,
-            }).await.unwrap();
+            let account = auth::insert_account(&state, AccountInput { name: username.into(), child: false, birth_year: None, rating_offset: 0, admin, adult: admin }).await.unwrap();
             let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
                 .bind(account).fetch_one(&state.db).await.unwrap();
             let (token, identity) = auth::new_session(&state, account, profile, "Catalog test", false).await.unwrap();
@@ -208,9 +203,7 @@ async fn hundred_thousand_item_catalog_query_probe() {
     let server =
         tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
-        let account = auth::insert_account(&state, AccountInput { name: None, child: false, birth_year: None, rating_offset: 0,
-            username:"catalog-probe".into(), password:Uuid::new_v4().simple().to_string(), admin:false, adult:false,
-        }).await.unwrap();
+        let account = auth::insert_account(&state, AccountInput { name: "catalog-probe".into(), child: false, birth_year: None, rating_offset: 0, admin: false, adult: false }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
         let (token,_) = auth::new_session(&state,account,profile,"Catalog probe",false).await.unwrap();
         let client = CatalogClient { client:Client::new(), origin:origin.clone(), token };

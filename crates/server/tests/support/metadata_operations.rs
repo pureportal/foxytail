@@ -121,12 +121,10 @@ where
         let account = auth::insert_account(
             &state,
             AccountInput {
-                name: None,
+                name: name.into(),
                 child: false,
                 birth_year: None,
                 rating_offset: 0,
-                username: name.into(),
-                password: "Metadata operation tests".into(),
                 adult: true,
                 admin,
             },

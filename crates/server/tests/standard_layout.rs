@@ -90,12 +90,10 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "owner".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "owner".into(),
-            password: "Standard layout password".into(),
             adult: true,
             admin: true,
         },

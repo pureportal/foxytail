@@ -56,7 +56,7 @@ async fn manual_episode_migration_preserves_definitions_and_binds_only_explicit_
         migrations.migrations=Cow::Owned(migrations.migrations.iter().filter(|migration|migration.version<51).cloned().collect());
         migrations.run(&prior).await.unwrap();
         let account=Uuid::new_v4();let profile=Uuid::new_v4();
-        sqlx::query("INSERT INTO accounts(id,username,password_hash) VALUES($1,'manual-upgrade',$2)").bind(account).bind(security::hash_password(&security::token()).unwrap()).execute(&prior).await.unwrap();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash) VALUES($1,'manual-upgrade',$2)").bind(account).bind(pureportal_auth::password::hash_password(&security::token()).await.unwrap()).execute(&prior).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES($1,$2,'Manual upgrade')").bind(profile).bind(account).execute(&prior).await.unwrap();
         let ordered=Uuid::new_v4();let absolute=Uuid::new_v4();let retained=Uuid::new_v4();let season=Uuid::new_v4();let provider=Uuid::new_v4();
         let patch=decode("tmdb",&Reference{entity:"tv".into(),id:"42".into(),locale:"en".into()},json!({"id":42,"name":"Provider series","adult":false,"seasons":[{"season_number":2}]}),media_server::metadata::providers::ContentScope::General).unwrap();

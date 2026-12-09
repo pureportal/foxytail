@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -90,16 +92,13 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let password = Uuid::new_v4().to_string();
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: password.clone(),
             admin: true,
             adult: true,
         },
@@ -114,7 +113,7 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
     });
     let outcome = std::panic::AssertUnwindSafe(async {
         let client = Client::new();
-        let login = client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":password})).send().await.unwrap();
+        let login = browser::login(&state, "admin").await;
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity: Value = login.json().await.unwrap();
         let profile: Uuid = serde_json::from_value(identity["profile_id"].clone()).unwrap();

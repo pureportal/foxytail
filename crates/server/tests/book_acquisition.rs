@@ -136,12 +136,10 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Book acquisition password".into(),
             adult: true,
             admin: true,
         },
@@ -260,12 +258,10 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Book languages password".into(),
             adult: true,
             admin: true,
         },

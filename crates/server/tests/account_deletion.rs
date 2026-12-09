@@ -15,12 +15,10 @@ async fn account(state: &media_server::AppState, username: &str, admin: bool) ->
     auth::insert_account(
         state,
         AccountInput {
-            name: None,
+            name: username.into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: username.into(),
-            password: "Account deletion password".into(),
             adult: true,
             admin,
         },
@@ -28,7 +26,7 @@ async fn account(state: &media_server::AppState, username: &str, admin: bool) ->
     .await
     .unwrap();
     sqlx::query_as(
-        "SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.username=$1",
+        "SELECT a.id,p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE p.name=$1",
     )
     .bind(username)
     .fetch_one(&state.db)

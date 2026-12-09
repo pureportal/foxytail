@@ -21,18 +21,15 @@ pub struct CreatedApiToken {
     token: String,
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/api-tokens", operation_id = "auth_create_api_token", tag = "auth", request_body = ApiTokenInput, responses((status = 201, body = CreatedApiToken), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(post, path = "/api/v1/auth/api-tokens", operation_id = "auth_create_api_token", tag = "auth", request_body = ApiTokenInput, responses((status = 201, body = CreatedApiToken), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<ApiTokenInput>,
 ) -> ApiResult<(StatusCode, Json<CreatedApiToken>)> {
     let identity = auth::authenticate(&state, &headers).await?;
-    identity.require_personal()?;
     identity.require_grown_up()?;
-    if identity.admin {
-        identity.require_settings()?;
-    }
+    identity.require_step_up()?;
     let name = input.name.trim();
     if name.is_empty() || name.chars().count() > NAME_LIMIT {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_name"));

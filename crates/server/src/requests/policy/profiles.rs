@@ -107,7 +107,7 @@ pub async fn list(
         pattern.push(character);
     }
     pattern.push('%');
-    let mut rows:Vec<(String,String,Uuid,String,String)> = sqlx::query_as("SELECT lower(a.username),lower(p.name),p.id,a.username,p.name FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE ($1='' OR a.username ILIKE $2 OR p.name ILIKE $2) AND ($5::uuid IS NULL OR (lower(a.username),lower(p.name),p.id)>($3,$4,$5)) ORDER BY lower(a.username),lower(p.name),p.id LIMIT $6")
+    let mut rows:Vec<(String,String,Uuid,String,String)> = sqlx::query_as("SELECT lower(n.account_name),lower(p.name),p.id,n.account_name,p.name FROM profiles p JOIN users u ON u.id=p.account_id CROSS JOIN LATERAL (SELECT COALESCE(u.email,p.name) account_name) n WHERE ($1='' OR n.account_name ILIKE $2 OR p.name ILIKE $2) AND ($5::uuid IS NULL OR (lower(n.account_name),lower(p.name),p.id)>($3,$4,$5)) ORDER BY lower(n.account_name),lower(p.name),p.id LIMIT $6")
         .bind(&input.query).bind(pattern).bind(anchor.as_ref().map(|value|&value.account)).bind(anchor.as_ref().map(|value|&value.name)).bind(anchor.as_ref().map(|value|value.id)).bind(i64::from(limit)+1).fetch_all(&mut *transaction).await?;
     let more = rows.len() > limit as usize;
     rows.truncate(limit as usize);

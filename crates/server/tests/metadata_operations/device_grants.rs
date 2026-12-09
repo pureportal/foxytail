@@ -8,9 +8,9 @@ use uuid::Uuid;
 #[ignore = "Uses configured PostgreSQL/Redis and controlled pending provider reads"]
 async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expiry_enforced() {
     run_case(|mut fixture| async move {
-        let approver = fixture.token.clone();
+        let approver = super::browser::for_bearer(&fixture.state,&fixture.token).await;
         for phase in ["queued-access", "running-access", "queued-grant", "running-grant"] {
-            let credential = device_credentials::pair(&fixture.client, &fixture.origin, &approver, true).await;
+            let credential = device_credentials::pair(&fixture.client, &fixture.origin, &approver).await;
             let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
             fixture.token = credential["access_token"].as_str().unwrap().to_owned();
             let operation = fixture.start(false).await;
@@ -43,9 +43,8 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
                 fixture.token = current["access_token"].as_str().unwrap().to_owned();
                 assert_eq!(fixture.operation(operation).await["state"],"ready");
             } else {
-                let response = fixture.client.post(format!("{}/api/v1/auth/device/refresh",fixture.origin))
-                    .json(&serde_json::json!({"server_id":credential["server_id"],"refresh_token":credential["refresh_token"],"request_id":Uuid::new_v4()})).send().await.unwrap();
-                assert_eq!(response.status(),401);
+                let response = device_credentials::refresh_with(&fixture.client,&fixture.origin,&credential,Uuid::new_v4()).await;
+                assert_eq!(response.status(),400);
                 assert!(fixture.stored(operation).await["result"].is_null());
             }
         }

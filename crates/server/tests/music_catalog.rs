@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
@@ -62,12 +64,10 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
     auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "admin".into(),
-            password: "Music catalog password".into(),
             admin: true,
             adult: true,
         },
@@ -82,7 +82,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
     });
     let outcome=std::panic::AssertUnwindSafe(async {
         let client=Client::new();
-        let login=client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"admin","password":"Music catalog password"})).send().await.unwrap();
+        let login=browser::login(&state, "admin").await;
         assert_eq!(login.status(),200);
         let cookie=login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();
@@ -178,9 +178,9 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         assert_eq!(restored["items"][0]["item"]["title"],"First");
         assert!(!restored.to_string().contains("Guest one"));
         assert_eq!(jobs::fingerprint(&music.join("first.flac")).await.unwrap(),original);
-        let clear=call(Method::POST,"/api/v1/accounts".into(),json!({"username":"listener","password":"Listener catalog password","adult":false})).await.unwrap();
+        let clear=call(Method::POST,"/api/v1/accounts".into(),json!({"name":"listener","adult":false})).await.unwrap();
         assert_eq!(clear.status(),200);
-        let listener_login=client.post(format!("{origin}/api/v1/auth/login")).json(&json!({"username":"listener","password":"Listener catalog password"})).send().await.unwrap();
+        let listener_login=browser::login(&state, "listener").await;
         let listener_cookie=listener_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let listener_identity:Value=listener_login.json().await.unwrap();
         let read=|path:String|client.get(format!("{origin}{path}")).header("Cookie",&listener_cookie).send();

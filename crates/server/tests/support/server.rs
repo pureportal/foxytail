@@ -13,6 +13,7 @@ pub(crate) async fn serve(mut state: AppState) -> (AppState, String, ApiTask) {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     let mut config = (*state.config).clone();
     config.public_url = Some(origin.parse().unwrap());
+    state.auth = media_server::auth::identity_provider::build(&config, state.db.clone()).unwrap();
     state.config = Arc::new(config);
     let service = media_server::router(state.clone());
     let task = tokio::spawn(async move {

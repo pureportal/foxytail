@@ -48,8 +48,8 @@ async fn extra_profiles_become_accounts_that_keep_their_sessions_and_data() {
                 .collect(),
         );
         migrations.run(&prior).await.unwrap();
-        let password = security::hash_password("Shared household password").unwrap();
-        let pin = security::hash_password("2468").unwrap();
+        let password = pureportal_auth::password::hash_password("Shared household password").await.unwrap();
+        let pin = pureportal_auth::password::hash_password("2468").await.unwrap();
         let account = Uuid::new_v4();
         let taken = Uuid::new_v4();
         let adult = Uuid::new_v4();
@@ -64,23 +64,23 @@ async fn extra_profiles_become_accounts_that_keep_their_sessions_and_data() {
             .bind(session).bind(account).bind(kids).bind(security::digest(&token)).bind(security::token()).execute(&prior).await.unwrap();
         prior.close().await;
         let state = media_server::connect(config.clone(), true).await.unwrap();
-        let kept: (Uuid, String, bool, bool, bool) = sqlx::query_as("SELECT a.id,a.username,a.admin,a.adult,a.pin_hash IS NOT NULL FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE p.id=$1")
+        let kept: (Uuid, String, bool, bool, bool) = sqlx::query_as("SELECT a.id,u.display_name,a.admin,a.adult,a.pin_hash IS NOT NULL FROM accounts a JOIN users u ON u.id=a.id JOIN profiles p ON p.account_id=a.id WHERE p.id=$1")
             .bind(adult).fetch_one(&state.db).await.unwrap();
-        assert_eq!(kept, (account, "family".into(), true, true, true));
-        let split: (Uuid, String, bool, bool, bool, String) = sqlx::query_as("SELECT a.id,a.username,a.admin,a.adult,a.pin_hash IS NOT NULL,a.password_hash FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE p.id=$1")
+        assert_eq!(kept, (account, "Parents".into(), true, true, true));
+        let split: (Uuid, String, bool, bool, bool) = sqlx::query_as("SELECT a.id,u.display_name,a.admin,a.adult,a.pin_hash IS NOT NULL FROM accounts a JOIN users u ON u.id=a.id JOIN profiles p ON p.account_id=a.id WHERE p.id=$1")
             .bind(kids).fetch_one(&state.db).await.unwrap();
         assert_ne!(split.0, account);
-        assert_eq!(split.1, "Kids 2", "Usernames stay unique regardless of case");
+        assert_eq!(split.1, "Kids");
         assert_eq!((split.2, split.3, split.4), (false, false, true));
-        assert_eq!(split.5, password);
-        let session_account: Uuid = sqlx::query_scalar("SELECT account_id FROM sessions WHERE id=$1")
+        let credentials: i64 = sqlx::query_scalar("SELECT count(*) FROM auth_passwords")
+            .fetch_one(&state.db).await.unwrap();
+        assert_eq!(credentials, 0);
+        let session_state: (Uuid, bool) = sqlx::query_as("SELECT account_id,revoked FROM sessions WHERE id=$1")
             .bind(session).fetch_one(&state.db).await.unwrap();
-        assert_eq!(session_account, split.0);
+        assert_eq!(session_state, (split.0, true));
         let mut headers = axum::http::HeaderMap::new();
         headers.insert(axum::http::header::AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
-        let identity = media_server::auth::authenticate(&state, &headers).await.unwrap();
-        assert_eq!((identity.account_id, identity.profile_id), (split.0, kids));
-        assert!(!identity.adult && !identity.admin && !identity.child);
+        assert!(media_server::auth::authenticate(&state, &headers).await.is_err());
         let duplicate = sqlx::query("INSERT INTO profiles(id,account_id,name) VALUES(gen_random_uuid(),$1,'Second')")
             .bind(account).execute(&state.db).await.unwrap_err();
         assert_eq!(duplicate.as_database_error().unwrap().code().as_deref(), Some("23505"));

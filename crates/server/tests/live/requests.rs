@@ -130,30 +130,27 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             json!({"title":"Private request","kind":"adult","protected":true}),
         )
         .await;
-    let password = Uuid::new_v4().to_string();
     let username = format!("adult-{}", Uuid::new_v4().simple());
     auth::insert_account(
         state,
         AccountInput {
-            name: None,
+            name: username.clone(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: username.clone(),
-            password: password.clone(),
             adult: true,
             admin: false,
         },
     )
     .await
     .unwrap();
-    let other = Browser::login(&admin.origin, &username, &password).await;
+    let other = Browser::login(state, &admin.origin, &username).await;
     assert_eq!(
         other
             .call(
                 Method::PUT,
                 "/api/v1/protected/pin",
-                json!({"pin":"87654321","password":password})
+                json!({"pin":"87654321"})
             )
             .await
             .status(),

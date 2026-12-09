@@ -90,7 +90,7 @@ async fn revision_migration_rebuilds_derived_files_without_losing_identity_progr
         let audio_metadata=tokio::fs::metadata(&audio).await.unwrap();
         let subtitle_metadata=tokio::fs::metadata(&caption).await.unwrap();
         sqlx::query("INSERT INTO installation(id,server_id) VALUES(true,$1)").bind(installation).execute(&old_pool).await.unwrap();
-        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'upgrade-owner',$2,true,true)").bind(account).bind(media_server::security::hash_password(&Uuid::new_v4().to_string()).unwrap()).execute(&old_pool).await.unwrap();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash,admin,adult) VALUES($1,'upgrade-owner',$2,true,true)").bind(account).bind(pureportal_auth::password::hash_password(&Uuid::new_v4().to_string()).await.unwrap()).execute(&old_pool).await.unwrap();
         sqlx::query("INSERT INTO profiles(id,account_id,name,adult) VALUES($1,$2,'Upgrade profile',true)").bind(profile).bind(account).execute(&old_pool).await.unwrap();
         sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,expires_at,administration) VALUES($1,$2,$3,$4,$5,'Upgrade',now()+interval '1 hour',true)").bind(login).bind(account).bind(profile).bind(Uuid::new_v4().to_string()).bind(Uuid::new_v4().to_string()).execute(&old_pool).await.unwrap();
         sqlx::query("INSERT INTO libraries(id,name,kind,root) VALUES($1,'Upgrade library','music',$2)").bind(library).bind(library_root.to_string_lossy().as_ref()).execute(&old_pool).await.unwrap();

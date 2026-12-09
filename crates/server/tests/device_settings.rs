@@ -18,9 +18,7 @@ async fn member(state: &AppState, username: &str, admin: bool, child: bool) -> (
     let account = auth::insert_account(
         state,
         AccountInput {
-            username: username.into(),
-            password: PASSWORD.into(),
-            name: Some(username.into()),
+            name: username.into(),
             admin,
             adult: !child,
             child,

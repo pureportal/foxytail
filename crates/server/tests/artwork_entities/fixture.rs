@@ -14,7 +14,6 @@ pub struct Fixture {
     pub owner: String,
     pub viewer: String,
     pub viewer_profile: Uuid,
-    pub password: String,
     pub origin: String,
     schema: String,
     server: tokio::task::JoinHandle<std::io::Result<()>>,
@@ -36,18 +35,15 @@ impl Fixture {
         let state = media_server::connect(config, true).await.unwrap();
         let server =
             tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
-        let password = Uuid::new_v4().simple().to_string();
         let mut sessions = Vec::new();
         for (name, admin) in [("entity-owner", true), ("entity-viewer", false)] {
             let account = auth::insert_account(
                 &state,
                 AccountInput {
-                    name: None,
+                    name: name.into(),
                     child: false,
                     birth_year: None,
                     rating_offset: 0,
-                    username: name.into(),
-                    password: password.clone(),
                     admin,
                     adult: admin,
                 },
@@ -71,7 +67,6 @@ impl Fixture {
             owner: sessions[0].0.clone(),
             viewer: sessions[1].0.clone(),
             viewer_profile: sessions[1].1.profile_id,
-            password,
             origin,
             schema,
             server,

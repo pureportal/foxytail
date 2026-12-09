@@ -148,12 +148,10 @@ where
     let account = auth::insert_account(
         &state,
         AccountInput {
-            name: None,
+            name: "pagination-admin".into(),
             child: false,
             birth_year: None,
             rating_offset: 0,
-            username: "pagination-admin".into(),
-            password: "Pagination test password".into(),
             adult: true,
             admin: true,
         },

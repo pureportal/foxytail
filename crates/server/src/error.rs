@@ -23,7 +23,8 @@ impl IntoResponse for ApiError {
 }
 
 pub async fn normalize(request: Request, next: Next) -> Response {
-    let api = request.uri().path().starts_with("/api/v1/");
+    let path = request.uri().path();
+    let api = path.starts_with("/api/v1/") || path.starts_with("/oauth/");
     let response = next.run(request).await;
     if !api
         || !(response.status().is_client_error() || response.status().is_server_error())
