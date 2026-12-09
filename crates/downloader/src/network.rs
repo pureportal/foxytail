@@ -3,7 +3,7 @@ use std::{net::IpAddr, sync::Arc, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio_rustls::{
     TlsConnector,
-    rustls::{ClientConfig, RootCertStore, pki_types::ServerName},
+    rustls::{ClientConfig, RootCertStore, crypto::ring, pki_types::ServerName},
 };
 
 const ADDRESS_SERVICE: &str = "api.ipify.org";
@@ -14,7 +14,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 
 pub(crate) async fn tls(host: &str, stream: Box<dyn Stream>) -> Result<Box<dyn Stream>> {
     let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = ClientConfig::builder()
+    let config = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let name = ServerName::try_from(host.to_owned())?;
@@ -93,6 +94,16 @@ impl Network {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn tls_starts_a_handshake_with_the_server_feature_set() {
+        let (client, mut peer) = tokio::io::duplex(8192);
+        let (result, record_type) = tokio::join!(tls("localhost", Box::new(client)), async move {
+            peer.read_u8().await.unwrap()
+        });
+        assert_eq!(record_type, 22);
+        assert!(result.is_err());
+    }
 
     #[test]
     fn reads_addresses_from_plain_and_chunked_responses() {
