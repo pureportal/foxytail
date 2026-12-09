@@ -287,7 +287,7 @@ export function Uploads({
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
-  approve: (secret: { pin: string } | { password: string }) => Promise<void>;
+  approve: (secret: { pin: string }) => Promise<void>;
 }) {
   const styles = useStyles();
   const queue = useMemo(() => new UploadQueue(api, null), [api]);

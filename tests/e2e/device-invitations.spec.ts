@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
-import type { Identity, PairingChallenge } from "@foxytail/contracts";
+import type { Identity, DeviceAuthorization } from "@foxytail/contracts";
 
 async function settings(page: Page) {
   await page.goto("/");
@@ -44,7 +44,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
   const client = await clientContext.newPage();
   const proxy = await playwright.request.newContext();
   const writes: { serverId: string; origin: string; token: string }[] = [];
-  let challenge: PairingChallenge | null = null;
+  let challenge: DeviceAuthorization | null = null;
   let paired: Identity | null = null;
   await client.exposeFunction(
     "testInvitationNative",

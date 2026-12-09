@@ -1,25 +1,82 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { StepUpDialog, useAuth } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { AuthKit } from "../auth/AuthKit";
+import { isWindows } from "../native";
 import { Spinner } from "../Spinner";
 import "./settings-approval.css";
 
-export function SettingsApproval({
-  api,
-  identity,
-  onIdentity,
-}: {
+interface ApprovalProps {
   api: Api;
   identity: Identity;
   onIdentity: (identity: Identity) => void;
-}) {
-  const [method, setMethod] = useState<"pin" | "password">(identity.pin ? "pin" : "password");
-  const [secret, setSecret] = useState("");
+}
+
+export function SettingsApproval(props: ApprovalProps) {
+  return isWindows() ? (
+    <PinApproval {...props} />
+  ) : (
+    <AuthKit>
+      <AccountStepUp {...props} />
+    </AuthKit>
+  );
+}
+
+type StepUp = {
+  methods: Parameters<typeof StepUpDialog>[0]["methods"];
+  email: string | null;
+};
+
+function AccountStepUp({ api, onIdentity }: ApprovalProps) {
+  const { client } = useAuth();
+  const [stepUp, setStepUp] = useState<StepUp | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void Promise.all([client.config(), client.session()]).then(
+      ([config, session]) =>
+        active && setStepUp({ methods: config.methods, email: session.user?.email ?? null }),
+      (failure: unknown) => active && setError(message(failure)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [client]);
+  return (
+    <div className="settings-approval">
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="primary" disabled={!stepUp} onClick={() => setOpen(true)}>
+        Continue
+      </button>
+      {open && stepUp && (
+        <StepUpDialog
+          methods={stepUp.methods}
+          email={stepUp.email}
+          onCancel={() => setOpen(false)}
+          onVerified={() => {
+            setOpen(false);
+            void api.restore().then(onIdentity, (failure: unknown) => setError(message(failure)));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PinApproval({ api, identity, onIdentity }: ApprovalProps) {
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const pin = method === "pin";
+  if (!identity.pin)
+    return <p>Set a PIN in your account settings in a browser to change settings here.</p>;
   return (
     <form
       className="settings-approval"
@@ -29,27 +86,26 @@ export function SettingsApproval({
         setBusy(true);
         setError("");
         void api
-          .approveSettings(pin ? { pin: secret } : { password: secret })
+          .approveSettings({ pin })
           .then(onIdentity)
           .catch((failure) => {
             setError(message(failure));
-            setSecret("");
+            setPin("");
             input.current?.focus();
           })
           .finally(() => setBusy(false));
       }}
     >
       <label>
-        {pin ? "PIN" : "Password"}
+        PIN
         <input
           ref={input}
-          key={method}
           type="password"
-          inputMode={pin ? "numeric" : undefined}
-          autoComplete={pin ? "off" : "current-password"}
-          maxLength={pin ? 12 : 1024}
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={12}
+          value={pin}
+          onChange={(event) => setPin(event.target.value)}
           required
           autoFocus
           disabled={busy}
@@ -63,20 +119,6 @@ export function SettingsApproval({
       <button className="primary" disabled={busy}>
         {busy ? <Spinner label="Checking" /> : "Continue"}
       </button>
-      {identity.pin && (
-        <button
-          type="button"
-          className="link-button"
-          disabled={busy}
-          onClick={() => {
-            setMethod(pin ? "password" : "pin");
-            setSecret("");
-            setError("");
-          }}
-        >
-          {pin ? "Use password instead" : "Use PIN instead"}
-        </button>
-      )}
     </form>
   );
 }

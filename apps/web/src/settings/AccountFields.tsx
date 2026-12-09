@@ -23,22 +23,6 @@ export function formRoles(data: FormData) {
   });
 }
 
-export function PasswordField({ minLength }: { minLength: number | null }) {
-  return (
-    <label>
-      Password
-      <input
-        name="password"
-        type="password"
-        minLength={minLength ?? undefined}
-        maxLength={1024}
-        required
-        autoComplete="new-password"
-      />
-    </label>
-  );
-}
-
 export function IdentityFields({ account }: { account?: Account }) {
   return (
     <div className="row">
@@ -50,18 +34,6 @@ export function IdentityFields({ account }: { account?: Account }) {
           maxLength={64}
           defaultValue={account?.name}
           autoComplete="off"
-        />
-      </label>
-      <label>
-        Username
-        <input
-          name="username"
-          required
-          maxLength={64}
-          defaultValue={account?.username}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
         />
       </label>
     </div>

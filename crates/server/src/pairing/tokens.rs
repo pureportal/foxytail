@@ -1,3 +1,4 @@
+use super::clients::Client;
 use crate::{
     AppState,
     auth::{self, DEVICE_ACCESS_HOURS, DEVICE_REFRESH_DAYS},
@@ -10,8 +11,6 @@ use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
-pub(crate) const DEVICE_SCOPE: &str = "playback";
-
 #[derive(Serialize, Deserialize)]
 pub(crate) struct DeviceCredential {
     server_id: Uuid,
@@ -21,6 +20,7 @@ pub(crate) struct DeviceCredential {
     access_expires_at: DateTime<Utc>,
     refresh_expires_at: DateTime<Utc>,
     server_time: DateTime<Utc>,
+    scope: String,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
@@ -44,7 +44,7 @@ impl From<DeviceCredential> for DeviceTokens {
             access_token: credential.access_token,
             token_type: "Bearer".into(),
             refresh_token: credential.refresh_token,
-            scope: DEVICE_SCOPE.into(),
+            scope: credential.scope,
             server_id: credential.server_id,
             session_id: credential.session_id,
         }
@@ -68,6 +68,7 @@ struct CredentialSession {
     access_expires_at: DateTime<Utc>,
     revoked: bool,
     device: bool,
+    client_id: Option<String>,
 }
 
 fn invalid_grant() -> ApiError {
@@ -86,6 +87,7 @@ pub(crate) async fn issue(
     server_id: Uuid,
     session_id: Uuid,
     access_token: String,
+    client: Client,
 ) -> ApiResult<DeviceCredential> {
     let refresh_token = security::token();
     let (access_expires_at, refresh_expires_at, server_time): (
@@ -108,6 +110,7 @@ pub(crate) async fn issue(
         access_expires_at,
         refresh_expires_at,
         server_time,
+        scope: client.scope().into(),
     })
 }
 
@@ -137,6 +140,7 @@ async fn replay(
 pub(crate) async fn rotate(
     state: &AppState,
     mut tx: Transaction<'_, Postgres>,
+    client: Client,
     refresh_token: &str,
     request_id: Option<Uuid>,
 ) -> ApiResult<DeviceCredential> {
@@ -150,7 +154,7 @@ pub(crate) async fn rotate(
             .await?
             .ok_or_else(invalid_grant)?;
     let session: CredentialSession = sqlx::query_as(
-        "SELECT token_hash,expires_at,access_expires_at,revoked,device FROM sessions WHERE id=$1 FOR UPDATE",
+        "SELECT token_hash,expires_at,access_expires_at,revoked,device,client_id FROM sessions WHERE id=$1 FOR UPDATE",
     )
     .bind(session_id)
     .fetch_optional(&mut *tx)
@@ -167,7 +171,11 @@ pub(crate) async fn rotate(
     let now: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
         .fetch_one(&mut *tx)
         .await?;
-    if session.revoked || !session.device || session.expires_at <= now {
+    if session.revoked
+        || !session.device
+        || session.client_id.as_deref() != Some(client.id())
+        || session.expires_at <= now
+    {
         return Err(invalid_grant());
     }
     if stored.used_at.is_some() {
@@ -223,7 +231,7 @@ pub(crate) async fn rotate(
     if updated != 1 {
         return Err(invalid_grant());
     }
-    let credential = issue(&mut tx, state.server_id, session_id, access_token).await?;
+    let credential = issue(&mut tx, state.server_id, session_id, access_token, client).await?;
     let unwritable = || ApiError(StatusCode::INTERNAL_SERVER_ERROR, "credential_write_failed");
     let response = serde_json::to_string(&credential).map_err(|_| unwritable())?;
     let response =

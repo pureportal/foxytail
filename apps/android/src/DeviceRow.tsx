@@ -28,7 +28,6 @@ export function DeviceRow({
   const details: [string, string | null | undefined][] = [
     ["Browser", browser && [browser, version].filter(Boolean).join(" ")],
     ["Operating system", os],
-    ["Account", device.username],
     ["Profile", device.profile_name],
     ["Access", device.administration ? "Administrator" : "Standard"],
     [
@@ -56,10 +55,7 @@ export function DeviceRow({
             ? "Never used"
             : `Last active ${dateTime(device.last_seen)}`}
       </Text>
-      <Text style={styles.muted}>
-        {device.username}
-        {device.profile_name !== device.username && ` · ${device.profile_name}`}
-      </Text>
+      <Text style={styles.muted}>{device.profile_name}</Text>
       {device.buffer_limited && <Text style={styles.text}>Playback keeps pausing to buffer</Text>}
       <Disclosure
         label={`Details for ${name}`}

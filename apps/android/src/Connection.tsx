@@ -10,8 +10,7 @@ import {
 } from "react";
 import { ActivityIndicator, AppState, Image, Platform, ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
-import type { PairingChallenge } from "@foxytail/contracts";
-import type { SavedServer } from "@foxytail/sdk";
+import type { DeviceChallenge, SavedServer } from "@foxytail/sdk";
 import { message, ServerDiscovery, type DevicePairingState } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 import { Button, IconButton, Input, useStyles } from "./controls";
@@ -61,6 +60,7 @@ export function Connection({
   origin,
   changeOrigin,
   challenge,
+  browserSignIn,
   pairing,
   retryPairing,
   cancelPairing,
@@ -80,7 +80,8 @@ export function Connection({
 }: {
   origin: string;
   changeOrigin: (value: string) => void;
-  challenge: PairingChallenge | null;
+  challenge: DeviceChallenge | null;
+  browserSignIn: boolean;
   pairing: DevicePairingState;
   retryPairing: () => void;
   cancelPairing: () => void;
@@ -117,7 +118,7 @@ export function Connection({
   useEffect(() => {
     if (Platform.isTV && firstVisit) addressRow.current?.requestTVFocus();
   }, [firstVisit]);
-  const pairingActive = challenge !== null;
+  const pairingActive = challenge !== null || browserSignIn;
   const searchable = loaded && !failed && !pairingActive;
   useEffect(() => {
     if (searchable) void discovery.search();
@@ -183,10 +184,21 @@ export function Connection({
             accessibilityRole="header"
             style={[textStyles.title, { color: palette.text, fontFamily, textAlign: "center" }]}
           >
-            {pairingActive ? "Approve this device" : "Connect to server"}
+            {challenge ? "Approve this device" : browserSignIn ? "Sign in" : "Connect to server"}
           </Text>
         </View>
-        {challenge ? (
+        {browserSignIn ? (
+          <View style={panel}>
+            <Text style={[styles.muted, { textAlign: "center" }]}>
+              {origin.replace(/^https?:\/\//, "")}
+            </Text>
+            <ActivityIndicator
+              color={palette.accent}
+              accessibilityLabel="Waiting for your browser"
+            />
+            <Button title="Cancel" disabled={busy} action={cancelPairing} />
+          </View>
+        ) : challenge ? (
           <View style={panel}>
             <Text style={[styles.muted, { textAlign: "center" }]}>
               {origin.replace(/^https?:\/\//, "")}

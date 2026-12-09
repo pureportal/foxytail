@@ -138,6 +138,9 @@ importers:
       '@foxytail/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@pureportal/auth-react':
+        specifier: link:../../../react/packages/auth-react
+        version: link:../../../react/packages/auth-react
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4

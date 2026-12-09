@@ -5,7 +5,6 @@ import {
   auth_accounts,
   auth_clear_account_pin,
   auth_delete_account,
-  setup_status,
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
@@ -15,11 +14,11 @@ import { Icon } from "../Icon";
 import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
 import { ViewerAvatar } from "../ViewerAvatar";
-import { CreateAccount, EditAccount, ResetPassword } from "./UserForms";
+import { CreateAccount, EditAccount } from "./UserForms";
 
 type Account = components["schemas"]["Account"];
 type Run = (work: () => Promise<void>) => Promise<void>;
-type Dialog = { kind: "create" } | { kind: "edit"; id: string } | { kind: "password"; id: string };
+type Dialog = { kind: "create" } | { kind: "edit"; id: string };
 
 function UserRow({ account, own, open }: { account: Account; own: boolean; open: () => void }) {
   const styles = useStyles();
@@ -56,13 +55,10 @@ function UserRow({ account, own, open }: { account: Account; own: boolean; open:
 export function UserSettings({ api, identity, run }: { api: Api; identity: Identity; run: Run }) {
   const styles = useStyles();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [passwordMinLength, setPasswordMinLength] = useState<number | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = useCallback(() => setDialog(null), []);
   const refresh = useCallback(async () => {
-    const [setup, accounts] = await Promise.all([setup_status(api), auth_accounts(api)]);
-    setPasswordMinLength(setup.password_min_length);
-    setAccounts(accounts);
+    setAccounts(await auth_accounts(api));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -98,7 +94,6 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
               primary
               icon="plus"
               title="Create account"
-              disabled={passwordMinLength === null}
               action={() => setDialog({ kind: "create" })}
             />
           </View>
@@ -118,14 +113,8 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
           />
         )}
       />
-      {dialog?.kind === "create" && passwordMinLength !== null && (
-        <CreateAccount
-          api={api}
-          run={run}
-          passwordMinLength={passwordMinLength}
-          refresh={refresh}
-          close={close}
-        />
+      {dialog?.kind === "create" && (
+        <CreateAccount api={api} run={run} refresh={refresh} close={close} />
       )}
       {dialog?.kind === "edit" && selected && (
         <EditAccount
@@ -136,11 +125,6 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
           own={selected.id === identity.account_id}
           refresh={refresh}
           close={close}
-          resetPassword={
-            passwordMinLength === null
-              ? undefined
-              : () => setDialog({ kind: "password", id: selected.id })
-          }
           clearPin={() =>
             void run(async () => {
               await auth_clear_account_pin(api, { id: selected.id });
@@ -148,15 +132,6 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
             })
           }
           remove={() => remove(selected)}
-        />
-      )}
-      {dialog?.kind === "password" && selected && passwordMinLength !== null && (
-        <ResetPassword
-          api={api}
-          run={run}
-          account={selected}
-          passwordMinLength={passwordMinLength}
-          close={close}
         />
       )}
     </>

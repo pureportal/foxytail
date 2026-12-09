@@ -56,7 +56,6 @@ function entry(id: string): Entry {
     profile_name: null,
     actor_name: null,
     actor_profile_name: null,
-    administration: false,
     occurred_at: "2026-10-17T12:00:00Z",
   };
 }

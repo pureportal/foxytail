@@ -1,24 +1,26 @@
-import type { Identity, PairingChallenge } from "@foxytail/contracts";
+import type { Identity } from "@foxytail/contracts";
 import { ApiError } from "./errors.ts";
-import { BrowserSession } from "./browser-session.ts";
-import { DeviceCredentials, type DeviceCredentialVault } from "./device-credentials.ts";
+import {
+  DeviceCredentials,
+  parseDeviceCredential,
+  type DeviceCredentialVault,
+} from "./device-credentials.ts";
+import { oauthRequest, type OAuthClient } from "./oauth.ts";
 import { validateOrigin, serverDescriptor } from "./server-origin.ts";
 export { validateOrigin } from "./server-origin.ts";
 export { ApiError } from "./errors.ts";
 export * from "./device-credentials.ts";
+export * from "./oauth.ts";
 export * from "./server-discovery.ts";
 import {
   auth_approve_settings,
   auth_choose_viewers,
-  auth_login,
   auth_lock,
   auth_lock_session,
-  auth_logout,
   auth_me,
   auth_resume_session,
   auth_session_viewers,
   auth_update_me,
-  setup_create,
 } from "./generated-api.ts";
 export * from "./generated-api.ts";
 
@@ -58,13 +60,12 @@ export class Api {
   private unlockDeadline = 0;
   readonly origin: string;
   private token: string | null;
+  private client: OAuthClient | null = null;
   private deviceSession: DeviceCredentials | null = null;
-  private browserSession: BrowserSession;
   private ownsDeviceSession = true;
   private transport: Transport;
   private invalidationListeners = new Set<(reason: SessionInvalidation) => void>();
   private invalidateParent: ((reason: SessionInvalidation) => void) | null = null;
-  private signingIn = false;
   constructor(
     origin: string = "",
     token: string | null = null,
@@ -73,7 +74,6 @@ export class Api {
     this.origin = origin;
     this.token = token;
     this.transport = transport;
-    this.browserSession = new BrowserSession(origin, transport);
   }
   async request<T>(
     path: string,
@@ -179,7 +179,6 @@ export class Api {
     read: (response: R) => Promise<V>,
   ): Promise<V> {
     const deviceSession = this.deviceSession;
-    const browserSession = deviceSession || this.token ? null : this.browserSession;
     const current = () => {
       if (generation !== this.generation) throw new ApiError("session_changed", 409);
     };
@@ -187,17 +186,13 @@ export class Api {
     let failure: unknown;
     try {
       let token = deviceSession ? await deviceSession.authorization() : this.token;
-      const pending = browserSession?.pending();
-      if (pending) await pending;
-      const epoch = browserSession?.epoch ?? 0;
       current();
       response = await send(token);
       current();
       failure = response.ok ? undefined : await response.json().catch(() => null);
       current();
-      if (response.status === 401 && (deviceSession || browserSession) && expiredAccess(failure)) {
-        if (deviceSession) token = await deviceSession.authorization(token ?? undefined);
-        else await browserSession?.refresh(epoch);
+      if (response.status === 401 && deviceSession && expiredAccess(failure)) {
+        token = await deviceSession.authorization(token ?? undefined);
         current();
         response = await send(token);
         current();
@@ -242,40 +237,21 @@ export class Api {
       this.invalidateSession("changed");
     throw new ApiError(code, status);
   }
-  signIn(username: string, password: string) {
-    return this.authenticateAccount(auth_login, username, password);
-  }
-  createFirstAccount(username: string, password: string) {
-    return this.authenticateAccount(setup_create, username, password);
-  }
-  private async authenticateAccount(
-    authenticate: (api: Api, input: { username: string; password: string }) => Promise<Identity>,
-    username: string,
-    password: string,
+  oauth(
+    path: "/oauth/device_authorization" | "/oauth/token" | "/oauth/revoke",
+    form: Record<string, string>,
   ) {
-    if (this.signingIn) throw new ApiError("sign_in_pending", 409);
-    this.signingIn = true;
-    this.forgetSession();
-    const generation = this.generation;
-    const started = monotonicClock.now();
-    try {
-      return this.acceptIdentity(
-        await authenticate(this, { username, password }),
-        generation,
-        started,
-      );
-    } finally {
-      this.signingIn = false;
-    }
+    return oauthRequest(this.origin, this.transport, path, form);
   }
   async restore() {
     const generation = this.generation;
     const started = monotonicClock.now();
     return this.acceptIdentity(await auth_me(this), generation, started);
   }
-  async useDeviceSession(token: string) {
+  async useDeviceSession(token: string, client: OAuthClient) {
     this.forgetSession();
     this.token = token;
+    this.client = client;
     const generation = this.generation;
     try {
       return await this.restoreDeviceIdentity(generation);
@@ -330,7 +306,7 @@ export class Api {
     }
     return restored;
   }
-  async approveSettings(secret: { pin: string } | { password: string }) {
+  async approveSettings(secret: { pin: string }) {
     await auth_approve_settings(this, secret);
     return this.restore();
   }
@@ -339,9 +315,10 @@ export class Api {
     const started = monotonicClock.now();
     return this.acceptIdentity(await auth_update_me(this, changes), generation, started);
   }
-  async resumeDeviceSession(token: string, pin?: string) {
+  async resumeDeviceSession(token: string, client: OAuthClient, pin?: string) {
     this.forgetSession();
     this.token = token;
+    this.client = client;
     const generation = this.generation;
     try {
       await auth_resume_session(this, pin === undefined ? {} : { pin });
@@ -408,6 +385,7 @@ export class Api {
     this.generation++;
     this.identity = null;
     this.token = null;
+    this.client = null;
     if (this.ownsDeviceSession) this.deviceSession?.clear();
     this.deviceSession = null;
     this.unlockDeadline = 0;
@@ -454,8 +432,8 @@ export class Api {
   sessionClient() {
     const generation = this.generation;
     const client = new Api(this.origin, this.token, this.transport);
+    client.client = this.client;
     client.deviceSession = this.deviceSession;
-    client.browserSession = this.browserSession;
     client.ownsDeviceSession = false;
     client.identity = this.identity;
     client.unlockDeadline = this.unlockDeadline;
@@ -478,8 +456,30 @@ export class Api {
   }
   async signOut() {
     const generation = this.generation;
+    const credential = this.deviceSession
+      ? parseDeviceCredential(this.deviceSession.snapshot())
+      : null;
+    const client = credential?.client_id ?? this.client;
+    const token = credential?.refresh_token ?? this.token;
     try {
-      await auth_logout(this, { keepalive: true });
+      if (client && token)
+        await oauthRequest(
+          this.origin,
+          this.transport,
+          "/oauth/revoke",
+          { token, client_id: client },
+          true,
+        );
+      else
+        await this.transport(`${this.origin}/auth/sign-out`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          credentials: "include",
+          redirect: "error",
+          cache: "no-store",
+          keepalive: true,
+        });
     } finally {
       if (generation === this.generation) this.forgetSession();
     }
@@ -533,55 +533,6 @@ export function serverConnectionFromQr(value: unknown): ServerConnection {
   }
 }
 
-export function pairingChallenge(
-  value: unknown,
-  serverId: string,
-  allowLoopback = false,
-): PairingChallenge {
-  const invalid = () => new Error("The server returned an invalid device authorization response.");
-  if (!value || typeof value !== "object") throw invalid();
-  const row = value as Record<string, unknown>;
-  if (
-    row.server_id !== serverId ||
-    typeof row.device_code !== "string" ||
-    !/^[a-f0-9]{64}$/.test(row.device_code) ||
-    typeof row.user_code !== "string" ||
-    !/^[A-F0-9]{8}$/.test(row.user_code) ||
-    typeof row.interval !== "number" ||
-    !Number.isInteger(row.interval) ||
-    row.interval < 1 ||
-    row.interval > 30 ||
-    typeof row.expires_at !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}T/.test(row.expires_at) ||
-    !Number.isFinite(Date.parse(row.expires_at)) ||
-    typeof row.verification_uri !== "string" ||
-    row.verification_uri.length > 2048
-  )
-    throw invalid();
-  let uri: URL;
-  try {
-    uri = new URL(row.verification_uri);
-    validateOrigin(uri.origin, allowLoopback);
-  } catch {
-    throw invalid();
-  }
-  if (uri.username || uri.password || uri.pathname !== "/activate" || uri.search || uri.hash)
-    throw invalid();
-  return {
-    server_id: serverId,
-    device_code: row.device_code,
-    user_code: row.user_code,
-    interval: row.interval,
-    expires_at: row.expires_at,
-    verification_uri: uri.href,
-  };
-}
-
-export function deviceActivationUrl(challenge: PairingChallenge): string {
-  const uri = new URL(challenge.verification_uri);
-  uri.searchParams.set("code", challenge.user_code);
-  return uri.href;
-}
 export interface SavedServer {
   origin: string;
   server_id: string;

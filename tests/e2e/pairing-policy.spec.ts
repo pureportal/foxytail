@@ -5,7 +5,7 @@ import {
   showAdvancedSettings,
 } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
-import type { Identity, PairingChallenge, components } from "@foxytail/contracts";
+import type { Identity, DeviceAuthorization, components } from "@foxytail/contracts";
 import {
   test,
   expect,
@@ -46,7 +46,7 @@ async function settings(page: Page) {
   return identity;
 }
 
-async function start(request: APIRequestContext, name: string): Promise<PairingChallenge> {
+async function start(request: APIRequestContext, name: string): Promise<DeviceAuthorization> {
   const response = await request.post("/api/v1/auth/device/start", { data: { device_name: name } });
   expect(response.status()).toBe(200);
   return response.json();

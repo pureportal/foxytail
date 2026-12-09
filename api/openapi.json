@@ -1714,6 +1714,99 @@
         ]
       }
     },
+    "/api/v1/auth/authorization": {
+      "get": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "authorization_review",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientReview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "authorization_decide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRedirect"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/device/approve": {
       "post": {
         "tags": [
@@ -13220,6 +13313,121 @@
         ]
       }
     },
+    "/api/v1/server/sign-in-providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "sign_in_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignInProvider"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "sign_in_provider_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInProviderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInProvider"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/v1/server/sign-in-providers/{id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "sign_in_provider_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": [],
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/v1/setup": {
       "get": {
         "tags": [
@@ -16846,6 +17054,39 @@
         ]
       }
     },
+    "/oauth/revoke": {
+      "post": {
+        "tags": [
+          "pairing"
+        ],
+        "operationId": "token_revoke",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RevocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/oauth/token": {
       "post": {
         "tags": [
@@ -19488,6 +19729,17 @@
         },
         "additionalProperties": false
       },
+      "ClientReview": {
+        "type": "object",
+        "required": [
+          "client_name"
+        ],
+        "properties": {
+          "client_name": {
+            "type": "string"
+          }
+        }
+      },
       "ClientTelemetry": {
         "type": "object",
         "properties": {
@@ -20195,6 +20447,17 @@
           "start_position": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "DecisionRedirect": {
+        "type": "object",
+        "required": [
+          "redirect_uri"
+        ],
+        "properties": {
+          "redirect_uri": {
+            "type": "string"
           }
         }
       },
@@ -28988,6 +29251,21 @@
         },
         "additionalProperties": false
       },
+      "RevocationRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "client_id"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          }
+        }
+      },
       "RunAttempt": {
         "type": "object",
         "required": [
@@ -29553,6 +29831,50 @@
           "waiting",
           "testing"
         ]
+      },
+      "SignInProvider": {
+        "type": "object",
+        "required": [
+          "id",
+          "issuer",
+          "client_id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInProviderInput": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "client_id",
+          "client_secret"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "SignInStep": {
         "type": "object",
@@ -30768,6 +31090,24 @@
             "type": "string"
           },
           "device_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_verifier": {
             "type": [
               "string",
               "null"

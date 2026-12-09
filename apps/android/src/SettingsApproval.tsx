@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import type { Identity } from "@foxytail/contracts";
+import { Text } from "./ThemedText";
 import { Button, Field, useStyles } from "./controls";
 
 export function SettingsApproval({
@@ -9,51 +10,47 @@ export function SettingsApproval({
   run,
 }: {
   identity: Identity;
-  approve: (secret: { pin: string } | { password: string }) => Promise<void>;
+  approve: (secret: { pin: string }) => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const styles = useStyles();
-  const [usePin, setUsePin] = useState(identity.pin);
-  const [secret, setSecret] = useState("");
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const valid = usePin ? /^\d{4,12}$/.test(secret) : secret.length > 0;
+  const valid = /^\d{4,12}$/.test(pin);
   const submit = () =>
     void run(async () => {
       if (busy || !valid) return;
       setBusy(true);
       try {
-        await approve(usePin ? { pin: secret } : { password: secret });
+        await approve({ pin });
       } finally {
-        setSecret("");
+        setPin("");
         setBusy(false);
       }
     });
+  if (!identity.pin)
+    return (
+      <ScrollView contentContainerStyle={styles.form}>
+        <Text style={styles.text}>
+          Set a PIN in your account settings in a browser to change settings here.
+        </Text>
+      </ScrollView>
+    );
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       <Field
-        key={usePin ? "pin" : "password"}
-        label={usePin ? "PIN" : "Password"}
-        value={secret}
-        onChangeText={setSecret}
+        label="PIN"
+        value={pin}
+        onChangeText={setPin}
         secureTextEntry
-        keyboardType={usePin ? "number-pad" : "default"}
-        maxLength={usePin ? 12 : 1024}
-        autoComplete={usePin ? "off" : "current-password"}
+        keyboardType="number-pad"
+        maxLength={12}
+        autoComplete="off"
         editable={!busy}
         onSubmitEditing={submit}
       />
       <View style={styles.row}>
         <Button title="Continue" primary busy={busy} disabled={!valid} action={submit} />
-        {identity.pin && (
-          <Button
-            title={usePin ? "Use password instead" : "Use PIN instead"}
-            disabled={busy}
-            action={() => {
-              setUsePin(!usePin);
-              setSecret("");
-            }}
-          />
-        )}
       </View>
     </ScrollView>
   );

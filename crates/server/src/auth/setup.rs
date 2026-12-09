@@ -30,3 +30,29 @@ pub async fn announce(state: &AppState) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+pub async fn recovery_token(
+    state: &AppState,
+    email: &str,
+    account: Option<&str>,
+) -> anyhow::Result<String> {
+    let email = pureportal_auth::password::normalize_email(email)
+        .ok_or_else(|| anyhow::anyhow!("Enter a valid email address"))?;
+    if let Some(account) = account {
+        let assigned = sqlx::query("UPDATE users u SET email=$1,updated_at=clock_timestamp() FROM profiles p WHERE p.account_id=u.id AND p.name=$2 AND u.email IS NULL")
+            .bind(&email)
+            .bind(account)
+            .execute(&state.db)
+            .await?
+            .rows_affected();
+        anyhow::ensure!(
+            assigned == 1,
+            "No account named {account} is waiting for an email address"
+        );
+    }
+    state
+        .auth
+        .issue_recovery_token(&email)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("No active account uses {email}"))
+}

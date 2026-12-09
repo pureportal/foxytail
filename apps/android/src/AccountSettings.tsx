@@ -26,7 +26,6 @@ export function AccountSettings({
     <View style={styles.form}>
       {!identity.shared && <ProfilePhoto api={api} name={identity.profile_name} run={run} />}
       <Field label="Name" value={name} maxLength={64} onChangeText={setName} />
-      <Text style={styles.muted}>{identity.username}</Text>
       <View style={styles.row}>
         <Button
           primary

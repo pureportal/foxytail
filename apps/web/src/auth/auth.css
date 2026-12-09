@@ -1,0 +1,13 @@
+.pp-auth footer {
+  display: none;
+}
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+
+.auth-page > .form-error {
+  max-width: 28rem;
+}

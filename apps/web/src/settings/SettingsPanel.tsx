@@ -47,7 +47,6 @@ export function SettingsPanel({
   libraries,
   accounts,
   publicUrl,
-  passwordMinLength,
   refresh,
   onBusy,
 }: {
@@ -63,7 +62,6 @@ export function SettingsPanel({
   libraries: Library[];
   accounts: components["schemas"]["Account"][];
   publicUrl: string;
-  passwordMinLength: number | null;
   refresh: () => Promise<void>;
   onBusy: (busy: boolean) => void;
 }) {
@@ -121,7 +119,6 @@ export function SettingsPanel({
           api={api}
           identity={identity}
           accounts={accounts}
-          passwordMinLength={passwordMinLength}
           refresh={refresh}
           run={run}
         />

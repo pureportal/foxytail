@@ -28,6 +28,7 @@ struct Credential {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SessionCredential {
+    client_id: String,
     server_id: String,
     session_id: String,
     access_token: String,
@@ -63,7 +64,8 @@ fn validate_credential(server_id: &str, token: &str) -> Result<(), String> {
     }
     let credential: SessionCredential =
         serde_json::from_str(token).map_err(|_| INVALID_CREDENTIAL)?;
-    if credential.server_id != server_id
+    if credential.client_id != crate::browser_sign_in::CLIENT_ID
+        || credential.server_id != server_id
         || !is_canonical_uuid(&credential.server_id)
         || !is_canonical_uuid(&credential.session_id)
         || !is_lower_hex_token(&credential.access_token)

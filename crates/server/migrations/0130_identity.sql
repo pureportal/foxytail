@@ -6,16 +6,27 @@ ALTER TABLE accounts
     DROP COLUMN username,
     DROP COLUMN password_hash;
 
-UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE NOT device AND NOT api_token;
-UPDATE sessions SET administration=false WHERE device;
-DELETE FROM refresh_credentials r USING sessions s WHERE s.id=r.session_id AND NOT s.device;
+UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE NOT api_token;
+DELETE FROM refresh_credentials;
 
 ALTER TABLE sessions
     DROP COLUMN browser_key_hash,
     ADD COLUMN auth_session text UNIQUE REFERENCES auth_sessions(id_hash) ON DELETE CASCADE,
+    ADD COLUMN client_id text,
     ALTER COLUMN token_hash DROP NOT NULL,
     ADD CONSTRAINT sessions_credential CHECK ((auth_session IS NULL) = (token_hash IS NOT NULL)),
-    ADD CONSTRAINT sessions_device_scope CHECK (NOT device OR NOT administration);
+    ADD CONSTRAINT sessions_television_scope CHECK (client_id IS DISTINCT FROM 'foxytail-tv' OR NOT administration);
+
+CREATE TABLE authorization_codes (
+    code_hash text PRIMARY KEY,
+    client_id text NOT NULL,
+    redirect_uri text NOT NULL,
+    code_challenge text NOT NULL,
+    account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    profile_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX authorization_codes_expiry ON authorization_codes(expires_at);
 
 UPDATE pairing SET status='cancelled',actor_profile_id=NULL WHERE status IN ('pending','approved');
 

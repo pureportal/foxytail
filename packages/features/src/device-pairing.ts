@@ -1,5 +1,12 @@
-import { Api, ApiError, pairingCredential } from "@foxytail/sdk";
-import type { PairingChallenge } from "@foxytail/contracts";
+import {
+  Api,
+  ApiError,
+  credentialFromTokens,
+  deviceCodeGrant,
+  type DeviceChallenge,
+} from "@foxytail/sdk";
+
+const televisionClient = "foxytail-tv";
 
 export interface DeviceAuthorization {
   serverId: string;
@@ -25,7 +32,7 @@ export interface DevicePairingState {
 
 interface Attempt {
   api: Api;
-  challenge: PairingChallenge;
+  challenge: DeviceChallenge;
   complete: (authorization: DeviceAuthorization, beginSave: () => boolean) => Promise<void>;
   current: () => boolean;
   authorization: DeviceAuthorization | null;
@@ -71,7 +78,7 @@ export class DevicePairing {
 
   start(
     api: Api,
-    challenge: PairingChallenge,
+    challenge: DeviceChallenge,
     complete: Attempt["complete"],
     current: () => boolean,
   ) {
@@ -112,11 +119,18 @@ export class DevicePairing {
       if (!this.current(attempt)) return;
       let result: unknown;
       try {
-        result = await attempt.api.request<unknown>("/api/v1/auth/device/poll", "POST", {
+        result = await attempt.api.oauth("/oauth/token", {
+          grant_type: deviceCodeGrant,
+          client_id: televisionClient,
           device_code: attempt.challenge.device_code,
         });
       } catch (error) {
         if (!this.current(attempt)) return;
+        if (error instanceof ApiError && error.code === "authorization_pending") {
+          delay = interval;
+          this.publish({ phase: "waiting", error: null });
+          continue;
+        }
         if (error instanceof ApiError && error.code === "slow_down") {
           interval += 5000;
           delay = interval;
@@ -131,9 +145,16 @@ export class DevicePairing {
           this.publish({ phase: "waiting", error });
           continue;
         }
+        if (error instanceof ApiError && error.code === "access_denied") {
+          this.publish({
+            phase: "denied",
+            error: new Error("Device was denied. Connect again to request access."),
+          });
+          return;
+        }
         const expired =
           error instanceof ApiError &&
-          (error.code === "expired_token" || error.code === "invalid_device_code");
+          (error.code === "expired_token" || error.code === "invalid_grant");
         this.publish({
           phase: expired ? "expired" : "failed",
           error: expired
@@ -143,48 +164,18 @@ export class DevicePairing {
         return;
       }
       if (!this.current(attempt)) return;
-      if (result && typeof result === "object" && "status" in result) {
-        if (result.status === "pending") {
-          delay = interval;
-          this.publish({ phase: "waiting", error: null });
-          continue;
-        }
-        if (result.status === "denied" || result.status === "cancelled") {
-          this.publish({
-            phase: result.status,
-            error: new Error(
-              result.status === "cancelled"
-                ? "Pairing was cancelled. Connect again to request access."
-                : "Device was denied. Connect again to request access.",
-            ),
-          });
-          return;
-        }
-        if (
-          result.status === "approved" &&
-          "server_id" in result &&
-          result.server_id === attempt.challenge.server_id &&
-          "access_token" in result &&
-          typeof result.access_token === "string" &&
-          /^[a-f0-9]{64}$/.test(result.access_token)
-        ) {
-          try {
-            attempt.authorization = {
-              serverId: result.server_id,
-              token: JSON.stringify(pairingCredential(result, attempt.challenge.server_id)),
-            };
-          } catch (error) {
-            this.publish({ phase: "failed", error });
-            return;
-          }
-          await this.commit(attempt);
-          return;
-        }
+      try {
+        attempt.authorization = {
+          serverId: attempt.challenge.server_id,
+          token: JSON.stringify(
+            credentialFromTokens(result, televisionClient, attempt.challenge.server_id),
+          ),
+        };
+      } catch (error) {
+        this.publish({ phase: "failed", error });
+        return;
       }
-      this.publish({
-        phase: "failed",
-        error: new Error("The server returned an invalid device authorization response."),
-      });
+      await this.commit(attempt);
       return;
     }
   }

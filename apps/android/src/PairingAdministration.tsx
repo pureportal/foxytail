@@ -85,7 +85,7 @@ export function PairingAdministrationPanel({
                 state.accounts.map((account) => (
                   <Check
                     key={account.id}
-                    label={account.username}
+                    label={account.name}
                     value={selected.includes(account.id)}
                     disabled={busy || (!selected.includes(account.id) && selected.length >= 256)}
                     change={(checked) =>
@@ -155,7 +155,6 @@ export function PairingAdministrationPanel({
         <View style={styles.item}>
           <Text style={styles.text}>{item.device_name}</Text>
           <Text style={styles.text}>{pairingEventLabels[item.event]}</Text>
-          {item.administration && <Text style={styles.text}>Administration</Text>}
           {item.account_name && <Text style={styles.text}>{item.account_name}</Text>}
           {item.profile_name && <Text style={styles.text}>{item.profile_name}</Text>}
           {item.actor_name && item.actor_name !== item.account_name && (

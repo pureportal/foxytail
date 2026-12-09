@@ -1,3 +1,5 @@
+#[path = "device_credentials/authorization_code.rs"]
+mod authorization_code;
 #[path = "support/device_credentials.rs"]
 mod credentials_support;
 #[path = "device_credentials/expiry.rs"]

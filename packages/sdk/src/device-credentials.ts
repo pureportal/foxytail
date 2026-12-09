@@ -1,11 +1,13 @@
-import type { components } from "@foxytail/contracts";
 import type { Transport } from "./index.ts";
 import { ApiError } from "./errors.ts";
+import {
+  credentialFromTokens,
+  oauthClients,
+  oauthRequest,
+  type DeviceCredential,
+  type OAuthClient,
+} from "./oauth.ts";
 import { validateOrigin, serverDescriptor } from "./server-origin.ts";
-
-export type DeviceCredential = components["schemas"]["DeviceCredential"] & {
-  refresh_request_id?: string;
-};
 
 export interface DeviceCredentialVault {
   read(): Promise<string | null>;
@@ -19,6 +21,7 @@ const platform = globalThis as unknown as {
   crypto: { randomUUID(): string };
 };
 const fields = [
+  "client_id",
   "server_id",
   "session_id",
   "access_token",
@@ -35,6 +38,7 @@ export function deviceCredential(value: unknown, serverId?: string): DeviceCrede
   if (
     Object.keys(input).some((key) => !fields.includes(key) && key !== "refresh_request_id") ||
     fields.some((key) => typeof input[key] !== "string") ||
+    !oauthClients.includes(input.client_id as OAuthClient) ||
     !uuid.test(String(input.server_id)) ||
     !uuid.test(String(input.session_id)) ||
     (serverId !== undefined && input.server_id !== serverId) ||
@@ -54,9 +58,19 @@ export function deviceCredential(value: unknown, serverId?: string): DeviceCrede
     Date.parse(String(input.refresh_expires_at)) < Date.parse(String(input.access_expires_at))
   )
     throw new ApiError("invalid_device_credential", 401);
-  return Object.fromEntries(
-    [...fields, "refresh_request_id"].filter((key) => key in input).map((key) => [key, input[key]]),
-  ) as DeviceCredential;
+  const credential: DeviceCredential = {
+    client_id: input.client_id as OAuthClient,
+    server_id: String(input.server_id),
+    session_id: String(input.session_id),
+    access_token: String(input.access_token),
+    refresh_token: String(input.refresh_token),
+    access_expires_at: String(input.access_expires_at),
+    refresh_expires_at: String(input.refresh_expires_at),
+    server_time: String(input.server_time),
+  };
+  if (typeof input.refresh_request_id === "string")
+    credential.refresh_request_id = input.refresh_request_id;
+  return credential;
 }
 
 export function parseDeviceCredential(value: string, serverId?: string): DeviceCredential {
@@ -68,12 +82,6 @@ export function parseDeviceCredential(value: string, serverId?: string): DeviceC
     throw new ApiError("invalid_device_credential", 401);
   }
   return deviceCredential(parsed, serverId);
-}
-
-export function pairingCredential(value: unknown, serverId: string): DeviceCredential {
-  if (!value || typeof value !== "object") throw new ApiError("invalid_device_credential", 401);
-  const input = value as Record<string, unknown>;
-  return deviceCredential(Object.fromEntries(fields.map((key) => [key, input[key]])), serverId);
 }
 
 export class DeviceCredentials {
@@ -183,7 +191,6 @@ export class DeviceCredentials {
       this.accept(pending, false);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 20_000);
-      let response: Awaited<ReturnType<Transport>>;
       let value: unknown;
       try {
         const discovery = await this.transport(`${this.origin}/.well-known/media-platform`, {
@@ -197,41 +204,42 @@ export class DeviceCredentials {
         if (serverDescriptor(await discovery.json()).serverId !== this.credential.server_id)
           throw new ApiError("server_mismatch", 409);
         if (!this.active) throw new ApiError("session_changed", 409);
-        response = await this.transport(`${this.origin}/api/v1/auth/device/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "omit",
-          redirect: "error",
-          cache: "no-store",
-          signal: controller.signal,
-          body: JSON.stringify({
-            server_id: this.credential.server_id,
-            refresh_token: this.credential.refresh_token,
-            request_id: this.credential.refresh_request_id,
-          }),
-        });
-        value = await response.json();
       } finally {
         clearTimeout(timeout);
       }
-      if (!this.active) throw new ApiError("session_changed", 409);
-      if (!response.ok) {
-        const code =
-          value && typeof value === "object" && "error" in value
-            ? String(value.error)
-            : "request_failed";
-        if (response.status === 409 && code === "device_credential_changed" && this.vault) {
+      try {
+        value = await oauthRequest(this.origin, this.transport, "/oauth/token", {
+          grant_type: "refresh_token",
+          client_id: this.credential.client_id,
+          refresh_token: this.credential.refresh_token,
+          request_id: this.credential.refresh_request_id!,
+        });
+      } catch (error) {
+        if (!this.active) throw new ApiError("session_changed", 409);
+        if (
+          error instanceof ApiError &&
+          error.status === 400 &&
+          error.code === "invalid_grant" &&
+          this.vault
+        ) {
           const latest = await this.vault.read();
           if (latest && latest !== this.serialized) {
             this.accept(latest, false);
             continue;
           }
         }
-        throw new ApiError(code, response.status);
+        throw error instanceof ApiError && error.code === "invalid_grant"
+          ? new ApiError("sign_in_required", 401)
+          : error;
       }
+      if (!this.active) throw new ApiError("session_changed", 409);
       let credential: DeviceCredential;
       try {
-        credential = deviceCredential(value, this.credential.server_id);
+        credential = credentialFromTokens(
+          value,
+          this.credential.client_id,
+          this.credential.server_id,
+        );
       } catch {
         throw new ApiError("invalid_refresh_response", 502);
       }

@@ -99,9 +99,9 @@ export function RequestPolicyAdministration({
       new RequestPolicyProfiles(api, {
         id: identity.profile_id,
         name: identity.profile_name,
-        account_name: identity.username,
+        account_name: identity.profile_name,
       }),
-    [api, identity.profile_id, identity.profile_name, identity.username],
+    [api, identity.profile_id, identity.profile_name],
   );
   const state = useSyncExternalStore(directory.subscribe, directory.getSnapshot);
   const [privateScope, setPrivateScope] = useState(false);

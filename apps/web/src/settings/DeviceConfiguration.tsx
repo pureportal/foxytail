@@ -21,7 +21,6 @@ export function DeviceConfiguration({
   const [name, setName] = useState(device.name);
   const [shared, setShared] = useState(device.shared);
   const [owner, setOwner] = useState(device.account_id);
-  const [administration, setAdministration] = useState(device.administration);
   const [viewers, setViewers] = useState(device.shared ? device.viewers : [device.account_id]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +35,6 @@ export function DeviceConfiguration({
     };
   }, [api]);
   const ownerAccount = accounts?.find((account) => account.id === owner);
-  const administrable = !shared && Boolean(ownerAccount?.admin);
   const switching =
     shared !== device.shared ||
     (shared ? !viewers.includes(device.account_id) : owner !== device.account_id);
@@ -49,9 +47,7 @@ export function DeviceConfiguration({
         { id: device.id },
         {
           name: name.trim(),
-          access: shared
-            ? { mode: "shared", viewers }
-            : { mode: "personal", account: owner, administration: administrable && administration },
+          access: shared ? { mode: "shared", viewers } : { mode: "personal", account: owner },
         },
       );
       await onSaved();
@@ -108,20 +104,6 @@ export function DeviceConfiguration({
                 ))}
               </select>
             </label>
-          )}
-          {administrable && (
-            <label className="device-configuration-check">
-              <input
-                type="checkbox"
-                checked={administration}
-                disabled={saving}
-                onChange={(event) => setAdministration(event.target.checked)}
-              />
-              Administration
-            </label>
-          )}
-          {administrable && administration && !device.administration && (
-            <p>Allows this device to manage the server.</p>
           )}
           {shared && (
             <fieldset className="access-options" disabled={saving}>

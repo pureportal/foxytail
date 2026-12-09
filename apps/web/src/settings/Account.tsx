@@ -1,8 +1,11 @@
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
+import { SecuritySettings } from "@pureportal/auth-react";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
+import { AuthKit } from "../auth/AuthKit";
 import { Icon } from "../Icon";
+import { isWindows } from "../native";
 import { ProfilePhoto } from "./ProfilePhoto";
 
 const lockDurations = [5, 15, 30, 60] as const;
@@ -39,56 +42,50 @@ export function AccountSettings({
             Name
             <input name="name" required maxLength={64} defaultValue={identity.profile_name} />
           </label>
-          <label>
-            Username
-            <input value={identity.username} readOnly />
-          </label>
         </ActionForm>
       </section>
-      <section className="settings-section">
-        <div className="section-heading">
-          <h2>PIN</h2>
-          <ActionDialog label={identity.pin ? "Change PIN" : "Set PIN"} icon="lock">
-            {(close) => (
-              <ActionForm
-                onSaved={close}
-                label="Save PIN"
-                success="PIN saved."
-                reset
-                action={async (data) => {
-                  await api.request("/api/v1/protected/pin", "PUT", {
-                    pin: data.get("pin"),
-                    password: data.get("password"),
-                  });
-                  onIdentity(await api.restore());
-                }}
-              >
-                <label>
-                  New PIN
-                  <input
-                    type="password"
-                    name="pin"
-                    inputMode="numeric"
-                    maxLength={12}
-                    required
-                    autoComplete="off"
-                  />
-                </label>
-                <label>
-                  Account password
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    maxLength={1024}
-                    autoComplete="current-password"
-                  />
-                </label>
-              </ActionForm>
-            )}
-          </ActionDialog>
-        </div>
-      </section>
+      {!isWindows() && (
+        <section className="settings-section">
+          <div className="section-heading">
+            <h2>PIN</h2>
+            <ActionDialog label={identity.pin ? "Change PIN" : "Set PIN"} icon="lock">
+              {(close) => (
+                <ActionForm
+                  onSaved={close}
+                  label="Save PIN"
+                  success="PIN saved."
+                  reset
+                  action={async (data) => {
+                    await api.request("/api/v1/protected/pin", "PUT", {
+                      pin: data.get("pin"),
+                    });
+                    onIdentity(await api.restore());
+                  }}
+                >
+                  <label>
+                    New PIN
+                    <input
+                      type="password"
+                      name="pin"
+                      inputMode="numeric"
+                      maxLength={12}
+                      required
+                      autoComplete="off"
+                    />
+                  </label>
+                </ActionForm>
+              )}
+            </ActionDialog>
+          </div>
+        </section>
+      )}
+      {!isWindows() && (
+        <section className="settings-section">
+          <AuthKit>
+            <SecuritySettings onSignedOut={signOut} />
+          </AuthKit>
+        </section>
+      )}
       {identity.adult && (
         <section className="settings-section">
           <h2>Protected libraries</h2>

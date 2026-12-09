@@ -1,7 +1,8 @@
 use super::{
-    DeviceAuthorization, POLL_INTERVAL_SECONDS, TV_CLIENT_NAME, invitations, policy,
-    require_client, start_pairing,
-    tokens::{self, DEVICE_SCOPE, DeviceTokens},
+    DeviceAuthorization, POLL_INTERVAL_SECONDS, authorization,
+    clients::Client,
+    invitations, policy, start_pairing,
+    tokens::{self, DeviceTokens},
 };
 use crate::{
     AppState, auth,
@@ -15,9 +16,10 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 const DEVICE_CODE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
+const AUTHORIZATION_CODE_GRANT: &str = "authorization_code";
 const REFRESH_TOKEN_GRANT: &str = "refresh_token";
 
-fn oauth_error(code: &'static str) -> ApiError {
+pub(crate) fn oauth_error(code: &'static str) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, code)
 }
 
@@ -35,11 +37,11 @@ pub async fn authorize(
     State(state): State<AppState>,
     Form(input): Form<AuthorizationRequest>,
 ) -> ApiResult<Json<DeviceAuthorization>> {
-    require_client(&input.client_id)?;
+    let client = Client::device(&input.client_id)?;
     if input
         .scope
         .as_deref()
-        .is_some_and(|scope| scope != DEVICE_SCOPE)
+        .is_some_and(|scope| scope != client.scope())
     {
         return Err(oauth_error("invalid_scope"));
     }
@@ -49,9 +51,8 @@ pub async fn authorize(
     if !policy.enabled {
         return Err(oauth_error("unauthorized_client"));
     }
-    let device_name = input.device_name.as_deref().unwrap_or(TV_CLIENT_NAME);
-    let authorization =
-        start_pairing(&mut tx, &state, &input.client_id, device_name, None, None).await?;
+    let device_name = input.device_name.as_deref().unwrap_or(client.name());
+    let authorization = start_pairing(&mut tx, &state, client, device_name, None, None).await?;
     tx.commit().await?;
     Ok(Json(authorization))
 }
@@ -63,6 +64,12 @@ pub struct TokenRequest {
     #[serde(default)]
     device_code: Option<String>,
     #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    redirect_uri: Option<String>,
+    #[serde(default)]
+    code_verifier: Option<String>,
+    #[serde(default)]
     refresh_token: Option<String>,
     #[serde(default)]
     request_id: Option<Uuid>,
@@ -73,14 +80,24 @@ pub async fn token(
     State(state): State<AppState>,
     Form(input): Form<TokenRequest>,
 ) -> ApiResult<Json<DeviceTokens>> {
-    require_client(&input.client_id)?;
+    let client = Client::parse(&input.client_id)?;
     let credential = match input.grant_type.as_str() {
         DEVICE_CODE_GRANT => {
+            let client = Client::device(&input.client_id)?;
             let code = input
                 .device_code
                 .filter(|code| tokens::valid_token(code))
                 .ok_or_else(|| oauth_error("invalid_grant"))?;
-            exchange(&state, &input.client_id, &code).await?
+            exchange(&state, client, &code).await?
+        }
+        AUTHORIZATION_CODE_GRANT => {
+            let client = Client::native(&input.client_id)?;
+            let (Some(code), Some(redirect_uri), Some(verifier)) =
+                (input.code, input.redirect_uri, input.code_verifier)
+            else {
+                return Err(oauth_error("invalid_request"));
+            };
+            authorization::redeem(&state, client, &code, &redirect_uri, &verifier).await?
         }
         REFRESH_TOKEN_GRANT => {
             let refresh_token = input
@@ -89,11 +106,42 @@ pub async fn token(
                 .ok_or_else(|| oauth_error("invalid_grant"))?;
             let mut tx = state.db.begin().await?;
             policy::lock(&mut tx).await?;
-            tokens::rotate(&state, tx, &refresh_token, input.request_id).await?
+            tokens::rotate(&state, tx, client, &refresh_token, input.request_id).await?
         }
         _ => return Err(oauth_error("unsupported_grant_type")),
     };
     Ok(Json(credential.into()))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct RevocationRequest {
+    token: String,
+    client_id: String,
+}
+
+#[utoipa::path(post, path = "/oauth/revoke", operation_id = "token_revoke", tag = "pairing", request_body(content = RevocationRequest, content_type = "application/x-www-form-urlencoded"), responses((status = 200), (status = "default", body = crate::api::models::Error)), security(()))]
+pub async fn revoke(
+    State(state): State<AppState>,
+    Form(input): Form<RevocationRequest>,
+) -> ApiResult<StatusCode> {
+    let client = Client::parse(&input.client_id)?;
+    if !tokens::valid_token(&input.token) {
+        return Ok(StatusCode::OK);
+    }
+    auth::throttle(&state, "token_revoke", 240).await?;
+    let hash = security::digest(&input.token);
+    let mut tx = state.db.begin().await?;
+    let sessions: Vec<Uuid> = sqlx::query_scalar("UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE client_id=$2 AND NOT revoked AND (token_hash=$1 OR id IN (SELECT session_id FROM refresh_credentials WHERE token_hash=$1)) RETURNING id")
+        .bind(&hash)
+        .bind(client.id())
+        .fetch_all(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE playback_sessions SET cancelled=true WHERE session_id=ANY($1)")
+        .bind(&sessions)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::OK)
 }
 
 #[derive(sqlx::FromRow)]
@@ -118,7 +166,7 @@ async fn finish(
 
 async fn exchange(
     state: &AppState,
-    client_id: &str,
+    client: Client,
     device_code: &str,
 ) -> ApiResult<tokens::DeviceCredential> {
     auth::throttle(state, "pairing_poll", 240).await?;
@@ -128,7 +176,7 @@ async fn exchange(
         "SELECT id,status,account_id,profile_id,device_name,expires_at,next_poll,shared FROM pairing WHERE secret_hash=$1 AND client_id=$2 FOR UPDATE",
     )
     .bind(security::digest(device_code))
-    .bind(client_id)
+    .bind(client.id())
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| oauth_error("invalid_grant"))?;
@@ -176,8 +224,14 @@ async fn exchange(
         return Err(oauth_error("invalid_grant"));
     };
     policy::require_approver(&mut tx, &policy, account).await?;
-    let (access_token, session) =
-        auth::insert_session(&mut tx, account, profile, &pending.device_name, true).await?;
+    let (access_token, session) = auth::insert_session(
+        &mut tx,
+        account,
+        profile,
+        &pending.device_name,
+        Some(client),
+    )
+    .await?;
     sqlx::query("UPDATE sessions SET shared=$2,locked=$2 WHERE id=$1")
         .bind(session)
         .bind(pending.shared)
@@ -188,7 +242,7 @@ async fn exchange(
         .bind(pending.id)
         .execute(&mut *tx)
         .await?;
-    let credential = tokens::issue(&mut tx, state.server_id, session, access_token).await?;
+    let credential = tokens::issue(&mut tx, state.server_id, session, access_token, client).await?;
     let consumed = sqlx::query(
         "UPDATE pairing SET status='consumed',session_id=$2,actor_profile_id=NULL WHERE id=$1 AND status='approved' AND expires_at>clock_timestamp()",
     )

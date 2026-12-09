@@ -25,12 +25,15 @@ internal fun serverAddress(value: String): HttpUrl {
 internal fun addressOrigin(url: HttpUrl): HttpUrl =
     url.newBuilder().encodedPath("/").query(null).fragment(null).build()
 
+private val oauthPaths = setOf("/oauth/device_authorization", "/oauth/token", "/oauth/revoke")
+
 internal fun apiAddress(value: String, selectedOrigin: String?): HttpUrl {
     val url = httpsAddress(value)
     val discovery = url.encodedPath == "/.well-known/media-platform"
-    require(discovery || url.encodedPath.startsWith("/api/v1/"))
-    if (discovery) require(url.query == null)
-    else require(selectedOrigin != null && addressOrigin(url) == serverAddress(selectedOrigin))
+    val oauth = url.encodedPath in oauthPaths
+    require(discovery || oauth || url.encodedPath.startsWith("/api/v1/"))
+    if (discovery || oauth) require(url.query == null)
+    if (!discovery) require(selectedOrigin != null && addressOrigin(url) == serverAddress(selectedOrigin))
     return url
 }
 

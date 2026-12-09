@@ -15,6 +15,8 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+pub(crate) mod authorization;
+pub(crate) mod clients;
 pub mod configuration;
 pub mod grant;
 pub mod history;
@@ -23,8 +25,6 @@ pub mod policy;
 pub mod settings;
 pub(crate) mod tokens;
 
-pub const TV_CLIENT_ID: &str = "foxytail-tv";
-const TV_CLIENT_NAME: &str = "Foxytail TV";
 const USER_CODE_ALPHABET: &[u8] = b"BCDFGHJKLMNPQRSTVWXZ";
 const USER_CODE_LENGTH: usize = 8;
 const CODE_ATTEMPTS: usize = 3;
@@ -48,14 +48,6 @@ pub struct DeviceReview {
     pub device_name: String,
     pub user_code: String,
     pub expires_at: DateTime<Utc>,
-}
-
-pub(crate) fn require_client(client_id: &str) -> ApiResult<()> {
-    if client_id == TV_CLIENT_ID {
-        Ok(())
-    } else {
-        Err(ApiError(StatusCode::UNAUTHORIZED, "invalid_client"))
-    }
 }
 
 fn generate_user_code() -> String {
@@ -83,7 +75,7 @@ fn normalize_user_code(input: &str) -> Option<String> {
 pub(crate) async fn start_pairing(
     connection: &mut PgConnection,
     state: &AppState,
-    client_id: &str,
+    client: clients::Client,
     device_name: &str,
     expires_at: Option<DateTime<Utc>>,
     invitation: Option<Uuid>,
@@ -103,7 +95,7 @@ pub(crate) async fn start_pairing(
         .bind(security::digest(&secret))
         .bind(&code)
         .bind(device_name.trim())
-        .bind(client_id)
+        .bind(client.id())
         .bind(expires_at)
         .bind(invitation)
         .fetch_optional(&mut *connection)
@@ -129,7 +121,7 @@ pub(crate) async fn start_pairing(
     Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "try_again_later"))
 }
 
-fn require_account_session(identity: &auth::Identity) -> ApiResult<()> {
+pub(crate) fn require_account_session(identity: &auth::Identity) -> ApiResult<()> {
     identity.require_personal()?;
     if identity.browser {
         Ok(())
@@ -173,7 +165,7 @@ pub async fn challenge(
     invitations::require_scope(&mut tx, &policy, id, Some(&identity)).await?;
     tx.commit().await?;
     Ok(Json(DeviceReview {
-        client_name: TV_CLIENT_NAME.into(),
+        client_name: clients::Client::Television.name().into(),
         device_type: "tv".into(),
         device_name,
         user_code: display_user_code(&code),
@@ -335,14 +327,5 @@ mod tests {
         }
         assert_eq!(normalize_user_code("BCDF-GHJA"), None);
         assert_eq!(normalize_user_code("BCDFGHJ"), None);
-    }
-
-    #[test]
-    fn only_the_tv_app_may_start_the_grant() {
-        assert!(require_client(TV_CLIENT_ID).is_ok());
-        assert_eq!(
-            require_client("foxytail-android").unwrap_err().1,
-            "invalid_client"
-        );
     }
 }

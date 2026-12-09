@@ -4,5 +4,13 @@
   <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
   <application>
     <activity android:name="net.foxytail.media.ServerScannerActivity" android:exported="false"/>
+    <activity android:name="net.foxytail.media.MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="net.foxytail.media"/>
+      </intent-filter>
+    </activity>
   </application>
 </manifest>

@@ -6,7 +6,9 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { ViewerAvatar } from "../ViewerAvatar";
-import { IdentityFields, PasswordField, RoleFields, formRoles } from "./AccountFields";
+import { IdentityFields, RoleFields, formRoles } from "./AccountFields";
+import { isWindows } from "../native";
+import { SignInProviders } from "./SignInProviders";
 import { UserEditor } from "./UserEditor";
 import "./users.css";
 
@@ -14,12 +16,10 @@ type Account = components["schemas"]["Account"];
 
 function CreateAccount({
   api,
-  passwordMinLength,
   refresh,
   onSaved,
 }: {
   api: Api;
-  passwordMinLength: number | null;
   refresh: () => Promise<void>;
   onSaved: () => void;
 }) {
@@ -28,20 +28,16 @@ function CreateAccount({
       label="Create account"
       success="Account created."
       reset
-      disabled={passwordMinLength === null}
       onSaved={onSaved}
       action={async (data) => {
         await auth_create_account(api, {
           name: String(data.get("name")).trim(),
-          username: String(data.get("username")).trim(),
-          password: String(data.get("password")),
           ...formRoles(data),
         });
         await refresh();
       }}
     >
       <IdentityFields />
-      <PasswordField minLength={passwordMinLength} />
       <RoleFields />
     </ActionForm>
   );
@@ -51,14 +47,12 @@ export function UserSettings({
   api,
   identity,
   accounts,
-  passwordMinLength,
   refresh,
   run,
 }: {
   api: Api;
   identity: Identity;
   accounts: Account[];
-  passwordMinLength: number | null;
   refresh: () => Promise<void>;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
@@ -69,14 +63,7 @@ export function UserSettings({
       <div className="section-heading">
         <h2 className="settings-page-title">Users</h2>
         <ActionDialog label="Create account" icon="plus" primary>
-          {(close) => (
-            <CreateAccount
-              api={api}
-              passwordMinLength={passwordMinLength}
-              refresh={refresh}
-              onSaved={close}
-            />
-          )}
+          {(close) => <CreateAccount api={api} refresh={refresh} onSaved={close} />}
         </ActionDialog>
       </div>
       <ul className="user-list">
@@ -105,12 +92,12 @@ export function UserSettings({
           api={api}
           account={edited}
           own={edited.id === identity.account_id}
-          passwordMinLength={passwordMinLength}
           refresh={refresh}
           run={run}
           close={() => setEditing(null)}
         />
       )}
+      {!isWindows() && <SignInProviders api={api} run={run} />}
     </section>
   );
 }

@@ -140,55 +140,68 @@ test("protected expiry uses server time and does not restart after a clock chang
   assert.equal(api.unlockRemainingMillis(), 0);
 });
 
-test("privacy locks and sign-out enable unload delivery with scoped authentication", async () => {
-  const requests: FetchOptions[] = [];
-  const api = new Api("https://media.example", "test-token", async (_, options) => {
-    requests.push(options);
+const deviceIdentity = async () => ({ session_id: "device", unlocked: false });
+
+test("device sign-out revokes its token for the client with unload delivery", async () => {
+  const requests: Array<{ url: string; options: FetchOptions }> = [];
+  const api = new Api("https://media.example", null, async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true, status: 200, json: deviceIdentity };
+  });
+  await api.useDeviceSession("test-token", "foxytail-tv");
+  await api.signOut();
+  const revoke = requests.at(-1)!;
+  assert.equal(revoke.url, "https://media.example/oauth/revoke");
+  assert.equal(revoke.options.body, "token=test-token&client_id=foxytail-tv");
+  assert.equal(revoke.options.keepalive, true);
+  assert.equal(revoke.options.redirect, "error");
+  assert.equal(revoke.options.credentials, "omit");
+  assert.equal(api.identity, null);
+});
+
+test("browser sign-out ends the account cookie session", async () => {
+  const requests: Array<{ url: string; options: FetchOptions }> = [];
+  const api = new Api("https://media.example", null, async (url, options) => {
+    requests.push({ url, options });
     return { ok: true, status: 204, json: async () => null };
   });
-  await api.lockProtected();
   await api.signOut();
-  assert.equal(requests.length, 2);
-  assert.ok(
-    requests.every(
-      (options) =>
-        options.keepalive === true &&
-        options.redirect === "error" &&
-        options.credentials === "omit",
-    ),
-  );
+  assert.equal(requests[0]!.url, "https://media.example/auth/sign-out");
+  assert.equal(requests[0]!.options.credentials, "include");
+  assert.equal(requests[0]!.options.headers!["Content-Type"], "application/json");
 });
 
 test("sign-out clears local credentials when the server cannot be reached", async () => {
   const requests: FetchOptions[] = [];
-  const api = new Api("https://media.example", "synthetic-token", async (_, options) => {
+  const api = new Api("https://media.example", null, async (url, options) => {
     requests.push(options);
-    if (options.method === "POST") throw new Error("Connection unavailable");
-    return { ok: true, status: 200, json: async () => ({}) };
+    if (url.endsWith("/oauth/revoke")) throw new Error("Connection unavailable");
+    return { ok: true, status: 200, json: deviceIdentity };
   });
+  await api.useDeviceSession("synthetic-token", "foxytail-tv");
   await assert.rejects(api.signOut());
   await api.request("/api/v1/items");
   assert.equal(requests[0]!.headers!.Authorization, "Bearer synthetic-token");
-  assert.equal(requests[1]!.headers!.Authorization, undefined);
+  assert.equal(requests.at(-1)!.headers!.Authorization, undefined);
   assert.equal(api.identity, null);
 });
 
 test("a delayed sign-out cannot clear a replacement device session", async () => {
-  const logout = deferred<Awaited<ReturnType<Transport>>>();
+  const revoke = deferred<Awaited<ReturnType<Transport>>>();
   const requests: FetchOptions[] = [];
-  const api = new Api("https://media.example", "original-token", async (url, options) => {
+  const api = new Api("https://media.example", null, async (url, options) => {
     requests.push(options);
-    if (url.endsWith("/auth/logout")) return logout.promise;
+    if (url.endsWith("/oauth/revoke")) return revoke.promise;
     return { ok: true, status: 200, json: async () => ({ session_id: "replacement" }) };
   });
+  await api.useDeviceSession("original-token", "foxytail-tv");
   const pending = api.signOut();
-  await api.useDeviceSession("replacement-token");
-  logout.resolve({ ok: true, status: 204, json: async () => undefined });
-  await assert.rejects(pending, { code: "session_changed", status: 409 });
+  await api.useDeviceSession("replacement-token", "foxytail-tv");
+  revoke.resolve({ ok: true, status: 200, json: async () => null });
+  await pending;
   assert.equal(api.identity?.session_id, "replacement");
   await api.request("/api/v1/items");
-  assert.equal(requests[0]!.headers!.Authorization, "Bearer original-token");
-  assert.equal(requests[2]!.headers!.Authorization, "Bearer replacement-token");
+  assert.equal(requests.at(-1)!.headers!.Authorization, "Bearer replacement-token");
 });
 
 test("playback cleanup stays bound to the original server session", async () => {

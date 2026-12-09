@@ -392,6 +392,7 @@ class CredentialStoreTest {
         .toString()
 
     private fun credential(serverId: String): String = JSONObject()
+        .put("client_id", "foxytail-android")
         .put("server_id", serverId)
         .put("session_id", UUID.randomUUID().toString())
         .put("access_token", randomToken())

@@ -6,6 +6,7 @@ const SESSION: &str = "00000000-0000-4000-8000-00000000000b";
 
 fn pair(server: &str, secret: &str) -> Value {
     json!({
+        "client_id": "foxytail-windows",
         "server_id": server,
         "session_id": SESSION,
         "access_token": secret.repeat(64),
@@ -31,6 +32,8 @@ fn valid_pairs_accept_optional_request_identity_and_compare_instants() {
 #[test]
 fn schema_rejects_noncanonical_values_and_invalid_expirations() {
     for (field, value) in [
+        ("client_id", json!("foxytail-tv")),
+        ("client_id", json!(42)),
         ("server_id", json!(uuid::Uuid::new_v4().to_string())),
         ("server_id", json!(SERVER.to_uppercase())),
         ("server_id", json!(SERVER.replace('-', ""))),

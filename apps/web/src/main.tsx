@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { lazy } from "react";
+import { lazy, type ReactNode } from "react";
 import { App } from "./App";
 import { isWindows } from "./native";
 import { ScreenLoader } from "./ScreenLoader";
@@ -14,6 +14,18 @@ import "./interface.css";
 const InvitationLink = lazy(() =>
   import("./InvitationLink").then(({ InvitationLink }) => ({ default: InvitationLink })),
 );
+const Authorize = lazy(() =>
+  import("./auth/Authorize").then(({ Authorize }) => ({ default: Authorize })),
+);
+const Recovery = lazy(() =>
+  import("./auth/Recovery").then(({ Recovery }) => ({ default: Recovery })),
+);
+const browserPages: Record<string, ReactNode> = {
+  "/pair": <InvitationLink />,
+  "/authorize": <Authorize />,
+  "/recover": <Recovery />,
+};
+const browserPage = isWindows() ? undefined : browserPages[window.location.pathname];
 installImageStore(indexedImageStore());
 if (isWindows()) {
   document.addEventListener("contextmenu", (event) => {
@@ -25,10 +37,8 @@ if (isWindows()) {
 }
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
-    {!isWindows() && window.location.pathname === "/pair" ? (
-      <ScreenLoader>
-        <InvitationLink />
-      </ScreenLoader>
+    {browserPage ? (
+      <ScreenLoader>{browserPage}</ScreenLoader>
     ) : (
       <ConfirmationProvider>
         {isWindows() ? (

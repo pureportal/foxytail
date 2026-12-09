@@ -8,7 +8,6 @@ test("the watch party button shows who is watching and saves only changes", asyn
     account_id: "layout-account",
     profile_id: "layout-profile",
     profile_name: "Layout review",
-    username: "layout-review",
     session_id: "layout-session",
     permissions_version: "1",
     admin: true,

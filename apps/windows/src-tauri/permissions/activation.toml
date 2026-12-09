@@ -1,4 +1,0 @@
-[[permission]]
-identifier = "allow-open-activation"
-description = "Open the device activation page in the system browser"
-commands.allow = ["open_activation"]

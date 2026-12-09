@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-authorize-in-browser"
+description = "Sign in to a server in the system browser"
+commands.allow = ["authorize_in_browser"]

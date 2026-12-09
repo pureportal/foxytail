@@ -4,8 +4,8 @@ use anyhow::{Context, Result, ensure};
 use async_trait::async_trait;
 use pureportal_auth::{
     AnomalySignal, Auth, AuthHooks, AuthMethods, AuthOptions, AuthUser, ClientAssertionKey,
-    LegalVersions, PurePortalFederation, Registration, SessionsRevoked, SigningAlgorithm,
-    mail::Theme,
+    DeletionVeto, LegalVersions, PurePortalFederation, Registration, SessionsRevoked,
+    SigningAlgorithm, mail::Theme,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -73,10 +73,18 @@ pub async fn maintain(state: crate::AppState) {
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         timer.tick().await;
-        if let Err(error) = state.auth.maintain().await {
+        if let Err(error) = maintenance(&state).await {
             tracing::warn!(error = %error, error_code = "identity_maintenance_failed", "Identity maintenance failed");
         }
     }
+}
+
+async fn maintenance(state: &crate::AppState) -> anyhow::Result<()> {
+    state.auth.maintain().await?;
+    sqlx::query("DELETE FROM authorization_codes WHERE expires_at<=clock_timestamp()")
+        .execute(&state.db)
+        .await?;
+    Ok(())
 }
 
 struct AccountHooks {
@@ -134,7 +142,7 @@ impl AuthHooks for AccountHooks {
         Ok(())
     }
 
-    async fn user_deleting(&self, user: &AuthUser) -> Result<()> {
+    async fn user_deleting(&self, user: &AuthUser) -> Result<Option<DeletionVeto>> {
         let mut tx = self.db.begin().await?;
         let heir: Option<Uuid> = sqlx::query_scalar(
             "SELECT p.id FROM accounts a JOIN profiles p ON p.account_id=a.id WHERE a.admin AND a.id<>$1 ORDER BY a.created_at,a.id LIMIT 1",
@@ -142,12 +150,16 @@ impl AuthHooks for AccountHooks {
         .bind(user.id)
         .fetch_optional(&mut *tx)
         .await?;
-        let heir = heir.context("The last administrator cannot delete their account")?;
+        let Some(heir) = heir else {
+            return Ok(Some(DeletionVeto {
+                blocked_by: "last_administrator".into(),
+            }));
+        };
         accounts::release(&mut tx, user.id, heir, true)
             .await
             .map_err(|error| anyhow::anyhow!(error.1))?;
         tx.commit().await?;
-        Ok(())
+        Ok(None)
     }
 
     async fn sessions_revoked(&self, event: &SessionsRevoked) -> Result<()> {

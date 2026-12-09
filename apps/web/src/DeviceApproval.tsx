@@ -4,8 +4,10 @@ import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Spinner } from "./Spinner";
 
-type Review = components["schemas"]["PairingReview"];
+type Review = components["schemas"]["DeviceReview"];
 type Account = components["schemas"]["Account"];
+
+const userCode = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 
 export function DeviceApproval({
   api,
@@ -30,7 +32,6 @@ export function DeviceApproval({
   const inFlight = useRef(false);
   const [code, setCode] = useState("");
   const [pending, setPending] = useState<Review | null>(null);
-  const [administration, setAdministration] = useState(false);
   const [shared, setShared] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [viewers, setViewers] = useState<string[]>([]);
@@ -91,7 +92,6 @@ export function DeviceApproval({
         `/api/v1/auth/device/challenge?code=${encodeURIComponent(value)}`,
       );
       if (current !== generation.current) return;
-      setAdministration(false);
       setShared(false);
       setResult("");
       setPending(device);
@@ -103,11 +103,10 @@ export function DeviceApproval({
     inFlight.current = false;
     setOperation(null);
     setPending(null);
-    setAdministration(false);
     setResult("");
     const value = initialCode?.toUpperCase() ?? "";
-    const valid = /^[A-F0-9]{8}$/.test(value);
-    setCode(value.length <= 8 ? value : "");
+    const valid = userCode.test(value);
+    setCode(value.length <= 9 ? value : "");
     setError(
       value && !valid
         ? "Device code is invalid; enter the eight characters shown on your device."
@@ -126,13 +125,11 @@ export function DeviceApproval({
       await client.request("/api/v1/auth/device/approve", "POST", {
         user_code: wanted,
         deny,
-        administration: !deny && !shared && administration,
         ...(!deny && shared ? { viewers } : {}),
       });
       if (current !== generation.current) return;
       setPending(null);
       setCode("");
-      setAdministration(false);
       setResult(deny ? "Device denied" : "Device approved");
       onChanged?.();
     });
@@ -157,8 +154,8 @@ export function DeviceApproval({
               setError("");
             }}
             minLength={8}
-            maxLength={8}
-            pattern="[0-9A-Fa-f]{8}"
+            maxLength={9}
+            pattern="[B-DF-HJ-NP-TV-XZb-df-hj-np-tv-xz]{4}-?[B-DF-HJ-NP-TV-XZb-df-hj-np-tv-xz]{4}"
             autoComplete="one-time-code"
             autoCapitalize="characters"
             spellCheck={false}
@@ -189,18 +186,6 @@ export function DeviceApproval({
               </label>
             </fieldset>
           )}
-          {identity.admin && !shared && (
-            <label>
-              <input
-                type="checkbox"
-                checked={administration}
-                onChange={(event) => setAdministration(event.target.checked)}
-                disabled={busy}
-              />
-              Administration
-            </label>
-          )}
-          {administration && !shared && <p>Allows this device to manage the server.</p>}
           {shared && (
             <fieldset className="access-options" disabled={busy}>
               <legend>Accounts on this device</legend>

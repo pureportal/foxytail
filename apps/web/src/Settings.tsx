@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { auth_accounts, setup_status, type Api } from "@foxytail/sdk";
+import { auth_accounts, type Api } from "@foxytail/sdk";
 import type { Identity, Device, Library, components } from "@foxytail/contracts";
 import { Icon } from "./Icon";
 import { useMediaQuery } from "./useMediaQuery";
@@ -48,7 +48,6 @@ export function Settings({
   const [accounts, setAccounts] = useState<components["schemas"]["Account"][]>([]);
   const [busy, setBusy] = useState(false);
   const [publicUrl, setPublicUrl] = useState("");
-  const [passwordMinLength, setPasswordMinLength] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const id = useId();
   const visited = useRef(new Set<SettingsPageName>());
@@ -67,13 +66,11 @@ export function Settings({
     setDevices(devices);
     setLibraries(libraries);
     if (identity.admin) {
-      const [connection, setup, accounts] = await Promise.all([
+      const [connection, accounts] = await Promise.all([
         api.request<{ public_url: string }>("/api/v1/server/connection-options"),
-        setup_status(api),
         auth_accounts(api),
       ]);
       setPublicUrl(connection.public_url);
-      setPasswordMinLength(setup.password_min_length);
       setAccounts(accounts);
     }
     setLoaded(true);
@@ -163,7 +160,6 @@ export function Settings({
                       libraries={libraries}
                       accounts={accounts}
                       publicUrl={publicUrl}
-                      passwordMinLength={passwordMinLength}
                       refresh={refresh}
                       onBusy={setBusy}
                     />

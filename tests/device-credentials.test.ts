@@ -7,7 +7,7 @@ import {
   type DeviceCredentialVault,
   type FetchOptions,
 } from "../packages/sdk/src/index.ts";
-import { credential, trustedRefreshTransport } from "./support/device-credential.ts";
+import { credential, tokens, trustedRefreshTransport } from "./support/device-credential.ts";
 import type { Identity } from "../packages/contracts/src/index.ts";
 
 const reply = (value: unknown, status = 200) => ({
@@ -20,7 +20,6 @@ const identity: Identity = {
   account_id: "00000000-0000-4000-8000-000000000003",
   profile_id: "00000000-0000-4000-8000-000000000004",
   permissions_version: "00000000-0000-4000-8000-000000000005",
-  username: "viewer",
   profile_name: "Viewer",
   admin: false,
   adult: true,
@@ -104,17 +103,19 @@ test("a device access expiry rotates once across concurrent session clients befo
     "https://media.example",
     null,
     trustedRefreshTransport(async (url, options) => {
-      if (url.endsWith("/device/refresh")) {
+      if (url.endsWith("/oauth/token")) {
         refreshes++;
         assert.equal(options.credentials, "omit");
         assert.equal(options.redirect, "error");
         assert.equal(options.headers!.Authorization, undefined);
-        const body = JSON.parse(options.body as string);
-        assert.equal(body.refresh_token, JSON.parse(initial).refresh_token);
-        assert.match(body.request_id, /^[a-f0-9-]{36}$/);
+        const body = new URLSearchParams(options.body as string);
+        assert.equal(body.get("grant_type"), "refresh_token");
+        assert.equal(body.get("client_id"), "foxytail-tv");
+        assert.equal(body.get("refresh_token"), JSON.parse(initial).refresh_token);
+        assert.match(body.get("request_id")!, /^[a-f0-9-]{36}$/);
         started.resolve();
         await gate.promise;
-        return reply(replacement);
+        return reply(tokens(replacement));
       }
       if (expire && options.headers!.Authorization === `Bearer ${JSON.parse(initial).access_token}`)
         return reply({ error: "access_token_expired" }, 401);
@@ -147,7 +148,7 @@ test("a lost refresh reply resumes after process recreation with the same durabl
   const transport = async (_url: string, options: FetchOptions) => {
     bodies.push(options.body as string);
     if (bodies.length === 1) throw new TypeError("Lost reply");
-    return reply(replacement);
+    return reply(tokens(replacement));
   };
   const first = new DeviceCredentials(
     storage.read()!,
@@ -181,7 +182,7 @@ test("failed rotated-credential storage keeps its prepared request recoverable w
     "https://media.example",
     trustedRefreshTransport(async (_url, options) => {
       bodies.push(options.body as string);
-      return reply(replacement);
+      return reply(tokens(replacement));
     }),
     storage.storage,
   );
@@ -205,7 +206,9 @@ for (const clear of [true, false])
       trustedRefreshTransport(async () => {
         started.resolve();
         await gate.promise;
-        return reply(credential({ access_token: "b".repeat(64), refresh_token: "d".repeat(64) }));
+        return reply(
+          tokens(credential({ access_token: "b".repeat(64), refresh_token: "d".repeat(64) })),
+        );
       }),
       storage.storage,
     );
@@ -226,7 +229,7 @@ test("independent refreshers agree on one prepared request through protected-sto
   const replacement = credential({ access_token: "b".repeat(64), refresh_token: "d".repeat(64) });
   const transport = async (_url: string, options: FetchOptions) => {
     requests.push(options.body as string);
-    return reply(replacement);
+    return reply(tokens(replacement));
   };
   const clients = Array.from(
     { length: 2 },
@@ -242,11 +245,14 @@ test("independent refreshers agree on one prepared request through protected-sto
     await Promise.all(clients.map((client) => client.authorization(initial.access_token))),
     [replacement.access_token, replacement.access_token],
   );
-  assert.equal(new Set(requests.map((body) => JSON.parse(body).request_id)).size, 1);
+  assert.equal(
+    new Set(requests.map((body) => new URLSearchParams(body).get("request_id"))).size,
+    1,
+  );
   assert.equal(JSON.parse(storage.read()!).refresh_token, replacement.refresh_token);
 });
 
-test("reused refresh credentials invalidate the authenticated API and its shared client scopes", async () => {
+test("rejected refresh credentials invalidate the authenticated API and its shared client scopes", async () => {
   const initial = credential();
   let revoke = false;
   const invalidations: string[] = [];
@@ -254,8 +260,8 @@ test("reused refresh credentials invalidate the authenticated API and its shared
     "https://media.example",
     null,
     trustedRefreshTransport(async (url) =>
-      url.endsWith("/device/refresh")
-        ? reply({ error: "refresh_credential_reused" }, 401)
+      url.endsWith("/oauth/token")
+        ? reply({ error: "invalid_grant" }, 400)
         : revoke
           ? reply({ error: "access_token_expired" }, 401)
           : reply(identity),
@@ -265,7 +271,7 @@ test("reused refresh credentials invalidate the authenticated API and its shared
   api.subscribeSessionInvalidation((reason) => invalidations.push(reason));
   const child = api.sessionClient();
   revoke = true;
-  await assert.rejects(child.request("/api/v1/auth/me"), { code: "refresh_credential_reused" });
+  await assert.rejects(child.request("/api/v1/auth/me"), { code: "sign_in_required" });
   assert.equal(api.identity, null);
   assert.deepEqual(invalidations, ["expired"]);
 });
@@ -280,6 +286,7 @@ test("credential parsing rejects bare tokens, swapped servers, unknown fields an
     JSON.stringify({ ...input, server_time: "1" }),
     JSON.stringify({ ...input, access_expires_at: input.server_time }),
     JSON.stringify({ ...input, extra: true }),
+    JSON.stringify({ ...input, client_id: "foxytail-web" }),
     " ".repeat(4097),
   ])
     assert.throws(() => parseDeviceCredential(value), { code: "invalid_device_credential" });
@@ -345,7 +352,7 @@ test("a superseded refresh reply adopts the newer protected credential without r
     trustedRefreshTransport(async () => {
       calls++;
       assert(await storage.storage.replace(storage.read()!, JSON.stringify(replacement)));
-      return reply({ error: "device_credential_changed" }, 409);
+      return reply({ error: "invalid_grant" }, 400);
     }),
     storage.storage,
   );

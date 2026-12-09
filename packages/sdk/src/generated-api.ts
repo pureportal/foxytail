@@ -493,6 +493,34 @@ export function auth_update_me(
   );
 }
 
+export function authorization_decide(
+  api: Api,
+  body: NonNullable<
+    operations["authorization_decide"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["authorization_decide"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/authorization";
+  return api.request<
+    operations["authorization_decide"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function authorization_review(
+  api: Api,
+  query: operations["authorization_review"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["authorization_review"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auth/authorization";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["authorization_review"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function auto_requests(
   api: Api,
   options?: RequestOptions,
@@ -3122,6 +3150,41 @@ export function setup_status(
     undefined,
     options,
   );
+}
+
+export function sign_in_provider_remove(
+  api: Api,
+  parameters: operations["sign_in_provider_remove"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/server/sign-in-providers/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function sign_in_provider_save(
+  api: Api,
+  body: NonNullable<
+    operations["sign_in_provider_save"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["sign_in_provider_save"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/server/sign-in-providers";
+  return api.request<
+    operations["sign_in_provider_save"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function sign_in_providers(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["sign_in_providers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/server/sign-in-providers";
+  return api.request<
+    operations["sign_in_providers"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function speech_update(

@@ -30,8 +30,15 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port: mode === "desktop" ? 43992 : 43991,
       strictPort: true,
-      proxy: { "/api/": proxy, "/.well-known/": proxy, "/health/": proxy },
+      proxy: {
+        "/api/": proxy,
+        "/auth/": proxy,
+        "/oauth/": proxy,
+        "/.well-known/": proxy,
+        "/health/": proxy,
+      },
     },
+    resolve: { dedupe: ["react", "react-dom"] },
     preview: { host: "127.0.0.1", port: 43993, strictPort: true },
     build: { target: "es2023", sourcemap: true },
   };

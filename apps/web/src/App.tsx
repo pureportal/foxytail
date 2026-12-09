@@ -12,9 +12,7 @@ import {
   Api,
   ApiError,
   checkServer,
-  pairingChallenge,
   parseDeviceCredential,
-  deviceActivationUrl,
   savedServers,
   renameSavedServer,
   movies_playback,
@@ -27,7 +25,6 @@ import type {
   DiscoverItem,
   Identity,
   Item,
-  PairingChallenge,
   CollectionChoice,
   MoviePlayback,
   MoviePlaybackInput,
@@ -38,10 +35,10 @@ import { isWindows, invoke } from "./native";
 import { ViewerChoices, WhoIsWatching } from "./WhoIsWatching";
 import { WindowsUpdates } from "./WindowsUpdates";
 import { windowsDeviceVault } from "./windows-credentials";
+import { signInWithBrowser } from "./windows-sign-in";
 import {
   LyricsView,
   SleepTimer,
-  DevicePairing,
   defaultBookFilters,
   episodeLabel,
   message,
@@ -56,7 +53,7 @@ import {
 } from "@foxytail/features";
 import { MetadataEditor } from "./MetadataEditor";
 import { connectionFailure, ServerChooser } from "./ServerChooser";
-import { SignIn } from "./SignIn";
+import { AccountSignIn } from "./auth/AccountSignIn";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
@@ -217,9 +214,7 @@ export function App() {
     item: DiscoverItem;
     integration: string;
   } | null>(null);
-  const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
-  const devicePairing = useMemo(() => new DevicePairing(), []);
-  const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
+  const [browserSignIn, setBrowserSignIn] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState(() => {
     try {
       return {
@@ -335,7 +330,7 @@ export function App() {
       setChoosingViewers(false);
       setPlaying(null);
       setEditing(null);
-      setChallenge(null);
+      setBrowserSignIn(false);
       setPin("");
       setUnlocking(false);
       setHiding(false);
@@ -609,47 +604,6 @@ export function App() {
       })
       .finally(() => setLoading(false));
   }, []);
-  useEffect(() => {
-    if (!challenge) return;
-    const generation = scope.current;
-    devicePairing.start(
-      api,
-      challenge,
-      async (authorization, beginSave) => {
-        const restored = await viewerRequired(() =>
-          api.useDeviceCredential(authorization.token, undefined, import.meta.env.DEV),
-        );
-        if (generation !== scope.current || !beginSave()) return;
-        try {
-          await invoke("save_credential", {
-            serverId: authorization.serverId,
-            origin: api.origin,
-            token: api.deviceCredential(),
-          });
-        } catch (error) {
-          throw typeof error === "string" ? new Error(error) : error;
-        }
-        if (generation !== scope.current) return;
-        api.protectDeviceCredential(windowsDeviceVault(authorization.serverId, api.origin));
-        if (restored) setIdentity(restored);
-        else setChoosingViewers(true);
-        setChallenge(null);
-      },
-      () => generation === scope.current,
-    );
-    return () => devicePairing.clear();
-  }, [api, challenge, devicePairing]);
-  useEffect(() => {
-    if (
-      !challenge ||
-      !["denied", "expired", "failed", "cancelled"].includes(pairingState.phase) ||
-      pairingState.error === null
-    )
-      return;
-    setError(message(pairingState.error));
-    setChallenge(null);
-    setServerChooser(true);
-  }, [challenge, pairingState]);
   async function signOut() {
     activeSession.current = null;
     setSigningOut(true);
@@ -661,7 +615,7 @@ export function App() {
     clearBrowsing();
     void clearImageCache();
     show("Home", null, true);
-    setChallenge(null);
+    setBrowserSignIn(false);
     setPin("");
     const nativeServer = isWindows()
       ? servers.find((server) => server.origin === api.origin)
@@ -750,12 +704,10 @@ export function App() {
       events.forEach((name) => window.removeEventListener(name, active));
     };
   }, [identity?.shared, identity?.session_id, playback, returnToViewers, run]);
-  async function retirePendingPairing() {
-    const generation = ++scope.current;
+  function cancelBrowserSignIn() {
+    scope.current++;
     api.forgetSession();
-    await devicePairing.cancel();
-    if (generation !== scope.current) return;
-    setChallenge(null);
+    setBrowserSignIn(false);
     setServerChooser(true);
   }
   async function connectServer(
@@ -763,12 +715,6 @@ export function App() {
     invitation?: ServerConnection["invitation"],
     expectedServerId?: string,
   ) {
-    if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
-    if (!identity && challenge) {
-      if (!servers.some((server) => server.origin === origin) && servers.length >= 64)
-        throw new Error("Forget a saved address before adding another server.");
-      await retirePendingPairing();
-    }
     const generation = scope.current;
     const requestOrigin =
       !isWindows() &&
@@ -806,7 +752,7 @@ export function App() {
     show("Home", null, true);
     setIdentity(null);
     setChoosingViewers(false);
-    setChallenge(null);
+    setBrowserSignIn(false);
     api.forgetSession();
     const connected = new Api(requestOrigin);
     setApi(connected);
@@ -843,22 +789,17 @@ export function App() {
         }
       }
       if (connectedGeneration !== scope.current) return;
-      const pairing = pairingChallenge(
-        await connected.request<unknown>(
-          invitation ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
-          "POST",
-          {
-            device_name: "Windows",
-            ...(invitation
-              ? { invitation_code: invitation.code, server_id: invitation.serverId }
-              : {}),
-          },
-        ),
-        checked.server_id,
-        import.meta.env.DEV,
-      );
-      if (connectedGeneration !== scope.current) return;
-      setChallenge(pairing);
+      setBrowserSignIn(true);
+      setServerChooser(false);
+      try {
+        const restored = await signInWithBrowser(connected, origin, checked.server_id);
+        if (connectedGeneration !== scope.current) return;
+        if (restored) setIdentity(restored);
+        else setChoosingViewers(true);
+      } finally {
+        if (connectedGeneration === scope.current) setBrowserSignIn(false);
+      }
+      return;
     }
     setServerChooser(false);
   }
@@ -881,13 +822,12 @@ export function App() {
     setServerChooser(true);
   }
   async function forgetServer(server: SavedServer) {
-    if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
     const currentOrigin = api.origin || window.location.origin;
     const current =
       currentOrigin === server.origin ||
       (!api.origin && import.meta.env.DEV && server.origin === import.meta.env.DEV_SERVER_ORIGIN);
-    const pending = current && !identity && challenge !== null;
-    if (pending) await retirePendingPairing();
+    const pending = current && !identity && browserSignIn;
+    if (pending) cancelBrowserSignIn();
     if (isWindows())
       await invoke("forget_credential", { serverId: server.server_id, origin: server.origin });
     if (current) {
@@ -898,7 +838,7 @@ export function App() {
       setIdentity(null);
       setPlaying(null);
       setEditing(null);
-      setChallenge(null);
+      setBrowserSignIn(false);
       clearBrowsing();
       show("Home", null, true);
     }
@@ -1013,9 +953,7 @@ export function App() {
               <button
                 className="button-with-icon"
                 aria-label="Change server"
-                disabled={["saving", "cancelling"].includes(pairingState.phase)}
                 onClick={() => {
-                  if (["saving", "cancelling"].includes(devicePairing.getSnapshot().phase)) return;
                   const session = activeSession.current;
                   void run(async () => {
                     if (!(await mayLeave())) return;
@@ -1214,8 +1152,7 @@ export function App() {
             )}
             {error &&
               !unlocking &&
-              (identity || challenge) &&
-              (!challenge || pairingState.error === null) &&
+              (identity || browserSignIn) &&
               !serverChooser &&
               (!playing || playing.kind === "music") &&
               !editing && <ErrorNotice message={error} dismiss={() => setError("")} />}
@@ -1230,8 +1167,8 @@ export function App() {
                       ? screen
                       : choosingViewers
                         ? "viewers"
-                        : challenge
-                          ? "pair"
+                        : browserSignIn
+                          ? "browser-sign-in"
                           : "sign-in"
               }
             >
@@ -1270,7 +1207,6 @@ export function App() {
                         : window.location.origin)
                   }
                   allowLocalHttp={allowLocalHttp}
-                  busy={["saving", "cancelling"].includes(pairingState.phase)}
                   initialError={error}
                   servers={servers}
                   savedAddressesDamaged={savedAddresses.damaged}
@@ -1282,55 +1218,14 @@ export function App() {
                   onForget={forgetServer}
                   onRename={renameServer}
                   onOffline={storedDownloads ? () => setOfflineMode(true) : undefined}
-                  onCancel={
-                    !isWindows() || identity || challenge
-                      ? () => setServerChooser(false)
-                      : undefined
-                  }
+                  onCancel={!isWindows() || identity ? () => setServerChooser(false) : undefined}
                 />
-              ) : !identity && challenge ? (
+              ) : !identity && browserSignIn ? (
                 <main id="main-content" className="connection-page" tabIndex={-1}>
-                  <section className="connection-card pairing-card">
-                    <h1>Pair device</h1>
-                    {pairingState.error !== null && (
-                      <p role="alert">{message(pairingState.error)}</p>
-                    )}
-                    {pairingState.phase === "cancelling" ? (
-                      <Spinner label="Cancelling pairing" />
-                    ) : pairingState.phase === "saving" || pairingState.phase === "connecting" ? (
-                      <Spinner label="Connecting" />
-                    ) : pairingState.phase === "retry" ? (
-                      <button onClick={() => void devicePairing.retry()}>Retry connection</button>
-                    ) : pairingState.phase === "cancel_retry" ? null : (
-                      <>
-                        <p className="pairing-code">{challenge.user_code}</p>
-                        <a
-                          className="pairing-link"
-                          href={deviceActivationUrl(challenge)}
-                          onClick={(event) => {
-                            if (!isWindows()) return;
-                            event.preventDefault();
-                            void run(async () => {
-                              await invoke("open_activation", {
-                                url: deviceActivationUrl(challenge),
-                              });
-                            });
-                          }}
-                        >
-                          {challenge.verification_uri}
-                        </a>
-                      </>
-                    )}
-                    <button
-                      disabled={
-                        pairingState.phase === "saving" || pairingState.phase === "cancelling"
-                      }
-                      onClick={() => void run(retirePendingPairing)}
-                    >
-                      {pairingState.phase === "cancel_retry"
-                        ? "Retry cancellation"
-                        : "Cancel pairing"}
-                    </button>
+                  <section className="connection-card">
+                    <h1>Sign in</h1>
+                    <Spinner label="Waiting for your browser" />
+                    <button onClick={cancelBrowserSignIn}>Cancel</button>
                   </section>
                 </main>
               ) : !identity && choosingViewers ? (
@@ -1343,7 +1238,7 @@ export function App() {
                   }}
                 />
               ) : !identity ? (
-                <SignIn
+                <AccountSignIn
                   api={api}
                   error={error}
                   onAuthenticated={(identity) => {

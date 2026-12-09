@@ -100,6 +100,7 @@ export interface Spec extends TurboModule {
   playbackForeground(): Promise<boolean>;
   setProtectedScope(enabled: boolean, remainingMillis: number, lease: string): Promise<void>;
   capabilities(): Promise<string>;
+  authorizationSecrets(): Promise<string>;
   prepareCredential(serverId: string, origin: string, token: string): Promise<string>;
   disconnect(): Promise<void>;
   saveCredential(serverId: string, origin: string, token: string, name: string): Promise<void>;

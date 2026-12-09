@@ -21,7 +21,7 @@
     "allow-read-credential",
     "allow-replace-credential",
     "allow-forget-credential",
-    "allow-open-activation",
+    "allow-authorize-in-browser",
     "allow-discover-servers",
     "allow-cancel-server-discovery",
     "allow-offline-library",

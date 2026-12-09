@@ -29,8 +29,9 @@ import {
   renameSavedServer,
   serverConnection,
   serverConnectionFromQr,
-  pairingChallenge,
+  deviceChallenge,
   parseDeviceCredential,
+  type DeviceChallenge,
   type SavedServer,
   type ServerConnection,
   serverCapabilities,
@@ -38,7 +39,6 @@ import {
 import type {
   Identity,
   Item,
-  PairingChallenge,
   CollectionChoice,
   MoviePlaybackInput,
   RemoteCommand,
@@ -47,6 +47,7 @@ import type {
 import Media from "./specs/NativeMedia";
 import Speech from "./specs/NativeSpeech";
 import { nativeTransport } from "./transport";
+import { signInWithBrowser } from "./browserSignIn";
 import { Button, IconButton } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 import { Requests } from "./Requests";
@@ -102,6 +103,7 @@ const startupAttempts = 4;
 const startupRetryMillis = 1500;
 
 const sharedIdleMillis = 10 * 60 * 1000;
+const televisionClient = "foxytail-tv";
 
 async function viewerRequired(restore: () => Promise<Identity>): Promise<Identity | null> {
   try {
@@ -134,7 +136,8 @@ export function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [updatingSession, setUpdatingSession] = useState(false);
   const [api, setApi] = useState<Api | null>(null);
-  const [challenge, setChallenge] = useState<PairingChallenge | null>(null);
+  const [challenge, setChallenge] = useState<DeviceChallenge | null>(null);
+  const [browserSignIn, setBrowserSignIn] = useState<AbortController | null>(null);
   const [choosingViewers, setChoosingViewers] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const devicePairing = useMemo(() => new DevicePairing(), []);
@@ -413,6 +416,7 @@ export function App() {
       !last ||
       identity ||
       challenge ||
+      browserSignIn ||
       connectionBusy.current ||
       !servers.some(
         (server) => server.server_id === last.server_id && server.origin === last.origin,
@@ -554,48 +558,55 @@ export function App() {
     if (!identity?.unlocked)
       void Media.setProtectedScope(false, 0, privateLease).catch(playbackError);
   }, [identity?.unlocked, privateLease, playbackError]);
+  const saveSignIn = useCallback(
+    async (
+      client: Api,
+      server: string,
+      token: string,
+      generation: number,
+      beginSave: () => boolean,
+    ) => {
+      const prepared = await Media.prepareCredential(server, client.origin, token);
+      const credential = parseDeviceCredential(prepared, server);
+      const restored = await viewerRequired(() =>
+        client.useDeviceSession(credential.access_token, credential.client_id),
+      );
+      if (generation !== scope.current || !beginSave()) return;
+      connectionBusy.current = true;
+      setConnecting(true);
+      try {
+        await Media.saveCredential(
+          server,
+          client.origin,
+          token,
+          restored?.profile_name ?? "Shared",
+        );
+        for (const other of storedCredentials(await Media.listCredentials(server, client.origin)))
+          if (other.session_id !== credential.session_id)
+            await Media.forgetCredential(server, other.session_id);
+        if (restored) {
+          if (!(await acceptIdentity(restored, generation, client))) return;
+        } else if (generation === scope.current) setChoosingViewers(true);
+        setChallenge(null);
+      } finally {
+        connectionBusy.current = false;
+        setConnecting(false);
+      }
+    },
+    [acceptIdentity],
+  );
   useEffect(() => {
     if (!api || !challenge) return;
     const generation = scope.current;
     devicePairing.start(
       api,
       challenge,
-      async (authorization, beginSave) => {
-        const prepared = await Media.prepareCredential(
-          authorization.serverId,
-          api.origin,
-          authorization.token,
-        );
-        const credential = parseDeviceCredential(prepared, authorization.serverId);
-        const restored = await viewerRequired(() => api.useDeviceSession(credential.access_token));
-        if (generation !== scope.current || !beginSave()) return;
-        connectionBusy.current = true;
-        setConnecting(true);
-        try {
-          await Media.saveCredential(
-            authorization.serverId,
-            api.origin,
-            authorization.token,
-            restored?.profile_name ?? "Shared",
-          );
-          for (const other of storedCredentials(
-            await Media.listCredentials(authorization.serverId, api.origin),
-          ))
-            if (other.session_id !== credential.session_id)
-              await Media.forgetCredential(authorization.serverId, other.session_id);
-          if (restored) {
-            if (!(await acceptIdentity(restored, generation, api))) return;
-          } else if (generation === scope.current) setChoosingViewers(true);
-          setChallenge(null);
-        } finally {
-          connectionBusy.current = false;
-          setConnecting(false);
-        }
-      },
+      (authorization, beginSave) =>
+        saveSignIn(api, authorization.serverId, authorization.token, generation, beginSave),
       () => generation === scope.current,
     );
     return () => devicePairing.clear();
-  }, [api, challenge, devicePairing, acceptIdentity]);
+  }, [api, challenge, devicePairing, saveSignIn]);
   useEffect(() => {
     if (
       !challenge ||
@@ -699,7 +710,7 @@ export function App() {
     });
   }
   function changeOrigin(value: string) {
-    if (connectionBusy.current || challenge) return;
+    if (connectionBusy.current || challenge || browserSignIn) return;
     scope.current++;
     clearBrowsing();
     api?.forgetSession();
@@ -737,7 +748,7 @@ export function App() {
     connectionBusy.current = true;
     setConnecting(true);
     try {
-      if (challenge) await retirePendingPairing();
+      if (challenge || browserSignIn) await retirePendingPairing();
     } catch (error) {
       connectionBusy.current = false;
       setConnecting(false);
@@ -791,8 +802,10 @@ export function App() {
       setApi(connected);
       if (saved && latest) {
         try {
+          const credential = parseDeviceCredential(saved, server.server_id);
           const restored = await connected.useDeviceSession(
-            parseDeviceCredential(saved, server.server_id).access_token,
+            credential.access_token,
+            credential.client_id,
           );
           if (await acceptIdentity(restored, generation, connected))
             await labelAccount(server.server_id, url, latest, restored);
@@ -811,6 +824,26 @@ export function App() {
           if (generation !== scope.current) return;
         }
       }
+      if (!Platform.isTV) {
+        const controller = new AbortController();
+        setInvitation(undefined);
+        setBrowserSignIn(controller);
+        void run(async () => {
+          try {
+            const token = await signInWithBrowser(
+              connected,
+              url,
+              server.server_id,
+              controller.signal,
+            );
+            if (generation === scope.current)
+              await saveSignIn(connected, server.server_id, token, generation, () => true);
+          } finally {
+            if (generation === scope.current) setBrowserSignIn(null);
+          }
+        });
+        return;
+      }
       const validated = await requestPairing(connected, server.server_id, proposed);
       if (generation === scope.current) {
         setInvitation(undefined);
@@ -826,15 +859,17 @@ export function App() {
     server: string,
     proposed?: ServerConnection["invitation"],
   ) {
-    const nextChallenge = await client.request<PairingChallenge>(
-      proposed ? "/api/v1/auth/device/invitations/claim" : "/api/v1/auth/device/start",
-      "POST",
-      {
-        device_name: Platform.isTV ? "Android TV" : "Android",
-        ...(proposed ? { invitation_code: proposed.code, server_id: proposed.serverId } : {}),
-      },
+    const device = { client_id: televisionClient, device_name: "Android TV" };
+    return deviceChallenge(
+      proposed
+        ? await client.request<unknown>("/api/v1/auth/device/invitations/claim", "POST", {
+            ...device,
+            invitation_code: proposed.code,
+            server_id: proposed.serverId,
+          })
+        : await client.oauth("/oauth/device_authorization", device),
+      server,
     );
-    return pairingChallenge(nextChallenge, server);
   }
   async function labelAccount(
     server: string,
@@ -909,6 +944,8 @@ export function App() {
   async function retirePendingPairing() {
     const generation = ++scope.current;
     api?.forgetSession();
+    browserSignIn?.abort();
+    setBrowserSignIn(null);
     await devicePairing.cancel();
     if (generation !== scope.current) return;
     await Media.disconnect();
@@ -948,7 +985,7 @@ export function App() {
               setConnecting(true);
               try {
                 if (server.server_id === serverId) {
-                  if (challenge) await retirePendingPairing();
+                  if (challenge || browserSignIn) await retirePendingPairing();
                   scope.current++;
                   clearBrowsing();
                   setChallenge(null);
@@ -979,7 +1016,7 @@ export function App() {
             connectionBusy.current = true;
             setConnecting(true);
             try {
-              if (challenge) await retirePendingPairing();
+              if (challenge || browserSignIn) await retirePendingPairing();
               scope.current++;
               clearBrowsing();
               setChallenge(null);
@@ -1460,7 +1497,7 @@ export function App() {
             connect={() => setOfflineMode(false)}
             editableSettings
           />
-        ) : !identity && choosingViewers && api && !challenge ? (
+        ) : !identity && choosingViewers && api && !challenge && !browserSignIn ? (
           <WhoIsWatching
             api={api}
             onChosen={async (chosen) => {
@@ -1472,6 +1509,7 @@ export function App() {
             origin={origin}
             changeOrigin={changeOrigin}
             challenge={challenge}
+            browserSignIn={browserSignIn !== null}
             pairing={pairingState}
             retryPairing={() => void devicePairing.retry()}
             cancelPairing={() => void run(cancelPairing)}
@@ -1725,15 +1763,6 @@ export function App() {
                     expire={refreshIdentity}
                     updateAccount={(changes) =>
                       updateSession((client) => client.updateAccount(changes))
-                    }
-                    savePin={(pin, password) =>
-                      updateSession(async (client) => {
-                        await client.request("/api/v1/protected/pin", "PUT", {
-                          pin,
-                          password,
-                        });
-                        return client.restore();
-                      })
                     }
                   />
                 </DeviceSettingsProvider>

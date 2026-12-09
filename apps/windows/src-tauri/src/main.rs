@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod activation;
 mod ambient;
 mod app_update;
+mod browser_sign_in;
 mod credentials;
 mod discovery;
 mod external_link;
@@ -66,7 +66,7 @@ fn main() {
             app_update::download_windows_update,
             app_update::install_windows_update,
             theme_export::export_theme,
-            activation::open_activation,
+            browser_sign_in::authorize_in_browser,
             credentials::save_credential,
             credentials::replace_credential,
             credentials::read_credential,

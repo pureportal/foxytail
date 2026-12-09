@@ -444,6 +444,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                     sessionOrigin = origin
                     sessionAuthorization = authorization
                 }
+                val contentType = headers?.keys()?.asSequence()
+                    ?.firstOrNull { it.equals("content-type", true) }
+                    ?.let { headers.getString(it) } ?: "application/json"
+                require(contentType in listOf("application/json", "application/x-www-form-urlencoded"))
                 val blob = values.optJSONObject("blob")
                 val document = values.optJSONObject("document")
                 val body =
@@ -455,7 +459,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                                 ?.resolve(blob.getString("blobId"), blob.getInt("offset"), blob.getInt("size"))
                         ).toRequestBody("application/octet-stream".toMediaType())
                     else
-                        values.optString("body", "").toRequestBody("application/json".toMediaType())
+                        values.optString("body", "").toRequestBody(contentType.toMediaType())
                 (if (blob == null && document == null) http else uploads).newCall(request.method(method, body).build()).execute().use { response ->
                     require(response.code !in 300..399)
                     val buffer = Buffer()
@@ -922,6 +926,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         } catch (_: Exception) {
             promise.reject("capability_failed", "Decoder capabilities could not be read")
         }
+    }
+
+    override fun authorizationSecrets(promise: Promise) {
+        promise.resolve(AuthorizationSecrets.create().toString())
     }
 
     override fun prepareCredential(serverId: String, origin: String, token: String, promise: Promise) {

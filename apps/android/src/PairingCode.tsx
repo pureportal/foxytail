@@ -1,8 +1,7 @@
 import { Text } from "./ThemedText";
 import { useEffect, useState } from "react";
 import { Image, Platform, View } from "react-native";
-import type { PairingChallenge } from "@foxytail/contracts";
-import { deviceActivationUrl } from "@foxytail/sdk";
+import type { DeviceChallenge } from "@foxytail/sdk";
 import Media from "./specs/NativeMedia";
 import { useStyles } from "./controls";
 
@@ -10,12 +9,12 @@ export function PairingCode({
   challenge,
   run,
 }: {
-  challenge: PairingChallenge;
+  challenge: DeviceChallenge;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const styles = useStyles();
   const [image, setImage] = useState("");
-  const url = deviceActivationUrl(challenge);
+  const url = challenge.verification_uri_complete;
   useEffect(() => {
     if (!Platform.isTV) return;
     let active = true;

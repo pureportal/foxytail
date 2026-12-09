@@ -1,27 +1,25 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { Api, ApiError } from "../packages/sdk/src/index.ts";
+import { Api, ApiError, type DeviceChallenge } from "../packages/sdk/src/index.ts";
 import { DevicePairing } from "../packages/features/src/device-pairing.ts";
-import type { PairingChallenge } from "../packages/contracts/src/index.ts";
-import { credential } from "./support/device-credential.ts";
+import { credential, tokens } from "./support/device-credential.ts";
 
-const challenge: PairingChallenge = {
+const challenge: DeviceChallenge = {
   server_id: "00000000-0000-4000-8000-000000000001",
   device_code: "b".repeat(64),
-  user_code: "ABCDEF12",
+  user_code: "BCDF-GHJK",
   verification_uri: "https://media.example/activate",
+  verification_uri_complete: "https://media.example/activate?code=BCDF-GHJK",
   interval: 5,
   expires_at: "2030-01-01T00:00:00Z",
 };
-const approved = {
-  ...credential(),
-  status: "approved",
-  server_id: challenge.server_id,
-  access_token: "a".repeat(64),
-};
+const approved = tokens(
+  credential({ server_id: challenge.server_id, access_token: "a".repeat(64) }),
+);
 type Reply = { code: number; body: unknown };
 const reply = (body: unknown, code = 200): Reply => ({ body, code });
+const pending = () => reply({ error: "authorization_pending" }, 400);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -137,28 +135,14 @@ test("cancellation cannot race the durable credential write", async (context) =>
   assert.equal(polls(), 1);
 });
 
-test("a server-cancelled challenge terminates without saving a credential", async (context) => {
-  const { api, flow, polls } = fixture(context, [reply({ status: "cancelled" })]);
-  flow.start(
-    api,
-    challenge,
-    async () => assert.fail("Cancelled authorization was saved"),
-    () => true,
-  );
-  await advance(context, 5000);
-  assert.equal(flow.getSnapshot().phase, "cancelled");
-  await advance(context, 60000);
-  assert.equal(polls(), 1);
-});
-
 async function advance(context: TestContext, milliseconds: number) {
   context.mock.timers.tick(milliseconds);
   await setImmediate();
 }
 
 test("pairing honors its interval and keeps pending requests serialized", async (context) => {
-  const pending = deferred<Reply>();
-  const { api, flow, polls } = fixture(context, [pending.promise, reply({ status: "pending" })]);
+  const held = deferred<Reply>();
+  const { api, flow, polls } = fixture(context, [held.promise, pending()]);
   flow.start(
     api,
     challenge,
@@ -171,7 +155,7 @@ test("pairing honors its interval and keeps pending requests serialized", async 
   assert.equal(polls(), 1);
   await advance(context, 60000);
   assert.equal(polls(), 1);
-  pending.resolve(reply({ status: "pending" }));
+  held.resolve(pending());
   await setImmediate();
   await advance(context, 4999);
   assert.equal(polls(), 1);
@@ -181,9 +165,9 @@ test("pairing honors its interval and keeps pending requests serialized", async 
 
 test("slow_down increases all following intervals by five seconds", async (context) => {
   const { api, flow, polls } = fixture(context, [
-    reply({ error: "slow_down" }, 429),
-    reply({ status: "pending" }),
-    reply({ status: "pending" }),
+    reply({ error: "slow_down" }, 400),
+    pending(),
+    pending(),
   ]);
   flow.start(
     api,
@@ -206,8 +190,8 @@ test("network and service failures back off and a successful pending reply clear
   const { api, flow, polls } = fixture(context, [
     new TypeError("Unavailable"),
     reply({ error: "unavailable" }, 503),
-    reply({ status: "pending" }),
-    reply({ status: "pending" }),
+    pending(),
+    pending(),
   ]);
   flow.start(
     api,
@@ -280,8 +264,8 @@ test("a held persistence attempt cannot be duplicated by repeated retry actions"
 });
 
 test("clearing or retiring a pending reply prevents credential writes and further polls", async (context) => {
-  const pending = deferred<Reply>();
-  const { api, flow, polls } = fixture(context, [pending.promise]);
+  const held = deferred<Reply>();
+  const { api, flow, polls } = fixture(context, [held.promise]);
   let active = true;
   let writes = 0;
   flow.start(
@@ -294,7 +278,7 @@ test("clearing or retiring a pending reply prevents credential writes and furthe
   );
   await advance(context, 5000);
   active = false;
-  pending.resolve(reply(approved));
+  held.resolve(reply(approved));
   await setImmediate();
   flow.clear();
   await advance(context, 600000);
@@ -348,11 +332,11 @@ test("a replacement attempt rejects a late approval from its predecessor", async
 
 test("denial, expiration and malformed responses stop polling without persisting access", async (context) => {
   const { api, flow, polls } = fixture(context, [
-    reply({ status: "denied" }),
+    reply({ error: "access_denied" }, 400),
     reply({ error: "expired_token" }, 400),
     reply({ ...approved, server_id: "another" }),
     reply({ ...approved, access_token: "invalid" }),
-    reply({ status: "unexpected" }),
+    reply({ token_type: "unexpected" }),
   ]);
   for (const phase of ["denied", "expired", "failed", "failed", "failed"]) {
     flow.start(
@@ -412,7 +396,7 @@ test("a retired network preparation cannot enter credential storage", async (con
 test("a reachable throttled server clears an obsolete network failure", async (context) => {
   const { api, flow } = fixture(context, [
     new TypeError("Unavailable"),
-    reply({ error: "slow_down" }, 429),
+    reply({ error: "slow_down" }, 400),
   ]);
   flow.start(
     api,

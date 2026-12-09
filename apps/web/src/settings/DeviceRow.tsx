@@ -32,10 +32,7 @@ export function DeviceRow({
               ? "Never used"
               : `Last active ${dateTime(device.last_seen)}`}
         </span>
-        <span>
-          {device.username}
-          {device.profile_name !== device.username && ` · ${device.profile_name}`}
-        </span>
+        <span>{device.profile_name}</span>
         {device.buffer_limited && (
           <span className="device-warning">Playback keeps pausing to buffer</span>
         )}
@@ -56,8 +53,6 @@ export function DeviceRow({
                 <dd>{os}</dd>
               </>
             )}
-            <dt>Account</dt>
-            <dd>{device.username}</dd>
             <dt>Profile</dt>
             <dd>{device.profile_name}</dd>
             <dt>Access</dt>

@@ -1,10 +1,14 @@
 import { expect } from "../fixtures";
 import type { Browser, Page, PlaywrightWorkerArgs } from "@playwright/test";
-import type { Identity, PairingChallenge, components } from "../../../packages/contracts/src/index";
+import type {
+  DeviceAuthorization,
+  DeviceTokens,
+  Identity,
+} from "../../../packages/contracts/src/index";
 
 export interface RefreshAttempt {
   request: { server_id: string; refresh_token: string; request_id: string };
-  response: components["schemas"]["DeviceCredential"] | null;
+  response: DeviceTokens | null;
   status: number;
 }
 
@@ -25,7 +29,7 @@ export async function renderer(
   const context = await browser.newContext();
   const proxy = await playwright.request.newContext();
   const client = await context.newPage();
-  let challenge: PairingChallenge | null = null;
+  let challenge: DeviceAuthorization | null = null;
   let identity: Identity | null = null;
   let polls = 0;
   let stored: string | null = null;
@@ -96,7 +100,7 @@ export async function renderer(
       if (await interruption?.dropRefreshReply?.(attempt)) return route.abort("failed");
     }
     if (url.pathname === "/api/v1/auth/device/start" && response.ok()) {
-      challenge = (await response.json()) as PairingChallenge;
+      challenge = (await response.json()) as DeviceAuthorization;
       return route.fulfill({
         status: response.status(),
         headers,

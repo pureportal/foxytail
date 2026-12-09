@@ -2,6 +2,7 @@ package net.foxytail.media
 
 import android.util.JsonReader
 import android.util.JsonToken
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.io.StringReader
@@ -11,6 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 internal class DeviceCredential private constructor(
+    val clientId: String,
     val serverId: String,
     val sessionId: String,
     val accessToken: String,
@@ -21,6 +23,7 @@ internal class DeviceCredential private constructor(
     val refreshRequestId: String?,
 ) {
     fun encode(): String = JSONObject()
+        .put("client_id", clientId)
         .put("server_id", serverId)
         .put("session_id", sessionId)
         .put("access_token", accessToken)
@@ -32,7 +35,9 @@ internal class DeviceCredential private constructor(
         .toString()
 
     companion object {
+        private val clients = setOf("foxytail-tv", "foxytail-android")
         private val requiredFields = setOf(
+            "client_id",
             "server_id",
             "session_id",
             "access_token",
@@ -52,6 +57,8 @@ internal class DeviceCredential private constructor(
             canonicalUuid(serverId)
             val fields = readFields(value)
             require(fields.keys.containsAll(requiredFields))
+            val clientId = fields.getValue("client_id")
+            require(clientId in clients)
             require(fields.getValue("server_id") == serverId)
             val sessionId = canonicalUuid(fields.getValue("session_id"))
             val accessToken = fields.getValue("access_token")
@@ -65,6 +72,7 @@ internal class DeviceCredential private constructor(
             require(refreshExpiresAt >= accessExpiresAt)
             val refreshRequestId = fields["refresh_request_id"]?.let { canonicalUuid(it) }
             return DeviceCredential(
+                clientId,
                 serverId,
                 sessionId,
                 accessToken,
@@ -73,6 +81,32 @@ internal class DeviceCredential private constructor(
                 refreshExpiresAt,
                 serverTime,
                 refreshRequestId,
+            )
+        }
+
+        fun fromTokens(value: String, clientId: String, serverId: String, now: Instant = Instant.now()): DeviceCredential {
+            require(clientId in clients)
+            val tokens = try { JSONObject(value) } catch (error: JSONException) {
+                throw IllegalArgumentException("Invalid token response", error)
+            }
+            require(tokens.optString("token_type") == "Bearer")
+            require(tokens.optString("server_id") == serverId)
+            val expiresIn = tokens.optLong("expires_in", 0)
+            val refreshExpiresIn = tokens.optLong("refresh_expires_in", 0)
+            require(expiresIn >= 1 && refreshExpiresIn >= expiresIn)
+            val serverTime = Instant.ofEpochMilli(now.toEpochMilli())
+            return parse(
+                JSONObject()
+                    .put("client_id", clientId)
+                    .put("server_id", serverId)
+                    .put("session_id", tokens.optString("session_id"))
+                    .put("access_token", tokens.optString("access_token"))
+                    .put("refresh_token", tokens.optString("refresh_token"))
+                    .put("access_expires_at", serverTime.plusSeconds(expiresIn).toString())
+                    .put("refresh_expires_at", serverTime.plusSeconds(refreshExpiresIn).toString())
+                    .put("server_time", serverTime.toString())
+                    .toString(),
+                serverId,
             )
         }
 

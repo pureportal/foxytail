@@ -25,6 +25,7 @@ pub mod avatar;
 pub mod identity_provider;
 mod session_scope;
 pub mod setup;
+pub mod sign_in_providers;
 pub mod viewers;
 pub use accounts::{AccountInput, insert_account};
 pub(crate) use session_scope::{background_session_identity, session_identity};
@@ -301,9 +302,8 @@ pub async fn new_session(
     device: bool,
 ) -> ApiResult<(String, Identity)> {
     let mut transaction = state.db.begin().await?;
-    let (token, session) = insert_session(&mut transaction, account, profile, name, device).await?;
-    crate::pairing::tokens::issue(&mut transaction, state.server_id, session, token.clone())
-        .await?;
+    let client = device.then_some(crate::pairing::clients::Client::Television);
+    let (token, _) = insert_session(&mut transaction, account, profile, name, client).await?;
     transaction.commit().await?;
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -318,12 +318,12 @@ pub(crate) async fn insert_session(
     account: Uuid,
     profile: Uuid,
     name: &str,
-    device: bool,
+    client: Option<crate::pairing::clients::Client>,
 ) -> ApiResult<(String, Uuid)> {
     let token = security::token();
     let session = Uuid::new_v4();
-    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at,settings_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()+make_interval(days=>$9),clock_timestamp()+make_interval(hours=>$10),CASE WHEN $7 THEN NULL ELSE clock_timestamp()+interval '15 minutes' END)")
-        .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(device).bind(!device).bind(DEVICE_REFRESH_DAYS).bind(DEVICE_ACCESS_HOURS).execute(connection).await?;
+    sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,client_id,expires_at,access_expires_at,settings_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp()+make_interval(days=>$10),clock_timestamp()+make_interval(hours=>$11),CASE WHEN $7 THEN NULL ELSE clock_timestamp()+interval '15 minutes' END)")
+        .bind(session).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).bind(name).bind(client.is_some()).bind(client.is_none_or(|client| client.administration())).bind(client.map(|client| client.id())).bind(DEVICE_REFRESH_DAYS).bind(DEVICE_ACCESS_HOURS).execute(connection).await?;
     Ok((token, session))
 }
 

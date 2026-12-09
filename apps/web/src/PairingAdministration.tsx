@@ -111,7 +111,7 @@ export function PairingAdministrationPanel({
                           })
                         }
                       />
-                      {account.username}
+                      {account.name}
                     </label>
                   ))}
                   {selected.length >= 256 && <p>Choose up to 256 accounts.</p>}
@@ -165,12 +165,7 @@ export function PairingAdministrationPanel({
                   {state.history.map((entry) => (
                     <tr key={entry.id}>
                       <td>{entry.device_name}</td>
-                      <td>
-                        {pairingEventLabels[entry.event]}
-                        {entry.administration && (
-                          <span className="pairing-access">Administration</span>
-                        )}
-                      </td>
+                      <td>{pairingEventLabels[entry.event]}</td>
                       <td>
                         {entry.account_name}
                         {entry.profile_name && (

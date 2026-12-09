@@ -7,8 +7,9 @@ type Account = components["schemas"]["Account"];
 
 const account: Account = {
   id: "account",
-  username: "mia",
+  email: "mia@example.com",
   name: "Mia",
+  sign_in: true,
   admin: false,
   adult: false,
   child: true,
@@ -38,10 +39,10 @@ test("roles keep children and administrators apart", () => {
   assert.equal(accountRole({ ...account, admin: true, adult: true, child: false }), "admin");
 });
 
-test("account summary shows username, role and ownership", () => {
-  assert.equal(accountSummary(account, false), "@mia · Child · 6+");
+test("account summary shows email, role and ownership", () => {
+  assert.equal(accountSummary(account, false), "mia@example.com · Child · 6+");
   assert.equal(
     accountSummary({ ...account, admin: true, adult: true, child: false }, true),
-    "@mia · Administrator · You",
+    "mia@example.com · Administrator · You",
   );
 });

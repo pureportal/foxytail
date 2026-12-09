@@ -41,7 +41,5 @@ export function accountRoleLabel(account: Account) {
 }
 
 export function accountSummary(account: Account, own: boolean) {
-  return [`@${account.username}`, accountRoleLabel(account), own && "You"]
-    .filter(Boolean)
-    .join(" · ");
+  return [account.email, accountRoleLabel(account), own && "You"].filter(Boolean).join(" · ");
 }

@@ -1,17 +1,15 @@
 import {
   auth_clear_account_pin,
   auth_delete_account,
-  auth_reset_account_password,
   auth_update_account,
   type Api,
 } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
-import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { Modal } from "../Modal";
-import { IdentityFields, PasswordField, RoleFields, formRoles } from "./AccountFields";
+import { IdentityFields, RoleFields, formRoles } from "./AccountFields";
 import { ProfilePhoto } from "./ProfilePhoto";
 
 type Account = components["schemas"]["Account"];
@@ -20,14 +18,12 @@ type Run = (work: () => Promise<void>) => Promise<void>;
 function AccountActions({
   api,
   account,
-  passwordMinLength,
   refresh,
   run,
   close,
 }: {
   api: Api;
   account: Account;
-  passwordMinLength: number | null;
   refresh: () => Promise<void>;
   run: Run;
   close: () => void;
@@ -35,29 +31,6 @@ function AccountActions({
   const confirm = useConfirm();
   return (
     <div className="user-editor-actions">
-      <ActionDialog
-        label="Reset password"
-        icon="lock"
-        title={`Reset password for ${account.name}`}
-        disabled={passwordMinLength === null}
-      >
-        {(done) => (
-          <ActionForm
-            label="Reset password"
-            success="Password changed."
-            onSaved={done}
-            action={(data) =>
-              auth_reset_account_password(
-                api,
-                { id: account.id },
-                { password: String(data.get("password")) },
-              )
-            }
-          >
-            <PasswordField minLength={passwordMinLength} />
-          </ActionForm>
-        )}
-      </ActionDialog>
       {account.pin && (
         <button
           type="button"
@@ -102,7 +75,6 @@ export function UserEditor({
   api,
   account,
   own,
-  passwordMinLength,
   refresh,
   run,
   close,
@@ -110,7 +82,6 @@ export function UserEditor({
   api: Api;
   account: Account;
   own: boolean;
-  passwordMinLength: number | null;
   refresh: () => Promise<void>;
   run: Run;
   close: () => void;
@@ -129,7 +100,6 @@ export function UserEditor({
             { id: account.id },
             {
               name: String(data.get("name")).trim(),
-              username: String(data.get("username")).trim(),
               ...(own ? {} : formRoles(data)),
             },
           );
@@ -140,14 +110,7 @@ export function UserEditor({
         {!own && <RoleFields account={account} />}
       </ActionForm>
       {!own && (
-        <AccountActions
-          api={api}
-          account={account}
-          passwordMinLength={passwordMinLength}
-          refresh={refresh}
-          run={run}
-          close={close}
-        />
+        <AccountActions api={api} account={account} refresh={refresh} run={run} close={close} />
       )}
     </Modal>
   );

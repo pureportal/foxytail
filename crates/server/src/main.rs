@@ -33,6 +33,11 @@ enum Command {
 #[derive(Subcommand)]
 enum Admin {
     Diagnose,
+    RecoveryToken {
+        email: String,
+        #[arg(long)]
+        account: Option<String>,
+    },
 }
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -116,6 +121,12 @@ async fn main() -> anyhow::Result<()> {
         Command::Migrate => {}
         Command::Admin(Admin::Diagnose) => {
             println!("{}", media_server::hardware::diagnose(&state).await?)
+        }
+        Command::Admin(Admin::RecoveryToken { email, account }) => {
+            let token =
+                media_server::auth::setup::recovery_token(&state, &email, account.as_deref())
+                    .await?;
+            println!("{token}");
         }
         Command::Healthcheck
         | Command::Openapi

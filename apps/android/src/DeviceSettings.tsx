@@ -179,9 +179,7 @@ export function DeviceSettings({
                 <DeviceInvitation api={api} onCode={invitationCode} />
               </View>
             )}
-            {method === "code" && (
-              <DeviceApproval api={api} admin={admin} initialCode={code} changed={refresh} />
-            )}
+            {method === "code" && <DeviceApproval api={api} initialCode={code} run={run} />}
           </ScrollView>
         </ThemedModal>
       )}

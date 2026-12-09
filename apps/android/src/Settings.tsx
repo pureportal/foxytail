@@ -7,7 +7,6 @@ import type { Identity } from "@foxytail/contracts";
 import { Button, Check, pageScroll, useStyles } from "./controls";
 import { useBack } from "./useBack";
 import { DeviceSettings } from "./DeviceSettings";
-import { PinSettings } from "./PinSettings";
 import { PairingAdministrationPanel } from "./PairingAdministration";
 import { RequestPolicyAdministration } from "./RequestPolicy";
 import { Appearance } from "./Appearance";
@@ -40,7 +39,6 @@ const titles = {
   updates: "App updates",
   appearance: "Appearance",
   devices: "Devices",
-  pin: "PIN",
   pairing: "Device pairing",
   quotas: "Request policy",
   assistant: "AI",
@@ -71,7 +69,6 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
       ["account", "users"],
       ["appearance", "palette"],
       ["playback", "play"],
-      ["pin", "lock"],
       ["plan", "sparkles"],
     ],
   },
@@ -258,16 +255,14 @@ export function Settings({
   run,
   approve,
   expire,
-  savePin,
   updateAccount,
   initialPage = null,
 }: {
   api: Api;
   identity: Identity;
   run: (work: () => Promise<void>) => Promise<void>;
-  approve: (secret: { pin: string } | { password: string }) => Promise<void>;
+  approve: (secret: { pin: string }) => Promise<void>;
   expire: () => Promise<void>;
-  savePin: (pin: string, password: string) => Promise<void>;
   updateAccount: (changes: { name?: string; unlock_minutes?: number }) => Promise<void>;
   initialPage?: Page | null;
 }) {
@@ -344,7 +339,6 @@ export function Settings({
               <distribution.appUpdates.AppUpdateSettings />
             )}
             {page === "devices" && <DeviceSettings api={api} admin={identity.admin} run={run} />}
-            {page === "pin" && <PinSettings run={run} save={savePin} hasPin={identity.pin} />}
             {page === "pairing" && identity.admin && (
               <PairingAdministrationPanel api={api} run={run} />
             )}

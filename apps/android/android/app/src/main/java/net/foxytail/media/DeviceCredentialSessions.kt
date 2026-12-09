@@ -6,10 +6,9 @@ import java.security.GeneralSecurityException
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import org.json.JSONObject
 import org.json.JSONException
@@ -157,9 +156,9 @@ internal class DeviceCredentialSession(
             requireActive()
             accept(pending, false)
             val next = try { exchange() } catch (error: DeviceCredentialFailure) {
-                if (error.code != "device_credential_changed") throw error
+                if (error.code != "invalid_grant") throw error
                 val newer = stored()
-                if (newer == null || newer == serialized) throw DeviceCredentialFailure(409, "session_changed")
+                if (newer == null || newer == serialized) throw DeviceCredentialFailure(401, "sign_in_required")
                 accept(newer, false)
                 return@repeat
             }
@@ -182,18 +181,18 @@ internal class DeviceCredentialSession(
             catch (_: JSONException) { throw DeviceCredentialFailure(502, "invalid_refresh_response") }
         if (discovery.opt("server_id") != serverId || discovery.opt("api_version") != "1")
             throw DeviceCredentialFailure(409, "server_mismatch")
-        val body = JSONObject()
-            .put("server_id", serverId)
-            .put("refresh_token", credential.refreshToken)
-            .put("request_id", credential.refreshRequestId)
-            .toString()
-            .toRequestBody("application/json".toMediaType())
+        val body = FormBody.Builder()
+            .add("grant_type", "refresh_token")
+            .add("client_id", credential.clientId)
+            .add("refresh_token", credential.refreshToken)
+            .add("request_id", requireNotNull(credential.refreshRequestId))
+            .build()
         val request = Request.Builder()
-            .url(apiAddress("$origin/api/v1/auth/device/refresh", origin))
+            .url(apiAddress("$origin/oauth/token", origin))
             .header("Cache-Control", "no-store")
             .post(body)
             .build()
-        val next = try { DeviceCredential.parse(response(request, deadline), serverId) }
+        val next = try { DeviceCredential.fromTokens(response(request, deadline), credential.clientId, serverId) }
             catch (error: DeviceCredentialFailure) { throw error }
             catch (_: IllegalArgumentException) { throw DeviceCredentialFailure(502, "invalid_refresh_response") }
         if (next.sessionId != credential.sessionId || next.refreshRequestId != null ||
@@ -217,15 +216,13 @@ internal class DeviceCredentialSession(
             if (buffer.size > 8192) throw DeviceCredentialFailure(502, "invalid_refresh_response")
             val text = buffer.readUtf8()
             if (!response.isSuccessful) {
-                val code = try { JSONObject(text).optString("error") } catch (_: Exception) { "request_failed" }
-                throw DeviceCredentialFailure(
-                    response.code,
-                    when (code) {
-                        "sign_in_required", "refresh_credential_reused", "server_mismatch", "try_again_later" -> code
-                        "device_credential_changed" -> code
-                        else -> "request_failed"
-                    },
-                )
+                val error = try { JSONObject(text).optString("error") } catch (_: Exception) { "request_failed" }
+                val code = when (error) {
+                    "invalid_grant", "server_mismatch", "try_again_later" -> error
+                    "invalid_client", "unauthorized_client", "sign_in_required" -> "sign_in_required"
+                    else -> "request_failed"
+                }
+                throw DeviceCredentialFailure(if (code == "sign_in_required") 401 else response.code, code)
             }
             return text
         }

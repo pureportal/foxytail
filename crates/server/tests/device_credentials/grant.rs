@@ -49,6 +49,14 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
         assert_eq!(
             error(
                 authorize(&fixture, &[("client_id", "foxytail-android")]).await,
+                400
+            )
+            .await,
+            "unauthorized_client"
+        );
+        assert_eq!(
+            error(
+                authorize(&fixture, &[("client_id", "foxytail-web")]).await,
                 401
             )
             .await,

@@ -9,7 +9,7 @@ import {
   createAccount,
   accountPassword,
 } from "./fixtures";
-import type { Identity, PairingChallenge } from "@foxytail/contracts";
+import type { Identity, DeviceAuthorization } from "@foxytail/contracts";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 
@@ -26,7 +26,7 @@ async function openActivation(page: Page, code: string) {
   await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
 }
 
-async function start(request: APIRequestContext, name: string): Promise<PairingChallenge> {
+async function start(request: APIRequestContext, name: string): Promise<DeviceAuthorization> {
   const response = await request.post("/api/v1/auth/device/start", {
     data: { device_name: name },
   });

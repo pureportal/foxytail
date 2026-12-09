@@ -431,6 +431,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/authorization": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["authorization_review"];
+    put?: never;
+    post: operations["authorization_decide"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/device/approve": {
     parameters: {
       query?: never;
@@ -3087,6 +3103,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/server/sign-in-providers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["sign_in_providers"];
+    put?: never;
+    post: operations["sign_in_provider_save"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/server/sign-in-providers/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["sign_in_provider_remove"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/setup": {
     parameters: {
       query?: never;
@@ -4047,6 +4095,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/oauth/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["token_revoke"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/oauth/token": {
     parameters: {
       query?: never;
@@ -4590,6 +4654,9 @@ export interface components {
       server_id: string;
       device_name: string;
     };
+    ClientReview: {
+      client_name: string;
+    };
     ClientTelemetry: {
       paused?: boolean;
       stalls?: number;
@@ -4735,6 +4802,9 @@ export interface components {
       subtitle_burn_in?: boolean;
       subtitle_embedded: boolean;
       start_position?: number;
+    };
+    DecisionRedirect: {
+      redirect_uri: string;
     };
     Device: {
       id: string;
@@ -6554,6 +6624,10 @@ export interface components {
     RevisionCheck: {
       revision: number;
     };
+    RevocationRequest: {
+      token: string;
+      client_id: string;
+    };
     RunAttempt: {
       provider: components["schemas"]["Provider"];
       model?: string | null;
@@ -6698,6 +6772,17 @@ export interface components {
       code: string;
     };
     SignInPhase: "preparing" | "installing" | "waiting" | "testing";
+    SignInProvider: {
+      id: string;
+      issuer: string;
+      client_id: string;
+      status: string;
+    };
+    SignInProviderInput: {
+      issuer: string;
+      client_id: string;
+      client_secret: string;
+    };
     SignInStep: {
       phase: components["schemas"]["SignInPhase"];
       progress?: number | null;
@@ -6924,6 +7009,9 @@ export interface components {
       grant_type: string;
       client_id: string;
       device_code?: string | null;
+      code?: string | null;
+      redirect_uri?: string | null;
+      code_verifier?: string | null;
       refresh_token?: string | null;
       request_id?: string | null;
     };
@@ -8269,6 +8357,67 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Expiry"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  authorization_review: {
+    parameters: {
+      query: {
+        client_id: string;
+        redirect_uri: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClientReview"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  authorization_decide: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Decision"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DecisionRedirect"];
         };
       };
       default: {
@@ -15151,6 +15300,91 @@ export interface operations {
       };
     };
   };
+  sign_in_providers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInProvider"][];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  sign_in_provider_save: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignInProviderInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInProvider"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  sign_in_provider_remove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   setup_status: {
     parameters: {
       query?: never;
@@ -17373,6 +17607,35 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["DeviceAuthorization"];
         };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  token_revoke: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/x-www-form-urlencoded": components["schemas"]["RevocationRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       default: {
         headers: {

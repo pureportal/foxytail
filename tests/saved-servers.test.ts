@@ -5,8 +5,7 @@ import {
   savedServers,
   serverConnectionFromQr,
   serverConnection,
-  pairingChallenge,
-  deviceActivationUrl,
+  deviceChallenge,
   renameSavedServer,
 } from "../packages/sdk/src/index.ts";
 
@@ -184,29 +183,28 @@ test("invitation parser rejects ambiguous, credential-bearing and malformed link
 const authorization = {
   server_id: server.server_id,
   device_code: "a".repeat(64),
-  user_code: "12ABCDEF",
+  user_code: "BCDF-GHJK",
   verification_uri: "https://public.example/activate",
-  expires_at: "2030-06-01T12:00:00.123456Z",
+  expires_in: 600,
   interval: 5,
 };
 
-test("pairing QR uses the configured activation page and only its public user code", () => {
-  const parsed = pairingChallenge({ ...authorization, extra: "discarded" }, server.server_id);
-  assert.deepEqual(parsed, authorization);
-  const address = deviceActivationUrl(parsed);
-  assert.equal(address, "https://public.example/activate?code=12ABCDEF");
-  assert(!address.includes(authorization.device_code));
-  assert(!address.includes("extra"));
+test("device challenges link only the public user code on the configured activation page", () => {
+  const parsed = deviceChallenge({ ...authorization, extra: "discarded" }, server.server_id);
+  assert.equal(parsed.verification_uri_complete, "https://public.example/activate?code=BCDF-GHJK");
+  assert(!parsed.verification_uri_complete.includes(authorization.device_code));
+  assert(!JSON.stringify(parsed).includes("discarded"));
+  assert(Date.parse(parsed.expires_at) > Date.now());
 });
 
 test("development pairing accepts only loopback HTTP activation pages", () => {
   for (const host of ["127.0.0.1", "localhost", "[::1]"]) {
     const verification_uri = `http://${host}:43990/activate`;
     const challenge = { ...authorization, verification_uri };
-    assert.throws(() => pairingChallenge(challenge, server.server_id));
+    assert.throws(() => deviceChallenge(challenge, server.server_id));
     assert.equal(
-      deviceActivationUrl(pairingChallenge(challenge, server.server_id, true)),
-      `${verification_uri}?code=12ABCDEF`,
+      deviceChallenge(challenge, server.server_id, true).verification_uri_complete,
+      `${verification_uri}?code=BCDF-GHJK`,
     );
   }
   for (const verification_uri of [
@@ -219,20 +217,22 @@ test("development pairing accepts only loopback HTTP activation pages", () => {
     "http://localhost:43990/elsewhere",
   ]) {
     assert.throws(() =>
-      pairingChallenge({ ...authorization, verification_uri }, server.server_id, true),
+      deviceChallenge({ ...authorization, verification_uri }, server.server_id, true),
     );
   }
 });
 
-test("pairing responses reject another installation and malformed authorization fields", () => {
+test("device challenges reject another installation and malformed authorization fields", () => {
   const changes = [
     { server_id: "00000000-0000-4000-8000-000000000009" },
     { device_code: "short" },
     { device_code: "g".repeat(64) },
+    { user_code: "BCDFGHJK" },
     { user_code: "ABCD-EFGH" },
-    { user_code: "12abcdef" },
-    { expires_at: "1" },
-    { expires_at: "invalid" },
+    { user_code: "bcdf-ghjk" },
+    { expires_in: 0 },
+    { expires_in: 1801 },
+    { expires_in: "600" },
     { interval: 0 },
     { interval: 31 },
     { interval: 1.5 },
@@ -251,7 +251,7 @@ test("pairing responses reject another installation and malformed authorization 
     ...changes.map((change) => ({ ...authorization, ...change })),
   ])
     assert.throws(
-      () => pairingChallenge(value, server.server_id),
+      () => deviceChallenge(value, server.server_id),
       /invalid device authorization response/,
     );
 });
