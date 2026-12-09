@@ -42,7 +42,7 @@ pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
         },
     )?;
     options.methods = AuthMethods {
-        passkey: origin.scheme() == "https",
+        passkey: origin.scheme() == "https" || origin.host_str() == Some("localhost"),
         email: false,
         password: true,
     };
