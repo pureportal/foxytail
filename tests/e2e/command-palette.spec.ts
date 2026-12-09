@@ -1,10 +1,9 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, enterCredentials } from "./fixtures";
 import { designFixture } from "./support/design-fixture";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 }

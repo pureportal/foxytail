@@ -1,4 +1,12 @@
-import { test, expect, cardAction, changeServer, openScreen, recentlyAdded } from "./fixtures";
+import {
+  test,
+  expect,
+  cardAction,
+  changeServer,
+  openScreen,
+  recentlyAdded,
+  enterCredentials,
+} from "./fixtures";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "@foxytail/contracts";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
@@ -12,8 +20,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid navigation test schema");
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const initialResponse = await page.request.get("/api/v1/auth/me");

@@ -3,6 +3,7 @@ import {
   openScreen,
   openSettingsPage,
   showAdvancedSettings,
+  enterCredentials,
 } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 import type { Identity, DeviceAuthorization, components } from "@foxytail/contracts";
@@ -28,8 +29,7 @@ async function settings(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
@@ -154,7 +154,6 @@ test("pairing controls and lazy history fit a narrow viewport", async ({ page, r
 test("switching accounts clears pairing history and administration controls", async ({ page }) => {
   const identity = await settings(page);
   const account = await createAccount(page, identity.csrf, {
-    username: "pairing-history-child",
     name: "Pairing history child",
   });
   await page.reload();
@@ -176,7 +175,7 @@ test("switching accounts clears pairing history and administration controls", as
   try {
     await page.getByRole("button", { name: "Pairing history", exact: true }).click();
     await pending;
-    await switchAccount(page, account.username);
+    await switchAccount(page, account);
     await expect(page.getByRole("heading", { name: "Device pairing", exact: true })).toHaveCount(0);
   } finally {
     release();

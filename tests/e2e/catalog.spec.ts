@@ -1,4 +1,12 @@
-import { test, expect, browseLibrary, cardAction, openScreen, playFromCard } from "./fixtures";
+import {
+  test,
+  expect,
+  browseLibrary,
+  cardAction,
+  openScreen,
+  playFromCard,
+  enterCredentials,
+} from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -17,11 +25,10 @@ test("movie paging, search and favorites reach actual media and keep multilingua
   for (let index = 0; index < 55; index++)
     await copyFile(source, path.join(movies, `Page Movie ${String(index).padStart(2, "0")}.mp4`));
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
+      response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);

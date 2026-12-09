@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, stat } from "node:fs/promises";
@@ -9,8 +9,7 @@ import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

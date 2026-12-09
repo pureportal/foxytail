@@ -1,9 +1,8 @@
-import { test as base, expect, type Locator, type Page, type Request } from "@playwright/test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { spawn } from "node:child_process";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
-export { expect } from "@playwright/test";
+export { test, expect } from "@playwright/test";
 export type { Page, BrowserContext } from "@playwright/test";
 
 export async function openScreen(page: Page, name: string) {
@@ -80,24 +79,86 @@ async function openAccountSettings(page: Page) {
   await openSettingsPage(page, "Account");
 }
 
-export async function signOut(page: Page) {
-  await openAccountSettings(page);
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+export function signOutButton(page: Page) {
+  return page.locator(".account-actions").getByRole("button", { name: "Sign out", exact: true });
 }
 
-export const accountPassword = "E2E household account password";
+export async function signOut(page: Page) {
+  await openAccountSettings(page);
+  await signOutButton(page).click();
+}
+
+export const adminEmail = process.env.E2E_ADMIN_EMAIL!;
+
+export async function enterCredentials(
+  page: Page,
+  email = adminEmail,
+  password = process.env.E2E_ADMIN_PASSWORD!,
+) {
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("Password", { exact: true }).fill(password);
+}
+
+export async function signInAsAdmin(page: Page) {
+  await page.goto("/");
+  await enterCredentials(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
+}
+
+export interface HouseholdAccount {
+  id: string;
+  profile: string;
+  name: string;
+  email: string;
+}
+
+export async function recoveryLink(email: string, account?: string) {
+  const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
+  const origin = new URL(test.info().project.use.baseURL!).origin;
+  const output = await new Promise<string>((resolve, reject) => {
+    const child = spawn(
+      path.join(data, process.platform === "win32" ? "media-server.exe" : "media-server"),
+      ["admin", "recovery-link", email, ...(account ? ["--account", account] : [])],
+      {
+        env: {
+          ...process.env,
+          MEDIA_DATA_ROOT: data,
+          MEDIA_PUBLIC_BASE_URL: origin,
+          MEDIA_ALLOW_LOCAL_HTTP: "true",
+          MEDIA_AUTO_MIGRATE: "false",
+        },
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk));
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk));
+    child.on("error", reject);
+    child.on("exit", (code) =>
+      code === 0 ? resolve(stdout) : reject(new Error(`Recovery link failed: ${stderr}`)),
+    );
+  });
+  const link = output
+    .split("\n")
+    .map((line) => line.trim())
+    .findLast((line) => line.startsWith(`${origin}/auth-action#`));
+  expect(link).toBeTruthy();
+  return link!;
+}
 
 export async function createAccount(
   page: Page,
   csrf: string,
-  account: { username: string; name?: string; adult?: boolean; child?: boolean },
-) {
+  account: { name: string; adult?: boolean; child?: boolean },
+): Promise<HouseholdAccount> {
   const created = await page.request.post("/api/v1/accounts", {
     headers: { "X-CSRF-Token": csrf },
     data: {
-      username: account.username,
-      name: account.name ?? account.username,
-      password: accountPassword,
+      name: account.name,
       adult: account.adult ?? false,
       child: account.child ?? false,
     },
@@ -106,24 +167,20 @@ export async function createAccount(
   const { id } = (await created.json()) as { id: string };
   const directory = (await (
     await page.request.get(
-      `/api/v1/request-policy-profiles?query=${encodeURIComponent(account.username)}`,
+      `/api/v1/request-policy-profiles?query=${encodeURIComponent(account.name)}`,
     )
   ).json()) as { items: { id: string; account_name: string }[] };
-  const profile = directory.items.find((item) => item.account_name === account.username)?.id;
+  const profile = directory.items.find((item) => item.account_name === account.name)?.id;
   expect(profile).toBeTruthy();
-  return { id, profile: profile!, username: account.username };
+  const email = `${id}@example.test`;
+  await recoveryLink(email, account.name);
+  return { id, profile: profile!, name: account.name, email };
 }
 
-export async function signInAs(page: Page, username: string, password = accountPassword) {
-  await page.getByLabel("Username", { exact: true }).fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
-}
-
-export async function switchAccount(page: Page, username: string, password = accountPassword) {
+export async function switchAccount(page: Page, account: HouseholdAccount) {
   await signOut(page);
-  await signInAs(page, username, password);
+  await page.goto(await recoveryLink(account.email));
+  await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
 }
 
 export async function changeServer(page: Page) {
@@ -214,46 +271,3 @@ export async function respondToConfirmation(page: Page, accept: boolean) {
   const name = accept ? await dialog.getByRole("heading").innerText() : "Cancel";
   await dialog.getByRole("button", { name, exact: true }).click();
 }
-
-const windowMilliseconds = 61000;
-const attemptsFile = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "login-attempts.json");
-
-function recentAdminAttempts() {
-  if (!existsSync(attemptsFile)) return [];
-  const attempts: number[] = JSON.parse(readFileSync(attemptsFile, "utf8"));
-  return attempts.filter((attempt) => Date.now() - attempt < windowMilliseconds);
-}
-
-async function waitForLoginBudget() {
-  while (true) {
-    const attempts = recentAdminAttempts();
-    if (attempts.length < 6) return;
-    await delay(Math.max(1, attempts[0]! + windowMilliseconds - Date.now()));
-  }
-}
-
-export const test = base.extend<{ loginBudget: void }>({
-  loginBudget: [
-    async ({ page, baseURL }, use) => {
-      await waitForLoginBudget();
-      const origin = new URL(baseURL!).origin;
-      const record = (request: Request) => {
-        const url = new URL(request.url());
-        if (
-          url.origin === origin &&
-          url.pathname === "/api/v1/auth/login" &&
-          request.method() === "POST" &&
-          request.postDataJSON()?.username === "e2e-admin"
-        )
-          writeFileSync(attemptsFile, JSON.stringify([...recentAdminAttempts(), Date.now()]));
-      };
-      page.on("request", record);
-      try {
-        await use();
-      } finally {
-        page.off("request", record);
-      }
-    },
-    { auto: true, timeout: 75000 },
-  ],
-});

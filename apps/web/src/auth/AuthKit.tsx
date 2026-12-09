@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
-import { AuthThemeProvider, createAuthClient, type LegalLinks } from "@pureportal/auth-react";
+import { AuthThemeProvider, createAuthClient } from "@pureportal/auth-react";
 import "@pureportal/auth-react/styles.css";
 import { themeMetrics } from "@foxytail/design";
 import { useTheme } from "../theme/ThemeProvider";
 import "./auth.css";
 
 const client = createAuthClient({ locale: "en" });
-
-export const legal: LegalLinks = { terms: "", privacy: "" };
 
 export function AuthKit({ children }: { children: ReactNode }) {
   const { theme } = useTheme();

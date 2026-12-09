@@ -1,5 +1,5 @@
 import { providerCacheSignature } from "../fixtures/provider-cache";
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import { createHash } from "node:crypto";
 import pg from "pg";
 
@@ -19,8 +19,7 @@ test("provider search resolves canonical requests and keeps season and episode i
   let integration: string | undefined;
   try {
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();

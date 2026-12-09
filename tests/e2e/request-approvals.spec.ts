@@ -6,6 +6,7 @@ import {
   openRequestForm,
   createAccount,
   switchAccount,
+  enterCredentials,
 } from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 
@@ -14,18 +15,16 @@ test("an account's saved auto-approval policy advances its requests to monitorin
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const login = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      new URL(response.url()).pathname === "/auth/password/sign-in" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const account = await createAccount(page, identity.csrf, {
-    username: "auto-approved",
     name: "Auto-approved requests",
   });
   const profile = { id: account.profile };
@@ -57,7 +56,7 @@ test("an account's saved auto-approval policy advances its requests to monitorin
     ).auto_approve,
   ).toBe(false);
   await panel.screenshot({ path: "test-results/request-approval-policy-mobile.png" });
-  await switchAccount(page, account.username);
+  await switchAccount(page, account);
   await openScreen(page, "Requests");
   const form = await openRequestForm(page);
   await form.getByLabel("Title", { exact: true }).fill("Approved by profile policy");

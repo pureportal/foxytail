@@ -5,6 +5,7 @@ import {
   openSettingsPage,
   showAdvancedSettings,
   respondToConfirmation,
+  enterCredentials,
 } from "./fixtures";
 import type { Page } from "@playwright/test";
 import type { Integration } from "@foxytail/contracts";
@@ -17,8 +18,7 @@ import { removeTestLibraries } from "./support/library-cleanup";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -131,11 +131,7 @@ test("indexers are added, edited and removed", async ({ page }) => {
   }
 });
 
-test("users get library access on creation and administrators can reset passwords", async ({
-  page,
-  playwright,
-  baseURL,
-}) => {
+test("users get library access on creation and administrators can change it", async ({ page }) => {
   const headers = await signIn(page);
   const libraryName = `Shared ${randomUUID().slice(0, 8)}`;
   const folder = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, libraryName);
@@ -147,48 +143,33 @@ test("users get library access on creation and administrators can reset password
   expect(library.ok()).toBe(true);
   const { id: libraryId } = await library.json();
   try {
-    const username = `user-${randomUUID().slice(0, 8)}`;
+    const accountName = `User ${randomUUID().slice(0, 8)}`;
     await page.setViewportSize({ width: 390, height: 844 });
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Users");
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     const form = page.getByRole("form", { name: "Create account", exact: true });
-    await form.getByLabel("Username", { exact: true }).fill(username);
-    await form.getByLabel("Password", { exact: true }).fill("first-password-123");
+    await form.getByLabel("Name", { exact: true }).fill(accountName);
     await expect(form.getByRole("checkbox", { name: libraryName, exact: true })).toBeChecked();
     await expect(form.getByLabel("Administrator", { exact: true })).toHaveCount(0);
     await form.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(form).toHaveCount(0);
     const card = page
       .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { name: username, exact: true }) });
+      .filter({ has: page.getByRole("heading", { name: accountName, exact: true }) });
     const access = card.getByRole("checkbox", { name: libraryName, exact: true });
     await expect(access).toBeChecked();
     await access.uncheck();
     await expect(access).toBeEnabled();
     const granted = async () => {
-      const accounts: { username: string; libraries: string[] }[] = await (
+      const accounts: { name: string; libraries: string[] }[] = await (
         await page.request.get("/api/v1/accounts")
       ).json();
       return accounts
-        .find((account) => account.username === username)!
+        .find((account) => account.name === accountName)!
         .libraries.includes(libraryId);
     };
     await expect.poll(granted).toBe(false);
-    await card.getByRole("button", { name: "Reset password", exact: true }).click();
-    const reset = page.getByRole("form", { name: "Reset password", exact: true });
-    await reset.getByLabel("Password", { exact: true }).fill("second-password-123");
-    await reset.getByRole("button", { name: "Reset password", exact: true }).click();
-    await expect(reset).toHaveCount(0);
-    const client = await playwright.request.newContext({ baseURL });
-    try {
-      const signedIn = await client.post("/api/v1/auth/login", {
-        data: { username, password: "second-password-123" },
-      });
-      expect(signedIn.ok()).toBe(true);
-    } finally {
-      await client.dispose();
-    }
   } finally {
     await removeTestLibraries([libraryId]);
   }

@@ -1,4 +1,4 @@
-import { expect, test, nowPlaying, openScreen } from "./fixtures";
+import { expect, test, nowPlaying, openScreen, enterCredentials } from "./fixtures";
 import { createMusicCatalog, removeMusicCatalog } from "../fixtures/music-catalog";
 
 test("music tracks reach later catalog pages, join playlists and play actual audio", async ({
@@ -6,11 +6,10 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
 }) => {
   test.setTimeout(180000);
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const login = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
+      response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);

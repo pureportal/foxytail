@@ -6,6 +6,7 @@ import {
   playFromCard,
   recentlyAdded,
   subtitleChoices,
+  enterCredentials,
 } from "./fixtures";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, copyFile, readFile, realpath, writeFile, stat } from "node:fs/promises";
@@ -49,8 +50,7 @@ test("import review copies selected video captions and plays their original cues
   let integration: string | undefined;
   try {
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();

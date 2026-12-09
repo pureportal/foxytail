@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -33,8 +33,7 @@ for (const unconfirmed of [false, true])
         await db.connect();
         await db.query(`SET search_path TO "${process.env.MEDIA_DB_SCHEMA!}",public`);
         await page.goto("/");
-        await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-        await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+        await enterCredentials(page);
         await page.getByRole("button", { name: "Sign in", exact: true }).click();
         await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
         const identity = await (await page.request.get("/api/v1/auth/me")).json();

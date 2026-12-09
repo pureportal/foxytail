@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, enterCredentials } from "./fixtures";
 import { checkMultiFilters, installMultiFilterFixtures } from "./support/multi-filters";
 
 for (const screen of ["Movies", "Series"] as const) {
@@ -7,8 +7,7 @@ for (const screen of ["Movies", "Series"] as const) {
       await page.setViewportSize({ width, height: 800 });
       await installMultiFilterFixtures(page, screen);
       await page.goto("/");
-      await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-      await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+      await enterCredentials(page);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       await page.goto(`/${screen.toLowerCase()}`);

@@ -1,4 +1,4 @@
-import { test, expect, openScreen, type Page } from "./fixtures";
+import { test, expect, openScreen, type Page, enterCredentials } from "./fixtures";
 import type { Identity } from "../../packages/contracts/src/index";
 import { renderer } from "./support/device-renderer";
 
@@ -6,10 +6,10 @@ test.use({ viewport: { width: 1280, height: 860 } });
 
 async function administrator(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
-    (response) => response.url().endsWith("/auth/login") && response.request().method() === "POST",
+    (response) =>
+      response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   return (await (await signedIn).json()) as Identity;

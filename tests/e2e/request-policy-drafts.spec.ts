@@ -1,17 +1,24 @@
-import { test, expect, type Page, openScreen, openSettingsPage, createAccount } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  openSettingsPage,
+  createAccount,
+  enterCredentials,
+  signOutButton,
+} from "./fixtures";
 import type { Identity, RequestPolicy } from "@foxytail/contracts";
 import AxeBuilder from "@axe-core/playwright";
 
 async function openPolicy(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const account = await createAccount(page, identity.csrf, {
-    username: `policy-draft-${Date.now()}`,
     name: "Policy draft account",
     adult: true,
   });
@@ -95,7 +102,7 @@ test("request policy profile and protected scope changes require discarding the 
     (
       await page.request.put("/api/v1/protected/pin", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { password: process.env.E2E_ADMIN_PASSWORD!, pin },
+        data: { pin },
       })
     ).ok(),
   ).toBe(true);
@@ -199,7 +206,7 @@ test("signing out keeps unsaved policy drafts until discarded", async ({ page })
   await page.setViewportSize({ width: 1440, height: 1000 });
   await panel.getByLabel("Unlimited", { exact: true }).uncheck();
   await openSettingsPage(page, "Account");
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOutButton(page).click();
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   const retained: Identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -208,7 +215,7 @@ test("signing out keeps unsaved policy drafts until discarded", async ({ page })
   await expect(panel.getByLabel("Unlimited", { exact: true })).not.toBeChecked();
   await expect(panel.getByLabel("Requests per 24 hours", { exact: true })).toHaveValue("");
   await openSettingsPage(page, "Account");
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOutButton(page).click();
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
 });

@@ -31,7 +31,7 @@ const environment = {
   MEDIA_AUTO_MIGRATE: "true",
   MEDIA_CACHE_MAX_BYTES: "67108864",
   MEDIA_WEB_ROOT: path.join(data, "web"),
-  MEDIA_BOOTSTRAP_PASSWORD: process.env.E2E_ADMIN_PASSWORD,
+  MEDIA_PASSWORD_BREACH_CHECK: "false",
 };
 async function execute(executable, args) {
   const child = spawn(executable, args, {
@@ -40,16 +40,12 @@ async function execute(executable, args) {
     stdio: ["ignore", "inherit", "inherit"],
     windowsHide: true,
   });
-  const completed = new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     child.on("error", reject);
     child.on("exit", (code) =>
       code === 0 ? resolve() : reject(new Error(`Command failed (${code})`)),
     );
   });
-  await Promise.all([
-    completed,
-    executable === binary ? registerProcess(child) : Promise.resolve(),
-  ]);
 }
 async function registerProcess(child) {
   if (!Number.isInteger(child.pid) || child.pid < 1)
@@ -73,7 +69,7 @@ await copyFile(
   ),
   binary,
 );
-await execute(binary, ["admin", "bootstrap", "--username", "e2e-admin"]);
+await execute(binary, ["migrate"]);
 const backendHash = createHash("sha256");
 for await (const chunk of createReadStream(binary)) backendHash.update(chunk);
 const database = new pg.Client({

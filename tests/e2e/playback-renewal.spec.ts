@@ -1,4 +1,4 @@
-import { test, expect, nowPlaying, openScreen } from "./fixtures";
+import { test, expect, nowPlaying, openScreen, enterCredentials } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 
 test("a retired session's delayed renewal failure leaves its replacement playing", async ({
@@ -6,11 +6,10 @@ test("a retired session's delayed renewal failure leaves its replacement playing
 }) => {
   await page.clock.install();
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
+      response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);

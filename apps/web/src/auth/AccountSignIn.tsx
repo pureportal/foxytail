@@ -4,7 +4,7 @@ import { setup_status, type Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { SectionSpinner } from "../Spinner";
-import { AuthKit, legal } from "./AuthKit";
+import { AuthKit } from "./AuthKit";
 
 export function AccountSignIn({
   api,
@@ -54,7 +54,7 @@ export function AccountSignIn({
           {setupRequired ? (
             <SetupScreen onSignedIn={signedIn} />
           ) : (
-            <SignInScreen legal={legal} returnTo="/" onSignedIn={signedIn} />
+            <SignInScreen returnTo="/" onSignedIn={signedIn} />
           )}
         </AuthKit>
       )}

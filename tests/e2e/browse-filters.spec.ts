@@ -1,4 +1,12 @@
-import { test, expect, openFilters, openScreen, openSettingsPage, type Page } from "./fixtures";
+import {
+  test,
+  expect,
+  openFilters,
+  openScreen,
+  openSettingsPage,
+  type Page,
+  enterCredentials,
+} from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -18,8 +26,7 @@ const libraries: string[] = [];
 
 async function signIn(page: Page, target = "/") {
   await page.goto(target);
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 

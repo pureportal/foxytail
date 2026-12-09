@@ -1,5 +1,5 @@
 import { AuthActionPage } from "@pureportal/auth-react";
-import { AuthKit, legal } from "./AuthKit";
+import { AuthKit } from "./AuthKit";
 
 export function AuthAction() {
   return (
@@ -8,8 +8,7 @@ export function AuthAction() {
         <AuthActionPage
           signInUrl="/"
           securityUrl="/settings/account"
-          legal={legal}
-          onSignedIn={() => {}}
+          onSignedIn={(destination) => window.location.assign(destination)}
         />
       </AuthKit>
     </main>

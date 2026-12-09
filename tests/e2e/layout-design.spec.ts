@@ -235,8 +235,8 @@ test("sign-in layout and labeled actions fit the live application at 320px", asy
 }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
-  await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
   await fitsViewport(page);
   const servers = page.getByRole("button", { name: "Change server", exact: true });
   await servers.click();

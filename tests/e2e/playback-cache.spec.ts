@@ -5,6 +5,7 @@ import {
   playFromCard,
   recentlyAdded,
   subtitleChoices,
+  enterCredentials,
 } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -17,8 +18,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid cache fixture schema");
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

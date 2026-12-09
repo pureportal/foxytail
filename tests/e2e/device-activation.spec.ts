@@ -7,7 +7,8 @@ import {
   type Page,
   type BrowserContext,
   createAccount,
-  accountPassword,
+  enterCredentials,
+  recoveryLink,
 } from "./fixtures";
 import type { Identity, DeviceAuthorization } from "@foxytail/contracts";
 
@@ -17,8 +18,7 @@ async function openActivation(page: Page, code: string) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto(`/activate?code=${encodeURIComponent(code)}`);
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
@@ -173,16 +173,14 @@ test("activation binds approval to the signed-in account", async ({ page, browse
   await openActivation(page, challenge.user_code);
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const viewer = await createAccount(page, identity.csrf, {
-    username: `viewer-${randomUUID().slice(0, 8)}`,
     name: "Viewer",
   });
   const context = await browser.newContext();
   try {
     const other = await context.newPage();
+    await other.goto(await recoveryLink(viewer.email));
+    await expect(other.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
     await other.goto(`/activate?code=${encodeURIComponent(challenge.user_code)}`);
-    await other.getByLabel("Username", { exact: true }).fill(viewer.username);
-    await other.getByLabel("Password", { exact: true }).fill(accountPassword);
-    await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(other.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
     await expect(other.getByText("Viewer", { exact: true })).toBeVisible();
     await other.getByRole("button", { name: "Approve device", exact: true }).click();

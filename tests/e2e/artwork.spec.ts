@@ -9,6 +9,7 @@ import {
   signOut,
   createAccount,
   switchAccount,
+  enterCredentials,
 } from "./fixtures";
 import { copyFile, mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -22,11 +23,10 @@ const data = path.resolve("data", schema);
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      new URL(response.url()).pathname === "/auth/password/sign-in" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -40,7 +40,7 @@ async function unlockProtected(page: Page, csrf: string) {
     (
       await page.request.put("/api/v1/protected/pin", {
         headers: { "X-CSRF-Token": csrf },
-        data: { pin: "654321", password: process.env.E2E_ADMIN_PASSWORD! },
+        data: { pin: "654321" },
       })
     ).status(),
   ).toBe(204);
@@ -196,15 +196,14 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
         .toBe(512);
       if (transition === "sign-out") {
         await signOut(page);
-        await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-        await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+        await enterCredentials(page);
         await page.getByRole("button", { name: "Sign in", exact: true }).click();
       } else if (transition === "account") {
         const account = await createAccount(page, csrf, {
-          username: `artwork-scope-${randomUUID().slice(0, 8)}`,
+          name: `artwork-scope-${randomUUID().slice(0, 8)}`,
           adult: true,
         });
-        await switchAccount(page, account.username);
+        await switchAccount(page, account);
       } else {
         await changeServer(page);
         await expect(

@@ -12,7 +12,6 @@ async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.r
         session_id: "brand-session",
         profile_id: "brand-profile",
         profile_name: "Test",
-        username: "test",
         csrf: "test-csrf",
         permissions_version: "1",
         admin: true,

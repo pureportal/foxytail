@@ -1,4 +1,4 @@
-import { test, expect, openScreen, openRequestForm } from "./fixtures";
+import { test, expect, openScreen, openRequestForm, enterCredentials } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { paginatedNewznabFixture } from "../fixtures/paginated-newznab";
@@ -21,8 +21,7 @@ test("release review pages stored results and recovers after automatic history r
   try {
     await database.connect();
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();

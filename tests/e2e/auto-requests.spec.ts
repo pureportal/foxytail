@@ -1,5 +1,5 @@
 import pg from "pg";
-import { expect, test } from "./fixtures";
+import { expect, test, enterCredentials } from "./fixtures";
 import { discoverFixture } from "./support/discover-fixture";
 
 function database() {
@@ -93,8 +93,7 @@ test("the server keeps list rules with ratings and works through franchises", as
       `INSERT INTO "${schema}".tmdb_titles(entity,provider_id,title,release_date,fetched_at) VALUES('movie','990002','Auto Saga One','2020-01-01',now()),('movie','990003','Auto Saga Two',NULL,now())`,
     );
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();

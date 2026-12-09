@@ -1,4 +1,9 @@
-import { openPlayerTracks, respondToConfirmation, audioChoices } from "./fixtures";
+import {
+  openPlayerTracks,
+  respondToConfirmation,
+  audioChoices,
+  enterCredentials,
+} from "./fixtures";
 import { test, expect, type Page } from "./fixtures";
 import type { Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -48,8 +53,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
 }) => {
   const schema = process.env.MEDIA_DB_SCHEMA!;
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -197,8 +201,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -317,8 +320,7 @@ test("custom orders persist per profile and expected gaps retain dates and rever
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

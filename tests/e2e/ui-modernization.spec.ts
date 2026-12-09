@@ -10,6 +10,7 @@ import {
   playFromCard,
   recentlyAdded,
   showAdvancedSettings,
+  enterCredentials,
 } from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
 import { sectionFolder } from "../support/library-sections";
@@ -31,8 +32,7 @@ async function signIn(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
@@ -213,13 +213,11 @@ test.describe.serial("Modernized interface", () => {
     await disclosure.click();
     const form = page.getByRole("form", { name: "Create account", exact: true });
     await form.getByRole("button", { name: "Create account", exact: true }).click();
-    await expect(form.getByLabel("Username", { exact: true })).toBeFocused();
-    await form.getByLabel("Username", { exact: true }).fill("ui-account");
+    await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
     await form.getByLabel("Name", { exact: true }).fill("UI account");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Keep editing", exact: true }).click();
     await expect(form.getByLabel("Name", { exact: true })).toHaveValue("UI account");
-    await form.getByLabel("Password", { exact: true }).fill("UI account password 2026");
     await form.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(form).toHaveCount(0);
     const accounts = await (await page.request.get("/api/v1/accounts")).json();

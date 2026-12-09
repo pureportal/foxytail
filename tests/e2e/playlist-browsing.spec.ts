@@ -1,11 +1,18 @@
-import { test, expect, type Page, openScreen, createAccount, switchAccount } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  createAccount,
+  switchAccount,
+  enterCredentials,
+} from "./fixtures";
 import type { Identity, PlaylistPage } from "@foxytail/contracts";
 import pg from "pg";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
@@ -122,7 +129,6 @@ test("a delayed playlist page cannot restore names after an account switch", asy
   const identity = await signIn(page);
   await withPlaylists(identity, 101, async () => {
     const child = await createAccount(page, identity.csrf, {
-      username: "playlist-browsing-child",
       name: "Playlist browsing child",
     });
     await openScreen(page, "Music");
@@ -153,7 +159,7 @@ test("a delayed playlist page cannot restore names after an account switch", asy
     try {
       await panel.getByRole("button", { name: "Next playlists", exact: true }).click();
       await pending;
-      await switchAccount(page, child.username);
+      await switchAccount(page, child);
       expect(
         ((await (await page.request.get("/api/v1/auth/me")).json()) as Identity).account_id,
       ).toBe(child.id);

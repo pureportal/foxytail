@@ -4,6 +4,7 @@ import {
   nowPlaying,
   createAccount,
   switchAccount,
+  enterCredentials,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
@@ -14,8 +15,7 @@ async function signIn(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
@@ -253,7 +253,6 @@ test("a late smart playlist response cannot restore another account's tracks", a
     expect(created.status()).toBe(200);
     const { id } = await created.json();
     const child = await createAccount(page, identity.csrf, {
-      username: "smart-playlist-child",
       name: "Playlist child",
     });
     let release!: () => void;
@@ -283,7 +282,7 @@ test("a late smart playlist response cannot restore another account's tracks", a
     try {
       await panel.getByRole("button", { name: "Parent smart selection", exact: true }).click();
       await pending;
-      await switchAccount(page, child.username);
+      await switchAccount(page, child);
       const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
       expect(current.account_id).toBe(child.id);
       expect(current.admin).toBe(false);

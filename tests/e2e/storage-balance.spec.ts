@@ -1,4 +1,11 @@
-import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
+import {
+  test,
+  expect,
+  openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
+  enterCredentials,
+} from "./fixtures";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sectionFolder } from "../support/library-sections";
@@ -7,8 +14,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   page,
 }) => {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

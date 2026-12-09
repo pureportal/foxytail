@@ -1,4 +1,11 @@
-import { test, expect, openScreen, openSettingsPage, showAdvancedSettings } from "./fixtures";
+import {
+  test,
+  expect,
+  openScreen,
+  openSettingsPage,
+  showAdvancedSettings,
+  enterCredentials,
+} from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -6,8 +13,7 @@ import { sectionFolder } from "../support/library-sections";
 
 test("scan schedules persist, discover actual files and reject stale edits", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

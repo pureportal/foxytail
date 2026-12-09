@@ -1,4 +1,11 @@
-import { test, expect, type Page, type BrowserContext, openScreen } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  type BrowserContext,
+  openScreen,
+  enterCredentials,
+} from "./fixtures";
 import type { Identity } from "@foxytail/contracts";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -10,8 +17,7 @@ async function openPlaylists(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();

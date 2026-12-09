@@ -14,6 +14,9 @@ import {
   createAccount,
   playFromCard,
   switchAccount,
+  enterCredentials,
+  adminEmail,
+  recoveryLink,
 } from "./fixtures";
 import { test, expect, type Page, type BrowserContext } from "./fixtures";
 import { cp } from "node:fs/promises";
@@ -25,12 +28,8 @@ import { withMusicLibrary } from "./music-fixture";
 import { sectionFolder } from "../support/library-sections";
 const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
 let adminCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
-async function signIn(
-  page: Page,
-  username = "e2e-admin",
-  password = process.env.E2E_ADMIN_PASSWORD!,
-) {
-  if (username === "e2e-admin" && adminCookies.length) {
+async function signIn(page: Page) {
+  if (adminCookies.length) {
     await page.context().addCookies(adminCookies);
     if ((await page.request.get("/api/v1/auth/me")).ok()) {
       await page.goto("/");
@@ -40,11 +39,10 @@ async function signIn(
     await page.context().clearCookies();
   }
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  if (username === "e2e-admin") adminCookies = await page.context().cookies();
+  adminCookies = await page.context().cookies();
 }
 function shelfCard(page: Page, shelf: "movies" | "music", title: string) {
   return page
@@ -64,15 +62,16 @@ function videoPlayer(page: Page) {
 test.describe.serial("Real server workflows", () => {
   test("sign-in failures and library scanning", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+    await enterCredentials(page, adminEmail, "wrong-password");
     const rejected = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/auth/login") && response.request().method() === "POST",
+        response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     expect((await rejected).status()).toBe(401);
-    await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
+    await expect(page.getByRole("alert")).toContainText(
+      "Sign-in failed. Check your email address and password.",
+    );
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
@@ -804,16 +803,20 @@ test.describe.serial("Real server workflows", () => {
       .getByRole("checkbox")
       .all())
       await library.uncheck();
-    await accountForm.getByLabel("Username", { exact: true }).fill("e2e-viewer");
-    await accountForm
-      .getByLabel("Password", { exact: true })
-      .fill(process.env.E2E_VIEWER_PASSWORD!);
+    await accountForm.getByLabel("Name", { exact: true }).fill("e2e-viewer");
     await accountForm.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(accountForm).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
+    const accounts: { id: string; name: string }[] = await (
+      await page.request.get("/api/v1/accounts")
+    ).json();
+    const viewerEmail = `${accounts.find((account) => account.name === "e2e-viewer")!.id}@example.test`;
+    const viewerLink = await recoveryLink(viewerEmail, "e2e-viewer");
     await signOut(page);
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-    await signIn(page, "e2e-viewer", process.env.E2E_VIEWER_PASSWORD!);
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await page.goto(viewerLink);
+    await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
+    await page.goto("/");
     await expect(page.locator(".media-poster")).toHaveCount(0);
     const viewer = await (await page.request.get("/api/v1/auth/me")).json();
     expect(
@@ -833,7 +836,7 @@ test.describe.serial("Real server workflows", () => {
     await requestForm.getByRole("button", { name: "Request", exact: true }).click();
     await expect(page.getByText("Waiting for approval", { exact: true })).toBeVisible();
     await signOut(page);
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await signIn(page);
     await openScreen(page, "Requests");
     const requested = page.locator("li").filter({
@@ -926,8 +929,7 @@ test.describe.serial("Real server workflows", () => {
   });
   test("account switching rejects old queue requests and playback tickets", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();
@@ -935,7 +937,6 @@ test.describe.serial("Real server workflows", () => {
     await withMusicLibrary(page, "Profile scope music", async () => {
       {
         const account = await createAccount(page, identity.csrf, {
-          username: "queue-scope",
           name: "Queue scope verification",
           adult: true,
         });
@@ -968,7 +969,7 @@ test.describe.serial("Real server workflows", () => {
         expect(session.ok()).toBe(true);
         const playback = await session.json();
         expect((await page.request.get(playback.media_url)).ok()).toBe(true);
-        await switchAccount(page, account.username);
+        await switchAccount(page, account);
         await expect
           .poll(async () => (await (await page.request.get("/api/v1/auth/me")).json()).account_id)
           .toBe(account.id);

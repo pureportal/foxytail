@@ -1,4 +1,4 @@
-import { test, expect, nowPlaying, openScreen } from "./fixtures";
+import { test, expect, nowPlaying, openScreen, enterCredentials } from "./fixtures";
 import { providerCacheSignature } from "../fixtures/provider-cache";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -70,8 +70,7 @@ test("album requests require one complete edition and recover playable catalog t
   try {
     await db.connect();
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/auth/me")).json();

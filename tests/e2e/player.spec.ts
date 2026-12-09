@@ -15,6 +15,7 @@ import {
   subtitleChoices,
   test,
   type Page,
+  enterCredentials,
 } from "./fixtures";
 import { sectionFolder } from "../support/library-sections";
 
@@ -104,8 +105,7 @@ Dialogue: 0,0:00:40.00,0:01:20.00,Default,,0,0,0,,Later styled caption
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 }

@@ -1,4 +1,4 @@
-import { respondToConfirmation, openScreen } from "./fixtures";
+import { respondToConfirmation, openScreen, enterCredentials } from "./fixtures";
 import { test, expect, type Page, addCollectionItems, createCollection } from "./fixtures";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
@@ -90,8 +90,7 @@ test("saved canonical series and music releases open their actual catalog views"
 
 async function login(page: import("@playwright/test").Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await page.request.get("/api/v1/auth/me")).json();
@@ -220,7 +219,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
       (
         await page.request.put("/api/v1/protected/pin", {
           headers: { "X-CSRF-Token": identity.csrf },
-          data: { pin: "123456", password: process.env.E2E_ADMIN_PASSWORD },
+          data: { pin: "123456" },
         })
       ).status(),
     ).toBe(204);

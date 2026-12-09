@@ -1,5 +1,5 @@
 import { providerCacheSignature } from "../fixtures/provider-cache";
-import { test, expect, cardAction, recentlyAdded } from "./fixtures";
+import { test, expect, cardAction, recentlyAdded, enterCredentials } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -14,8 +14,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
   if (!/^e2e_[a-f0-9]{16}$/.test(schema))
     throw new Error("Invalid metadata-operation fixture schema");
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity = await (await page.request.get("/api/v1/auth/me")).json();

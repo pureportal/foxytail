@@ -1,4 +1,4 @@
-import { expect, openScreen, test, type Page } from "./fixtures";
+import { expect, openScreen, test, type Page, enterCredentials } from "./fixtures";
 
 const movie = (id: number, title: string, extra: Record<string, unknown> = {}) => ({
   id: String(id),
@@ -63,8 +63,7 @@ async function mockAcquisitionIntegrations(page: Page) {
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 }
@@ -429,7 +428,7 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
     (
       await page.request.put("/api/v1/protected/pin", {
         headers,
-        data: { pin: "3579", password: process.env.E2E_ADMIN_PASSWORD },
+        data: { pin: "3579" },
       })
     ).status(),
   ).toBe(204);

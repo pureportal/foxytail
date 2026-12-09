@@ -7,10 +7,10 @@ import {
   openRequestForm,
   createAccount,
   switchAccount,
+  enterCredentials,
 } from "./fixtures";
 import type { Identity, RequestPolicy, RequestQuotaUsage } from "@foxytail/contracts";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
 
 test("an unlocked administrator sets another account's protected limit without viewing its usage", async ({
   page,
@@ -22,13 +22,12 @@ test("an unlocked administrator sets another account's protected limit without v
     (
       await page.request.put("/api/v1/protected/pin", {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { password: process.env.E2E_ADMIN_PASSWORD!, pin },
+        data: { pin },
       })
     ).status(),
   ).toBe(204);
   const target = (
     await createAccount(page, identity.csrf, {
-      username: "protected-quota",
       name: "Protected quota account",
       adult: true,
     })
@@ -93,11 +92,10 @@ test("an unlocked administrator sets another account's protected limit without v
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      new URL(response.url()).pathname === "/auth/password/sign-in" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -112,7 +110,6 @@ test("a limited account enforces its saved request limit and cannot create a byp
   await page.setViewportSize({ width: 390, height: 844 });
   const identity = await signIn(page);
   const limited = await createAccount(page, identity.csrf, {
-    username: "limited-requests",
     name: "Limited requests",
   });
   const child = { id: limited.profile };
@@ -130,7 +127,7 @@ test("a limited account enforces its saved request limit and cannot create a byp
   );
   await panel.getByRole("button", { name: "Save policy", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await switchAccount(page, limited.username);
+  await switchAccount(page, limited);
   await openScreen(page, "Requests");
   await expect(page.getByText("2 of 2 new requests remaining", { exact: true })).toBeVisible();
   const form = page.getByRole("form", { name: "Request a title", exact: true });
@@ -171,7 +168,7 @@ test("a limited account enforces its saved request limit and cannot create a byp
     (
       await page.request.post("/api/v1/accounts", {
         headers: { "X-CSRF-Token": current.csrf },
-        data: { username: "bypass", password: randomUUID(), adult: false },
+        data: { name: "bypass", adult: false },
       })
     ).status(),
   ).toBe(403);
@@ -237,7 +234,7 @@ test("quota account pages find other accounts and keep the selected limit outsid
   const identity = await signIn(page);
   const created = await page.request.post("/api/v1/accounts", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { username: "quota-directory-user", password: randomUUID(), adult: false, admin: false },
+    data: { name: "quota-directory-user", adult: false, admin: false },
   });
   expect(created.status()).toBe(200);
   const account: { id: string } = await created.json();
@@ -253,13 +250,10 @@ test("quota account pages find other accounts and keep the selected limit outsid
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO "${schema}".accounts(id,username,password_hash) SELECT gen_random_uuid(),'quota-directory-'||lpad(n::text,4,'0'),'unused' FROM generate_series(0,100) n`,
+      `WITH directory AS (INSERT INTO "${schema}".users(email) SELECT 'quota-directory-'||lpad(n::text,4,'0')||'@example.test' FROM generate_series(0,100) n RETURNING id,email), members AS (INSERT INTO "${schema}".accounts(id) SELECT id FROM directory) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,'Directory '||substring(email from 17 for 4) FROM directory`,
     );
     await db.query(
-      `INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),a.id,'Directory '||substring(a.username from 17) FROM "${schema}".accounts a WHERE a.username ~ '^quota-directory-[0-9]{4}$'`,
-    );
-    await db.query(
-      `WITH literal AS (INSERT INTO "${schema}".accounts(id,username,password_hash) VALUES(gen_random_uuid(),'quota-directory-literal','unused') RETURNING id) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,$1 FROM literal`,
+      `WITH literal AS (INSERT INTO "${schema}".users(email) VALUES('quota-directory-literal@example.test') RETURNING id), member AS (INSERT INTO "${schema}".accounts(id) SELECT id FROM literal) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,$1 FROM literal`,
       ["Literal %_\\ α"],
     );
     await openScreen(page, "Settings");
@@ -270,11 +264,14 @@ test("quota account pages find other accounts and keep the selected limit outsid
     await search.fill("quota-directory");
     await panel.getByRole("button", { name: "Search accounts", exact: true }).click();
     await expect(
-      chooser.getByRole("option", { name: "quota-directory-0000 / Directory 0000", exact: true }),
+      chooser.getByRole("option", {
+        name: "quota-directory-0000@example.test / Directory 0000",
+        exact: true,
+      }),
     ).toHaveCount(1);
     expect(await chooser.getByRole("option").count()).toBeLessThanOrEqual(51);
     await panel.getByRole("button", { name: "Next accounts", exact: true }).click();
-    await chooser.selectOption({ label: "quota-directory-0050 / Directory 0050" });
+    await chooser.selectOption({ label: "quota-directory-0050@example.test / Directory 0050" });
     const selected = await chooser.inputValue();
     await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
     await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
@@ -293,7 +290,10 @@ test("quota account pages find other accounts and keep the selected limit outsid
     expect(policy.daily_limit).toBe(3);
     await panel.getByRole("button", { name: "Previous accounts", exact: true }).click();
     await expect(
-      chooser.getByRole("option", { name: "quota-directory-0000 / Directory 0000", exact: true }),
+      chooser.getByRole("option", {
+        name: "quota-directory-0000@example.test / Directory 0000",
+        exact: true,
+      }),
     ).toHaveCount(1);
     await expect(chooser).toHaveValue(selected);
     expect(await chooser.getByRole("option").count()).toBeLessThanOrEqual(51);
@@ -302,7 +302,7 @@ test("quota account pages find other accounts and keep the selected limit outsid
     await expect(chooser.getByRole("option")).toHaveCount(2);
     await expect(
       chooser.getByRole("option", {
-        name: "quota-directory-literal / Literal %_\\ α",
+        name: "quota-directory-literal@example.test / Literal %_\\ α",
         exact: true,
       }),
     ).toHaveCount(1);
@@ -321,7 +321,7 @@ test("quota account pages find other accounts and keep the selected limit outsid
   } finally {
     try {
       await db.query(
-        `DELETE FROM "${schema}".accounts WHERE id=$1 OR username LIKE 'quota-directory-%'`,
+        `DELETE FROM "${schema}".users WHERE id=$1 OR email LIKE 'quota-directory-%'`,
         [account.id],
       );
     } finally {

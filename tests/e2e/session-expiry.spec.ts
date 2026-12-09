@@ -2,15 +2,23 @@ import { randomUUID, randomInt } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  openSettingsPage,
+  enterCredentials,
+} from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
-  const signedIn = page.waitForResponse((response) => response.url().endsWith("/auth/login"));
+  await enterCredentials(page);
+  const signedIn = page.waitForResponse((response) =>
+    response.url().endsWith("/auth/password/sign-in"),
+  );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
@@ -18,7 +26,7 @@ async function signIn(page: Page) {
 }
 
 test("server sign-out clears playing audio and OS media metadata", async ({ page }) => {
-  const identity = await signIn(page);
+  await signIn(page);
   await withMusicLibrary(page, "Session expiry audio", async () => {
     await openScreen(page, "Music");
     await page
@@ -37,12 +45,13 @@ test("server sign-out clears playing audio and OS media metadata", async ({ page
       .toBe("Synthetic Track");
     expect(
       (
-        await page.request.post("/api/v1/auth/logout", {
-          headers: { "X-CSRF-Token": identity.csrf },
+        await page.request.post("/auth/sign-out", {
+          headers: { origin: new URL(page.url()).origin },
+          data: {},
         })
-      ).status(),
-    ).toBe(204);
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
+      ).ok(),
+    ).toBe(true);
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible({
       timeout: 25000,
     });
     await expect(dock).toHaveCount(0);
@@ -64,7 +73,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
       (
         await page.request.put("/api/v1/protected/pin", {
           headers,
-          data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
+          data: { pin },
         })
       ).status(),
     ).toBe(204);
@@ -109,13 +118,20 @@ for (const change of ["session expires", "PIN resets"] as const) {
           .getByText("Private Fixture", { exact: true }),
       ).toBeVisible();
       if (change === "session expires") {
-        expect((await page.request.post("/api/v1/auth/logout", { headers })).status()).toBe(204);
+        expect(
+          (
+            await page.request.post("/auth/sign-out", {
+              headers: { origin: new URL(page.url()).origin },
+              data: {},
+            })
+          ).ok(),
+        ).toBe(true);
       } else {
         expect(
           (
             await page.request.put("/api/v1/protected/pin", {
               headers,
-              data: { password: process.env.E2E_ADMIN_PASSWORD, pin },
+              data: { pin },
             })
           ).status(),
         ).toBe(204);
@@ -124,7 +140,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
         const relockedIdentity = await relocked.json();
         expect(relockedIdentity.unlocked).toBe(false);
       }
-      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible({
         timeout: 25000,
       });
       await expect(page.locator("body")).not.toContainText("Private Fixture");
@@ -166,27 +182,6 @@ for (const change of ["session expires", "PIN resets"] as const) {
     }
   });
 }
-
-test("a rejected PIN-change password preserves the signed-in session", async ({ page }) => {
-  const identity = await signIn(page);
-  await openScreen(page, "Settings");
-  await page.getByRole("button", { name: "Change PIN", exact: true }).click();
-  await page
-    .getByLabel("New PIN", { exact: true })
-    .fill(String(randomInt(10_000_000, 100_000_000)));
-  await page.getByLabel("Account password", { exact: true }).fill("incorrect-test-password");
-  const rejected = page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/protected/pin") && response.request().method() === "PUT",
-  );
-  await page.getByRole("button", { name: "Save PIN", exact: true }).click();
-  expect((await rejected).status()).toBe(401);
-  await expect(page.getByRole("alert")).toContainText("Username or password is incorrect");
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
-  expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
-    identity.session_id,
-  );
-});
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

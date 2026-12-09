@@ -1,4 +1,4 @@
-import { openDockExtras, test, expect, nowPlaying, openScreen } from "./fixtures";
+import { openDockExtras, test, expect, nowPlaying, openScreen, enterCredentials } from "./fixtures";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { withMusicLibrary } from "./music-fixture";
@@ -7,8 +7,7 @@ test("local timed lyrics follow real audio, seek, queue transitions and reload w
   page,
 }) => {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await withMusicLibrary(page, "Lyric songs", async (root) => {

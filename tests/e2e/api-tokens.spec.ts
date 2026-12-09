@@ -4,11 +4,12 @@ test("API tokens never expire, authorize requests and stop working when revoked"
   baseURL,
 }) => {
   const session = await request.newContext({ baseURL });
-  const login = await session.post("/api/v1/auth/login", {
-    data: { username: "e2e-admin", password: process.env.E2E_ADMIN_PASSWORD },
+  const login = await session.post("/auth/password/sign-in", {
+    headers: { origin: new URL(baseURL!).origin },
+    data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD },
   });
   expect(login.status()).toBe(200);
-  const { csrf } = (await login.json()) as { csrf: string };
+  const { csrf } = (await (await session.get("/api/v1/auth/me")).json()) as { csrf: string };
   const headers = { "x-csrf-token": csrf };
   const invalid = await session.post("/api/v1/auth/api-tokens", { headers, data: { name: " " } });
   expect(invalid.status()).toBe(400);
@@ -25,7 +26,7 @@ test("API tokens never expire, authorize requests and stop working when revoked"
   });
   const me = await app.get("/api/v1/auth/me");
   expect(me.status()).toBe(200);
-  expect(await me.json()).toMatchObject({ username: "e2e-admin", admin: true });
+  expect(await me.json()).toMatchObject({ profile_name: "e2e-admin", admin: true });
   expect((await app.get("/api/v1/activity/streams")).status()).toBe(200);
   expect((await app.get("/api/v1/requests/summary")).status()).toBe(200);
 

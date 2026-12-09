@@ -1,4 +1,4 @@
-import { openDockExtras, test, expect, nowPlaying, openScreen } from "./fixtures";
+import { openDockExtras, test, expect, nowPlaying, openScreen, enterCredentials } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 
 test("sleep timer follows real music queues, pauses once and retires cancelled and closed deadlines", async ({
@@ -6,8 +6,7 @@ test("sleep timer follows real music queues, pauses once and retires cancelled a
 }) => {
   await page.clock.install();
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await withMusicLibrary(page, "Sleep timer songs", async () => {

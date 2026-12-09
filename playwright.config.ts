@@ -6,8 +6,8 @@ config({ quiet: true });
 process.env.MEDIA_DB_SCHEMA ??= `e2e_${randomBytes(8).toString("hex")}`;
 process.env.MEDIA_LIBRARY_ROOTS = path.resolve("data", process.env.MEDIA_DB_SCHEMA);
 process.env.MEDIA_ARTWORK_ROOT = "artwork";
+process.env.E2E_ADMIN_EMAIL ??= "e2e-admin@example.test";
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(24).toString("hex");
-process.env.E2E_VIEWER_PASSWORD ??= randomBytes(24).toString("hex");
 process.env.E2E_PORT ??= "43994";
 export default defineConfig({
   testDir: "tests/e2e",
@@ -29,5 +29,6 @@ export default defineConfig({
     timeout: 180000,
     reuseExistingServer: false,
   },
+  globalSetup: "./tests/e2e-setup.mjs",
   globalTeardown: "./tests/teardown.mjs",
 });

@@ -3,7 +3,14 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, Library, Collection } from "@foxytail/contracts";
-import { test, expect, type Page, type BrowserContext, openScreen } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  type BrowserContext,
+  openScreen,
+  enterCredentials,
+} from "./fixtures";
 import { removeTestLibraries } from "./support/library-cleanup";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
@@ -17,8 +24,7 @@ async function openCollections(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();

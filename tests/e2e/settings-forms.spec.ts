@@ -7,7 +7,7 @@ import {
   openSettingsPage,
   showAdvancedSettings,
   createAccount,
-  accountPassword,
+  enterCredentials,
 } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import type { Identity, components } from "@foxytail/contracts";
@@ -20,8 +20,7 @@ async function openSettings(page: Page) {
   if (cookies.length) await page.context().addCookies(cookies);
   await page.goto("/");
   if (!cookies.length) {
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
@@ -119,8 +118,6 @@ test("failed account saves retain drafts and successful retries reset without du
   const name = form.getByLabel("Name", { exact: true });
   const profileName = `Form retry ${randomUUID().slice(0, 8)}`;
   await name.fill(profileName);
-  await form.getByLabel("Username", { exact: true }).fill(`retry-${randomUUID().slice(0, 8)}`);
-  await form.getByLabel("Password", { exact: true }).fill(accountPassword);
   const submit = form.getByRole("button", { name: "Create account", exact: true });
   await page.route("**/api/v1/accounts", async (route) => {
     if (route.request().method() === "POST")
@@ -192,7 +189,6 @@ test("child rating bumps save and other form drafts stay protected", async ({ pa
   const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const profileName = `Access form ${randomUUID().slice(0, 8)}`;
   const profile = await createAccount(page, identity.csrf, {
-    username: `access-${randomUUID().slice(0, 8)}`,
     name: profileName,
   });
   await openSettingsPage(page, "Users");

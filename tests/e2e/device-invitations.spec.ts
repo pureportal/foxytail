@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page, openScreen, openSettingsPage } from "./fixtures";
+import {
+  test,
+  expect,
+  type Page,
+  openScreen,
+  openSettingsPage,
+  enterCredentials,
+} from "./fixtures";
 import type { Identity, DeviceAuthorization } from "@foxytail/contracts";
 
 async function settings(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Devices");

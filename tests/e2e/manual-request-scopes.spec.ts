@@ -1,4 +1,4 @@
-import { test, expect, openScreen, openRequestForm } from "./fixtures";
+import { test, expect, openScreen, openRequestForm, enterCredentials } from "./fixtures";
 import type { RequestCreated } from "@foxytail/contracts";
 
 test("manual episode requests require explicit numbers and preserve their displayed scope", async ({
@@ -6,11 +6,10 @@ test("manual episode requests require explicit numbers and preserve their displa
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const login = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      new URL(response.url()).pathname === "/auth/password/sign-in" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Browser, Page, PlaywrightWorkerArgs } from "@playwright/test";
 import type { DeviceCredential } from "../../packages/sdk/src/index";
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import { renderer } from "./support/device-renderer";
 
 const schema = process.env.MEDIA_DB_SCHEMA!;
@@ -26,10 +26,10 @@ async function connectedDevice(
   faults?: Parameters<typeof renderer>[4],
 ) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
-    (response) => response.url().endsWith("/auth/login") && response.request().method() === "POST",
+    (response) =>
+      response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const owner = await (await signedIn).json();

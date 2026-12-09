@@ -1,4 +1,4 @@
-import { test, expect, openScreen } from "./fixtures";
+import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import type { Locator } from "@playwright/test";
 import type {
   ArtworkRef,
@@ -94,11 +94,10 @@ test("movie, series, album and artist artwork render their own assets in lists a
     { windowsHide: true },
   );
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   const signedIn = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/login" &&
+      new URL(response.url()).pathname === "/auth/password/sign-in" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

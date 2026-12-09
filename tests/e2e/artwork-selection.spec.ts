@@ -1,4 +1,4 @@
-import { test, expect, cardAction, recentlyAdded, type Page } from "./fixtures";
+import { test, expect, cardAction, recentlyAdded, type Page, enterCredentials } from "./fixtures";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -8,8 +8,7 @@ import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   return (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
