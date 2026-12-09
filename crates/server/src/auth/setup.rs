@@ -1,4 +1,5 @@
 use crate::{AppState, error::ApiResult};
+use anyhow::Context;
 use axum::{Json, extract::State};
 use serde::Serialize;
 
@@ -31,11 +32,17 @@ pub async fn announce(state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn recovery_token(
+pub async fn recovery_link(
     state: &AppState,
     email: &str,
     account: Option<&str>,
 ) -> anyhow::Result<String> {
+    let mut link = state
+        .config
+        .public_url
+        .as_ref()
+        .context("MEDIA_PUBLIC_BASE_URL is required")?
+        .join("/auth-action")?;
     let email = pureportal_auth::password::normalize_email(email)
         .ok_or_else(|| anyhow::anyhow!("Enter a valid email address"))?;
     if let Some(account) = account {
@@ -50,9 +57,16 @@ pub async fn recovery_token(
             "No account named {account} is waiting for an email address"
         );
     }
-    state
+    let token = state
         .auth
         .issue_recovery_token(&email)
         .await?
-        .ok_or_else(|| anyhow::anyhow!("No active account uses {email}"))
+        .ok_or_else(|| anyhow::anyhow!("No active account uses {email}"))?;
+    link.set_fragment(Some(
+        &url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("action", "recover")
+            .append_pair("token", &token)
+            .finish(),
+    ));
+    Ok(link.into())
 }

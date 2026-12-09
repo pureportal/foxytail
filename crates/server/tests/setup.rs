@@ -2,7 +2,11 @@
 mod server;
 
 use futures_util::FutureExt;
-use media_server::{AppState, auth::identity_provider::SESSION_COOKIE, config::Config};
+use media_server::{
+    AppState,
+    auth::{self, AccountInput, identity_provider::SESSION_COOKIE, setup},
+    config::Config,
+};
 use reqwest::{Client, Response};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -95,6 +99,78 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         let admins: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE admin")
             .fetch_one(&state.db).await.unwrap();
         assert_eq!(admins, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
+async fn operator_recovery_links_sign_a_migrated_account_in_once() {
+    with_server(|state, origin| async move {
+        let client = Client::new();
+        auth::insert_account(
+            &state,
+            AccountInput {
+                name: "Mia".into(),
+                child: false,
+                birth_year: None,
+                rating_offset: 0,
+                admin: true,
+                adult: true,
+            },
+        )
+        .await
+        .unwrap();
+        assert!(
+            setup::recovery_link(&state, "mia@example.test", Some("Noah"))
+                .await
+                .is_err()
+        );
+        assert!(
+            setup::recovery_link(&state, "mia@example.test", None)
+                .await
+                .is_err()
+        );
+        let link: url::Url = setup::recovery_link(&state, "Mia@Example.test", Some("Mia"))
+            .await
+            .unwrap()
+            .parse()
+            .unwrap();
+        let public = state.config.public_url.as_ref().unwrap();
+        assert_eq!(link.origin(), public.origin());
+        assert_eq!(link.path(), "/auth-action");
+        let fragment: std::collections::HashMap<String, String> =
+            url::form_urlencoded::parse(link.fragment().unwrap().as_bytes())
+                .into_owned()
+                .collect();
+        assert_eq!(fragment["action"], "recover");
+        let token = json!({"token":fragment["token"]});
+        let recovered = post(&client, &origin, "/auth/setup/recover", token.clone()).await;
+        assert!(recovered.status().is_success());
+        let cookie = session_cookie(&recovered);
+        let me: Value = client
+            .get(format!("{origin}/api/v1/auth/me"))
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(me["profile_name"], "Mia");
+        let email: Option<String> = sqlx::query_scalar(
+            "SELECT u.email FROM users u JOIN profiles p ON p.account_id=u.id WHERE p.name='Mia'",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(email.as_deref(), Some("mia@example.test"));
+        assert!(
+            post(&client, &origin, "/auth/setup/recover", token)
+                .await
+                .status()
+                .is_client_error()
+        );
     })
     .await;
 }

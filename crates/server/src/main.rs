@@ -33,7 +33,7 @@ enum Command {
 #[derive(Subcommand)]
 enum Admin {
     Diagnose,
-    RecoveryToken {
+    RecoveryLink {
         email: String,
         #[arg(long)]
         account: Option<String>,
@@ -122,11 +122,10 @@ async fn main() -> anyhow::Result<()> {
         Command::Admin(Admin::Diagnose) => {
             println!("{}", media_server::hardware::diagnose(&state).await?)
         }
-        Command::Admin(Admin::RecoveryToken { email, account }) => {
-            let token =
-                media_server::auth::setup::recovery_token(&state, &email, account.as_deref())
-                    .await?;
-            println!("{token}");
+        Command::Admin(Admin::RecoveryLink { email, account }) => {
+            let link = media_server::auth::setup::recovery_link(&state, &email, account.as_deref())
+                .await?;
+            println!("{link}");
         }
         Command::Healthcheck
         | Command::Openapi

@@ -17,13 +17,13 @@ const InvitationLink = lazy(() =>
 const Authorize = lazy(() =>
   import("./auth/Authorize").then(({ Authorize }) => ({ default: Authorize })),
 );
-const Recovery = lazy(() =>
-  import("./auth/Recovery").then(({ Recovery }) => ({ default: Recovery })),
+const AuthAction = lazy(() =>
+  import("./auth/AuthAction").then(({ AuthAction }) => ({ default: AuthAction })),
 );
 const browserPages: Record<string, ReactNode> = {
   "/pair": <InvitationLink />,
   "/authorize": <Authorize />,
-  "/recover": <Recovery />,
+  "/auth-action": <AuthAction />,
 };
 const browserPage = isWindows() ? undefined : browserPages[window.location.pathname];
 installImageStore(indexedImageStore());
