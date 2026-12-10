@@ -11,6 +11,7 @@ import {
   recoveryLink,
 } from "./fixtures";
 import type { Identity, DeviceAuthorization } from "@foxytail/contracts";
+import { deviceCodeGrant } from "@foxytail/sdk";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 
@@ -27,11 +28,17 @@ async function openActivation(page: Page, code: string) {
 }
 
 async function start(request: APIRequestContext, name: string): Promise<DeviceAuthorization> {
-  const response = await request.post("/api/v1/auth/device/start", {
-    data: { device_name: name },
+  const response = await request.post("/oauth/device_authorization", {
+    form: { client_id: "foxytail-tv", device_name: name, scope: "playback" },
   });
   expect(response.status()).toBe(200);
   return response.json();
+}
+
+function exchange(request: APIRequestContext, challenge: DeviceAuthorization) {
+  return request.post("/oauth/token", {
+    form: { client_id: "foxytail-tv", grant_type: deviceCodeGrant, device_code: challenge.device_code },
+  });
 }
 
 test("activation preserves the code through sign-in and requires explicit viewing consent", async ({
@@ -42,7 +49,7 @@ test("activation preserves the code through sign-in and requires explicit viewin
   const challenge = await start(request, name);
   await openActivation(page, challenge.user_code);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(page.getByLabel("Administration", { exact: true })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Only / })).toBeChecked();
   const devices = await page.request.get("/api/v1/devices");
   expect((await devices.json()).some((device: { name: string }) => device.name === name)).toBe(
     false,
@@ -77,14 +84,12 @@ test("activation preserves the code through sign-in and requires explicit viewin
     release();
     await page.unrouteAll({ behavior: "wait" });
   }
-  await expect(page.getByRole("status")).toHaveText("Device approved");
+  await expect(page.getByRole("status").filter({ hasText: /^Device approved$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve device", exact: true })).toHaveCount(0);
-  const poll = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.device_code },
-  });
+  const poll = await exchange(request, challenge);
   expect(poll.status()).toBe(200);
   const approved = await poll.json();
-  expect(approved.status).toBe("approved");
+  expect(approved).toMatchObject({ scope: "playback", token_type: "Bearer" });
   expect(approved.server_id).toBe(challenge.server_id);
   const identityResponse = await request.get("/api/v1/auth/me", {
     headers: { Authorization: `Bearer ${approved.access_token}` },
@@ -92,11 +97,9 @@ test("activation preserves the code through sign-in and requires explicit viewin
   const identity: Identity = await identityResponse.json();
   expect(identity.admin).toBe(false);
   expect(identity.unlocked).toBe(false);
-  const duplicate = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.device_code },
-  });
+  const duplicate = await exchange(request, challenge);
   expect(duplicate.status()).toBe(400);
-  expect(await duplicate.json()).toEqual({ error: "expired_token" });
+  expect(await duplicate.json()).toEqual({ error: "invalid_grant" });
 });
 
 test("activation denial creates no device session and accepts a fresh code", async ({
@@ -108,11 +111,11 @@ test("activation denial creates no device session and accepts a fresh code", asy
   await openActivation(page, challenge.user_code);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Deny device", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Device denied");
-  const poll = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.device_code },
-  });
-  expect(await poll.json()).toEqual({ status: "denied" });
+  const denied = page.getByRole("status").filter({ hasText: /^Device denied$/ });
+  await expect(denied).toBeVisible();
+  const poll = await exchange(request, challenge);
+  expect(poll.status()).toBe(400);
+  expect(await poll.json()).toEqual({ error: "access_denied" });
   const devices = await page.request.get("/api/v1/devices");
   expect((await devices.json()).some((device: { name: string }) => device.name === name)).toBe(
     false,
@@ -121,7 +124,7 @@ test("activation denial creates no device session and accepts a fresh code", asy
   await page.getByLabel("Device code", { exact: true }).fill(next.user_code);
   await page.getByRole("button", { name: "Review device", exact: true }).click();
   await expect(page.getByRole("button", { name: "Approve device", exact: true })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(denied).toHaveCount(0);
 });
 
 test("expired and malformed activation codes recover without approving a device", async ({
@@ -142,7 +145,7 @@ test("expired and malformed activation codes recover without approving a device"
   try {
     await database.query(
       `UPDATE "${schema}".pairing SET expires_at=now()-interval '1 second' WHERE user_code=$1`,
-      [challenge.user_code],
+      [challenge.user_code.replace("-", "")],
     );
   } finally {
     await database.end();
@@ -184,15 +187,14 @@ test("activation binds approval to the signed-in account", async ({ page, browse
     await expect(other.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
     await expect(other.getByText("Viewer", { exact: true })).toBeVisible();
     await other.getByRole("button", { name: "Approve device", exact: true }).click();
-    await expect(other.getByRole("status")).toHaveText("Device approved");
+    await expect(other.getByRole("status").filter({ hasText: /^Device approved$/ })).toBeVisible();
   } finally {
     await context.close();
   }
-  const poll = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.device_code },
-  });
+  const poll = await exchange(request, challenge);
+  expect(poll.status()).toBe(200);
   const approved = await poll.json();
-  expect(approved.status).toBe("approved");
+  expect(approved.scope).toBe("playback");
   const paired: Identity = await (
     await request.get("/api/v1/auth/me", {
       headers: { Authorization: `Bearer ${approved.access_token}` },
@@ -238,27 +240,10 @@ test("activation keeps its device and actions visible on phone and desktop width
   }
 });
 
-test("activation grants administration only after explicit administration consent", async ({
-  page,
-  request,
-}) => {
-  const challenge = await start(request, `Administration ${randomUUID()}`);
-  await openActivation(page, challenge.user_code);
-  const administration = page.getByLabel("Administration", { exact: true });
-  await expect(administration).not.toBeChecked();
-  await administration.check();
-  await expect(
-    page.getByText("Allows this device to manage the server.", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Approve device", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Device approved");
-  const approved = await (
-    await request.post("/api/v1/auth/device/poll", { data: { device_code: challenge.device_code } })
-  ).json();
-  expect(approved.status).toBe("approved");
-  const headers = { Authorization: `Bearer ${approved.access_token}` };
-  const identity: Identity = await (await request.get("/api/v1/auth/me", { headers })).json();
-  expect(identity.admin).toBe(true);
-  expect(identity.unlocked).toBe(false);
-  expect((await request.get("/api/v1/integrations", { headers })).status()).toBe(200);
+test("the TV cannot request administration", async ({ request }) => {
+  const response = await request.post("/oauth/device_authorization", {
+    form: { client_id: "foxytail-tv", scope: "admin" },
+  });
+  expect(response.status()).toBe(400);
+  expect(await response.json()).toEqual({ error: "invalid_scope" });
 });

@@ -6,11 +6,10 @@ import {
   openScreen,
   openSettingsPage,
   showAdvancedSettings,
-  createAccount,
   enterCredentials,
 } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import type { Identity, components } from "@foxytail/contracts";
+import type { components } from "@foxytail/contracts";
 import { randomUUID } from "node:crypto";
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
@@ -30,7 +29,7 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
 }
 
-test("reverting text, checkbox and select edits allows leaving settings without confirmation", async ({
+test("reverting form edits allows leaving settings without confirmation", async ({
   page,
 }) => {
   await openSettings(page);
@@ -38,10 +37,10 @@ test("reverting text, checkbox and select edits allows leaving settings without 
   const account = page.getByRole("form", { name: "Create account", exact: true });
   await account.getByLabel("Name", { exact: true }).fill("Reverted draft");
   await account.getByLabel("Name", { exact: true }).fill("");
-  await account.getByRole("combobox", { name: "Type", exact: true }).selectOption("child");
-  await account.getByRole("combobox", { name: "Type", exact: true }).selectOption("standard");
+  await account.getByRole("radio", { name: "Child", exact: true }).check();
+  await account.getByRole("radio", { name: "Standard", exact: true }).check();
   await page.keyboard.press("Escape");
-  await expect(account).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await openSettingsPage(page, "Libraries");
   await page.getByRole("button", { name: "Add library", exact: true }).click();
   const library = page.getByRole("form", { name: "Add library", exact: true });
@@ -186,18 +185,14 @@ test("failed account saves retain drafts and successful retries reset without du
 
 test("child rating bumps save and other form drafts stay protected", async ({ page }) => {
   await openSettings(page);
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
   const profileName = `Access form ${randomUUID().slice(0, 8)}`;
-  const profile = await createAccount(page, identity.csrf, {
-    name: profileName,
-  });
-  await openSettingsPage(page, "Users");
-  const card = page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: profileName, exact: true }) });
-  await card.getByRole("button", { name: "Edit", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `Edit ${profileName}`, exact: true });
-  await dialog.getByLabel("Type", { exact: true }).selectOption("child");
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  const form = page.getByRole("form", { name: "Create account", exact: true });
+  await form.getByLabel("Name", { exact: true }).fill(profileName);
+  await form.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.getByRole("button", { name: `Edit ${profileName}`, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: profileName, exact: true });
+  await dialog.getByRole("radio", { name: "Child", exact: true }).check();
   await dialog
     .getByLabel("Birth year", { exact: true })
     .fill(String(new Date().getFullYear() - 10));
@@ -205,13 +200,13 @@ test("child rating bumps save and other form drafts stay protected", async ({ pa
   await expect(ratings.getByRole("status")).toHaveText("10+");
   await ratings.getByRole("button", { name: "Raise", exact: true }).click();
   await expect(ratings.getByRole("status")).toHaveText("12+");
-  await dialog.getByRole("button", { name: "Save account", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => {
       const accounts: components["schemas"]["Account"][] = await (
         await page.request.get("/api/v1/accounts")
       ).json();
-      const saved = accounts.find((entry) => entry.id === profile.id);
+      const saved = accounts.find((entry) => entry.name === profileName);
       return [saved?.rating_offset, saved?.allowed_age];
     })
     .toEqual([1, 12]);

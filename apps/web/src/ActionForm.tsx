@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { message } from "@foxytail/features";
 import { Spinner } from "./Spinner";
 
@@ -22,17 +22,18 @@ export function ActionForm({
   children: ReactNode;
 }) {
   const form = useRef<HTMLFormElement>(null);
-  const savedValues = useRef("");
+  const savedValues = useRef<string | null>(null);
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [, recheckValues] = useReducer((revision: number) => revision + 1, 0);
   useLayoutEffect(() => {
     if (!form.current || busy || disabled) return;
     const values = JSON.stringify(Array.from(new FormData(form.current)));
-    if (dirty) setDirty(values !== savedValues.current);
-    else savedValues.current = values;
+    savedValues.current ??= values;
+    setDirty(values !== savedValues.current);
   });
   return (
     <form
@@ -41,10 +42,12 @@ export function ActionForm({
       aria-label={label}
       aria-busy={busy}
       data-unsaved={dirty || undefined}
-      onChange={(event) => {
-        setDirty(
-          JSON.stringify(Array.from(new FormData(event.currentTarget))) !== savedValues.current,
-        );
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('button[type="button"]'))
+          recheckValues();
+      }}
+      onChange={() => {
+        recheckValues();
         setSaved(false);
         setError("");
       }}
@@ -60,6 +63,7 @@ export function ActionForm({
         void action(data)
           .then(() => {
             if (reset) form.reset();
+            savedValues.current = null;
             setSaved(true);
             setDirty(false);
             onSaved?.();
