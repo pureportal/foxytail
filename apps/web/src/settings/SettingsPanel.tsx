@@ -128,7 +128,10 @@ export function SettingsPanel({
     case "Sign-in":
       return (
         <AuthKit>
-          <SignInSettingsPanel />
+          <section className="settings-section">
+            <h2 className="settings-page-title">Sign-in</h2>
+            <SignInSettingsPanel embedded />
+          </section>
         </AuthKit>
       );
     case "Devices":

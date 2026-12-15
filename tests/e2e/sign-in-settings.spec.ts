@@ -25,6 +25,9 @@ test("sign-in settings deliver email and decide who can sign up", async ({ page,
     await signInAsAdmin(page);
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Sign-in");
+    await expect(
+      page.getByRole("heading", { name: "Sign-in", exact: true, level: 2 }),
+    ).toBeVisible();
     await page.getByLabel("SMTP server", { exact: true }).fill(smtp.url);
     await page.getByLabel("Sender address", { exact: true }).fill("foxytail@example.test");
     await page.getByRole("button", { name: "Send test email", exact: true }).click();
