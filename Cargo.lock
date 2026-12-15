@@ -2675,6 +2675,7 @@ dependencies = [
 [[package]]
 name = "pureportal-auth"
 version = "0.1.0"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=1414793e2ce87232b88b69e57ad6c944fbd39082#1414793e2ce87232b88b69e57ad6c944fbd39082"
 dependencies = [
  "anyhow",
  "argon2",

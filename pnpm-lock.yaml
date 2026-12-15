@@ -139,8 +139,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
       '@pureportal/auth-react':
-        specifier: link:../../../react/packages/auth-react
-        version: link:../../../react/packages/auth-react
+        specifier: 0.6.0
+        version: 0.6.0(react@19.3.1)
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -1040,6 +1040,11 @@ packages:
     peerDependencies:
       pg: ^8.23.1
 
+  '@pureportal/auth-react@0.6.0':
+    resolution: {integrity: sha512-xNzfpFC2MhTiBeA/BBtiW28a4DGRdIFaBwpL7E+1ed0mdXxK90A+UT+KPN2X+Yhn8dPiIChhpXPt8UTr11odHw==, tarball: https://npm.pkg.github.com/download/@pureportal/auth-react/0.6.0/cbc49b137444610af19ebf8410fd993f1a5f60ff}
+    peerDependencies:
+      react: ^19.0.0
+
   '@pureportal/billing-catalog@0.3.5':
     resolution: {integrity: sha512-IMFwfILMtFNEN+e6+zayH9fZi0rTfKyy1Fw1/x5lzD7pkgd1zBMTwM/kxsnbs0fozDCIli305wxhqFA7F+mrsQ==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-catalog/0.3.5/855cb75d99145baca8397a5c2c4769e73166e509}
 
@@ -1466,6 +1471,9 @@ packages:
   '@sideway/pinpoint@2.0.0':
     resolution: {integrity: sha512-RNiOoTPkptFtSVzQevY/yWtZwf/RxyVnPy/OcA9HBM3MlGDnBEYL5B41H0MTn0Uec8Hi+2qUtTfG2WWZBmMejQ==}
 
+  '@simplewebauthn/browser@14.0.0':
+    resolution: {integrity: sha512-1odWVqeEBTl7lJ9zMKLEsmTlnyrDO5iRcTvfMKKk1WThUnp/i8JJdffdj2icP+tty159s4PgwE3BiMoEW9NFow==}
+
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
 
@@ -1835,6 +1843,54 @@ packages:
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
+
+  altcha-lib@2.10.0:
+    resolution: {integrity: sha512-g0XjY95BVYGbXlgbX32jH7uraoKr/ZA5ePf5mWdX8KJXX+8p5mZiEmvzaSUSE3DBv1AZxNqhE9hCz8xEAyc/oQ==}
+    hasBin: true
+    peerDependencies:
+      '@fastify/cookie': ^11.0.0
+      '@fastify/cors': ^11.0.0
+      '@fastify/formbody': ^8.0.0 || ^9.0.0
+      '@nestjs/common': ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@nestjs/core': ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@nestjs/platform-express': ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@nestjs/platform-fastify': ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@sveltejs/kit': ^2.0.0 || ^3.0.0
+      cookie-parser: ^1.0.0
+      cors: ^2.0.0
+      express: ^4.0.0 || ^5.0.0
+      fastify: ^5.0.0
+      h3: ^1.15.0 || ^2.0.0
+      hono: ^4.0.0
+    peerDependenciesMeta:
+      '@fastify/cookie':
+        optional: true
+      '@fastify/cors':
+        optional: true
+      '@fastify/formbody':
+        optional: true
+      '@nestjs/common':
+        optional: true
+      '@nestjs/core':
+        optional: true
+      '@nestjs/platform-express':
+        optional: true
+      '@nestjs/platform-fastify':
+        optional: true
+      '@sveltejs/kit':
+        optional: true
+      cookie-parser:
+        optional: true
+      cors:
+        optional: true
+      express:
+        optional: true
+      fastify:
+        optional: true
+      h3:
+        optional: true
+      hono:
+        optional: true
 
   anser@1.4.10:
     resolution: {integrity: sha512-hCv9AqTQ8ycjpSd3upOJd7vFwW1JaoYQ7tpham03GJ1ca8/65rqn0RpaWpItOAd6ylW9wAw6luXYPJIyPFVOww==}
@@ -3159,6 +3215,11 @@ packages:
   prompts@2.4.2:
     resolution: {integrity: sha512-NxNv/kLguCA7p3jE8oL2aEBsrJWgAakBpgmgK6lpPWV+WuOmY6r2/zbAVnP+T8bQlA0nzHXSJSJW0Hq7ylaD2Q==}
     engines: {node: '>= 6'}
+
+  qrcode.react@4.2.0:
+    resolution: {integrity: sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   qrcode@1.5.4:
     resolution: {integrity: sha512-1ca71Zgiu6ORjHqFBDpnSMTR2ReToX4l1Au1VFLyVeBTFavzQnv5JxMFr3ukHVKpSrSA2MCk0lNJSykjUfz7Zg==}
@@ -4577,6 +4638,29 @@ snapshots:
       - fastify
       - ws
 
+  '@pureportal/auth-react@0.6.0(react@19.3.1)':
+    dependencies:
+      '@simplewebauthn/browser': 14.0.0
+      altcha-lib: 2.10.0
+      qrcode.react: 4.2.0(react@19.3.1)
+      react: 19.3.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@fastify/cookie'
+      - '@fastify/cors'
+      - '@fastify/formbody'
+      - '@nestjs/common'
+      - '@nestjs/core'
+      - '@nestjs/platform-express'
+      - '@nestjs/platform-fastify'
+      - '@sveltejs/kit'
+      - cookie-parser
+      - cors
+      - express
+      - fastify
+      - h3
+      - hono
+
   '@pureportal/billing-catalog@0.3.5': {}
 
   '@pureportal/billing@0.3.5(pg@8.23.1)':
@@ -5114,6 +5198,8 @@ snapshots:
 
   '@sideway/pinpoint@2.0.0': {}
 
+  '@simplewebauthn/browser@14.0.0': {}
+
   '@sinclair/typebox@0.27.12': {}
 
   '@standard-schema/spec@1.1.0': {}
@@ -5357,6 +5443,8 @@ snapshots:
   acorn@8.19.0: {}
 
   agent-base@7.1.4: {}
+
+  altcha-lib@2.10.0: {}
 
   anser@1.4.10: {}
 
@@ -6675,6 +6763,10 @@ snapshots:
     dependencies:
       kleur: 3.0.3
       sisteransi: 1.0.5
+
+  qrcode.react@4.2.0(react@19.3.1):
+    dependencies:
+      react: 19.3.1
 
   qrcode@1.5.4:
     dependencies:

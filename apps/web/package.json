@@ -19,7 +19,7 @@
     "@foxytail/features": "workspace:*",
     "@foxytail/playback-contract": "workspace:*",
     "@foxytail/sdk": "workspace:*",
-    "@pureportal/auth-react": "link:../../../react/packages/auth-react",
+    "@pureportal/auth-react": "0.6.0",
     "@tauri-apps/api": "2.12.4",
     "cmdk": "1.1.1",
     "foliate-js": "1.0.1",

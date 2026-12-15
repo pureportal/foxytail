@@ -25,7 +25,7 @@ libc = "0.2"
 mime_guess = "2"
 notify = { version = "=8.2.0", default-features = false }
 async-trait = "0.1"
-pureportal-auth = { path = "../../../rs/crates/pureportal-auth" }
+pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "1414793e2ce87232b88b69e57ad6c944fbd39082" }
 pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "210f69f8665ab3594d42ee8a3dc8ed6e919889ad" }
 pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "9af92d2fa2dac6dff721d86122e31cbebc349c75" }
 rand = "0.8"
