@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/server.rs"]
 mod server;
 
@@ -12,7 +14,7 @@ use reqwest::{Client, Method};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const PASSWORD: &str = "Device settings password";
+const PIN: &str = "4711";
 
 async fn member(state: &AppState, username: &str, admin: bool, child: bool) -> (Uuid, Uuid) {
     let account = auth::insert_account(
@@ -90,6 +92,14 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
         let owner = member(&state, "owner", true, false).await;
         let bea = member(&state, "bea", false, false).await;
         let kid = member(&state, "kid", false, true).await;
+        let pin = browser::sign_in(&state, owner.0)
+            .await
+            .sign(client.put(format!("{origin}/api/v1/protected/pin")))
+            .json(&json!({"pin": PIN}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(pin.status(), 204);
         let (owner_browser, _) = auth::new_session(&state, owner.0, owner.1, "Browser", false)
             .await
             .unwrap();
@@ -176,7 +186,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &tv,
             Method::POST,
             "/api/v1/auth/approve",
-            json!({"password": PASSWORD}),
+            json!({"pin": PIN}),
             403,
         )
         .await;
@@ -292,7 +302,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &tv,
             Method::POST,
             "/api/v1/auth/approve",
-            json!({"password": PASSWORD}),
+            json!({"pin": PIN}),
             200,
         )
         .await;

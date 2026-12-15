@@ -5,6 +5,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 pub const TV_CLIENT: &str = "foxytail-tv";
+pub const ANDROID_CLIENT: &str = "foxytail-android";
+const ANDROID_REDIRECT: &str = "net.foxytail.media:/oauth/callback";
+const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 pub const DEVICE_CODE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
 pub async fn start(client: &Client, origin: &str) -> Value {
@@ -61,9 +65,50 @@ pub async fn pair(client: &Client, origin: &str, approver: &Browser) -> Value {
     response.json().await.unwrap()
 }
 
+pub async fn sign_in_android(client: &Client, origin: &str, owner: &Browser) -> Value {
+    let decision = owner
+        .sign(client.post(format!("{origin}/api/v1/auth/authorization")))
+        .json(&json!({
+            "client_id": ANDROID_CLIENT,
+            "redirect_uri": ANDROID_REDIRECT,
+            "code_challenge": CHALLENGE,
+            "code_challenge_method": "S256",
+            "state": "android",
+            "deny": false,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(decision.status(), 200);
+    let callback: url::Url = decision.json::<Value>().await.unwrap()["redirect_uri"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let (_, code) = callback
+        .query_pairs()
+        .find(|(key, _)| key == "code")
+        .unwrap();
+    let response = client
+        .post(format!("{origin}/oauth/token"))
+        .form(&[
+            ("grant_type", "authorization_code"),
+            ("client_id", ANDROID_CLIENT),
+            ("code", &code),
+            ("redirect_uri", ANDROID_REDIRECT),
+            ("code_verifier", VERIFIER),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    response.json().await.unwrap()
+}
+
 pub async fn refresh_with(
     client: &Client,
     origin: &str,
+    client_id: &str,
     credential: &Value,
     request: Uuid,
 ) -> Response {
@@ -71,7 +116,7 @@ pub async fn refresh_with(
         .post(format!("{origin}/oauth/token"))
         .form(&[
             ("grant_type", "refresh_token"),
-            ("client_id", TV_CLIENT),
+            ("client_id", client_id),
             (
                 "refresh_token",
                 credential["refresh_token"].as_str().unwrap(),
@@ -83,8 +128,8 @@ pub async fn refresh_with(
         .unwrap()
 }
 
-pub async fn refresh(client: &Client, origin: &str, credential: &Value) -> Value {
-    let response = refresh_with(client, origin, credential, Uuid::new_v4()).await;
+pub async fn refresh(client: &Client, origin: &str, client_id: &str, credential: &Value) -> Value {
+    let response = refresh_with(client, origin, client_id, credential, Uuid::new_v4()).await;
     assert_eq!(response.status(), 200);
     response.json().await.unwrap()
 }

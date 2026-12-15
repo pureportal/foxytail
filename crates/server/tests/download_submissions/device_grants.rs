@@ -29,7 +29,7 @@ async fn accepted_device_submissions_survive_access_expiry_and_reject_expired_gr
                 assert_eq!(fixture.inspect(acquisition).await["status"],"needs_attention");
             } else {
                 assert_eq!(fixture.posts(),previous_posts+1);
-                let current = device_credentials::refresh(&fixture.client,&fixture.origin,&credential).await;
+                let current = device_credentials::refresh(&fixture.client,&fixture.origin,device_credentials::TV_CLIENT,&credential).await;
                 device.token = current["access_token"].as_str().unwrap().to_owned();
                 assert_eq!(device.inspect(acquisition).await["status"],"submitted");
             }

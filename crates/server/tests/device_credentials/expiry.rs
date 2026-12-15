@@ -42,7 +42,7 @@ async fn expiration_after_session_locks_and_credential_writes_rolls_back_rotatio
                 sqlx::query("LOCK TABLE refresh_credentials IN SHARE MODE").execute(&mut *hold).await.unwrap();
             }
             let client=fixture.client.clone();let origin=fixture.origin.clone();let refreshed=credential.clone();
-            let pending=tokio::spawn(async move{super::credentials_support::refresh_with(&client,&origin,&refreshed,Uuid::new_v4()).await});
+            let pending=tokio::spawn(async move{super::credentials_support::refresh_with(&client,&origin,super::credentials_support::TV_CLIENT,&refreshed,Uuid::new_v4()).await});
             let pid=if phase=="session"{pid}else{sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut *hold).await.unwrap()};
             blocked(&fixture,pid).await;
             if phase=="session" {

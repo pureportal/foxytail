@@ -28,7 +28,7 @@ async fn paired(fixture: &Fixture, username: &str) -> (fixture::Actor, Value) {
 }
 
 async fn refresh(fixture: &Fixture, credential: &Value, request: Uuid) -> reqwest::Response {
-    credentials_support::refresh_with(&fixture.client, &fixture.origin, credential, request).await
+    credentials_support::refresh_with(&fixture.client, &fixture.origin, credentials_support::TV_CLIENT, credential, request).await
 }
 
 #[tokio::test]

@@ -10,7 +10,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
     run_case(|mut fixture| async move {
         let approver = super::browser::for_bearer(&fixture.state,&fixture.token).await;
         for phase in ["queued-access", "running-access", "queued-grant", "running-grant"] {
-            let credential = device_credentials::pair(&fixture.client, &fixture.origin, &approver).await;
+            let credential = device_credentials::sign_in_android(&fixture.client, &fixture.origin, &approver).await;
             let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
             fixture.token = credential["access_token"].as_str().unwrap().to_owned();
             let operation = fixture.start(false).await;
@@ -38,12 +38,12 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
             assert_eq!(fixture.stored(operation).await["state"],expected,"{phase}");
             if let Some(transaction) = hold.take() { transaction.commit().await.unwrap(); }
             if expected == "ready" {
-                let current = device_credentials::refresh(&fixture.client,&fixture.origin,&credential).await;
+                let current = device_credentials::refresh(&fixture.client,&fixture.origin,device_credentials::ANDROID_CLIENT,&credential).await;
                 assert_eq!(current["session_id"],credential["session_id"]);
                 fixture.token = current["access_token"].as_str().unwrap().to_owned();
                 assert_eq!(fixture.operation(operation).await["state"],"ready");
             } else {
-                let response = device_credentials::refresh_with(&fixture.client,&fixture.origin,&credential,Uuid::new_v4()).await;
+                let response = device_credentials::refresh_with(&fixture.client,&fixture.origin,device_credentials::ANDROID_CLIENT,&credential,Uuid::new_v4()).await;
                 assert_eq!(response.status(),400);
                 assert!(fixture.stored(operation).await["result"].is_null());
             }
