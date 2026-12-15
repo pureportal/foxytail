@@ -83,11 +83,12 @@ fn session_cookie(response: &Response) -> String {
 async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_credentials() {
     with_server(|state, origin| async move {
         let client = Client::new();
-        assert_eq!(setup_step(&client, &origin, "").await, json!("owner"));
+        assert_eq!(setup_step(&client, &origin, "").await, Value::Null);
         let counts: (i64, i64, i64) = sqlx::query_as("SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM accounts),(SELECT count(*) FROM auth_passwords)")
             .fetch_one(&state.db).await.unwrap();
         assert_eq!(counts, (0, 0, 0));
         let token = state.auth.issue_setup_token().await.unwrap().unwrap();
+        assert_eq!(setup_step(&client, &origin, "").await, json!("owner"));
         let owner = json!({"token":token,"email":OWNER_EMAIL,"displayName":"Alex","password":OWNER_PASSWORD});
         let mut wrong = owner.clone();
         wrong["token"] = json!("x".repeat(43));
