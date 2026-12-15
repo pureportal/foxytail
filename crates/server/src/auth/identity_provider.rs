@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use async_trait::async_trait;
 use pureportal_auth::{
     AnomalySignal, Auth, AuthHooks, AuthMethods, AuthOptions, AuthUser, DeletionVeto,
-    InstanceAdmins, LegalVersions, PurePortalFederation, SessionsRevoked, mail::Theme,
+    InstanceAdmins, LegalVersions, PurePortalFederation, SessionsRevoked, UserSource, mail::Theme,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -115,7 +115,7 @@ fn profile_name(user: &AuthUser) -> String {
 
 #[async_trait]
 impl AuthHooks for AccountHooks {
-    async fn user_created(&self, user: &AuthUser) -> Result<()> {
+    async fn user_created(&self, user: &AuthUser, _source: UserSource) -> Result<()> {
         let mut tx = self.db.begin().await?;
         accounts::insert_member(
             &mut tx,

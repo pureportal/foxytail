@@ -53,9 +53,10 @@ async fn post(client: &Client, origin: &str, path: &str, body: Value) -> Respons
         .unwrap()
 }
 
-async fn setup_step(client: &Client, origin: &str) -> Value {
+async fn setup_step(client: &Client, origin: &str, cookie: &str) -> Value {
     let config: Value = client
         .get(format!("{origin}/auth/config"))
+        .header("cookie", cookie)
         .send()
         .await
         .unwrap()
@@ -82,7 +83,7 @@ fn session_cookie(response: &Response) -> String {
 async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_credentials() {
     with_server(|state, origin| async move {
         let client = Client::new();
-        assert_eq!(setup_step(&client, &origin).await, json!("owner"));
+        assert_eq!(setup_step(&client, &origin, "").await, json!("owner"));
         let counts: (i64, i64, i64) = sqlx::query_as("SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM accounts),(SELECT count(*) FROM auth_passwords)")
             .fetch_one(&state.db).await.unwrap();
         assert_eq!(counts, (0, 0, 0));
@@ -99,7 +100,8 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         assert_eq!(me["adult"], true);
         assert_eq!(me["profile_name"], "Alex");
         assert_eq!(me["settings_approved"], true);
-        assert_eq!(setup_step(&client, &origin).await, json!("settings"));
+        assert_eq!(setup_step(&client, &origin, "").await, Value::Null);
+        assert_eq!(setup_step(&client, &origin, &cookie).await, json!("settings"));
         assert!(state.auth.issue_setup_token().await.unwrap().is_none());
         let settings = client.get(format!("{origin}/auth/settings")).header("cookie", &cookie).send().await.unwrap();
         assert_eq!(settings.status(), 200);
@@ -119,7 +121,7 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         let saved: Value = saved.json().await.unwrap();
         assert_eq!(saved["registration"], "closed");
         assert_eq!(saved["configured"], true);
-        assert_eq!(setup_step(&client, &origin).await, Value::Null);
+        assert_eq!(setup_step(&client, &origin, &cookie).await, Value::Null);
         assert_eq!(post(&client, &origin, "/auth/setup", owner).await.status(), 400);
         let signed_in = post(&client, &origin, "/auth/password/sign-in", json!({"email":OWNER_EMAIL,"password":OWNER_PASSWORD})).await;
         assert!(signed_in.status().is_success());
