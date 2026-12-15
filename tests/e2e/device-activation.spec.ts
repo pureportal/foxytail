@@ -37,7 +37,11 @@ async function start(request: APIRequestContext, name: string): Promise<DeviceAu
 
 function exchange(request: APIRequestContext, challenge: DeviceAuthorization) {
   return request.post("/oauth/token", {
-    form: { client_id: "foxytail-tv", grant_type: deviceCodeGrant, device_code: challenge.device_code },
+    form: {
+      client_id: "foxytail-tv",
+      grant_type: deviceCodeGrant,
+      device_code: challenge.device_code,
+    },
   });
 }
 

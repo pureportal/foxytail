@@ -29,9 +29,7 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
 }
 
-test("reverting form edits allows leaving settings without confirmation", async ({
-  page,
-}) => {
+test("reverting form edits allows leaving settings without confirmation", async ({ page }) => {
   await openSettings(page);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   const account = page.getByRole("form", { name: "Create account", exact: true });
