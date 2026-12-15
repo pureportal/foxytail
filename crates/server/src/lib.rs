@@ -197,7 +197,6 @@ pub fn router(state: AppState) -> Router {
             .is_ok_and(|origin| cors_config.allows_client_origin(origin))
     });
     Router::new()
-        .route("/api/v1/setup",get(auth::setup::status))
         .route("/health/live",get(live))
         .route("/api/v1/collections",get(collections::api::list).post(collections::api::create))
         .route("/api/v1/collections/choices",get(collections::api::choices))

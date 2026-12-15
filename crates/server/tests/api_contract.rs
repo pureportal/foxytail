@@ -26,7 +26,6 @@ fn operations_use_unique_ids_and_scoped_security() {
                 assert_eq!(operation["security"], serde_json::json!([{"ticket":[]}]));
             } else if path.starts_with("/api/v1/")
                 && ![
-                    "/api/v1/setup",
                     "/api/v1/auth/device/cancel",
                     "/api/v1/auth/device/invitations/claim",
                     "/api/v1/openapi.json",

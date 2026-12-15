@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { SetupScreen, SignInScreen } from "@pureportal/auth-react";
-import { setup_status, type Api } from "@foxytail/sdk";
+import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { SectionSpinner } from "../Spinner";
-import { AuthKit } from "./AuthKit";
+import { AuthKit, authClient } from "./AuthKit";
 
 export function AccountSignIn({
   api,
@@ -22,14 +22,14 @@ export function AccountSignIn({
   useEffect(() => {
     let active = true;
     setSetupRequired(null);
-    void setup_status(api).then(
-      (status) => active && setSetupRequired(status.required),
+    void authClient.config().then(
+      (config) => active && setSetupRequired(config.setup === "owner"),
       () => active && setError("Could not reach the server. Check that it is running and retry."),
     );
     return () => {
       active = false;
     };
-  }, [api, attempt]);
+  }, [attempt]);
 
   function signedIn() {
     setError("");
@@ -58,6 +58,16 @@ export function AccountSignIn({
           )}
         </AuthKit>
       )}
+    </main>
+  );
+}
+
+export function SignInSetup({ onDone }: { onDone: () => void }) {
+  return (
+    <main id="main-content" className="connection-page auth-page" tabIndex={-1}>
+      <AuthKit>
+        <SetupScreen onSignedIn={onDone} />
+      </AuthKit>
     </main>
   );
 }

@@ -53,6 +53,18 @@ async fn post(client: &Client, origin: &str, path: &str, body: Value) -> Respons
         .unwrap()
 }
 
+async fn setup_step(client: &Client, origin: &str) -> Value {
+    let config: Value = client
+        .get(format!("{origin}/auth/config"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    config["setup"].clone()
+}
+
 fn session_cookie(response: &Response) -> String {
     response
         .headers()
@@ -70,8 +82,7 @@ fn session_cookie(response: &Response) -> String {
 async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_credentials() {
     with_server(|state, origin| async move {
         let client = Client::new();
-        let status: Value = client.get(format!("{origin}/api/v1/setup")).send().await.unwrap().json().await.unwrap();
-        assert_eq!(status, json!({"required":true}));
+        assert_eq!(setup_step(&client, &origin).await, json!("owner"));
         let counts: (i64, i64, i64) = sqlx::query_as("SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM accounts),(SELECT count(*) FROM auth_passwords)")
             .fetch_one(&state.db).await.unwrap();
         assert_eq!(counts, (0, 0, 0));
@@ -88,9 +99,27 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         assert_eq!(me["adult"], true);
         assert_eq!(me["profile_name"], "Alex");
         assert_eq!(me["settings_approved"], true);
-        let status: Value = client.get(format!("{origin}/api/v1/setup")).send().await.unwrap().json().await.unwrap();
-        assert_eq!(status, json!({"required":false}));
+        assert_eq!(setup_step(&client, &origin).await, json!("settings"));
         assert!(state.auth.issue_setup_token().await.unwrap().is_none());
+        let settings = client.get(format!("{origin}/auth/settings")).header("cookie", &cookie).send().await.unwrap();
+        assert_eq!(settings.status(), 200);
+        let settings: Value = settings.json().await.unwrap();
+        assert_eq!(settings["configured"], false);
+        assert_eq!(settings["pureportalMode"], "instance");
+        assert_eq!(client.get(format!("{origin}/auth/settings")).send().await.unwrap().status(), 401);
+        let saved = client
+            .put(format!("{origin}/auth/settings"))
+            .header("origin", &origin)
+            .header("cookie", &cookie)
+            .json(&json!({"registration":"closed"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(saved.status(), 200);
+        let saved: Value = saved.json().await.unwrap();
+        assert_eq!(saved["registration"], "closed");
+        assert_eq!(saved["configured"], true);
+        assert_eq!(setup_step(&client, &origin).await, Value::Null);
         assert_eq!(post(&client, &origin, "/auth/setup", owner).await.status(), 400);
         let signed_in = post(&client, &origin, "/auth/password/sign-in", json!({"email":OWNER_EMAIL,"password":OWNER_PASSWORD})).await;
         assert!(signed_in.status().is_success());

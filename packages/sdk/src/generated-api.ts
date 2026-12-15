@@ -3139,19 +3139,6 @@ export function serverCapabilities(
   >(route, "GET", undefined, options);
 }
 
-export function setup_status(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["setup_status"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/setup";
-  return api.request<operations["setup_status"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
 export function sign_in_provider_remove(
   api: Api,
   parameters: operations["sign_in_provider_remove"]["parameters"]["path"],

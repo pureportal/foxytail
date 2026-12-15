@@ -53,7 +53,8 @@ import {
 } from "@foxytail/features";
 import { MetadataEditor } from "./MetadataEditor";
 import { connectionFailure, ServerChooser } from "./ServerChooser";
-import { AccountSignIn } from "./auth/AccountSignIn";
+import { AccountSignIn, SignInSetup } from "./auth/AccountSignIn";
+import { authClient } from "./auth/AuthKit";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
@@ -395,6 +396,19 @@ export function App() {
   useEffect(() => {
     setRemoteTarget(null);
   }, [api, identity?.session_id, identity?.profile_id]);
+  const [signInSetup, setSignInSetup] = useState(false);
+  useEffect(() => {
+    setSignInSetup(false);
+    if (!identity?.admin || isWindows()) return;
+    let active = true;
+    authClient.config().then(
+      (config) => active && setSignInSetup(config.setup === "settings"),
+      () => active && setSignInSetup(false),
+    );
+    return () => {
+      active = false;
+    };
+  }, [identity?.admin, identity?.session_id]);
   useEffect(() => {
     if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
@@ -1246,6 +1260,8 @@ export function App() {
                     setIdentity(identity);
                   }}
                 />
+              ) : signInSetup ? (
+                <SignInSetup onDone={() => setSignInSetup(false)} />
               ) : activation ? (
                 <Activation api={api} identity={identity} run={run} initialCode={activationCode} />
               ) : (

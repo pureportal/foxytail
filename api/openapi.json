@@ -13428,37 +13428,6 @@
         ]
       }
     },
-    "/api/v1/setup": {
-      "get": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "setup_status",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SetupStatus"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {}
-        ]
-      }
-    },
     "/api/v1/speech": {
       "put": {
         "tags": [
@@ -29757,17 +29726,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "SetupStatus": {
-        "type": "object",
-        "required": [
-          "required"
-        ],
-        "properties": {
-          "required": {
-            "type": "boolean"
-          }
-        }
       },
       "SidecarSubtitle": {
         "type": "object",

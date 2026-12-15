@@ -29,6 +29,9 @@ export default defineConfig({
     timeout: 180000,
     reuseExistingServer: false,
   },
-  globalSetup: "./tests/e2e-setup.mjs",
+  projects: [
+    { name: "first-run", testMatch: /first-run\.setup\.ts/ },
+    { name: "app", dependencies: ["first-run"] },
+  ],
   globalTeardown: "./tests/teardown.mjs",
 });

@@ -43,6 +43,7 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
     },
   );
   let output = "";
+  const setupLink = () => output.match(/https?:\/\/[^\s"]+#token=[\w-]+/)?.[0];
   server.stdout.on("data", (chunk: Buffer) => {
     output += chunk.toString();
   });
@@ -62,12 +63,11 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
       .poll(
         async () => {
           if (server.exitCode !== null) throw new Error(output || "Passkey server exited");
-          return output.match(/"setup_token":"([^"]+)"/)?.[1] ?? "";
+          return setupLink() ?? "";
         },
         { timeout: 30000 },
       )
       .not.toBe("");
-    const token = output.match(/"setup_token":"([^"]+)"/)![1];
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("WebAuthn.enable");
@@ -85,11 +85,11 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
     await page.addInitScript(() => {
       PublicKeyCredential.isConditionalMediationAvailable = async () => false;
     });
-    await page.goto(origin);
-    await page.getByLabel("Setup token", { exact: true }).fill(token);
+    await page.goto(setupLink()!);
     await page.getByLabel("Email address", { exact: true }).fill("owner@example.test");
     await page.getByLabel("Password", { exact: true }).fill(randomBytes(16).toString("hex"));
     await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await page.getByRole("button", { name: "Finish setup", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
 
     await page.goto(`${origin}/settings/account`);

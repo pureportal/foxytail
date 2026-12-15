@@ -116,7 +116,6 @@ export async function layoutFixture(
   const responses: Record<string, unknown> = {
     "/auth/me": identity,
     "/auth/me/avatar": { data_url: null },
-    "/setup": { required: false, password_min_length: 12 },
     "/libraries": libraries,
     "/storage/disks": [
       {

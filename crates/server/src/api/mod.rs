@@ -77,7 +77,6 @@ impl Modify for Security {
         crate::collections::api::list,crate::collections::api::create,crate::collections::api::rename,crate::collections::api::delete,crate::collections::api::choices,
         crate::collections::entries::get,crate::collections::entries::edit,crate::collections::watchlist::list,crate::collections::watchlist::save,
         crate::auth::me, crate::auth::api_tokens::create,
-        crate::auth::setup::status,
         crate::auth::accounts, crate::auth::create_account,
         crate::auth::accounts::update_account, crate::auth::accounts::delete_account, crate::auth::accounts::clear_pin,
         crate::auth::set_pin, crate::auth::unlock, crate::auth::lock,

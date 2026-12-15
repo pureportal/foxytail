@@ -28,16 +28,10 @@ pub struct Config {
     pub cpu_transcode: bool,
     pub auto_migrate: bool,
     pub password_breach_check: bool,
-    pub pureportal_sign_in: Option<PurePortalSignIn>,
     pub cache: CacheConfig,
     pub release_history_days: u32,
     pub app_updates_github_token: Option<String>,
     pub billing: BillingConfig,
-}
-#[derive(Clone)]
-pub struct PurePortalSignIn {
-    pub client_id: String,
-    pub private_jwk: String,
 }
 #[derive(Clone)]
 pub struct BillingConfig {
@@ -138,13 +132,6 @@ impl Config {
             "true" => true,
             "false" => false,
             _ => anyhow::bail!("MEDIA_PASSWORD_BREACH_CHECK must be true or false"),
-        };
-        let pureportal_sign_in = match env::var("MEDIA_PUREPORTAL_CLIENT_ID") {
-            Ok(client_id) if !client_id.trim().is_empty() => Some(PurePortalSignIn {
-                client_id: client_id.trim().to_owned(),
-                private_jwk: secret("MEDIA_PUREPORTAL_CLIENT_KEY")?,
-            }),
-            _ => None,
         };
         let local_http = value("MEDIA_ALLOW_LOCAL_HTTP", "false") == "true";
         let public_url = match env::var("MEDIA_PUBLIC_BASE_URL") {
@@ -254,7 +241,6 @@ impl Config {
             cpu_transcode: value("MEDIA_ALLOW_CPU_TRANSCODE", "false") == "true",
             auto_migrate: value("MEDIA_AUTO_MIGRATE", "true") == "true",
             password_breach_check,
-            pureportal_sign_in,
             cache,
             release_history_days,
             app_updates_github_token: if env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN").is_some()

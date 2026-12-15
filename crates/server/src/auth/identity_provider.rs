@@ -3,9 +3,8 @@ use crate::config::Config;
 use anyhow::{Context, Result, ensure};
 use async_trait::async_trait;
 use pureportal_auth::{
-    AnomalySignal, Auth, AuthHooks, AuthMethods, AuthOptions, AuthUser, ClientAssertionKey,
-    DeletionVeto, LegalVersions, PurePortalFederation, Registration, SessionsRevoked,
-    SigningAlgorithm, mail::Theme,
+    AnomalySignal, Auth, AuthHooks, AuthMethods, AuthOptions, AuthUser, DeletionVeto,
+    InstanceAdmins, LegalVersions, PurePortalFederation, SessionsRevoked, mail::Theme,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -43,29 +42,33 @@ pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
     )?;
     options.methods = AuthMethods {
         passkey: origin.scheme() == "https" || origin.host_str() == Some("localhost"),
-        email: false,
+        email: true,
         password: true,
     };
-    options.registration = Registration::Closed;
     if !config.password_breach_check {
         options.breach_check = None;
     }
-    if let Some(sign_in) = &config.pureportal_sign_in {
-        let jwk: serde_json::Value = serde_json::from_str(&sign_in.private_jwk)
-            .context("MEDIA_PUREPORTAL_CLIENT_KEY must be a private JWK")?;
-        let kid = jwk["kid"]
-            .as_str()
-            .context("MEDIA_PUREPORTAL_CLIENT_KEY needs a kid")?
-            .to_owned();
-        options.federation.client_assertion_key = Some(ClientAssertionKey::from_jwk(
-            &jwk,
-            &kid,
-            SigningAlgorithm::Es256,
-        )?);
-        options.federation.pureportal = Some(PurePortalFederation::new(sign_in.client_id.clone()));
-    }
+    options.federation.pureportal = Some(PurePortalFederation::instance());
     options.hooks = Arc::new(AccountHooks { db: db.clone() });
+    options.instance_admins = Some(Arc::new(Administrators { db: db.clone() }));
     Auth::new(db, options)
+}
+
+struct Administrators {
+    db: PgPool,
+}
+
+#[async_trait]
+impl InstanceAdmins for Administrators {
+    async fn is_instance_admin(&self, user: &AuthUser) -> Result<bool> {
+        Ok(
+            sqlx::query_scalar::<_, bool>("SELECT admin FROM accounts WHERE id=$1")
+                .bind(user.id)
+                .fetch_optional(&self.db)
+                .await?
+                .unwrap_or(false),
+        )
+    }
 }
 
 pub async fn maintain(state: crate::AppState) {

@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 
 test("setup status failure offers a retry without guessing the account state", async ({ page }) => {
-  await page.route("**/api/v1/setup", (route) => route.abort(), { times: 1 });
+  await page.route("**/auth/config", (route) => route.abort(), { times: 1 });
   await page.goto("/");
   await expect(page.getByRole("alert")).toContainText("Could not reach the server");
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);

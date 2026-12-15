@@ -2,7 +2,7 @@
 #
 #   docker compose up -d
 #
-# Then open http://<this-computer>:43990 and create your administrator account.
+# Then open the setup_link from `docker compose logs server` and create your administrator account.
 # Passwords and encryption keys are generated on the first start and kept in the
 # "secrets" volume. Libraries, users and downloads are set up in the browser.
 #

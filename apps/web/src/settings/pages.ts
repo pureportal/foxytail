@@ -15,6 +15,7 @@ export type SettingsPageName =
   | "Quality"
   | "Naming"
   | "Users"
+  | "Sign-in"
   | "Devices"
   | "Server"
   | "AI"
@@ -31,6 +32,7 @@ type SettingsPage = {
   icon: IconName;
   audience: Audience;
   windowsOnly?: boolean;
+  browserOnly?: boolean;
   device?: boolean;
 };
 
@@ -72,6 +74,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
     name: "System",
     pages: [
       { name: "Users", icon: "users", audience: "admin" },
+      { name: "Sign-in", icon: "key", audience: "admin", browserOnly: true },
       { name: "Devices", icon: "devices", audience: "everyone" },
       { name: "Server", icon: "server", audience: "admin" },
       { name: "AI", icon: "sparkles", audience: "admin" },
@@ -93,6 +96,7 @@ export function settingsGroups(admin: boolean, advanced: boolean, shared: boolea
       pages: group.pages.filter(
         (page) =>
           (!page.windowsOnly || isWindows()) &&
+          (!page.browserOnly || !isWindows()) &&
           (!shared || page.device) &&
           (page.audience === "everyone" || (admin && (page.audience === "admin" || advanced))),
       ),

@@ -19,23 +19,21 @@ fi
 
 docker compose ps --status running --services | grep -qx worker
 curl -fsS "$base/" | grep -q "<script"
-status="$(curl -fsS "$base/api/v1/setup")"
-
-sign_in() {
-  curl -fsS -c cookies.txt -H "Origin: $base" -H "Content-Type: application/json" \
-    -d "{\"username\":\"smoke-admin\",\"password\":\"$(cat password.txt)\"}" "$base$1" >/dev/null
-  curl -fsS -b cookies.txt "$base/api/v1/auth/me" | grep -q '"username":"smoke-admin"'
-}
+setup="$(curl -fsS "$base/auth/config" | grep -o '"setup":[^,}]*')"
 
 case "$phase" in
   first-start)
-    echo "$status" | grep -q '"required":true'
-    openssl rand -hex 16 > password.txt
-    sign_in /api/v1/setup
+    [ "$setup" = '"setup":"owner"' ]
+    token="$(docker compose logs server | grep -o 'token=[A-Za-z0-9_-]*' | tail -n 1 | cut -d= -f2)"
+    curl -fsS -c cookies.txt -H "Origin: $base" -H "Content-Type: application/json" \
+      -d "{\"token\":\"$token\",\"email\":\"smoke-admin@example.test\",\"password\":\"$(openssl rand -hex 16)\"}" \
+      "$base/auth/setup" >/dev/null
+    curl -fsS -b cookies.txt -X PUT -H "Origin: $base" -H "Content-Type: application/json" \
+      -d '{"registration":"closed"}' "$base/auth/settings" >/dev/null
+    curl -fsS "$base/auth/config" | grep -q '"setup":null'
     ;;
   restart)
-    echo "$status" | grep -q '"required":false'
-    sign_in /api/v1/auth/login
+    [ "$setup" = '"setup":null' ]
     ;;
   *)
     echo "Unknown phase: $phase" >&2

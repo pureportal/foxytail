@@ -5,7 +5,7 @@ import { themeMetrics } from "@foxytail/design";
 import { useTheme } from "../theme/ThemeProvider";
 import "./auth.css";
 
-const client = createAuthClient({ locale: "en" });
+export const authClient = createAuthClient({ locale: "en" });
 
 export function AuthKit({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
@@ -16,7 +16,13 @@ export function AuthKit({ children }: { children: ReactNode }) {
     radius: `${themeMetrics(theme).radius}px`,
   };
   return (
-    <AuthThemeProvider client={client} locale="en" mode={theme.mode} light={tokens} dark={tokens}>
+    <AuthThemeProvider
+      client={authClient}
+      locale="en"
+      mode={theme.mode}
+      light={tokens}
+      dark={tokens}
+    >
       {children}
     </AuthThemeProvider>
   );

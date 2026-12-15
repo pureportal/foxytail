@@ -1,3 +1,4 @@
+import { SignInSettingsPanel } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Device, Identity, Library, components } from "@foxytail/contracts";
 import { version } from "../../package.json";
@@ -6,6 +7,7 @@ import { CHECK_WINDOWS_UPDATES } from "../WindowsUpdates";
 import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
+import { AuthKit } from "../auth/AuthKit";
 import { AccountSettings } from "./Account";
 import { ActivitySettings } from "./Activity";
 import { AmbientSettings } from "./ambient/AmbientSettings";
@@ -122,6 +124,12 @@ export function SettingsPanel({
           refresh={refresh}
           run={run}
         />
+      );
+    case "Sign-in":
+      return (
+        <AuthKit>
+          <SignInSettingsPanel />
+        </AuthKit>
       );
     case "Devices":
       return (

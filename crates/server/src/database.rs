@@ -38,16 +38,18 @@ async fn install_identity_schema(db: &PgPool, schema: &str) -> anyhow::Result<()
         .bind(schema)
         .execute(&mut *tx)
         .await?;
-    let installed: bool =
-        sqlx::query_scalar("SELECT to_regclass(quote_ident($1) || '.auth_sessions') IS NOT NULL")
-            .bind(schema)
-            .fetch_one(&mut *tx)
-            .await?;
-    if !installed {
-        for sql in [
-            pureportal_auth::CORE_SQL,
-            pureportal_auth::ORGANIZATIONS_SQL,
-        ] {
+    for (sql, table) in [
+        (pureportal_auth::CORE_SQL, "auth_sessions"),
+        (pureportal_auth::ORGANIZATIONS_SQL, "organizations"),
+        (pureportal_auth::SETTINGS_SQL, "auth_settings"),
+    ] {
+        let installed: bool =
+            sqlx::query_scalar("SELECT to_regclass(quote_ident($1) || '.' || $2) IS NOT NULL")
+                .bind(schema)
+                .bind(table)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !installed {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(&mut *tx)
                 .await?;

@@ -32,7 +32,7 @@ cargo run -p media-server -- serve
 cargo run -p media-server -- worker
 ```
 
-Open Foxytail in your browser and create the administrator account. This signs you in. Once an account exists, Foxytail shows sign-in instead. There are no default credentials.
+On its first start the server logs a `setup_link`. Open it within 24 hours to create the administrator account, then choose who may create accounts, the sign-in methods and the SMTP server for email codes. Change these later under **Settings → Sign-in**. There are no default credentials.
 
 Passwords require six characters by default. Set `MEDIA_PASSWORD_MIN_LENGTH` to a value from 1 to 1024 in the server environment or `.env`, then restart the server to change the minimum for new accounts. Browser setup, command-line bootstrap, and account creation in Settings use this setting. Existing passwords remain valid.
 
