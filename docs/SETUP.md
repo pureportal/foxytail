@@ -426,7 +426,7 @@ The host secrets directory has mode `0700`. Individual files use `0444` so the c
 
 The optional VA-API override is `deploy/compose.vaapi.yaml`. Set `MEDIA_RENDER_GID` to the device's render group. Driver-specific hardware workflows still require qualification; do not expose every host device or use privileged containers.
 
-The server keeps its PurePortal licence in `MEDIA_DATA_ROOT/licence`; the API mounts it writable and the worker reads it. The server refreshes it daily and when the Plan page opens. An installation without internet access can import the licence file downloaded from its PurePortal Account under **Settings → Plan**. `PUREPORTAL_ACCOUNT_URL` selects another PurePortal Account origin, and `PUREPORTAL_ACCOUNT_ENV=test` selects its test environment.
+The server keeps its PurePortal licence in `MEDIA_DATA_ROOT/licence`; the API mounts it writable and the worker reads it. The server refreshes it daily and when the Plan page opens. An installation without internet access can import the licence file downloaded from its PurePortal Account under **Settings → Plan**. `PUREPORTAL_ACCOUNT_URL` selects another PurePortal Account origin for the plan and for PurePortal sign-in, and `PUREPORTAL_ACCOUNT_ENV=test` selects its test environment.
 
 Server image builds default to two Cargo jobs. Use `--build-arg CARGO_BUILD_JOBS=N` when building with a different memory budget.
 

@@ -31,11 +31,11 @@ pub struct Config {
     pub cache: CacheConfig,
     pub release_history_days: u32,
     pub app_updates_github_token: Option<String>,
+    pub account_url: String,
     pub billing: BillingConfig,
 }
 #[derive(Clone)]
 pub struct BillingConfig {
-    pub hub_url: String,
     pub environment: pureportal_billing::Environment,
 }
 #[derive(Clone)]
@@ -212,10 +212,6 @@ impl Config {
             "MEDIA_ARTWORK_ROOT must not be empty"
         );
         let billing = BillingConfig {
-            hub_url: value(
-                "PUREPORTAL_ACCOUNT_URL",
-                pureportal_billing::DEFAULT_HUB_URL,
-            ),
             environment: match value("PUREPORTAL_ACCOUNT_ENV", "live").as_str() {
                 "live" => pureportal_billing::Environment::Live,
                 "test" => pureportal_billing::Environment::Test,
@@ -250,6 +246,10 @@ impl Config {
             } else {
                 None
             },
+            account_url: value(
+                "PUREPORTAL_ACCOUNT_URL",
+                pureportal_billing::DEFAULT_HUB_URL,
+            ),
             billing,
         })
     }

@@ -38,7 +38,7 @@ pub fn client(config: &Config) -> Result<LicenceClient, BillingError> {
             &config.licence_directory(),
         )),
     )?;
-    licence.hub = HubClient::new(&config.billing.hub_url)?;
+    licence.hub = HubClient::new(&config.account_url)?;
     LicenceClient::new(licence)
 }
 

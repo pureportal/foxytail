@@ -48,7 +48,10 @@ pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
     if !config.password_breach_check {
         options.breach_check = None;
     }
-    options.federation.pureportal = Some(PurePortalFederation::instance());
+    options.federation.pureportal = Some(PurePortalFederation {
+        issuer: config.account_url.clone(),
+        ..PurePortalFederation::instance()
+    });
     options.hooks = Arc::new(AccountHooks { db: db.clone() });
     options.instance_admins = Some(Arc::new(Administrators { db: db.clone() }));
     Auth::new(db, options)
