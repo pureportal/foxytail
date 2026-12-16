@@ -13,10 +13,15 @@
 
 name: foxytail
 
+x-foxytail-environment: &foxytail-environment
+  MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-http://127.0.0.1:43990}
+  MEDIA_ALLOW_LOCAL_HTTP: ${MEDIA_ALLOW_LOCAL_HTTP:-true}
+
 x-foxytail: &foxytail
   image: ghcr.io/pureportal/foxytail:${FOXYTAIL_VERSION:-latest}
   init: true
   restart: unless-stopped
+  environment: *foxytail-environment
   volumes:
     - data:/data
     - secrets:/secrets:ro
@@ -28,6 +33,7 @@ services:
     <<: *foxytail
     command: [serve]
     environment:
+      <<: *foxytail-environment
       MEDIA_APP_UPDATES_GITHUB_TOKEN: ${MEDIA_APP_UPDATES_GITHUB_TOKEN:-}
     ports:
       - "43990:43990"
