@@ -139,8 +139,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
       '@pureportal/auth-react':
-        specifier: 0.6.0
-        version: 0.6.0(react@19.3.1)
+        specifier: 0.7.0
+        version: 0.7.0(react@19.3.1)
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -1040,8 +1040,8 @@ packages:
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/auth-react@0.6.0':
-    resolution: {integrity: sha512-xNzfpFC2MhTiBeA/BBtiW28a4DGRdIFaBwpL7E+1ed0mdXxK90A+UT+KPN2X+Yhn8dPiIChhpXPt8UTr11odHw==, tarball: https://npm.pkg.github.com/download/@pureportal/auth-react/0.6.0/cbc49b137444610af19ebf8410fd993f1a5f60ff}
+  '@pureportal/auth-react@0.7.0':
+    resolution: {integrity: sha512-0e1OW4r5nvl/ZcrCsDIkd3Z9pMGxkqRET8Eor2r5RVBZTSoMkwDjAsmm3fqOowmRREahQfsLrd6BIYe3xSJT6Q==, tarball: https://npm.pkg.github.com/download/@pureportal/auth-react/0.7.0/d4e5740e21b9398a161087cd863582428a029906}
     peerDependencies:
       react: ^19.0.0
 
@@ -4638,7 +4638,7 @@ snapshots:
       - fastify
       - ws
 
-  '@pureportal/auth-react@0.6.0(react@19.3.1)':
+  '@pureportal/auth-react@0.7.0(react@19.3.1)':
     dependencies:
       '@simplewebauthn/browser': 14.0.0
       altcha-lib: 2.10.0

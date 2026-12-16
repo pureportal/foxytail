@@ -95,7 +95,7 @@ export async function enterCredentials(
   email = adminEmail,
   password = process.env.E2E_ADMIN_PASSWORD!,
 ) {
-  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Email address or username", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(password);
 }

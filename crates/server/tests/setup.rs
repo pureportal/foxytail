@@ -124,9 +124,9 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         assert_eq!(saved["configured"], true);
         assert_eq!(setup_step(&client, &origin, &cookie).await, Value::Null);
         assert_eq!(post(&client, &origin, "/auth/setup", owner).await.status(), 400);
-        let signed_in = post(&client, &origin, "/auth/password/sign-in", json!({"email":OWNER_EMAIL,"password":OWNER_PASSWORD})).await;
+        let signed_in = post(&client, &origin, "/auth/password/sign-in", json!({"login":OWNER_EMAIL,"password":OWNER_PASSWORD})).await;
         assert!(signed_in.status().is_success());
-        let rejected = post(&client, &origin, "/auth/password/sign-in", json!({"email":OWNER_EMAIL,"password":"Wrong-river-lantern-42"})).await;
+        let rejected = post(&client, &origin, "/auth/password/sign-in", json!({"login":OWNER_EMAIL,"password":"Wrong-river-lantern-42"})).await;
         assert!(rejected.status().is_client_error());
         let admins: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE admin")
             .fetch_one(&state.db).await.unwrap();

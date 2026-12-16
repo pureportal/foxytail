@@ -6,7 +6,7 @@ test("API tokens never expire, authorize requests and stop working when revoked"
   const session = await request.newContext({ baseURL });
   const login = await session.post("/auth/password/sign-in", {
     headers: { origin: new URL(baseURL!).origin },
-    data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD },
+    data: { login: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD },
   });
   expect(login.status()).toBe(200);
   const { csrf } = (await (await session.get("/api/v1/auth/me")).json()) as { csrf: string };

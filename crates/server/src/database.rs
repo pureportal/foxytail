@@ -55,6 +55,9 @@ async fn install_identity_schema(db: &PgPool, schema: &str) -> anyhow::Result<()
                 .await?;
         }
     }
+    sqlx::raw_sql(pureportal_auth::USERNAMES_SQL)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(())
 }

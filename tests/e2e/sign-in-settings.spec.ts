@@ -6,7 +6,7 @@ async function requestCode(browser: Browser, email: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("/");
-  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Email address or username", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Send email code", exact: true }).click();
   await expect(page.getByLabel("Email code", { exact: true })).toBeVisible();

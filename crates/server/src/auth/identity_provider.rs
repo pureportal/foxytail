@@ -45,6 +45,7 @@ pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
         email: true,
         password: true,
     };
+    options.usernames = true;
     if !config.password_breach_check {
         options.breach_check = None;
     }
