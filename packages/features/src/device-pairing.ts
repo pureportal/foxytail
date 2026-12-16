@@ -6,8 +6,6 @@ import {
   type DeviceChallenge,
 } from "@foxytail/sdk";
 
-const televisionClient = "foxytail-tv";
-
 export interface DeviceAuthorization {
   serverId: string;
   token: string;
@@ -121,7 +119,7 @@ export class DevicePairing {
       try {
         result = await attempt.api.oauth("/oauth/token", {
           grant_type: deviceCodeGrant,
-          client_id: televisionClient,
+          client_id: attempt.challenge.client_id,
           device_code: attempt.challenge.device_code,
         });
       } catch (error) {
@@ -168,7 +166,7 @@ export class DevicePairing {
         attempt.authorization = {
           serverId: attempt.challenge.server_id,
           token: JSON.stringify(
-            credentialFromTokens(result, televisionClient, attempt.challenge.server_id),
+            credentialFromTokens(result, attempt.challenge.client_id, attempt.challenge.server_id),
           ),
         };
       } catch (error) {

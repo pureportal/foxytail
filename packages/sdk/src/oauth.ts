@@ -11,6 +11,7 @@ export const oauthClients: readonly OAuthClient[] = [
 export const deviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code";
 
 export interface DeviceChallenge {
+  client_id: OAuthClient;
   server_id: string;
   device_code: string;
   user_code: string;
@@ -78,6 +79,7 @@ export async function oauthRequest(
 
 export function deviceChallenge(
   value: unknown,
+  clientId: OAuthClient,
   serverId: string,
   allowLoopback = false,
 ): DeviceChallenge {
@@ -114,6 +116,7 @@ export function deviceChallenge(
   const complete = new URL(uri.href);
   complete.searchParams.set("code", row.user_code);
   return {
+    client_id: clientId,
     server_id: serverId,
     device_code: row.device_code,
     user_code: row.user_code,

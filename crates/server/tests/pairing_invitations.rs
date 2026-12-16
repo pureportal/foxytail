@@ -72,6 +72,32 @@ async fn invitations_require_owned_consent_and_single_use_and_cancel_issued_acce
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
+async fn phones_claim_invitations_and_redeem_them_as_android() {
+    let fixture = Fixture::new().await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        let owner = fixture.actor("invitation-phone-owner", true, true).await;
+        let invitation = fixture.invite(&owner).await;
+        let uri: url::Url = invitation["invitation_uri"].as_str().unwrap().parse().unwrap();
+        let values: std::collections::HashMap<_, _> =
+            url::form_urlencoded::parse(uri.fragment().unwrap().as_bytes()).into_owned().collect();
+        let claimed = fixture.request(Method::POST, "/api/v1/auth/device/invitations/claim", None, json!({"client_id":"foxytail-android","server_id":values["server_id"],"invitation_code":values["invitation"],"device_name":"Android"})).await;
+        let challenge = response_json(claimed, 200).await;
+        assert_eq!(fixture.approve(&owner, &challenge).await.status(), 200);
+        assert_eq!(response_json(fixture.poll(&challenge).await, 400).await["error"], "invalid_grant");
+        sqlx::query("UPDATE pairing SET next_poll=clock_timestamp() WHERE user_code=$1").bind(challenge["user_code"].as_str().unwrap().replace('-', "")).execute(&fixture.state.db).await.unwrap();
+        let redeemed = fixture.client.post(format!("{}/oauth/token", fixture.origin)).form(&[("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("client_id", "foxytail-android"), ("device_code", challenge["device_code"].as_str().unwrap())]).send().await.unwrap();
+        let approved = response_json(redeemed, 200).await;
+        let identity = response_json(fixture.request(Method::GET, "/api/v1/auth/me", approved["access_token"].as_str(), Value::Null).await, 200).await;
+        assert_eq!(identity["account_id"], json!(owner.account));
+        assert_eq!(identity["profile_id"], json!(owner.profile));
+    })
+    .catch_unwind()
+    .await;
+    fixture.finish(outcome).await;
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
 async fn invitation_issuer_changes_expiry_deletion_and_policy_fail_closed() {
     let fixture = Fixture::new().await;
     let outcome=std::panic::AssertUnwindSafe(async {

@@ -103,7 +103,7 @@ const startupAttempts = 4;
 const startupRetryMillis = 1500;
 
 const sharedIdleMillis = 10 * 60 * 1000;
-const televisionClient = "foxytail-tv";
+const deviceClient = Platform.isTV ? "foxytail-tv" : "foxytail-android";
 
 async function viewerRequired(restore: () => Promise<Identity>): Promise<Identity | null> {
   try {
@@ -824,7 +824,7 @@ export function App() {
           if (generation !== scope.current) return;
         }
       }
-      if (!Platform.isTV) {
+      if (!Platform.isTV && !proposed) {
         const controller = new AbortController();
         setInvitation(undefined);
         setBrowserSignIn(controller);
@@ -859,7 +859,10 @@ export function App() {
     server: string,
     proposed?: ServerConnection["invitation"],
   ) {
-    const device = { client_id: televisionClient, device_name: "Android TV" };
+    const device = {
+      client_id: deviceClient,
+      device_name: Platform.isTV ? "Android TV" : "Android",
+    };
     return deviceChallenge(
       proposed
         ? await client.request<unknown>("/api/v1/auth/device/invitations/claim", "POST", {
@@ -868,6 +871,7 @@ export function App() {
             server_id: proposed.serverId,
           })
         : await client.oauth("/oauth/device_authorization", device),
+      deviceClient,
       server,
     );
   }

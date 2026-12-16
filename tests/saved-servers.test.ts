@@ -190,7 +190,11 @@ const authorization = {
 };
 
 test("device challenges link only the public user code on the configured activation page", () => {
-  const parsed = deviceChallenge({ ...authorization, extra: "discarded" }, server.server_id);
+  const parsed = deviceChallenge(
+    { ...authorization, extra: "discarded" },
+    "foxytail-tv",
+    server.server_id,
+  );
   assert.equal(parsed.verification_uri_complete, "https://public.example/activate?code=BCDF-GHJK");
   assert(!parsed.verification_uri_complete.includes(authorization.device_code));
   assert(!JSON.stringify(parsed).includes("discarded"));
@@ -201,9 +205,9 @@ test("development pairing accepts only loopback HTTP activation pages", () => {
   for (const host of ["127.0.0.1", "localhost", "[::1]"]) {
     const verification_uri = `http://${host}:43990/activate`;
     const challenge = { ...authorization, verification_uri };
-    assert.throws(() => deviceChallenge(challenge, server.server_id));
+    assert.throws(() => deviceChallenge(challenge, "foxytail-tv", server.server_id));
     assert.equal(
-      deviceChallenge(challenge, server.server_id, true).verification_uri_complete,
+      deviceChallenge(challenge, "foxytail-tv", server.server_id, true).verification_uri_complete,
       `${verification_uri}?code=BCDF-GHJK`,
     );
   }
@@ -217,7 +221,12 @@ test("development pairing accepts only loopback HTTP activation pages", () => {
     "http://localhost:43990/elsewhere",
   ]) {
     assert.throws(() =>
-      deviceChallenge({ ...authorization, verification_uri }, server.server_id, true),
+      deviceChallenge(
+        { ...authorization, verification_uri },
+        "foxytail-tv",
+        server.server_id,
+        true,
+      ),
     );
   }
 });
@@ -251,7 +260,7 @@ test("device challenges reject another installation and malformed authorization 
     ...changes.map((change) => ({ ...authorization, ...change })),
   ])
     assert.throws(
-      () => deviceChallenge(value, server.server_id),
+      () => deviceChallenge(value, "foxytail-tv", server.server_id),
       /invalid device authorization response/,
     );
 });

@@ -83,7 +83,6 @@ pub async fn token(
     let client = Client::parse(&input.client_id)?;
     let credential = match input.grant_type.as_str() {
         DEVICE_CODE_GRANT => {
-            let client = Client::device(&input.client_id)?;
             let code = input
                 .device_code
                 .filter(|code| tokens::valid_token(code))

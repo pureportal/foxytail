@@ -182,7 +182,7 @@ pub async fn claim(
     State(state): State<AppState>,
     Json(input): Json<Claim>,
 ) -> ApiResult<Json<super::DeviceAuthorization>> {
-    let client = super::clients::Client::device(&input.client_id)?;
+    let client = super::clients::Client::parse(&input.client_id)?;
     if !super::tokens::valid_token(&input.invitation_code) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_invitation_code"));
     }

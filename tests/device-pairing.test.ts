@@ -6,6 +6,7 @@ import { DevicePairing } from "../packages/features/src/device-pairing.ts";
 import { credential, tokens } from "./support/device-credential.ts";
 
 const challenge: DeviceChallenge = {
+  client_id: "foxytail-tv",
   server_id: "00000000-0000-4000-8000-000000000001",
   device_code: "b".repeat(64),
   user_code: "BCDF-GHJK",
