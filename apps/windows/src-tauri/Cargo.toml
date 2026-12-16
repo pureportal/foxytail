@@ -1,6 +1,6 @@
 [package]
 name = "foxytail-windows"
-version = "0.50.2"
+version = "0.50.3"
 edition = "2024"
 license-file = "../../../LICENSE.md"
 publish = false
