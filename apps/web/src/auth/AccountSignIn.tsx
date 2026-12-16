@@ -3,7 +3,6 @@ import { SetupScreen, SignInScreen } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import { SectionSpinner } from "../Spinner";
 import { AuthKit, authClient } from "./AuthKit";
 
 export function AccountSignIn({
@@ -44,11 +43,7 @@ export function AccountSignIn({
         </p>
       )}
       {setupRequired === null ? (
-        error ? (
-          <button onClick={() => setAttempt((value) => value + 1)}>Retry</button>
-        ) : (
-          <SectionSpinner label="Connecting" />
-        )
+        error && <button onClick={() => setAttempt((value) => value + 1)}>Retry</button>
       ) : (
         <AuthKit>
           {setupRequired ? (
