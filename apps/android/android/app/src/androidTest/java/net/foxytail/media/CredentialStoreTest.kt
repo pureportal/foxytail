@@ -20,7 +20,6 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 
@@ -46,7 +45,8 @@ class CredentialStoreTest {
             assertFalse(ciphertext.contains(JSONObject(token).getString("refresh_token")))
             assertNull(store.read(first, "https://other.example", session(token)))
             check(preferences.edit().putString(second, ciphertext).commit())
-            assertThrows(AEADBadTagException::class.java) { store.accounts(second, origin) }
+            assertEquals("[]", store.accounts(second, origin))
+            assertNull(preferences.getString(second, null))
             assertEquals(token, store.read(first, origin, session(token)))
             store.forget(first)
             assertNull(store.read(first, origin, session(token)))
@@ -370,7 +370,8 @@ class CredentialStoreTest {
                 val ciphertext = Base64.encodeToString(cipher.iv + cipher.doFinal(clear), Base64.NO_WRAP)
                 check(preferences.edit().putString(id, ciphertext).commit())
                 assertThrows(record.toString().take(64), Exception::class.java) { store.read(id, origin, session(original)) }
-                assertThrows(record.toString().take(64), Exception::class.java) { store.accounts(id, origin) }
+                assertEquals(record.toString().take(64), "[]", store.accounts(id, origin))
+                assertNull(preferences.getString(id, null))
             }
         } finally {
             store.forget(id)

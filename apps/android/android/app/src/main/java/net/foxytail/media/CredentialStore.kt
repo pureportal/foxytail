@@ -117,7 +117,11 @@ class CredentialStore(context: Context) {
     }
     fun accounts(serverId: String, origin: String): String = synchronized(lock) {
         validateOrigin(origin)
-        JSONArray(accountsAt(readEntries(serverId), origin).map {
+        val entries = runCatching { readEntries(serverId) }.getOrElse {
+            forget(serverId)
+            JSONObject()
+        }
+        JSONArray(accountsAt(entries, origin).map {
             JSONObject().put("session_id", sessionOf(serverId, it)).put("name", it.getString("name"))
         }).toString()
     }
