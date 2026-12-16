@@ -74,7 +74,7 @@ jobs:
         run: git config --global url."https://x-access-token:${{ secrets.PUREPORTAL_KIT_TOKEN }}@github.com/pureportal/pureportal-kit".insteadOf "https://github.com/pureportal/pureportal-kit"
 
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clean -p sherpa-onnx-sys
+      - run: rm -rf target/debug/sherpa-onnx-prebuilt && cargo clean -p sherpa-onnx-sys
 
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings

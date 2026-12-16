@@ -35,7 +35,7 @@ jobs:
       - name: Authorize PurePortal kit
         run: git config --global url."https://x-access-token:${{ secrets.PUREPORTAL_KIT_TOKEN }}@github.com/pureportal/pureportal-kit".insteadOf "https://github.com/pureportal/pureportal-kit"
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clean -p sherpa-onnx-sys
+      - run: rm -rf target/debug/sherpa-onnx-prebuilt && cargo clean -p sherpa-onnx-sys
       - name: Start test services
         run: |
           DB_PASSWORD=$(openssl rand -hex 32)
