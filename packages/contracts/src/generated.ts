@@ -143,22 +143,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/ai/active": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations["ai_activate"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/ai/autopilot": {
     parameters: {
       query?: never;
@@ -169,54 +153,6 @@ export interface paths {
     get?: never;
     put: operations["ai_autopilot"];
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/ai/connections": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["ai_connect"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/ai/connections/{id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations["ai_disconnect"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/ai/connections/{id}/code": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations["ai_sign_in_code"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4115,7 +4051,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    Access: "api_key" | "sign_in" | "redirect";
     Account: {
       id: string;
       email?: string | null;
@@ -4152,10 +4087,6 @@ export interface components {
       request_id?: string | null;
       nzb?: string | null;
       confirmation?: components["schemas"]["ImportConfirmation"] | null;
-    };
-    ActiveSelection: {
-      connection: string;
-      model?: string | null;
     };
     ActiveStream: {
       record: components["schemas"]["PlaybackRecord"];
@@ -4328,26 +4259,13 @@ export interface components {
     };
     AssistanceState: "queued" | "running" | "done" | "failed";
     AssistanceTask: "explain" | "translate" | "recap" | "chapter" | "question";
-    AssistantConnection: {
-      id: string;
-      provider: components["schemas"]["Provider"];
-      state: components["schemas"]["ConnectionState"];
-      sign_in?: components["schemas"]["SignInStep"] | null;
-      error?: string | null;
-      paused_until?: string | null;
-      model?: string | null;
-      models: string[];
-      recommended_model?: string | null;
-    };
     AssistantHistory: {
       runs: components["schemas"]["AssistantRun"][];
       next?: string | null;
     };
     AssistantOverview: {
       autopilot: boolean;
-      active?: string | null;
-      providers: components["schemas"]["ProviderOption"][];
-      connections: components["schemas"]["AssistantConnection"][];
+      ready: boolean;
       speech: components["schemas"]["SpeechStatus"];
     };
     AssistantRun: {
@@ -4357,7 +4275,7 @@ export interface components {
       state: components["schemas"]["RunState"];
       result?: components["schemas"]["RunResult"] | null;
       summary?: string | null;
-      provider?: components["schemas"]["Provider"] | null;
+      provider?: string | null;
       model?: string | null;
       attempts: components["schemas"]["RunAttempt"][];
       sources: components["schemas"]["WebSource"][];
@@ -4376,8 +4294,7 @@ export interface components {
       | "book_chapter"
       | "book_question"
       | "recommendations"
-      | "request_recovery"
-      | "connection_test";
+      | "request_recovery";
     AttemptStatus: "answered" | "signed_out" | "limited" | "failed" | "invalid_answer";
     AuthorizationRequest: {
       client_id: string;
@@ -4747,11 +4664,6 @@ export interface components {
       public_url: string;
       local_http: boolean;
     };
-    ConnectionRequest: {
-      provider: components["schemas"]["Provider"];
-      api_key?: string | null;
-    };
-    ConnectionState: "signing_in" | "ready" | "failed";
     ConnectionStatus: {
       connected: boolean;
       base_url: string;
@@ -6151,7 +6063,6 @@ export interface components {
       revision: number;
       telemetry?: components["schemas"]["ClientTelemetry"] | null;
     };
-    Provider: "codex" | "openai" | "claude_code" | "anthropic" | "copilot" | "openrouter";
     ProviderOperation: {
       id: string;
       operation: string;
@@ -6159,15 +6070,6 @@ export interface components {
       result?: components["schemas"]["OperationResult"] | null;
       error_code?: string | null;
       expires_at: string;
-    };
-    ProviderOption: {
-      provider: components["schemas"]["Provider"];
-      vendor: string;
-      account: string;
-      access: components["schemas"]["Access"];
-      key_page?: string | null;
-      available: boolean;
-      web_search: boolean;
     };
     ProviderRequestInput: {
       integration_id: string;
@@ -6613,7 +6515,7 @@ export interface components {
       client_id: string;
     };
     RunAttempt: {
-      provider: components["schemas"]["Provider"];
+      provider: string;
       model?: string | null;
       status: components["schemas"]["AttemptStatus"];
       duration_ms: number;
@@ -6749,10 +6651,6 @@ export interface components {
       hearing_impaired: boolean;
       selectable: boolean;
     };
-    SignInCode: {
-      code: string;
-    };
-    SignInPhase: "preparing" | "installing" | "waiting" | "testing";
     SignInProvider: {
       id: string;
       issuer: string;
@@ -6763,13 +6661,6 @@ export interface components {
       issuer: string;
       client_id: string;
       client_secret: string;
-    };
-    SignInStep: {
-      phase: components["schemas"]["SignInPhase"];
-      progress?: number | null;
-      url?: string | null;
-      code?: string | null;
-      code_rejected?: boolean;
     };
     SkippedFile: {
       path: string;
@@ -7725,35 +7616,6 @@ export interface operations {
       };
     };
   };
-  ai_activate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ActiveSelection"];
-      };
-    };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
   ai_autopilot: {
     parameters: {
       query?: never;
@@ -7764,95 +7626,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AutopilotSetting"];
-      };
-    };
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  ai_connect: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ConnectionRequest"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AssistantConnection"];
-        };
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  ai_disconnect: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Error"];
-        };
-      };
-    };
-  };
-  ai_sign_in_code: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["SignInCode"];
       };
     };
     responses: {

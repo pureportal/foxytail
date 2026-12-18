@@ -69,7 +69,7 @@ impl Modify for Security {
         crate::billing::api::inspect, crate::billing::api::refresh, crate::billing::api::checkout, crate::billing::api::checkout_progress, crate::billing::api::restore, crate::billing::api::play_purchase_ids, crate::billing::api::import_licence,
         crate::mimorii::inspect, crate::mimorii::enroll, crate::mimorii::disconnect, crate::mimorii::preferences,
         crate::books::assistant::ask, crate::books::assistant::answer,
-        crate::ai::api::overview, crate::ai::api::connect, crate::ai::api::code, crate::ai::api::disconnect, crate::ai::api::activate, crate::ai::api::autopilot, crate::ai::api::history, crate::integrations::indexer::searches::list,
+        crate::ai::api::overview, crate::ai::api::autopilot, crate::ai::api::history, crate::integrations::indexer::searches::list,
         crate::speech::api::update, crate::speech::api::warmup, crate::speech::api::transcribe,
         crate::live, crate::ready, crate::discovery, crate::connections, crate::capabilities, schema,
         crate::metadata::ratings::links::inspect, crate::metadata::ratings::links::update, crate::metadata::ratings::links::automatic,

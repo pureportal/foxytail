@@ -217,11 +217,7 @@ pub async fn ask(
     let identity = auth::authenticate(&state, &headers).await?;
     let input = input(request, identity.child)?;
     let mut tx = state.db.begin().await?;
-    let ready: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM ai_connections WHERE state='ready')")
-            .fetch_one(&mut *tx)
-            .await?;
-    if !ready {
+    if !crate::ai::ready(&state).await? {
         return Err(ApiError(StatusCode::CONFLICT, "assistant_unavailable"));
     }
     let cache_key = security::digest(&json!([identity.profile_id, input]).to_string());

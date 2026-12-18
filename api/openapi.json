@@ -575,45 +575,6 @@
         ]
       }
     },
-    "/api/v1/ai/active": {
-      "put": {
-        "tags": [
-          "ai"
-        ],
-        "operationId": "ai_activate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActiveSelection"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
     "/api/v1/ai/autopilot": {
       "put": {
         "tags": [
@@ -625,143 +586,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AutopilotSetting"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/ai/connections": {
-      "post": {
-        "tags": [
-          "ai"
-        ],
-        "operationId": "ai_connect",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConnectionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssistantConnection"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/ai/connections/{id}": {
-      "delete": {
-        "tags": [
-          "ai"
-        ],
-        "operationId": "ai_disconnect",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": [],
-            "csrf": []
-          }
-        ]
-      }
-    },
-    "/api/v1/ai/connections/{id}/code": {
-      "post": {
-        "tags": [
-          "ai"
-        ],
-        "operationId": "ai_sign_in_code",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SignInCode"
               }
             }
           },
@@ -17100,14 +16924,6 @@
   },
   "components": {
     "schemas": {
-      "Access": {
-        "type": "string",
-        "enum": [
-          "api_key",
-          "sign_in",
-          "redirect"
-        ]
-      },
       "Account": {
         "type": "object",
         "required": [
@@ -17289,25 +17105,6 @@
               {
                 "type": "null"
               }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "ActiveSelection": {
-        "type": "object",
-        "required": [
-          "connection"
-        ],
-        "properties": {
-          "connection": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "model": {
-            "type": [
-              "string",
-              "null"
             ]
           }
         },
@@ -18192,68 +17989,6 @@
           "question"
         ]
       },
-      "AssistantConnection": {
-        "type": "object",
-        "required": [
-          "id",
-          "provider",
-          "state",
-          "models"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ConnectionState"
-          },
-          "sign_in": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SignInStep"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "paused_until": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "model": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "recommended_model": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
       "AssistantHistory": {
         "type": "object",
         "required": [
@@ -18279,32 +18014,15 @@
         "type": "object",
         "required": [
           "autopilot",
-          "providers",
-          "connections",
+          "ready",
           "speech"
         ],
         "properties": {
           "autopilot": {
             "type": "boolean"
           },
-          "active": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "providers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProviderOption"
-            }
-          },
-          "connections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AssistantConnection"
-            }
+          "ready": {
+            "type": "boolean"
           },
           "speech": {
             "$ref": "#/components/schemas/SpeechStatus"
@@ -18353,13 +18071,9 @@
             ]
           },
           "provider": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Provider"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "model": {
@@ -18413,8 +18127,7 @@
           "book_chapter",
           "book_question",
           "recommendations",
-          "request_recovery",
-          "connection_test"
+          "request_recovery"
         ]
       },
       "AttemptStatus": {
@@ -20217,32 +19930,6 @@
             "type": "boolean"
           }
         }
-      },
-      "ConnectionRequest": {
-        "type": "object",
-        "required": [
-          "provider"
-        ],
-        "properties": {
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "api_key": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "ConnectionState": {
-        "type": "string",
-        "enum": [
-          "signing_in",
-          "ready",
-          "failed"
-        ]
       },
       "ConnectionStatus": {
         "type": "object",
@@ -27023,17 +26710,6 @@
           }
         }
       },
-      "Provider": {
-        "type": "string",
-        "enum": [
-          "codex",
-          "openai",
-          "claude_code",
-          "anthropic",
-          "copilot",
-          "openrouter"
-        ]
-      },
       "ProviderOperation": {
         "type": "object",
         "required": [
@@ -27072,43 +26748,6 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
-          }
-        }
-      },
-      "ProviderOption": {
-        "type": "object",
-        "required": [
-          "provider",
-          "vendor",
-          "account",
-          "access",
-          "available",
-          "web_search"
-        ],
-        "properties": {
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "vendor": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string"
-          },
-          "access": {
-            "$ref": "#/components/schemas/Access"
-          },
-          "key_page": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "available": {
-            "type": "boolean"
-          },
-          "web_search": {
-            "type": "boolean"
           }
         }
       },
@@ -29244,7 +28883,7 @@
         ],
         "properties": {
           "provider": {
-            "$ref": "#/components/schemas/Provider"
+            "type": "string"
           },
           "model": {
             "type": [
@@ -29769,27 +29408,6 @@
           }
         }
       },
-      "SignInCode": {
-        "type": "object",
-        "required": [
-          "code"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "SignInPhase": {
-        "type": "string",
-        "enum": [
-          "preparing",
-          "installing",
-          "waiting",
-          "testing"
-        ]
-      },
       "SignInProvider": {
         "type": "object",
         "required": [
@@ -29833,39 +29451,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "SignInStep": {
-        "type": "object",
-        "required": [
-          "phase"
-        ],
-        "properties": {
-          "phase": {
-            "$ref": "#/components/schemas/SignInPhase"
-          },
-          "progress": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "code": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "code_rejected": {
-            "type": "boolean"
-          }
-        }
       },
       "SkippedFile": {
         "type": "object",

@@ -71,6 +71,7 @@ pub struct AppState {
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
     pub(crate) downloader: Arc<downloader::Host>,
     pub(crate) speech: Arc<speech::Speech>,
+    pub(crate) ai: pureportal_ai::Service,
     pub licence: Arc<pureportal_billing::LicenceClient>,
     pub auth: pureportal_auth::Auth,
 }
@@ -100,6 +101,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
     let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
     let licence = Arc::new(billing::client(&config)?);
     let auth = auth::identity_provider::build(&config, db.clone())?;
+    let ai = ai::service(&config, db.clone())?;
     Ok(AppState {
         app_updates: Arc::new(app_updates::ReleaseSource::new(
             config.app_updates_github_token.clone(),
@@ -111,6 +113,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         encoder_identity: Arc::new(tokio::sync::OnceCell::new()),
         downloader: Arc::new(downloader::Host::default()),
         speech: Arc::new(speech::Speech::default()),
+        ai,
         licence,
         auth,
     })
@@ -174,10 +177,7 @@ async fn capabilities(
     headers: axum::http::HeaderMap,
 ) -> error::ApiResult<Json<api::models::ServerCapabilities>> {
     auth::authenticate(&state, &headers).await?;
-    let assistant: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM ai_connections WHERE state='ready')")
-            .fetch_one(&state.db)
-            .await?;
+    let assistant = ai::ready(&state).await?;
     Ok(Json(api::models::ServerCapabilities {
         server_id: state.server_id,
         api_version: "1".into(),
@@ -221,13 +221,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/plan/licence-file",put(billing::api::import_licence))
         .route("/api/v1/server/mimorii",get(mimorii::inspect).put(mimorii::enroll).patch(mimorii::preferences).delete(mimorii::disconnect))
         .route("/api/v1/ai",get(ai::api::overview))
-        .route("/api/v1/ai/active",put(ai::api::activate))
         .route("/api/v1/ai/autopilot",put(ai::api::autopilot))
-        .route("/api/v1/ai/connections",post(ai::api::connect))
-        .route("/api/v1/ai/connections/{id}",delete(ai::api::disconnect))
-        .route("/api/v1/ai/connections/{id}/code",post(ai::api::code))
         .route("/api/v1/ai/history",get(ai::api::history))
-        .route("/api/v1/ai/callback",get(ai::api::callback))
+        .route_service("/api/v1/ai/settings",ai::api::settings(&state))
+        .route_service("/api/v1/ai/settings/{*path}",ai::api::settings(&state))
         .route("/api/v1/auth/me",get(auth::me).patch(auth::access::update))
         .route("/api/v1/auth/api-tokens",post(auth::api_tokens::create))
         .route("/api/v1/auth/me/avatar",get(auth::avatar::inspect).put(auth::avatar::update).delete(auth::avatar::remove).layer(axum::extract::DefaultBodyLimit::max(auth::avatar::UPLOAD_LIMIT)))

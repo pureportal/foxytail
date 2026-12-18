@@ -59,7 +59,7 @@ async fn admin(state: &AppState) -> (String, Uuid) {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL and Redis with an isolated schema"]
-async fn assistant_history_searches_and_redirect_sign_in() {
+async fn assistant_history_searches_and_settings() {
     dotenvy::dotenv().ok();
     let mut config = Config::load().unwrap();
     config.schema = format!("test_{}", Uuid::new_v4().simple());
@@ -108,12 +108,12 @@ async fn assistant_history_searches_and_redirect_sign_in() {
         assert_eq!(latest["releases"][1]["usable"], false);
         assert_eq!(latest["releases"][0]["size"], 734003200);
 
-        sqlx::query("INSERT INTO ai_runs(id,task,title,request_id,subject_id,evidence_hash,state,result,summary,provider,model,attempts,sources,created_at,finished_at) VALUES($1,'release_names','Euphoria',$2,$2,'hash','answered','names_found','Yuuforia Found under its romanized title.','claude_code','claude-sonnet-5-5',$3,$4,now()-interval '1 minute',now())")
+        sqlx::query("INSERT INTO ai_runs(id,task,title,request_id,subject_id,evidence_hash,state,result,summary,provider,model,attempts,sources,created_at,finished_at) VALUES($1,'release_names','Euphoria',$2,$2,'hash','answered','names_found','Yuuforia Found under its romanized title.','claude','claude-sonnet-5-5',$3,$4,now()-interval '1 minute',now())")
             .bind(Uuid::new_v4())
             .bind(request_id)
             .bind(json!([
                 {"provider": "codex", "model": null, "status": "limited", "duration_ms": 900},
-                {"provider": "claude_code", "model": "claude-sonnet-5-5", "status": "answered", "duration_ms": 12000}
+                {"provider": "claude", "model": "claude-sonnet-5-5", "status": "answered", "duration_ms": 12000}
             ]))
             .bind(json!([{"title": "Anime News Network", "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13245"}]))
             .execute(&state.db)
@@ -139,50 +139,35 @@ async fn assistant_history_searches_and_redirect_sign_in() {
         assert_eq!(scoped["runs"][0]["title"], "Euphoria");
 
         let overview = value(&origin, &token, "/api/v1/ai").await;
-        let openrouter = overview["providers"]
+        assert_eq!(overview["ready"], false);
+        let anonymous = Client::new()
+            .get(format!("{origin}/api/v1/ai/settings"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(anonymous.status(), 401);
+        let settings = value(&origin, &token, "/api/v1/ai/settings").await;
+        assert_eq!(settings["tasks"][0]["id"], "assistant");
+        let openrouter = settings["providers"]
             .as_array()
             .unwrap()
             .iter()
             .find(|provider| provider["provider"] == "openrouter")
             .unwrap();
-        assert_eq!(openrouter["access"], "redirect");
-        let started = request(&origin, &token, Method::POST, "/api/v1/ai/connections", json!({"provider": "openrouter"})).await;
+        assert_eq!(openrouter["keySignIn"], true);
+        let started = request(&origin, &token, Method::POST, "/api/v1/ai/settings/providers/openrouter/sign-in", json!({"returnUrl": "/settings/ai"})).await;
         assert_eq!(started.status(), 200);
-        let connection: Value = started.json().await.unwrap();
-        assert_eq!(connection["state"], "signing_in");
-        assert_eq!(connection["sign_in"]["phase"], "waiting");
-        let link = url::Url::parse(connection["sign_in"]["url"].as_str().unwrap()).unwrap();
+        let prompt: Value = started.json().await.unwrap();
+        let link = url::Url::parse(prompt["url"].as_str().unwrap()).unwrap();
+        assert_eq!(link.host_str(), Some("openrouter.ai"));
         let query: std::collections::HashMap<_, _> = link.query_pairs().into_owned().collect();
-        assert_eq!(query["callback_url"], format!("{origin}/api/v1/ai/callback"));
-        let rejected = Client::new()
-            .get(format!("{origin}/api/v1/ai/callback?state=wrong&code=abc"))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(rejected.status(), 200);
-        assert!(rejected.text().await.unwrap().contains("did not finish"));
-        let unfinished = Client::new()
-            .get(format!("{origin}/api/v1/ai/callback?state={}", query["state"]))
-            .send()
-            .await
-            .unwrap();
-        assert!(unfinished.text().await.unwrap().contains("did not finish"));
+        assert!(query["callback_url"].starts_with(&format!("{origin}/settings/ai?state=")));
+        let replayed = request(&origin, &token, Method::POST, "/api/v1/ai/settings/providers/openrouter/sign-in/code", json!({"code": "abc", "state": "wrong"})).await;
+        assert_eq!(replayed.status(), 400);
+        let selected = request(&origin, &token, Method::PUT, "/api/v1/ai/settings/tasks/assistant", json!({"provider": "openrouter", "model": "openai/gpt-6.1-terra", "effort": "low"})).await;
+        assert_eq!(selected.status(), 200);
         let overview = value(&origin, &token, "/api/v1/ai").await;
-        let failed = overview["connections"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|entry| entry["provider"] == "openrouter")
-            .unwrap();
-        assert_eq!(failed["state"], "failed");
-        assert_eq!(failed["error"], "ai_sign_in_failed");
-        let replayed = Client::new()
-            .get(format!("{origin}/api/v1/ai/callback?state={}&code=abc", query["state"]))
-            .send()
-            .await
-            .unwrap();
-        assert!(replayed.text().await.unwrap().contains("did not finish"));
-    })
+        assert_eq!(overview["ready"], true);    })
     .catch_unwind()
     .await;
     server.abort();

@@ -2632,11 +2632,17 @@ checksum = "869675ad2d7541aea90c6d88c81f46a7f4ea9af8cd0395d38f11a95126998a0d"
 [[package]]
 name = "pureportal-ai"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2eacb763869e09d450ce9f517982746f94c5929a#2eacb763869e09d450ce9f517982746f94c5929a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=8f23b1523ce983bfa36dabad4177c9a9e2027623#8f23b1523ce983bfa36dabad4177c9a9e2027623"
 dependencies = [
+ "async-trait",
+ "axum",
  "base64 0.22.1",
  "flate2",
+ "futures-util",
+ "httpdate",
  "nix 0.29.0",
+ "pureportal-net",
+ "rand 0.9.5",
  "regex",
  "reqwest 0.13.5",
  "serde",
@@ -2735,6 +2741,16 @@ source = "git+https://github.com/pureportal/pureportal-kit?rev=2eacb763869e09d45
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pureportal-net"
+version = "0.1.0"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=8f23b1523ce983bfa36dabad4177c9a9e2027623#8f23b1523ce983bfa36dabad4177c9a9e2027623"
+dependencies = [
+ "reqwest 0.13.5",
+ "tokio",
+ "url",
 ]
 
 [[package]]

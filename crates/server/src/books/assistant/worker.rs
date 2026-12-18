@@ -231,7 +231,7 @@ async fn answer(state: &AppState, id: Uuid) -> Result<Answered> {
                             .await?;
                         Answered::Done {
                             answer: Box::new(answer),
-                            provider: decision.provider.key(),
+                            provider: decision.provider.id(),
                             model: decision.model,
                         }
                     }

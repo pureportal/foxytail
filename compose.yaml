@@ -57,7 +57,7 @@ services:
     <<: *runtime
     command: [serve]
     restart: unless-stopped
-    volumes: [./data/media:/data/media:ro, ./data/cache:/data/cache:ro, ./data/artwork:/data/artwork:ro, ./data/licence:/data/licence]
+    volumes: [./data/media:/data/media:ro, ./data/cache:/data/cache:ro, ./data/artwork:/data/artwork:ro, ./data/licence:/data/licence, ./data/ai:/data/ai]
     depends_on: {migrate: {condition: service_completed_successfully}}
     healthcheck: {test: [CMD, media-server, healthcheck], interval: 10s, timeout: 5s, retries: 12}
   worker:

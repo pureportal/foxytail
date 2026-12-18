@@ -12,7 +12,7 @@ use media_server::{
     AppState,
     auth::{self, AccountInput},
     config::Config,
-    jobs, security,
+    jobs,
 };
 use reqwest::{Client, Method, Response};
 use serde_json::{Value, json};
@@ -109,7 +109,11 @@ impl Harness {
     }
 
     async fn post(&self, route: &str, body: Value) -> Value {
-        let response = self.call(Method::POST, route, body).await;
+        self.send(Method::POST, route, body).await
+    }
+
+    async fn send(&self, method: Method, route: &str, body: Value) -> Value {
+        let response = self.call(method, route, body).await;
         let status = response.status();
         let text = response.text().await.unwrap();
         assert!(status.is_success(), "{route}: {status} {text}");
@@ -118,17 +122,32 @@ impl Harness {
 
     async fn connect_openai(&self) {
         let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY is required");
-        let connection = self
-            .post(
-                "/api/v1/ai/connections",
-                json!({"provider": "openai", "api_key": key}),
+        let overview = self
+            .send(
+                Method::PUT,
+                "/api/v1/ai/settings/providers/openai/credential",
+                json!({"apiKey": key}),
             )
             .await;
-        assert_eq!(connection["state"], "ready", "{connection}");
-        assert!(
-            connection["models"].as_array().unwrap().len() > 1,
-            "{connection}"
-        );
+        let openai = overview["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|provider| provider["provider"] == "openai")
+            .unwrap();
+        assert_eq!(openai["apiKey"], true, "{openai}");
+        let models = self
+            .get("/api/v1/ai/settings/providers/openai/models")
+            .await;
+        assert!(models["models"].as_array().unwrap().len() > 1, "{models}");
+        let overview = self
+            .send(
+                Method::PUT,
+                "/api/v1/ai/settings/tasks/assistant",
+                json!({"provider": "openai", "model": "gpt-6.1-terra", "effort": "low"}),
+            )
+            .await;
+        assert_eq!(overview["tasks"][0]["selection"]["model"], "gpt-6.1-terra");
     }
 
     async fn run_kind(&self, kind: &str) -> bool {
@@ -704,11 +723,6 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
             .await;
         assert_eq!(unavailable.status(), 409);
         harness.connect_openai().await;
-        sqlx::query("INSERT INTO ai_connections(id,provider,priority,state,encrypted_secret) VALUES(gen_random_uuid(),'anthropic',-10,'ready',$1)")
-            .bind(security::encrypt("sk-ant-invalid-key-for-failover", &harness.state.config.master_key).unwrap())
-            .execute(&harness.state.db)
-            .await
-            .unwrap();
         let passage = "Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it, that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week.";
         let explained = ask(
             &harness,
@@ -777,17 +791,11 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
         eprintln!("Question after reading it: {answered:#}");
         assert!(answered["answer"]["text"].as_str().unwrap().to_lowercase().contains("yes")
             || answered["answer"]["text"].as_str().unwrap().to_lowercase().contains("visit"));
-        let failed: String = sqlx::query_scalar("SELECT state FROM ai_connections WHERE provider='anthropic'")
-            .fetch_one(&harness.state.db)
-            .await
-            .unwrap();
-        assert_eq!(failed, "failed");
         let runs = harness.runs().await;
         let first = runs.last().unwrap();
         eprintln!("First reader run: {first:#}");
-        assert_eq!(first["attempts"][0]["provider"], "anthropic");
-        assert_eq!(first["attempts"][0]["status"], "signed_out");
-        assert_eq!(first["attempts"][1]["status"], "answered");
+        assert_eq!(first["attempts"][0]["provider"], "openai");
+        assert_eq!(first["attempts"][0]["status"], "answered");
         assert!(runs.iter().all(|run| run["state"] == "answered"), "{runs:#?}");
         assert_eq!(runs.len(), 6);
     })

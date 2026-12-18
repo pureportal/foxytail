@@ -42,15 +42,6 @@ export function activity_streams(
   >(route, "GET", undefined, options);
 }
 
-export function ai_activate(
-  api: Api,
-  body: NonNullable<operations["ai_activate"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/ai/active";
-  return api.request<void>(route, "PUT", body, options);
-}
-
 export function ai_autopilot(
   api: Api,
   body: NonNullable<operations["ai_autopilot"]["requestBody"]>["content"]["application/json"],
@@ -58,32 +49,6 @@ export function ai_autopilot(
 ): Promise<void> {
   const route = "/api/v1/ai/autopilot";
   return api.request<void>(route, "PUT", body, options);
-}
-
-export function ai_connect(
-  api: Api,
-  body: NonNullable<operations["ai_connect"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["ai_connect"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/ai/connections";
-  return api.request<operations["ai_connect"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function ai_disconnect(
-  api: Api,
-  parameters: operations["ai_disconnect"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/ai/connections/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function ai_history(
@@ -115,19 +80,6 @@ export function ai_overview(
     undefined,
     options,
   );
-}
-
-export function ai_sign_in_code(
-  api: Api,
-  parameters: operations["ai_sign_in_code"]["parameters"]["path"],
-  body: NonNullable<operations["ai_sign_in_code"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/ai/connections/{id}/code".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "POST", body, options);
 }
 
 export function androidAppUpdate(

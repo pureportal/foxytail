@@ -1,6 +1,7 @@
-use super::{Provider, WebSource};
+use super::WebSource;
 use crate::AppState;
 use anyhow::Result;
+use pureportal_ai::Provider;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::time::Duration;
@@ -21,11 +22,10 @@ pub enum Task {
     BookQuestion,
     Recommendations,
     RequestRecovery,
-    ConnectionTest,
 }
 
 impl Task {
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::ImportIdentity,
         Self::ReleaseNames,
         Self::ReleaseIdentity,
@@ -37,7 +37,6 @@ impl Task {
         Self::BookQuestion,
         Self::Recommendations,
         Self::RequestRecovery,
-        Self::ConnectionTest,
     ];
 
     pub(crate) fn key(self) -> &'static str {
@@ -53,7 +52,6 @@ impl Task {
             Self::BookQuestion => "book_question",
             Self::Recommendations => "recommendations",
             Self::RequestRecovery => "request_recovery",
-            Self::ConnectionTest => "connection_test",
         }
     }
 
@@ -123,6 +121,7 @@ pub enum AttemptStatus {
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct RunAttempt {
+    #[schema(value_type = String)]
     pub provider: Provider,
     pub model: Option<String>,
     pub status: AttemptStatus,
@@ -191,7 +190,7 @@ pub(super) async fn answered(
 ) -> Result<()> {
     sqlx::query("UPDATE ai_runs SET state='answered',provider=$2,model=$3,sources=$4,finished_at=now() WHERE id=$1")
         .bind(run)
-        .bind(provider.key())
+        .bind(provider.id())
         .bind(model)
         .bind(json!(sources))
         .execute(&state.db)
