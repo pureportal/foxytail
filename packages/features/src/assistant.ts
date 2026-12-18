@@ -3,8 +3,6 @@ import type { BookFile, components } from "@foxytail/contracts";
 import { message } from "./api-errors.ts";
 
 export type AssistantOverview = components["schemas"]["AssistantOverview"];
-export type AssistantProvider = components["schemas"]["ProviderOption"];
-export type AssistantConnection = components["schemas"]["AssistantConnection"];
 export type AssistantRun = components["schemas"]["AssistantRun"];
 export type AssistantHistory = components["schemas"]["AssistantHistory"];
 export type AssistantTask = components["schemas"]["AssistantTask"];
@@ -26,14 +24,6 @@ export type AssistanceQuestion = {
   fraction?: number;
 };
 
-const connectionErrors: Record<string, string> = {
-  ai_signed_out: "Signed out. Sign in again.",
-  ai_sign_in_failed: "Sign-in did not finish. Try again.",
-  ai_sign_in_expired: "Sign-in timed out. Try again.",
-  ai_install_failed: "The download failed. Check the server's internet connection and try again.",
-  ai_test_failed: "Signed in, but the account could not answer. Check its plan and try again.",
-};
-
 export const assistantTaskLabels: Record<AssistantTask, string> = {
   import_identity: "Checked a download",
   release_names: "Planned the next search",
@@ -46,7 +36,6 @@ export const assistantTaskLabels: Record<AssistantTask, string> = {
   book_question: "Answered a question",
   recommendations: "Recommended titles",
   request_recovery: "Checked a stuck download",
-  connection_test: "Connection test",
 };
 
 const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
@@ -62,10 +51,6 @@ const runResults: Record<NonNullable<AssistantRun["result"]>, string> = {
   waiting: "Waiting before the next try",
 };
 
-const passedLabels: Partial<Record<AssistantTask, string>> = {
-  connection_test: "Working",
-};
-
 export const assistantAttemptLabels: Record<AssistantRun["attempts"][number]["status"], string> = {
   answered: "Answered",
   signed_out: "Signed out",
@@ -74,27 +59,25 @@ export const assistantAttemptLabels: Record<AssistantRun["attempts"][number]["st
   invalid_answer: "Unusable answer",
 };
 
-export const assistantProviderNames: Record<AssistantConnection["provider"], string> = {
+const providerNames: Record<string, string> = {
   codex: "ChatGPT",
   openai: "OpenAI API",
-  claude_code: "Claude",
+  claude: "Claude",
   anthropic: "Anthropic API",
   copilot: "GitHub Copilot",
   openrouter: "OpenRouter",
 };
 
+export function assistantProviderName(provider: string) {
+  return providerNames[provider] ?? provider;
+}
+
 export function assistantRunOutcome(run: AssistantRun) {
   if (run.state === "running") return { label: "Working…", status: "running" as const };
   if (run.state === "waiting") return { label: "Usage limit reached", status: "waiting" as const };
   if (run.state === "failed") return { label: "Failed", status: "failed" as const };
-  const label =
-    run.result === "passed"
-      ? (passedLabels[run.task] ?? runResults.passed)
-      : run.result
-        ? runResults[run.result]
-        : "Answered";
   return {
-    label,
+    label: run.result ? runResults[run.result] : "Answered",
     status:
       run.result === "review" || run.result === "nothing_found"
         ? ("neutral" as const)
@@ -189,74 +172,6 @@ export const translationLanguages = [
   "ja",
   "ko",
 ];
-
-export function assistantConnectionError(connection: AssistantConnection) {
-  return connectionErrors[connection.error ?? ""] ?? "Connection failed. Try again.";
-}
-
-export function assistantSignInLabel(connection: AssistantConnection) {
-  const step = connection.sign_in;
-  switch (step?.phase) {
-    case "installing":
-      return `Downloading ${Math.round((step.progress ?? 0) * 100)}%`;
-    case "waiting":
-      return "Waiting for sign-in";
-    case "testing":
-      return "Testing connection…";
-    default:
-      return "Preparing…";
-  }
-}
-
-export function assistantConnectionLabel(connection: AssistantConnection | undefined) {
-  if (!connection) return null;
-  if (connection.state === "failed") return "Not connected";
-  if (connection.state === "signing_in") return assistantSignInLabel(connection);
-  if (connection.paused_until)
-    return `Paused until ${new Date(connection.paused_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-  return "Connected";
-}
-
-export function assistantConnectionStatus(connection: AssistantConnection | undefined) {
-  if (!connection) return "off" as const;
-  if (connection.state === "failed") return "failed" as const;
-  return connection.state === "ready" && !connection.paused_until
-    ? ("connected" as const)
-    : ("checking" as const);
-}
-
-export function assistantConnectOptions(overview: AssistantOverview) {
-  const ready = new Set(
-    overview.connections
-      .filter((connection) => connection.state === "ready")
-      .map((connection) => connection.provider),
-  );
-  return overview.providers
-    .filter((provider) => provider.available && !ready.has(provider.provider))
-    .sort((left, right) => Number(left.access === "api_key") - Number(right.access === "api_key"));
-}
-
-export function assistantActive(overview: AssistantOverview) {
-  const ready = overview.connections.filter((connection) => connection.state === "ready");
-  return {
-    ready,
-    active: ready.find((connection) => connection.id === overview.active) ?? ready[0] ?? null,
-  };
-}
-
-export function assistantConnectionName(
-  overview: AssistantOverview,
-  connection: AssistantConnection,
-) {
-  const provider = overview.providers.find((entry) => entry.provider === connection.provider);
-  return provider ? `${provider.vendor} · ${provider.account}` : connection.provider;
-}
-
-export function assistantRecommendedLabel(connection: AssistantConnection) {
-  return connection.recommended_model
-    ? `Recommended (${connection.recommended_model})`
-    : "Recommended";
-}
 
 export function bookAssistantScope(file: BookFile, available: boolean) {
   return {

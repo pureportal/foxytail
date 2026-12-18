@@ -5,7 +5,7 @@ import {
   assistantAttemptLabels,
   assistantDayLabel,
   assistantDays,
-  assistantProviderNames,
+  assistantProviderName,
   assistantRunOutcome,
   assistantRunSeconds,
   assistantTaskLabels,
@@ -43,7 +43,7 @@ function RunDetails({ run }: { run: AssistantRun }) {
       {run.attempts.map((attempt, index) => (
         <Text key={index} style={[textStyles.small, { color: palette.muted }]}>
           {[
-            assistantProviderNames[attempt.provider],
+            assistantProviderName(attempt.provider),
             attempt.model,
             assistantAttemptLabels[attempt.status],
             formatAssistantSeconds(attempt.duration_ms / 1000),

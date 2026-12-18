@@ -4,142 +4,17 @@ import type { Api } from "@foxytail/sdk";
 import type { BookFile } from "@foxytail/contracts";
 import {
   askBookAssistant,
-  assistantActive,
-  assistantConnectOptions,
-  assistantConnectionLabel,
-  assistantConnectionStatus,
   assistantDayLabel,
   assistantDays,
+  assistantProviderName,
   assistantRunOutcome,
   assistantRunSeconds,
   bookAssistantScope,
   formatAssistantSeconds,
   preferredTranslationLanguage,
   textFraction,
-  type AssistantConnection,
-  type AssistantOverview,
   type AssistantRun,
 } from "../packages/features/src/assistant.ts";
-
-function connection(change: Partial<AssistantConnection>): AssistantConnection {
-  return {
-    id: "codex-id",
-    provider: "codex",
-    state: "ready",
-    sign_in: null,
-    error: null,
-    paused_until: null,
-    model: null,
-    models: [],
-    recommended_model: null,
-    ...change,
-  };
-}
-
-const overview: AssistantOverview = {
-  autopilot: true,
-  speech: { state: "off", progress: null, download_size: 670_576_784 },
-  active: "claude-id",
-  providers: [
-    {
-      provider: "codex",
-      vendor: "OpenAI",
-      account: "ChatGPT account",
-      access: "sign_in",
-      key_page: null,
-      available: true,
-      web_search: true,
-    },
-    {
-      provider: "openai",
-      vendor: "OpenAI",
-      account: "API key",
-      access: "api_key",
-      key_page: "https://platform.openai.com/api-keys",
-      available: true,
-      web_search: true,
-    },
-    {
-      provider: "claude_code",
-      vendor: "Anthropic",
-      account: "Claude account",
-      access: "sign_in",
-      key_page: null,
-      available: true,
-      web_search: true,
-    },
-    {
-      provider: "copilot",
-      vendor: "GitHub",
-      account: "GitHub account",
-      access: "sign_in",
-      key_page: null,
-      available: false,
-      web_search: false,
-    },
-  ],
-  connections: [
-    connection({}),
-    connection({ id: "claude-id", provider: "claude_code" }),
-    connection({ id: "key-id", provider: "openai", state: "failed", error: "ai_signed_out" }),
-  ],
-};
-
-test("connect options hide unavailable and ready providers and list sign-in first", () => {
-  assert.deepEqual(
-    assistantConnectOptions(overview).map((provider) => provider.provider),
-    ["openai"],
-  );
-  assert.deepEqual(
-    assistantConnectOptions({ ...overview, connections: [] }).map((provider) => provider.provider),
-    ["codex", "claude_code", "openai"],
-  );
-});
-
-test("the active connection is the chosen ready one and falls back to the first ready one", () => {
-  assert.equal(assistantActive(overview).active?.id, "claude-id");
-  assert.deepEqual(
-    assistantActive(overview).ready.map((entry) => entry.id),
-    ["codex-id", "claude-id"],
-  );
-  assert.equal(assistantActive({ ...overview, active: null }).active?.id, "codex-id");
-  assert.equal(assistantActive({ ...overview, connections: [] }).active, null);
-});
-
-test("connection states describe sign-in, failure and pauses", () => {
-  assert.equal(assistantConnectionLabel(undefined), null);
-  assert.equal(assistantConnectionStatus(undefined), "off");
-  assert.equal(assistantConnectionLabel(connection({ state: "signing_in" })), "Preparing…");
-  assert.equal(
-    assistantConnectionLabel(
-      connection({ state: "signing_in", sign_in: { phase: "installing", progress: 0.424 } }),
-    ),
-    "Downloading 42%",
-  );
-  assert.equal(
-    assistantConnectionLabel(
-      connection({
-        state: "signing_in",
-        sign_in: {
-          phase: "waiting",
-          url: "https://github.com/login/device",
-          code: "ABCD-1234",
-          code_rejected: false,
-        },
-      }),
-    ),
-    "Waiting for sign-in",
-  );
-  assert.equal(
-    assistantConnectionLabel(connection({ state: "signing_in", sign_in: { phase: "testing" } })),
-    "Testing connection…",
-  );
-  assert.equal(assistantConnectionStatus(connection({ state: "failed" })), "failed");
-  const paused = connection({ paused_until: new Date(Date.now() + 60_000).toISOString() });
-  assert.match(assistantConnectionLabel(paused) ?? "", /^Paused until /);
-  assert.equal(assistantConnectionStatus(paused), "checking");
-  assert.equal(assistantConnectionStatus(connection({})), "connected");
-});
 
 test("book features follow the reader and the text format", () => {
   const epub = { reader: "reflowable", format: "epub" } as BookFile;
@@ -238,7 +113,7 @@ test("failed answers explain what went wrong", async () => {
   });
 });
 
-test("history entries say what Foxytail did with each answer", () => {
+test("history entries say what Foxytail did with each answer and which provider answered", () => {
   const run = (change: Partial<AssistantRun>): AssistantRun => ({
     id: "run-id",
     task: "import_identity",
@@ -275,10 +150,8 @@ test("history entries say what Foxytail did with each answer", () => {
     assistantRunOutcome(run({ task: "release_pick", result: "passed" })).label,
     "Kept the first choice",
   );
-  assert.equal(
-    assistantRunOutcome(run({ task: "connection_test", result: "passed" })).label,
-    "Working",
-  );
+  assert.equal(assistantProviderName("claude"), "Claude");
+  assert.equal(assistantProviderName("gemini"), "gemini");
 });
 
 test("history is grouped by day and repeated runs collapse", () => {
@@ -293,7 +166,7 @@ test("history is grouped by day and repeated runs collapse", () => {
     state: "answered",
     result: "passed",
     summary: null,
-    provider: "claude_code",
+    provider: "claude",
     model: "sonnet",
     attempts: [],
     sources: [],

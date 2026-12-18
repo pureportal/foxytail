@@ -1,6 +1,6 @@
 import {
   assistantAttemptLabels,
-  assistantProviderNames,
+  assistantProviderName,
   assistantRunOutcome,
   assistantRunSeconds,
   assistantTaskLabels,
@@ -22,7 +22,6 @@ const taskIcons: Record<AssistantTask, IconName> = {
   book_question: "book",
   recommendations: "sparkles",
   request_recovery: "refresh",
-  connection_test: "link",
 };
 
 function clock(value: string) {
@@ -42,7 +41,7 @@ function RunDetails({ run }: { run: AssistantRun }) {
           {run.attempts.map((attempt, index) => (
             <li key={index} data-status={attempt.status}>
               <span className="assistant-attempt-provider">
-                {assistantProviderNames[attempt.provider]}
+                {assistantProviderName(attempt.provider)}
               </span>
               {attempt.model && <span className="assistant-attempt-model">{attempt.model}</span>}
               <span className="assistant-attempt-status">

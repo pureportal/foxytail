@@ -1,80 +1,66 @@
-import { useCallback, useEffect, useState } from "react";
-import { ai_overview, type Api } from "@foxytail/sdk";
-import {
-  assistantConnectOptions,
-  type AssistantConnection as Connection,
-  type AssistantOverview as Overview,
-} from "@foxytail/features";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AiSettingsPanel, createAiSettingsClient } from "@pureportal/ai-react";
+import { ai_overview, ApiError, type Api } from "@foxytail/sdk";
+import type { AssistantOverview as Overview } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
-import { Icon } from "../Icon";
-import { AssistantConnect } from "./AssistantConnect";
 import { AssistantFeatures } from "./AssistantFeatures";
 import { AssistantHistory } from "./AssistantHistory";
-import { AssistantProviders } from "./AssistantProviders";
+import "./ai-panel.css";
 import "./assistant.css";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
+function settingsClient(api: Api, changed: () => void) {
+  return createAiSettingsClient({
+    basePath: "/api/v1/ai/settings",
+    fetch: async (input, init) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      try {
+        const answer = await api.request(String(input), init?.method, body);
+        if (init?.method !== "GET") changed();
+        return Response.json(answer);
+      } catch (error) {
+        if (error instanceof ApiError)
+          return Response.json({ error: error.code }, { status: error.status });
+        throw error;
+      }
+    },
+  });
+}
+
 export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [stale, setStale] = useState(false);
-  const [connecting, setConnecting] = useState<{ resume: Connection | null } | null>(null);
   const refresh = useCallback(async () => {
     setOverview(await ai_overview(api));
     setStale(false);
   }, [api]);
-  const changing =
-    overview?.speech.state === "downloading" ||
-    overview?.connections.some((connection) => connection.state === "signing_in");
+  const client = useMemo(
+    () => settingsClient(api, () => void refresh().catch(() => setStale(true))),
+    [api, refresh],
+  );
+  const downloading = overview?.speech.state === "downloading";
   useEffect(() => {
     void run(refresh);
   }, [run, refresh]);
   useEffect(() => {
     const timer = window.setInterval(
       () => void refresh().catch(() => setStale(true)),
-      changing ? 1_500 : 15_000,
+      downloading ? 1_500 : 15_000,
     );
     return () => window.clearInterval(timer);
-  }, [refresh, changing]);
-  const connect = (resume: Connection | null) => setConnecting({ resume });
-  const connected = overview !== null && overview.connections.length > 0;
+  }, [refresh, downloading]);
   return (
     <section className="settings-list assistant-settings" aria-busy={!overview}>
       <div className="section-heading">
         <h2 className="settings-page-title">AI</h2>
-        {connected && assistantConnectOptions(overview).length > 0 && (
-          <button type="button" className="primary button-with-icon" onClick={() => connect(null)}>
-            <Icon name="plus" />
-            Connect AI
-          </button>
-        )}
       </div>
       {stale && <ErrorNotice message="Status could not be refreshed." />}
-      {overview && (
+      <AiSettingsPanel client={client} />
+      {overview?.ready && (
         <>
-          <AssistantProviders
-            api={api}
-            run={run}
-            refresh={refresh}
-            overview={overview}
-            connect={connect}
-          />
-          {connected && (
-            <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
-          )}
-          {connected && <AssistantHistory api={api} />}
-          {connecting && (
-            <AssistantConnect
-              api={api}
-              overview={overview}
-              resume={connecting.resume}
-              refresh={refresh}
-              onClose={() => {
-                setConnecting(null);
-                void refresh().catch(() => setStale(true));
-              }}
-            />
-          )}
+          <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
+          <AssistantHistory api={api} />
         </>
       )}
     </section>
