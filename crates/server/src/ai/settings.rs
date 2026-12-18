@@ -48,7 +48,14 @@ impl SettingsStore for Store {
                 .map(|sealed| security::decrypt(&sealed, &self.master_key))
                 .transpose()
                 .map_err(unavailable)?;
-            credentials.insert(provider, Credential { api_key, base_url });
+            credentials.insert(
+                provider,
+                Credential {
+                    api_key,
+                    base_url,
+                    region: None,
+                },
+            );
         }
         Ok(Settings {
             selections: serde_json::from_value(selections).map_err(unavailable)?,
@@ -114,4 +121,132 @@ pub(crate) fn service(config: &Config, db: PgPool) -> anyhow::Result<Service> {
         policy: Policy::from_environment()?,
         on_change: None,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Request, header},
+    };
+    use serde_json::{Value, json};
+    use sqlx::postgres::PgPoolOptions;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    async fn call(settings: &Service, request: Request<Body>) -> (u16, Value) {
+        let response = settings.router().oneshot(request).await.unwrap();
+        let status = response.status().as_u16();
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    #[ignore = "Uses configured PostgreSQL in an isolated schema; starts no servers"]
+    async fn openrouter_sign_in_is_offered_only_where_openrouter_returns_to_the_page() {
+        dotenvy::dotenv().ok();
+        let mut config = Config::load().unwrap();
+        let schema = format!("test_{}", Uuid::new_v4().simple());
+        let search_path = format!("{schema}, public");
+        let db = PgPoolOptions::new()
+            .max_connections(2)
+            .after_connect(move |connection, _| {
+                let search_path = search_path.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(search_path)
+                        .execute(connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect_with(config.database.clone())
+            .await
+            .unwrap();
+        crate::database::migrate(&db, &schema).await.unwrap();
+        let cases = [
+            (
+                "http://localhost:8096",
+                "http://localhost:8096",
+                false,
+                true,
+            ),
+            (
+                "http://localhost:8096",
+                "http://192.168.1.20:8096",
+                false,
+                false,
+            ),
+            (
+                "http://127.0.0.1:8096",
+                "http://127.0.0.1:8096",
+                false,
+                true,
+            ),
+            ("http://[::1]:8096", "http://[::1]:8096", false, false),
+            (
+                "https://foxytail.example",
+                "https://foxytail.example",
+                false,
+                true,
+            ),
+            (
+                "https://foxytail.example",
+                "http://tauri.localhost",
+                true,
+                false,
+            ),
+        ];
+        let mut failures = Vec::new();
+        for (public_url, page, cross_origin, offered) in cases {
+            config.public_url = Some(public_url.parse().unwrap());
+            let settings = service(&config, db.clone()).unwrap();
+            let referer = format!("{page}/settings/assistant");
+            let mut read = Request::get(BASE_PATH).header(header::REFERER, &referer);
+            if cross_origin {
+                read = read.header(header::ORIGIN, page);
+            }
+            let (_, overview) = call(&settings, read.body(Body::empty()).unwrap()).await;
+            let shown = overview["providers"]
+                .as_array()
+                .and_then(|views| views.iter().find(|view| view["provider"] == "openrouter"))
+                .map(|view| view["keySignIn"].clone());
+            let start = Request::post(format!("{BASE_PATH}/providers/openrouter/sign-in"))
+                .header(header::ORIGIN, page)
+                .header(header::REFERER, &referer)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"returnUrl": "/settings/assistant"}).to_string(),
+                ))
+                .unwrap();
+            let (status, started) = call(&settings, start).await;
+            let callback = started["url"]
+                .as_str()
+                .and_then(|url| url::Url::parse(url).ok())
+                .and_then(|url| {
+                    url.query_pairs()
+                        .find(|(name, _)| name == "callback_url")
+                        .map(|(_, value)| value.into_owned())
+                });
+            let expected_status = if offered { 200 } else { 400 };
+            let returns_to_page = callback.as_deref().is_some_and(|callback| {
+                callback.starts_with(&format!("{public_url}/settings/assistant?state="))
+            });
+            if shown != Some(Value::Bool(offered))
+                || status != expected_status
+                || returns_to_page != offered
+            {
+                failures.push(format!(
+                    "{public_url} from {page}: keySignIn {shown:?}, sign-in {status} {started}"
+                ));
+            }
+        }
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&db)
+            .await
+            .unwrap();
+        db.close().await;
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
 }
