@@ -434,9 +434,9 @@ Server image builds default to two Cargo jobs. Use `--build-arg CARGO_BUILD_JOBS
 
 Music queue mutations return the updated queue and revision. `POST /api/v1/music/queue/navigate` applies select, advance, repeat, and shuffle actions atomically. SDK requests carry `X-Foxytail-Profile` after authentication; the server rejects a mismatched selected profile. Playback sessions retain their originating profile, and `music_only` plans exclude protected or non-music items throughout delivery.
 
-## AI connections
+## AI
 
-Administrators connect AI providers under **Settings → AI**: an API key for OpenAI or Anthropic, OpenRouter's sign-in, or their own Codex, Claude Code or GitHub Copilot subscription. Subscriptions run the vendor's CLI on the worker; Foxytail never reads the CLI's credentials.
+Administrators set up AI under **Settings → AI**: the provider and model the assistant uses, and an API key for OpenAI, Anthropic or OpenRouter (or OpenRouter's sign-in), or a sign-in to their own Codex, Claude Code or GitHub Copilot subscription. The server installs and signs in the CLIs, the worker runs them; Foxytail never reads the CLI's credentials.
 
 | Variable | Meaning |
 | --- | --- |
